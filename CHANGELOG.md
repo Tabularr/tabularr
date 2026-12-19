@@ -1257,6 +1257,17 @@ All notable changes to this project are documented here. The format follows
   from Image-Based Subtitles, or of another task that reads pictures, with Tesseract's path wrong and
   its English model removed named only the path, so the model's line showed only after the path was
   set. The tile names both, so one visit to Media Tools mends them.
+- **Deploy — On Windows, the Tabularr tray icon comes back after an update.** Setup closes the tray
+  icon of every person signed in to Windows before it installs, and after an update that the Windows
+  service on Local System ran itself, or a silent install by a management tool, no icon came back
+  until each person signed in again, nor did the icons of the other people signed in after any
+  update. Setup now starts each icon it closed again in its person's session, where that person kept
+  the icon.
+- **Deploy — On Windows, Tabularr installed In My Windows Account opens its first page without a long
+  wait.** Windows Setup starts no Tabularr Server for that choice, so the first time a person opened
+  Tabularr after Setup, Microsoft Defender read every new file while the person waited, about a
+  minute on a computer with two cores. Setup now starts the Server once while its own progress
+  shows, opens the first page, and stops the Server again.
 - **Connections — A Plex library over one season folder of a series no longer stops the library
   scans of the series' other libraries.** A rename in a series whose season folder is the folder of
   a library of its own asked no library for a library scan of the series' folder, so every library

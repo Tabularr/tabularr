@@ -426,6 +426,14 @@ apps, in Task Manager, in the taskbar's list of icons, and on each notification.
   `deploy/windows/stop-install-processes.ps1` sets it for the icons of every session, waits five
   seconds, and ends an icon that stays. Setup runs its own copy before an update, the uninstaller runs
   `stop-tray.ps1`, and the process sweep runs it on every pass.
+- Setup's copy writes the session and the account of each icon it closes, and once the install
+  finished, `deploy/windows/start-tray-again.ps1` starts each again in that person's session, where
+  the person kept the icon, through a one-time scheduled task of the account that opens the icon's
+  Startup shortcut and that the script removes. That is what brings the icons back after a Setup in
+  session 0, which the Windows service on Local System runs for its own update and a management tool
+  runs for a silent install, and after any Setup for the other people signed in. Setup's own session
+  is left to its finish page and to the update Tabularr started there, which start the icon
+  themselves.
 - `--port=N` and `--data-dir=PATH` point it at another server, and `--log` writes its states to the
   console it was started from. Every shortcut starts it without one.
 
