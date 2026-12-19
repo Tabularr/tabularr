@@ -95,7 +95,8 @@ final readonly class WatchPutBackSystemTask implements ExecutableTask
     }
 
     /**
-     * The closing line, which names each server once, however many runs left it something.
+     * The closing line, which names each server once, however many runs left it something, and
+     * then says which libraries show a series in another episode order and got its marks by episode.
      *
      * @param list<WatchPutBackOutcome> $outcomes
      * @param list<string> $problems
@@ -110,6 +111,7 @@ final readonly class WatchPutBackSystemTask implements ExecutableTask
         }
         $sentences = [
             ...array_map(static fn(array $server): string => $server['name'] . ': ' . WatchHistoryRestoreSystemTask::sentence($server['report'], false, true), array_values($servers)),
+            ...array_values(array_unique(array_merge(...array_map(static fn(WatchPutBackOutcome $outcome): array => $outcome->notes, $outcomes)))),
             ...array_values(array_unique([...array_merge(...array_map(static fn(WatchPutBackOutcome $outcome): array => $outcome->problems, $outcomes)), ...$problems])),
             ...(array_any($outcomes, static fn(WatchPutBackOutcome $outcome): bool => $outcome->again) ? ['What is left is tried again.'] : []),
         ];

@@ -53,6 +53,23 @@ final class WatchPutBackSystemTaskTest extends TestCase
         self::assertSame('Plex: Restored 1 mark for 1 account. Emby did not list the renamed files in time. What is left is tried again.', $this->done($service));
     }
 
+    /** Libraries in two episode orders are no problem: the run says what each got back, and is done. */
+    public function testItSaysWhichLibraryShowsASeriesInAnotherOrderAfterWhatWasPutBack(): void
+    {
+        $this->ledger(renamed: true);
+        $report = new WatchRestoreReport();
+        $report->add(new WatchRestoreLine('1', 'Robin', 'Show', new WatchState(true, 1), new WatchState(), WatchRestoreAction::Change));
+        $note = 'Plex shows Firefly in one episode order in the library Shows Aired and in another in the library Shows DVD, so each mark was put back on its own episode wherever a library shows that episode: 1 mark in Shows DVD and none in Shows Aired.';
+        $service = self::createStub(WatchPutBackService::class);
+        $service->method('putBack')->willReturnCallback(static function (WatchPutBackLedger $ledger) use ($report, $note): Result {
+            $ledger->release();
+
+            return Result::successWithObject(new WatchPutBackOutcome([['connection' => 'plex-1', 'server' => 'Plex', 'report' => $report]], [], false, [$note]));
+        });
+
+        self::assertSame('Plex: Restored 1 mark for 1 account. ' . $note, $this->done($service));
+    }
+
     public function testALedgerOfARunThatRenamedNothingGoes(): void
     {
         $this->ledger(renamed: false);
