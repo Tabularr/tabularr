@@ -19,6 +19,12 @@ import {stepAction} from "app/subtitle-step-table";
 
 /** @typedef {"hidden" | "small" | "large"} VideoSize */
 
+/**
+ * The event the modal receives once step 2's video has been shown or hidden, so a panel whose
+ * buttons need the video, such as Set In in Edit, turns them on or off.
+ */
+export const VIDEO_SIZE_EVENT = "subtitles:video-size";
+
 /** The size each action with a video opens at until a size is picked. @type {Record<string, VideoSize>} */
 const OPENING_SIZES = {clean: "hidden", fix: "small", edit: "small", sync: "hidden", convert: "small", cover: "large"};
 
@@ -127,6 +133,7 @@ export function paintLayout(root) {
     paintSizes(root, size);
     showVideo(root, size !== "hidden");
     paintFold(root);
+    root.dispatchEvent(new CustomEvent(VIDEO_SIZE_EVENT));
 }
 
 /**

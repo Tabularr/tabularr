@@ -484,7 +484,12 @@ function openAdjustment(element) {
     const id = String(element.dataset.id || "");
     const kind = String(element.dataset.kind || "");
     if (kind === "open-editor" && element.dataset.editor === "edit-subtitles") {
-        void import("app/context-menus").then((menus) => menus.loadCtxDialog("/partials/subtitles", new URLSearchParams({staged_id: id})));
+        // A new subtitle file's own Edit Cues button names the file, which the dialog opens alone.
+        const params = new URLSearchParams({staged_id: id});
+        if (element.dataset.file !== undefined) {
+            params.set("file", String(element.dataset.file));
+        }
+        void import("app/context-menus").then((menus) => menus.loadCtxDialog("/partials/subtitles", params));
     } else if (kind === "open-editor" && element.dataset.editor === "track-editor") {
         void import("app/context-menus").then((menus) => menus.loadCtxDialog("/partials/ctx-dialog/edit-tracks", new URLSearchParams({staged_id: id})));
     } else if (kind === "choose-items") {

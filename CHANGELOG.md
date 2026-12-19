@@ -343,6 +343,17 @@ All notable changes to this project are documented here. The format follows
   size and modified time are what the dialog read, so a second save a moment after the first is
   written at once, and a file another program changed is left as it is, with a message that names
   it and tells you to open it again.
+- **UI — The Edit step of Edit Subtitles measures each cue, selects rows by a click, and sets a
+  cue's start and end from the video.** Three new columns show how long each cue shows, the gap to
+  the next cue, and the cue's reading speed in characters a second, each tinted past the limits of
+  Netflix's subtitle guide, and they change as you type. The table takes only the width it needs,
+  at the left. A click on a row selects it, Ctrl and Shift add a row or a range as in the other
+  tables of Edit Subtitles, and a selected row is a checked row. A double-click on a row moves the
+  video to the cue's start. Set In and Set Out, or Alt+I and Alt+O, set the start or the end of the
+  selected cue to the video's time, in place of the button beside each time. The up and down arrow
+  keys in a time change the hours, minutes, seconds, or milliseconds the cursor is on, and the left
+  and right arrow keys move the cursor between them. Download downloads the file as it was last saved, a file that waits in
+  Staged Files included.
 
 - **Tasks — A finished dry run runs for real on the files it found.** The task monitor of a dry
   run that found files offers Run for Real on 5 Files, which runs the task only on the files the dry
@@ -528,6 +539,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — Staged Files opens each SRT file that Tesseract read from its own row, and copies where
+  a waiting file is.** Under Outputs of a Convert Embedded Picture Subtitles to SRT Files row, Edit
+  Cues sits in the row of each SRT file and opens that file in the Edit step of Edit Subtitles, in
+  place of Open in Edit Subtitles in the header, while Clean, Fix, Retime, and Cover keep theirs.
+  The copy button of a file that waits copies the path where it is now, in the hidden .tmp folder,
+  and its tooltip names the path Accept installs it at.
 - **Tasks — The Live and Dry Run switch of Run Task sits in the footer.** It sits left of Cancel,
   beside the buttons that run, with a thin line between them, so you choose a dry run once you have
   filled in the options without going back to the top of the dialog. A preset still saves it, and
@@ -1025,6 +1042,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — The Status column of Edit Subtitles shows every chip whole.** The column takes the width of
+  its widest chips, such as Waiting in Staged Files, where it cut a chip at its left, and two chips
+  of one subtitle stack within the column.
 - **Settings — An open tab no longer keeps the web workers from Release Idle Memory.** A page that
   refreshes itself, such as the task activity during a running task or the library figures' timer,
   and the pictures a page loads no longer count as use, so the web workers restart and give their memory back once nobody has
