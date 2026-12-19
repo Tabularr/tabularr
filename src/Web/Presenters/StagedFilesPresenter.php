@@ -47,7 +47,7 @@ use App\Web\Config\Icon;
  * @phpstan-type StagedOutputView array{index: int, name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, placed: bool, editCues: bool, subtitles: list<StagedSubtitleView>}
  * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{added: bool, original: string, output: string, percent: string, diff: string, state: string, fill: float, tip: string}, acceptTip: string, outputs: list<StagedOutputView>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool}
  * @phpstan-type StagedPageView array{
- *     totals: array{count: int, originals: string, outputs: string, change: string, state: string},
+ *     totals: array{count: int, originals: string, outputs: string, change: string, state: string, replaces: bool, added: string},
  *     pills: list<array{taskKey: string, label: string, icon: string, count: int}>,
  *     needsLook: int,
  *     runs: list<array{jobId: int, label: string, icon: string, trigger: string, startedAt: string, count: int}>,
@@ -111,17 +111,22 @@ final class StagedFilesPresenter
             $presented[] = $this->row($row, $label, $icon, isset($beingAccepted[$row->id]), $this->goesToTrash($row, $trashAnswers), isset($beingInstalled[$row->id]));
         }
         $run = $query->job !== 0 ? ($runs[$query->job] ?? null) : null;
+        // Originals, Outputs, and Change count only the rows that replace a file, and the files
+        // rows add beside their originals have a total of their own, because Accept leaves those
+        // originals where they are.
         $originalBytes = $summary->originalBytes;
         $outputBytes = $summary->outputBytes;
+        $replaces = $summary->replacingRows > 0;
 
         return [
             'totals' => [
                 'count'     => $summary->count,
                 'originals' => $this->bytes->format($originalBytes),
                 'outputs'   => $this->bytes->format($outputBytes),
-                // Rows that only add files have no original, so a page of them has no share either.
-                'change'    => self::signed($this->bytes, $outputBytes - $originalBytes) . ($originalBytes > 0 ? ', ' . self::percent($outputBytes, $originalBytes) : ''),
-                'state'     => self::sizeState($outputBytes, $originalBytes),
+                'change'    => $replaces ? self::signed($this->bytes, $outputBytes - $originalBytes) . ($originalBytes > 0 ? ', ' . self::percent($outputBytes, $originalBytes) : '') : '',
+                'state'     => $replaces ? self::sizeState($outputBytes, $originalBytes) : 'same',
+                'replaces'  => $replaces,
+                'added'     => $summary->addedBytes > 0 ? '+' . $this->bytes->format($summary->addedBytes) : '',
             ],
             'pills'  => $pills,
             'needsLook' => $summary->needsLook,
