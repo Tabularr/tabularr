@@ -1245,6 +1245,10 @@ All notable changes to this project are documented here. The format follows
   another, as Bushwhacked got the two plays of The Train Job. The library of each saved episode is
   now read from Plex first, and a mark of an episode that Plex gave a new item in the rename, as
   Jaynestown's play, goes to that item rather than being left out.
+- **Connections — Restore Watch History After Renames puts marks back on Jellyfin and Emby after a
+  series folder is renamed.** Jellyfin and Emby take a renamed series folder as a new series, so
+  the put-back looked for the files in the series that was gone and gave up after 30 minutes. It
+  now also reads the series each server holds at the new folder.
 - **Connections — Restore Watch History After Renames says it asks for a library scan only when it
   asked.** The line "Asking Plex for a library scan of the renamed series again." was written also
   when no request went out, as for a folder Plex is not asked about.

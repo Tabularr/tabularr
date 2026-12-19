@@ -56,6 +56,17 @@ interface MediaServerWatchHistory extends ConnectionPort
     public function holdsSeries(Connection $connection, string $baseUrl, WatchAccount $account, string $seriesId): Result;
 
     /**
+     * The server's ids of the series whose folder is one of the folders given, as the server names
+     * them, for a series folder that was renamed whole. Jellyfin and Emby take such a folder as a new
+     * series item with new episode items, so the id a save holds names a series that is gone, while
+     * Plex keeps its show item and answers none, because the id the save holds still names it.
+     *
+     * @param list<string> $folders the folders as the server names them
+     * @return Result<list<string>>
+     */
+    public function seriesAt(Connection $connection, string $baseUrl, WatchAccount $account, array $folders): Result;
+
+    /**
      * Every episode of the series items given, watched or not, as the account holds it.
      *
      * @param list<string> $seriesIds the server's ids of the series

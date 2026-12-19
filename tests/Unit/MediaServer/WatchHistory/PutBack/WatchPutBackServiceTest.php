@@ -75,6 +75,34 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         self::assertSame([], $this->ledgers()->waiting(), 'What is put back is owed no more.');
     }
 
+    /**
+     * A series folder renamed whole, which Jellyfin 10.11.11 and Emby 4.9.5 take as a new series item
+     * with new episode items, is put back through the series the server holds at the new folder, as
+     * on lab guest 1558, where the put-back read only the series item the save named, which was gone,
+     * and waited 30 minutes for files it could not see (806).
+     */
+    public function testAFolderTheServerTookAsANewSeriesIsPutBackThroughTheSeriesAtItsNewFolder(): void
+    {
+        $this->server->mark('1', '5101', new WatchState(true, 3, 100));
+        $this->server->mark('1', '5102', new WatchState(positionMs: 600_000));
+        $ledger = $this->begun();
+        self::assertTrue($ledger->title(self::SHOW . ' (2002)') && $ledger->movingFolder(self::SHOW, self::SHOW . ' (2002)'));
+        foreach (array_keys($this->server->items) as $id) {
+            $item = $this->server->items[$id];
+            unset($this->server->items[$id]);
+            $this->server->add('9' . $id, str_replace('/data/Some Show/', '/data/Some Show (2002)/', $item['paths'][0]), (int) $item['season'], (int) $item['episode'], $item['name'], series: '950');
+        }
+        $this->server->seriesFolders['950'] = '/data/Some Show (2002)';
+        $ledger->release();
+
+        $outcome = $this->putBack();
+
+        self::assertSame([[], false], [$outcome->problems, $outcome->again]);
+        self::assertSame([true, 3], [$this->server->state('1', '95101')->watched, $this->server->state('1', '95101')->plays]);
+        self::assertSame(600_000, $this->server->state('1', '95102')->positionMs);
+        self::assertSame([], $this->ledgers()->waiting(), 'What is put back is owed no more.');
+    }
+
     public function testAMarkTheServerDropsAfterwardsIsPutBackAgain(): void
     {
         $this->server->mark('1', '5201', new WatchState(true, 1, 100));

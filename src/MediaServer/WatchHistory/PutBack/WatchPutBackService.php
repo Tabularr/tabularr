@@ -465,11 +465,14 @@ class WatchPutBackService
         $told = false;
         $savedSplit = $this->savedInTwoOrders($save, $history, $connection, $baseUrl, $accounts);
 
-        return function () use ($part, $save, $connection, $history, $baseUrl, $accounts, $titlePaths, $since, $files, $stop, $say, $pause, $savedSplit, &$scanned, &$told, &$notes): Result {
-            $waited = $this->awaitFiles($history, $connection, $baseUrl, $accounts, $save->seriesIds, $part, $titlePaths, $since, $stop, $say, $pause, $scanned);
+        $held = $save->seriesIds;
+
+        return function () use ($part, &$save, &$held, $connection, $history, $baseUrl, $accounts, $titlePaths, $since, $files, $stop, $say, $pause, $savedSplit, &$scanned, &$told, &$notes): Result {
+            $waited = $this->awaitFiles($history, $connection, $baseUrl, $accounts, $held, $part, $titlePaths, $since, $stop, $say, $pause, $scanned);
             if ($waited->isFailure()) {
                 return $waited;
             }
+            $save = $held === [] ? $save : $save->limitedTo($held);
             $shownSplit = $waited->getValue()->seriesIds;
             $split = array_values(array_intersect($save->seriesIds, [...$shownSplit, ...$savedSplit]));
             $report = null;
@@ -743,8 +746,12 @@ class WatchPutBackService
      * disagree once the answers after that scan hold still are handed back, so their series are put
      * back by episode rather than waited for, because no library scan changes an episode order.
      *
+     * A series folder renamed whole is a new series item with new episode items on Jellyfin and Emby,
+     * so while files are missing the series the server holds at the title folders are read with the
+     * saved ones, and the restore reads them too.
+     *
      * @param list<WatchAccount> $accounts
-     * @param list<string> $seriesIds
+     * @param list<string> $seriesIds The series of the save, and those found at the title folders.
      * @param list<string> $titlePaths
      * @param float $since When the first of these waits began, which a file that stays missing is counted from.
      * @param callable(): bool $stop
@@ -753,7 +760,7 @@ class WatchPutBackService
      * @param bool $scanned Whether the library scan of disagreeing libraries was sent, by this wait or an earlier one of the step.
      * @return Result<LibrariesInTwoOrders>
      */
-    private function awaitFiles(MediaServerWatchHistory $history, Connection $connection, string $baseUrl, array $accounts, array $seriesIds, WatchPutBackPart $part, array $titlePaths, float $since, callable $stop, callable $say, callable $pause, bool &$scanned): Result
+    private function awaitFiles(MediaServerWatchHistory $history, Connection $connection, string $baseUrl, array $accounts, array &$seriesIds, WatchPutBackPart $part, array $titlePaths, float $since, callable $stop, callable $say, callable $pause, bool &$scanned): Result
     {
         $began = $this->clock->now();
         $expected = $part->expected();
@@ -773,6 +780,12 @@ class WatchPutBackService
             $items = array_merge(...array_values($bySeries));
             $listed = self::paths($items, $mapper);
             $missing = array_diff($expected, $listed);
+            // A save of every series has none to add to.
+            $moved = $missing === [] || $seriesIds === [] ? [] : array_values(array_diff($this->seriesAtTitles($history, $connection, $baseUrl, $accounts, $titlePaths, $mapper), $seriesIds));
+            if ($moved !== []) {
+                $seriesIds = [...$seriesIds, ...$moved];
+                continue;
+            }
             $stale = array_intersect($part->left(), $listed) !== [];
             $split = LibrariesInTwoOrders::of($bySeries, $mapper);
             $elapsed = $this->clock->now() - $began;
@@ -804,6 +817,25 @@ class WatchPutBackService
             $say(sprintf('Waiting for %s to list the files.', $connection->name));
             $pause();
         }
+    }
+
+    /**
+     * The server's ids of the series at the title folders, as the first account sees them, because
+     * an id names the same series for every account of Jellyfin and Emby. None where it cannot tell.
+     *
+     * @param list<WatchAccount> $accounts
+     * @param list<string> $titlePaths
+     * @return list<string>
+     */
+    private function seriesAtTitles(MediaServerWatchHistory $history, Connection $connection, string $baseUrl, array $accounts, array $titlePaths, PathMapper $mapper): array
+    {
+        if ($accounts === [] || $titlePaths === []) {
+            return [];
+        }
+        $folders = array_values(array_unique(array_merge(...array_map($mapper->toRemoteCandidates(...), $titlePaths))));
+        $found = $history->seriesAt($connection, $baseUrl, $accounts[0], $folders)->log($this->resultHandler, __METHOD__);
+
+        return $found->isSuccess() ? $found->getValue() : [];
     }
 
     /**

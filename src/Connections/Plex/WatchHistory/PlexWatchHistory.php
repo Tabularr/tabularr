@@ -195,6 +195,16 @@ final class PlexWatchHistory implements MediaServerWatchHistory
         return $page->isFailure() && !$page->isFileNotFoundFailure() ? self::translate($connection, $page) : Result::successWithBool($page->isSuccess(), '', LogLevel::Debug);
     }
 
+    /**
+     * None, because Plex keeps a show's item when its folder is renamed: on Plex 1.43.6 the show of
+     * #1 HAPPY FAMILY USA kept its id in two libraries after its folder was renamed whole (806).
+     */
+    #[Override]
+    public function seriesAt(Connection $connection, string $baseUrl, WatchAccount $account, array $folders): Result
+    {
+        return Result::successWithArray([], '', LogLevel::Debug);
+    }
+
     /** Plex answers 404 for a series the account cannot see, as for one that is gone. Neither has anything to read. */
     #[Override]
     public function readSeries(Connection $connection, string $baseUrl, WatchAccount $account, array $seriesIds): Result
