@@ -1345,8 +1345,7 @@ All notable changes to this project are documented here. The format follows
   before the first file, with the same results.
 - **Tasks — Every batch mode keeps a few thousand files at a time.**
   A run in batches of a folder no longer holds the run's whole list of files, and neither do
-  Accept Staged Output, Add Titles Back to Media Manager, List Library File History, Move Files,
-  and Shorten Long Paths for Windows. Repair Files Missing Audio
+  Add Titles Back to Media Manager, List Library File History, and Shorten Long Paths for Windows. Repair Files Missing Audio
   or Video now works one title at a time by default, so its task log names each title it works on.
   A run whose batch mode is `all`, which only `--batch-mode all` on the command line sets, works
   every file as one batch, so it holds the list of its files, but it writes the results of each

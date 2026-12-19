@@ -207,8 +207,8 @@ closing sentence under its name.
 ### A run that works a page of titles at a time
 
 A batch run works a page of whole batches at a time and holds no list of the whole run, so its
-memory does not grow with its scope, unless its batch is every file. `BatchProcessor::runsByPage()`
-decides it. A run in batches of every file,
+memory does not grow with its scope, unless its batch is every file or its task relocates the files
+the run names one by one. `BatchProcessor::runsByPage()` decides it. A run in batches of every file,
 `--batch-mode all`, asks for the whole run in one batch, so it holds the whole list and an item for
 every file, as a run with the whole list does. It does not hold every file's report, because
 `BatchContext::itemFinished()` hands the results of each 500 files it has finished to the run,
@@ -224,11 +224,14 @@ preset or a job that names one as an option the task does not have.
 A run of a task that settles its own library files, through `SettlesLibraryFilesInterface`, as List
 Library File History and Add Titles Back to Media Manager do, works by pages too, and each page's
 files are settled under the library ID its list names them by. A run of a task that relocates
-sources, through `RelocatesSourcesInterface`, as Shorten Long Paths for Windows, Move Files, and
-Accept Staged Output do, works by pages, and the named files that its processor says are elsewhere
-now are listed after the files the walk found, as a run with the whole list lists them. A batch of a
-named folder holds every file of that folder, which is what the mode asks for, and the rest of the
-run holds a page.
+sources, through `RelocatesSourcesInterface`, works by pages over the folders it walks, as Shorten
+Long Paths for Windows does, and over files named by reference, as a Run for Real on a dry run's
+found files names them, and the named files that its processor says are elsewhere now are listed
+after the files the walk found, as a run with the whole list lists them. Such a run keeps its whole
+list when the run names its files one by one, as Move Files and Accept Staged Output do with the
+files their plan names, because the run holds the named files already, so a working table saves it
+no memory, and a real move of 12,183 files took longer by pages. A batch of a named folder holds
+every file of that folder, which is what the mode asks for, and the rest of the run holds a page.
 
 A run that names files without holding them, Run for Real on the files a dry run found and a run
 with title tags, reads its files a page at a time. Run for Real names the dry run by its ID in the

@@ -337,7 +337,9 @@ class BatchProcessor
     /**
      * Whether this run lists its files in the working table and works a page of whole batches at a
      * time, so it holds no list of the whole run: every run but one whose batch is every file,
-     * which asks for the whole list in one batch. The processor's steps over the found files, its
+     * which asks for the whole list in one batch, and one of a task that relocates the files the
+     * run names one by one, as Move Files does with its plan, which holds those files already. The
+     * processor's steps over the found files, its
      * sidecars, its narrowing, and its order, are taken a buffer or a folder at a time, and one
      * that looks at the whole run before its first file reads the run's title folders one at a
      * time. A processor that provides its own files lists them in its own order, and a batch of a
@@ -346,6 +348,14 @@ class BatchProcessor
     private function runsByPage(): bool
     {
         if ($this->runList === null || $this->titlePathResolver === null) {
+            return false;
+        }
+        // A task that relocates the files a run names one by one, as Move Files and Accept Staged
+        // Output do with the files their plan names, keeps its whole list, because the run holds
+        // the named files already, so a working table saves it no memory, and a real move of
+        // 12,183 files took 3 to 12% longer by pages. Files named by reference, as a Run for Real
+        // on a dry run's found files names them, still go a page at a time.
+        if ($this->processorInterface instanceof RelocatesSourcesInterface && $this->runOptions->getFiles() !== []) {
             return false;
         }
 

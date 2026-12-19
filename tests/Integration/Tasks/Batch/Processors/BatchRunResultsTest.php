@@ -273,17 +273,24 @@ final class BatchRunResultsTest extends TestCase
         self::assertCount(in_array($class, [RunResultsSidecarTask::class, RunResultsProvidingTask::class], true) ? 0 : 2, $subtitles, 'A run that carries sidecars lists no subtitle of a video, a task that provides its files lists its own, and another run lists both.');
     }
 
-    /** @return iterable<string, array{string}> */
+    /**
+     * Each batch mode a run by reference can have. A run in batches of a named folder needs a
+     * folder, and a run by reference names none, which only the command line's `--batch-mode`
+     * could ask for, and the command line starts no run by reference.
+     *
+     * @return iterable<string, array{string}>
+     */
     public static function relocatedRuns(): iterable
     {
-        foreach ([BatchMode::SINGLE, BatchMode::TITLE, BatchMode::SEASON, BatchMode::DIRECTORY] as $mode) {
+        foreach ([BatchMode::SINGLE, BatchMode::TITLE, BatchMode::SEASON] as $mode) {
             yield $mode => [$mode];
         }
     }
 
     /**
      * A task that relocates sources, as Shorten Long Paths for Windows, Move Files, and Accept
-     * Staged Output do, works a page at a time and gives the results of its whole list. A named
+     * Staged Output do, works a page at a time when its files come by reference, as a Run for Real
+     * on the files a dry run found names them, and gives the results of its whole list. A named
      * file that is gone but that the task says is elsewhere now, as Accept finds the original of a
      * split its stopped install sent to the trash, stays an item of the run, listed after the files
      * the run found, and a gone file the task does not know of is listed as not found after it.
@@ -292,10 +299,39 @@ final class BatchRunResultsTest extends TestCase
     public function testATaskThatRelocatesSourcesGivesTheSameResultsByPage(string $mode): void
     {
         RunResultsRelocatingTask::$movedTo = [$this->shows . '/Gone (2000)/Moved.mkv' => $this->shows . '/Beta (2019)/Season 01/Beta - S01E01.mkv'];
+        $named = [$this->shows . '/Gone (2000)/Gone.mkv', $this->shows . '/Big (2001)/Season 01/Big - S01E02.mkv', $this->shows . '/Gone (2000)/Moved.mkv'];
         $options = [
-            'directories' => [$this->shows . '/Big (2001)'],
-            'files' => [$this->shows . '/Gone (2000)/Gone.mkv', $this->shows . '/Big (2001)/Season 01/Big - S01E02.mkv', $this->shows . '/Gone (2000)/Moved.mkv'],
             'batch_mode' => $mode,
+            'check_file_use' => false,
+            'ask_connections_to_rescan' => false,
+        ];
+
+        $whole = $this->runOnce(RunResultsRelocatingTask::class, SearchMode::FILESYSTEM, ['files' => $named] + $options, false);
+        $this->listOpened = 0;
+        $pages = new NamedFilePages(static function () use ($named): \Generator {
+            yield $named;
+        });
+        $byPage = $this->runOnce(RunResultsRelocatingTask::class, SearchMode::FILESYSTEM, $options, true, $pages);
+
+        self::assertGreaterThan(0, $this->listOpened, 'The run works a page at a time.');
+        self::assertSame($whole, $byPage);
+        $rows = $byPage['rows'];
+        self::assertIsArray($rows);
+        self::assertSame('Shows/Gone (2000)/Moved.mkv', strstr(RowCast::string($rows[1] ?? ''), ' | ', true), 'The moved file is listed after the files the run found and before the gone file.');
+    }
+
+    /**
+     * A task that relocates the files a run names one by one, as Move Files and Accept Staged
+     * Output do with the files their plan names, keeps its whole list, because the run holds the
+     * named files already, so a working table saves it no memory, and a real move of 12,183 files
+     * measured slower by pages.
+     */
+    public function testATaskThatRelocatesTheFilesARunNamesKeepsItsWholeList(): void
+    {
+        RunResultsRelocatingTask::$movedTo = [];
+        $options = [
+            'files' => [$this->shows . '/Big (2001)/Season 01/Big - S01E01.mkv', $this->shows . '/Big (2001)/Season 01/Big - S01E02.mkv'],
+            'batch_mode' => BatchMode::TITLE,
             'check_file_use' => false,
             'ask_connections_to_rescan' => false,
         ];
@@ -304,11 +340,9 @@ final class BatchRunResultsTest extends TestCase
         $this->listOpened = 0;
         $byPage = $this->runOnce(RunResultsRelocatingTask::class, SearchMode::FILESYSTEM, $options, true);
 
-        self::assertGreaterThan(0, $this->listOpened, 'The run works a page at a time.');
+        self::assertSame(0, $this->listOpened, 'The run never opened its working table.');
         self::assertSame($whole, $byPage);
-        $rows = $byPage['rows'];
-        self::assertIsArray($rows);
-        self::assertSame('Shows/Gone (2000)/Moved.mkv', strstr(RowCast::string($rows[7] ?? ''), ' | ', true), 'The moved file is listed after the files the run found and before the gone file.');
+        self::assertNotSame([], $whole['rows']);
     }
 
     /** @return iterable<string, array{class-string<RunResultsTask>}> */
