@@ -1086,6 +1086,14 @@ All notable changes to this project are documented here. The format follows
   a track out of its list and says so only in a warning. Tabularr now counts the video's tracks with
   ffprobe as well and leaves a video that holds such a track as it is, with a result that says how
   many tracks mkvmerge does not list.
+- **Connections — Restore Watch History After Renames puts the marks back where two libraries
+  show a series in two episode orders.** Two Plex libraries over one folder that number a series in
+  two orders, such as the aired order and the DVD order, show a renamed file as a different episode
+  in each for good. The task waited 30 minutes in each of its three tries, put no mark back, and
+  asked you to refresh the series, which changes nothing. It now sends the series one library scan,
+  and when both libraries still disagree it puts each mark back on the episode it belongs to in
+  every library that shows that episode, and its closing line names the libraries and says how many
+  marks each one got back. No metadata refresh is sent.
 - **UI — The Status column of Edit Subtitles shows every chip whole.** The column takes the width of
   its widest chips, such as Waiting in Staged Files, where it cut a chip at its left, and two chips
   of one subtitle stack within the column.

@@ -19,6 +19,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
@@ -37,6 +38,8 @@ use App\MediaServer\WatchHistory\WatchHistorySaver;
 use App\MediaServer\WatchHistory\WatchHistoryServers;
 use App\MediaServer\WatchHistory\WatchHistoryStore;
 use App\MediaServer\WatchHistory\WatchItem;
+use App\MediaServer\WatchHistory\WatchRestoreAction;
+use App\MediaServer\WatchHistory\WatchRestoreLine;
 use App\MediaServer\WatchHistory\WatchRestoreReport;
 use App\MediaServer\WatchHistory\WatchRestoreRequest;
 
@@ -50,6 +53,10 @@ use App\MediaServer\WatchHistory\WatchRestoreRequest;
  * under its new name and its answer holds still, and then makes each file's marks those of the
  * save. It compares them again two minutes later, because a server may read the series once more
  * and drop them. It clears only within the series of the save.
+ *
+ * Two libraries that number one series in two episode orders show a renamed file as another
+ * episode in each for good, which no library scan changes. Their series are put back by episode
+ * instead: each mark goes to its own episode in every library that shows it.
  */
 class WatchPutBackService
 {
@@ -58,8 +65,8 @@ class WatchPutBackService
     /** A put back that finds another server at the connection's address. */
     private const string ANOTHER_SERVER = '%s answers as another server than the one the watch history was saved from, so nothing was put back there. The saved history is in ' . SettingsPath::Backups->value . ', and Restore Watch History with Clear Marks Not in the Save puts it back once that server answers again.';
     private const string BUSY = 'Another run changes %s, or its watch history is being put back. Run this again when that has ended.';
-    /** A put back whose server keeps showing the files of two libraries as other episodes. */
-    private const string SPLIT = '%s shows some files of these series as other episodes in one library than in another, so their marks were not put back. Refresh the series in each library in %s, and Restore Watch History After Renames puts the marks back.';
+    /** What a put back by episode says, with the server, the series, the libraries, and the marks put back in each. */
+    private const string BY_EPISODE = '%s shows %s %s, so each mark was put back on its own episode wherever a library shows that episode: %s.';
 
     public function __construct(
         private readonly WatchPutBackLedgers $ledgers,
@@ -306,6 +313,7 @@ class WatchPutBackService
         $ledger->tried($jobId);
         $reports = [];
         $problems = [];
+        $notes = [];
         $again = false;
         $byServer = [];
         foreach ($contents->parts as $part) {
@@ -319,6 +327,7 @@ class WatchPutBackService
             }
             $done = $this->putServerBack((string) $connectionKey, $parts, $contents->titlePaths, $stop, $say, $pause, $notRead);
             $problems = [...$problems, ...$done['problems']];
+            $notes = [...$notes, ...$done['notes']];
             if ($done['report'] !== null) {
                 $reports[] = ['connection' => (string) $connectionKey, 'server' => $this->servers->find((string) $connectionKey)->name ?? (string) $connectionKey, 'report' => $done['report']];
             }
@@ -332,7 +341,7 @@ class WatchPutBackService
             $ledger->finish();
         }
 
-        return Result::successWithObject(new WatchPutBackOutcome($reports, array_values(array_unique($problems)), $again), 'Watch history put back.', LogLevel::Debug);
+        return Result::successWithObject(new WatchPutBackOutcome($reports, array_values(array_unique($problems)), $again, array_values(array_unique($notes))), 'Watch history put back.', LogLevel::Debug);
     }
 
     /**
@@ -344,26 +353,26 @@ class WatchPutBackService
      * @param callable(): bool $stop
      * @param callable(string): void $say
      * @param callable(): void $pause
-     * @return array{report: WatchRestoreReport|null, problems: list<string>, again: bool} Whether another try may mend a problem.
+     * @return array{report: WatchRestoreReport|null, problems: list<string>, notes: list<string>, again: bool} Whether another try may mend a problem.
      */
     private function putServerBack(string $connectionKey, array $parts, array $titlePaths, callable $stop, callable $say, callable $pause, ConnectionsNotRead $notRead): array
     {
         $connection = $this->servers->find($connectionKey);
         $history = $connection === null ? null : $this->histories->forType($connection->type);
         if ($connection === null || $history === null) {
-            return ['report' => null, 'problems' => [self::SAVE_GONE], 'again' => false];
+            return ['report' => null, 'problems' => [self::SAVE_GONE], 'notes' => [], 'again' => false];
         }
         if (!$connection->allows(ConnectionChange::WatchHistory)) {
-            return ['report' => null, 'problems' => [ConnectionChange::WatchHistory->label() . ' was turned off in ' . AppVersion::NAME . "'s " . $connection->name . ' connection. The saved history is in ' . SettingsPath::Backups->value . '.'], 'again' => false];
+            return ['report' => null, 'problems' => [ConnectionChange::WatchHistory->label() . ' was turned off in ' . AppVersion::NAME . "'s " . $connection->name . ' connection. The saved history is in ' . SettingsPath::Backups->value . '.'], 'notes' => [], 'again' => false];
         }
         $paused = $this->pause->reasonForKey($connection->id, $connection->name);
         if ($paused !== '') {
-            return ['report' => null, 'problems' => [$paused], 'again' => true];
+            return ['report' => null, 'problems' => [$paused], 'notes' => [], 'again' => true];
         }
         // A server the connection monitor holds unavailable is asked nothing and waited for by
         // nobody, and what it owes is tried again, because no request can succeed now.
         if ($this->reach->heldUnavailable($connection, $notRead)) {
-            return ['report' => null, 'problems' => [], 'again' => true];
+            return ['report' => null, 'problems' => [], 'notes' => [], 'again' => true];
         }
         $baseUrl = $this->connections->buildConnectionBaseUrl($connection);
         $saved = array_values(array_unique(array_filter(array_map(fn(WatchPutBackPart $part): string => $this->store->find($part->save)->serverId ?? '', $parts))));
@@ -375,13 +384,14 @@ class WatchPutBackService
             if ($failure !== null) {
                 $notRead->failed($connection, $failure);
 
-                return ['report' => null, 'problems' => [], 'again' => true];
+                return ['report' => null, 'problems' => [], 'notes' => [], 'again' => true];
             }
 
-            return ['report' => null, 'problems' => [ReaderMessage::of($accounts)], 'again' => true];
+            return ['report' => null, 'problems' => [ReaderMessage::of($accounts)], 'notes' => [], 'again' => true];
         }
         $report = null;
         $problems = [];
+        $notes = [];
         $again = false;
         $steps = [];
         foreach ($parts as $part) {
@@ -397,7 +407,7 @@ class WatchPutBackService
             if ($stop()) {
                 break;
             }
-            $step = $this->step($part, $save->limitedTo($seriesIds), $connection, $history, $baseUrl, $accounts->getValue(), $titlePaths, $stop, $say, $pause);
+            $step = $this->step($part, $save->limitedTo($seriesIds), $connection, $history, $baseUrl, $accounts->getValue(), $titlePaths, $stop, $say, $pause, $notes);
             $put = $step()->log($this->resultHandler, __METHOD__);
             if ($put->isFailure()) {
                 $problems[] = ReaderMessage::of($put);
@@ -422,45 +432,100 @@ class WatchPutBackService
         // A mark the server refused is still where the rename left it, so the save stays owed.
         $refused = $report !== null && $report->total('failed') > 0;
 
-        return ['report' => $report, 'problems' => $problems, 'again' => $again || $refused];
+        return ['report' => $report, 'problems' => $problems, 'notes' => $notes, 'again' => $again || $refused];
     }
 
     /**
-     * What waits for the files of one save and then makes their marks those of the save.
+     * What waits for the files of one save and then makes their marks those of the save. The series
+     * whose libraries still show them in two episode orders after the library scan are put back by
+     * episode, and the first such put back adds what it did to the notes.
      *
      * @param list<WatchAccount> $accounts
      * @param list<string> $titlePaths
      * @param callable(): bool $stop
      * @param callable(string): void $say
      * @param callable(): void $pause
+     * @param list<string> $notes
      * @return \Closure(): Result<WatchRestoreReport>
      */
-    private function step(WatchPutBackPart $part, WatchHistorySave $save, Connection $connection, MediaServerWatchHistory $history, string $baseUrl, array $accounts, array $titlePaths, callable $stop, callable $say, callable $pause): \Closure
+    private function step(WatchPutBackPart $part, WatchHistorySave $save, Connection $connection, MediaServerWatchHistory $history, string $baseUrl, array $accounts, array $titlePaths, callable $stop, callable $say, callable $pause, array &$notes): \Closure
     {
         $since = $this->clock->now();
         $files = [];
         foreach ($part->moves as [$from]) {
             $files[$from] = $part->now($from);
         }
+        $scanned = false;
+        $told = false;
 
-        return function () use ($part, $save, $connection, $history, $baseUrl, $accounts, $titlePaths, $since, $files, $stop, $say, $pause): Result {
-            $waited = $this->awaitFiles($history, $connection, $baseUrl, $accounts, $save->seriesIds, $part, $titlePaths, $since, $stop, $say, $pause);
+        return function () use ($part, $save, $connection, $history, $baseUrl, $accounts, $titlePaths, $since, $files, $stop, $say, $pause, &$scanned, &$told, &$notes): Result {
+            $waited = $this->awaitFiles($history, $connection, $baseUrl, $accounts, $save->seriesIds, $part, $titlePaths, $since, $stop, $say, $pause, $scanned);
             if ($waited->isFailure()) {
                 return $waited;
             }
-            $restored = $this->restorer->restore(
-                $save,
-                $connection,
-                new WatchRestoreRequest(exact: true, movedFiles: $files, clearOnly: $part->expected()),
-                null,
-                $stop,
-                static fn(string $account, int $done, int $of) => $say(sprintf('Putting back the marks of %s on %s.', $account, $connection->name)),
-            );
+            $split = $waited->getValue()->seriesIds;
+            $report = null;
+            $lines = [];
+            foreach ([[array_values(array_diff($save->seriesIds, $split)), false], [$split, true]] as [$seriesIds, $byEpisode]) {
+                if ($seriesIds === []) {
+                    continue;
+                }
+                $restored = $this->restorer->restore(
+                    $save->limitedTo($seriesIds),
+                    $connection,
+                    new WatchRestoreRequest(exact: true, movedFiles: $files, clearOnly: $part->expected(), byEpisode: $byEpisode),
+                    $byEpisode ? static function (WatchRestoreLine $line) use (&$lines): void {
+                        $lines[] = $line;
+                    } : null,
+                    $stop,
+                    static fn(string $account, int $done, int $of) => $say(sprintf('Putting back the marks of %s on %s.', $account, $connection->name)),
+                );
+                if ($restored->isFailure()) {
+                    return Result::runtimeFailure(LogText::name($connection->name) . ' did not take the marks. ' . ReaderMessage::of($restored), LogLevel::Warning)->withCause($restored)->withCategory(LogCategory::forClass(self::class));
+                }
+                $report = $report === null ? $restored->getValue() : $report->plus($restored->getValue());
+            }
+            if ($split !== [] && !$told) {
+                $told = true;
+                $notes[] = $this->byEpisodeNote($history, $connection, $baseUrl, $accounts, $waited->getValue(), $lines);
+            }
 
-            return $restored->isFailure()
-                ? Result::runtimeFailure(LogText::name($connection->name) . ' did not take the marks. ' . ReaderMessage::of($restored), LogLevel::Warning)->withCause($restored)->withCategory(LogCategory::forClass(self::class))
-                : $restored;
+            return Result::successWithObject($report ?? new WatchRestoreReport(), 'Marks put back.', LogLevel::Debug);
         };
+    }
+
+    /**
+     * What a put back by episode tells the person: the series, the libraries that show them in two
+     * episode orders, and how many marks each library got back. A mark of a server that keeps one
+     * state for an episode in every library is counted in each library that shows the episode.
+     *
+     * @param list<WatchAccount> $accounts
+     * @param list<WatchRestoreLine> $lines
+     */
+    private function byEpisodeNote(MediaServerWatchHistory $history, Connection $connection, string $baseUrl, array $accounts, LibrariesInTwoOrders $split, array $lines): string
+    {
+        $names = [];
+        $listed = isset($accounts[0]) ? $history->libraries($connection, $baseUrl, $accounts[0])->log($this->resultHandler, __METHOD__) : null;
+        foreach ($listed?->isSuccess() === true ? $listed->getValue() : [] as $library) {
+            $names[$library->id] = $library->name;
+        }
+        $name = static fn(string $id): string => $names[$id] ?? $id;
+        $counts = array_fill_keys($split->libraryIds, 0);
+        foreach ($lines as $line) {
+            if ($line->action !== WatchRestoreAction::Change || $line->problem !== '' || $line->want === null || $line->want->isEmpty()) {
+                continue;
+            }
+            foreach ($split->librariesShowing($line->stateKey) ?: [$line->libraryId] as $libraryId) {
+                $counts[$libraryId] = ($counts[$libraryId] ?? 0) + 1;
+            }
+        }
+        uksort($counts, static fn(string|int $a, string|int $b): int => [$counts[$b], $name((string) $a)] <=> [$counts[$a], $name((string) $b)]);
+        $each = [];
+        foreach ($counts as $libraryId => $count) {
+            $each[] = ($count === 0 ? 'none' : CountFormatter::withNoun($count, 'mark', 'marks')) . ' in ' . $name((string) $libraryId);
+        }
+
+        return sprintf(self::BY_EPISODE, LogText::name($connection->name), ListWords::joined($split->titles), $split->orders($name), ListWords::joined($each));
     }
 
     /**
@@ -562,12 +627,14 @@ class WatchPutBackService
      * A server that shows none of the changes is asked once to scan, since a run that was stopped
      * asked for nothing.
      *
-     * Two libraries that hold the same files must also show each file as the same episode, because
-     * a server keeps marks by the episode, so a file one library shows as the episode another file
-     * is in the other library would take the marks of both. Plex shows a series that way after its
-     * order changed until each library refreshes it, which it does not do by itself, so the server
-     * is asked once at the start to refresh the series. A change the run itself told the server is
-     * refreshed whatever the connection's Scan Requests choice says, as the run's own refresh was.
+     * Two libraries that hold the same files may show a file as two episodes, and a server keeps
+     * marks by the episode, so a file one library shows as the episode another file is in the other
+     * library would take the marks of both if they went by file. Plex shows a series that way after
+     * its order changed in one library, and for good where two libraries number it in two episode
+     * orders. The server is sent one library scan of the series at the first such answer, whatever
+     * the connection's Scan Requests choice says, as the run's own was. The libraries that still
+     * disagree once the answers after that scan hold still are handed back, so their series are put
+     * back by episode rather than waited for, because no library scan changes an episode order.
      *
      * @param list<WatchAccount> $accounts
      * @param list<string> $seriesIds
@@ -576,42 +643,41 @@ class WatchPutBackService
      * @param callable(): bool $stop
      * @param callable(string): void $say
      * @param callable(): void $pause
-     * @return Result<null>
+     * @param bool $scanned Whether the library scan of disagreeing libraries was sent, by this wait or an earlier one of the step.
+     * @return Result<LibrariesInTwoOrders>
      */
-    private function awaitFiles(MediaServerWatchHistory $history, Connection $connection, string $baseUrl, array $accounts, array $seriesIds, WatchPutBackPart $part, array $titlePaths, float $since, callable $stop, callable $say, callable $pause): Result
+    private function awaitFiles(MediaServerWatchHistory $history, Connection $connection, string $baseUrl, array $accounts, array $seriesIds, WatchPutBackPart $part, array $titlePaths, float $since, callable $stop, callable $say, callable $pause, bool &$scanned): Result
     {
         $began = $this->clock->now();
         $expected = $part->expected();
         $alike = 0;
         $before = '';
         $asked = false;
-        $refreshed = false;
         $mapper = (new PathMapper($connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
         while (true) {
             if ($stop()) {
                 return Result::runtimeFailure('The run was stopped before ' . LogText::name($connection->name) . ' listed the files.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
             }
             $read = self::seen($history, $connection, $baseUrl, $accounts, $seriesIds)->log($this->resultHandler, __METHOD__);
-            $items = $read->isSuccess() ? array_merge(...array_values($read->getValue())) : [];
+            $bySeries = $read->isSuccess() ? $read->getValue() : [];
+            $items = array_merge(...array_values($bySeries));
             $listed = self::paths($items, $mapper);
             $missing = array_diff($expected, $listed);
-            $split = self::librariesDisagree($items, $mapper);
+            $split = LibrariesInTwoOrders::of($bySeries, $mapper);
             $elapsed = $this->clock->now() - $began;
-            $enough = !$split && ($missing === [] || ($this->clock->now() - $since >= SettingsRegistry::WATCH_PUT_BACK_PARTIAL_SECONDS && array_intersect($part->left(), $listed) === [] && array_intersect($expected, $listed) !== []));
+            $enough = $missing === [] || ($this->clock->now() - $since >= SettingsRegistry::WATCH_PUT_BACK_PARTIAL_SECONDS && array_intersect($part->left(), $listed) === [] && array_intersect($expected, $listed) !== []);
             $now = self::shape($items);
             $alike = $read->isSuccess() && $enough && $now === $before ? $alike + 1 : 0;
             $before = $now;
-            if ($alike >= SettingsRegistry::WATCH_PUT_BACK_ALIKE_ANSWERS) {
-                return Result::success('The server lists the files.', LogLevel::Debug);
+            if ($alike >= SettingsRegistry::WATCH_PUT_BACK_ALIKE_ANSWERS && ($split->seriesIds === [] || $scanned)) {
+                return Result::successWithObject($split, 'The server lists the files.', LogLevel::Debug);
             }
             if ($elapsed >= SettingsRegistry::WATCH_PUT_BACK_WAIT_SECONDS) {
-                return Result::runtimeFailure(
-                    $split ? sprintf(self::SPLIT, LogText::name($connection->name), LogText::name($connection->name)) : sprintf('%s did not list the files in time.', LogText::name($connection->name)),
-                    LogLevel::Warning,
-                )->withCategory(LogCategory::forClass(self::class));
+                return Result::runtimeFailure(sprintf('%s did not list the files in time.', LogText::name($connection->name)), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
             }
-            if (!$refreshed && $split) {
-                $refreshed = true;
+            if (!$scanned && $split->seriesIds !== []) {
+                $scanned = true;
+                $alike = 0;
                 $this->logger->info('Asking ' . LogText::name($connection->name) . ' for a library scan of the series in each library, because it shows some of their files as other episodes in one library than in another.', LogCategory::forClass(self::class));
                 $this->notifier->rescanTitlesFor($connection->id, $titlePaths);
             }
@@ -623,47 +689,6 @@ class WatchPutBackService
             $say(sprintf('Waiting for %s to list the files.', $connection->name));
             $pause();
         }
-    }
-
-    /**
-     * Whether two libraries show one episode at other files, among the files both of them list: the
-     * key the server keeps an episode's marks under stands at one file in a library and at another
-     * file in the other. A key that is an item's own id is shared with no other item, and files only
-     * one library lists, such as a second copy of an episode in a library of its own, are left out.
-     *
-     * @param list<WatchItem> $items
-     */
-    private static function librariesDisagree(array $items, PathMapper $mapper): bool
-    {
-        /** @var array<string, array<string, array<string, true>>> $held paths by library and by key */
-        $held = [];
-        /** @var array<string, array<string, true>> $listed paths by library */
-        $listed = [];
-        foreach ($items as $item) {
-            foreach (WatchFileParts::localPaths($item, $mapper) as $path) {
-                $listed[$item->libraryId][$path] = true;
-                if ($item->stateKey !== $item->remoteId) {
-                    $held[$item->libraryId][$item->stateKey][$path] = true;
-                }
-            }
-        }
-        $libraries = array_map(strval(...), array_keys($held));
-        foreach ($libraries as $at => $one) {
-            foreach (array_slice($libraries, $at + 1) as $other) {
-                $both = array_intersect_key($listed[$one], $listed[$other]);
-                foreach ($held[$one] as $key => $paths) {
-                    $here = array_keys(array_intersect_key($paths, $both));
-                    $there = array_keys(array_intersect_key($held[$other][$key] ?? [], $both));
-                    sort($here);
-                    sort($there);
-                    if ($here !== [] && $there !== [] && $here !== $there) {
-                        return true;
-                    }
-                }
-            }
-        }
-
-        return false;
     }
 
     /**

@@ -20,6 +20,8 @@ final readonly class SavedWatchMark
      * @param list<int> $mediaItemIds The app's items of those files.
      * @param array<string, list<string>> $providerIds The episode's ids by provider, from the episode map, sure ones alone.
      * @param string $seriesId The server's id of the series a save of titles read it from, '' in a save of everything.
+     * @param string $stateKey What the server kept the item's state under, which names its episode in every library of
+     *                         a server that shares one state between them, '' in a save made before it was kept.
      */
     public function __construct(
         public string $accountId,
@@ -33,6 +35,7 @@ final readonly class SavedWatchMark
         public array $providerIds,
         public WatchState $state,
         public string $seriesId = '',
+        public string $stateKey = '',
     ) {}
 
     /**
@@ -42,7 +45,7 @@ final readonly class SavedWatchMark
      */
     public function renumbered(int $titleId, array $mediaItemIds): self
     {
-        return new self($this->accountId, $this->remoteId, $this->label, $titleId, $this->paths, $this->part, $this->parts, $mediaItemIds, $this->providerIds, $this->state, $this->seriesId);
+        return new self($this->accountId, $this->remoteId, $this->label, $titleId, $this->paths, $this->part, $this->parts, $mediaItemIds, $this->providerIds, $this->state, $this->seriesId, $this->stateKey);
     }
 
     /** @return array<string, mixed> */
@@ -59,6 +62,7 @@ final readonly class SavedWatchMark
             'ids'     => $this->providerIds,
             'state'   => $this->state->toArray(),
             'series'  => $this->seriesId,
+            'key'     => $this->stateKey,
         ];
     }
 
@@ -85,6 +89,7 @@ final readonly class SavedWatchMark
             array_map(Cast::toNonEmptyStringList(...), Cast::toStringKeyedArray($row['ids'] ?? null)),
             WatchState::fromArray($state),
             Cast::toString($row['series'] ?? ''),
+            Cast::toString($row['key'] ?? ''),
         );
     }
 }
