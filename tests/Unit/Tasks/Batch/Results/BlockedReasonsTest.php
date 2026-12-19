@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Batch\Results;
 
-use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Files\WritePolicy;
 use App\Tasks\Batch\Results\BlockedReasons;
 use App\Tasks\Batch\Results\FileReport;
