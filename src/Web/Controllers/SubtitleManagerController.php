@@ -99,7 +99,8 @@ final class SubtitleManagerController
         $staged = null;
         $stagedId = $request->getIntQuery('staged_id');
         if ($stagedId > 0) {
-            $opening = $this->editorAdjustment->forStaged($stagedId)->log($this->resultHandler, __METHOD__);
+            // A new subtitle file's own Edit Cues button names the file, which opens alone.
+            $opening = $this->editorAdjustment->forStaged($stagedId, $request->getIntQueryOrNull('file'))->log($this->resultHandler, __METHOD__);
             if ($opening->isFailure()) {
                 return $this->dialogError(ReaderMessage::of($opening));
             }
