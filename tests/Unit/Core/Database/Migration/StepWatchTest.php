@@ -16,9 +16,10 @@ use Tests\Support\Logging\SpyLogger;
 
 /**
  * The watch hands a step that PHP stopped to what it was armed with, and once the walk disarmed
- * it, it holds nothing of the walk. Its shutdown function holds the watch for the rest of the
- * process, because PHP 8.6 frees the objects of the frames a fatal error ended before the
- * shutdown functions run, so what the watch was handed must be let go by the walk itself.
+ * it, nothing holds the watch or what it was handed. Its shutdown function reaches the watch
+ * through a slot, because PHP 8.6 frees the objects of the frames a fatal error ended before the
+ * shutdown functions run, so the walk empties the slot itself, which lets go of the watch, its
+ * logger and its log file, and the migrator with its database.
  * `StepWatchInAChildProcessTest` runs a real fatal error.
  */
 final class StepWatchTest extends TestCase
@@ -66,6 +67,18 @@ final class StepWatchTest extends TestCase
         });
         self::assertTrue($ran->isSuccess());
         self::assertSame(0, $stopped);
+    }
+
+    public function testADisarmedWatchIsHeldByNothing(): void
+    {
+        $watch = new StepWatch(new SpyLogger(), '36M');
+        $watch->arm(static function (): void {});
+        $held = \WeakReference::create($watch);
+
+        $watch->disarm();
+        unset($watch);
+
+        self::assertNull($held->get(), 'The shutdown function no longer holds the watch and its logger.');
     }
 
     private static function step(): MigrationStep
