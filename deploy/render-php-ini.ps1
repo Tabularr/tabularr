@@ -58,8 +58,6 @@ function Write-TabularrTrustedRoots {
         [switch] $OnlyWhenChanged
     )
 
-    $serverAuthentication = New-Object System.Security.Cryptography.Oid '1.3.6.1.5.5.7.3.1'
-
     $builder = New-Object System.Text.StringBuilder
     $bundle = [System.IO.File]::ReadAllText($CaBundle)
     [void]$builder.Append($bundle)
@@ -91,9 +89,7 @@ function Write-TabularrTrustedRoots {
                 continue
             }
             $seen[$cert.Thumbprint] = $true
-            $chain = New-Object System.Security.Cryptography.X509Certificates.X509Chain
-            $chain.ChainPolicy.RevocationMode = [System.Security.Cryptography.X509Certificates.X509RevocationMode]::NoCheck
-            [void]$chain.ChainPolicy.ApplicationPolicy.Add($serverAuthentication)
+            $chain = New-TabularrRootChain
             $trusted = $chain.Build($cert)
             $chain.Reset()
             if (-not $trusted) {
@@ -123,6 +119,22 @@ function Write-TabularrTrustedRoots {
     }
     Move-TabularrFileIntoPlace -Source $partial -Target $Target
     return $added
+}
+
+# The chain Write-TabularrTrustedRoots judges each root with: valid for server authentication, with
+# no flag that lets a fault pass, and no revocation check, because a self-signed root has no authority
+# above it to ask. When Windows' lists of trusted and distrusted roots are out of date, building a chain
+# makes Windows fetch new ones from Windows Update, and on a network that drops the request rather than
+# refusing it Windows waited up to 12 s for that fetch, which every start of the Server waited with it.
+# So the chain lets Windows wait one second for each list it fetches, which is longer than such a fetch
+# took on a computer online, and a list it could not fetch in time stays as Windows has it, as it does
+# on a computer that is offline, and is fetched again the next time a root is judged.
+function New-TabularrRootChain {
+    $chain = New-Object System.Security.Cryptography.X509Certificates.X509Chain
+    $chain.ChainPolicy.RevocationMode = [System.Security.Cryptography.X509Certificates.X509RevocationMode]::NoCheck
+    $chain.ChainPolicy.UrlRetrievalTimeout = [TimeSpan]::FromMilliseconds(1000)
+    [void]$chain.ChainPolicy.ApplicationPolicy.Add((New-Object System.Security.Cryptography.Oid '1.3.6.1.5.5.7.3.1'))
+    return ,$chain
 }
 
 # Moves the file at $Source into the place of the file at $Target in one rename, so a process that

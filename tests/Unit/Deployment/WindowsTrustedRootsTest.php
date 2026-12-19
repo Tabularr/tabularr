@@ -113,6 +113,35 @@ final class WindowsTrustedRootsTest extends TestCase
     }
 
     /**
+     * When Windows' lists of trusted and distrusted roots are out of date, judging a root makes Windows
+     * fetch new ones from Windows Update, and on a network that drops the request a start of the Server
+     * waited 12 s for it on a Windows 11 lab guest. Each root is judged with a chain that waits a bounded
+     * time for that fetch, and checks everything it checked before: server authentication, no flag that
+     * lets a fault pass, and no revocation check, which a self-signed root has nothing to ask about.
+     */
+    public function testEachRootIsJudgedWithEveryCheckAndABoundedWaitForWindowsRootLists(): void
+    {
+        if (PHP_OS_FAMILY !== 'Windows') {
+            self::markTestSkipped('The Windows certificate stores exist only on Windows.');
+        }
+        $dir = $this->createTemporaryDirectory('trusted-roots-bounded');
+        file_put_contents($dir . '\cacert.pem', "## the shipped bundle\n");
+
+        $written = $this->write(
+            $dir,
+            "'Cert:\LocalMachine\Root'",
+            '$script:made = 0; $original = ${function:New-TabularrRootChain}; function New-TabularrRootChain { $script:made++; & $original }',
+            '"made $script:made"; $c = New-TabularrRootChain; "policy $($c.ChainPolicy.RevocationMode) $($c.ChainPolicy.VerificationFlags) $($c.ChainPolicy.UrlRetrievalTimeout.TotalMilliseconds) $(@($c.ChainPolicy.ApplicationPolicy | ForEach-Object { $_.Value }) -join `",`")"',
+        );
+
+        self::assertStringContainsString('policy NoCheck NoFlag 1000 1.3.6.1.5.5.7.3.1', $this->lastOutput);
+        self::assertSame(1, preg_match('/^made (\d+)\r?$/m', $this->lastOutput, $made), $this->lastOutput);
+        self::assertGreaterThan(5, substr_count($written, '-----BEGIN CERTIFICATE-----'), 'this computer has roots');
+        self::assertGreaterThanOrEqual(substr_count($written, '-----BEGIN CERTIFICATE-----'), (int) ($made[1] ?? '0'), 'every root written was judged with that chain');
+        self::assertSame(1, substr_count((string) file_get_contents(dirname(__DIR__, 3) . '/' . self::RENDERER), 'X509Certificates.X509Chain'), 'no root is judged with another chain');
+    }
+
+    /**
      * While the server runs, the supervisor writes the file again from the stores, so a root removed
      * from Windows stops being trusted within a minute rather than at the next start. The file is
      * written only when what it holds changed, and a write that changed nothing says so with -1.

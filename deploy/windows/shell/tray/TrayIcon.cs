@@ -242,7 +242,7 @@ namespace Tabularr.Tray
                 // Setup through Windows' administrator prompt. See TrayUpdate.
                 if (latest.Shape == "service")
                 {
-                    TrayUpdate.Look(options.DataDir, Path.GetFullPath(Path.Combine(folder, @"..\..\..")), OfferTheUpdate, WithdrawTheUpdate);
+                    TrayUpdate.Look(options.DataDir, Path.GetFullPath(Path.Combine(folder, @"..\..\..")), Native.SessionIsOnAScreen(), OfferTheUpdate, WithdrawTheUpdate);
                 }
                 lookNow.WaitOne(PollMilliseconds);
             }

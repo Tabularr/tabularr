@@ -3519,13 +3519,18 @@ runs in each signed-in person's session and starts it there, with that person's 
   release keys signed that lists that version on that channel, newer than the installed one, with a
   Windows installer of that SHA-256. So the service's account can make a tray start nothing but a
   signed newer release, which is what Install Update offers anyway.
-- The trays of two people ask one at a time, through a claim file only the first can create.
+- The trays of two people ask one at a time, through a claim file only the first can create. Only
+  a tray whose session is on a screen creates it, which is the session at the computer's own screen
+  or a remote session that is connected, because a prompt in a session that is signed in but
+  disconnected waits unseen. Such a tray answers that it waits, and asks once its person is back at
+  a screen while the service still waits for answers.
 - An answer names the account that wrote it, and another account signed in at the computer could
   write a file that claims another name. The answers only tell the card what happened, and Setup
   starts only with a Yes at Windows' own prompt, so a false answer changes what the card says and
   nothing else.
 
-`WindowsTrayUpdateTest`, `SetupFileCheckTest`, and `TrayStartsUpdateTest` hold this section.
+`WindowsTrayUpdateTest`, `SetupFileCheckTest`, `TrayStartsUpdateTest`, and `TrayAsksOnAScreenTest`
+hold this section.
 
 ## Dependency advisories are checked by one command
 
