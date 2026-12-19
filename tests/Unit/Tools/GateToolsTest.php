@@ -73,6 +73,7 @@ final class GateToolsTest extends TestCase
             self::assertSame(['The 1 test files of the package-php group did not run their children under the Linux package\'s PHP, because GATE_PACKAGE_PHP is not set on this machine.'], $tools->notSetUp($files));
 
             $base->setValue(null, ['PATH' => (string) getenv('PATH'), 'GATE_PACKAGE_PHP' => $runtime, 'GATE_PACKAGE_PHP_WSL' => 'Debian']);
+            $tools = new \GateTools($this->tree, $this->tree . '/work', $this->tree . '/state');
             $unit = $tools->packagePhp($files);
 
             self::assertNotNull($unit);
@@ -85,7 +86,7 @@ final class GateToolsTest extends TestCase
 
             $base->setValue(null, ['GATE_PACKAGE_PHP' => $this->tree . '/missing']);
             $this->expectException(\GateRefusal::class);
-            $tools->packagePhp($files);
+            (new \GateTools($this->tree, $this->tree . '/work', $this->tree . '/state'))->packagePhp($files);
         } finally {
             $base->setValue(null, $kept);
         }

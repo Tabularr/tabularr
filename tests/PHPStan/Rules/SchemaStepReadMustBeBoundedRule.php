@@ -63,7 +63,7 @@ final class SchemaStepReadMustBeBoundedRule implements Rule
      * @var array<string, string>
      */
     public const array ALLOWED = [
-        'App\\Core\\Database\\Migration\\RuntimeSteps\\R111KeptSpeechChecksMeetTheCrossingRule' => 'It reads the kept checks of a subtitle against the audio in more than one part, from cache_speech_checks in runtime.db, one short row for each such check, which a library of 699,287 files held 72 of, and it runs only on a runtime database older than v111, as 0.1.0-beta left one at v92.',
+        'App\\Core\\Database\\Migration\\RuntimeSteps\\R111KeptSpeechChecksMeetTheCrossingRule' => 'It reads the kept checks of a subtitle against the audio in more than one part, from cache_speech_checks in runtime.db, one short row for each such check, and it runs only on a runtime database older than v111, as 0.1.0-beta left one at v92.',
         'App\\Core\\Database\\Migration\\RuntimeSteps\\R114KeptSpeechChecksMeetTodaysRules' => 'It reads the distinct lists of speeds that the kept checks against the audio tried, from cache_speech_checks in runtime.db, which are a handful of values however many checks there are.',
         'App\\Core\\Database\\Migration\\OwedRefreshRecorder' => 'It reads the library folders in library_paths and the table names in sqlite_master, one row for each library folder.',
         'App\\Core\\Database\\Migration\\Steps\\V125EnrichDiscImages' => self::ROWS_A_PERSON_MAKES,

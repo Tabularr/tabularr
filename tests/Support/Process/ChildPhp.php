@@ -6,6 +6,7 @@ namespace Tests\Support\Process;
 
 use App\Core\Process\CommandLine;
 use App\Core\Process\ProcessEnvironment;
+use PHPUnit\Framework\Assert;
 
 /**
  * The command that starts a PHP child process of a test, under the PHP the test itself runs on,
@@ -101,9 +102,7 @@ final class ChildPhp
     private static function withOwn(array $environment): array
     {
         $shaped = ProcessEnvironment::forChild($environment);
-        if ($shaped->isFailure()) {
-            throw new \RuntimeException($shaped->getMessage());
-        }
+        Assert::assertTrue($shaped->isSuccess(), $shaped->getMessage());
 
         return $shaped->getValue();
     }
