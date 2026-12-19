@@ -52,6 +52,9 @@ final class FakeWatchHistory implements MediaServerWatchHistory
     /** @var list<string> the series the server holds no more */
     public array $gone = [];
 
+    /** @var array<array-key, string> the folder of each series, by its id, as the server names it, for {@see seriesAt()} */
+    public array $seriesFolders = [];
+
     /** Whether the server answers nothing. */
     public bool $away = false;
 
@@ -183,6 +186,14 @@ final class FakeWatchHistory implements MediaServerWatchHistory
     public function holdsSeries(Connection $connection, string $baseUrl, WatchAccount $account, string $seriesId): Result
     {
         return $this->away ? Result::dependencyFailure('The server is away.') : Result::successWithBool(!in_array($seriesId, [...$this->gone, ...$this->hides[$account->id] ?? []], true));
+    }
+
+    #[Override]
+    public function seriesAt(Connection $connection, string $baseUrl, WatchAccount $account, array $folders): Result
+    {
+        $this->reads[] = 'seriesAt ' . $account->id;
+
+        return Result::successWithArray(array_values(array_map(strval(...), array_keys(array_filter($this->seriesFolders, static fn(string $folder): bool => in_array($folder, $folders, true))))));
     }
 
     #[Override]

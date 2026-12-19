@@ -60,6 +60,15 @@ final class PlexFolderRefreshTest extends TestCase
         yield 'a Windows server, the drive' => [[['key' => '7', 'Location' => [['path' => 'D:\\']]]], 'D:/', MediaServerSender::Copy, false];
         yield 'a Windows share' => [[['key' => '7', 'Location' => [['path' => '\\\\nas\\TV']]]], '//NAS/tv/', MediaServerSender::NfoRead, false];
         yield 'a Linux server in another letter case' => [$tv, '/srv/TV', MediaServerSender::Plexmatch, true];
+        // Plex reads a library scan by the folders of the library it is sent to, so a title folder
+        // that holds another library's folder is read in the library asked alone, and the other
+        // library not at all (Plex 1.43.6, lab guest 1547, 2026-12-19).
+        $nested = [['key' => '7', 'Location' => [['path' => '/srv/tv']]], ['key' => '8', 'Location' => [['path' => '/srv/tv/Show/Season 01']]]];
+        yield 'a title folder that holds the folder of another section' => [$nested, '/srv/tv/Show', MediaServerSender::MoveOrRename, true];
+        yield 'a title folder that holds the folder of another section, from a follow-up read' => [$nested, '/srv/tv/Show', MediaServerSender::FollowUpRead, true];
+        yield 'the folder of another section inside a title folder' => [$nested, '/srv/tv/Show/Season 01', MediaServerSender::MoveOrRename, false];
+        yield 'the library folder that holds the folder of another section' => [$nested, '/srv/tv', MediaServerSender::MoveOrRename, false];
+        yield 'a folder that holds the folder of the section asked' => [[['key' => '7', 'Location' => [['path' => '/srv/tv/Show/Season 01']]]], '/srv/tv/Show', MediaServerSender::MoveOrRename, false];
     }
 
     /** @param list<array<string, mixed>> $sections */

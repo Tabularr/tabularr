@@ -139,7 +139,21 @@ class ToolDownloadCatalog
         return $this->find($package) ?? throw new \LogicException('Tabularr downloads no ' . $package->label() . ', so ToolDownloadCatalog::for() has no artifact of it; ask find().');
     }
 
-    /** The pinned artifact of the package, or null for Tesseract, which no system downloads from here. */
+    /**
+     * The pinned artifact this machine installs the package from, or null where the system's own
+     * packages provide it, as they provide FFmpeg, MediaInfo, and MKVToolNix on Linux and macOS,
+     * whose downloads here are Windows builds.
+     */
+    public function downloadOnThisHost(ToolPackage $package): ?ToolDownload
+    {
+        return $this->offersOnThisHost($package) ? $this->find($package) : null;
+    }
+
+    /**
+     * The pinned artifact of the package, or null for Tesseract, which no system downloads from
+     * here. It answers the Windows download of the three media tools on every system, so an install
+     * asks {@see self::downloadOnThisHost()}.
+     */
     public function find(ToolPackage $package): ?ToolDownload
     {
         return match ($package) {

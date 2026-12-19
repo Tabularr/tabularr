@@ -4739,6 +4739,20 @@ final class SettingsRegistry
     public const array MEDIASERVER_OWED_READ_DELAYS_SECONDS = [60, 240, 600];
 
     /**
+     * Seconds Tabularr adds to a Jellyfin or Emby server's own wait before it reads a folder a library
+     * scan names, so a read that follows the request comes after the server's read rather than
+     * during it. Jellyfin 10.11.11 with its LibraryMonitorDelay at 60 listed a renamed series 62.7
+     * to 62.9 s after the request on the lab, see {@see \App\MediaServer\Notify\ServerFolderReadWait}.
+     */
+    public const int MEDIASERVER_FOLDER_READ_MARGIN_SECONDS = 30;
+
+    /**
+     * How often the connection monitor asks a Jellyfin or Emby server how long it waits before it
+     * reads a changed folder, as often as it asks a media manager whether it writes NFO files.
+     */
+    public const int MEDIASERVER_FOLDER_READ_WAIT_ASK_SECONDS = 3600;
+
+    /**
      * How long past the last of its own reads Set Episode Order holds the first owed read of a series
      * whose server was still applying the new order, in seconds, so Finish Media Server Reads makes
      * that read only where the run stopped first, see
