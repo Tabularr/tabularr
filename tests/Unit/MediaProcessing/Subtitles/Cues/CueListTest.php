@@ -32,6 +32,13 @@ final class CueListTest extends TestCase
         self::assertSame([1, 2, 3], array_map(static fn(Cue $cue): int => $cue->index, $list->cues));
     }
 
+    public function testEveryCueMovesEarlierByTheSameMillisecondsInSourceOrder(): void
+    {
+        $list = (new CueList([self::cue(1, 602_500, 605_000), self::cue(2, 601_000, 602_000)]))->earlierBy(599_979);
+
+        self::assertSame([[1, 2521, 5021], [2, 1021, 2021]], array_map(static fn(Cue $cue): array => [$cue->index, $cue->startMs, $cue->endMs], $list->cues));
+    }
+
     private static function cue(int $index, int $start, int $end): Cue
     {
         return new Cue($index, $start, $end, 'x', 'x', false, false, false);

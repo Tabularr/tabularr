@@ -133,6 +133,58 @@ final readonly class SubtitleCueEditor
             ->withCategory(LogChannel::SUBTITLE_PLAN);
     }
 
+    /**
+     * The person's cues on the file's own clock, for a track shown on a clock that starts
+     * `$shiftMs` later, as the player shows an MKV whose clock starts far from 0. `$shown` is the
+     * track as the Edit step read it and `$onFile` the same track on the file's clock, whose cues
+     * pair in their order. A cue keeps the key and the time of its cue on the file's clock where the
+     * person left the time, so a format that keeps hundredths moves no such cue, and a time the
+     * person gave, or the time of a cue they inserted, takes the shift back.
+     *
+     * @param list<EditedCue> $edited
+     * @return Result<list<EditedCue>>
+     */
+    public function onFileClock(string $shown, string $onFile, string $name, array $edited, int $shiftMs): Result
+    {
+        $shownRead = $this->read($shown, $name);
+        if ($shownRead->isFailure()) {
+            return $shownRead;
+        }
+        $fileRead = $this->read($onFile, $name);
+        if ($fileRead->isFailure()) {
+            return $fileRead;
+        }
+        $shownLines = self::keyed($shownRead->getValue()->getLines());
+        $fileLines = self::keyed($fileRead->getValue()->getLines());
+        if (count($shownLines) !== count($fileLines)) {
+            return Result::unexpectedValueFailure('The cues you edited no longer match ' . LogText::name($name) . ', which changed after you edited it.')
+                ->withCategory(LogChannel::SUBTITLE_PLAN);
+        }
+        /** @var array<string, array{string, SubtitleLine, SubtitleLine}> $pairs */
+        $pairs = array_combine(array_keys($shownLines), array_map(null, array_keys($fileLines), array_values($shownLines), array_values($fileLines)));
+        $onFileClock = [];
+        foreach ($edited as $cue) {
+            if ($cue->from === '') {
+                $onFileClock[] = new EditedCue($cue->startMs + $shiftMs, $cue->endMs + $shiftMs, $cue->text);
+                continue;
+            }
+            $pair = $pairs[$cue->from] ?? null;
+            if ($pair === null) {
+                return Result::unexpectedValueFailure('The cues you edited no longer match ' . LogText::name($name) . ', which changed after you edited it.')
+                    ->withCategory(LogChannel::SUBTITLE_PLAN);
+            }
+            [$key, $shownLine, $fileLine] = $pair;
+            $onFileClock[] = new EditedCue(
+                $cue->startMs === self::milliseconds($shownLine->getStartTime()) ? self::milliseconds($fileLine->getStartTime()) : $cue->startMs + $shiftMs,
+                $cue->endMs === self::milliseconds($shownLine->getEndTime()) ? self::milliseconds($fileLine->getEndTime()) : $cue->endMs + $shiftMs,
+                $cue->text,
+                $key,
+            );
+        }
+
+        return Result::successWithArray($onFileClock, 'The edited cues are on the file\'s own clock.', LogLevel::Debug)->withCategory(LogChannel::SUBTITLE_PLAN);
+    }
+
     /** @return Result<SubtitleFile> */
     private function read(string $text, string $name): Result
     {

@@ -13,9 +13,9 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
 /**
- * Gives an event the handle its task took when the task catalog was renamed for room to grow,
- * so the Events page's source filter finds the events from before the rename beside the new
- * ones. An event's message stays as it was written.
+ * Gives an event the handle its task took when the task catalog was renamed for room to grow, so
+ * the Events page shows the events from before the rename under the source the new ones carry. An
+ * event's message stays as it was written.
  */
 final class R65TaskCatalogHandles implements RuntimeMigrationStep
 {

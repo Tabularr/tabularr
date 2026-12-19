@@ -493,6 +493,7 @@ class TaskRegistry implements TaskLabels
             targetNotices: $attr->targetNotices,
             toolsFor: $attr->toolsFor,
             models: $attr->models,
+            sharedOptionEarlierDefaults: $attr->sharedOptionEarlierDefaults,
             mediaServerType: $change === null ? null : ConnectionTypeCatalog::onlyTypeOffering($change),
             mediaServerChange: $change,
             // A script that gives no answer runs on a schedule, because Tabularr cannot judge a

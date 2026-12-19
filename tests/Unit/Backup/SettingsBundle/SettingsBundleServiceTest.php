@@ -1099,7 +1099,7 @@ final class SettingsBundleServiceTest extends TestCase
         $bundle = $this->export([SettingsBundleService::GROUP_TASK_PRESETS, SettingsBundleService::GROUP_TRIGGERS]);
         foreach ([...$this->rows($bundle, 'task_presets'), ...$this->rows($bundle, 'triggers')] as $row) {
             self::assertIsArray($row);
-            self::assertSame(0, $row['options_version'] ?? null);
+            self::assertSame(\App\Tasks\Execution\TaskOptionHistory::VERSION, $row['options_version'] ?? null);
         }
     }
 
@@ -2836,7 +2836,7 @@ final class SettingsBundleServiceTest extends TestCase
             'task_key'     => $task,
             'presets'      => [['uid' => $uid, 'name' => 'Anime cleanup']],
             'connection'   => null,
-            'options_version' => 0,
+            'options_version' => \App\Tasks\Execution\TaskOptionHistory::VERSION,
         ]], $this->rows($bundle, 'triggers'));
         self::assertStringNotContainsString('tbr_bundle_trigger', (string) json_encode($bundle));
 

@@ -127,6 +127,18 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
         self::assertStringEndsWith('.', ConvertEmbeddedPictureSubtitlesToSrtFiles::WAITS);
     }
 
+    /**
+     * The reason says Tesseract can misread a cue, as Add SRT Track from Image-Based Subtitles
+     * says it, because a run whose cues all read right waits all the same.
+     */
+    public function testTheStagedReasonSaysTesseractCanMisreadACue(): void
+    {
+        self::assertSame(
+            'Tesseract can misread a cue of an image-based subtitle, so the SRT file waits for you to check it in Edit Subtitles.',
+            NameMark::plain(ConvertEmbeddedPictureSubtitlesToSrtFiles::WAITS),
+        );
+    }
+
     public function testAVobSubTrackOfAnMkvWaitsAsAnSrtFileToo(): void
     {
         $outcome = $this->runOn('Movie.mkv', [$this->track(3, 'eng', 'idx')]);

@@ -27,6 +27,7 @@ use App\Web\Presenters\MediaHistoryPresenter;
 use App\Web\Presenters\MediaInfoCompare\CompareSource;
 use App\Web\Presenters\MediaInfoCompare\MediaInfoComparePresenter;
 use App\Web\Presenters\NfoCompare\NfoCompareDiff;
+use App\Web\Presenters\StagedChangesPresenter;
 use App\Web\Services\Files\MediaInfoVersionReader;
 use App\Web\Services\Files\NfoCompareReader;
 use App\Web\Services\Files\PlaybackSource;
@@ -71,6 +72,7 @@ final class FileCompareController
         private readonly WrittenFileReader         $writtenFiles,
         private readonly PlaybackSubjects          $subjects,
         private readonly SubtitleOutputCompareReader $subtitleOutputs,
+        private readonly StagedChangesPresenter    $stagedChanges,
     ) {}
 
     /**
@@ -235,7 +237,8 @@ final class FileCompareController
 
     /**
      * GET /partials/staged/{id}/compare, the MediaInfo compare of a staged row's original and
-     * the output that waits to replace it, or each part of a split.
+     * the output that waits to replace it, or each part of a split. A subtitle file that waits
+     * to be written in its original's place shows the diff its Changes panel shows instead.
      *
      * Each output is probed at the real path {@see StagedOutputLocator} answers, as Play opens it,
      * so a temp file that is a link is never probed.
@@ -255,6 +258,9 @@ final class FileCompareController
         $original = $this->sideOf($row->mediaFileId);
         $compare['before'] = $original;
         $compare['task'] = 'Staged, waiting for approval';
+        if (StagedChangesPresenter::waitsAsASubtitleFile($row)) {
+            return Response::html($this->viewRenderer->render('partials/compare-modal.php', ['compare' => $this->stagedSubtitle($compare, $row)]));
+        }
         $before = $this->mediaInfo->read($row->mediaFileId, 'original')->log($this->resultHandler, __METHOD__);
 
         $outputs = [];
@@ -294,6 +300,41 @@ final class FileCompareController
         }
 
         return Response::html($this->viewRenderer->render('partials/compare-modal.php', ['compare' => $compare]));
+    }
+
+    /**
+     * The diff of a staged subtitle file and the output that waits to be written in its place,
+     * read as the Changes panel reads them.
+     *
+     * @param array<string, mixed> $compare
+     * @return array<string, mixed>
+     */
+    private function stagedSubtitle(array $compare, StagedOutput $row): array
+    {
+        $file = StagedChangesPresenter::inPlaceFile($row);
+        $compare['after'] = [
+            'id' => 0,
+            'filename' => basename($file === null || $file->finalPath === '' ? $row->sourcePath : $file->finalPath),
+            'is_live' => false,
+            'state_label' => 'Staged output',
+            'file_size_label' => $this->bytes->format($row->bytes),
+            'file_mtime_label' => '',
+        ];
+        $texts = $this->stagedChanges->subtitleTexts($row);
+        if ($compare['before'] === null) {
+            $compare['error'] = 'The original is not in the library database.';
+        } elseif ($texts === null) {
+            $compare['error'] = 'The subtitle could not be compared.';
+        } else {
+            $diff = $this->subtitleCompare->compareTexts($texts['original'], $texts['output'], pathinfo($row->sourcePath, PATHINFO_EXTENSION))->log($this->resultHandler, __METHOD__);
+            if ($diff->isSuccess()) {
+                $compare['diff'] = $diff->getValue();
+            } else {
+                $compare['error'] = ReaderMessage::of($diff);
+            }
+        }
+
+        return $compare;
     }
 
     /**

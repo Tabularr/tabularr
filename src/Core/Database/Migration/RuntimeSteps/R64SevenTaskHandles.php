@@ -13,9 +13,9 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
 /**
- * Gives an event the handle its task took when seven system tasks were renamed, so the Events
- * page's source filter finds the events from before the rename beside the new ones. An event's
- * message stays as it was written.
+ * Gives an event the handle its task took when seven system tasks were renamed, so the Events page
+ * shows the events from before the rename under the source the new ones carry. An event's message
+ * stays as it was written.
  */
 final class R64SevenTaskHandles implements RuntimeMigrationStep
 {

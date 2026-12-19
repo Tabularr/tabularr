@@ -12,6 +12,7 @@ use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolPathResolver;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ResultHandler;
+use App\Streaming\SourceProbe;
 
 /**
  * Reads the text of one subtitle track out of a video with ffmpeg, the track named by its place
@@ -24,8 +25,12 @@ use App\Core\Utils\ResultHandler;
  * A track of an MKV is read with `-copyts`, so its times are the ones the file holds, as mkvextract
  * writes them and as mkvmerge and the ffmpeg mux of an MKV write them back, and an edit that changes
  * no time moves no cue. Without it ffmpeg takes the file's first time off every cue, which is not 0
- * when an audio track starts before the video, as an AAC track with encoder delay does. A track of
- * an MP4 is read as ffmpeg's own mux of an MP4 writes it back.
+ * when an audio track starts before the video, as an AAC track with encoder delay does. An MKV whose
+ * clock starts far from 0, as {@see \App\Streaming\SourceFacts::shift()} tells, such as one cut out
+ * of a longer recording, is played from that start, and its subtitles, speech profile, and waveform
+ * are read from it, so its track is read from it too with `-start_at_zero`, unless the caller asks
+ * for the file's own clock to write an edit back. A track of an MP4 is read as ffmpeg's own mux of
+ * an MP4 writes it back.
  */
 class SubtitleTrackText
 {
@@ -36,6 +41,7 @@ class SubtitleTrackText
         private readonly CommandRunner    $commands,
         private readonly ToolPathResolver $toolPaths,
         private readonly ResultHandler    $resultHandler,
+        private readonly SourceProbe      $sourceProbe,
     ) {}
 
     /** Whether a track can be read as the format of this extension. */
@@ -45,20 +51,32 @@ class SubtitleTrackText
     }
 
     /**
-     * The text of subtitle track `$ordinal` of the video at `$path`, as `$format` writes it.
+     * The milliseconds {@see read()} takes off every time of the video at `$path`: the start of an
+     * MKV whose clock starts far from 0, and 0 for any other video.
+     */
+    public function shiftMs(string $path): int
+    {
+        return self::isMatroska($path) ? (int) round($this->sourceProbe->read($path)->shift() * 1000) : 0;
+    }
+
+    /**
+     * The text of subtitle track `$ordinal` of the video at `$path`, as `$format` writes it, on the
+     * clock the player shows the video on, or on the file's own clock with `$onFileClock`.
      *
      * @return Result<string>
      */
-    public function read(string $path, int $ordinal, string $format): Result
+    public function read(string $path, int $ordinal, string $format, bool $onFileClock = false): Result
     {
         $muxer = self::FORMATS[strtolower($format)] ?? null;
         if ($muxer === null || $ordinal < 0) {
             return Result::invalidArgumentFailure('A subtitle track in the .' . $format . ' format cannot be read.')
                 ->withCategory(LogCategory::forClass(self::class));
         }
+        $matroska = self::isMatroska($path);
         $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
             ->with('-nostdin', '-loglevel', 'error')
-            ->withWhen(strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'mkv', '-copyts')
+            ->withWhen($matroska, '-copyts')
+            ->withWhen($matroska && !$onFileClock && $this->shiftMs($path) !== 0, '-start_at_zero')
             ->with('-i', WindowsLongPath::forToolArgument($path))
             ->with('-map', '0:s:' . $ordinal)
             ->with('-f', $muxer, 'pipe:1');
@@ -70,5 +88,10 @@ class SubtitleTrackText
         }
 
         return Result::successWithString($this->commands->stdout());
+    }
+
+    private static function isMatroska(string $path): bool
+    {
+        return strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'mkv';
     }
 }
