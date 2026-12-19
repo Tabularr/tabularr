@@ -1264,6 +1264,25 @@ All notable changes to this project are documented here. The format follows
   from Image-Based Subtitles, or of another task that reads pictures, with Tesseract's path wrong and
   its English model removed named only the path, so the model's line showed only after the path was
   set. The tile names both, so one visit to Media Tools mends them.
+- **Tasks — A run that moves or renames many files stays as fast at its last file as at its
+  first.** Move Files and the rename tasks write down each file they move for Undo Rename, and
+  every file added to that list wrote the whole list again, so in a run of 6,000 files each file
+  took about 45 percent longer at the end than at the start, and a larger run slowed more. Each
+  move is now written down on its own, and Undo Rename reads the moves of runs made before the
+  update as it did.
+- **Tasks — A file a task settles on its own keeps its result on its own row.** In a run of more
+  than one batch, the series file of Write NFO Files, `tvshow.nfo`, could have its result written
+  on the row of a video of the batch before, so its own row said it was skipped with no reason and
+  the video's row showed what the series file got. A run in batches of a folder, which only
+  `--batch-mode` on the command line sets, did it most often. Each such file's result now lands on
+  its own row in every batch mode.
+- **Tasks — A run on a folder typed in another case finds its files on a Linux disk that ignores
+  case.** An ext4 folder with the casefold attribute, a CIFS share, and an NTFS disk mounted on
+  Linux find a folder in any case, but a run that named such a folder in another case than the disk
+  holds read the library under the spelling it was given and found none of the files the library
+  stores, and a run that walked the folder listed each of its files as a new file of the library.
+  Such a folder now takes the spelling its parent folder lists, when the parent lists no folder of
+  the exact spelling and exactly one that differs only in case.
 - **Deploy — On Windows, the Tabularr tray icon comes back after an update.** Setup closes the tray
   icon of every person signed in to Windows before it installs, and after an update that the Windows
   service on Local System ran itself, or a silent install by a management tool, no icon came back

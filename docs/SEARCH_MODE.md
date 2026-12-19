@@ -147,10 +147,15 @@ and spellings, and these cases come before the mode:
   them. In `database` mode, and in `query` mode with no query, `LiveFileQuery` lists the live
   rows under the folders. A file no scan has listed is not found until a scan lists it. The
   scope count is the live rows under those folders.
-- A run that reads the library names each folder in the spelling its rows carry, through
-  `LibraryPathSpelling::storedFolder()`. On Windows and macOS a folder typed in another case,
+- A run names each folder in the spelling its rows carry, through
+  `LibraryPathSpelling::storedFolder()`, before it walks the folder or reads the library, so a
+  walk gives each file the path of its row. On Windows and macOS a folder typed in another case,
   or on macOS in another Unicode form, is the folder a walk reads, and the rows sort by bytes.
-  Each directory is listed once however many of the run's folders sit in it. A report built
+  On Linux a folder whose parent lists no entry of its exact spelling takes the one entry that
+  matches it apart from letter case, because an ext4 casefold folder, a CIFS share, and an NTFS
+  disk mounted there find a folder in any case too. An exact entry still wins, and a name two
+  entries match apart from case keeps its spelling. Each directory is listed once however many
+  of the run's folders sit in it. A report built
   from the library's history, such as List Library File History, reads its folders the same way.
 - A `filesystem` run of named folders or `run_all` on Automatic, started by a person, a
   schedule, or the CLI, reads the library as `database` mode does when the run's MediaInfo

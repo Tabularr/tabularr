@@ -25,7 +25,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 /**
  * Pruning semantics after the task-storage split:
  *
- * - ALL per-run data (job_files, job_data_groups, job_logs) of jobs that
+ * - ALL per-run data (job_files, job_data_groups, job_data_group_items, job_logs) of jobs that
  * FINISHED before the age cutoff is deleted wholesale.
  * - Run data of recent or still-unfinished jobs is kept.
  * - Job metadata rows (main DB) are never deleted by the pruner.
@@ -91,7 +91,7 @@ final class TaskHistoryPrunerTest extends TestCase
         $result = $this->createPrunerWithDefaults()->run();
 
         self::assertTrue($result->isSuccess());
-        self::assertSame(6, $result->getValue());
+        self::assertSame(8, $result->getValue());
     }
 
     public function testPruneDeletesRunDataOfOldFinishedJobs(): void
@@ -111,6 +111,7 @@ final class TaskHistoryPrunerTest extends TestCase
         $this->assertNull($this->getJobFileStatus(2));
         $this->assertSame(0, $this->countRows('"runtime"."job_logs"', 'job_id = 1'));
         $this->assertSame(0, $this->countRows('"runtime"."job_data_groups"', 'job_id = 1'));
+        $this->assertSame(0, $this->countRows('"runtime"."job_data_group_items"', 'job_id = 1'));
     }
 
     /**
@@ -245,7 +246,7 @@ final class TaskHistoryPrunerTest extends TestCase
 
         self::assertTrue($result->isDatabaseFailure());
         self::assertSame('One or more prune statements failed.', $result->getMessage());
-        foreach (['job_listed_files', 'job_file_reasons', 'job_files', 'job_data_groups', 'job_logs'] as $candidate) {
+        foreach (['job_listed_files', 'job_file_reasons', 'job_files', 'job_data_groups', 'job_data_group_items', 'job_logs'] as $candidate) {
             self::assertSame($candidate === $table ? 1 : 0, $this->countRows('runtime.' . $candidate, '1 = 1'), $candidate);
         }
         if (!$orphan) {
@@ -260,7 +261,7 @@ final class TaskHistoryPrunerTest extends TestCase
      */
     public static function refusedPruneWrites(): iterable
     {
-        foreach (['job_listed_files', 'job_file_reasons', 'job_files', 'job_data_groups', 'job_logs'] as $table) {
+        foreach (['job_listed_files', 'job_file_reasons', 'job_files', 'job_data_groups', 'job_data_group_items', 'job_logs'] as $table) {
             if ($table !== 'job_file_reasons') {
                 yield $table . ' age' => [$table, false];
             }
@@ -482,6 +483,14 @@ final class TaskHistoryPrunerTest extends TestCase
         $stmt->bindValue(':job_id', $jobId, SQLITE3_INTEGER);
         $stmt->bindValue(':group_key', $groupKey, SQLITE3_TEXT);
         $stmt->execute();
+        $item = $this->db->prepare(
+            'INSERT INTO "runtime"."job_data_group_items" (job_id, group_key, list_key, position, item_json)
+             VALUES (:job_id, :group_key, \'moves\', 0, \'{}\')',
+        );
+        /** @var SqliteStatement $item */
+        $item->bindValue(':job_id', $jobId, SQLITE3_INTEGER);
+        $item->bindValue(':group_key', $groupKey, SQLITE3_TEXT);
+        $item->execute();
     }
 
     private function getJobFileStatus(int $id): ?string
