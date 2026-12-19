@@ -275,7 +275,7 @@ function build(host) {
         + `<button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="subtitles.wave-zoom" data-step="-1" aria-label="Zoom in" data-tooltip="Zoom in (the plus key, or Ctrl and the mouse wheel)">${iconHtml("zoom-in")}</button></span></div>`
         + "<div class=\"sm-wave-view\" data-wave-view tabindex=\"0\" role=\"group\" aria-label=\"Waveform of the video with a box for each cue\""
         + " aria-keyshortcuts=\"ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight Control+ArrowLeft Control+ArrowRight Control+Shift+ArrowLeft Control+Shift+ArrowRight Plus Minus\""
-        + " data-tooltip=\"Drag the edge of a cue's box to change its start or end, or its middle to move it, and click the sound to move the video there. With the strip focused, the left and right arrow keys scroll it and the plus and minus keys zoom it. With one cue selected, Shift and an arrow key move the cue, Ctrl and an arrow key move its start, and Ctrl, Shift, and an arrow key move its end, each by a tenth of a second.\">"
+        + " data-tooltip=\"Drag a cue's edge to change its start or end, or its middle to move it\">"
         + "<canvas data-wave-canvas aria-hidden=\"true\"></canvas><div class=\"sm-wave-cues\" data-wave-cues></div>"
         + "<div class=\"sm-wave-playhead\" data-wave-playhead hidden></div><p class=\"sm-wave-note\" data-wave-note hidden></p></div>"
         + "<div class=\"sm-wave-over\" data-wave-over aria-hidden=\"true\"><canvas data-wave-overview></canvas><div class=\"sm-wave-window\" data-wave-window></div></div>";
@@ -541,7 +541,7 @@ function scroll(host, share) {
  * @param {HTMLElement} host
  */
 function listen(host) {
-    const view = /** @type {HTMLElement} */ (host.querySelector("[data-wave-view]"));
+    const surface = /** @type {HTMLElement} */ (host.querySelector("[data-wave-view]"));
     const boxes = /** @type {HTMLElement} */ (host.querySelector("[data-wave-cues]"));
     const over = /** @type {HTMLElement} */ (host.querySelector("[data-wave-over]"));
 
@@ -558,7 +558,7 @@ function listen(host) {
         // The boxes are drawn again as the drag goes, so their holder keeps the pointer.
         boxes.setPointerCapture(event.pointerId);
         event.preventDefault();
-        view.focus({preventScroll: true});
+        surface.focus({preventScroll: true});
     });
     boxes.addEventListener("pointermove", (event) => {
         const strip = strips.get(host);
@@ -573,10 +573,10 @@ function listen(host) {
         drag.moved = true;
         const total = levels.length * 1000 / RATE;
         const at = viewOf(strip, total);
-        const by = (event.clientX - drag.x) / Math.max(1, view.clientWidth) * spanAt(at.zoom, total);
+        const by = (event.clientX - drag.x) / Math.max(1, surface.clientWidth) * spanAt(at.zoom, total);
         const times = dragged(drag, drag.edge, by);
         strip.cues[drag.index] = {...strip.cues[drag.index], ...times};
-        paintBoxes(host, strip, at.start, spanAt(at.zoom, total), view.clientWidth);
+        paintBoxes(host, strip, at.start, spanAt(at.zoom, total), surface.clientWidth);
         host.querySelector(`[data-wave-cue="${drag.index}"]`)?.classList.add("is-dragged");
         handlers?.preview(strip.root, drag.index, times.start, times.end);
     });
@@ -597,14 +597,14 @@ function listen(host) {
     boxes.addEventListener("pointerup", drop);
     boxes.addEventListener("pointercancel", drop);
 
-    view.addEventListener("click", (event) => {
+    surface.addEventListener("click", (event) => {
         const strip = strips.get(host);
         if (!strip || /** @type {Element} */ (event.target).closest("[data-wave-cue]")) {
             return;
         }
         handlers?.seek(strip.root, Math.max(0, Math.round(timeAt(host, event.clientX))));
     });
-    view.addEventListener("wheel", (event) => {
+    surface.addEventListener("wheel", (event) => {
         if (!soundOf(host).levels) {
             return;
         }
@@ -613,9 +613,9 @@ function listen(host) {
             zoom(host, event.deltaY > 0 ? 1 : -1, timeAt(host, event.clientX));
             return;
         }
-        scroll(host, (event.deltaX !== 0 ? event.deltaX : event.deltaY) / Math.max(1, view.clientWidth));
+        scroll(host, (event.deltaX !== 0 ? event.deltaX : event.deltaY) / Math.max(1, surface.clientWidth));
     }, {passive: false});
-    view.addEventListener("keydown", (event) => keys(host, event));
+    surface.addEventListener("keydown", (event) => keys(host, event));
 
     let pan = null;
     over.addEventListener("pointerdown", (event) => {

@@ -99,10 +99,9 @@ class Waveforms
      */
     private static function stamp(string $path): ?array
     {
-        $long = WindowsLongPath::forPhp($path);
-        clearstatcache(true, $long);
-        $size = @filesize($long);
-        $mtime = @filemtime($long);
+        clearstatcache(true, WindowsLongPath::forPhp($path));
+        $size = @filesize(WindowsLongPath::forPhp($path));
+        $mtime = @filemtime(WindowsLongPath::forPhp($path));
 
         return $size === false || $mtime === false ? null : [$size, $mtime];
     }

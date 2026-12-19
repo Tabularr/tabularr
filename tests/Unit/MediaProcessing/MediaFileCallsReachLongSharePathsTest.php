@@ -40,6 +40,7 @@ final class MediaFileCallsReachLongSharePathsTest extends TestCase
         'src/MediaProcessing/Subtitles/Received/ReceivedSubtitleStaging.php' => 'the received-subtitle staging folder',
         'src/MediaProcessing/Subtitles/Cleaning/SubtitleRegexProfile.php' => 'a profile file shipped with the program',
         'src/MediaProcessing/SpokenLanguage/SpokenLanguageListener.php' => 'the speech models and the stretches it cuts, in the data root',
+        'src/MediaProcessing/Subtitles/Waveform/WaveformReadLock.php' => 'the lock files of waveform reads, in the runtime folder',
     ];
 
     /** Single arguments under the data root, in files that otherwise handle media paths. */

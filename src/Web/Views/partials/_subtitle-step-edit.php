@@ -87,7 +87,7 @@ $ready = $panel['state'] === 'ready';
                     ?>
                     <span class="sm-edit-group">
                         <button type="button" class="btn btn--xs" data-action="subtitles.edit-wave" aria-pressed="false" data-edit-wave-toggle
-                                data-tooltip="Draws the sound of the video above the cues, with a box for each cue that you drag to change its times. The first time, Tabularr reads the sound from the video, which takes a few seconds for an episode and up to a minute and a half for a long film, and keeps it."><?= Icon::SubtitleWaveform->html() ?> <span data-edit-wave-label>Show Waveform</span></button>
+                                data-tooltip="Draws the video's sound above the cues, with a box to drag for each cue"><?= Icon::SubtitleWaveform->html() ?> <span data-edit-wave-label>Show Waveform</span></button>
                     </span>
                 </div>
                 <div class="sm-wave" data-edit-wave data-video-id="<?= (int) $panel['videoId'] ?>" data-step-keep="wave:<?= ViewEscape::escape($panel['focus']) ?>" data-step-keep-always hidden></div>

@@ -69,7 +69,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             ['running', 10, 'Event history (runtime database): ok.'],
             ['running', 15, 'Requests Plex made of the metadata provider (runtime database): ok.'],
             ['running', 20, 'Subtitle timing comparisons (runtime database): ok.'],
-            ['running', 25, 'Speech profiles and waveforms no longer kept (runtime database): ok.'],
+            ['running', 25, 'Speech profiles and waveforms no longer kept (runtime database): Dropped 0 speech profile(s) and waveform(s).'],
             ['running', 30, 'Checks against the audio no longer kept (runtime database): ok.'],
             ['running', 35, 'Stored counts nothing counted again (runtime database): ok.'],
             ['running', 40, 'Task metadata (main database): jobs done'],

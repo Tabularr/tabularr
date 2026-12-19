@@ -14,6 +14,7 @@ use App\MediaProcessing\Subtitles\Waveform\WaveformReadLock;
 use App\MediaProcessing\Subtitles\Waveform\Waveforms;
 use App\MediaProcessing\Subtitles\Waveform\WaveformStore;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * Mirrors: src/MediaProcessing/Subtitles/Waveform/Waveforms.php
@@ -24,25 +25,18 @@ use PHPUnit\Framework\TestCase;
  */
 final class WaveformsTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     private string $dir;
     private string $video;
 
     protected function setUp(): void
     {
-        $this->dir = sys_get_temp_dir() . '/tabularr-waveforms-' . bin2hex(random_bytes(4));
-        mkdir($this->dir . '/runtime', 0777, true);
+        $this->dir = $this->createTemporaryDirectory('waveforms');
+        mkdir($this->dir . '/runtime');
         $this->video = $this->dir . '/Episode.mkv';
         file_put_contents($this->video, str_repeat('v', 1234));
         touch($this->video, 1_700_000_000);
-    }
-
-    protected function tearDown(): void
-    {
-        @unlink($this->dir . '/runtime/waveform-locks/7.lock');
-        @rmdir($this->dir . '/runtime/waveform-locks');
-        @rmdir($this->dir . '/runtime');
-        @unlink($this->video);
-        @rmdir($this->dir);
     }
 
     public function testAKeptWaveformIsNotReadAgain(): void
