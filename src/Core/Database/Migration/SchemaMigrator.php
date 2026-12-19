@@ -851,87 +851,94 @@ class SchemaMigrator
             $this->recordFatal($step, $reason, $fromVersion, $currentVersion);
         });
 
-        // Read before the first step, so what {@see upgradeFreedBytes()} reports is this
-        // walk's own doing rather than a freelist an earlier upgrade or a large delete left.
-        // Both pragmas are header reads, so this costs nothing next to the steps themselves.
-        $freeBytesBefore = SqliteFreeSpace::bytes($this->db);
+        try {
+            // Read before the first step, so what {@see upgradeFreedBytes()} reports is this
+            // walk's own doing rather than a freelist an earlier upgrade or a large delete left.
+            // Both pragmas are header reads, so this costs nothing next to the steps themselves.
+            $freeBytesBefore = SqliteFreeSpace::bytes($this->db);
 
-        // A step at any version may leave a refresh owed, so the table that records it
-        // exists before the first step rather than from v129 on.
-        $tableResult = $this->owedRefreshes->ensureTable();
-        if ($tableResult->isFailure()) {
-            $this->failWalk('Creating the notices table', $tableResult->getMessage(), $fromVersion, $currentVersion);
-            return;
-        }
-
-        // A refusal from before the walk belongs to no step.
-        $this->ddl->takeFailures();
-        foreach (self::migrationSteps() as $step) {
-            if ($step->targetVersion() <= $currentVersion) {
-                continue; // Already applied on an earlier boot.
-            }
-            $stepResult = $watch->run($step, fn(): Result => $step->apply($this->db, $this->ddl, $this->logger));
-            if ($stepResult->isFailure()) {
-                $this->ddl->takeFailures();
-                $this->failStep($step, $stepResult->getMessage(), $fromVersion, $currentVersion);
+            // A step at any version may leave a refresh owed, so the table that records it
+            // exists before the first step rather than from v129 on.
+            $tableResult = $this->owedRefreshes->ensureTable();
+            if ($tableResult->isFailure()) {
+                $this->failWalk('Creating the notices table', $tableResult->getMessage(), $fromVersion, $currentVersion);
                 return;
             }
-            // A step that reports success over a column, index, or name SQLite refused would be
-            // stamped without it for good, so the refusal fails the step.
-            $refused = $this->ddl->takeFailures();
-            if ($refused !== []) {
-                $this->failStep($step, implode(' ', $refused), $fromVersion, $currentVersion);
-                return;
-            }
-            // Recorded before the stamp, so a crash between the two runs the step and the
-            // record again, and the second insert writes nothing.
-            if ($step instanceof LeavesRefreshOwed) {
-                $recorded = $this->owedRefreshes->record($step);
-                if ($recorded->isFailure()) {
-                    $this->failStep($step, $recorded->getMessage(), $fromVersion, $currentVersion);
+
+            // A refusal from before the walk belongs to no step.
+            $this->ddl->takeFailures();
+            foreach (self::migrationSteps() as $step) {
+                if ($step->targetVersion() <= $currentVersion) {
+                    continue; // Already applied on an earlier boot.
+                }
+                $stepResult = $watch->run($step, fn(): Result => $step->apply($this->db, $this->ddl, $this->logger));
+                if ($stepResult->isFailure()) {
+                    $this->ddl->takeFailures();
+                    $this->failStep($step, $stepResult->getMessage(), $fromVersion, $currentVersion);
                     return;
                 }
-                $this->logger->verbose(sprintf(
-                    'Migration step to v%d left %d refreshes owed.',
-                    $step->targetVersion(),
-                    $recorded->getValue(),
-                ), LogCategory::forClass(self::class));
+                // A step that reports success over a column, index, or name SQLite refused would be
+                // stamped without it for good, so the refusal fails the step.
+                $refused = $this->ddl->takeFailures();
+                if ($refused !== []) {
+                    $this->failStep($step, implode(' ', $refused), $fromVersion, $currentVersion);
+                    return;
+                }
+                // Recorded before the stamp, so a crash between the two runs the step and the
+                // record again, and the second insert writes nothing.
+                if ($step instanceof LeavesRefreshOwed) {
+                    $recorded = $this->owedRefreshes->record($step);
+                    if ($recorded->isFailure()) {
+                        $this->failStep($step, $recorded->getMessage(), $fromVersion, $currentVersion);
+                        return;
+                    }
+                    $this->logger->verbose(sprintf(
+                        'Migration step to v%d left %d refreshes owed.',
+                        $step->targetVersion(),
+                        $recorded->getValue(),
+                    ), LogCategory::forClass(self::class));
+                }
+                $this->db->exec('PRAGMA user_version = ' . $step->targetVersion());
+                $currentVersion = $step->targetVersion();
+                $this->state->markStepComplete(
+                    $fromVersion,
+                    $currentVersion,
+                    self::SCHEMA_VERSION,
+                    $this->firstPendingLabel($currentVersion),
+                    $backup,
+                    $this->backupStep,
+                    $this->backupSkipped,
+                )->log($this->resultHandler, __METHOD__);
             }
-            $this->db->exec('PRAGMA user_version = ' . $step->targetVersion());
-            $currentVersion = $step->targetVersion();
-            $this->state->markStepComplete(
-                $fromVersion,
-                $currentVersion,
-                self::SCHEMA_VERSION,
-                $this->firstPendingLabel($currentVersion),
-                $backup,
-                $this->backupStep,
-                $this->backupSkipped,
-            )->log($this->resultHandler, __METHOD__);
-        }
 
-        $this->currentSchema->ensure();
-        // A step that rebuilds or renames a table, or adds an index, leaves a table or an index
-        // without planner statistics until Prune History and Logs refreshes them that night. On a
-        // library migrated from schema 278 this took 1.8 s, and it kept a metadata merge at 0.3 s
-        // rather than 117 s.
-        $analyzed = $this->ddl->analyzeTablesWithoutStatistics();
-        $this->ddl->forgetEmptyStatistics();
-        $this->db->exec('PRAGMA user_version = ' . self::SCHEMA_VERSION);
-        $this->state->markComplete(self::SCHEMA_VERSION)->log($this->resultHandler, __METHOD__);
-        $this->attachSiblingDatabases();
-        $this->upgradeFreedBytes = $this->freedSince($freeBytesBefore);
-        // Only the forward walk announces, because a fresh build is an installation rather than
-        // an upgrade and there is nobody it would be news to. The composition root reads this and
-        // records the event, so this class stays free of the recorder and its forty-odd test
-        // construction sites stay free of a stub for it.
-        $this->upgradeAnnouncement = sprintf('Database upgraded to schema version %d.', self::SCHEMA_VERSION);
-        $this->logger->verbose(sprintf(
-            'Database migrated forward to schema version %d (%.2fms), and analyzed %s table(s) that had no statistics or an index without them.',
-            self::SCHEMA_VERSION,
-            ($this->monotonicClock->now() - $startedAt) * 1000,
-            CountFormatter::format(count($analyzed)),
-        ), LogCategory::forClass(self::class));
+            $this->currentSchema->ensure();
+            // A step that rebuilds or renames a table, or adds an index, leaves a table or an index
+            // without planner statistics until Prune History and Logs refreshes them that night. On a
+            // library migrated from schema 278 this took 1.8 s, and it kept a metadata merge at 0.3 s
+            // rather than 117 s.
+            $analyzed = $this->ddl->analyzeTablesWithoutStatistics();
+            $this->ddl->forgetEmptyStatistics();
+            $this->db->exec('PRAGMA user_version = ' . self::SCHEMA_VERSION);
+            $this->state->markComplete(self::SCHEMA_VERSION)->log($this->resultHandler, __METHOD__);
+            $this->attachSiblingDatabases();
+            $this->upgradeFreedBytes = $this->freedSince($freeBytesBefore);
+            // Only the forward walk announces, because a fresh build is an installation rather than
+            // an upgrade and there is nobody it would be news to. The composition root reads this and
+            // records the event, so this class stays free of the recorder and its forty-odd test
+            // construction sites stay free of a stub for it.
+            $this->upgradeAnnouncement = sprintf('Database upgraded to schema version %d.', self::SCHEMA_VERSION);
+            $this->logger->verbose(sprintf(
+                'Database migrated forward to schema version %d (%.2fms), and analyzed %s table(s) that had no statistics or an index without them.',
+                self::SCHEMA_VERSION,
+                ($this->monotonicClock->now() - $startedAt) * 1000,
+                CountFormatter::format(count($analyzed)),
+            ), LogCategory::forClass(self::class));
+        } finally {
+            // The watch's shutdown function holds it for the rest of the process, so the walk
+            // takes back what it handed the watch, which holds this migrator and its database.
+            // A fatal error skips this, so the watch still records it.
+            $watch->disarm();
+        }
     }
 
     /**

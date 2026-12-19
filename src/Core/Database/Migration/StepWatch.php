@@ -68,10 +68,11 @@ final class StepWatch
 
     /**
      * Hands a step that PHP stopped, and the reason in words, to `$onFatal`, which records the
-     * failure. The shutdown function is registered once for this watch, and it holds the watch
-     * only weakly, because `$onFatal` holds the migrator and its database, which a shutdown
-     * function holding the watch would keep open until the process ends. A fatal error leaves the
-     * step's frame and the watch in it alive until after the shutdown functions ran.
+     * failure. The shutdown function is registered once for this watch and holds it, because a
+     * fatal error can free the objects of the frames it ended before the shutdown functions run,
+     * as PHP 8.6 does, so the watch must not depend on the frame of the walk that made it. The
+     * walk calls {@see disarm()} when it ends, so the migrator and the database that `$onFatal`
+     * holds are not kept for the rest of the process.
      *
      * @param \Closure(MigrationStep, string): void $onFatal
      */
@@ -80,11 +81,17 @@ final class StepWatch
         $this->onFatal = $onFatal;
         if (!$this->armed) {
             $this->armed = true;
-            $watch = \WeakReference::create($this);
-            register_shutdown_function(static function () use ($watch): void {
-                $watch->get()?->afterShutdown(error_get_last());
+            register_shutdown_function(function (): void {
+                $this->afterShutdown(error_get_last());
             });
         }
+    }
+
+    /** Lets go of what {@see arm()} was handed, once the walk it watches ended. */
+    public function disarm(): void
+    {
+        $this->onFatal = null;
+        $this->current = null;
     }
 
     /**
