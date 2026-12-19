@@ -809,7 +809,11 @@ class MusicTagIdentityRefiner
             }
             $layout['entries'][$key] = $entryId;
         }
-        $relink = $this->mediaIdentityRepository->replaceItemEntryLinks($itemId, $titleId, [$entryId], $now);
+        // A song of another release that leaves a track of another edition was put there by the
+        // merge of every release onto the album's tracks, so its History keeps no link to it.
+        $leftOtherEditions = $position['edition'] !== '' && $current !== []
+            && array_filter($current, static fn(int $old): bool => self::editionOf($layout['entries'], $old) === $position['edition']) === [];
+        $relink = $this->mediaIdentityRepository->replaceItemEntryLinks($itemId, $titleId, [$entryId], $now, correctsAMerge: $leftOtherEditions);
         if ($relink->isFailure()) {
             return 'relink: ' . $relink->getMessage();
         }
@@ -940,6 +944,19 @@ class MusicTagIdentityRefiner
         }
 
         return true;
+    }
+
+    /**
+     * The edition of an album's track, read from its position key, or null for a track the layout
+     * does not hold.
+     *
+     * @param array<string, int> $entries
+     */
+    private static function editionOf(array $entries, int $entryId): ?string
+    {
+        $key = array_search($entryId, $entries, true);
+
+        return is_string($key) ? explode('|', $key, 2)[0] : null;
     }
 
     /** @param array{edition: string, disc: int, track: int} $position */

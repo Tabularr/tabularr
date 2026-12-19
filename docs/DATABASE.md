@@ -657,7 +657,8 @@ file", "A side file has a line of its own", and "A whole album in one file" cove
 before held, and makes `idx_media_volumes_title_number` again with the same name and condition on
 the title, the edition, and the number, removing no index. It then reads each album that has a
 track two songs share and gives each song of another release a track at the same disc and number on its release's edition, as `AlbumEditions` decides for
-a scan, keeping the links it moves in `media_entry_item_spans` and moving its media server rows, while
+a scan, moving its links with no row in `media_entry_item_spans`, because the track it leaves was a
+wrong merge, and moving its media server rows, while
 the Lidarr rows stay on the album's own edition. One transaction covers it. MEDIA_IDENTITY.md "Two
 releases in one album folder" covers the rest.
 
@@ -689,6 +690,14 @@ and the item's ID at the media manager for `media-manager-path` rows, the trigge
 `connections_file_added_in_use` that records a media server turned on, off, or deleted as a
 `file-added-dates` row, and the three triggers that settle a `trash-record` row once the trash
 ledger records its copy. One transaction covers it, and a second run finds no table to move.
+
+`V364MovedSongsKeepNoMergedLinks` deletes from `media_entry_item_spans` each link that a song of
+another release, or a side file of it, left on a track of another release of the same album when
+V360 or a scan gave it its release's track, which an install built between V360 and V364 holds. A
+row is such a link when the line now holds a track of a release other than the album's own, the row
+names a track of another release of the same album, and the row ended when the release's disc was
+made or later, so a link the song left before its release had a disc stays. One statement covers
+it.
 
 ### Change journal
 
