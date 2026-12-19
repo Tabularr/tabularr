@@ -214,18 +214,26 @@ final class FileCompareControllerTest extends TestCase
         $reader = $this->createMock(SubtitleOutputCompareReader::class);
         $reader->expects($this->once())->method('compare')->with('/media/.tmp/Movie.mkv', 2, 'ass', 3)
             ->willReturn(Result::commandFailure('The Before track, subtitle 3 of the video, could not be read.'));
-        /** @param array<string, mixed> $query */
-        $request = static fn(array $query): Request => (new Request('GET', '/partials/staged/8/outputs/0/subtitle-tracks/compare', $query))->withRouteParams(['id' => '8', 'index' => '0']);
 
         $body = (string) $this->controller(subjects: $subjects, outputCompare: $reader)
-            ->subtitleTracks($request(['before' => '2', 'before_format' => 'ass', 'after' => '3', 'name' => 'Subtitle 4, Signs (Converted from ASS)']), PlaybackSource::StagedOutput)->getBody();
+            ->subtitleTracks(self::trackCompare(['before' => '2', 'before_format' => 'ass', 'after' => '3', 'name' => 'Subtitle 4, Signs (Converted from ASS)']), PlaybackSource::StagedOutput)->getBody();
 
         self::assertStringContainsString('Subtitle 4, Signs (Converted from ASS)', $body);
         self::assertStringContainsString('The track it was made from', $body);
         self::assertStringContainsString('The Before track, subtitle 3 of the video, could not be read.', $body);
 
-        $same = (string) $this->controller()->subtitleTracks($request(['before' => '3', 'before_format' => 'ass', 'after' => '3']), PlaybackSource::StagedOutput)->getBody();
+        $same = (string) $this->controller()->subtitleTracks(self::trackCompare(['before' => '3', 'before_format' => 'ass', 'after' => '3']), PlaybackSource::StagedOutput)->getBody();
         self::assertStringContainsString('These two tracks are not a subtitle track and the track it was made from.', $same);
+    }
+
+    /**
+     * The request for the compare of two subtitle tracks of staged output 0 of staged row 8.
+     *
+     * @param array<string, mixed> $query
+     */
+    private static function trackCompare(array $query): Request
+    {
+        return (new Request('GET', '/partials/staged/8/outputs/0/subtitle-tracks/compare', $query))->withRouteParams(['id' => '8', 'index' => '0']);
     }
 
     /** The run and the path come from the request, and what the reader refuses is the dialog's text. */
