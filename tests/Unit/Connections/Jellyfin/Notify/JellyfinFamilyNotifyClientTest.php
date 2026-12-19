@@ -130,13 +130,14 @@ final class JellyfinFamilyNotifyClientTest extends TestCase
     /**
      * Files a library scan found gone from a series the server holds reach Jellyfin as a library scan
      * of each gone file's path, because Jellyfin keeps a gone episode after a library scan of the
-     * series folder, and reach Emby as the series folder. A movie's folder still reaches Jellyfin
+     * series folder, and reach Emby as the series folder. Files gone from an artist's folder, which
+     * no lab measured, reach both as that folder, and a movie's folder still reaches Jellyfin
      * through its whole library. Never a metadata refresh.
      */
     public function testFilesGoneFromAHeldSeriesReachJellyfinByTheirOwnPathsAndEmbyByTheSeriesFolder(): void
     {
         $api = self::createStub(JellyfinFamilyApiClient::class);
-        $api->method('getLibraries')->willReturn(Result::successWithArray([['Name' => 'TV', 'Locations' => ['/srv/tv']], ['Name' => 'Films', 'Locations' => ['/srv/films']]]));
+        $api->method('getLibraries')->willReturn(Result::successWithArray([['Name' => 'TV', 'Locations' => ['/srv/tv']], ['Name' => 'Films', 'Locations' => ['/srv/films']], ['Name' => 'Music', 'Locations' => ['/srv/music']]]));
         $told = new \ArrayObject();
         $api->method('notifyLibraryUpdates')->willReturnCallback(static function (string $baseUrl, string $token, array $updates) use ($told): Result {
             $told->append([$baseUrl, $updates]);
@@ -146,6 +147,7 @@ final class JellyfinFamilyNotifyClientTest extends TestCase
         $updates = [
             ['path' => '/srv/tv/Show', 'type' => MediaServerUpdateType::Deleted, 'held' => 'series', 'goneFiles' => ['/srv/tv/Show/Season 01/a.mkv', '/srv/tv/Show/Season 02/b.mkv']],
             ['path' => '/srv/films/Film (2001)', 'type' => MediaServerUpdateType::Deleted, 'held' => 'movie', 'goneFiles' => ['/srv/films/Film (2001)/Film (2001).mkv']],
+            ['path' => '/srv/music/Artist', 'type' => MediaServerUpdateType::Deleted, 'held' => 'music', 'goneFiles' => ['/srv/music/Artist/Album/01.flac']],
         ];
         $jellyfin = new Connection('jellyfin', 'Jellyfin', 'jellyfin', true, 'jellyfin', 8096, false, '', 'token', '');
 
@@ -158,8 +160,8 @@ final class JellyfinFamilyNotifyClientTest extends TestCase
         self::assertSame(["library\0/srv/films"], array_keys($forJellyfin->atRunEnd));
         self::assertSame([], $forEmby->atRunEnd);
         self::assertSame([
-            ['http://jellyfin', [['path' => '/srv/tv/Show/Season 01/a.mkv', 'type' => MediaServerUpdateType::Deleted], ['path' => '/srv/tv/Show/Season 02/b.mkv', 'type' => MediaServerUpdateType::Deleted]]],
-            ['http://emby', [['path' => '/srv/tv/Show', 'type' => MediaServerUpdateType::Deleted], ['path' => '/srv/films/Film (2001)', 'type' => MediaServerUpdateType::Deleted]]],
+            ['http://jellyfin', [['path' => '/srv/tv/Show/Season 01/a.mkv', 'type' => MediaServerUpdateType::Deleted], ['path' => '/srv/tv/Show/Season 02/b.mkv', 'type' => MediaServerUpdateType::Deleted], ['path' => '/srv/music/Artist', 'type' => MediaServerUpdateType::Deleted]]],
+            ['http://emby', [['path' => '/srv/tv/Show', 'type' => MediaServerUpdateType::Deleted], ['path' => '/srv/films/Film (2001)', 'type' => MediaServerUpdateType::Deleted], ['path' => '/srv/music/Artist', 'type' => MediaServerUpdateType::Deleted]]],
         ], $told->getArrayCopy());
     }
 
