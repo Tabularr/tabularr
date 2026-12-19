@@ -390,6 +390,31 @@ export function followElsewhere(event) {
         named.forEach((id) => ownMarks.delete(id));
         return;
     }
+    oweStrip();
+}
+
+/**
+ * Draws the strip again when the background has read again the alerts of its row or of a row of
+ * its walk, as when a check against the audio ends, because the strip shows its row's alerts and
+ * marks in the bar the steps that fix the alerts of every row of its walk. The rows of the list
+ * draw themselves again on the same event, so the strip and its row say the same.
+ *
+ * @param {CustomEvent} event `new-subtitles-read`
+ */
+export function followRead(event) {
+    const strip = managerRoot()?.querySelector("#new-subtitles-strip");
+    if (stripOwed || !(strip instanceof HTMLElement)) {
+        return;
+    }
+    const own = new Set([String(strip.dataset.newSubtitleId || ""), ...walkParams().getAll("walk[]")]);
+    const read = Array.isArray(event.detail?.rows) ? event.detail.rows.map(String) : [];
+    if (read.some((id) => own.has(id))) {
+        oweStrip();
+    }
+}
+
+/** Sends one drawing of the strip once the events that ask for it now have all been heard. */
+function oweStrip() {
     stripOwed = true;
     setTimeout(() => {
         stripOwed = false;
@@ -399,6 +424,7 @@ export function followElsewhere(event) {
 
 document.addEventListener(WALK_EVENT, (event) => followWalk(/** @type {CustomEvent} */ (event)));
 document.addEventListener("new-subtitles-changed", (event) => followElsewhere(/** @type {CustomEvent} */ (event)));
+document.addEventListener("new-subtitles-read", (event) => followRead(/** @type {CustomEvent} */ (event)));
 // A change made while live updates were down reached nobody, so the strip is drawn again.
 document.addEventListener("live-updates-opened", (event) => followElsewhere(/** @type {CustomEvent} */ (event)));
 document.addEventListener("htmx:beforeRequest", followOwnMark);
