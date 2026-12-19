@@ -90,6 +90,20 @@ enum FixRule: string
     case LetterLBeforeContraction = 'letter_l_before_contraction';
     case LetterLForI = 'letter_l_for_i';
     case LowercaseI = 'lowercase_i';
+    case BracketReadAsLetter = 'bracket_read_as_letter';
+    case DoubleLMisread = 'double_l_misread';
+    case SlashForI = 'slash_for_i';
+    case LetterLJoinedToAWord = 'letter_l_joined_to_a_word';
+    case ExclamationMarkReadAsLetter = 'exclamation_mark_read_as_letter';
+    case CapitalOInsideAWord = 'capital_o_inside_a_word';
+    case ZeroForO = 'zero_for_o';
+    case OneAfterI = 'one_after_i';
+    case OneForI = 'one_for_i';
+    case ContractionMisread = 'contraction_misread';
+    case WordsReadAsOne = 'words_read_as_one';
+    case ContractionWithoutApostrophe = 'contraction_without_apostrophe';
+    case ApostropheReadAsFullStop = 'apostrophe_read_as_full_stop';
+    case IanReadAsLan = 'ian_read_as_lan';
     case BrokenContraction = 'broken_contraction';
     case TagCase = 'tag_case';
     case DashBesideNote = 'dash_beside_note';
@@ -112,7 +126,9 @@ enum FixRule: string
             self::TagAloneOnRow, self::DoubledTopTag, self::StrayBrace, self::UnclosedItalic, self::BrokenNote, self::LostNote,
             self::HtmlEscapeCodes, self::BrokenApostrophe, self::BrokenEllipsis, self::EscapedQuotationMark, self::LineBreakCodes,
             self::WebVttHeader, self::StrayCueNumber, self::PipeForI, self::LetterLBeforeContraction, self::LetterLForI,
-            self::LowercaseI, self::BrokenContraction, self::TagCase, self::SplitPossessive => FixReason::TextNormalized,
+            self::LowercaseI, self::BracketReadAsLetter, self::DoubleLMisread, self::SlashForI, self::LetterLJoinedToAWord, self::ExclamationMarkReadAsLetter, self::CapitalOInsideAWord,
+            self::ZeroForO, self::OneAfterI, self::OneForI, self::ContractionMisread, self::WordsReadAsOne, self::ContractionWithoutApostrophe,
+            self::ApostropheReadAsFullStop, self::IanReadAsLan, self::BrokenContraction, self::TagCase, self::SplitPossessive => FixReason::TextNormalized,
             self::PilcrowNote, self::SymbolLyricMarkers => FixReason::OtherLyricMarkers,
             self::EqualsLyricMarkers => FixReason::EqualsToNotes,
             self::ChineseCharacters => FixReason::ChineseCharactersRemoved,
@@ -198,10 +214,24 @@ enum FixRule: string
             self::Smiley => 'removed a smiley',
             self::BoldAndUnderline => 'removed a bold or underline tag',
             self::LongSpace => 'wrote a run of four or more spaces as a double dash',
-            self::PipeForI => 'wrote a capital I that OCR read as a pipe, as in |\'m, as I',
+            self::PipeForI => 'wrote a capital I that OCR read as a pipe, as in |\'m or So was |, as I',
             self::LetterLBeforeContraction => 'wrote a capital I that OCR read as the letter L before a contraction, as in l\'m, as I',
-            self::LetterLForI => 'wrote a capital I that OCR read as a small L standing alone, as in l have, as I',
+            self::LetterLForI => 'wrote a capital I that OCR read as a small L standing alone, as in l have or I-l was, as I',
             self::LowercaseI => 'wrote a small i standing alone, as in i think, as a capital I',
+            self::BracketReadAsLetter => 'wrote a closing bracket that OCR read as a letter before a colon, as in [ON TVI:, or as a pipe at the end of a line, as a bracket',
+            self::DoubleLMisread => 'wrote the ll that OCR read as one l after a word such as I or you, or as three, as in I\'l, I\'lll, or willl, as ll',
+            self::SlashForI => 'wrote a capital I that OCR read as a slash before a contraction, as in /\'m, as I',
+            self::LetterLJoinedToAWord => 'wrote a capital I that OCR read as a small L joined to the word after it, as in lcan\'t or lsn\'t, as I',
+            self::ExclamationMarkReadAsLetter => 'wrote an exclamation mark that OCR read as a one, a small L, or a pipe beside another, as in Hey!1 or youl!, as an exclamation mark',
+            self::CapitalOInsideAWord => 'wrote a capital O that OCR read inside a word of small letters, as in yOu, as a small o',
+            self::ZeroForO => 'wrote an o that OCR read as a zero, as in S0 for So or everyb0dy, as an o',
+            self::OneAfterI => 'removed a one that OCR read after the word I, as in I1 think',
+            self::OneForI => 'wrote a capital I that OCR read as a one, as in 1t or I-1 see, as an I',
+            self::ContractionMisread => 'wrote I\'m that OCR read as I\'am as I\'m',
+            self::WordsReadAsOne => 'parted two words that OCR read as one, as in itis or ofthe',
+            self::ContractionWithoutApostrophe => 'added the apostrophe that OCR lost from a contraction that is no word without it, as in Dont',
+            self::ApostropheReadAsFullStop => 'wrote an apostrophe that OCR read as a full stop or a comma with a space on each side, inside a word such as didn\'t, as an apostrophe',
+            self::IanReadAsLan => 'wrote the name Ian that OCR read as lan as Ian',
             self::BrokenContraction => 'wrote a quotation mark or a broken character inside a contraction, as in can"t, as an apostrophe',
             self::TagCase => 'wrote an italic or bold tag in capitals, such as <I>, in small letters',
             self::DashBesideNote => 'removed a dash between a music note and the edge of its line',

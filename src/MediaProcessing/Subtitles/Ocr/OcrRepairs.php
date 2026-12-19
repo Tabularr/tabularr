@@ -4,22 +4,23 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Ocr;
 
-use App\MediaProcessing\Subtitles\Fixing\EnglishOcrPatterns;
+use App\MediaProcessing\Subtitles\Fixing\OcrMisreadings;
 
 /**
  * The repairs Tabularr makes to what Tesseract read from a picture subtitle.
  *
- * English text takes Fix Subtitles' four repairs of a capital I, which {@see EnglishOcrPatterns}
- * holds for both, and the repairs measured on 5,256 cues of real English Blu-ray subtitles on
- * 2026-12-17. Italian text takes the repair of Io, which Tesseract reads as lo, French text the
- * repairs of Il read as two bars and of a speaker's star read as x, and Greek text is made
+ * Each repair of a language that changes no correct typed text is in {@see OcrMisreadings}, which
+ * Fix Subtitles' Repair Text Errors makes from the same list, so the two never repair differently.
+ * The repairs here are the OCR task's alone. English text takes those of {@see ENGLISH}, which
+ * change correct typed lines, such as Formula 1 and the slang fo sho, so only text read from a
+ * picture gets them. Italian text takes the repair of Io, which Tesseract reads as lo, French text
+ * the repairs of Il read as two bars and of a speaker's star read as x, and Greek text is made
  * monotonic, because Tesseract writes polytonic marks modern Greek does not use. Text of every
  * language takes the repairs of the music note, because Tesseract has no music note in any model
  * and reads one as another sign whatever the language. Each repair was kept only where it changed
  * no cue that was already right on the cues it was tuned on. The repairs of the music note, of
- * French, of a DVB dash, and of Ian also change no line of 400,000 typed subtitle lines of each of
- * the twelve languages Tabularr installs a model for, whole or wrapped into two lines, apart from
- * the Ian of English names that an earlier reading of a picture wrote as lan.
+ * French, and of a DVB dash also change no line of 400,000 typed subtitle lines of each of the
+ * twelve languages Tabularr installs a model for, whole or wrapped into two lines.
  */
 final class OcrRepairs
 {
@@ -92,25 +93,19 @@ final class OcrRepairs
     ];
 
     /**
-     * The repairs of English text measured on real subtitles, after the four of Fix Subtitles, which
-     * leave an I right after a dash alone: an I read as a small L or a pipe right after a line's
-     * dialogue dash, as in -l can't; a pipe and a space before a contraction, as in | 'm; a slash
-     * standing alone before a small word, as in / may, which italic lyrics give; a one next to am or
-     * before a verb a sentence starts with, as in am 1? and 1 think; to read as fo; a pipe standing
-     * alone before a comma or a full stop, as in So was |; and the name Ian read as lan, whose capital
-     * I a broadcast's font draws as Tesseract reads a small L, which is no English word in small
-     * letters, while LAN in capitals is one and stays.
+     * The repairs of English text that only the OCR task makes, after those of
+     * {@see OcrMisreadings}, because each changes correct typed text too: a slash standing alone
+     * before a small word, as in / may, which italic lyrics give, while a typed line writes a slash
+     * between two words; a one next to am or before a verb a sentence starts with, as in am 1? and
+     * 1 think, which would also change the 1 of Formula 1 had; and to read as fo, which would also
+     * change the slang fo sho.
      *
      * @var array<non-empty-string, string>
      */
     public const array ENGLISH = [
-        '/^(-\h?)[l|](?=\h|[\'’](?:ll|m|d|ve)\b)/mu' => '$1I',
-        '/(?<![\p{L}\p{N}])\|\h(?=[\'’](?:ll|m|d|ve)\b)/u' => 'I',
         '/(?<=^|\h|>|♪)(?<![\p{L}\p{N}\/])\/(?=\h\p{Ll})/mu' => 'I',
         '/(?<=\b[Aa]m\h)1(?=[?!.,]|$)|(?<![\p{L}\p{N},.])1(?=\h(?:am|was|have|had|will|can|think|know|mean|just|don\'t|didn\'t)\b)/mu' => 'I',
         '/(?<![\p{L}\'’])fo(?![\p{L}\'’])/u' => 'to',
-        '/(?<![\p{L}\p{N}|])\|(?=[.,!?;:])/u' => 'I',
-        '/(?<![\p{L}\p{N}\'’\-])lan(?![\p{L}\p{N}\-])/u' => 'Ian',
     ];
 
     /**
@@ -139,9 +134,7 @@ final class OcrRepairs
         if ($language !== 'eng') {
             return $text;
         }
-        foreach (EnglishOcrPatterns::ALL as $patterns) {
-            $text = self::apply($text, $patterns);
-        }
+        $text = OcrMisreadings::repair($text, 'eng');
         $text = self::apply($text, self::ENGLISH);
         // The notes again, because a J before an I read as | or 1 meets a letter only once the I is repaired.
         $text = self::apply(self::apply($text, self::ENGLISH_MUSIC_NOTE), self::MUSIC_NOTE);

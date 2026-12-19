@@ -1,0 +1,135 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaProcessing\Subtitles\Fixing;
+
+/**
+ * The repairs of what OCR misreads, which Fix Subtitles' Repair Text Errors makes in a subtitle of
+ * the language and Convert Embedded Picture Subtitles to SRT Files makes in what Tesseract read of
+ * the language, from this one list, so the two never repair differently and New Subtitles' Text
+ * errors alert counts every one.
+ *
+ * A repair is here only when it changes no line of 400,000 typed subtitle lines of its language,
+ * whole or wrapped into two lines, because Repair Text Errors promises to change no correct text.
+ * A repair that changes typed lines stays in the OCR task alone, in
+ * {@see \App\MediaProcessing\Subtitles\Ocr\OcrRepairs}. Each repair is a case of {@see FixRule},
+ * whose sentence says what OCR misread, and its patterns, which run in the order given.
+ */
+final class OcrMisreadings
+{
+    /**
+     * The repairs of English text, in the order they run. They run only on English text, because
+     * French and Italian write l' and a lone i, which the first repairs would change.
+     *
+     * @var array<string, array<non-empty-string, string>>
+     */
+    public const array ENGLISH = [
+        // A closing bracket read as I, a small L, a pipe, a one, or J before a colon, as in [ON TVI:, where no bracket closes later in the cue, and one read as a pipe at the end of a line, as in [ Screaming |. It comes before the repairs of a pipe, which would read that pipe as I.
+        FixRule::BracketReadAsLetter->value => [
+            '/\[([^\[\]\n]*\p{Lu})[Il|1J](?=:)(?![^\[]*\])/u' => '[$1]',
+            '/(\[[^\[\]\n]*?)\|(?=\h*$)/mu' => '$1]',
+        ],
+        // I read as a pipe: before a contraction or a word in small letters, as in |'m or | think, standing alone between spaces or before a punctuation mark, as in So was |., and joined to a name, as in |zayoi. A pipe between words of another kind, such as a name in capitals, and two pipes in a row stay.
+        FixRule::PipeForI->value => [
+            '/(?<![\p{L}\p{N}<\/\-])\|(?=[\'’](?:ll|m|d|ve)\b|\h+\p{Ll})/u' => 'I',
+            '/(?<![\p{L}\p{N}])\|\h(?=[\'’](?:ll|m|d|ve)\b)/u' => 'I',
+            '/(?<![\p{L}\p{N}|])\|(?=[.,!?;:])/u' => 'I',
+            '/(?<=\h|^)\|(?=\h|$)/mu' => 'I',
+            '/(?<![\p{L}\p{N}|])\|(?=\p{Ll}{2})/u' => 'I',
+        ],
+        // I read as a slash before a contraction, as in /'m.
+        FixRule::SlashForI->value => ['/(?<![\p{L}\p{N}\/])\/(?=[\'’](?:ll|m|d|ve)\b)/u' => 'I'],
+        // I read as a small or capital L before a contraction, as in l'm or L'll.
+        FixRule::LetterLBeforeContraction->value => ['/(?<![\p{L}\p{N}<\/\-\'’])[lL](?=[\'’](?:ll|m|d|ve)\b)/u' => 'I'],
+        // I read as a small L standing alone: before a word, as in l have, after a dialogue dash, as in -l can't, after the dash of a stammer, as in I-l was, and beside an ellipsis, as in l... or ...l guess. A capital L, as in L.A. or a name, a unit after a number, as in 2 l, and a word that starts with l after a dash, as in -like, stay.
+        FixRule::LetterLForI->value => [
+            '/(?<![\p{L}\p{N}<\/\-\'’.])(?<!\d\h)l(?=\h+\p{L})/u' => 'I',
+            '/^(-\h?)[l|](?=\h|[\'’](?:ll|m|d|ve)\b)/mu' => '$1I',
+            '/(?<=\bI-)l(?=[\h\-.,!?…]|[\'’])/u' => 'I',
+            '/(?<![\p{L}\p{N}\'’])l(?=\.\.\.|…)/u' => 'I',
+            '/(?<=\.\.\.|…)l(?=\h+\p{L})/u' => 'I',
+        ],
+        // I read as a small L joined to the word after it, as in lcan't, which is I can't, and lsn't, which is Isn't.
+        FixRule::LetterLJoinedToAWord->value => [
+            '/(?<![\p{L}\p{N}\'’\-])l(?=(?:can|won|don|didn|couldn|wouldn|shouldn|wasn|haven|hadn)[\'’]t(?![\p{L}\p{N}]))/u' => 'I ',
+            '/(?<![\p{L}\p{N}\'’\-])l(?=sn[\'’]t(?![\p{L}\p{N}]))/u' => 'I',
+        ],
+        // A lone small i, as in i think or i'm. The i of Hawai'i and of i.e. stays, and so does an i cut off by a dash, as in Nicole, i--, which may start any word.
+        FixRule::LowercaseI->value => ['/(?<![\p{L}\p{N}<\/\-\'’.])i(?=[\'’](?:ll|m|d|ve)\b|(?![\p{L}\p{N}\'’\-]|\.\p{L}))/u' => 'I'],
+        // The ll of a contraction read as one l after a pronoun, as in I'l, or as three, as in I'lll, and three l at the end of a word, as in willl. Li'l, which writes one l, stays.
+        FixRule::DoubleLMisread->value => [
+            '/(?<![\p{L}\p{N}\'’])(I|[Yy]ou|[Hh]e|[Ss]he|[Ii]t|[Ww]e|[Tt]hey|[Tt]hat|[Tt]here|[Ww]ho|[Ww]hat|[Tt]his)([\'’])l(?![\p{L}\p{N}])/u' => '$1$2ll',
+            '/(?<=\p{L}|[\'’])lll(?![\p{L}\p{N}])/u' => 'll',
+        ],
+        // An exclamation mark read as a one, a small L, or a pipe right after another, as in Hey!1l, because a written line holds 1! but not !1, and one read as a small L after you, no, go, or off, as in youl!, before another, the end of the line, or a sentence that starts, because those words with an l are no word.
+        FixRule::ExclamationMarkReadAsLetter->value => [
+            '/![1l|]{3}(?![\p{L}\p{N}\'’])/u' => '!!!!',
+            '/![1l|]{2}(?![\p{L}\p{N}\'’])/u' => '!!!',
+            '/![1l|](?![\p{L}\p{N}\'’])/u' => '!!',
+            '/(?<![\p{L}\p{N}\'’])([Yy]ou|[Nn]o|[Gg]o|[Oo]ff)l(?=!|\h*$|\h+[\p{Lu}"“])/mu' => '$1!',
+        ],
+        // A capital O inside a short word of small letters, as in yOu, yOur, or yOu're. A word that starts with a capital, such as McOwen, and a longer word, which two words joined by a lost space may be, as in modelOldsmobile, stay.
+        FixRule::CapitalOInsideAWord->value => ['/(?<![\p{L}\p{N}\'’])(\p{Ll}{1,2})O(?=\p{Ll}{0,4}(?![\p{L}\p{N}]))/u' => '$1o'],
+        // An o read as a zero: in So, No, Go, Do, or To, as in S0 or SO0, before a word, a punctuation mark, or the end of the line, so a season such as S0 E1 stays, and between two letters, as in everyb0dy, where it is a capital O between two capitals.
+        FixRule::ZeroForO->value => [
+            '/(?<![\p{L}\p{N}])([SsNnGgDdTt])O?0(?=\h+(?:I\b|\p{Ll})|[,.!?]|$)/mu' => '$1o',
+            '/(?<=\p{Lu})0(?=\p{Lu})/u' => 'O',
+            '/(?<=\p{L})0(?=\p{L})/u' => 'o',
+        ],
+        // A one read after the word I, as in I1 think or l1 think.
+        FixRule::OneAfterI->value => ['/(?<![\p{L}\p{N}\'’])[Il|]1(?=\h+\p{L}|[\'’](?:m|ll|d|ve)\b)/u' => 'I'],
+        // I read as a one: in It, as in 1t, which is It where a sentence or a line starts and it elsewhere, and after the dash of a stammer, as in I-1 see.
+        FixRule::OneForI->value => [
+            '/(?:^|(?<=^-)|(?<=^-\h)|(?<=^J\h)|(?<=^♪\h)|(?<=[.!?…]\h)|(?<=\p{Lu}-)|(?<=>))1t(?=[\'’]s\b|(?![\p{L}\p{N}\'’]))/mu' => 'It',
+            '/(?<![\p{L}\p{N}\'’])1t(?=[\'’]s\b|(?![\p{L}\p{N}\'’]))/u' => 'it',
+            '/(?<=\bI-)1(?=[\h\-.,!?…]|[\'’])/u' => 'I',
+        ],
+        // I'm read as I'am.
+        FixRule::ContractionMisread->value => ['/(?<![\p{L}\p{N}\'’])I([\'’])am(?![\p{L}\p{N}\'’])/u' => 'I$1m'],
+        // Two words read as one: Iam before a word in small letters, which leaves the name Iam before a capital, itis and itisn't, and of joined to a short word after it, as in ofthe or ofyour.
+        FixRule::WordsReadAsOne->value => [
+            '/(?<![\p{L}\p{N}\'’\-])Iam(?=\h+\p{Ll})/u' => 'I am',
+            '/(?<![\p{L}\p{N}\'’\-])([Ii])t(is(?:n[\'’]t)?)(?![\p{L}\p{N}\'’\-])/u' => '$1t $2',
+            '/(?<![\p{L}\p{N}\'’\-])([Oo]f)(the|your|my|his|her|our|their|a|an|it|this|that|them|us|me|you|all)(?![\p{L}\p{N}\'’\-])/u' => '$1 $2',
+        ],
+        // A contraction of not read without its apostrophe, as in Dont or Didnt. Cant, wont, and the other contractions whose bare form is a word stay.
+        FixRule::ContractionWithoutApostrophe->value => ['/(?<![\p{L}\p{N}\'’\-])(do|does|did|is|are|was|were|has|have|had|could|should|would|must|need)(n)(t)(?![\p{L}\p{N}\'’\-])/iu' => "$1$2'$3"],
+        // The name Ian read as lan, whose capital I a broadcast's font draws as Tesseract reads a small L. Lan is no English word in small letters, while LAN in capitals is one and stays.
+        FixRule::IanReadAsLan->value => ['/(?<![\p{L}\p{N}\'’\-])lan(?![\p{L}\p{N}\-])/u' => 'Ian'],
+        // An apostrophe read as a full stop, a comma, or an apostrophe with a space on each side, as in didn . t.
+        FixRule::ApostropheReadAsFullStop->value => ['/(?<=\p{L}n)\h[.,\'’]\h(?=t(?![\p{L}\p{N}]))/u' => "'"],
+    ];
+
+    /**
+     * The repairs of one language, by the code of its Tesseract model, such as eng, each with its
+     * rule, in the order they run. A language with none gives an empty list.
+     *
+     * @return list<array{FixRule, array<non-empty-string, string>}>
+     */
+    public static function of(string $language): array
+    {
+        $repairs = match ($language) {
+            'eng' => self::ENGLISH,
+            default => [],
+        };
+        $list = [];
+        foreach ($repairs as $rule => $patterns) {
+            $list[] = [FixRule::from($rule), $patterns];
+        }
+
+        return $list;
+    }
+
+    /** The text with every repair of the language made, as the OCR task makes them. */
+    public static function repair(string $text, string $language): string
+    {
+        foreach (self::of($language) as [, $patterns]) {
+            foreach ($patterns as $pattern => $replacement) {
+                $text = preg_replace($pattern, $replacement, $text) ?? $text;
+            }
+        }
+
+        return $text;
+    }
+}
