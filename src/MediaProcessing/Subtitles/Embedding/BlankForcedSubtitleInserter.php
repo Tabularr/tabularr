@@ -64,7 +64,7 @@ class BlankForcedSubtitleInserter
             $plan = $this->plans->blankForced($layout, $subtitlePath, $title, $language);
             $this->logger->info('Adding a blank forced subtitle track in ' . $language . '.', LogCategory::forClass(self::class));
             $command = $container === ContainerFormat::Matroska
-                ? $this->commands->matroskaInsertSubtitle($video->getRealPath(), $layout, $plan, $outputPath)
+                ? $this->commands->matroskaInsertSubtitles($video->getRealPath(), $layout, $plan, $outputPath)
                 : $this->commands->mp4Remux($video->getRealPath(), $plan->tracks, $outputPath, (string) $container->ffmpegMuxer($video->getExtension()));
             $run = $this->runner->run($command)
                 ->log($this->resultHandler, __METHOD__);

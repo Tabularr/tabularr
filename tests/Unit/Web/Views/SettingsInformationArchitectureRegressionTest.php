@@ -172,6 +172,28 @@ final class SettingsInformationArchitectureRegressionTest extends TestCase
         ));
     }
 
+    /**
+     * The files Tabularr set aside are a section of their own, with its heading and its link under On
+     * This Page like every other section, and the page has neither while there are none.
+     */
+    public function testSetAsideFilesAreASectionOfTheirOwnOnlyWhileThereAreAny(): void
+    {
+        $file = new \App\Backup\SetAsideFile(\App\Backup\SetAsideFolder::Databases, 'tabularr.db.set-aside-20261219-000021', 'tabularr.db', '2026-12-19 00:00:21', 4096);
+        $with = $this->xpath($this->renderer->render('pages/settings/backups.php', $this->scalarPayload() + [
+            'supportExportDir' => '',
+            'setAsideFiles'    => [$file],
+        ]));
+
+        self::assertSame(1, $this->queryCount($with, '//section[@id="set-aside"]//h2[normalize-space()="Set-Aside Files"]'));
+        self::assertSame(1, $this->queryCount($with, '//section[@id="set-aside"]//div[@id="set-aside-files"]//tbody/tr'));
+        self::assertSame(1, $this->queryCount($with, '//nav[@aria-label="On this page"]//a[@href="#set-aside" and normalize-space()="Set-Aside Files"]'));
+        self::assertSame(0, $this->queryCount($with, '//section[@id="history"]//*[@id="set-aside-files"]'));
+
+        $without = $this->xpath($this->renderer->render('pages/settings/backups.php', $this->scalarPayload() + ['supportExportDir' => '']));
+        self::assertSame(0, $this->queryCount($without, '//*[@id="set-aside" or @id="set-aside-files"]'));
+        self::assertSame(0, $this->queryCount($without, '//a[@href="#set-aside"]'));
+    }
+
     public function testBackupsKeepsProgressAndRefreshTargetsExpectedByItsJavascript(): void
     {
         $html = $this->renderer->render('pages/settings/backups.php', $this->scalarPayload() + [

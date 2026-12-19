@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Files\FileTypeService;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\CountFormatter;
@@ -44,10 +45,10 @@ use App\Web\Config\Icon;
  * {@see StagedChangesPresenter}.
  *
  * @phpstan-type StagedSubtitleView array{name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, size: string, missing: bool}
- * @phpstan-type StagedOutputView array{index: int, name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, placed: bool, editCues: bool, subtitles: list<StagedSubtitleView>}
- * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{added: bool, original: string, output: string, percent: string, diff: string, state: string, fill: float, tip: string}, acceptTip: string, outputs: list<StagedOutputView>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool}
+ * @phpstan-type StagedOutputView array{index: int, name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, answered: bool, placed: bool, editCues: bool, subtitles: list<StagedSubtitleView>}
+ * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{added: bool, original: string, output: string, percent: string, diff: string, state: string, fill: float, tip: string}, acceptTip: string, outputs: list<StagedOutputView>, subtitleOutputs: list<array{name: string, viewUrl: string, compareUrl: string, editFileId: int, editRefusal: string}>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool}
  * @phpstan-type StagedPageView array{
- *     totals: array{count: int, originals: string, outputs: string, change: string, state: string},
+ *     totals: array{count: int, originals: string, outputs: string, change: string, state: string, replaces: bool, added: string},
  *     pills: list<array{taskKey: string, label: string, icon: string, count: int}>,
  *     needsLook: int,
  *     runs: list<array{jobId: int, label: string, icon: string, trigger: string, startedAt: string, count: int}>,
@@ -59,6 +60,9 @@ use App\Web\Config\Icon;
  */
 final class StagedFilesPresenter
 {
+    /** The size of an output whose drive the guard has given up on, which is not asked, so the file may well be there. */
+    public const string DRIVE_NOT_ANSWERING = 'Drive not answering';
+
     /** Within this fraction of the original, an output reads as the same size. */
     private const float SAME_SIZE_TOLERANCE = 0.005;
 
@@ -111,17 +115,22 @@ final class StagedFilesPresenter
             $presented[] = $this->row($row, $label, $icon, isset($beingAccepted[$row->id]), $this->goesToTrash($row, $trashAnswers), isset($beingInstalled[$row->id]));
         }
         $run = $query->job !== 0 ? ($runs[$query->job] ?? null) : null;
+        // Originals, Outputs, and Change count only the rows that replace a file, and the files
+        // rows add beside their originals have a total of their own, because Accept leaves those
+        // originals where they are.
         $originalBytes = $summary->originalBytes;
         $outputBytes = $summary->outputBytes;
+        $replaces = $summary->replacingRows > 0;
 
         return [
             'totals' => [
                 'count'     => $summary->count,
                 'originals' => $this->bytes->format($originalBytes),
                 'outputs'   => $this->bytes->format($outputBytes),
-                // Rows that only add files have no original, so a page of them has no share either.
-                'change'    => self::signed($this->bytes, $outputBytes - $originalBytes) . ($originalBytes > 0 ? ', ' . self::percent($outputBytes, $originalBytes) : ''),
-                'state'     => self::sizeState($outputBytes, $originalBytes),
+                'change'    => $replaces ? self::signed($this->bytes, $outputBytes - $originalBytes) . ($originalBytes > 0 ? ', ' . self::percent($outputBytes, $originalBytes) : '') : '',
+                'state'     => $replaces ? self::sizeState($outputBytes, $originalBytes) : 'same',
+                'replaces'  => $replaces,
+                'added'     => $summary->addedBytes > 0 ? '+' . $this->bytes->format($summary->addedBytes) : '',
             ],
             'pills'  => $pills,
             'needsLook' => $summary->needsLook,
@@ -233,6 +242,13 @@ final class StagedFilesPresenter
             $outputs[] = $this->output($index, $file);
         }
         $outputs = self::withPartSubtitles($outputs, $partSubtitles);
+        $videoIndex = -1;
+        foreach ($row->files as $index => $file) {
+            if ($file->role->holdsTemp() && FileTypeService::isPrimaryMediaExtension(pathinfo($file->tempPath, PATHINFO_EXTENSION))) {
+                $videoIndex = $index;
+                break;
+            }
+        }
         $adjustments = $accepting || $installing ? [] : $this->adjustments($row);
         // A new subtitle file that Edit Subtitles opens itself, in place of the original, is one
         // output, so its Edit Cues button sits in that file's row rather than in the header,
@@ -281,6 +297,7 @@ final class StagedFilesPresenter
             ],
             'acceptTip'    => $row->removesOriginal() ? 'Install the output over its original' : self::acceptBesideTip(count($outputs)),
             'outputs'      => $outputs,
+            'subtitleOutputs' => $accepting || $installing || $videoIndex < 0 ? [] : SubtitleOutputControls::for($row->report->subtitleOutputs ?? [], $row->id, $videoIndex, 0),
             'cuts'         => $parts > 1 ? $this->cuts($outputs) : [],
             'subtitlesTrashedWhole' => $parts > 1 ? self::notNamedIn(StagedChangesPresenter::subtitlesTrashedWhole($row), $installing ? null : $row->reviewReason) : [],
             'hasChanges'   => $probed || $reportDetails !== [] || $hasSubtitleText,
@@ -415,11 +432,13 @@ final class StagedFilesPresenter
     {
         $name = basename(PathNormalizer::toUnix($file->finalPath));
         // Asked from a child on a share, so a silent share shows no size rather than holding the page.
+        // No answer is not a missing file, so the row says the drive does not answer.
         $stat = $this->rootGuard->stat($file->tempPath);
         $size = is_array($stat) ? $stat['size'] : false;
+        $answered = $stat !== null;
         // A run that stopped while it installed a split leaves some parts at their final names,
         // which Accept passes over, so the row says where they are rather than that they are gone.
-        $placed = $size === false && StagedOutputInstaller::isPlaced($file) && is_array($this->rootGuard->stat($file->finalPath));
+        $placed = $size === false && $answered && StagedOutputInstaller::isPlaced($file) && is_array($this->rootGuard->stat($file->finalPath));
         $length = $file->lengthSeconds ?? $file->probe?->durationSeconds;
 
         $final = PathNormalizer::forDisplay($file->finalPath);
@@ -440,8 +459,14 @@ final class StagedFilesPresenter
             'lengthSeconds' => $length,
             'start'        => $file->startSeconds !== null ? DurationFormatter::position($file->startSeconds) : '',
             'length'       => $length !== null ? DurationFormatter::position($length) : '',
-            'size'         => $size !== false ? $this->bytes->format($size) : ($placed ? 'In the folder' : 'Missing'),
-            'missing'      => $size === false && !$placed,
+            'size'         => match (true) {
+                $size !== false => $this->bytes->format($size),
+                !$answered => self::DRIVE_NOT_ANSWERING,
+                $placed => 'In the folder',
+                default => 'Missing',
+            },
+            'missing'      => $size === false && $answered && !$placed,
+            'answered'     => $answered,
             'placed'       => $placed,
             'editCues'     => false,
             'subtitles'    => [],

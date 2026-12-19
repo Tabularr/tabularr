@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Database\Migration\RuntimeSteps;
 
-use App\Core\Database\Migration\RuntimeSteps\R124GroupListItemRows;
+use App\Core\Database\Migration\RuntimeSteps\R125GroupListItemRows;
 use App\Core\Database\Schema\RuntimeDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\LoggerInterface;
@@ -12,13 +12,13 @@ use App\Core\Utils\Cast;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Mirrors: src/Core/Database/Migration/RuntimeSteps/R124GroupListItemRows.php
+ * Mirrors: src/Core/Database/Migration/RuntimeSteps/R125GroupListItemRows.php
  *
  * An update moves each list of a run's `rename-moves` group into rows of its own, in the order of
  * its items and of the lists, keeps the group's other values, leaves every other group as it was,
  * and a second run of the step changes nothing.
  */
-final class R124GroupListItemRowsTest extends TestCase
+final class R125GroupListItemRowsTest extends TestCase
 {
     public function testTheStepMovesTheUndoListsIntoRowsOnce(): void
     {
@@ -39,9 +39,9 @@ final class R124GroupListItemRowsTest extends TestCase
             self::assertNotFalse($stmt->execute());
             $stmt->reset();
         }
-        $step = new R124GroupListItemRows();
+        $step = new R125GroupListItemRows();
 
-        self::assertSame(124, $step->targetVersion());
+        self::assertSame(125, $step->targetVersion());
         foreach ([1, 2] as $run) {
             $applied = $step->apply($db, new RuntimeDdlOperations(), self::createStub(LoggerInterface::class));
             self::assertTrue($applied->isSuccess(), 'Run ' . $run . ': ' . $applied->getMessage());

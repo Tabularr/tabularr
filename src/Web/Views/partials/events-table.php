@@ -16,6 +16,7 @@ use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\DataTable;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -106,7 +107,7 @@ foreach (EventDomain::cases() as $domain) {
                     <td class="data-table__fill events-event">
                         <button type="button" class="events-message" data-event-toggle aria-expanded="false" aria-controls="<?= ViewEscape::escape($detailId) ?>"
                                 data-tooltip="<?= ViewEscape::escape($entry->message) ?>">
-                            <span class="events-message-text"><?= ViewEscape::escape($entry->message) ?></span>
+                            <span class="events-message-text"><?= OptionName::marked($entry->message) ?></span>
                         </button>
                     </td>
                     <td class="data-table__num">

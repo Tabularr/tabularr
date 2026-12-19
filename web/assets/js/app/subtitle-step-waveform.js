@@ -4,6 +4,14 @@
  *
  * The strip is hidden until a person presses Show Waveform, because the first time the server
  * reads the whole video for it, a few seconds for an episode, and keeps it in the runtime cache.
+ * It draws the video's audio track in the subtitle's language where the video has one, so the
+ * sound of each video is asked for, and kept in the page, once for each language.
+ *
+ * A first read is shared: the page first asks which track it waits for, then asks the server to
+ * read it, and the server reads it in that request or joins a read another tab already runs. How
+ * far the read got and its end reach every waiting page on the video's Mercure topic. The page
+ * stops waiting when the person presses Stop or Hide Waveform, closes the dialog, or leaves the
+ * page, and the server stops the read, with FFmpeg, once no page waits for it.
  * The bytes it answers are one level for each hundredth of a second, on a scale of decibels.
  *
  * The view moves only when the person scrolls, zooms, or moves the line under the strip: a drag,
@@ -15,7 +23,12 @@
  */
 
 import {registerActions} from "app/actions";
+import {postFormBeacon} from "app/csrf";
+import {watchDialogRemoval} from "app/dialog-removal";
 import {iconHtml} from "app/icons";
+import {requestJson} from "app/json-request";
+import {addMercureTopicsFromUrl, onMercureEvent, onMercureOpen, removeMercureTopics} from "app/mercure-stream";
+import {payloadOf, readProgressText} from "app/subtitle-diff";
 
 /** How many levels the server sends for each second of sound. */
 export const RATE = 100;
@@ -35,7 +48,10 @@ export const SHORTEST = 100;
 /** The height of a row of boxes and the gap above the boxes, in pixels. */
 const LANE = 24;
 const LANE_GAP = 3;
-const TICKS = 14;
+
+/** The height of the strip with two rows of boxes, in pixels, as the stylesheet gives it. */
+const VIEW_HEIGHT = 128;
+const TICKS = 16;
 
 /**
  * @typedef {{start: number, end: number, text: string}} StripCue
@@ -44,15 +60,18 @@ const TICKS = 14;
  *   select: (root: HTMLElement, index: number, mods: Mods) => void,
  *   preview: (root: HTMLElement, index: number, start: number, end: number) => void,
  *   commit: (root: HTMLElement, index: number, start: number, end: number) => void,
+ *   nudge: (root: HTMLElement, edge: string, by: number, total: number) => void,
  *   seek: (root: HTMLElement, ms: number) => void,
  * }} Handlers
- * @typedef {{levels: Uint8Array | null, error: string, loading: Promise<void> | null}} Sound
+ * @typedef {{key: string, video: number, language: string, host: HTMLElement, levels: Uint8Array | null, error: string,
+ *   stream: number | null, progress: {read: number, total: number | null} | null, early: Record<string, unknown>[],
+ *   page: string, asks: Set<AbortController>, released: boolean, stop: () => void}} Sound
  * @typedef {{zoom: number, start: number}} View
  * @typedef {{root: HTMLElement, key: string, cues: StripCue[], selected: Set<number>, lanes: number[],
  *   drag: {index: number, edge: string, x: number, start: number, end: number, moved: boolean} | null}} Strip
  */
 
-/** @type {Map<number, Sound>} the sound of each video, by its media file */
+/** @type {Map<string, Sound>} the sound of each video, by its media file and the subtitle's language */
 const sounds = new Map();
 
 /** @type {Map<string, View>} where each subtitle's strip looks, by its key */
@@ -64,6 +83,21 @@ const strips = new WeakMap();
 /** Whether a person showed the waveform, which lasts while the page is open. */
 let shown = false;
 
+/**
+ * A new name for one wait of this page for a read, so the server knows when no page waits, and a
+ * request the page sent before it stopped waiting cannot make that wait begin again.
+ *
+ * @returns {string}
+ */
+export function waitName() {
+    return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+/** The route a page stops waiting through. */
+const RELEASE_URL = "/ui/subtitles/waveform/release";
+
 /** @type {Handlers | null} */
 let handlers = null;
 
@@ -74,27 +108,50 @@ export function onStrip(given) {
 
 /** Forgets every sound and view, for the tests. */
 export function resetStrip() {
+    sounds.forEach((sound) => sound.stop());
     sounds.clear();
     views.clear();
     shown = false;
 }
 
 /**
- * The row of boxes each cue sits on: the first, or the second for a cue that starts before the
- * last cue on the first row ends. A third cue at once shares the second row.
+ * The row of boxes each cue sits on: the first row that is free when the cue starts, so a cue that
+ * starts before the cue on the first row ends goes on the second row, a third cue at once on a
+ * third, and every box stays whole and draggable however many cues overlap.
  *
  * @param {StripCue[]} cues sorted by start
  * @returns {number[]}
  */
 export function cueRows(cues) {
-    let firstEnds = -Infinity;
+    /** @type {number[]} where the last cue on each row ends */
+    const ends = [];
     return cues.map((cue) => {
-        if (cue.start >= firstEnds) {
-            firstEnds = cue.end;
-            return 0;
-        }
-        return 1;
+        const free = ends.findIndex((end) => cue.start >= end);
+        const row = free === -1 ? ends.length : free;
+        ends[row] = cue.end;
+        return row;
     });
+}
+
+/** The level drawn as no height, in decibels below full scale. */
+const FLOOR_DB = -42;
+
+/** How much faster the height grows near the top than at the floor. */
+const GROWTH = 1.7;
+
+/**
+ * The height a level is drawn at, from 0 to 1. A kept level runs from 60 dB below full scale at 0
+ * to full scale at 1, and the strip draws nothing up to 42 dB below full scale and grows the
+ * height faster near the top, so speech stands out over music and a loud scene keeps its shape.
+ * The kept levels stay as they are, so a waveform already kept draws this way with nothing read
+ * again.
+ *
+ * @param {number} level from 0 to 1, as {@link levelAt} gives it
+ * @returns {number}
+ */
+export function heightAt(level) {
+    const db = -60 + level * 60;
+    return Math.pow(Math.min(1, Math.max(0, (db - FLOOR_DB) / -FLOOR_DB)), GROWTH);
 }
 
 /**
@@ -140,22 +197,25 @@ export function clampStart(start, span, total) {
 
 /**
  * The times a drag gives a cue: an edge moves alone and never past the other edge, the middle
- * moves both, and no time goes below 0.
+ * moves both, no time goes below 0, and no time goes past the end of the sound, though a cue
+ * already past it is not pulled back.
  *
  * @param {{start: number, end: number}} cue the times when the drag began
  * @param {string} edge "start", "end", or "" for the middle
  * @param {number} by milliseconds, later when positive
+ * @param {number} [total] the length of the sound in milliseconds
  * @returns {{start: number, end: number}}
  */
-export function dragged(cue, edge, by) {
+export function dragged(cue, edge, by, total = Infinity) {
     const ms = Math.round(by);
+    const last = Math.max(total, cue.end);
     if (edge === "start") {
         return {start: Math.max(0, Math.min(cue.end - SHORTEST, cue.start + ms)), end: cue.end};
     }
     if (edge === "end") {
-        return {start: cue.start, end: Math.max(cue.start + SHORTEST, cue.end + ms)};
+        return {start: cue.start, end: Math.max(cue.start + SHORTEST, Math.min(last, cue.end + ms))};
     }
-    const move = Math.max(-cue.start, ms);
+    const move = Math.max(-cue.start, Math.min(last - cue.end, ms));
     return {start: cue.start + move, end: cue.end + move};
 }
 
@@ -185,11 +245,32 @@ export function paintWave(root, key, cues, selected) {
     build(host);
     const sound = soundOf(host);
     if (sound.levels === null) {
-        paintNote(host, sound.error !== "" ? sound.error : "Reading the sound of the video");
+        paintNote(host, sound.error !== "" ? sound.error : readingText(sound), sound.error === "");
         return;
     }
-    paintNote(host, "");
-    draw(host);
+    paintNote(host, "", false);
+    drawSoon(host);
+}
+
+/** @type {WeakSet<HTMLElement>} the strips whose drawing waits for the Edit step to finish drawing */
+const waiting = new WeakSet();
+
+/**
+ * Draws the strip once the Edit step has finished drawing its rows again. While it draws them, the
+ * strip can measure a width it has only for that moment, and the width is back before the page is
+ * painted, so no size change would ever draw the strip again.
+ *
+ * @param {HTMLElement} host
+ */
+function drawSoon(host) {
+    if (waiting.has(host)) {
+        return;
+    }
+    waiting.add(host);
+    setTimeout(() => {
+        waiting.delete(host);
+        draw(host);
+    }, 0);
 }
 
 /**
@@ -231,32 +312,195 @@ function paintToggle(toggle) {
  */
 function soundOf(host) {
     const video = Number(host.dataset.videoId || 0);
-    const known = sounds.get(video);
+    const language = host.dataset.language ?? "";
+    const key = `${video}:${language}`;
+    const known = sounds.get(key);
     if (known) {
         return known;
     }
     /** @type {Sound} */
-    const sound = {levels: null, error: "", loading: null};
-    sounds.set(video, sound);
-    sound.loading = fetch(`/ui/subtitles/waveform?media_file_id=${video}`, {headers: {Accept: "application/octet-stream"}})
-        .then(async (response) => {
-            if (!response.ok) {
-                throw new Error(String(response.status));
-            }
-            sound.levels = new Uint8Array(await response.arrayBuffer());
-        })
-        .catch(() => {
-            // Kept until the person presses Show Waveform again, which asks again.
-            sound.error = "Tabularr could not read the sound of this video.";
-        })
-        .finally(() => {
-            sound.loading = null;
-            const strip = strips.get(host);
-            if (host.isConnected && strip) {
-                paintWave(strip.root, strip.key, strip.cues, strip.selected);
-            }
-        });
+    const sound = {key, video, language, host, levels: null, error: "", stream: null, progress: null, early: [], page: waitName(), asks: new Set(), released: false, stop: () => {}};
+    sounds.set(key, sound);
+    follow(sound);
+    void ask(sound);
     return sound;
+}
+
+/**
+ * Listens on the video's topic while the page waits for its sound: progress and the end of the
+ * read of its track, and a reopened stream, after which the page asks again, because an end
+ * sent while live updates were down reached nobody, and a read whose process ended without one
+ * starts again. The page also stops waiting when its strip leaves the dialog.
+ *
+ * @param {Sound} sound
+ */
+function follow(sound) {
+    const topicKey = `waveform:${sound.key}`;
+    const url = sound.host.dataset.mercureUrl ?? "";
+    if (url !== "") {
+        addMercureTopicsFromUrl(topicKey, url);
+    }
+    const events = /** @type {Record<string, string>} */ (/** @type {any} */ (window).mediaUiBootstrap?.mercure?.events || {});
+    const offProgress = onMercureEvent(events.WAVEFORM_READ_PROGRESS || "subtitles.waveform.read.progress", (frame) => heard(sound, payloadOf(frame)));
+    const offEnded = onMercureEvent(events.WAVEFORM_READ_ENDED || "subtitles.waveform.read.ended", (frame) => heard(sound, payloadOf(frame)));
+    const offOpen = onMercureOpen(() => {
+        if (waits(sound) && sound.stream !== null) {
+            void ask(sound);
+        }
+    });
+    let observer = watchDialogRemoval(() => sound.host, () => release(sound));
+    sound.stop = () => {
+        offProgress();
+        offEnded();
+        offOpen();
+        observer?.disconnect();
+        observer = null;
+        if (url !== "") {
+            removeMercureTopics(topicKey);
+        }
+    };
+}
+
+/**
+ * @param {Sound} sound
+ * @returns {boolean} whether the page still waits for the sound
+ */
+function waits(sound) {
+    return !sound.released && sound.levels === null && sound.error === "";
+}
+
+/**
+ * The levels of the strip's sound once they arrived, or null, without asking for them.
+ *
+ * @param {HTMLElement} host
+ * @returns {Uint8Array | null}
+ */
+function levelsOf(host) {
+    return sounds.get(`${Number(host.dataset.videoId || 0)}:${host.dataset.language ?? ""}`)?.levels ?? null;
+}
+
+/**
+ * Asks the server for the sound, which answers it when it is kept, and otherwise answers which
+ * track the page waits for, and starts a read of it in the background when none runs.
+ *
+ * @param {Sound} sound
+ */
+async function ask(sound) {
+    const abort = new AbortController();
+    sound.asks.add(abort);
+    const query = new URLSearchParams({media_file_id: String(sound.video), language: sound.language, page: sound.page});
+    try {
+        const response = await fetch(`/ui/subtitles/waveform?${query}`, {headers: {Accept: "application/octet-stream"}, signal: abort.signal});
+        if (!waits(sound)) {
+            return;
+        }
+        if (response.status === 200) {
+            sound.levels = new Uint8Array(await response.arrayBuffer());
+            sound.stop();
+        } else if (response.status === 202) {
+            // The answer has come, so its JSON is read from it rather than asked for again.
+            const answer = await requestJson("", {}, async () => response);
+            const data = answer.data?.data ?? {};
+            sound.stream = Number(data.audio_stream);
+            sound.progress = {read: Number(data.read_minutes || 0), total: typeof data.total_minutes === "number" ? data.total_minutes : null};
+            const early = sound.early.splice(0);
+            early.forEach((frame) => heard(sound, frame));
+        } else if (response.status !== 204) {
+            const answer = await requestJson("", {}, async () => response);
+            // The server's own words, such as for a video with no audio track, else the usual ones.
+            const said = answer.data?.error?.message;
+            fail(sound, response.status === 422 && typeof said === "string" ? said : "");
+        }
+    } catch {
+        if (!abort.signal.aborted) {
+            fail(sound, "");
+        }
+    } finally {
+        sound.asks.delete(abort);
+        repaint(sound);
+    }
+}
+
+/**
+ * Takes an event of the video's topic: how far the read of the page's track got, or its end,
+ * which asks for the kept sound or says that it could not be read. An event that arrives before
+ * the page knows its track waits for that answer.
+ *
+ * @param {Sound} sound
+ * @param {Record<string, unknown> | null} payload
+ */
+function heard(sound, payload) {
+    if (!payload || Number(payload.media_file_id) !== sound.video || !waits(sound)) {
+        return;
+    }
+    if (sound.stream === null) {
+        sound.early.push(payload);
+        return;
+    }
+    if (Number(payload.audio_stream) !== sound.stream) {
+        return;
+    }
+    if (typeof payload.read_minutes === "number") {
+        sound.progress = {read: payload.read_minutes, total: typeof payload.total_minutes === "number" ? payload.total_minutes : null};
+        repaint(sound);
+    } else if (payload.read === true) {
+        void ask(sound);
+    } else if (payload.read === false) {
+        fail(sound, "");
+        repaint(sound);
+    }
+}
+
+/**
+ * @param {Sound} sound
+ * @param {string} message the server's own words, or "" for the usual ones
+ */
+function fail(sound, message) {
+    // Kept until the person presses Show Waveform again, which asks again.
+    sound.error = message !== "" ? message : "Tabularr could not read the sound of this video.";
+    sound.stop();
+}
+
+/**
+ * Stops waiting for the sound, as Stop, Hide Waveform, a closed dialog, and a page that is left
+ * do, so the server stops a read no other page waits for, and forgets it, so Show Waveform asks
+ * again.
+ *
+ * @param {Sound} sound
+ */
+function release(sound) {
+    if (sound.released) {
+        return;
+    }
+    const waited = waits(sound);
+    sound.released = true;
+    sound.stop();
+    sound.asks.forEach((abort) => abort.abort());
+    if (sounds.get(sound.key) === sound) {
+        sounds.delete(sound.key);
+    }
+    if (waited) {
+        postFormBeacon(RELEASE_URL, {media_file_id: sound.video, page: sound.page});
+    }
+}
+
+/** @param {Sound} sound */
+function repaint(sound) {
+    const strip = strips.get(sound.host);
+    if (sound.host.isConnected && strip && sounds.get(sound.key) === sound) {
+        paintWave(strip.root, strip.key, strip.cues, strip.selected);
+    }
+}
+
+/**
+ * What the strip says while the page waits for the read: that it reads, and how far it got.
+ *
+ * @param {Sound} sound
+ * @returns {string}
+ */
+function readingText(sound) {
+    const progress = sound.progress;
+    return "Tabularr is reading the sound of the video." + (progress && sound.stream !== null ? " " + readProgressText(progress.read, progress.total) : "");
 }
 
 /**
@@ -281,7 +525,7 @@ function build(host) {
         + "<div class=\"sm-wave-over\" data-wave-over aria-hidden=\"true\"><canvas data-wave-overview></canvas><div class=\"sm-wave-window\" data-wave-window></div></div>";
     listen(host);
     new ResizeObserver(() => {
-        if (soundOf(host).levels) {
+        if (shown && levelsOf(host)) {
             draw(host);
         }
     }).observe(host);
@@ -290,11 +534,23 @@ function build(host) {
 /**
  * @param {HTMLElement} host
  * @param {string} text the reading or the error, or "" for none
+ * @param {boolean} stoppable whether the note offers Stop, while the sound is read
  */
-function paintNote(host, text) {
+function paintNote(host, text, stoppable) {
     const note = host.querySelector("[data-wave-note]");
     if (note instanceof HTMLElement) {
-        note.textContent = text;
+        const words = document.createElement("span");
+        words.textContent = text;
+        note.replaceChildren(words);
+        if (stoppable) {
+            const stop = document.createElement("button");
+            stop.type = "button";
+            stop.className = "btn btn--xs";
+            stop.dataset.action = "subtitles.wave-stop";
+            stop.dataset.tooltip = "Stops reading the sound of the video and hides the waveform";
+            stop.textContent = "Stop";
+            note.append(" ", stop);
+        }
         note.hidden = text === "";
     }
     host.classList.toggle("is-reading", text !== "");
@@ -326,7 +582,7 @@ function viewOf(strip, total) {
  */
 function draw(host) {
     const strip = strips.get(host);
-    const levels = soundOf(host).levels;
+    const levels = levelsOf(host);
     const view = host.querySelector("[data-wave-view]");
     if (!strip || !levels || !(view instanceof HTMLElement)) {
         return;
@@ -335,11 +591,20 @@ function draw(host) {
     const at = viewOf(strip, total);
     const span = spanAt(at.zoom, total);
     at.start = clampStart(at.start, span, total);
+    // Two rows of boxes are always there, and a file with more cues at once gets a row for each,
+    // which the strip grows by. The rows are counted when the strip is drawn, not while a box is
+    // dragged, so a drag never makes it jump.
+    const rows = Math.max(2, ...strip.lanes.map((lane) => lane + 1));
+    const holder = host.querySelector("[data-wave-cues]");
+    if (holder instanceof HTMLElement) {
+        holder.style.height = `${rows * LANE + (rows - 1) * LANE_GAP}px`;
+    }
+    view.style.height = `${VIEW_HEIGHT + (rows - 2) * (LANE + LANE_GAP)}px`;
     const width = view.clientWidth;
     const css = getComputedStyle(view);
     const canvas = host.querySelector("[data-wave-canvas]");
     if (canvas instanceof HTMLCanvasElement && width > 0) {
-        paintSound(canvas, levels, at.start, at.start + span, strip.cues, {ticks: true, ink: css.getPropertyValue("--sm-wave-ink"), band: css.getPropertyValue("--sm-wave-band"), muted: css.getPropertyValue("--sm-wave-tick"), boxes: 2 * LANE + LANE_GAP + 6});
+        paintSound(canvas, levels, at.start, at.start + span, strip.cues, {ticks: true, ink: css.getPropertyValue("--sm-wave-ink"), band: css.getPropertyValue("--sm-wave-band"), muted: css.getPropertyValue("--sm-wave-tick"), boxes: rows * LANE + (rows - 1) * LANE_GAP + 6});
     }
     paintBoxes(host, strip, at.start, span, width);
     paintPlayhead(host);
@@ -400,7 +665,7 @@ function paintSound(canvas, levels, from, to, cues, look) {
     pen.fillStyle = look.ink;
     const middle = top + room / 2;
     for (let x = 0; x < width; x++) {
-        const half = Math.max(0.5, levelAt(levels, from + x * per, from + (x + 1) * per) * room / 2);
+        const half = Math.max(0.5, heightAt(levelAt(levels, from + x * per, from + (x + 1) * per)) * room / 2);
         pen.fillRect(x, middle - half, 1, half * 2);
     }
     if (!look.ticks) {
@@ -412,7 +677,7 @@ function paintSound(canvas, levels, from, to, cues, look) {
     for (let ms = Math.ceil(from / step) * step; ms < to; ms += step) {
         const x = (ms - from) / per;
         pen.fillRect(x, 0, 1, 4);
-        pen.fillText(clock(ms).slice(2, 9), x + 3, 10);
+        pen.fillText(rulerLabel(ms), x + 3, TICKS - 3);
     }
 }
 
@@ -457,7 +722,7 @@ function paintBoxes(host, strip, start, span, width) {
  */
 function paintPlayhead(host) {
     const strip = strips.get(host);
-    const levels = soundOf(host).levels;
+    const levels = levelsOf(host);
     const head = host.querySelector("[data-wave-playhead]");
     const view = host.querySelector("[data-wave-view]");
     const video = strip?.root.querySelector("[data-step-player] video");
@@ -481,7 +746,7 @@ function paintPlayhead(host) {
  */
 function timeAt(host, clientX) {
     const strip = strips.get(host);
-    const levels = soundOf(host).levels;
+    const levels = levelsOf(host);
     const view = host.querySelector("[data-wave-view]");
     if (!strip || !levels || !(view instanceof HTMLElement)) {
         return 0;
@@ -501,7 +766,7 @@ function timeAt(host, clientX) {
  */
 function zoom(host, by, anchor) {
     const strip = strips.get(host);
-    const levels = soundOf(host).levels;
+    const levels = levelsOf(host);
     if (!strip || !levels) {
         return;
     }
@@ -524,7 +789,7 @@ function zoom(host, by, anchor) {
  */
 function scroll(host, share) {
     const strip = strips.get(host);
-    const levels = soundOf(host).levels;
+    const levels = levelsOf(host);
     if (!strip || !levels) {
         return;
     }
@@ -563,7 +828,7 @@ function listen(host) {
     boxes.addEventListener("pointermove", (event) => {
         const strip = strips.get(host);
         const drag = strip?.drag;
-        const levels = soundOf(host).levels;
+        const levels = levelsOf(host);
         if (!strip || !drag || !levels) {
             return;
         }
@@ -574,7 +839,7 @@ function listen(host) {
         const total = levels.length * 1000 / RATE;
         const at = viewOf(strip, total);
         const by = (event.clientX - drag.x) / Math.max(1, surface.clientWidth) * spanAt(at.zoom, total);
-        const times = dragged(drag, drag.edge, by);
+        const times = dragged(drag, drag.edge, by, total);
         strip.cues[drag.index] = {...strip.cues[drag.index], ...times};
         paintBoxes(host, strip, at.start, spanAt(at.zoom, total), surface.clientWidth);
         host.querySelector(`[data-wave-cue="${drag.index}"]`)?.classList.add("is-dragged");
@@ -605,7 +870,7 @@ function listen(host) {
         handlers?.seek(strip.root, Math.max(0, Math.round(timeAt(host, event.clientX))));
     });
     surface.addEventListener("wheel", (event) => {
-        if (!soundOf(host).levels) {
+        if (!levelsOf(host)) {
             return;
         }
         event.preventDefault();
@@ -620,7 +885,7 @@ function listen(host) {
     let pan = null;
     over.addEventListener("pointerdown", (event) => {
         const strip = strips.get(host);
-        const levels = soundOf(host).levels;
+        const levels = levelsOf(host);
         if (!strip || !levels) {
             return;
         }
@@ -665,14 +930,11 @@ function keys(host, event) {
     const arrow = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
     if (arrow !== 0 && (event.shiftKey || event.ctrlKey)) {
         event.preventDefault();
-        if (strip.selected.size !== 1) {
-            return;
-        }
-        const index = Array.from(strip.selected)[0];
-        const cue = strip.cues[index];
+        // The Edit step moves the cue from its own list, which holds every earlier press even
+        // before the strip is drawn again, so no press of a held key is lost.
         const edge = event.ctrlKey ? (event.shiftKey ? "end" : "start") : "";
-        const times = dragged(cue, edge, arrow * NUDGE);
-        handlers?.commit(strip.root, index, times.start, times.end);
+        const levels = levelsOf(host);
+        handlers?.nudge(strip.root, edge, arrow * NUDGE, levels ? levels.length * 1000 / RATE : Infinity);
         return;
     }
     if (arrow !== 0) {
@@ -684,6 +946,22 @@ function keys(host, event) {
         event.preventDefault();
         zoom(host, event.key === "-" ? 1 : -1, null);
     }
+}
+
+/**
+ * A time on the ruler, which marks whole seconds: minutes and seconds, such as 1:05, with the
+ * hour in front past the first hour, such as 1:02:05, so a mark late in a long film names its
+ * hour.
+ *
+ * @param {number} ms
+ * @returns {string}
+ */
+export function rulerLabel(ms) {
+    const seconds = Math.max(0, Math.round(ms / 1000));
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor(seconds / 60) % 60;
+    const rest = String(seconds % 60).padStart(2, "0");
+    return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`;
 }
 
 /**
@@ -705,28 +983,58 @@ for (const name of ["timeupdate", "seeked"]) {
         const target = event.target;
         const root = target instanceof HTMLElement ? target.closest("#subtitle-manager") : null;
         const host = root?.querySelector("[data-edit-wave]");
-        if (host instanceof HTMLElement && !host.hidden && soundOf(host).levels) {
+        if (host instanceof HTMLElement && !host.hidden && levelsOf(host)) {
             paintPlayhead(host);
         }
     }, true);
 }
 
+/**
+ * Shows or hides the strip. Hiding it stops waiting for a sound still being read, and a read that
+ * failed is asked again the next time it is shown.
+ *
+ * @param {Element} element the button pressed
+ * @param {boolean} on
+ */
+function setShown(element, on) {
+    const root = element.closest("#subtitle-manager");
+    const host = root?.querySelector("[data-edit-wave]");
+    shown = on;
+    for (const sound of [...sounds.values()]) {
+        if (sound.error !== "") {
+            sounds.delete(sound.key);
+        } else if (!on && waits(sound)) {
+            release(sound);
+        }
+    }
+    const strip = host instanceof HTMLElement ? strips.get(host) : undefined;
+    if (root instanceof HTMLElement && strip) {
+        paintWave(root, strip.key, strip.cues, strip.selected);
+    } else {
+        paintToggle(root?.querySelector("[data-edit-wave-toggle]") ?? element);
+    }
+}
+
+// A page that is left stops waiting for every sound it waits for, through a beacon, which is
+// the one send that outlives the page.
+window.addEventListener("pagehide", () => {
+    [...sounds.values()].forEach((sound) => {
+        if (waits(sound)) {
+            release(sound);
+        }
+    });
+});
+
 registerActions({
     "subtitles.edit-wave": (element) => {
-        const root = element.closest("#subtitle-manager");
-        const host = root?.querySelector("[data-edit-wave]");
-        shown = !shown;
-        // A read that failed is asked again.
-        for (const [video, sound] of sounds) {
-            if (sound.error !== "") {
-                sounds.delete(video);
-            }
-        }
-        const strip = host instanceof HTMLElement ? strips.get(host) : undefined;
-        if (root instanceof HTMLElement && strip) {
-            paintWave(root, strip.key, strip.cues, strip.selected);
-        } else {
-            paintToggle(element);
+        setShown(element, !shown);
+    },
+    "subtitles.wave-stop": (element) => {
+        const toggle = element.closest("#subtitle-manager")?.querySelector("[data-edit-wave-toggle]");
+        setShown(element, false);
+        // Stop leaves with the strip, so the focus goes to the button that shows it again.
+        if (toggle instanceof HTMLElement) {
+            toggle.focus();
         }
     },
     "subtitles.wave-zoom": (element) => {

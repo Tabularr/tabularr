@@ -36,7 +36,7 @@ final class CalculatedFieldExecutionTest extends TestCase
         $db->exec('CREATE TABLE media_files (
             id INTEGER PRIMARY KEY, media_item_id INTEGER, library_id INTEGER,
             file_path TEXT, filename TEXT, file_extension TEXT, file_size INTEGER,
-            edge_hash BLOB, file_mtime INTEGER, deleted_at TEXT, created_at TEXT,
+            edge_hash BLOB, file_mtime INTEGER, deleted_at TEXT, deleted_reason TEXT, created_at TEXT,
             directory TEXT
         )');
         $db->exec("CREATE TABLE media_items (id INTEGER PRIMARY KEY, media_title_id INTEGER, part_number INTEGER, kind TEXT NOT NULL DEFAULT 'media', extra_key TEXT, media_title_extra_id INTEGER, video_item_id INTEGER)");

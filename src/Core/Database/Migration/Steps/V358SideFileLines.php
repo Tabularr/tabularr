@@ -251,31 +251,73 @@ final class V358SideFileLines implements MigrationStep
      * fires gives the side file's line the video's links, part, and extra, and moves its new
      * subtitles and their checks to the video's line.
      *
+     * The side files and the videos of their folders are listed first, and each side file is paired
+     * only with the videos whose name without its extension is a part of its own name that ends before
+     * a dot, so the read costs each side file a few lookups however many files its folder holds. The
+     * read comes in the order of the side files' lines and each line is given its video as soon as its
+     * rows end, so the step holds the names of one side file at a time however many side files a
+     * library holds. A write changes only the line whose rows the read has passed, and the links the
+     * trigger adds are that line's, so the lists taken before the first write are the ones a read at
+     * any later point would take.
+     *
      * @return Result<int> The lines of side files given their video.
      */
     private function giveLoneSideFilesTheirVideos(SqliteStatementRunner $runner): Result
     {
         $category = LogCategory::forClass(self::class);
-        // The read streams its rows and keeps only each side file's longest name, so its memory is a
-        // few numbers for each lone side file, and nothing is written until the read has ended.
-        /** @var array<int, array{length: int, videos: array<int, true>}> $best */
-        $best = [];
+        /** @var array{side: int, length: int, videos: array<int, true>} $named */
+        $named = ['side' => 0, 'length' => 0, 'videos' => []];
+        $given = 0;
+        /** @var Result<int>|null $failed */
+        $failed = null;
+        $give = static function (int $side, int $video) use ($runner, $category, &$given): ?Result {
+            if ($side === 0 || $video === 0) {
+                return null;
+            }
+            $pointed = $runner->execute(
+                'UPDATE media_items SET video_item_id = :video WHERE id = :side AND video_item_id IS NULL',
+                [':video' => [$video, SQLITE3_INTEGER], ':side' => [$side, SQLITE3_INTEGER]],
+                'V358SideFileLines lone side file',
+                $category,
+            );
+            if ($pointed->isFailure()) {
+                return $pointed;
+            }
+            $given += $pointed->getValue();
+
+            return null;
+        };
+        $listed = $this->listLoneSideFiles($runner);
+        if ($listed->isFailure()) {
+            return $listed;
+        }
+        // Each lone side file is paired only with the videos whose name without its extension is a
+        // part of its own name that ends before a dot, which the recursive part lists one dot at a
+        // time and the index of the listed videos finds, so a folder of thousands of episodes costs
+        // each side file a few lookups rather than a read of the whole folder. CROSS JOIN keeps the
+        // side files' names outside, because SQLite otherwise reads every listed video first.
         $pairs = $runner->fetchUntil(
-            "SELECT /* bulk-read-allow: the side files no video or episode holds, each with the videos of its folder whose name starts its own */
-                    s.id AS side_line, sf.filename AS side_name, v.id AS video_line, vf.filename AS video_name
-               FROM media_items s
-               JOIN media_titles t ON t.id = s.media_title_id AND t.kind IN ('series', 'movie')
-               JOIN media_files sf ON sf.media_item_id = s.id AND sf.deleted_at IS NULL
-               JOIN media_files vf ON vf.directory IN (sf.directory, CASE WHEN lower(substr(sf.directory, -5)) = '/subs' THEN substr(sf.directory, 1, length(sf.directory) - 5) END)
-                AND vf.deleted_at IS NULL AND vf.id <> sf.id
-                AND (vf.file_extension = '' OR lower(vf.file_extension) IN (" . self::MEDIA_EXTENSIONS . "))
-                AND substr(sf.filename, 1, length(" . self::VIDEO_STEM . ") + 1) = " . self::VIDEO_STEM . " || '.'
-               JOIN media_items v ON v.id = vf.media_item_id AND v.media_title_id = s.media_title_id AND v.kind <> 'companion'
-              WHERE s.kind = 'companion' AND s.video_item_id IS NULL
-                AND NOT EXISTS (SELECT 1 FROM media_entry_items l WHERE l.media_item_id = s.id)",
+            "WITH RECURSIVE dots(side_line, title, name, folder, above, at) AS (
+                 SELECT side_line, title, name, folder, above, instr(name, '.') FROM temp.v358_lone WHERE instr(name, '.') > 0
+                 UNION ALL
+                 SELECT side_line, title, name, folder, above, at + instr(substr(name, at + 1), '.') FROM dots WHERE instr(substr(name, at + 1), '.') > 0
+             )
+             SELECT /* bulk-read-allow: the side files no video or episode holds, each with the videos of its folder whose name starts its own, one side file after another */
+                    d.side_line, d.name AS side_name, v.line AS video_line, v.name AS video_name
+               FROM dots d
+              CROSS JOIN temp.v358_videos v ON v.folder IN (d.folder, d.above) AND v.stem = substr(d.name, 1, d.at - 1) AND v.title = d.title
+              ORDER BY d.side_line",
             [],
             'V358SideFileLines lone side files',
-            static function (array $row) use (&$best): bool {
+            static function (array $row) use (&$named, &$failed, $give): bool {
+                $side = RowCast::int($row['side_line'] ?? null);
+                if ($side !== $named['side']) {
+                    $failed = $give($named['side'], self::onlyVideo($named['videos']));
+                    if ($failed !== null) {
+                        return false;
+                    }
+                    $named = ['side' => $side, 'length' => 0, 'videos' => []];
+                }
                 $sideName = RowCast::string($row['side_name'] ?? null);
                 $videoName = RowCast::string($row['video_name'] ?? null);
                 $dot = strrpos($videoName, '.');
@@ -283,13 +325,13 @@ final class V358SideFileLines implements MigrationStep
                 if ($stem === '' || !str_starts_with($sideName, $stem . '.')) {
                     return true;
                 }
-                $side = RowCast::int($row['side_line'] ?? null);
                 $video = RowCast::int($row['video_line'] ?? null);
                 $length = strlen($stem);
-                if (!isset($best[$side]) || $length > $best[$side]['length']) {
-                    $best[$side] = ['length' => $length, 'videos' => [$video => true]];
-                } elseif ($length === $best[$side]['length']) {
-                    $best[$side]['videos'][$video] = true;
+                if ($length > $named['length']) {
+                    $named['length'] = $length;
+                    $named['videos'] = [$video => true];
+                } elseif ($length === $named['length']) {
+                    $named['videos'][$video] = true;
                 }
 
                 return true;
@@ -299,23 +341,73 @@ final class V358SideFileLines implements MigrationStep
         if ($pairs->isFailure()) {
             return $pairs;
         }
-        $given = 0;
-        foreach ($best as $side => $named) {
-            if (count($named['videos']) !== 1) {
-                continue;
+        if ($failed !== null) {
+            return $failed;
+        }
+        $failed = $give($named['side'], self::onlyVideo($named['videos']));
+        if ($failed !== null) {
+            return $failed;
+        }
+        foreach (['DROP TABLE temp.v358_lone', 'DROP TABLE temp.v358_videos'] as $sql) {
+            $dropped = $runner->execute($sql, [], 'V358SideFileLines lone side files', $category);
+            if ($dropped->isFailure()) {
+                return $dropped;
             }
-            $pointed = $runner->execute(
-                'UPDATE media_items SET video_item_id = :video WHERE id = :side AND video_item_id IS NULL',
-                [':video' => [array_key_first($named['videos']), SQLITE3_INTEGER], ':side' => [$side, SQLITE3_INTEGER]],
-                'V358SideFileLines lone side file',
-                $category,
-            );
-            if ($pointed->isFailure()) {
-                return $pointed;
-            }
-            $given += $pointed->getValue();
         }
 
         return Result::successWithInt($given);
+    }
+
+    /**
+     * Lists in two temporary tables the side files no video or episode holds, in a series or a movie,
+     * with their folder and the folder above a `Subs` folder, and the live videos of those folders
+     * with their names without the extension, keyed on the folder and that name. SQLite keeps both
+     * out of PHP's memory, and they go with the step's transaction when it rolls back.
+     *
+     * @return Result<null>
+     */
+    private function listLoneSideFiles(SqliteStatementRunner $runner): Result
+    {
+        $statements = [
+            'DROP TABLE IF EXISTS temp.v358_lone',
+            'DROP TABLE IF EXISTS temp.v358_videos',
+            'CREATE TEMP TABLE v358_lone (side_line INTEGER NOT NULL, title INTEGER NOT NULL, name TEXT NOT NULL, folder TEXT NOT NULL, above TEXT)',
+            "INSERT INTO temp.v358_lone (side_line, title, name, folder, above)
+             SELECT s.id, s.media_title_id, sf.filename, sf.directory,
+                    CASE WHEN lower(substr(sf.directory, -5)) = '/subs' THEN substr(sf.directory, 1, length(sf.directory) - 5) END
+               FROM media_items s
+               JOIN media_titles t ON t.id = s.media_title_id AND t.kind IN ('series', 'movie')
+               JOIN media_files sf ON sf.media_item_id = s.id AND sf.deleted_at IS NULL
+              WHERE s.kind = 'companion' AND s.video_item_id IS NULL
+                AND NOT EXISTS (SELECT 1 FROM media_entry_items l WHERE l.media_item_id = s.id)",
+            'CREATE TEMP TABLE v358_videos (folder TEXT NOT NULL, stem TEXT NOT NULL, title INTEGER NOT NULL, line INTEGER NOT NULL, name TEXT NOT NULL)',
+            "INSERT INTO temp.v358_videos (folder, stem, title, line, name)
+             SELECT vf.directory, " . self::VIDEO_STEM . ", v.media_title_id, v.id, vf.filename
+               FROM media_files vf
+               JOIN media_items v ON v.id = vf.media_item_id AND v.kind <> 'companion'
+              WHERE vf.deleted_at IS NULL
+                AND (vf.file_extension = '' OR lower(vf.file_extension) IN (" . self::MEDIA_EXTENSIONS . "))
+                AND vf.directory IN (SELECT folder FROM temp.v358_lone UNION SELECT above FROM temp.v358_lone WHERE above IS NOT NULL)",
+            'CREATE INDEX temp.idx_v358_videos_stem ON v358_videos(folder, stem)',
+        ];
+        foreach ($statements as $sql) {
+            $done = $runner->execute($sql, [], 'V358SideFileLines lone side files', LogCategory::forClass(self::class));
+            if ($done->isFailure()) {
+                return $done;
+            }
+        }
+
+        return Result::success('The lone side files are listed.', LogLevel::Debug);
+    }
+
+    /**
+     * The line of the one video a side file's name begins with, or 0 when no video's name or more
+     * than one as long begins it, because then the step cannot tell which video the side file is of.
+     *
+     * @param array<int, true> $videos the lines of the videos whose names are the longest that begin the side file's
+     */
+    private static function onlyVideo(array $videos): int
+    {
+        return count($videos) === 1 ? array_key_first($videos) : 0;
     }
 }

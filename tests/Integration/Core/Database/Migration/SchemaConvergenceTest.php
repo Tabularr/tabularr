@@ -130,7 +130,7 @@ final class SchemaConvergenceTest extends TestCase
             $result->finalize();
         }
 
-        self::assertCount(20, $tables['fresh']);
+        self::assertCount(19, $tables['fresh']);
         self::assertSame($tables['fresh'], $tables['migrated']);
     }
 

@@ -354,7 +354,7 @@ function site_task_engine_skip_reasons(): array
         'read-only'       => ['reason' => 'Library access is read only', 'when' => "{setting:library_read_only} is Read Only, the file's library is read only, or Tabularr cannot write to it."],
         'gone'            => ['reason' => FileReport::REASON_GONE_BEFORE_CHANGE, 'when' => 'Another program moved or deleted the file after the task looked at it and before it changed it.'],
         'run-time-limit'  => ['reason' => FileReport::REASON_RUN_TIME_LIMIT, 'when' => '*Time Limit Per Run* ran out before the task reached the file.'],
-        'tool'            => ['reason' => FileReport::REASON_TOOL_UNAVAILABLE, 'when' => 'The file needs a tool from What it needs that cannot run on this machine. The task monitor names the tool and where to set it up.'],
+        'tool'            => ['reason' => sprintf(FileReport::REASON_TOOL_CANNOT_RUN, '(tool)'), 'when' => 'The file needs a tool from What it needs that cannot run on this machine. A tool that is not installed reads as such, and the line below says where to install it or set its location. The file is blocked, so Retry Blocked runs it again once the tool runs.'],
     ];
 }
 

@@ -156,8 +156,9 @@ final class SettingsInstallInstructionTest extends TestCase
             return preg_match('/Ready, [^<]+/', self::collapse($html), $match) === 1 ? trim($match[0]) : '';
         };
 
-        self::assertSame('Ready, your own copy', $badge(['runsManagedCopy' => false, 'runningVersion' => '']));
-        self::assertSame('Ready, installed by Tabularr 26.05', $badge(['runsManagedCopy' => true, 'runningVersion' => '26.05']));
+        self::assertSame('Ready, your own copy', $badge(['runsManagedCopy' => false, 'version' => '']));
+        // The version is the tool's, so the chip names who installed the copy and holds no number.
+        self::assertSame('Ready, installed by Tabularr', $badge(['runsManagedCopy' => true, 'version' => '26.05']));
     }
 
     /** One missing tool is the one the callout names. */
@@ -205,7 +206,7 @@ final class SettingsInstallInstructionTest extends TestCase
             'notesUrl'       => '',
             'error'          => '',
             'canApply'       => false,
-            'byHandOff'      => false,
+            'throughTray'      => false,
             'manualUpdate'   => new HostPackageManager($distribution, 'the host')->appUpdate(match ($distribution) {
                 HostDistribution::Debian => 'https://example.test/Tabularr.0.2.0.5-beta.amd64.deb',
                 HostDistribution::El9    => 'https://example.test/Tabularr.0.2.0.5-beta.x86_64.rpm',
@@ -223,8 +224,8 @@ final class SettingsInstallInstructionTest extends TestCase
         self::assertStringContainsString('The request names no version, account, or library, and example.test sees only the internet address it comes from.', self::collapse($html));
     }
 
-    /** The Desktop shape and a service on a scoped account share one sentence, true for both. */
-    public function testAHandOffInstallSaysItGivesTheVerifiedFileAndWhy(): void
+    /** A service on an account that is not an administrator says what Install Update does there, as every other installation does. */
+    public function testAnInstallThroughTheTraySaysWhatInstallUpdateDoes(): void
     {
         $html = $this->renderer->render('partials/settings/status/update-card.php', [
             'state'          => 'available',
@@ -235,7 +236,8 @@ final class SettingsInstallInstructionTest extends TestCase
             'notesUrl'       => '',
             'error'          => '',
             'canApply'       => true,
-            'byHandOff'      => true,
+            'throughTray'    => true,
+            'installSentence' => 'Install Update downloads the installer and checks it against the signed update feed, and then the Tabularr tray icon asks a person signed in to Windows to allow it.',
             'manualUpdate'   => null,
             'configured'     => true,
             'channelPin'     => '',
@@ -244,11 +246,10 @@ final class SettingsInstallInstructionTest extends TestCase
         ]);
 
         self::assertStringContainsString(
-            'Downloads and verifies the update, then gives you the verified file to run, because this '
-            . 'installation does not run with the administrator rights the installer needs.',
+            'Install Update downloads the installer and checks it against the signed update feed, and then the Tabularr tray icon asks a person signed in to Windows to allow it.',
             self::collapse($html),
         );
-        self::assertStringNotContainsString('your Windows account', $html);
+        self::assertStringNotContainsString('gives you the verified file to run, because', $html);
     }
 
     private static function xpath(string $html): DOMXPath

@@ -2433,7 +2433,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
         $connectionRepo = new \App\Connections\Registry\ConnectionRepository($main, $factory, $logger, $sweeps, new \App\Connections\Registry\ConnectionDataClearRepository($main, $logger, $factory));
         $misses = new \App\MediaServer\Repositories\MediaServerUnmatchedSyncRepository($main, $factory, $logger);
         $pendingRepo = new \App\MediaServer\Repositories\MediaServerOwedReadRepository($main, $factory, $logger);
-        $writer = new \App\MediaServer\Sync\MediaServerSatelliteWriter($titles, new \App\MediaServer\Repositories\MediaServerVolumeRepository($main, $factory, $logger), $entries, $files, $targets, new \App\MediaServer\Repositories\MediaServerAnotherWorkRepository($main, $factory, $logger, new \App\Library\Identity\PeopleRepository($main, $factory, $logger), self::createStub(\App\MetadataProvider\MetadataProviderIdChanges::class), new \App\Library\Merge\MediaTitleOwedMergeRepository($main, $logger, $factory)), new \App\Library\Files\MediaWriteTransaction($main, $logger, $factory), $handler, $logger, new \Tests\Support\MediaServer\NoKeptOrderReads());
+        $writer = new \App\MediaServer\Sync\MediaServerSatelliteWriter($titles, new \App\MediaServer\Repositories\MediaServerVolumeRepository($main, $factory, $logger), $entries, $files, $targets, new \App\MediaServer\Repositories\MediaServerAnotherWorkRepository($main, $factory, $logger, new \App\Library\Identity\PeopleRepository($main, $factory, $logger), self::createStub(\App\MetadataProvider\MetadataProviderIdChanges::class), new \App\Library\Merge\MediaTitleOwedMergeRepository($main, $logger, $factory, new \App\Library\Owed\OwedWorkLedger($main, $logger, $factory))), new \App\Library\Files\MediaWriteTransaction($main, $logger, $factory), $handler, $logger, new \Tests\Support\MediaServer\NoKeptOrderReads());
         $pipeline = new \App\MediaServer\Sync\MediaServerSyncPipeline($registry, $connectionRepo, $paths, $libraries, $sweeps, $targets, $this->mergeService, $handler, $logger, $misses, $pendingRepo, self::createStub(\App\Library\Identity\MusicTagIdentityRefiner::class), new \App\MediaServer\Repositories\MediaServerTagRepository($main, $factory, $logger), self::createStub(\App\MediaServer\MediaServerPause::class));
         $plexApi = $this->createMock(\App\Connections\Plex\Clients\PlexApiClient::class);
         $plexApi->method('getFolderWatchStatus')->willReturn(Result::successWithObject(\App\Connections\Registry\FolderWatchStatus::Unknown));
@@ -2476,6 +2476,10 @@ final class ScanEnrichmentRunnerTest extends TestCase
             $sync,
             new \App\MediaServer\Sync\MediaServerLibraryFills(new \App\MediaServer\Repositories\MediaServerLibraryFillRepository($main, $factory, $logger), self::createStub(\App\Library\Libraries\LibraryRepository::class), $handler, $logger, self::createStub(\App\Connections\Registry\ConnectionRegistry::class)),
             new \App\MediaServer\Repositories\MediaServerTitleAbsenceRepository($main, $factory, $logger),
+            new \App\MediaServer\Notify\ServerFolderReadWait(
+                new \App\Connections\Registry\ConnectionRepository($main, $factory, $logger, self::createStub(\App\Connections\Registry\ConnectionTypeChangePurge::class), self::createStub(\App\Connections\Registry\ConnectionDataClearRepository::class)),
+                $handler,
+            ),
         );
 
         $this->runEnrichment(ScanGates::scan(), rawDirs: ['/media'], cleanupDirs: ['/media'], state: $state, owedReads: $pending, mediaServerSync: $sync);

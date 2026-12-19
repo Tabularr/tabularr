@@ -16,6 +16,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatement;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Files\AlbumEditions;
 use App\Core\Files\CueSheet;
 use App\Core\Files\FileTypeService;
 use App\Core\Files\FolderCase;
@@ -382,10 +383,10 @@ class MusicTagIdentityRefiner
         if ($songs === []) {
             return $cued;
         }
-        $positions = AlbumTrackNumbers::decide(array_map(
+        $positions = self::withEditions($songs, AlbumTrackNumbers::decide(array_map(
             static fn(array $song): AlbumTrackFile => $song['facts'],
             array_values($songs),
-        ));
+        )));
         if ($positions === []) {
             return $cued;
         }
@@ -422,7 +423,7 @@ class MusicTagIdentityRefiner
                     }
                     $riders = count($current) === 1 ? self::ridersOf($key, $layout['members'][$current[0]] ?? [], $fileByItem, $positions, $moved) : [];
                     if ($riders !== []) {
-                        $volumeId = $this->mediaIdentityRepository->findOrCreateMediaVolume($titleId, $position['disc'], $now);
+                        $volumeId = $this->mediaIdentityRepository->findOrCreateMediaVolume($titleId, $position['disc'], $now, $position['edition']);
                         if ($volumeId < 1 || !$this->renumberEntry($current[0], $volumeId, $position['track'], $now)) {
                             return Result::databaseFailure('could not renumber a track.')->withCategory(LogCategory::forClass(self::class));
                         }
@@ -451,6 +452,12 @@ class MusicTagIdentityRefiner
                 $failure = $this->relinkSong($titleId, $fileId, $song, $position, $layout, $moved, $now);
                 if ($failure !== null) {
                     return Result::databaseFailure($failure)->withCategory(LogCategory::forClass(self::class));
+                }
+            }
+
+            foreach ($layout['left'] as $leftEntryId => $leavers) {
+                if (!$this->takeBackWhatTheSongsLeft($leftEntryId, $leavers, $songs, $positions, $layout, $moved, $now)) {
+                    return Result::databaseFailure('could not take back a shared track.')->withCategory(LogCategory::forClass(self::class));
                 }
             }
 
@@ -625,7 +632,7 @@ class MusicTagIdentityRefiner
      * onto its track when it names the song and stays where it is otherwise, so no side file moves here.
      *
      * @return array<int, array{item_id: int, facts: AlbumTrackFile, track_title: ?string, disc_subtitle: ?string,
-     *     mb_recording: ?string, mb_track: ?string, mb_work: ?string, duration: ?float}>
+     *     mb_recording: ?string, mb_track: ?string, mb_work: ?string, release: ?string, album: ?string, duration: ?float}>
      */
     private function loadSongs(int $titleId): array
     {
@@ -634,7 +641,8 @@ class MusicTagIdentityRefiner
                     mm.media_file_id AS tagged, mm.part_position AS disc, mm.track_position AS track,
                     mm.track_title AS track_title, mm.disc_subtitle AS disc_subtitle,
                     mm.musicbrainz_recording_id AS mb_recording, mm.musicbrainz_track_id AS mb_track,
-                    mm.musicbrainz_work_id AS mb_work, mg.duration AS duration_seconds
+                    mm.musicbrainz_work_id AS mb_work, mm.musicbrainz_release_id AS mb_release, mm.album AS album,
+                    mg.duration AS duration_seconds
                FROM media_items mi
                JOIN media_titles mt ON mt.id = mi.media_title_id
                JOIN media_files mf ON mf.media_item_id = mi.id AND mf.deleted_at IS NULL
@@ -689,6 +697,8 @@ class MusicTagIdentityRefiner
                 'mb_recording' => RowCast::nullableString($row['mb_recording'] ?? null),
                 'mb_track' => RowCast::nullableString($row['mb_track'] ?? null),
                 'mb_work' => RowCast::nullableString($row['mb_work'] ?? null),
+                'release' => RowCast::nullableString($row['mb_release'] ?? null),
+                'album' => RowCast::nullableString($row['album'] ?? null),
                 'duration' => $duration !== null && $duration > 0 ? $duration : null,
             ];
         }
@@ -738,12 +748,12 @@ class MusicTagIdentityRefiner
      * The album's entries by position, each item's entry links, and how many items each entry
      * holds and which. Null when the read failed.
      *
-     * @return array{entries: array<string, int>, links: array<int, list<int>>, holders: array<int, int>, members: array<int, array<int, true>>}|null
+     * @return array{entries: array<string, int>, links: array<int, list<int>>, holders: array<int, int>, members: array<int, array<int, true>>, left: array<int, list<int>>}|null
      */
     private function loadLayout(int $titleId): ?array
     {
         $entries = $this->runner->fetchAll(
-            'SELECT me.id AS entry_id, mv.number AS disc, me.number AS track
+            'SELECT me.id AS entry_id, mv.number AS disc, mv.edition AS edition, me.number AS track
                FROM media_entries me JOIN media_volumes mv ON mv.id = me.media_volume_id
               WHERE me.media_title_id = :title_id',
             [':title_id' => [$titleId, SQLITE3_INTEGER]],
@@ -760,9 +770,10 @@ class MusicTagIdentityRefiner
         if ($entries->isFailure() || $links->isFailure()) {
             return null;
         }
-        $layout = ['entries' => [], 'links' => [], 'holders' => [], 'members' => []];
+        $layout = ['entries' => [], 'links' => [], 'holders' => [], 'members' => [], 'left' => []];
         foreach ($entries->getValue() as $row) {
-            $layout['entries'][RowCast::int($row['disc'] ?? null) . '.' . RowCast::int($row['track'] ?? null)] = RowCast::int($row['entry_id'] ?? null);
+            $position = ['edition' => RowCast::string($row['edition'] ?? null), 'disc' => RowCast::int($row['disc'] ?? null), 'track' => RowCast::int($row['track'] ?? null)];
+            $layout['entries'][self::key($position)] = RowCast::int($row['entry_id'] ?? null);
         }
         foreach ($links->getValue() as $row) {
             $entryId = RowCast::int($row['entry_id'] ?? null);
@@ -780,8 +791,8 @@ class MusicTagIdentityRefiner
      * and moves the song's server rows along. Returns the failure, or null.
      *
      * @param array{item_id: int, ...} $song
-     * @param array{disc: int, track: int} $position
-     * @param array{entries: array<string, int>, links: array<int, list<int>>, holders: array<int, int>, members: array<int, array<int, true>>} $layout
+     * @param array{edition: string, disc: int, track: int} $position
+     * @param array{entries: array<string, int>, links: array<int, list<int>>, holders: array<int, int>, members: array<int, array<int, true>>, left: array<int, list<int>>} $layout
      * @param array<int, int> $moved
      */
     private function relinkSong(int $titleId, int $fileId, array $song, array $position, array &$layout, array &$moved, string $now): ?string
@@ -791,14 +802,18 @@ class MusicTagIdentityRefiner
         $current = $layout['links'][$itemId] ?? [];
         $entryId = $layout['entries'][$key] ?? null;
         if ($entryId === null) {
-            $volumeId = $this->mediaIdentityRepository->findOrCreateMediaVolume($titleId, $position['disc'], $now);
+            $volumeId = $this->mediaIdentityRepository->findOrCreateMediaVolume($titleId, $position['disc'], $now, $position['edition']);
             $entryId = $volumeId < 1 ? null : $this->mediaIdentityRepository->findOrCreateMediaEntry($titleId, $volumeId, $position['track'], $now);
             if ($entryId === null || $entryId < 1) {
                 return 'could not resolve track entry.';
             }
             $layout['entries'][$key] = $entryId;
         }
-        $relink = $this->mediaIdentityRepository->replaceItemEntryLinks($itemId, $titleId, [$entryId], $now);
+        // A song of another release that leaves a track of another edition was put there by the
+        // merge of every release onto the album's tracks, so its History keeps no link to it.
+        $leftOtherEditions = $position['edition'] !== '' && $current !== []
+            && array_filter($current, static fn(int $old): bool => self::editionOf($layout['entries'], $old) === $position['edition']) === [];
+        $relink = $this->mediaIdentityRepository->replaceItemEntryLinks($itemId, $titleId, [$entryId], $now, correctsAMerge: $leftOtherEditions);
         if ($relink->isFailure()) {
             return 'relink: ' . $relink->getMessage();
         }
@@ -809,6 +824,11 @@ class MusicTagIdentityRefiner
         $layout['holders'][$entryId] = ($layout['holders'][$entryId] ?? 0) + 1;
         $layout['members'][$entryId][$itemId] = true;
         $layout['links'][$itemId] = [$entryId];
+        if ($position['edition'] !== '') {
+            foreach ($current as $oldEntryId) {
+                $layout['left'][$oldEntryId][] = $fileId;
+            }
+        }
         if (!$this->followSong($fileId, $current, $entryId, $layout['holders'])) {
             return 'could not move the track rows.';
         }
@@ -824,7 +844,7 @@ class MusicTagIdentityRefiner
      *
      * @param array<int, true> $members the items the track holds
      * @param array<int, int> $fileByItem
-     * @param array<int, array{disc: int, track: int}> $positions
+     * @param array<int, array{edition: string, disc: int, track: int}> $positions
      * @param array<int, int> $moved
      * @return list<int> file ids
      */
@@ -842,10 +862,107 @@ class MusicTagIdentityRefiner
         return $riders;
     }
 
-    /** @param array{disc: int, track: int} $position */
+    /**
+     * The decided positions with the edition of each song, which {@see AlbumEditions} gives a song that
+     * shares its disc and number with a song of another release, and is empty otherwise.
+     *
+     * @param array<int, array{release: ?string, album: ?string, ...}> $songs
+     * @param array<int, array{disc: int, track: int}> $positions
+     * @return array<int, array{edition: string, disc: int, track: int}>
+     */
+    private static function withEditions(array $songs, array $positions): array
+    {
+        /** @var array<string, list<int>> $places */
+        $places = [];
+        foreach ($positions as $fileId => $position) {
+            $places[$position['disc'] . '.' . $position['track']][] = $fileId;
+        }
+        $editions = AlbumEditions::decide(
+            array_map(static fn(array $song): array => ['release' => $song['release'], 'album' => $song['album']], $songs),
+            array_values($places),
+        );
+        $withEditions = [];
+        foreach ($positions as $fileId => $position) {
+            $withEditions[$fileId] = ['edition' => $editions[$fileId] ?? ''] + $position;
+        }
+
+        return $withEditions;
+    }
+
+    /**
+     * Gives a track that songs left for their own release's edition the staying song's value of each
+     * tag the track took from a song that left, such as its title, where the staying song has one, as
+     * the update that gave each release its tracks does. The staying song is the one of lowest file ID.
+     *
+     * @param list<int> $leavers
+     * @param array<int, array{item_id: int, track_title: ?string, mb_recording: ?string, mb_track: ?string, mb_work: ?string, duration: ?float, ...}> $songs
+     * @param array<int, array{edition: string, disc: int, track: int}> $positions
+     * @param array{entries: array<string, int>, links: array<int, list<int>>, holders: array<int, int>, members: array<int, array<int, true>>, left: array<int, list<int>>} $layout
+     * @param array<int, int> $moved
+     */
+    private function takeBackWhatTheSongsLeft(int $entryId, array $leavers, array $songs, array $positions, array $layout, array $moved, string $now): bool
+    {
+        $staying = null;
+        foreach (array_keys($positions) as $fileId) {
+            if (!isset($moved[$fileId]) && isset($layout['members'][$entryId][$songs[$fileId]['item_id']])) {
+                $staying = $songs[$fileId];
+                break;
+            }
+        }
+        if ($staying === null) {
+            return true;
+        }
+        $columns = ['name' => 'track_title', 'duration' => 'duration', 'musicbrainz_recording_id' => 'mb_recording', 'musicbrainz_track_id' => 'mb_track', 'musicbrainz_work_id' => 'mb_work'];
+        foreach ($leavers as $leaverId) {
+            $left = $songs[$leaverId];
+            $sets = [];
+            $bindings = [':entry_id' => [$entryId, SQLITE3_INTEGER], ':now' => [$now, SQLITE3_TEXT]];
+            foreach ($columns as $column => $field) {
+                $leftValue = $left[$field];
+                $stayingValue = $staying[$field];
+                if ($leftValue === null || $stayingValue === null || $leftValue === $stayingValue) {
+                    continue;
+                }
+                $type = $column === 'duration' ? SQLITE3_FLOAT : SQLITE3_TEXT;
+                $sets[] = $column . ' = CASE WHEN ' . $column . ' IS :left_' . $column . ' THEN :staying_' . $column . ' ELSE ' . $column . ' END';
+                $bindings[':left_' . $column] = [$leftValue, $type];
+                $bindings[':staying_' . $column] = [$stayingValue, $type];
+            }
+            if ($sets === []) {
+                continue;
+            }
+            /* sql-identifier: each column name is a literal of $columns above */
+            $taken = $this->runner->execute(
+                'UPDATE media_entries SET ' . implode(', ', $sets) . ', updated_at = :now WHERE id = :entry_id',
+                $bindings,
+                'take back a shared track',
+                LogCategory::forClass(self::class),
+            );
+            if ($taken->isFailure()) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * The edition of an album's track, read from its position key, or null for a track the layout
+     * does not hold.
+     *
+     * @param array<string, int> $entries
+     */
+    private static function editionOf(array $entries, int $entryId): ?string
+    {
+        $key = array_search($entryId, $entries, true);
+
+        return is_string($key) ? explode('|', $key, 2)[0] : null;
+    }
+
+    /** @param array{edition: string, disc: int, track: int} $position */
     private static function key(array $position): string
     {
-        return $position['disc'] . '.' . $position['track'];
+        return $position['edition'] . '|' . $position['disc'] . '.' . $position['track'];
     }
 
     private function renumberEntry(int $entryId, int $volumeId, int $track, string $now): bool

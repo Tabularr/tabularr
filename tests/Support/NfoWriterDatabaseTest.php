@@ -21,6 +21,7 @@ use App\Library\Merge\MetadataSourcePrecedence;
 use App\Library\MetadataChoices\LibraryPathChoices;
 use App\Library\MetadataChoices\MetadataChoiceResolver;
 use App\Library\MetadataChoices\TitleMetadataChoiceRepository;
+use App\Library\Owed\OwedWorkLedger;
 use App\Library\Scanner\TitleMetadataParser;
 use App\MediaServer\Repositories\MediaServerNfoEchoRepository;
 use App\MetadataProvider\MetadataProviderArtwork;
@@ -299,7 +300,7 @@ abstract class NfoWriterDatabaseTest extends LibraryMutationDatabaseTest
 
     protected function written(): NfoWrittenRepository
     {
-        $owed = new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory);
+        $owed = new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory));
         $providers = self::createStub(MetadataProviderIdChanges::class);
         $providers->method('nfoIdsChanged')->willReturn(Result::success());
         $providers->method('nfoOrdersChanged')->willReturn(Result::success());

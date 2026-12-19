@@ -491,6 +491,8 @@ final class WindowsDataDeletionTest extends TestCase
             UntrustedProxySighting::FILE_NAME, ChangedFolderScanLock::FILE_NAME, WebhookPortMoveLock::FILE_NAME, CliViewerTurn::FILE_NAME, NotificationSenderLock::FILE_NAME,
             MediaLocationMoveJournal::FILE_NAME, ScriptTaskProbeRun::LOCK_FILE, ScriptTaskProbeRun::REQUEST_FILE, \App\Core\Net\ThisMachineNamesFile::FILE_NAME,
             'detached-spawn-0123456789abcdef.ps1', 'background\\background-runner.log', 'task-worker\\worker-12.log',
+            \App\MediaProcessing\Subtitles\Waveform\WaveformReadLauncher::LOG_FILE, \App\MediaProcessing\Subtitles\Waveform\WaveformReadLock::FOLDER . '\\9-1.lock',
+            \App\MediaProcessing\Subtitles\Waveform\WaveformReadRequests::FOLDER . '\\.lock', \App\MediaProcessing\Subtitles\Waveform\WaveformReadRequests::FOLDER . '\\9.json',
             'live\\job-12.log', 'live\\job-12.log.1', 'live\\job-12.watch', 'live\\job-12.children.log', 'launch-latches\\' . $hash,
             'pacing\\' . $hash . '.lock', SilentShares::DIRECTORY . '\\' . $hash . '.json', 'php\\php.ini', 'sessions\\sess_0bd38c9486e76d29b9e3eefa076dc35c',
             'php\\' . \App\Core\Http\SystemCertificateStore::TRUSTED_ROOTS_FILE, 'php\\' . \App\Core\Http\SystemCertificateStore::TRUSTED_ROOTS_FILE . '.0a1b2c3d.tmp',

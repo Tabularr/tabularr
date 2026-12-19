@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Fixing;
 
+use App\MediaProcessing\Subtitles\CueTime;
+
 class SubFixerTextTools
 {
     public function __construct(
@@ -136,15 +138,7 @@ class SubFixerTextTools
      */
     public function convertToMs(string $str): int
     {
-        if (preg_match('/\A(?:(\d+):)?(\d+):(\d+)[,.](\d{1,3})\z/', trim($str), $time) !== 1) {
-            return 0;
-        }
-        $msHours = (int) $time[1] * 60 * 60 * 1000;
-        $msMinutes = (int) $time[2] * 60 * 1000;
-        $msSeconds = (int) $time[3] * 1000;
-        $msMilliseconds = (int) str_pad($time[4], 3, '0');
-
-        return $msHours + $msMinutes + $msSeconds + $msMilliseconds;
+        return CueTime::toMs($str);
     }
 
     /**

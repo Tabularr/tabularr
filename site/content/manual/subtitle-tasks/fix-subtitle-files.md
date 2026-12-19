@@ -49,7 +49,7 @@ The task reads each `.srt` file and runs the fixer over the text. With *Subtitle
 
 A run you start on a library or a folder looks in the library database for its files, so a file copied in since the last scan is found only by a run that reads the disk: one that names the file, one that a trigger or an API call starts, or one with *File List Source* set to *Disk*. A folder outside every library, and a library whose first scan has not finished, is read from the disk.
 
-1. A file that is empty, or whose text has no cue, is skipped with "The file holds no subtitles". It copies any other subtitle to a working copy in the `.tmp` folder beside it, so a refusal or a failure leaves the file untouched.
+1. A file that is neither SRT nor WebVTT, such as an ASS file added to *Required Extensions*, is skipped with "Fix Subtitle Files works on SRT and WebVTT files, so the ASS file was left as it is. Convert Subtitle Files makes an SRT file of it". A file that is empty, or whose text has no cue, is skipped with "The file holds no subtitles". It copies any other subtitle to a working copy in the `.tmp` folder beside it, so a refusal or a failure leaves the file untouched. A WebVTT file's working copy holds its cues alone, as SRT, which the cleaning and the fix read.
    A file saved in an older code page is read as {task:4b48ea81} reads it, and one whose code page cannot be told fails and stays
    as it is.
 2. With *Subtitle Cleaning* on, it cleans the copy with this task's cleaning options, as {task:4b48ea81} would. The language comes from the original's name, such as `en` in `Show - S01E01.en.srt`. A subtitle outside *Subtitle Languages to Clean* skips the cleaning, and the fix still runs, since timing and line breaks mean the same in every language.
@@ -57,6 +57,7 @@ A run you start on a library or a folder looks in the library database for its f
 4. When the fixed text holds no cue at all, or less than half the cues of a subtitle of more than 10, it refuses to write, and the file fails with "Could not fix the subtitle". A subtitle of one cue, such as a forced subtitle of one sign, is fixed like any other.
 5. When no cue's text or times changed, it leaves the file with *The subtitle needs no fix*.
 6. Otherwise it keeps a copy of the original and writes the fixed text in its place, under the same name, or holds it in *Staged Files*. The fixed text keeps the original's encoding when it is UTF-16 or UTF-32, its line endings, Windows, Linux, or the carriage returns of an old Mac file, and its byte order mark, so the file differs from the original only where the fix changed a cue. A file whose lines end in more than one way is written with the ending most of its lines use.
+   A WebVTT file is written back as WebVTT, with its `WEBVTT` header and the lines below it, its `STYLE`, `REGION`, and `NOTE` blocks, its times written with a dot, and the identifier and the settings of each cue, such as `align:start`, so a player that reads WebVTT plays it as before. A cue the fix split or merged takes the settings of the cue it came from, and an identifier stays only on a cue whose times the fix kept, because an identifier names one cue. A `.vtt` file whose text lacks the `WEBVTT` header gets it.
 
 A run from the Fix step of *Edit Subtitles* writes what its preview showed. A change you left out with *Undo* is not made, and a cue you edited with its pencil keeps your text and its own times. The fix runs on the other cues, and a fixed cue beside a held one ends where the held one starts, never past the times of the cue it came from. [Edit Subtitles](/manual/media-table/edit-subtitles#change-a-result-by-hand) says how.
 
@@ -64,7 +65,7 @@ The fix runs its steps in this order. The Fix step of *Edit Subtitles* names the
 
 | Step | Option | What it does |
 |---|---|---|
-| Text repairs | *Repair Text Errors* | Repairs what no correct subtitle holds: characters and music notes a wrong encoding broke, such as `â€™` for an apostrophe and `â€¦` for an ellipsis, escape codes such as `&amp;` and `\N`, an italic tag left open or left empty, blank rows inside a cue, and empty brackets. In an English, French, Swedish, or Spanish subtitle, it also repairs the letters that OCR misreads in that language, which the section on OCR repairs below lists, and in an English subtitle it turns back into music notes the question marks that a wrong encoding left in their place, as the section on lost music notes below explains |
+| Text repairs | *Repair Text Errors* | Repairs what no correct subtitle holds: characters and music notes a wrong encoding broke, such as `â€™` for an apostrophe and `â€¦` for an ellipsis, escape codes such as `&amp;` and `\N`, an italic tag left open or left empty, blank rows inside a cue, and empty brackets. In an English, French, Swedish, or Spanish subtitle, it also repairs the letters that OCR misreads in that language, which the section on OCR repairs below lists, and in a French subtitle it restores a lost cedilla, as in `Ça va`, and in an English subtitle it turns back into music notes the question marks that a wrong encoding left in their place, as the section on lost music notes below explains |
 | Restyling | *Restyle Punctuation and Capitals* | Rewrites correct text into one style: straightens curly quotes and apostrophes, removes font, bold, and underline tags, adds a space after punctuation and removes one before it, writes a speaker dash with a space and removes it from a cue of one speaker, capitalizes the first word of a sentence, and puts a cue of three rows or more on one row |
 | Removing empty cues | *Merge and Split Cues*, and always for a cue with no text at all | Drops a cue with no words, such as a lone `♪`, so no step times another cue around it. A cue with no text at all is dropped whatever the switches say, because it would be written as a block that players read as broken |
 | Timing repairs | *Repair Timing Mistakes* | Puts cues out of order back in order, gives a cue whose end is not after its start an end at the next cue or after its reading time, and ends a cue where the next one starts when it runs into a cue shown at the same place for less than half of its own time. Two cues meant to show at once, such as a sign at the top during dialogue, keep their times |
@@ -102,7 +103,7 @@ Unless *Finished Output* is *Always Wait*, the task copies the original subtitle
 
 <!-- task:needs dca621c0 -->
 
-The fixer is part of Tabularr. It reads SRT only, and {task:a5f62764} turns another format into SRT first.
+The fixer is part of Tabularr. It reads SRT and WebVTT files, which *Required Extensions* names, `srt` alone at the default, so a WebVTT file is fixed once `vtt` is added there. {task:a5f62764} turns any other format into SRT first.
 
 A Sonarr or Radarr import names the video it imported, so a trigger on import fixes the subtitle that came with the episode, such as `Show - S01E01.en.srt` beside `Show - S01E01.mkv`.
 
@@ -195,7 +196,7 @@ With *Merge Fast Cues* and *Split Long Cues* both on, a cue that reads too fast 
 
 ### The OCR repairs follow the language of the subtitle
 
-*Repair Text Errors* repairs the letters and signs that OCR misreads in English, French, Swedish, and Spanish text, the same repairs [Convert Embedded Picture Subtitles to SRT Files](/manual/subtitle-tasks/convert-embedded-picture-subtitles-to-srt-files) makes when it reads a picture subtitle, so a subtitle that a person or another program read with OCR gets them too. Each repair changes only text that no correct subtitle holds:
+*Repair Text Errors* repairs the letters and signs that OCR misreads in English, French, Swedish, and Spanish text, the same repairs {task:38fe7369} makes when it reads an image-based subtitle, so a subtitle that a person or another program read with OCR gets them too. Each repair changes only text that no correct subtitle holds:
 
 | Read as | Written as |
 |---|---|
@@ -211,13 +212,14 @@ With *Merge Fast Cues* and *Split Long Cues* both on, a cue that reads too fast 
 | `Dont`, `Didnt`, `didn . t` | `Don't`, `Didn't`, `didn't` |
 | `lan` | `Ian` |
 
-Words that look like a misreading stay as they are, such as `li'l`, `Hell!`, the name `McOwen`, a season such as `S0 E1`, the name `Iam` before a capital, the king `Nicolas VIII` written `Vlll`, and `cant`, `wont`, `Ill`, and `Id`, which are words without their apostrophe.
+Words that look like a misreading stay as they are, such as `li'l`, `Hell!`, the name `McOwen`, a season such as `S0 E1`, the name `Iam` before a capital, a Roman numeral such as `VIII` written `Vlll`, and `cant`, `wont`, `Ill`, and `Id`, which are words without their apostrophe.
 
 French, Swedish, and Spanish text get the repairs of their own language:
 
 | Language | Read as | Written as |
 |---|---|---|
 | French | `ll est`, `\|! fait`, `lls sont` | `Il est`, `Il fait`, `Ils sont` |
+| French | `Mais ll faut`, `Que fait-ll`, `où lls sont` | `Mais il faut`, `Que fait-il`, `où ils sont` |
 | French | `Ily a`, `s'ily a` | `Il y a`, `s'il y a` |
 | French | `lci`, `lmpossible`, `ltalie` | `Ici`, `Impossible`, `Italie` |
 | French | `Je I'ai vu`, `I'homme` | `Je l'ai vu`, `l'homme` |
@@ -225,10 +227,11 @@ French, Swedish, and Spanish text get the repairs of their own language:
 | French | `Ft alors` | `Et alors` |
 | Swedish | `SOm` | `Som` |
 | Swedish, Spanish | `g0tt`, `s0y` | `gott`, `soy` |
+| Spanish | `iVamos!`, `-iNo, que es para el viaje!` | `¡Vamos!`, `-¡No, que es para el viaje!` |
 
-French text keeps `Louis II`, `5 lbs`, an English `I'm` inside a French line, and `CA` in capitals, and Spanish keeps a `¡` that OCR read as `i`, because a word such as `iPhone` starts the same way.
+The French repair of `Ca` and `ca` also restores a cedilla that a person left out when typing the subtitle, and not only one OCR misread, because a French subtitle without its cedilla is wrong whoever wrote it. French text keeps `Louis II`, `5 lbs`, an English `I'm` inside a French line, `CA` in capitals, and the abbreviation `ca.` before a year. Spanish writes a small `i` before a capital as `¡` only where the line, or a later line of the same cue, ends in an exclamation mark, and keeps names that start that way, such as `iPhone`, `iPad`, and `iTunes`.
 
-Each subtitle gets the repairs of the language its text reads as, whatever its name says, so an English subtitle named `.fr.srt` gets the English repairs and never the French ones. When the text is too short to tell its language, the name decides: a subtitle named `.en.srt` gets the English repairs, and so does one named `.enm.srt`, the code for Middle English, which some releases give English subtitles. A subtitle in a language with no list, such as an Italian one, keeps `i ragazzi` as it is, and a subtitle too short to tell whose name says no language gets no repairs.
+Each subtitle gets the repairs of the language its text reads as, whatever its name says, so an English subtitle named `.fr.srt` gets the English repairs and never the French ones. When the text is too short or too mixed to tell its language, the name decides, and the *Text errors* alert of [New Subtitles](/manual/media-table/new-subtitles) counts the repairs of the same language: a subtitle named `.en.srt` gets the English repairs, and so does one named `.enm.srt`, the code for Middle English, which some releases give English subtitles. A subtitle in a language with no list, such as an Italian one, keeps `i ragazzi` as it is, and a subtitle too short to tell whose name says no language gets no repairs.
 
 ### Lost music notes come back as notes
 

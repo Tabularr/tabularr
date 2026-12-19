@@ -353,7 +353,7 @@ final class AppStartSurfaceDeploymentTest extends TestCase
 
         preg_match_all('/= menu\.Items\.Add\("([^"]+)"\);/', $tray, $items);
         self::assertSame(
-            ['Checking...', 'Show Startup Problem', 'Start Server', 'Restart Server', 'Stop Server', 'Exit'],
+            ['Install Update', 'Checking...', 'Show Startup Problem', 'Start Server', 'Restart Server', 'Stop Server', 'Exit'],
             $items[1],
             'The items must name the SERVER, so they read as a set against the plain "Exit" users look '
             . 'for last, which acts on the icon.',
@@ -3355,7 +3355,7 @@ final class AppStartSurfaceDeploymentTest extends TestCase
         );
 
         $exited = (int) strpos($iss, "Log('post-install.ps1 exited with code '");
-        $call = (int) strpos($iss, "  if ResultCode = 0 then\n    StartDesktopAgainAfterInAppUpdate();");
+        $call = (int) strpos($iss, "  if ResultCode = 0 then\n  begin\n    StartDesktopAgainAfterInAppUpdate();");
         self::assertGreaterThan(0, $exited);
         self::assertGreaterThan($exited, $call, 'The restart follows post-install.ps1, which registers the task.');
 

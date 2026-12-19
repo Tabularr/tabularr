@@ -11,6 +11,7 @@ use App\Core\Lifecycle\AdministratorToken;
 use App\Core\Lifecycle\InstallShape;
 use App\Core\Models\LogLevel;
 use App\Core\Platform\HostPlatform;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Tools\Provisioning\AppInstall;
 use App\Tools\Provisioning\HostDistribution;
@@ -375,7 +376,7 @@ final class UpdateInstallerTest extends TestCase
         $service = $this->installer(true, HostPlatform::Windows);
         self::assertSame(UpdateRoute::WindowsSetup, $service->route());
         self::assertSame(
-            'Install Update downloads the installer, checks it against the signed update feed, and runs it. Tabularr stops while the installer runs and starts again on the new version.',
+            NameMark::fromStars('*Install Update* downloads the installer, checks it against the signed update feed, and runs it. Tabularr stops while the installer runs and starts again on the new version.'),
             $service->installSentence(),
         );
 
@@ -383,20 +384,20 @@ final class UpdateInstallerTest extends TestCase
         $desktop = $this->installer(null, HostPlatform::Windows);
         self::assertSame(UpdateRoute::WindowsPrompt, $desktop->route());
         self::assertSame(
-            'Install Update downloads the installer and checks it against the signed update feed, and then Windows asks you to allow it. Tabularr stops while the installer runs and starts again on the new version.',
+            NameMark::fromStars('*Install Update* downloads the installer and checks it against the signed update feed, and then Windows asks you to allow it. Tabularr stops while the installer runs and starts again on the new version.'),
             $desktop->installSentence(),
         );
         putenv(InstallShape::ENV);
 
         $handOff = $this->installer(false, HostPlatform::Windows);
-        self::assertSame(UpdateRoute::WindowsHandOff, $handOff->route());
+        self::assertSame(UpdateRoute::WindowsTray, $handOff->route());
         self::assertTrue($handOff->isSupportedOnThisPlatform());
 
         foreach ([[HostDistribution::Debian, 'apt'], [HostDistribution::Fedora, 'dnf'], [HostDistribution::OpenSuseTumbleweed, 'zypper'], [HostDistribution::Arch, 'pacman']] as [$distribution, $manager]) {
             $linux = $this->installerOn($distribution, HostPlatform::Linux, linuxRoot: true);
             self::assertSame(UpdateRoute::LinuxPackage, $linux->route());
             self::assertSame(
-                "Install Update has Tabularr's updater, which runs as root, check the release against the signed update feed and install it with {$manager}. Tabularr stops while {$manager} installs it and starts again on the new version.",
+                NameMark::fromStars("*Install Update* has Tabularr's updater, which runs as root, check the release against the signed update feed and install it with {$manager}. Tabularr stops while {$manager} installs it and starts again on the new version."),
                 $linux->installSentence(),
             );
         }
@@ -404,7 +405,7 @@ final class UpdateInstallerTest extends TestCase
         $mac = $this->installerOn(HostDistribution::Homebrew, HostPlatform::MacOs, macApp: true);
         self::assertSame(UpdateRoute::MacApp, $mac->route());
         self::assertSame(
-            "Install Update downloads the disk image, checks it against the signed update feed and Apple's notarization, and replaces this Tabularr app with the new one. Tabularr quits and opens again on the new version.",
+            NameMark::fromStars("*Install Update* downloads the disk image, checks it against the signed update feed and Apple's notarization, and replaces this Tabularr app with the new one. Tabularr quits and opens again on the new version."),
             $mac->installSentence(),
         );
     }
@@ -493,6 +494,7 @@ final class UpdateInstallerTest extends TestCase
         $outcomes = $this->dataRoot . '/run-update';
         mkdir($outcomes);
         file_put_contents($outcomes . '/outcome-' . AppVersion::full() . '.txt', "refused\nThe feed was refused.\nabc\n");
+        file_put_contents($this->dataRoot . '/own-request', "abc\n");
         $linux = $this->installerOn(HostDistribution::Debian, HostPlatform::Linux, linuxRoot: true);
 
         self::assertSame('The updater did not install the update. The feed was refused.', $linux->lastRefusal());
@@ -540,7 +542,7 @@ final class UpdateInstallerTest extends TestCase
             new SpyLogger(),
             new HostPackageManager($distribution, $distribution->name, $macApp ? AppInstall::MacApp : AppInstall::Package),
             new AdministratorToken(static fn(): ?bool => null),
-            new LinuxRootUpdate($this->dataRoot . '/run-tabularr/update-request', $this->dataRoot . '/run-update', $watch, $platform === HostPlatform::Linux),
+            new LinuxRootUpdate($this->dataRoot . '/run-tabularr/update-request', $this->dataRoot . '/run-update', $watch, $platform === HostPlatform::Linux, ownRequest: $this->dataRoot . '/own-request'),
             new MacAppUpdate($program, $macApp),
             $platform,
         );

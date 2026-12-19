@@ -62,6 +62,8 @@ final class WaitingMediaInfoTest extends TestCase
         yield 'the container, which no rule works out' => ['general', 'format', null];
         yield 'a track count, which a read fills in' => ['general', 'video_count', null];
         yield 'a field of no MediaInfo table' => ['file', 'file_size', null];
+        yield 'a song\'s album, which its tags give' => ['music', 'album', ['version' => 5, 'read' => false]];
+        yield 'a song\'s track number' => ['music', 'track_position', ['version' => 5, 'read' => false]];
     }
 
     /** @param array{version: int, read: bool}|null $expected */

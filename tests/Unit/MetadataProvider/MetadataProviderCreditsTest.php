@@ -9,10 +9,12 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
+use App\Library\Owed\OwedWorkLedger;
 use App\MetadataProvider\MetadataProviderCredits;
 use App\MetadataProvider\Models\MetadataProviderCredit;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\MediaServerSatelliteDatabase;
+use Tests\Support\OwedWorkViews;
 
 /**
  * The credits a provider's answer writes, and the merge a title owes once an answer without credits
@@ -36,6 +38,7 @@ final class MetadataProviderCreditsTest extends TestCase
             $people = $titleId === 1 ? "'{\"actor\":[{\"name\":\"Bruce Leung Siu-Lung\",\"role\":\"Lao Longtou\"}]}'" : 'NULL';
             $this->db()->exec("INSERT INTO nfo_titles (nfo_file_id, media_title_id, is_winner, people_json, created_at, updated_at) VALUES ({$titleId}, {$titleId}, 1, {$people}, 'n', 'n')");
         }
+        OwedWorkViews::create($this->db());
     }
 
     /** TMDB's own answer without credits takes its cast away, and the title whose NFO file names people owes a merge. */
@@ -69,13 +72,13 @@ final class MetadataProviderCreditsTest extends TestCase
     {
         $logger = self::createStub(LoggerInterface::class);
 
-        return new MetadataProviderCredits($this->people(), new MediaTitleOwedMergeRepository($this->mainDatabase(), $logger, new SqliteRunnerFactory()));
+        return new MetadataProviderCredits($this->people(), new MediaTitleOwedMergeRepository($this->mainDatabase(), $logger, new SqliteRunnerFactory(), new OwedWorkLedger($this->mainDatabase(), $logger, new SqliteRunnerFactory())));
     }
 
     /** @return list<int> */
     private function owed(): array
     {
-        $result = $this->db()->query('SELECT media_title_id FROM media_title_owed_merges ORDER BY media_title_id');
+        $result = $this->db()->query('SELECT media_title_id FROM owed_title_merges ORDER BY media_title_id');
         self::assertNotFalse($result);
         $ids = [];
         while (($row = $result->fetchArray(SQLITE3_NUM)) !== false) {

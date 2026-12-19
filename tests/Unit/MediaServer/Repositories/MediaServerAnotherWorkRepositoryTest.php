@@ -231,7 +231,7 @@ final class MediaServerAnotherWorkRepositoryTest extends TestCase
             $logger,
             new PeopleRepository($this->mainDatabase(), new SqliteRunnerFactory(), $logger),
             $providerFetches,
-            new \App\Library\Merge\MediaTitleOwedMergeRepository($this->mainDatabase(), $logger, new SqliteRunnerFactory()),
+            new \App\Library\Merge\MediaTitleOwedMergeRepository($this->mainDatabase(), $logger, new SqliteRunnerFactory(), new \App\Library\Owed\OwedWorkLedger($this->mainDatabase(), $logger, new SqliteRunnerFactory())),
         );
     }
 

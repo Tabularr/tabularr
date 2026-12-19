@@ -2055,7 +2055,7 @@ final class MediaServerSatelliteWriterTest extends TestCase
             new \App\MediaServer\Repositories\MediaServerEntryRepository($database, $factory, $logger),
             new \App\MediaServer\Repositories\MediaServerFileRepository($database, $factory, $logger),
             new \App\MediaServer\Repositories\MediaServerTargetRepository($database, $factory, $logger, self::createStub(\App\Library\Exclusions\ScanExclusionPolicyFactory::class)),
-            new \App\MediaServer\Repositories\MediaServerAnotherWorkRepository($database, $factory, $logger, new \App\Library\Identity\PeopleRepository($database, $factory, $logger), self::createStub(\App\MetadataProvider\MetadataProviderIdChanges::class), new \App\Library\Merge\MediaTitleOwedMergeRepository($database, $logger, $factory)),
+            new \App\MediaServer\Repositories\MediaServerAnotherWorkRepository($database, $factory, $logger, new \App\Library\Identity\PeopleRepository($database, $factory, $logger), self::createStub(\App\MetadataProvider\MetadataProviderIdChanges::class), new \App\Library\Merge\MediaTitleOwedMergeRepository($database, $logger, $factory, new \App\Library\Owed\OwedWorkLedger($database, $logger, $factory))),
             new MediaWriteTransaction($database, $logger, $factory),
             new ResultHandler($logger),
             $logger,

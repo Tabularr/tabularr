@@ -723,6 +723,27 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
     }
 
     /**
+     * A text too short to tell its language is repaired by Fix Subtitle Files by the language its
+     * file's name claims, so the same text in a file named English shows Text errors for its l'm,
+     * which the English repairs change, and in a file named French shows none, as Fix changes
+     * nothing there, although both files hold the same bytes and share their kept facts.
+     */
+    public function testAShortTextCountsTheTextErrorsOfTheLanguageItsNameClaims(): void
+    {
+        $text = "1\n00:00:01,000 --> 00:00:04,000\nWait, l'm coming.\n\n2\n00:00:10,000 --> 00:00:13,000\nOk.\n\n";
+        $this->writeSubtitle(self::ENGLISH, 'en', $text);
+        $this->writeSubtitle(self::FRENCH, 'fr', $text);
+        $this->stampAsScanned(4, $this->libraryPath . '/Example/episode.en.srt');
+        $this->stampAsScanned(5, $this->libraryPath . '/Example/episode.fr.srt');
+
+        $html = $this->controller()->facts(new Request('POST', '/ui/new-subtitles/facts', body: ['ids' => [(string) self::ENGLISH, (string) self::FRENCH]]))->getBody();
+
+        self::assertSame(1, RowCast::int($this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_subtitle_content_facts')), 'The two files share one read of their bytes.');
+        self::assertStringContainsString('>Text errors<', $this->rowOf(self::ENGLISH, $html));
+        self::assertStringNotContainsString('Text errors', $this->rowOf(self::FRENCH, $html));
+    }
+
+    /**
      * A subtitle file another program rewrote in place keeps its row's hash until a scan sees it,
      * so the row reads its text again once the file's size or modified time is not what the
      * library holds, and does not show what its old text read as.

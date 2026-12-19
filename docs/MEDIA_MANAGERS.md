@@ -185,13 +185,13 @@ and [A scan of a whole library](LIBRARY_SCAN_CONTRACT.md#a-scan-of-a-whole-libra
 |---|---|---|
 | `mediamanager_titles` | Title and connection, `UNIQUE(media_title_id, connection_id)` | The item's remote ID, names, IDs, monitored state, quality profile, ratings, for Sonarr the series type, and, for Sonarr 5, `episode_order`, `episode_order_name`, and `metadata_language` |
 | `mediamanager_released_titles` | Title and connection | What the connection held of a title it no longer lists: the quality profile, the monitored state, the series type, the genres, and the IDs, read only by Add Titles Back |
-| `mediamanager_volumes` | Volume and connection | The season's or disc's monitored state, its `volume_number` as the media manager numbers it, and for Sonarr the season's `episode_file_count`, `total_episode_count`, and `size_on_disk` |
+| `mediamanager_volumes` | Volume and connection | The season's or disc's monitored state, its `volume_number` as the media manager numbers it, and for Sonarr the season's `episode_file_count`, `total_episode_count`, and `size_on_disk`. A Lidarr album's disc is always the album's own disc, whose `media_volumes.edition` is empty, because the disc of another release in the same album folder holds only the songs Lidarr does not hold at that place, as MEDIA_IDENTITY.md "Two releases in one album folder" says |
 | `mediamanager_entries` | Entry and connection | The episode's or track's remote ID, title, dates, monitored state, and MusicBrainz IDs, and its `volume_number` and `entry_number` as the media manager numbers them. A Lidarr track number that is not a number, such as a vinyl side's `A1`, leaves `entry_number` null. For Sonarr, `remote_file_id` is the record of the file Sonarr has on the episode, its `episodeFileId`, which `SonarrFilePlacement` compares with `mediamanager_files.remote_file_id` to tell which episode a file is on |
 | `mediamanager_files` | File, a unique index on `media_file_id` | The file record's remote ID, release group, languages, quality, custom format score, and edition |
 | `mediamanager_tags` | Remote tag and connection | The connection's tag catalog, with the settings each tag is used by |
 | `mediamanager_auto_tag_rules` | Rule and connection | The connection's auto tagging rules, as the tag refresh last read them. The app never edits a rule. |
 | `mediamanager_title_absences` | Title | That the title was offered to its media manager and came back unmatched, or that the item it would hold is held at the title `held_by_media_title_id` names. A pass that gets the same answer again writes nothing, so `probed_at` says since when the answer has held |
-| `mediamanager_owed_paths` | Title and connection | The new folder of a title that moved while Sonarr or Radarr did not answer, with the folder the service held it at, until the folder is sent |
+| The `media-manager-path` rows of `scan_owed_work_items` | Title and connection | The new folder of a title that moved while Sonarr or Radarr did not answer, with the folder the service held it at, until the folder is sent |
 | `media_title_folder_choices` | Title | A folder name kept on purpose, with the ID the media manager held then, which Find Renamed Title Folders then lists only when the ID changes, and Rename Title Folders to Match Media Manager skips. `reason` is empty for a name the user kept, `shortened` for a name Shorten Long Paths for Windows gave the folder, and `characters`, `title_length`, or `characters_and_title_length` for a name Replace Special Characters, Shorten Long Titles, or both gave it in Rename Title Folders to Match Media Manager or Rename Title Folders from Template. It is user data, so no sync or connection purge touches it |
 | `mediamanager_custom_formats`, `mediamanager_file_custom_formats` | Format and connection, file and format | Custom formats and each file's formats in order |
 | `runtime.mediamanager_artist_folders` | Folder, artist, and connection | Lidarr's artist folder index, a cache |
@@ -258,8 +258,8 @@ and [A scan of a whole library](LIBRARY_SCAN_CONTRACT.md#a-scan-of-a-whole-libra
 - Sonarr has an episode at each number in its own order, so where the name of a file Sonarr does not
   manage names another episode than the one at its number, the episode map reads the file's name and the
   merge leaves Sonarr's name, date, and plot out of that episode, as METADATA_PROVIDERS.md [The episode map](METADATA_PROVIDERS.md#the-episode-map) says.
-- `mediamanager_owed_paths` is the one table here that holds a write to the manager rather than a
-  copy of it, and a sync sends its rows rather than refilling them.
+- The `media-manager-path` rows of the owed work ledger are the one record here that holds a write to
+  the manager rather than a copy of it, and a sync sends them rather than refilling them.
   [CONNECTIONS.md](CONNECTIONS.md) says when a row is sent and when it is dropped.
 
 ### The collection

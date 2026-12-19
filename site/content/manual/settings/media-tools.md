@@ -27,11 +27,11 @@ help:
   - page:Settings.Tools
 ---
 
-Come here when a task cannot start, or skips files with "A tool it needs cannot run", because a tool is missing. Every task that reads or changes media runs one of these tools, and a scan reads every file with MediaInfo.
+Come here when a task cannot start, stops before its first file, or skips files with a reason that names a tool or a model that is not installed. Every task that reads or changes media runs one of these tools, and a scan reads every file with MediaInfo.
 
 ## Tool Status
 
-Each tool shows whether the copy Tabularr found works, and whether it is the system's copy or Tabularr's own.
+Each tool shows whether the copy Tabularr found works, and whether it is the system's copy or Tabularr's own. Beside a copy Tabularr installed, the right-hand side gives the tool's version, as in "Version 2.0.4, up to date.", or the version above the button when a newer one waits. A copy whose version Tabularr does not read says "Up to date." alone.
 
 | Tool | What Tabularr does with it |
 |---|---|
@@ -40,7 +40,7 @@ Each tool shows whether the copy Tabularr found works, and whether it is the sys
 | MKVToolNix | Edits MKV tracks, flags, titles, and languages, and extracts tracks without re-encoding. |
 | dovi_tool | Rewrites Dolby Vision profile 7 as profile 8.1 for {task:56e572fc}. Nothing else needs it, so its line says *Not installed* rather than warning while it is missing. |
 | Speech Language Model | Hears which language an undetermined audio track speaks, for {task:cf3a9da4}. It is sherpa-onnx's voice activity detector and spoken language identification, with the Silero VAD and Whisper models, about 200 MB in all. Nothing else uses it, so its line says *Not installed* rather than warning while it is missing. |
-| Tesseract | Reads picture subtitles, such as a Blu-ray's PGS tracks, as text for {task:38fe7369}, and the language of an undetermined PGS, VobSub, or DVB track for {task:de89cee9}. Nothing else needs it, so its line says *Not installed* rather than warning while it is missing. |
+| Tesseract | Reads image-based subtitles, such as a Blu-ray's PGS tracks, as text for {task:38fe7369} and {task:2cb5ac23}, and the language of an undetermined PGS, VobSub, or DVB track for {task:de89cee9}. Nothing else needs it, so its line says *Not installed* rather than warning while it is missing. |
 
 On Windows, *Install Own Copy* runs {task:34c8eda0}, which downloads the exact version Tabularr is built for and uses it instead of the system's copy. A link beside it opens the tool's website. Each tool's line names the copy that actually runs, so a custom path shows *Ready, your own copy* even when Tabularr's own copy is installed too. When a Tabularr update calls for a newer version, {page:Settings.Status} says so and the tool's button here says *Update*. Nothing is downloaded until you press it. On Linux and in Docker the package manager provides the tools. On a Mac, Homebrew provides them for the Mac app and for Homebrew's own Tabularr, and [Install the media tools](../../guides/getting-started/mac-app.md#install-the-media-tools) gives the command.
 

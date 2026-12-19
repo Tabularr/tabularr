@@ -69,6 +69,7 @@ final class TaskLaunchPathScopeTest extends TestCase
     private const string INSIDE = '/media/Movies/Dune (2021)/Dune.mkv';
     private const string DOWNLOADS = '/downloads/complete';
     private const string IN_WORK_FOLDER = self::DOWNLOADS . '/Show.S01E01.srt';
+    private const string WAITING = '/work/.tmp/Show.1a2b3c4d.srt';
 
     /** @var TaskRegistry&Stub */
     private TaskRegistry $registry;
@@ -335,6 +336,38 @@ final class TaskLaunchPathScopeTest extends TestCase
         }
     }
 
+    /**
+     * Save in Edit Cues writes an SRT file that waits in Staged Files where it waits, which a
+     * Custom Folder puts outside every library, so Edit Subtitle Files launches on the exact temp
+     * path a waiting row names, and on nothing else there.
+     */
+    #[DataProvider('waitingLaunches')]
+    public function testOnlyAnEditOfTheExactWaitingFileLaunchesInACustomFolder(string $class, string $target, bool $launches): void
+    {
+        $this->registry->method('get')->willReturn($this->definition(class: $class));
+        $waiting = new \Tests\Support\Subtitles\WaitingFiles([new \App\MediaProcessing\Subtitles\Inventory\WaitingSubtitleFile(7, 3, self::WAITING, '/media/Series/Show/Show.en.srt')]);
+
+        $result = $this->handler(waitingFiles: $waiting)->launch(['task_key' => TaskKeys::of($class), 'target_paths' => [$target]]);
+
+        if ($launches) {
+            self::assertTrue($result->isSuccess(), $result->getMessage());
+            self::assertNotNull($this->createdJob);
+        } else {
+            self::assertSame(LibraryPathGuard::outsideLibraryRefusal($target), $result->getMessage());
+            self::assertNull($this->createdJob);
+        }
+    }
+
+    /** @return iterable<string, array{string, string, bool}> */
+    public static function waitingLaunches(): iterable
+    {
+        yield 'the waiting file' => [\App\Tasks\User\Subtitles\EditSubtitleFiles::class, self::WAITING, true];
+        yield 'another file in the Custom Folder' => [\App\Tasks\User\Subtitles\EditSubtitleFiles::class, '/work/.tmp/Other.1a2b3c4d.srt', false];
+        yield 'a path that only begins the same' => [\App\Tasks\User\Subtitles\EditSubtitleFiles::class, self::WAITING . '.bak', false];
+        yield 'the folder the file waits in' => [\App\Tasks\User\Subtitles\EditSubtitleFiles::class, '/work/.tmp', false];
+        yield 'another task on the waiting file' => [ConvertToMkv::class, self::WAITING, false];
+    }
+
     public function testAnOutsideTargetIsRefusedWhileTasksOutsideLibrariesAreRefused(): void
     {
         $this->registry->method('get')->willReturn($this->definition());
@@ -460,10 +493,11 @@ final class TaskLaunchPathScopeTest extends TestCase
         bool $acceptsOutside = false,
         string $scope = TaskDefinition::SCOPE_USER,
         bool $removesFiles = false,
+        string $class = ConvertToMkv::class,
     ): TaskDefinition {
         return new TaskDefinition(
-            TaskKeys::of(ConvertToMkv::class),
-            'App\\Tasks\\User\\Convert\\ConvertToMkv',
+            TaskKeys::of($class),
+            $class,
             'Convert to MKV',
             'desc',
             true,   // canRunParallel
@@ -500,6 +534,7 @@ final class TaskLaunchPathScopeTest extends TestCase
         ?LibraryPathGuard    $guard = null,
         ?WritePolicy         $writePolicy = null,
         ?LoggerInterface     $logger = null,
+        ?\App\MediaProcessing\Subtitles\Inventory\WaitingSubtitleFiles $waitingFiles = null,
     ): TaskHandler {
         $logger ??= self::createStub(LoggerInterface::class);
         $config = self::createStub(Config::class);
@@ -532,6 +567,7 @@ final class TaskLaunchPathScopeTest extends TestCase
             new LaunchOptionSanitizer($logger),
             $workFolders ?? self::createStub(WorkFolderService::class),
             new NoWaitingScans(),
+            waitingFiles: $waitingFiles ?? new \Tests\Support\Subtitles\WaitingFiles(),
         );
     }
 }

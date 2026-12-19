@@ -63,6 +63,19 @@ final class JellyfinFamilyWatchHistoryTest extends TestCase
         self::assertSame(['Filters=IsPlayed', 'Filters=IsResumable', 'Filters=Likes', 'Filters=Dislikes', 'SortBy=DatePlayed'], $this->asked());
     }
 
+    /**
+     * Jellyfin 10.11.11 answers every series to a query by path, so the series at a renamed folder
+     * are found in the list of every series, page by page, by the folder without its last slash.
+     */
+    public function testTheSeriesAtAFolderAreFoundInTheListOfEverySeries(): void
+    {
+        $found = $this->history()->seriesAt($this->connection('jellyfin'), 'http://jf:8096', self::account(), ['/data/Firefly (2002)']);
+
+        self::assertTrue($found->isSuccess(), $found->getMessage());
+        self::assertSame(['new'], $found->getValue());
+        self::assertCount(2, $this->requests, 'The second page is read, since the first held two of three series.');
+    }
+
     public function testEmbyIsNotAskedForRatingsItDoesNotKeep(): void
     {
         $read = $this->history()->readMarked($this->connection('emby'), 'http://jf:8096', self::account(), new WatchLibrary('v1', 'Shows'), static function (): void {});
@@ -373,6 +386,8 @@ final class JellyfinFamilyWatchHistoryTest extends TestCase
                 str_contains($url, 'Views')   => ['Items' => [['Id' => 'v1', 'Name' => 'Shows', 'CollectionType' => 'tvshows'], ['Id' => 'v2', 'Name' => 'Music', 'CollectionType' => 'music']]],
                 str_contains($url, '/Ancestors') => [['Type' => 'Season', 'Id' => 's1'], ['Type' => 'CollectionFolder', 'Id' => 'v1']],
                 str_contains($url, '/System/')   => ['Version' => $this->version],
+                str_contains($url, 'IncludeItemTypes=Series') && str_contains($url, 'StartIndex=0&') => ['TotalRecordCount' => 3, 'Items' => [['Id' => 'old', 'Type' => 'Series', 'Path' => '/data/Firefly'], ['Id' => 'new', 'Type' => 'Series', 'Path' => '/data/Firefly (2002)/']]],
+                str_contains($url, 'IncludeItemTypes=Series') => ['TotalRecordCount' => 3, 'Items' => [['Id' => 'other', 'Type' => 'Series', 'Path' => '/data/Firefly (2002) Remake']]],
                 $this->shrinks && str_contains($url, 'IsPlayed') && !str_contains($url, 'StartIndex=0&') => ['TotalRecordCount' => 1, 'Items' => [], 'StartIndex' => 1],
                 $this->shrinks && str_contains($url, 'IsPlayed') => ['TotalRecordCount' => 2, 'StartIndex' => 0, 'Items' => [['Id' => 'i1', 'Type' => 'Episode', 'SeriesName' => 'Some Show', 'Name' => 'One', 'ParentIndexNumber' => 1, 'IndexNumber' => 2, 'Path' => '/data/a.mkv',
                     'MediaSources' => [['Path' => '/data/a.mkv']],

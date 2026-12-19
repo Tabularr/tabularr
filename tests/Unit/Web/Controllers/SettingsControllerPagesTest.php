@@ -179,6 +179,7 @@ final class SettingsControllerPagesTest extends TestCase
             new \App\Web\ValueCatalogs\LanguageCatalog(new \App\Core\Utils\LanguageUtils()),
             new \App\Updates\UpdateSettings(self::createStub(\App\Config\Config::class)),
             new \App\MediaServer\WatchHistory\WatchHistoryReach(new \App\MediaServer\WatchHistory\MediaServerWatchHistories([]), $this->connections),
+            new \App\Backup\SetAsideFiles($this->config),
         );
     }
 

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use App\Backup\SetAsideFile;
 use App\Core\Utils\Cast;
 use App\Web\Config\Icon;
 use App\Web\Config\SettingsPage;
@@ -14,8 +15,8 @@ use App\Web\Presenters\ViewEscape;
  * ways a copy leaves this machine.
  *
  * It is on the settings shell (docs/SETTINGS_UI.md): one page form, a header
- * with Reset and Save, five sections listed in `$shellSections` and a rail built from
- * that list. Each section is a partial under `partials/settings/backups/`, and the keys
+ * with Reset and Save, six sections listed in `$shellSections`, and a seventh for the files
+ * Tabularr set aside while there are any, and a rail built from that list. Each section is a partial under `partials/settings/backups/`, and the keys
  * they render are declared on `SettingsPage::Backups`. The schedule card and the two
  * tables load over HTMX into their own flush cards. The dialogs of the page, the schedule
  * editor, the bundle export and import, the library list export, the two of Watch History, and the restore report,
@@ -37,6 +38,8 @@ use App\Web\Presenters\ViewEscape;
  * @var bool $showAdvancedSettings Stored state of the Show Advanced switch.
  * @var string $restoreReportHtml The Restore Complete dialog of a restore that waits to be
  *      reported, or '' when there is none. It comes with the page, so it opens as the page loads.
+ * @var list<\App\Backup\SetAsideFile> $setAsideFiles The files Tabularr set aside, which have a
+ *      section of their own only while there are any.
  */
 
 $values = $values ?? [];
@@ -47,6 +50,7 @@ $libraryListDirDefault = Cast::toString($libraryListDirDefault ?? '');
 $libraryListDir = Cast::toString($libraryListDir ?? '');
 $libraryListWarning = Cast::toString($libraryListWarning ?? '');
 $restoreReportHtml = Cast::toString($restoreReportHtml ?? '');
+$setAsideFiles = array_values(array_filter(is_array($setAsideFiles ?? null) ? $setAsideFiles : [], static fn(mixed $file): bool => $file instanceof SetAsideFile));
 // The raw token keeps its name and the escaped one says so, because the two dialog
 // partials at the foot of the page escape it themselves.
 $csrfToken = Cast::toString($_SESSION['_csrf_token'] ?? '');
@@ -73,6 +77,7 @@ $shellSections = [
         'backup-settings' => ['title' => 'Backup Settings', 'icon' => Icon::Archive->glyph(), 'description' => 'Where backups go and how many are kept.'],
         'schedule' => ['title' => 'Schedule', 'icon' => 'fa-calendar-days', 'description' => 'Recurring backups use the retention count above.'],
         'history' => ['title' => 'Backup History', 'icon' => Icon::FileHistory, 'description' => 'A backup holds the library database and config.json, with every API key, notification address, and the sign-in account, so keep it as private as the database itself. A backup leaves out event history, task logs, and media files.'],
+        ...($setAsideFiles === [] ? [] : ['set-aside' => ['title' => 'Set-Aside Files', 'icon' => Icon::Archive->glyph(), 'description' => 'Files Tabularr moved out of the way rather than deleted, such as the databases of a newer version after going back to an older one. Delete each once Tabularr works without it.']]),
         'library-lists' => ['title' => 'Library Lists', 'icon' => Icon::LibraryLists->glyph(), 'description' => 'Every title and file with its IDs, to add them to Radarr, Sonarr, and Lidarr again after losing the files.'],
         'watch-history' => ['title' => 'Watch History', 'icon' => Icon::History->glyph(), 'description' => 'What each person has watched on your media servers, saved to a file only Tabularr can read. These saves are not part of a backup.'],
         'sharing' => ['title' => 'Settings Transfer', 'icon' => 'fa-share-nodes', 'description' => 'Moves your settings to another installation.'],
@@ -114,6 +119,7 @@ $pageDefaultsJson = ViewEscape::jsonAttribute($baseline['defaults']);
                 <?php include __DIR__ . '/../../partials/settings/backups/section-backup-settings.php'; ?>
                 <?php include __DIR__ . '/../../partials/settings/backups/section-schedule.php'; ?>
                 <?php include __DIR__ . '/../../partials/settings/backups/section-history.php'; ?>
+                <?php include __DIR__ . '/../../partials/settings/backups/section-set-aside.php'; ?>
                 <?php include __DIR__ . '/../../partials/settings/backups/section-library-lists.php'; ?>
                 <?php include __DIR__ . '/../../partials/settings/backups/section-watch-history.php'; ?>
                 <?php include __DIR__ . '/../../partials/settings/backups/section-sharing.php'; ?>

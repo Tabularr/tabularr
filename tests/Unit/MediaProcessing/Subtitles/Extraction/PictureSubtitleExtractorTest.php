@@ -115,7 +115,7 @@ final class PictureSubtitleExtractorTest extends TestCase
         self::assertSame([], $this->argvs, 'No tool ran.');
         $refusal = (string) $result->getCause()?->getMessage();
         self::assertStringStartsWith('The disk of ' . $this->dir, str_replace('\\', '/', $refusal));
-        self::assertStringContainsString('has 57 MB free, less than the 82 MB the copy of the picture subtitles of', $refusal);
+        self::assertStringContainsString('has 57 MB free, less than the 82 MB the copy of the image-based subtitles of', $refusal);
     }
 
     /** A DVB track of a known stream size that fits is copied. */

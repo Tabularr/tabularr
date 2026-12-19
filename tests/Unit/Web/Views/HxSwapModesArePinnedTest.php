@@ -423,7 +423,6 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['id=backup-create-btn', 'outerHTML'],
             ['id=backup-restore-latest-btn', 'outerHTML'],
             ['id=backup-list-table', 'innerHTML'],
-            ['id=set-aside-files', 'outerHTML'],
         ],
         'partials/settings/backups/section-library-lists.php' => [
             ['id=library-list-table', 'innerHTML'],
@@ -784,6 +783,8 @@ final class HxSwapModesArePinnedTest extends TestCase
         // picker, which reaches the same endpoint through htmx.ajax with the same
         // target and the same outerHTML swap. JS this source scan cannot see.
         'partials/staged-files-content.php' => [
+            // Compare of a subtitle track a run wrote opens the compare dialog in the page's modal anchor.
+            ['hx-target=#task-log-modal-anchor', 'innerHTML'],
             // The pager's page size and its pages reload the page's content in place.
             ['hx-target=#staged-files', 'innerHTML'],
             ['hx-target=#staged-files', 'innerHTML'],
@@ -803,8 +804,9 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['id=(php)', 'outerHTML'],
             ['id=td-history-search', 'outerHTML'],
             ['id=td-history-results', 'outerHTML'],
-            // Retry, Retry failed files, Read Detailed MediaInfo and Run Again, Undo rename and
-            // Undo Lock post and swap nothing.
+            // Retry, Retry failed files, the retry of blocked files, Read Detailed MediaInfo and Run
+            // Again, Undo rename and Undo Lock post and swap nothing.
+            ['hx-post=(php)', 'none'],
             ['hx-post=(php)', 'none'],
             ['hx-post=(php)', 'none'],
             ['hx-post=(php)', 'none'],
@@ -830,6 +832,10 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         'partials/task-monitor-footer.php' => [
             ['id=task-monitor-footer', 'outerHTML'],
+            // Retry Failed, Retry Blocked, Retry Deferred, Read Detailed MediaInfo and Run Again, and
+            // Run Again post and swap nothing.
+            ['hx-post=(php)', 'none'],
+            ['hx-post=(php)', 'none'],
             ['hx-post=(php)', 'none'],
             ['hx-post=(php)', 'none'],
             ['hx-post=(php)', 'none'],
@@ -841,6 +847,8 @@ final class HxSwapModesArePinnedTest extends TestCase
             // A written file's view button and its Files menu entry open the Written File dialog above the monitor.
             ['hx-target=#task-monitor-stack-anchor', 'innerHTML'],
             ['hx-post=(php)', 'none'],
+            // Compare of a subtitle track the run wrote opens the compare dialog above the monitor.
+            ['hx-target=#task-monitor-stack-anchor', 'innerHTML'],
             ['hx-target=#task-monitor-stack-anchor', 'innerHTML'],
             ['hx-post=(php)', 'none'],
             ['hx-post=(php)', 'none'],

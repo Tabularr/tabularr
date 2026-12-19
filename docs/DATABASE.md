@@ -341,7 +341,8 @@ audio track it was read from, and the profile itself compressed with `gzcompress
 byte for each hundredth of a second, the power of the speech band in half-decibel steps under the
 loudest level in `top_db`. `SpeechProfileStore` gives a row back only while the file's size and time
 still match, and Prune History and Logs drops the rows no sync used for `speech_profiles.keep_days`
-and then the ones used longest ago until all of them fit in `speech_profiles.max_mb`.
+and then, with `AudioReadingSpace`, the profiles and the waveforms used longest ago, counted
+together, until both fit in `speech_profiles.max_mb`.
 `media_file_owed_speech_profiles` holds the videos a sync asked for that Read Audio for Subtitle Checks has not
 read yet, with the reason it refused one, such as a video whose audio is only dubbed. `RuntimeSchema`
 creates both, and R107 adds them to an existing `runtime.db`. Both are safe to empty, because a sync
@@ -353,8 +354,9 @@ read, the audio track it was read from, how long the read took in `read_ms`, and
 compressed with `gzcompress`, one byte for each hundredth of a second on a scale of decibels.
 `WaveformStore` gives a row back only while the file's size and time still match and notes its use
 in `used_at`, and Prune History and Logs drops the rows not shown for `speech_profiles.keep_days`
-and then the ones shown longest ago until all of them fit in `speech_profiles.max_mb`, and the rows
-of deleted files. `RuntimeSchema` creates it, and R123 adds it to an existing `runtime.db`. It is
+and the rows of deleted files, and then, with `AudioReadingSpace`, the waveforms and the speech
+profiles used longest ago, counted together, until both fit in `speech_profiles.max_mb`.
+`RuntimeSchema` creates it, and R123 adds it to an existing `runtime.db`. It is
 safe to empty, because the strip reads a waveform again when it finds none.
 
 `cache_speech_checks` in `runtime.db` holds what a check of one subtitle against the audio of its
@@ -471,6 +473,10 @@ V303 names after the new label Rename Files to Episode Order the presets and tri
 after Rename to Episode Order, and keeps every name a person gave. R101 gives the task's events the
 handle of the new label, so the Events page's source filter finds the events from before the rename
 beside the new ones.
+
+R124 gives the events of Convert Embedded Picture Subtitles to SRT Files the handle of its new
+label, Convert Embedded Image-Based Subtitles to SRT Files. The task keeps its key, so its presets,
+schedules, and runs need no step.
 
 V304 gives Fewest Characters Kept in the Title of Shorten Long Paths for Windows its new default
 of 12 in every preset, schedule, and waiting run that held the old default of 20, and in the preset
@@ -652,6 +658,52 @@ case, and links
 each whole-album file that a cue sheet describes to every track the sheet lists, inserting the missing
 volume, tracks, and links and deleting none. One transaction covers it. MEDIA_IDENTITY.md "A line per
 file", "A side file has a line of its own", and "A whole album in one file" cover the rest.
+
+`V360MusicEditions` adds `media_volumes.edition`, empty for every disc and season the version
+before held, and makes `idx_media_volumes_title_number` again with the same name and condition on
+the title, the edition, and the number, removing no index. It then reads each album that has a
+track two songs share and gives each song of another release a track at the same disc and number on its release's edition, as `AlbumEditions` decides for
+a scan, moving its links with no row in `media_entry_item_spans`, because the track it leaves was a
+wrong merge, and moving its media server rows, while
+the Lidarr rows stay on the album's own edition. One transaction covers it. MEDIA_IDENTITY.md "Two
+releases in one album folder" covers the rest.
+
+`V361MusicTagsKeepWhatMediaInfoGave` adds `mediainfo_music_tags.given_json`, which keeps the music tags MediaInfo gave
+for a song, so the music values Tabularr works out of them are part of `MediaInfoDerivation` and a
+new rule reaches every stored song through
+`MediaInfoDerivationDuty` without a read. A song stored before holds no tags MediaInfo gave, so the
+duty works its values out from the values its row holds. The step adds the column and writes
+nothing else.
+
+`V362LyricsFilesOnTheirSongsLines` gives each lyrics file of an album the line of the song its file
+name begins with, as a library scan does: the live song in the same folder, or in the folder above
+a `Subs` folder, whose file name without its extension ends where the lyrics file's name reaches a
+dot, a hyphen, an underscore, or a space, the longest such name winning. Two songs whose names are
+as long leave the lyrics file on a line of its own. The step compares the names in their own letter
+case, because it cannot ask the folder whether it ignores case, so a lyrics file whose name differs
+from its song's in letter case alone waits for the next scan of its album. The trigger on
+`media_items.video_item_id` gives the line the song's links, and one transaction covers the step.
+
+`V363OwedTablesIntoTheLedger` moves the owed work of five tables into `scan_owed_work_items`, each
+as a reason of its own that `OwedWorkLedger` names: `media_title_owed_merges` becomes `title-merge`,
+`connection_owed_title_merges` becomes `connection-title-merges`, `connection_owed_file_dates`
+becomes `file-added-dates`, `mediamanager_owed_paths` becomes `media-manager-path`, and
+`media_owed_trash_records` becomes `trash-record`, all under one new number of the ledger's
+sequence. It then drops the five tables with their own indexes and the triggers that wrote or
+settled them, and creates in their place `idx_scan_owed_work_items_path` on the reason and the path,
+which the trash records read by their trash path, `idx_scan_owed_work_items_remote` on the source
+and the item's ID at the media manager for `media-manager-path` rows, the trigger
+`connections_file_added_in_use` that records a media server turned on, off, or deleted as a
+`file-added-dates` row, and the three triggers that settle a `trash-record` row once the trash
+ledger records its copy. One transaction covers it, and a second run finds no table to move.
+
+`V364MovedSongsKeepNoMergedLinks` deletes from `media_entry_item_spans` each link that a song of
+another release, or a side file of it, left on a track of another release of the same album when
+V360 or a scan gave it its release's track, which an install built between V360 and V364 holds. A
+row is such a link when the line now holds a track of a release other than the album's own, the row
+names a track of another release of the same album, and the row ended when the release's disc was
+made or later, so a link the song left before its release had a disc stays. One statement covers
+it.
 
 ### Change journal
 

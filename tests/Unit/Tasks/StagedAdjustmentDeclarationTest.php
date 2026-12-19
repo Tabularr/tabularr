@@ -25,10 +25,12 @@ final class StagedAdjustmentDeclarationTest extends TestCase
     private const array KINDS = [
         'Add AC3 Track from DTS or TrueHD'          => StagedAdjustmentKind::ChooseItems,
         'Add Stereo AAC Track'                      => StagedAdjustmentKind::ChooseItems,
+        'Add SRT Track from ASS or VTT'             => StagedAdjustmentKind::None,
+        'Add SRT Track from Image-Based Subtitles'  => StagedAdjustmentKind::None,
         'Clean Embedded Subtitles'                  => StagedAdjustmentKind::OpenEditor,
         'Clean Subtitle Files'                      => StagedAdjustmentKind::OpenEditor,
         'Convert Embedded ASS to SRT'               => StagedAdjustmentKind::None,
-        'Convert Embedded Picture Subtitles to SRT Files' => StagedAdjustmentKind::OpenEditor,
+        'Convert Embedded Image-Based Subtitles to SRT Files' => StagedAdjustmentKind::OpenEditor,
         'Convert Embedded VTT to SRT'               => StagedAdjustmentKind::None,
         'Convert Subtitle Files'                    => StagedAdjustmentKind::None,
         'Convert to MKV'                            => StagedAdjustmentKind::None,

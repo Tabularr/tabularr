@@ -14,6 +14,7 @@ use App\Library\Files\OwedTrashRecords;
 use App\Library\Files\TrashCopyRepository;
 use App\Library\Files\TrashCopyRole;
 use App\Library\Files\UnrecordedTrashFinder;
+use App\Library\Owed\OwedWorkLedger;
 use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\Files\FixedWritePolicy;
 use Tests\Support\LibraryMutationDatabaseTest;
@@ -51,7 +52,7 @@ final class UnrecordedTrashFinderTest extends LibraryMutationDatabaseTest
         }
         $this->exec("INSERT INTO media_file_trash_entries (media_file_id, trashed_path) VALUES (9, '{$base}e2.mkv.trashed')");
         $this->exec("INSERT INTO task_trash_copies (media_file_id, source_path, job_id, task_key, role, trash_path, created_at) VALUES (0, 's', 1, 't', 'replaced', '{$base}e3.mkv.trashed', '2026-11-25 00:00:00')");
-        self::assertSucceeded((new OwedTrashRecords($this->main, $this->factory, $this->logger))->owe($base . 'e4.mkv.trashed', '/x', '/x'));
+        self::assertSucceeded((new OwedTrashRecords($this->main, $this->factory, $this->logger, new OwedWorkLedger($this->main, $this->logger, $this->factory)))->owe($base . 'e4.mkv.trashed', '/x', '/x'));
 
         $finder = $this->finder();
         self::assertSame([$this->trash], $finder->roots()['roots']);

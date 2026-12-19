@@ -44,6 +44,35 @@ final class OwedWorkLedger
     /** The connections whose recent changes a run or a scan could not read, which a run reads once each answers again. Source: the connection's config key. */
     public const string RECENT_CHANGES_READ = 'recent-changes-read';
 
+    /**
+     * The titles a source's data was deleted from, or that gained a source's values, and that are not
+     * yet merged again. Subject: the media title id. Detail: `1` when data went, `0` when the title
+     * only gained values. A merge settles a row only at the number of the write it read.
+     */
+    public const string TITLE_MERGE = 'title-merge';
+
+    /** The connections turned on or off, deleted, marked missing, or brought back whose titles are not yet owed a merge. Subject: the connection id. */
+    public const string CONNECTION_TITLE_MERGES = 'connection-title-merges';
+
+    /** The media server connections turned on or off, or deleted, whose files are not yet dated again. Subject: the connection id. Detail: the last file id dated, `0` before the first. */
+    public const string FILE_ADDED_DATES = 'file-added-dates';
+
+    /**
+     * The titles whose new folder Sonarr or Radarr has not taken yet. Source: the connection id.
+     * Subject: the media title id. Detail: a JSON object of the item's ID at the service
+     * (`remote_id`, as text), the folder the service held it at (`from_path`), and the time and error
+     * of the last send it did not take (`attempted_at`, `last_error`). Attempts: the sends not taken.
+     */
+    public const string MEDIA_MANAGER_PATH = 'media-manager-path';
+
+    /**
+     * The moves into the trash that no ledger of the trash records yet, written before the move.
+     * Source: the run's job id, `0` without one. Subject: the media file id, `0` when unknown. Path:
+     * the trash path. Detail: a JSON object of `source_path`, `anchor_path`, `role`, `original_path`,
+     * `held_title_path`, `task_key`, `owner_pid`, and `owner_start`.
+     */
+    public const string TRASH_RECORD = 'trash-record';
+
     /** The name of the ledger's sequence in `scan_owed_sequences`. */
     private const string SEQUENCE = 'scan_owed_work_items';
 

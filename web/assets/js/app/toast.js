@@ -31,6 +31,7 @@
  * }} ToastOptions
  */
 
+import {plainText} from "app/core";
 import {iconGlyph, iconHtml} from "app/icons";
 import {isGlobalReadOnlyRefusal, libraryAccessToastAction} from "app/library-access";
 
@@ -412,7 +413,7 @@ function stopClock(el) {
 
 /**
  * Shows a toast.
- * @param {string} message
+ * @param {string} text the message, whose marked names show as their words
  * @param {"info"|"success"|"error"|"warning"} [variant]
  * @param {ToastOptions} [opts] with `anchor`, the toast is pinned next to that element. With
  *   `placement: "stack"` it joins the shared stack. With neither it takes the host chain: the
@@ -421,7 +422,9 @@ function stopClock(el) {
  *   button stays at least `ACTION_MIN_TIMEOUT_MS`, whatever time it was given.
  * @returns {HTMLElement}
  */
-function show(message, variant = "info", opts) {
+function show(text, variant = "info", opts) {
+    // A toast is plain text, so a name the server's sentence marks shows as its words alone.
+    const message = plainText(String(text));
     const options = opts || {};
     const {host, anchor} = resolvePlacement(options);
 
@@ -459,7 +462,7 @@ function show(message, variant = "info", opts) {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "btn btn--sm toast__action";
-        button.textContent = String(action.label || "");
+        button.textContent = plainText(String(action.label || ""));
         button.addEventListener("click", () => {
             dismiss();
             action.onClick();

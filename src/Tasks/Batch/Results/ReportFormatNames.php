@@ -30,7 +30,7 @@ final class ReportFormatNames
             return $report;
         }
 
-        $shown = new FileReport($report->summary, array_map(self::detail(...), $report->details), $report->code, $report->subject, $report->written, $report->adjustment);
+        $shown = $report->withDetails(array_map(self::detail(...), $report->details));
 
         return $report->adjustment === [] ? $shown : $shown->withAdjustment(self::adjustment($report->adjustment));
     }

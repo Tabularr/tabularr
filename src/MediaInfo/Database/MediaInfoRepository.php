@@ -1063,16 +1063,17 @@ class MediaInfoRepository
      * changes takes the New Subtitles row of that track with it, which shows the track's language.
      *
      * @param list<array{stored: MediaInfoRecord, derived: MediaInfoRecord}> $files
-     * @return Result<array{stored: int, changed: int}> How many files were stored, and how many of
-     *         them had a value that changed.
+     * @return Result<array{stored: int, changed: int, music: list<int>}> How many files were stored,
+     *         how many of them had a value that changed, and the files whose music tags changed, which
+     *         the caller places on their albums again as a read does.
      */
     public function storeDerived(array $files): Result
     {
-        $counts = ['stored' => 0, 'changed' => 0];
+        $counts = ['stored' => 0, 'changed' => 0, 'music' => []];
 
         $written = $this->transactions->runSavepoint(function () use ($files, &$counts): Result {
             // A busy BEGIN or COMMIT runs this again, so it counts from nothing each time.
-            $counts = ['stored' => 0, 'changed' => 0];
+            $counts = ['stored' => 0, 'changed' => 0, 'music' => []];
             foreach ($files as $file) {
                 $general = $file['stored']->general;
                 $derived = $file['derived']->general;
@@ -1091,7 +1092,10 @@ class MediaInfoRepository
                     return $changed;
                 }
                 $counts['stored']++;
-                $counts['changed'] += $changed->getValue() === true ? 1 : 0;
+                $counts['changed'] += $changed->getValue()['changed'] ? 1 : 0;
+                if ($changed->getValue()['music']) {
+                    $counts['music'][] = $general->mediaFileId;
+                }
             }
 
             return Result::success();
@@ -1106,7 +1110,8 @@ class MediaInfoRepository
     /**
      * Writes the derived values of one file. See {@see storeDerived()}.
      *
-     * @return Result<bool> Whether a value other than the stamp changed.
+     * @return Result<array{changed: bool, music: bool}> Whether a value other than the stamp changed,
+     *         and whether one of the music tags did.
      */
     private function writeDerived(MediaInfoRecord $stored, MediaInfoRecord $derived): Result
     {
@@ -1257,9 +1262,24 @@ class MediaInfoRepository
                 }
             }
         }
+        $music = $derived->music !== null && !self::sameDerived($stored->music, $derived->music, self::MUSIC_VALUES);
+        $changed = $changed || $music;
+        if ($derived->music !== null && ($music || !self::sameDerived($stored->music, $derived->music, ['given']))) {
+            $wrote = $this->upsertMusic($derived->music);
+            if ($wrote->isFailure()) {
+                return $wrote;
+            }
+        }
 
-        return Result::successWithBool($changed);
+        return Result::successWithArray(['changed' => $changed, 'music' => $music]);
     }
+
+    /** The properties of a music row that hold the values the rules work out, every one but its keys, times, and MediaInfo's own tags. */
+    private const array MUSIC_VALUES = ['album', 'albumPerformer', 'albumPerformerSort', 'trackTitle', 'trackPosition', 'trackPositionTotal', 'partPosition', 'partPositionTotal',
+        'performer', 'performerSort', 'composer', 'composerSort', 'conductor', 'lyricist', 'arranger', 'producer', 'mixer', 'remixer', 'label', 'genre', 'recordedDate',
+        'originalReleasedDate', 'originalYear', 'work', 'isrc', 'barcode', 'catalogNumber', 'media', 'script', 'releaseStatus', 'releaseCountry', 'releaseType', 'cover',
+        'coverType', 'coverMime', 'musicbrainzArtistId', 'musicbrainzAlbumArtistId', 'musicbrainzReleaseId', 'musicbrainzReleaseGroupId', 'musicbrainzRecordingId',
+        'musicbrainzTrackId', 'musicbrainzWorkId', 'musicbrainzDiscId', 'musicbrainzOriginalArtistId', 'musicbrainzOriginalAlbumId', 'discSubtitle', 'acoustidId'];
 
     /** The properties of the video columns step 192 added, which a derivation may move out of `misc_json`. */
     private const array PROMOTED_VIDEO = ['bitRateMode', 'bitRateMaximum', 'bitRateNominal', 'bufferSize', 'frameRateModeOriginal', 'frameRateOriginal', 'storedWidth', 'storedHeight', 'formatSettingsGop'];
@@ -2257,7 +2277,7 @@ class MediaInfoRepository
                 musicbrainz_release_id, musicbrainz_release_group_id, musicbrainz_recording_id,
                 musicbrainz_track_id, musicbrainz_work_id, musicbrainz_disc_id,
                 musicbrainz_original_artist_id, musicbrainz_original_album_id, disc_subtitle,
-                acoustid_id, created_at, updated_at
+                acoustid_id, given_json, created_at, updated_at
             ) VALUES (
                 :media_file_id, :album, :album_performer, :album_performer_sort, :track_title,
                 :track_position, :track_position_total, :part_position, :part_position_total,
@@ -2269,7 +2289,7 @@ class MediaInfoRepository
                 :musicbrainz_release_id, :musicbrainz_release_group_id, :musicbrainz_recording_id,
                 :musicbrainz_track_id, :musicbrainz_work_id, :musicbrainz_disc_id,
                 :musicbrainz_original_artist_id, :musicbrainz_original_album_id, :disc_subtitle,
-                :acoustid_id, :created_at, :updated_at
+                :acoustid_id, :given_json, :created_at, :updated_at
             ) ON CONFLICT(media_file_id) DO UPDATE SET
                 album = :album, album_performer = :album_performer,
                 album_performer_sort = :album_performer_sort, track_title = :track_title,
@@ -2295,7 +2315,7 @@ class MediaInfoRepository
                 musicbrainz_original_artist_id = :musicbrainz_original_artist_id,
                 musicbrainz_original_album_id = :musicbrainz_original_album_id,
                 disc_subtitle = :disc_subtitle, acoustid_id = :acoustid_id,
-                updated_at = :updated_at
+                given_json = :given_json, updated_at = :updated_at
             ',
         );
         if ($stmt === false) {
@@ -2351,6 +2371,7 @@ class MediaInfoRepository
         $this->bindValue($stmt, ':musicbrainz_original_album_id', $music->musicbrainzOriginalAlbumId, SQLITE3_TEXT);
         $this->bindValue($stmt, ':disc_subtitle', $music->discSubtitle, SQLITE3_TEXT);
         $this->bindValue($stmt, ':acoustid_id', $music->acoustidId, SQLITE3_TEXT);
+        $this->bindValue($stmt, ':given_json', $music->given === [] ? null : self::givenJson($music->given), SQLITE3_TEXT);
         $now = DbClock::now();
         $this->bindValue($stmt, ':created_at', $now, SQLITE3_TEXT);
         $this->bindValue($stmt, ':updated_at', $now, SQLITE3_TEXT);

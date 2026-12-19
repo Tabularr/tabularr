@@ -69,7 +69,7 @@ import {hideSubmenu, showSubmenu, wireSubmenus} from "app/submenus";
 import {escapeAttributeSelector} from "app/table-layout";
 import {closeHistoryModal, openHistoryModal} from "app/history-modal";
 import {queueAffectedRowsForTask} from "app/row-status";
-import {closeTaskPicker, connectionRefusal, getTaskDefByKey, launchPinnedTask, openTaskPicker, setActionsLine, setActionsStatus, settingRefusal, tableLaunchTargets, tableMayNarrow} from "app/task-picker";
+import {closeTaskPicker, connectionRefusal, getTaskDefByKey, launchPinnedTask, openTaskPicker, setActionsLine, setActionsStatus, settingRefusal, tableLaunchTargets, tableMayNarrow, toolRefusal} from "app/task-picker";
 import {navigateToFolderPath} from "app/tree-view";
 import {expandAllInTree} from "app/grid-tree";
 import {openEpisodeOrder} from "app/set-episode-order";
@@ -1657,8 +1657,11 @@ function ctxPinnedTaskItems(readOnlyText) {
         const icon = String(def.icon || iconGlyph("task-fallback"));
         const label = escapeHtml(String(def.label || id));
         const missingConnection = connectionRefusal(def);
+        const missingTool = toolRefusal(def);
         const settingOff = settingRefusal(def);
-        const refusal = missingConnection !== "" ? missingConnection : settingOff !== "" ? settingOff : (def.writes_files === true ? readOnlyText || "" : "");
+        const refusal = missingConnection !== "" ? missingConnection
+            : missingTool !== "" ? missingTool
+                : settingOff !== "" ? settingOff : (def.writes_files === true ? readOnlyText || "" : "");
         const cls = refusal !== "" ? " is-disabled" : "";
         const title = refusal !== "" ? ` data-tooltip="${escapeHtml(refusal)}"` : "";
         parts.push(
@@ -4139,6 +4142,9 @@ function wireCtxDialogHtmxEvents() {
 // a click that has to land on the backdrop itself rather than on the dialog in front of it.
 registerActions({
     "ctx.dismiss": () => dismissCtxDialog(),
+    // A subtitle track a run wrote into a video in the library, which the task monitor and Staged
+    // Files open in Edit Subtitles on that video.
+    "subtitle-output.edit": (element) => loadCtxDialog("/partials/subtitles", new URLSearchParams({"file_ids[]": String(element.dataset.fileId || "")})),
     // The Browse… toggle beside a destination field. The two element ids it works on are
     // rendered per dialog, so they travel on the button rather than in the action name.
     "ctx.browse": (element) => ctxDialogBrowse(

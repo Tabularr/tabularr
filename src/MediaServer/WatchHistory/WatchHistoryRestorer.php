@@ -33,6 +33,7 @@ final class WatchHistoryRestorer
     private const string SPLIT = 'The server splits the file into other episodes now.';
     private const string NOT_TAKEN = 'The server did not keep it.';
     private const string NOT_SHOWN = 'No library shows its episode now.';
+    private const string REPLACED = 'The server shows another episode in its place now, so its episode could not be found.';
     private const string NOT_NOTED = 'The data folder took no note of the write, so it was not made.';
     private const string ANOTHER_PERSON = 'The connection signs in as another person than when this history was saved.';
 
@@ -528,8 +529,13 @@ final class WatchHistoryRestorer
     /**
      * The item that shows each mark's own episode now, found by the key the server kept the
      * episode's state under, which is the same in every library of a server that shares one state
-     * between them. A mark saved without that key goes to the server's own item it was saved from.
-     * An item with no file is shown by no library, so it takes no mark.
+     * between them. A mark saved without that key goes to the server's own item it was saved from,
+     * but only while that item still shows the episode it showed then, because Plex keeps an item
+     * for each number of a library and gives it another episode when the library's order changes.
+     * Where that item is gone or shows another episode, as when Plex made a new item for the file at
+     * its new number, the mark goes to the item that shows its episode now, told by the series title
+     * and the episode title of the mark's label, where every such item keeps one state. An item with
+     * no file is shown by no library, so it takes no mark.
      *
      * @param list<SavedWatchMark> $marks
      * @return Result<list<array{SavedWatchMark, WatchItem|null, string}>>
@@ -542,18 +548,48 @@ final class WatchHistoryRestorer
         }
         $byKey = [];
         $byId = [];
+        /** @var array<string, array<string, WatchItem>> $byEpisode the items by their episode, then by their key */
+        $byEpisode = [];
         foreach ($items->getValue() as $item) {
             if ($item->paths !== []) {
                 $byKey[$item->stateKey] ??= $item;
                 $byId[$item->remoteId] = $item;
+                $episode = self::episodeOf($item->label());
+                if ($episode !== null) {
+                    $byEpisode[$episode][$item->stateKey] ??= $item;
+                }
             }
         }
 
-        return Result::successWithArray(array_map(static function (SavedWatchMark $mark) use ($byKey, $byId): array {
-            $item = $mark->stateKey !== '' ? $byKey[$mark->stateKey] ?? null : $byId[$mark->remoteId] ?? null;
+        return Result::successWithArray(array_map(static function (SavedWatchMark $mark) use ($byKey, $byId, $byEpisode): array {
+            if ($mark->stateKey !== '') {
+                $item = $byKey[$mark->stateKey] ?? null;
 
-            return [$mark, $item, $item === null ? self::NOT_SHOWN : ''];
+                return [$mark, $item, $item === null ? self::NOT_SHOWN : ''];
+            }
+            $item = $byId[$mark->remoteId] ?? null;
+            if ($item !== null && $item->label() === $mark->label) {
+                return [$mark, $item, ''];
+            }
+            $episode = self::episodeOf($mark->label);
+            $now = $episode === null ? [] : $byEpisode[$episode] ?? [];
+            if (count($now) === 1) {
+                return [$mark, array_values($now)[0], ''];
+            }
+
+            return [$mark, null, $item !== null ? self::REPLACED : self::NOT_SHOWN];
         }, $marks));
+    }
+
+    /**
+     * The series title and the episode title of an item's label, without the number a library gives
+     * the episode, or null for a label with no number or no episode title, which names no episode.
+     */
+    private static function episodeOf(string $label): ?string
+    {
+        $parts = preg_split('/ (S\d+E\d+) /', $label, 2);
+
+        return is_array($parts) && count($parts) === 2 && $parts[1] !== '' ? $parts[0] . "\0" . $parts[1] : null;
     }
 
     /** @return array{SavedWatchMark, WatchItem|null, string} */

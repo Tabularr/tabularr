@@ -124,7 +124,7 @@ Recommends:     inotify-tools
 # that the system's tar hands to it. A minimal cloud image may not have it.
 Recommends:     bzip2
 
-# Tesseract, which reads picture subtitles as text, the counterpart of the .deb's
+# Tesseract, which reads image-based subtitles as text, the counterpart of the .deb's
 # tesseract-ocr. Fedora and Rocky name the package tesseract and openSUSE
 # tesseract-ocr, so the rich dependency names both, and a system whose
 # repositories carry neither skips it, as a weak dependency is.
@@ -524,7 +524,31 @@ exit 0
 # upgrade, where the new version's files are installed and its %%post has run. Stopping the
 # service here would take the app down on every upgrade, moments after %%post brought it back
 # up.
+#
+# When the incoming version is older, its %%post has already stopped at a config.json this one
+# wrote, because rpm runs it before any script of the package it replaces, so this puts back the
+# copy kept from before the update, as the service account, because root writes nothing below the
+# data root. The script is this package's own, which is still in place, and does nothing when the
+# incoming version reads config.json. When it put the copy back, this sets the install up as that
+# %%post could not, by starting the service, whose start provisions, says that the error the older
+# %%post printed no longer applies, and %%posttrans then reports the install as it is. dnf still ends
+# with exit status 1 for that %%post, which is why the manual keeps the hand step for the .rpm. See
+# deploy/put-back-settings.php.
 if [ "$1" -ge 1 ]; then
+    APP_DIR=/opt/tabularr
+    export PHPRC="$APP_DIR/deploy/php.posix.ini"
+    PUT_BACK="$APP_DIR/deploy/put-back-settings.php"
+    if [ -f "$PUT_BACK" ] && [ -x "$APP_DIR/runtime/frankenphp/frankenphp" ] && id tabularr >/dev/null 2>&1; then
+        STATUS=0
+        runuser -u tabularr -- env TABULARR_DATA_DIR=/var/lib/tabularr PHPRC="$PHPRC" \
+            "$APP_DIR/runtime/frankenphp/frankenphp" php-cli "$PUT_BACK" "$APP_DIR" || STATUS=$?
+        if [ "$STATUS" = 3 ] && [ -f /var/lib/rpm-state/tabularr/not-set-up ] && [ -d /run/systemd/system ]; then
+            if systemctl is-enabled --quiet tabularr.service 2>/dev/null && systemctl restart tabularr.service; then
+                rm -f /var/lib/rpm-state/tabularr/not-set-up
+                echo "[tabularr] Tabularr started with the copy that was put back, so the error about config.json above no longer applies."
+            fi
+        fi
+    fi
     exit 0
 fi
 

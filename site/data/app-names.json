@@ -903,7 +903,7 @@
         "speech_profiles.max_mb": {
             "label": "Most Space for Audio Readings",
             "page": "Settings.Scanning",
-            "description": "Past this size, the audio readings used longest ago are deleted first, and the same for the waveforms, which have a space of this size of their own. An audio reading takes about 255 KB for each hour of video, and a waveform at most 360 KB."
+            "description": "Past this size, the audio readings and the waveforms used longest ago are deleted first, both counted together. An audio reading takes about 255 KB for each hour of video, and a waveform at most 360 KB for each hour."
         },
         "speech_sync.bazarr_check": {
             "label": "Check Subtitles from Bazarr Against the Audio",
@@ -1193,7 +1193,7 @@
         "tools.tesseract_path": {
             "label": "Tesseract",
             "page": "Settings.Tools",
-            "description": "Picture subtitles, such as those of a Blu-ray, are read as text."
+            "description": "Image-based subtitles, such as those of a Blu-ray, are read as text."
         },
         "transcode_dir": {
             "label": "Transcode Folder",
@@ -1742,6 +1742,11 @@
             "description": "The timing, line breaks, SDH placement, and pacing of the SRT tracks inside a video are fixed.",
             "icon": "fa-wand-magic"
         },
+        "2cb5ac23": {
+            "label": "Add SRT Track from Image-Based Subtitles",
+            "description": "The PGS, VobSub, and DVB subtitle tracks inside a video are read as text and added to it as SRT tracks, and the image-based tracks are kept as they are. The video waits in Staged Files for a person to check the new tracks.",
+            "icon": "fa-glasses"
+        },
         "2e9d5a3e": {
             "label": "Find Video Start Offsets",
             "description": "Lists files with a video track that starts at or after the configured offset.",
@@ -1768,7 +1773,7 @@
             "icon": "fa-pen"
         },
         "38fe7369": {
-            "label": "Convert Embedded Picture Subtitles to SRT Files",
+            "label": "Convert Embedded Image-Based Subtitles to SRT Files",
             "description": "The PGS, VobSub, and DVB subtitle tracks inside a video are read as text and written as SRT files beside it, which wait in Staged Files for a person to check.",
             "icon": "fa-closed-captioning"
         },
@@ -2182,6 +2187,11 @@
             "description": "Lists episode files whose duration differs from the trimmed season average beyond the configured limit.",
             "icon": "fa-clock"
         },
+        "b8e4abd5": {
+            "label": "Add SRT Track from ASS or VTT",
+            "description": "An SRT track converted from each ASS or VTT subtitle track inside a video is added beside it, and the ASS or VTT track is kept as it is.",
+            "icon": "fa-circle-plus"
+        },
         "b985d9d8": {
             "label": "Upload Files",
             "description": "Files uploaded from a browser are received in a library folder.",
@@ -2304,7 +2314,7 @@
         },
         "de89cee9": {
             "label": "Set Languages of Undetermined Subtitle Tracks",
-            "description": "A subtitle track tagged undetermined, text or picture, is tagged with the language its text reads as.",
+            "description": "A subtitle track tagged undetermined, text or image-based, is tagged with the language its text reads as.",
             "icon": "fa-earth-americas"
         },
         "df67aee3": {
@@ -3632,7 +3642,6 @@
         "Download",
         "Download CSV",
         "Download File",
-        "Download {}",
         "Dry Run & Monitor",
         "Duplicate",
         "Earlier by one step",
@@ -3837,6 +3846,7 @@
         "Restore Latest",
         "Restore Original",
         "Retry",
+        "Retry Blocked {}",
         "Retry Deferred {}",
         "Retry Failed {}",
         "Retry Update",

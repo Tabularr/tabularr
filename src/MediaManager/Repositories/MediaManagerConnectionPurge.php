@@ -39,7 +39,7 @@ final class MediaManagerConnectionPurge implements ConnectionTypeChangePurge
         'files' => 'DELETE FROM mediamanager_files WHERE connection_id = :connection_id',
         'entries' => 'DELETE FROM mediamanager_entries WHERE connection_id = :connection_id',
         'volumes' => 'DELETE FROM mediamanager_volumes WHERE connection_id = :connection_id',
-        'owed folders' => 'DELETE FROM mediamanager_owed_paths WHERE connection_id = :connection_id',
+        'owed folders' => "DELETE FROM scan_owed_work_items WHERE reason = 'media-manager-path' AND source = CAST(:connection_id AS TEXT)",
         'released titles' => 'DELETE FROM mediamanager_released_titles WHERE connection_id = :connection_id',
         'titles' => 'DELETE FROM mediamanager_titles WHERE connection_id = :connection_id',
         'title names' => 'DELETE FROM media_title_names WHERE connection_id = :connection_id',

@@ -19,7 +19,7 @@ It installs the newest release on your update channel, and refuses whenever that
 
 | Installation | What It Does |
 |---|---|
-| Windows, running as a service | Downloads the installer, checks it, and runs it. A service that runs on an account without administrator rights, such as the one Windows gives a new service, downloads the installer and checks it, and then tells you where it is so you can run it. |
+| Windows, running as a service | Downloads the installer, checks it, and runs it. A service that runs on an account without administrator rights, such as the one Windows gives a new service, downloads the installer and checks it, and then the Tabularr tray icon of a person signed in to Windows asks them to allow it. |
 | Windows, Desktop | Downloads the installer and checks it, and then Windows asks you to allow it. |
 | The Mac app | Downloads the disk image, checks it and Apple's notarization of the new Tabularr, and puts the new Tabularr in place of the old one. |
 | A Linux package | Asks Tabularr's updater, which runs as root, to check the release and install it with apt, dnf, zypper, or pacman. |
@@ -33,7 +33,7 @@ A Linux package is installed by root, and Tabularr itself runs under its own `ta
 <!-- task:summary a41edb3f -->
 
 1. It reads the release feed again and checks its signature, so the checksum of the file it installs comes from a fresh, signed answer. If the feed is refused, the task ends before anything is downloaded.
-2. It refuses a release that is not newer than the one you run. It also refuses while other work is running, unless it only downloads the installer for you to run, as [What it needs](#what-it-needs) describes.
+2. It refuses a release that is not newer than the one you run. It also refuses while other work is running, unless it only downloads the installer, as [What it needs](#what-it-needs) describes.
 3. On Windows and the Mac, it downloads the release and checks its checksum. On a Linux package, Tabularr's updater downloads the package into a folder only root can open and checks its checksum, or installs it from the package repository when your system has the repository turned on.
 4. It starts the install, which checks this computer first. If the install refuses, the task fails with its reason, Tabularr keeps running, and {page:Settings.Status} shows the reason. An update never installs an older version than the one installed.
 5. The install then stops Tabularr, and Tabularr starts again on the new version. On Windows Desktop, Tabularr's tray icon comes back too.
@@ -49,7 +49,8 @@ It changes Tabularr, not your media files. To go back, install the older release
 It needs an installation that can update itself: Windows, the Mac app, or a .deb, .rpm, or Arch Linux package. Anywhere else it refuses to start, and the message says how to update there.
 
 - On Windows Desktop, Windows asks whether to allow the installer. If you choose *No*, nothing is installed and {page:Settings.Status} says so.
-- A Windows service under an account that is not an administrator cannot run the installer, so its button reads *Download* and the new version's number instead, and the task stops after the check and names the checked installer file for you to run. It downloads even while another task runs, because nothing changes until you run the installer, and it names that task. The installer stops Tabularr before it installs anything, which ends every running task, so run it once the {page:Tasks} page shows no running task.
+- A Windows service under an account that is not an administrator cannot show Windows' prompt, so the Tabularr tray icon of a person signed in to Windows checks the installer against the signed release list itself and shows a notification. When that person chooses the notification, or *Install Update* in the icon's menu, Windows asks them to allow the installer. When two people are signed in, their tray icons ask one at a time. If nobody is signed in with the tray icon running, or nobody chooses *Yes* within 10 minutes, the task stops after the check, says what each person answered, and names the checked installer file for you to run.
+- That service downloads even while another task runs, because nothing changes until the installer runs, but then it asks no tray icon and names that task. The installer stops Tabularr before it installs anything, which ends every running task, so run it once the {page:Tasks} page shows no running task.
 - The Mac app must be the one signed by Tabularr's developer, as every release is. A Tabularr app you built yourself is refused, so install the update from its disk image instead.
 - A Linux package needs its updater's watch, which the package turns on. If an administrator turned it off, `sudo systemctl enable --now tabularr-update.path` turns it on again.
 

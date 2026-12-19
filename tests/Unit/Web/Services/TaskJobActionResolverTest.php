@@ -9,6 +9,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\MetadataLocks\FieldLockRepository;
 use App\MediaServer\MetadataLocks\LockedCounts;
+use App\Tasks\Execution\History\BlockedFileCounts;
 use App\Tasks\Execution\History\TaskFileHistoryRepository;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\TaskRegistry;
@@ -22,6 +23,8 @@ use App\Tasks\User\Rename\RenameFromTemplate;
 use App\Tasks\User\Rename\RenameToEpisodeOrder;
 use App\Web\Models\TaskMonitorMode;
 use App\Web\Services\TaskJobActionResolver;
+use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\TaskKeys;
 
@@ -82,6 +85,11 @@ final class TaskJobActionResolverTest extends TestCase
         ?TaskRegistry $registry = null,
         ?FieldLockRepository $locks = null,
     ): TaskJobActionResolver {
+        // A test that does not ask about blocked files finds none, as a run with no blocked reason does.
+        if (!$history instanceof MockObject && $history instanceof Stub) {
+            $history->method('blockedCountsForJobs')->willReturn(Result::successWithArray([]));
+        }
+
         return new TaskJobActionResolver(
             $history,
             $logs,
@@ -90,6 +98,33 @@ final class TaskJobActionResolverTest extends TestCase
             $results ?? self::createStub(TaskResultRepository::class),
             $locks ?? self::createStub(FieldLockRepository::class),
         );
+    }
+
+    /**
+     * A canceled or finished run of a task that works file by file counts its blocked files, read
+     * once for each task on the page, and a running run is not asked.
+     */
+    public function testACanceledOrFinishedRunCountsItsBlockedFiles(): void
+    {
+        $history = $this->createMock(TaskFileHistoryRepository::class);
+        $history->method('jobIdsWithFileHistory')->willReturn(Result::successWithArray([]));
+        $history->expects($this->once())->method('blockedCountsForJobs')
+            ->with([81, 82], 'StubTask')
+            ->willReturn(Result::successWithArray([81 => new BlockedFileCounts(1328, 0), 82 => new BlockedFileCounts(2, 1)]));
+        $logs = self::createStub(TaskLogRepository::class);
+        $logs->method('jobIdsWithLogs')->willReturn(Result::successWithArray([]));
+        $key = TaskKeys::of(ConvertToMkv::class);
+        $jobs = [
+            self::assertSucceeded(TaskJob::fromRow(['id' => 81, 'task_key' => $key, 'status' => 'canceled'])),
+            self::assertSucceeded(TaskJob::fromRow(['id' => 82, 'task_key' => $key, 'status' => 'completed'])),
+            self::assertSucceeded(TaskJob::fromRow(['id' => 83, 'task_key' => $key, 'status' => 'running'])),
+        ];
+
+        $actions = $this->resolver($history, $logs, TaskDefinition::SCOPE_USER)->forJobs($jobs);
+
+        self::assertSame(1328, $actions->blockedFiles(81));
+        self::assertSame(3, $actions->blockedFiles(82));
+        self::assertSame(0, $actions->blockedFiles(83));
     }
 
     /** A lock run that was killed offers it too, because what it locked is kept. */

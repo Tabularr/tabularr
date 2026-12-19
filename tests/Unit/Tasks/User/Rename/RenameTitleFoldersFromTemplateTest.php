@@ -42,6 +42,7 @@ use App\Tasks\Batch\Results\MetadataChangeKind;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\User\Rename\EpisodeRenameRunFactory;
 use App\Tasks\User\Rename\MovedTitleFolder;
 use App\Tasks\User\Rename\RenameTitleFoldersFromTemplate;
 use App\Tasks\User\Rename\SpecialCharacterOptions;
@@ -56,6 +57,7 @@ use Tests\Support\FileTransferFactory;
 use Tests\Support\MediaManager\MediaManagerPorts;
 use Tests\Support\RunOptionsFactory;
 use Tests\Support\Tasks\HoldsFolderClaims;
+use Tests\Support\Tasks\KeepsWatchHistoryInRuns;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -71,6 +73,7 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
 {
     use CreatesTemporaryDirectories;
     use HoldsFolderClaims;
+    use KeepsWatchHistoryInRuns;
     /** Whether the run starts the task with its title folders, as a run by pages does, or with its whole list. */
     private bool $byTitles = false;
 
@@ -497,6 +500,59 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
         $this->testTwoTitlesThatWouldGetOneNameAreBothLeft();
     }
 
+    /**
+     * Keep Watch History saves the series' marks before the first folder moves and writes each
+     * folder down before it moves, so the task that puts watch history back finds every file the
+     * server listed at its new path, and the run leaves the ledger to that task.
+     */
+    public function testKeepWatchHistorySavesFirstAndWritesDownEachFolderBeforeItMoves(): void
+    {
+        $this->keepWatchHistory($this->root, [$this->title . '/Season 1/Show - S01E01.mkv', $this->title . '/Specials/Show - S00E01.mkv']);
+        $file = self::file($this->title . '/Season 1/Show - S01E01.mkv');
+        $task = $this->task(seasons: true);
+
+        $task->beforeRunOfTitles(ListedRunTitles::of([$file->getRealPath()], fn(): string => $this->title));
+        $task->processBatch($batch = new BatchContext([$file]));
+
+        self::assertTrue($batch->getOutcome($file)?->changed);
+        self::assertSame([[$this->title]], $this->saved);
+        $part = $this->ledger?->contents()->parts[0];
+        self::assertNotNull($part);
+        $new = $this->root . '/Show (2020) {tvdb-81189}';
+        self::assertSame([$new . '/Season 01/Show - S01E01.mkv', $new . '/Specials/Show - S00E01.mkv'], $part->expected());
+        self::assertTrue($part->owes());
+        $task->afterRun();
+        // The run leaves the ledger, which names the new folder, so a library scan of the series asks about it.
+        self::assertSame(1, $this->ledgersLeftFor($this->root, $new));
+    }
+
+    public function testKeepWatchHistoryOffSavesNothing(): void
+    {
+        $this->keepWatchHistory($this->root, [$this->title . '/Season 1/Show - S01E01.mkv']);
+        $file = self::file($this->title . '/Season 1/Show - S01E01.mkv');
+        $task = $this->task(options: [RenameTitleFoldersFromTemplate::SAVE_WATCH_HISTORY => false]);
+
+        $task->beforeRunOfTitles(ListedRunTitles::of([$file->getRealPath()], fn(): string => $this->title));
+        $task->processBatch($batch = new BatchContext([$file]));
+
+        self::assertTrue($batch->getOutcome($file)?->changed);
+        self::assertSame([], $this->saved);
+    }
+
+    /** A run whose watch history could not be saved moves no folder, and says why. */
+    public function testAFolderStaysWhereWatchHistoryCouldNotBeSaved(): void
+    {
+        $this->keepWatchHistory($this->root, [], Result::dependencyFailure('Plex did not answer.'));
+        $file = self::file($this->title . '/Season 1/Show - S01E01.mkv');
+        $task = $this->task();
+
+        $task->beforeRunOfTitles(ListedRunTitles::of([$file->getRealPath()], fn(): string => $this->title));
+        $task->processBatch($batch = new BatchContext([$file]));
+
+        self::assertSame('Watch history could not be saved', $batch->getOutcome($file)?->report?->summary);
+        self::assertDirectoryExists($this->title);
+    }
+
     public function testTwoTitlesThatWouldGetOneNameAreBothLeft(): void
     {
         mkdir($this->root . '/other');
@@ -572,7 +628,7 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
         $config->method('runOptions')->willReturn(RunOptionsFactory::with(['dry_run' => $dryRun, 'ask_connections_to_rescan' => $ask, 'check_file_use' => true]));
         $config->method('settingString')->willReturnCallback(fn(string $key): string => $this->formats[$key] ?? '');
         $runOptions = new TaskRunOptions();
-        $runOptions->initialize([...TitleFolderNameOptions::DEFAULTS, RenameTitleFoldersFromTemplate::OPTION_RENAME_SEASONS => $seasons, ...$options]);
+        $runOptions->initialize([...TitleFolderNameOptions::DEFAULTS, RenameTitleFoldersFromTemplate::OPTION_RENAME_SEASONS => $seasons, RenameTitleFoldersFromTemplate::SAVE_WATCH_HISTORY => $this->runs !== null, ...$options]);
 
         $paths = self::createStub(TitlePathResolver::class);
         $paths->method('getTitlePath')->willReturnCallback(fn(string $path): string => $byFolder
@@ -643,6 +699,6 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
             $this->searchMatchHolds ?? \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none(),
         );
 
-        return new RenameTitleFoldersFromTemplate($config, self::createStub(LoggerInterface::class), $handler, $folders, $runOptions, new TitleFolderNameOptions($runOptions, new SpecialCharacterOptions($runOptions, new StringUtils(self::createStub(LoggerInterface::class)), self::createStub(LoggerInterface::class))), $mediaFiles, new TaskDeadline(new SettableMonotonicClock()));
+        return new RenameTitleFoldersFromTemplate($config, self::createStub(LoggerInterface::class), $handler, $folders, $runOptions, new TitleFolderNameOptions($runOptions, new SpecialCharacterOptions($runOptions, new StringUtils(self::createStub(LoggerInterface::class)), self::createStub(LoggerInterface::class))), $mediaFiles, new TaskDeadline(new SettableMonotonicClock()), $this->runs ?? self::createStub(EpisodeRenameRunFactory::class));
     }
 }

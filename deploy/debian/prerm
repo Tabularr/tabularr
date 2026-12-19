@@ -21,6 +21,15 @@ remove | deconfigure)
 upgrade | failed-upgrade)
     # Not stopped on upgrade. postinst's try-restart picks the new binaries up, and a stop
     # here would turn every upgrade into a visible outage.
+    #
+    # The script that puts back the config.json from before an update, copied out of the program
+    # folder before the incoming version's files replace it, because postrm runs it once they
+    # are in place and an older version may not have it. See deploy/put-back-settings.php.
+    if [ -f /opt/tabularr/deploy/put-back-settings.php ]; then
+        mkdir -p /run/tabularr-put-back
+        chmod 0755 /run/tabularr-put-back
+        install -m 0644 /opt/tabularr/deploy/put-back-settings.php /run/tabularr-put-back/put-back-settings.php || true
+    fi
     ;;
 esac
 

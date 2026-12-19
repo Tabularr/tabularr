@@ -264,7 +264,7 @@ final class UiControlsTest extends TestCase
     {
         $source = <<<'PHP'
             <button type="button" class="btn">
-                <?php if ($byHandOff): ?>
+                <?php if ($throughTray): ?>
                     Download <?= ViewEscape::escape($latestVersion) ?>
                 <?php else: ?>
                     Update to <?= ViewEscape::escape($latestVersion) ?>

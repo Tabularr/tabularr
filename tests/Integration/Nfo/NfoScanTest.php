@@ -273,7 +273,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
         $theirs = $this->write($this->movies . '/Brazil (1985)/Brazil (1985).nfo', '<movie><title>Brazil</title></movie>');
         self::assertSame(2, $this->scan());
         $this->exec("UPDATE nfo_files SET written_sources_json = '{\"\":{\"tagline\":\"plex\"}}', pinned_id = 'tmdb:348' WHERE written_hash IS NOT NULL");
-        $this->exec('DELETE FROM media_title_owed_merges');
+        $this->exec('DELETE FROM owed_title_merges');
         $this->readsMovies = $this->readsSeries = false;
         $this->opened = [];
         $held = fn(): array => $this->rows('SELECT t.tagline FROM nfo_titles t JOIN nfo_files f ON f.id = t.nfo_file_id WHERE f.written_hash = f.content_hash');
@@ -292,7 +292,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
         self::assertSame([['tagline' => 'In spaces.']], $this->rows('SELECT tagline FROM nfo_titles WHERE is_winner = 1 AND media_title_id = ' . $this->titleId('Alien (1979)')));
         $this->readsMovies = false;
 
-        $this->exec('DELETE FROM media_title_owed_merges');
+        $this->exec('DELETE FROM owed_title_merges');
         $this->write($path, $bytes);
         self::assertSame(1, $this->scan(changed: []));
         self::assertSame([['tagline' => 'In space.']], $held());
@@ -305,7 +305,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
         self::assertSame([['tagline' => 'In space.']], $held());
 
         unlink($moved);
-        $this->exec('DELETE FROM media_title_owed_merges');
+        $this->exec('DELETE FROM owed_title_merges');
         self::assertSame(0, $this->scan(changed: []));
         self::assertSame([], $held());
         self::assertSame(['Alien (1979)' => 1], $this->mergesOwed());
@@ -372,7 +372,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
         self::assertSame([['numbers_differ' => 0], ['numbers_differ' => 1]], $this->rows('SELECT numbers_differ FROM nfo_files ORDER BY file_path'));
 
         // A scan whose titles changed and whose NFO files did not owes nothing more.
-        $this->exec('DELETE FROM media_title_owed_merges');
+        $this->exec('DELETE FROM owed_title_merges');
         $this->scan();
         self::assertSame([], $this->owedTitles());
 
@@ -382,7 +382,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
         self::assertSame([1], $this->dataWent(), 'A changed file may name less than it did.');
         self::assertSame([['numbers_differ' => 0], ['numbers_differ' => 0]], $this->rows('SELECT numbers_differ FROM nfo_files ORDER BY file_path'));
 
-        $this->exec('DELETE FROM media_title_owed_merges');
+        $this->exec('DELETE FROM owed_title_merges');
         unlink($alien);
         $this->scan(changed: []);
         self::assertSame(['Alien (1979)'], $this->owedTitles());
@@ -391,7 +391,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
         // A file that takes over from another takes what that one said.
         $this->write($this->movies . '/Alien (1979)/movie.nfo', '<movie><title>Alien</title></movie>');
         $this->scan(changed: []);
-        $this->exec('DELETE FROM media_title_owed_merges');
+        $this->exec('DELETE FROM owed_title_merges');
         $this->write($alien, '<movie><title>Alien</title></movie>');
         $this->scan(changed: []);
         self::assertSame(['Alien (1979)'], $this->owedTitles());
@@ -407,7 +407,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
         $episode = $this->write($this->series . '/Firefly/Firefly S01E05.nfo', '<episodedetails><title>Five</title><season>1</season><episode>5</episode></episodedetails>');
         $show = $this->write($this->series . '/Firefly/tvshow.nfo', '<tvshow><title>Firefly</title><namedseason number="1">One</namedseason></tvshow>');
         $this->scan();
-        $this->exec('DELETE FROM media_title_owed_merges');
+        $this->exec('DELETE FROM owed_title_merges');
 
         self::assertSame(3, $this->forced([]));
         self::assertSame([], $this->owedTitles(), 'Get Latest read the same of every file.');
@@ -429,7 +429,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
             [$episode, 'nothing of XML'],
             [$show, '<tvshow><title>Firefly</title><namedseason number="1">One</namedseason></tvshow>'],
         ] as [$path, $bytes]) {
-            $this->exec('DELETE FROM media_title_owed_merges');
+            $this->exec('DELETE FROM owed_title_merges');
             $this->write($path, $bytes);
             $this->scan(changed: []);
             self::assertSame([1], $this->dataWent(), $bytes);
@@ -439,7 +439,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
     /** @return list<mixed> */
     private function dataWent(): array
     {
-        return array_column($this->rows('SELECT data_went FROM media_title_owed_merges o JOIN media_titles t ON t.id = o.media_title_id ORDER BY t.title_path'), 'data_went');
+        return array_column($this->rows('SELECT data_went FROM owed_title_merges o JOIN media_titles t ON t.id = o.media_title_id ORDER BY t.title_path'), 'data_went');
     }
 
     /** @return list<string> */
@@ -447,7 +447,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
     {
         return array_map(
             static fn(array $row): string => basename(RowCast::string($row['title_path'])),
-            $this->rows('SELECT t.title_path FROM media_title_owed_merges o JOIN media_titles t ON t.id = o.media_title_id ORDER BY t.title_path'),
+            $this->rows('SELECT t.title_path FROM owed_title_merges o JOIN media_titles t ON t.id = o.media_title_id ORDER BY t.title_path'),
         );
     }
 
@@ -1217,7 +1217,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
         self::assertSame(['Alien (1979)' => 1, 'Brazil (1985)' => 0], $this->mergesOwed(), 'The stored id of the first leaves its row.');
 
         $this->owed = [];
-        $this->exec('DELETE FROM media_title_owed_merges');
+        $this->exec('DELETE FROM owed_title_merges');
         $this->write($brazil, '<movie><tmdbid>68</tmdbid></movie>');
         $this->scan(changed: []);
         self::assertSame([$both], $this->owed, 'Both, because the id is one title’s again.');
@@ -1237,7 +1237,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
         $this->movie('Brazil (1985)', 'Brazil (1985).mkv');
         $this->write($this->movies . '/Alien (1979)/Alien (1979).nfo', '<movie><tmdbid>348</tmdbid></movie>');
         $this->scan();
-        $this->exec('DELETE FROM media_title_owed_merges');
+        $this->exec('DELETE FROM owed_title_merges');
         $this->write($this->movies . '/Brazil (1985)/Brazil (1985).nfo', '<movie><tmdbid>348</tmdbid></movie>');
 
         $this->owesFail = true;
@@ -1257,7 +1257,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
         $this->movie('Alien (1979)', 'Alien (1979).mkv');
         $alien = $this->write($this->movies . '/Alien (1979)/Alien (1979).nfo', '<movie><tmdbid>348</tmdbid></movie>');
         $this->scan();
-        $this->exec('DELETE FROM media_title_owed_merges');
+        $this->exec('DELETE FROM owed_title_merges');
         unlink($alien);
 
         $this->owesFail = true;
@@ -1308,7 +1308,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
         $this->write($this->movies . '/Brazil (1985)/movie.nfo', '<movie><tmdbid>348</tmdbid></movie>');
         $this->scan();
         $this->owed = [];
-        $this->exec('DELETE FROM media_title_owed_merges');
+        $this->exec('DELETE FROM owed_title_merges');
         $both = [$this->titleId('Alien (1979)'), $this->titleId('Brazil (1985)')];
         sort($both);
 
@@ -1330,7 +1330,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
         $this->write($path, '<movie><tmdbid>348</tmdbid><title>Brazil</title></movie>');
         $this->note();
         $this->owed = [];
-        $this->exec('DELETE FROM media_title_owed_merges');
+        $this->exec('DELETE FROM owed_title_merges');
         $both = [$this->titleId('Alien (1979)'), $this->titleId('Brazil (1985)')];
         sort($both);
         unlink($path);
@@ -1348,7 +1348,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
         $this->movie('Alien (1979)', 'Alien (1979).mkv');
         $this->write($this->series . '/Dark/tvshow.nfo', '<tvshow><tmdbid>348</tmdbid></tvshow>');
         $this->scan();
-        $this->exec('DELETE FROM media_title_owed_merges');
+        $this->exec('DELETE FROM owed_title_merges');
 
         $this->write($this->movies . '/Alien (1979)/Alien (1979).nfo', '<movie><tmdbid>348</tmdbid></movie>');
         $this->scan(changed: []);
@@ -1474,7 +1474,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
         $this->write($this->movies . '/RDX (2023)/movie.nfo', "<movie><title>RDX</title><originaltitle>സേവ്യര്\u{200D}</originaltitle></movie>");
         $this->scan();
         $this->exec("UPDATE nfo_titles SET original_title = 'സേവ്യര്'");
-        $this->exec('DELETE FROM media_title_owed_merges');
+        $this->exec('DELETE FROM owed_title_merges');
         self::assertSame(0, $this->scan(changed: []), 'A scan reads no file whose size and time stayed.');
 
         self::assertSame(1, $this->forced([]));
@@ -1645,7 +1645,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
         return new NfoWalkFactory(
             $this->registry(),
             new NfoFileRepository($this->main, $this->logger, $this->factory),
-            new NfoJoin($this->main, $this->logger, $this->factory, new \App\Library\Merge\MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory)),
+            new NfoJoin($this->main, $this->logger, $this->factory, new \App\Library\Merge\MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new \App\Library\Owed\OwedWorkLedger($this->main, $this->logger, $this->factory))),
             $this->idChanges(),
             $this->transaction,
             $this->titlePaths(),
@@ -1660,7 +1660,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
     private function mergesOwed(): array
     {
         $owed = [];
-        foreach ($this->rows('SELECT t.title_path, o.data_went FROM media_title_owed_merges o JOIN media_titles t ON t.id = o.media_title_id ORDER BY t.title_path') as $row) {
+        foreach ($this->rows('SELECT t.title_path, o.data_went FROM owed_title_merges o JOIN media_titles t ON t.id = o.media_title_id ORDER BY t.title_path') as $row) {
             $owed[basename(RowCast::string($row['title_path']))] = RowCast::int($row['data_went']);
         }
 
@@ -1690,7 +1690,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
         return new NfoIdChanges(
             new NfoTitleIdRepository($this->main, $this->registry(), $this->logger, $this->factory),
             $providers,
-            new \App\Library\Merge\MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory),
+            new \App\Library\Merge\MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new \App\Library\Owed\OwedWorkLedger($this->main, $this->logger, $this->factory)),
         );
     }
 
@@ -1735,7 +1735,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
             $reader,
             new NfoFileRepository($this->main, $this->logger, $this->factory),
             new NfoValueWriter($this->main, $this->logger, $this->factory),
-            new NfoJoin($this->main, $this->logger, $this->factory, new \App\Library\Merge\MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory)),
+            new NfoJoin($this->main, $this->logger, $this->factory, new \App\Library\Merge\MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new \App\Library\Owed\OwedWorkLedger($this->main, $this->logger, $this->factory))),
             $this->idChanges(),
             $this->transaction,
             $this->titlePaths(),

@@ -15,6 +15,7 @@ use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaInfo\MediaInfoDerivation;
 use App\MediaInfo\Models\MediaInfoRecord;
+use App\MediaInfo\Services\MediaInfoReadFollowUp;
 use App\Tasks\Jobs\ActiveLibraryScans;
 use Override;
 
@@ -26,8 +27,9 @@ use Override;
  *
  * It takes the newest files first, {@see BATCH} at a time, and stores each batch in one transaction
  * through {@see MediaInfoRepository::storeDerived()}, which writes only the values a rule works out and
- * leaves a file that was read again meanwhile to that read. It works out from the stored rows alone,
- * so it reads no media file, and as many batches as {@see BUDGET_SECONDS} of work allows a pass. It
+ * leaves a file that was read again meanwhile to that read. A song whose music tags change goes
+ * through {@see MediaInfoReadFollowUp} as a song a read tagged does, so it moves to the disc and the
+ * track its tags now name. It works out from the stored rows alone, so it reads no media file, and as many batches as {@see BUDGET_SECONDS} of work allows a pass. It
  * waits while a library scan runs or waits, so the scan has the database to itself. Once no file
  * waits, it looks only every {@see SETTLED_SECONDS}, because only an update or an older backup copy
  * restored brings back files of an older version, and an update restarts the background runner,
@@ -75,6 +77,7 @@ final class MediaInfoDerivationDuty implements BackgroundDuty, DutyWithBacklog
         private readonly MonotonicClock $clock,
         private readonly ResultHandler $handler,
         private readonly LoggerInterface $logger,
+        private readonly MediaInfoReadFollowUp $followUp,
     ) {
         $this->nextLook = $this->clock->now() + self::FIRST_LOOK_SECONDS;
     }
@@ -170,6 +173,9 @@ final class MediaInfoDerivationDuty implements BackgroundDuty, DutyWithBacklog
         $counts = $written->getValue();
         $this->stored += $counts['stored'];
         $this->changed += $counts['changed'];
+        // A song whose music tags the present rules changed is placed on its album again, its people
+        // and its album's values follow, and its album is read by its sources, as after a read.
+        $this->followUp->filesRead($counts['music']);
 
         return Result::success();
     }

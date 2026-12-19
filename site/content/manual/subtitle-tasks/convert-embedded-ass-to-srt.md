@@ -21,6 +21,8 @@ Anime and fan releases usually carry their subtitles as ASS tracks inside the MK
 
 Most ASS tracks hold plain dialogue in one style, and convert to SRT with nothing lost. A track that places signs on screen, animates karaoke, or draws in several styles loses all of that in SRT, so the task leaves such a track as it is by default.
 
+The converted track takes the ASS track's place. To keep the ASS track and add the SRT track beside it, run {task:b8e4abd5} instead.
+
 ## How it works
 
 <!-- task:summary 5ae46524 -->
@@ -50,7 +52,7 @@ Unless *Finished Output* is *Always Wait*, the original video moves to [the tras
 
 <!-- task:needs 5ae46524 -->
 
-It needs mkvmerge and mkvextract for a Matroska file, and FFmpeg for the MP4 family. Each video needs the tools of its own container, so a video whose tool cannot run is skipped with "A tool it needs cannot run", and the run goes on. {page:Settings.Tools} shows where Tabularr finds each tool.
+It needs mkvmerge and mkvextract for a Matroska file, and FFmpeg for the MP4 family. Each video needs the tools of its own container, so a video whose tool cannot run is skipped with a reason that names the tool, such as "mkvmerge is not installed, or not on this machine's PATH", and the run goes on. A run in which every video needs a tool that cannot run stops before its first video and names the tool. {page:Settings.Tools} shows where Tabularr finds each tool.
 
 A run that reads the library database needs the media information a library scan reads, both to find the video and, for an MP4, to read its tracks.
 

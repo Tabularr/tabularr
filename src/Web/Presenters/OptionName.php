@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 
 /**
  * The name of a control, an option, a page, a task, or a dialog inside a text, set in
@@ -43,6 +44,22 @@ final readonly class OptionName
     public static function plain(string $html): string
     {
         return html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+
+    /**
+     * A text that carries its names in {@see NameMark}s, such as a task's reason for a file or a
+     * tool's line on Settings → Media Tools, escaped, with each name drawn in its mark as
+     * {@see html()} draws one, for a sentence of the page. An attribute takes the text through
+     * `ViewEscape::escape()`, which reads the names as plain words.
+     */
+    public static function marked(string $text): string
+    {
+        $html = '';
+        foreach (NameMark::parts($text) as [$words, $isName]) {
+            $html .= $isName ? self::html($words) : ViewEscape::escape($words);
+        }
+
+        return $html;
     }
 
     /**

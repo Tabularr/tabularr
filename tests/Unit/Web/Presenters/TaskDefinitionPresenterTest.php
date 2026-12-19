@@ -10,13 +10,16 @@ use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Tmdb\TmdbModule;
 use App\Core\Files\NfoWriteGate;
 use App\Core\Models\Result;
+use App\Core\Process\ToolAvailability;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\SpokenLanguage\SpokenLanguageListener;
 use App\MediaTable\Presets\UiPreset;
 use App\MediaTable\Presets\UiPresetRepository;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Execution\Models\MasterOptions;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\TaskConnectionPreflight;
+use App\Tasks\Execution\TaskNeeds;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\User\Audio\RemoveNonEnglishAudio;
 use App\Tasks\User\Manage\DeleteTitle;
@@ -24,11 +27,18 @@ use App\Tasks\User\Manage\MoveToTrash;
 use App\Tasks\User\Metadata\ExportArtwork;
 use App\Tasks\User\Metadata\WriteNfoFiles;
 use App\Tasks\User\Rename\RenameFromTemplate;
+use App\Tasks\User\Subtitles\AddSrtTrackFromImageBasedSubtitles;
+use App\Tasks\User\Subtitles\ConvertEmbeddedPictureSubtitlesToSrtFiles;
+use App\Tasks\User\Subtitles\SetLanguagesOfUndeterminedSubtitleTracks;
+use App\Tools\Provisioning\OcrModelCatalog;
+use App\Tools\Provisioning\OcrModels;
+use App\Tools\Provisioning\OcrModelSet;
 use App\Web\Presenters\TaskDefinitionPresenter;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\NfoWriteGates;
 use Tests\Support\RunOptionsFactory;
 use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\ToolAvailabilityFactory;
 
 /**
  * The panel payload: a task's own fields, then the shared master section.
@@ -166,6 +176,84 @@ final class TaskDefinitionPresenterTest extends TestCase
         self::assertSame('', $off->present($other)['setting_refusal']);
         self::assertSame('', $on->present($nfo)['setting_refusal']);
         self::assertNull($on->present($nfo)['setting_refusal_link']);
+    }
+
+    /**
+     * Run Task names on a task's row a tool every file needs that cannot run, which keeps the task
+     * from launching, and says where to install it, as it names a connection that is missing.
+     */
+    public function testRunTaskNamesAToolEveryFileNeedsThatIsNotInstalled(): void
+    {
+        $registry = new TaskRegistry();
+        $convert = $registry->get($registry->keyFor(ConvertEmbeddedPictureSubtitlesToSrtFiles::class));
+        $other = $registry->get($registry->keyFor(MoveToTrash::class));
+        self::assertNotNull($convert);
+        self::assertNotNull($other);
+        $missingPath = sys_get_temp_dir() . '/no-such-folder-' . bin2hex(random_bytes(4)) . '/tesseract';
+        $presenter = $this->presenterWithNeeds(['tesseract' => $missingPath]);
+
+        $payload = $presenter->present($convert);
+        self::assertSame('No executable exists at the path configured for Tesseract (' . $missingPath . ')', $payload['tool_refusal']);
+        self::assertSame(ToolAvailability::FIX_HINT, $payload['tool_fix'], 'A path set to nothing is mended where it is set.');
+        self::assertSame('', $payload['needs_notice'], 'A tool that keeps the task from launching is not named twice.');
+        self::assertSame('', $presenter->present($other)['tool_refusal']);
+        self::assertContains('tool_refusal', array_keys($presenter->presentSummaries([$convert])[0]));
+    }
+
+    /**
+     * Run Task names on a task's row a model the task needs that is not installed, with the button
+     * that installs it, while the task stays launchable, because a run may hold no file that needs it.
+     */
+    public function testRunTaskNamesAModelTheTaskNeedsThatIsNotInstalled(): void
+    {
+        $registry = new TaskRegistry();
+        $setLanguages = $registry->get($registry->keyFor(SetLanguagesOfUndeterminedSubtitleTracks::class));
+        $other = $registry->get($registry->keyFor(MoveToTrash::class));
+        self::assertNotNull($setLanguages);
+        self::assertNotNull($other);
+        $presenter = $this->presenterWithNeeds(['tesseract' => PHP_BINARY]);
+
+        $payload = $presenter->present($setLanguages);
+        self::assertSame('', $payload['tool_refusal']);
+        self::assertSame("Tesseract's English model is not installed. " . OcrModelSet::English->installStep(), $payload['needs_notice']);
+        self::assertSame('', $presenter->present($other)['needs_notice']);
+        self::assertContains('needs_notice', array_keys($presenter->presentSummaries([$setLanguages])[0]));
+
+        $addSrt = $registry->get($registry->keyFor(AddSrtTrackFromImageBasedSubtitles::class));
+        self::assertNotNull($addSrt);
+        self::assertSame("Tesseract's English model is not installed. " . OcrModelSet::English->installStep(), $presenter->present($addSrt)['needs_notice'], 'Add SRT Track from Image-Based Subtitles names the model too.');
+    }
+
+    /**
+     * A tile that names a missing tool and a missing model gives each its own step right after it,
+     * so "Set its location" follows the tool it is about and never the model.
+     */
+    public function testEachStepFollowsTheToolOrModelItInstalls(): void
+    {
+        $registry = new TaskRegistry();
+        $setLanguages = $registry->get($registry->keyFor(SetLanguagesOfUndeterminedSubtitleTracks::class));
+        self::assertNotNull($setLanguages);
+        $missingPath = sys_get_temp_dir() . '/no-such-folder-' . bin2hex(random_bytes(4)) . '/mkvmerge';
+        $presenter = $this->presenterWithNeeds(['tesseract' => PHP_BINARY, 'mkvmerge' => $missingPath]);
+
+        self::assertSame(
+            'No executable exists at the path configured for mkvmerge (' . $missingPath . '). ' . ToolAvailability::FIX_HINT
+                . " Tesseract's English model is not installed. " . OcrModelSet::English->installStep(),
+            $presenter->present($setLanguages)['needs_notice'],
+        );
+    }
+
+    /** @param array<string, string> $toolPaths */
+    private function presenterWithNeeds(array $toolPaths): TaskDefinitionPresenter
+    {
+        $speech = self::createStub(SpokenLanguageListener::class);
+        $speech->method('isInstalled')->willReturn(false);
+        $catalog = new OcrModelCatalog(['eng' => ['English', hash('sha256', 'model'), 5, OcrModelSet::English]]);
+
+        return new TaskDefinitionPresenter(
+            RunOptionsFactory::with([]),
+            taskNeeds: new TaskNeeds(ToolAvailabilityFactory::configured($toolPaths), new OcrModels($catalog), $speech),
+        );
     }
 
     /**

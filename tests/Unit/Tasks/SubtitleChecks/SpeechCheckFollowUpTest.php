@@ -43,7 +43,7 @@ final class SpeechCheckFollowUpTest extends TestCase
         $reads = $this->createMock(NewSubtitleReads::class);
         $reads->expects(self::once())->method('readRows')->with($rows)->willReturn([]);
         $notifier = $this->createMock(NewSubtitlesNotifier::class);
-        $notifier->expects(self::once())->method('subtitlesRead')->with([8, 9]);
+        $notifier->expects(self::once())->method('subtitlesRead')->with([8, 9], true);
         $logger = self::createStub(LoggerInterface::class);
         $handler = new ResultHandler($logger);
         $publisher = self::createStub(MercurePublisher::class);

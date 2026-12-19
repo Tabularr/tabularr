@@ -449,7 +449,7 @@ A file read first, and one that only says more, owes one too, with `data_went` 0
 takes no other file's place. A plain merge settles that row, so a stored value no source gives any more stays, as after any
 other read.
 
-Each delete writes its titles to `media_title_owed_merges` in its own transaction, and each title there
+Each delete writes its titles to the owed work ledger as `title-merge` rows in its own transaction, and each title there
 is merged through `MetadataMergeService::mergeTitlesAfterSourceRemoval()`. A plain merge leaves a
 title with no source row as it is, and keeps a stored name, year, artist, or ID that no source
 names. This one merges such a title too, and falls back to what the title's path gives, as a scan
@@ -560,3 +560,7 @@ tag, the number the file name starts with, and what each media server listing th
   until the last one, now alone, takes the shared track with it, renumbered, as a song moving
   alone does. Songs that leave it together for one number take it along together. No track is
   left empty and none is deleted.
+- Two songs of different releases at one disc and number each keep a track of their own: the
+  song of the release that holds most of the album stays on the album's own edition, and the
+  other takes a track of its release's edition, as MEDIA_IDENTITY.md "Two releases in one album
+  folder" says.

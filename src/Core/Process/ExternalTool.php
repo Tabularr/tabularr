@@ -109,7 +109,7 @@ enum ExternalTool: string
             self::MkvExtract  => 'Subtitle and audio tracks are extracted from an MKV without re-encoding.',
             self::MkvPropEdit => 'MKV track flags, titles, and languages are edited in place without remuxing.',
             self::DoviTool    => 'Dolby Vision profile 7 videos are converted to profile 8.1.',
-            self::Tesseract   => 'Picture subtitles, such as those of a Blu-ray, are read as text.',
+            self::Tesseract   => 'Image-based subtitles, such as those of a Blu-ray, are read as text.',
             self::SherpaVad   => 'The speech of an audio track is told apart from its music and effects, so the language of the track is heard from the speech alone.',
             self::SherpaLanguageId => 'The language an undetermined audio track speaks is heard, so Set Languages of Undetermined Audio Tracks can confirm it.',
         };

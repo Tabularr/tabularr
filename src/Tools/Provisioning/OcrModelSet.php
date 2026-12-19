@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tools\Provisioning;
 
+use App\Core\Utils\NameMark;
+use App\Core\Utils\SettingsPath;
+
 /**
  * The two sets of Tesseract language models Settings → Media Tools installs, each behind a button
  * of its own: English, which the Tesseract button installs, and every other language Tabularr
@@ -25,6 +28,15 @@ enum OcrModelSet: string
             self::English => 'Tesseract',
             self::OtherLanguages => 'Other Subtitle Languages',
         };
+    }
+
+    /**
+     * Where a person installs the set, which a task names where a track waits for one of its models,
+     * with the button, the row, and the page carried in {@see NameMark}s, which the page draws.
+     */
+    public function installStep(): string
+    {
+        return NameMark::fromStars('Press *Install* beside *' . $this->label() . '* on *' . SettingsPath::Tools->value . '*.');
     }
 
     /** What the task's progress and summary call the set. */

@@ -52,7 +52,7 @@ Unless *Finished Output* is *Always Wait*, the original video moves to [the tras
 
 <!-- task:needs b3fc5052 -->
 
-It needs mkvmerge and mkvextract for a Matroska file, and FFmpeg for an MP4. Each video needs only the tools of its own container, so a video whose tool cannot run is skipped with "A tool it needs cannot run", and the run goes on. {page:Settings.Tools} shows where Tabularr finds each tool.
+It needs mkvmerge and mkvextract for a Matroska file, and FFmpeg for an MP4. Each video needs only the tools of its own container, so a video whose tool cannot run is skipped with a reason that names the tool, such as "mkvmerge is not installed, or not on this machine's PATH", and the run goes on. A run in which every video needs a tool that cannot run stops before its first video and names the tool. {page:Settings.Tools} shows where Tabularr finds each tool.
 
 It needs the media information of each video, which a library scan reads, both to find the video and, for an MP4, to read its tracks.
 
@@ -78,7 +78,7 @@ A video left with a reason keeps every track as it was.
 
 ### Only SRT tracks are synced
 
-An ASS, WebVTT, or picture-based track inside a video keeps its timing, and *Edit Subtitles* lists it under "Can't be processed". Extract it with {task:df956d14}, sync the file, and embed it again with {task:22da6dcb}.
+An ASS, WebVTT, or image-based track inside a video keeps its timing, and *Edit Subtitles* lists it under "Can't be processed". Extract it with {task:df956d14}, sync the file, and embed it again with {task:22da6dcb}.
 
 ### An MKV cut out of a longer recording
 

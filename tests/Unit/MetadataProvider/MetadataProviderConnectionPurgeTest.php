@@ -85,7 +85,7 @@ final class MetadataProviderConnectionPurgeTest extends LibraryMutationDatabaseT
 
         self::assertSame([], $this->rows('SELECT id FROM metadataprovider_volumes'));
         self::assertSame([], $this->rows('SELECT id FROM metadataprovider_entries'));
-        self::assertSame([['media_title_id' => 1]], $this->rows('SELECT media_title_id FROM media_title_owed_merges'), 'No TMDB value outlives its connection in a canonical column.');
+        self::assertSame([['media_title_id' => 1]], $this->rows('SELECT media_title_id FROM owed_title_merges'), 'No TMDB value outlives its connection in a canonical column.');
     }
 
     /** The purge runs inside the config sync's transaction, credits included. */
@@ -125,7 +125,7 @@ final class MetadataProviderConnectionPurgeTest extends LibraryMutationDatabaseT
         $this->artwork = new ArtworkCacheStore($config, $this->logger);
 
         return new MetadataProviderConnectionPurge(
-            new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory)),
+            new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory))),
             new PeopleRepository($this->main, $this->factory, $this->logger),
             new MetadataProviderPassRepository($this->main, $this->logger, $this->factory),
             new MetadataProviderMatchRepository($this->main, $this->logger, $this->factory),

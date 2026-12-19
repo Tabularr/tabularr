@@ -52,7 +52,7 @@ final class ViewsUseViewEscapeTest extends TestCase
         // MediaInfo XML attributes require XML entities rather than HTML entities.
         'Web/Controllers/FileMediaInfoController.php' => ["htmlspecialchars(\$value, ENT_XML1 | ENT_QUOTES, 'UTF-8')"],
         // ViewEscape is the delivery layer's HTML escaping boundary.
-        'Web/Presenters/ViewEscape.php' => ["htmlspecialchars((string) \$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')", "htmlspecialchars(\$path, ENT_QUOTES, 'UTF-8')"],
+        'Web/Presenters/ViewEscape.php' => ["htmlspecialchars(\$text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')", "htmlspecialchars(\$path, ENT_QUOTES, 'UTF-8')"],
         // Subtitle issue text replaces invalid UTF-8 rather than dropping the text.
         'Web/Views/partials/_track-issue.php' => ["htmlspecialchars(\$text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')"],
         'Web/Views/partials/track-analysis.php' => ["htmlspecialchars(\$text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')"],

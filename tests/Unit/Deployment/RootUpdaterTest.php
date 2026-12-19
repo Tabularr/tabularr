@@ -38,6 +38,9 @@ final class RootUpdaterTest extends TestCase
     /** @var list<list<string>> */
     private array $ran = [];
 
+    /** @var array<string, int> The time each address was given to answer in, in seconds. */
+    private array $timeouts = [];
+
     /** @var array<string, string> What each address serves. */
     private array $served = [];
 
@@ -251,6 +254,121 @@ final class RootUpdaterTest extends TestCase
         self::assertSame("installed\n" . self::RELEASE . "\n", $this->outcome());
     }
 
+    /**
+     * A request that is not a short plain file is no request the app writes, so nothing is installed,
+     * and a folder in its place leaves nothing behind that stops the next request from being taken.
+     */
+    public function testARequestThatIsNoShortPlainFileInstallsNothingAndTheNextOneIsTaken(): void
+    {
+        mkdir($this->root . '/request/update-request');
+        file_put_contents($this->root . '/request/update-request/inside', 'x');
+
+        self::assertSame(0, $this->updater()->run());
+
+        self::assertSame([], $this->installs());
+        self::assertSame("refused\nThe update request is not one Tabularr writes, so nothing was installed.\n", $this->outcome());
+        self::assertFileDoesNotExist($this->root . '/request/update-request');
+
+        file_put_contents($this->root . '/request/update-request', "beta\n" . str_repeat('b2', 16) . "\n" . str_repeat('x', 200));
+        $this->updater()->run();
+        self::assertSame([], $this->installs(), 'A request longer than the app writes is refused too.');
+
+        file_put_contents($this->root . '/request/update-request', "beta\n" . str_repeat('c3', 16) . "\n");
+        $this->updater()->run();
+        self::assertSame("installed\n" . self::RELEASE . "\n" . str_repeat('c3', 16) . "\n", $this->outcome());
+        self::assertSame([], glob($this->root . '/outcomes/request*') ?: [], 'No taken request is left in the outcome folder.');
+    }
+
+    /**
+     * A request that is a link, or a second name of another file, is refused without reading what
+     * it leads to, so a short file only root may read never reaches an outcome the app reads.
+     */
+    public function testARequestThatLeadsToAnotherFileIsRefusedUnread(): void
+    {
+        $elsewhere = $this->root . '/elsewhere.txt';
+        file_put_contents($elsewhere, "beta\n" . str_repeat('d4', 16) . "\n");
+        if (!@symlink($elsewhere, $this->root . '/request/update-request')) {
+            self::markTestSkipped('This system does not let the test make a link.');
+        }
+
+        self::assertSame(0, $this->updater()->run());
+        self::assertSame([], $this->installs());
+        self::assertSame("refused\nThe update request is not one Tabularr writes, so nothing was installed.\n", $this->outcome());
+
+        self::assertTrue(link($elsewhere, $this->root . '/request/update-request'));
+        $this->updater()->run();
+        self::assertSame([], $this->installs(), 'A second name of another file is refused too.');
+        self::assertStringNotContainsString(str_repeat('d4', 16), $this->outcome());
+        self::assertFileExists($elsewhere, 'What the request led to is left alone.');
+    }
+
+    /** A request that is a named pipe is refused without being opened, so the updater never waits on it. */
+    public function testARequestThatIsANamedPipeIsRefusedWithoutWaiting(): void
+    {
+        if (!function_exists('posix_mkfifo')) {
+            self::markTestSkipped('Named pipes are made only where PHP has the POSIX functions.');
+        }
+        self::assertTrue(posix_mkfifo($this->root . '/request/update-request', 0o600));
+
+        self::assertSame(0, $this->updater()->run());
+
+        self::assertSame([], $this->installs());
+        self::assertSame("refused\nThe update request is not one Tabularr writes, so nothing was installed.\n", $this->outcome());
+    }
+
+    /**
+     * The app reads its tasks again once the updater says it checked the release, because one may
+     * have started during the download, and a stop it writes with the request's token in the time
+     * the updater waits keeps the package manager from running. A stop with another token is no stop.
+     */
+    public function testTheAppsStopAfterCheckedInstallsNothing(): void
+    {
+        $token = str_repeat('e5', 16);
+        file_put_contents($this->root . '/request/update-request', "beta\n" . str_repeat('f6', 16) . "\n");
+        $this->updater(function (): void {
+            file_put_contents($this->root . '/request/update-stop', str_repeat('00', 16) . "\n");
+        })->run();
+        self::assertCount(1, $this->installs(), 'A stop with another token stops nothing.');
+
+        $this->stamp(self::INSTALLED);
+        $this->ran = [];
+        file_put_contents($this->root . '/request/update-request', "beta\n" . $token . "\n");
+        self::assertSame(0, $this->updater(function () use ($token): void {
+            file_put_contents($this->root . '/request/update-stop', $token . "\n");
+        })->run());
+
+        self::assertSame([], $this->installs());
+        self::assertSame("refused\nTabularr stopped the update before it was installed, because a task started while the update was downloaded.\n" . $token . "\n", $this->outcome());
+        self::assertFileDoesNotExist($this->root . '/request/update-stop');
+    }
+
+    /** An error nothing above foresaw still ends in an outcome, so the app is not left waiting for one that never comes. */
+    public function testAnUnforeseenErrorStillSaysWhy(): void
+    {
+        file_put_contents($this->root . '/request/update-request', "beta\n" . str_repeat('d4', 16) . "\n");
+
+        $updater = new TabularrRootUpdater(
+            $this->paths(),
+            // An error of PHP's own, which no code of the updater raises on purpose.
+            static fn(): string => (string) intdiv(1, 0),
+            fn(array $command): array => [0, ''],
+            static function (): void {},
+        );
+
+        self::assertSame(1, $updater->run());
+        self::assertStringStartsWith("failed\nThe updater stopped on an error it did not expect: Division by zero", $this->outcome());
+        self::assertStringEndsWith(str_repeat('d4', 16) . "\n", $this->outcome());
+    }
+
+    /** The feed is a small document, so a host that answers it slowly is given up on in minutes, as the app gives up on it. */
+    public function testTheFeedIsGivenUpOnSoonerThanThePackage(): void
+    {
+        $this->updater()->run();
+
+        self::assertLessThanOrEqual(120, $this->timeouts[TabularrRootUpdater::FEED] ?? PHP_INT_MAX);
+        self::assertSame(3600, $this->timeouts['https://example.test/Tabularr.0.3.0.200-beta.amd64.deb'] ?? 0);
+    }
+
     /** A package manager that fails is a failure with its last words, and the service is started again. */
     public function testAFailedInstallSaysWhyAndStartsTheServiceAgain(): void
     {
@@ -332,21 +450,29 @@ final class RootUpdaterTest extends TestCase
         ));
     }
 
+    /** @return array<string, string> */
+    private function paths(): array
+    {
+        return [
+            'program'  => $this->root . '/program',
+            'request'  => $this->root . '/request/update-request',
+            'stop'     => $this->root . '/request/update-stop',
+            'outcomes' => $this->root . '/outcomes',
+            'state'    => $this->root . '/state',
+            'cache'    => $this->root . '/cache',
+            'bin'      => $this->root . '/bin',
+            'data'     => $this->root . '/data',
+        ];
+    }
+
     /** @param (Closure(int): void)|null $sleep */
     private function updater(?Closure $sleep = null): TabularrRootUpdater
     {
         return new TabularrRootUpdater(
-            [
-                'program'  => $this->root . '/program',
-                'request'  => $this->root . '/request/update-request',
-                'outcomes' => $this->root . '/outcomes',
-                'state'    => $this->root . '/state',
-                'cache'    => $this->root . '/cache',
-                'bin'      => $this->root . '/bin',
-                'data'     => $this->root . '/data',
-            ],
-            function (string $url, string $target, int $maxBytes): ?string {
+            $this->paths(),
+            function (string $url, string $target, int $maxBytes, int $timeoutSeconds = 0): ?string {
                 $this->ran[] = ['fetch', $url];
+                $this->timeouts[$url] = $timeoutSeconds;
                 if (!isset($this->served[$url])) {
                     return 'HTTP 404';
                 }

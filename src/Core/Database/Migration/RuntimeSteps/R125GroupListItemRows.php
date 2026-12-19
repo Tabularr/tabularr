@@ -25,11 +25,11 @@ use App\Core\Models\Result;
  * again, so a step that stopped partway is finished by the next start, and a runtime database
  * without `job_data_groups` has no list to move.
  */
-final class R124GroupListItemRows implements RuntimeMigrationStep
+final class R125GroupListItemRows implements RuntimeMigrationStep
 {
     public function targetVersion(): int
     {
-        return 124;
+        return 125;
     }
 
     public function describe(): string

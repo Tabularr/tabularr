@@ -260,8 +260,8 @@
             "when": "*Time Limit Per Run* ran out before the task reached the file."
         },
         "tool": {
-            "reason": "A tool it needs cannot run",
-            "when": "The file needs a tool from What it needs that cannot run on this machine. The task monitor names the tool and where to set it up."
+            "reason": "(tool) cannot run",
+            "when": "The file needs a tool from What it needs that cannot run on this machine. A tool that is not installed reads as such, and the line below says where to install it or set its location. The file is blocked, so Retry Blocked runs it again once the tool runs."
         }
     },
     "tasks": {
@@ -3092,8 +3092,20 @@
                     "when": "Every track whose title names a commentary already carries the commentary flag."
                 },
                 {
-                    "reason": "Each track whose title names a commentary was left, for the reason the report gives",
-                    "when": "Each track whose title names a commentary is one the title alone cannot settle: the Default track, the only audio track, or a title that says the track has no commentary. The report names each one, and a person marks it with Edit Tracks."
+                    "reason": "Left {count} tracks whose titles name a commentary, for {reasons} different reasons",
+                    "when": "Each track whose title names a commentary is one the title alone cannot settle, and the tracks give different reasons: the Default track, the only audio track, or a title that says the track has no commentary. A line for each track says which, and a person marks it with Edit Tracks. Where every track gives the same reason, that reason is the result instead."
+                },
+                {
+                    "reason": "A *Default* track's title names a commentary",
+                    "when": "The title of the *Default* track names a commentary, and a *Default* track is seldom one, so a person marks it with *Edit Tracks*."
+                },
+                {
+                    "reason": "The only audio track's title names a commentary",
+                    "when": "The title of the only audio track names a commentary, and a file's only audio track is seldom one, so a person marks it with *Edit Tracks*."
+                },
+                {
+                    "reason": "A title that names a commentary says the track has none",
+                    "when": "The title of the track names a commentary and says the track has none, such as \"No Commentary\"."
                 }
             ]
         },
@@ -5474,7 +5486,7 @@
                     "key": "normalize_text",
                     "label": "Repair Text Errors",
                     "type": "checkbox",
-                    "description": "Mistakes that no correct subtitle holds are repaired: characters that a wrong encoding broke, escape codes such as &amp; and \\N, italic tags that are never closed or are empty, and letters that OCR misread in English, French, Swedish, or Spanish, such as l'm for I'm, yOu for you, Dont for Don't, and lci for Ici. A subtitle from a disc or a streaming service stays as it is.",
+                    "description": "Mistakes that no correct subtitle holds are repaired: characters that a wrong encoding broke, escape codes such as &amp; and \\N, italic tags that are never closed or are empty, and letters that OCR misread in English, French, Swedish, or Spanish, such as l'm for I'm, yOu for you, Dont for Don't, and lci for Ici. In French text it also restores a lost cedilla, such as Ca va for Ça va, whether OCR misread it or a person typed it without one. A subtitle from a disc or a streaming service stays as it is.",
                     "default": true,
                     "heading": "Text Rewrites"
                 },
@@ -5691,6 +5703,204 @@
                 {
                     "reason": "A planned track is no longer where its preview found it",
                     "when": "The run comes from Edit Subtitles, and a track it planned is no longer at the position, or no longer carries the ID, its preview read."
+                },
+                {
+                    "reason": "The stored media information is older than the file",
+                    "when": "The video is not a Matroska file, and its stored media information was read before the file last changed, so its subtitle tracks may not be the file's."
+                }
+            ]
+        },
+        "2cb5ac23": {
+            "label": "Add SRT Track from Image-Based Subtitles",
+            "description": "The PGS, VobSub, and DVB subtitle tracks inside a video are read as text and added to it as SRT tracks, and the image-based tracks are kept as they are. The video waits in Staged Files for a person to check the new tracks.",
+            "notice": "The video waits for you to accept it, and until then its copy takes the video's disk space a second time.",
+            "category": "subtitles",
+            "labels": [
+                {
+                    "text": "Modifies",
+                    "tone": "neutral",
+                    "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Subtitles/AddSrtTrackFromImageBasedSubtitles.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": true,
+                "mutates_files": true,
+                "stages_output": true,
+                "reversible": false,
+                "leaves_disc_trees_whole": true,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "mutation"
+            },
+            "needs": {
+                "required_tools": [
+                    {
+                        "name": "Tesseract",
+                        "setting": "tools.tesseract_path"
+                    }
+                ],
+                "tools_for": [
+                    {
+                        "files": "An MKV",
+                        "tools": [
+                            {
+                                "name": "mkvmerge",
+                                "setting": "tools.mkvmerge_path"
+                            },
+                            {
+                                "name": "mkvextract",
+                                "setting": "tools.mkvextract_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "Any other file",
+                        "tools": [
+                            {
+                                "name": "FFprobe",
+                                "setting": "tools.ffprobe_path"
+                            },
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "A VobSub track of a file other than an MKV",
+                        "tools": [
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            },
+                            {
+                                "name": "mkvextract",
+                                "setting": "tools.mkvextract_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "A DVB track",
+                        "tools": [
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            }
+                        ]
+                    }
+                ],
+                "file_types": [
+                    "mkv",
+                    "mp4",
+                    "m4v",
+                    "mov"
+                ]
+            },
+            "options": [
+                {
+                    "key": "languages",
+                    "label": "Track Languages to Convert",
+                    "type": "tag-input",
+                    "description": "Only image-based subtitle tracks in these languages get an SRT track. Leave it blank to read every language Tabularr has a model for.",
+                    "default": [],
+                    "heading": "Tracks"
+                }
+            ],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "finished_output",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "remove_temp_tracks",
+                "update_version_tag",
+                "ask_connections_to_rescan",
+                "rename_in_media_manager",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "finished_output": "always-wait",
+                "include_extensions": [
+                    "mkv",
+                    "mp4",
+                    "m4v",
+                    "mov"
+                ]
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "disc-tree",
+                "hidden",
+                "staged",
+                "staged-by-other-task",
+                "rejected",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "protected",
+                "read-only",
+                "gone",
+                "run-time-limit",
+                "tool"
+            ],
+            "own_skips": [
+                {
+                    "reason": "The video has no image-based subtitle track",
+                    "when": "The video has no image-based subtitle track, a PGS, VobSub, or DVB track."
+                },
+                {
+                    "reason": "{count} image-based subtitle tracks cannot be read, for {reasons} different reasons",
+                    "when": "No image-based subtitle track of the video can be read, and the tracks give different reasons, such as one tagged undetermined and one whose language has no installed model. A line for each track says which. Where every track gives the same reason, that reason is the result instead."
+                },
+                {
+                    "reason": "The {container} file holds neither the language nor the colors of its VobSub subtitles, so Tabularr cannot read them",
+                    "when": "Every image-based subtitle track of the video is a VobSub track of a VOB or an MPG file, which keeps neither its language nor its colors, because a DVD keeps both in its IFO files."
+                },
+                {
+                    "reason": "Every image-based subtitle track of the video is tagged undetermined",
+                    "when": "Every image-based subtitle track of the video is tagged undetermined, so Tabularr does not know which model to read it with. *Set Languages of Undetermined Subtitle Tracks* reads the language."
+                },
+                {
+                    "reason": "*Track Languages to Convert* leaves out the language of every image-based subtitle track",
+                    "when": "*Track Languages to Convert* leaves out the language of every image-based subtitle track of the video."
+                },
+                {
+                    "reason": "Tabularr has no model to read {language}",
+                    "when": "Every image-based subtitle track of the video is in a language Tabularr has no Tesseract model of."
+                },
+                {
+                    "reason": "Tesseract's {language} model is not installed",
+                    "when": "The model of the language of every image-based subtitle track is not installed. The result says which button on Settings → Media Tools installs it."
+                },
+                {
+                    "reason": "Every image-based subtitle track already has the SRT track an earlier run added",
+                    "when": "Every image-based subtitle track of the video already has the SRT track an earlier run added beside it, found by its title and language. The result names each track."
+                },
+                {
+                    "reason": "Tesseract read no text in the image-based subtitles",
+                    "when": "Tesseract read no text in any image-based subtitle track of the video, so no SRT track was added."
                 },
                 {
                     "reason": "The stored media information is older than the file",
@@ -6186,7 +6396,7 @@
             ]
         },
         "38fe7369": {
-            "label": "Convert Embedded Picture Subtitles to SRT Files",
+            "label": "Convert Embedded Image-Based Subtitles to SRT Files",
             "description": "The PGS, VobSub, and DVB subtitle tracks inside a video are read as text and written as SRT files beside it, which wait in Staged Files for a person to check.",
             "notice": "",
             "category": "subtitles",
@@ -6288,7 +6498,7 @@
                     "key": "languages",
                     "label": "Track Languages to Convert",
                     "type": "tag-input",
-                    "description": "Only picture subtitle tracks in these languages are converted. Leave it blank to convert every language Tabularr has a model for.",
+                    "description": "Only image-based subtitle tracks in these languages are converted. Leave it blank to convert every language Tabularr has a model for.",
                     "default": [],
                     "heading": "Tracks"
                 }
@@ -6347,12 +6557,40 @@
             ],
             "own_skips": [
                 {
-                    "reason": "The video has no picture subtitle track",
-                    "when": "The video has no picture subtitle track."
+                    "reason": "The video has no image-based subtitle track",
+                    "when": "The video has no image-based subtitle track."
                 },
                 {
-                    "reason": "No picture subtitle track of the video can be converted",
-                    "when": "No picture subtitle track of the video can be read: it is a VobSub track of a VOB or an MPG file, its language has no installed model, it is tagged undetermined, *Track Languages to Convert* leaves it out, or an SRT file of its name is already beside the video. A line for each track says which."
+                    "reason": "{count} image-based subtitle tracks cannot be converted, for {reasons} different reasons",
+                    "when": "No image-based subtitle track of the video can be converted, and the tracks give different reasons, such as one tagged undetermined and one whose language has no installed model. A line for each track says which. Where every track gives the same reason, that reason is the result instead."
+                },
+                {
+                    "reason": "The {container} file holds neither the language nor the colors of its VobSub subtitles, so Tabularr cannot read them",
+                    "when": "Every image-based subtitle track of the video is a VobSub track of a VOB or an MPG file, which keeps neither, because a DVD keeps both in its IFO files."
+                },
+                {
+                    "reason": "Every image-based subtitle track of the video is tagged undetermined",
+                    "when": "Every image-based subtitle track of the video is tagged undetermined, so Tabularr does not know which model to read it with. *Set Languages of Undetermined Subtitle Tracks* reads the language."
+                },
+                {
+                    "reason": "*Track Languages to Convert* leaves out the language of every image-based subtitle track",
+                    "when": "*Track Languages to Convert* leaves out the language of every image-based subtitle track of the video."
+                },
+                {
+                    "reason": "Tabularr has no model to read {language}",
+                    "when": "Every image-based subtitle track of the video is in a language Tabularr has no Tesseract model of."
+                },
+                {
+                    "reason": "Tesseract's {language} model is not installed",
+                    "when": "The model of the language of every image-based subtitle track is not installed. The result says which button on Settings → Media Tools installs it."
+                },
+                {
+                    "reason": "A subtitle file of the name the SRT file would take is already beside the video",
+                    "when": "A subtitle file of the name each SRT file would take, such as `Movie.en.srt`, is already beside the video. The result names the file."
+                },
+                {
+                    "reason": "Tesseract read no text in the image-based subtitles",
+                    "when": "Tesseract read no text in any image-based subtitle track of the video, so no SRT file was written."
                 },
                 {
                     "reason": "The stored media information is older than the file",
@@ -8719,7 +8957,7 @@
                     "key": "normalize_text",
                     "label": "Repair Text Errors",
                     "type": "checkbox",
-                    "description": "Mistakes that no correct subtitle holds are repaired: characters that a wrong encoding broke, escape codes such as &amp; and \\N, italic tags that are never closed or are empty, and letters that OCR misread in English, French, Swedish, or Spanish, such as l'm for I'm, yOu for you, Dont for Don't, and lci for Ici. A subtitle from a disc or a streaming service stays as it is.",
+                    "description": "Mistakes that no correct subtitle holds are repaired: characters that a wrong encoding broke, escape codes such as &amp; and \\N, italic tags that are never closed or are empty, and letters that OCR misread in English, French, Swedish, or Spanish, such as l'm for I'm, yOu for you, Dont for Don't, and lci for Ici. In French text it also restores a lost cedilla, such as Ca va for Ça va, whether OCR misread it or a person typed it without one. A subtitle from a disc or a streaming service stays as it is.",
                     "default": true,
                     "heading": "Fix Text Rewrites",
                     "folded": true
@@ -13228,6 +13466,13 @@
                         "Replace Special Characters",
                         "Shorten Long Titles"
                     ]
+                },
+                {
+                    "key": "save_watch_history",
+                    "label": "Keep Watch History",
+                    "type": "checkbox",
+                    "description": "Watched state, counts, and positions are kept and put back after the rename.",
+                    "default": true
                 }
             ],
             "run_options": [
@@ -13270,6 +13515,18 @@
                 "run-time-limit"
             ],
             "own_skips": [
+                {
+                    "reason": "Watch history could not be saved",
+                    "when": "Watch history could not be saved, so no folder is renamed. The cause follows the reason."
+                },
+                {
+                    "reason": "Another task is working on the series",
+                    "when": "*Set Episode Order in Media Servers*, a .plexmatch task, or a rename to an order works on the series. Which one follows the reason."
+                },
+                {
+                    "reason": "Its watch history could not be read again",
+                    "when": "The run is over several series, and the marks of this one could not be read again right before its turn, so its folder keeps its name. The cause follows the reason."
+                },
                 {
                     "reason": "The folder name is kept on purpose",
                     "when": "The folder still has the name you kept on purpose in Find Renamed Title Folders, and *Rename Kept Folder Names* is off."
@@ -17381,6 +17638,298 @@
                 }
             ]
         },
+        "b8e4abd5": {
+            "label": "Add SRT Track from ASS or VTT",
+            "description": "An SRT track converted from each ASS or VTT subtitle track inside a video is added beside it, and the ASS or VTT track is kept as it is.",
+            "notice": "Each SRT track is converted from an ASS or VTT track, and the ASS or VTT track and every other track are kept as they are.",
+            "category": "subtitles",
+            "labels": [
+                {
+                    "text": "Modifies",
+                    "tone": "neutral",
+                    "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Subtitles/AddSrtTrackFromAssOrVtt.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": true,
+                "mutates_files": true,
+                "stages_output": true,
+                "reversible": false,
+                "leaves_disc_trees_whole": true,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "mutation"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [
+                    {
+                        "files": "An MKV",
+                        "tools": [
+                            {
+                                "name": "mkvmerge",
+                                "setting": "tools.mkvmerge_path"
+                            },
+                            {
+                                "name": "mkvextract",
+                                "setting": "tools.mkvextract_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "Any other file",
+                        "tools": [
+                            {
+                                "name": "FFprobe",
+                                "setting": "tools.ffprobe_path"
+                            },
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "An ASS track the converter cannot read",
+                        "tools": [
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "A WebVTT track in an MKV",
+                        "tools": [
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            }
+                        ]
+                    }
+                ],
+                "file_types": [
+                    "mkv",
+                    "mp4",
+                    "m4v",
+                    "mov"
+                ]
+            },
+            "options": [
+                {
+                    "key": "languages",
+                    "label": "Track Languages to Convert",
+                    "type": "tag-input",
+                    "description": "Only ASS and VTT tracks in these languages get an SRT track. en covers every English track, and en-US only US English. Some releases tag English tracks enm, Middle English, which en does not cover, so enm is listed on its own.",
+                    "default": [
+                        "en",
+                        "enm"
+                    ],
+                    "heading": "Tracks"
+                },
+                {
+                    "key": "track_roles",
+                    "label": "Required Track Roles",
+                    "type": "tag-input",
+                    "description": "Tracks with any of these roles are selected, within the language, format, and position choices. Leave blank for every role.",
+                    "default": [],
+                    "heading": "Tracks"
+                },
+                {
+                    "key": "excluded_track_roles",
+                    "label": "Excluded Track Roles",
+                    "type": "tag-input",
+                    "description": "Tracks with any of these roles are left unchanged, even when another choice selects them. Leave blank to exclude no roles.",
+                    "default": [],
+                    "heading": "Tracks"
+                },
+                {
+                    "key": "track_positions",
+                    "label": "Required Track Positions",
+                    "type": "tag-input",
+                    "description": "Only the tracks at these positions are selected, counting the file's subtitle or audio tracks from 1, or last for the final track. Leave blank for every position.",
+                    "default": [],
+                    "heading": "Tracks"
+                },
+                {
+                    "key": "convert_styled",
+                    "label": "Convert Styled ASS Tracks",
+                    "type": "checkbox",
+                    "description": "ASS tracks with positioning, animation, or custom styles get an SRT track too. They are left out by default because SRT keeps none of it, so signs and karaoke lose their placement and effects in the SRT track.",
+                    "default": false
+                },
+                {
+                    "key": "clean_subtitle_text",
+                    "label": "Clean Subtitles After Conversion",
+                    "type": "checkbox",
+                    "description": "Each new SRT track is also cleaned, which removes ads and repairs broken text. The ASS and VTT tracks and every other track stay as they are.",
+                    "default": false,
+                    "heading": "Cleaning",
+                    "folded": true
+                },
+                {
+                    "key": "cleaning_languages",
+                    "label": "Subtitle Languages to Clean",
+                    "type": "tag-input",
+                    "description": "Only subtitles in these languages are cleaned, and und covers undetermined languages, including missing language tags. Leave blank to clean every language.",
+                    "default": [
+                        "en",
+                        "enm",
+                        "und"
+                    ],
+                    "heading": "Cleaning",
+                    "folded": true
+                },
+                {
+                    "key": "make_default",
+                    "label": "Use as Default Track",
+                    "type": "checkbox",
+                    "description": "A new SRT track takes the default flag of the track it was converted from, which gives it up, so a player that shows the default subtitle shows the SRT track.",
+                    "default": false,
+                    "folded": true
+                }
+            ],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "finished_output",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "remove_temp_tracks",
+                "update_version_tag",
+                "ask_connections_to_rescan",
+                "rename_in_media_manager",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "include_extensions": [
+                    "mkv",
+                    "mp4",
+                    "m4v",
+                    "mov"
+                ]
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "disc-tree",
+                "hidden",
+                "staged",
+                "staged-by-other-task",
+                "rejected",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "protected",
+                "read-only",
+                "gone",
+                "run-time-limit",
+                "tool"
+            ],
+            "own_skips": [
+                {
+                    "reason": "1 ASS subtitle is styled; Convert Styled ASS Tracks is off",
+                    "when": "No track gets an SRT track, and the one ASS track uses positioning, animation, or a style of its own, which SRT cannot keep, with *Convert Styled ASS Tracks* off."
+                },
+                {
+                    "reason": "{count} ASS subtitles are styled; Convert Styled ASS Tracks is off",
+                    "when": "No track gets an SRT track, and this many ASS tracks use positioning, animation, or a style of their own, which SRT cannot keep, with *Convert Styled ASS Tracks* off."
+                },
+                {
+                    "reason": "1 subtitle already has its SRT track",
+                    "when": "The one ASS or VTT track already has the SRT track an earlier run added beside it, an SRT track with the language and the title this run would give it."
+                },
+                {
+                    "reason": "{count} subtitles already have their SRT tracks",
+                    "when": "Every ASS or VTT track the run chose already has the SRT track an earlier run added beside it, an SRT track with the language and the title this run would give it."
+                },
+                {
+                    "reason": "The stored media information is older than the file",
+                    "when": "The video is not a Matroska file, and its stored media information was read before the file last changed, so its subtitle tracks may not be the file's."
+                },
+                {
+                    "reason": "No subtitle track",
+                    "when": "The video holds no subtitle track, as mkvmerge reads a Matroska file or ffprobe reads any other container."
+                },
+                {
+                    "reason": "No subtitle track matches the Tracks options",
+                    "when": "No track of the video passes the *Tracks* options, or a run from Edit Subtitles planned none. The details list why each track was left out."
+                },
+                {
+                    "reason": "No {tracks} subtitle",
+                    "when": "No track is in the format the task converts and in a language of *Track Languages to Convert*, or a run from Edit Subtitles planned none. The reason names them, such as English ASS."
+                },
+                {
+                    "reason": "1 {format} subtitle could not be converted",
+                    "when": "The converter refused the one track it was given, so no track changes."
+                },
+                {
+                    "reason": "{count} {format} subtitles could not be converted",
+                    "when": "The converter refused this many tracks, and no other track changes. The details name each track."
+                },
+                {
+                    "reason": "1 subtitle would lose every cue",
+                    "when": "No track changes, and *Clean Subtitles After Conversion* finds every cue of one track to be an ad. The track stays as it is."
+                },
+                {
+                    "reason": "{count} subtitles would lose every cue",
+                    "when": "No track changes, and *Clean Subtitles After Conversion* finds every cue of this many tracks to be an ad. They stay as they are."
+                },
+                {
+                    "reason": "1 subtitle is empty",
+                    "when": "No track changes, and one extracts as an empty file."
+                },
+                {
+                    "reason": "{count} subtitles are empty",
+                    "when": "No track changes, and this many extract as empty files."
+                },
+                {
+                    "reason": "1 subtitle is the same as in the video",
+                    "when": "The one changed track comes out byte for byte as the video already holds it, so the video is not rewritten."
+                },
+                {
+                    "reason": "{count} subtitles are the same as in the video",
+                    "when": "Every changed track comes out byte for byte as the video already holds it, so the video is not rewritten."
+                },
+                {
+                    "reason": "1 subtitle is outside Subtitle Languages to Clean",
+                    "when": "No track changes, and the language tag of one SRT or ASS track is outside *Subtitle Languages to Clean*."
+                },
+                {
+                    "reason": "{count} subtitles are outside Subtitle Languages to Clean",
+                    "when": "No track changes, and the language tags of this many SRT or ASS tracks are outside *Subtitle Languages to Clean*."
+                },
+                {
+                    "reason": "1 subtitle is already clean",
+                    "when": "The video holds no track to convert, and *Clean Subtitles After Conversion* removes no cue and corrects no text in its one SRT or ASS track."
+                },
+                {
+                    "reason": "{count} subtitles are already clean",
+                    "when": "The video holds no track to convert, and *Clean Subtitles After Conversion* removes no cue and corrects no text in any of its SRT or ASS tracks."
+                }
+            ]
+        },
         "b985d9d8": {
             "label": "Upload Files",
             "description": "Files uploaded from a browser are received in a library folder.",
@@ -19485,8 +20034,24 @@
                     "when": "Every audio track of the file names its language."
                 },
                 {
-                    "reason": "Left {tracks} undetermined, for the reason the report gives",
-                    "when": "The file has undetermined audio tracks, and none of them takes a language in this run, for the reason the report gives for each one."
+                    "reason": "Left {count} undetermined audio tracks, for {reasons} different reasons",
+                    "when": "The file has undetermined audio tracks, none of them takes a language in this run, and the tracks give different reasons. A line for each track says which. Where every track gives the same reason, that reason is the result instead."
+                },
+                {
+                    "reason": "The language Tabularr heard is not the one the library names",
+                    "when": "Tabularr heard a language in each undetermined audio track, and a media manager or the title's original language names another."
+                },
+                {
+                    "reason": "Tabularr cannot tell the language of the undetermined audio",
+                    "when": "Nothing names a language for any undetermined audio track, such as a commentary, a title with no original language in the library, or several undetermined tracks of which only one can be in the original language."
+                },
+                {
+                    "reason": "A media manager names another language than the title's original language",
+                    "when": "The title's original language is known, and a media manager lists the file in another language, so each undetermined audio track could be a dub."
+                },
+                {
+                    "reason": "Nothing confirms that the undetermined audio is in the title's original language",
+                    "when": "Each undetermined audio track may be in the title's original language, and nothing confirms it: no media manager lists the file in that language, and the speech language model is not installed or heard nothing. *Allow Unconfirmed Languages* sets it."
                 },
                 {
                     "reason": "Track languages are set in MKV, MP4, and M4V files only. Convert this video to MKV first",
@@ -20539,6 +21104,13 @@
                         "Shorten Long Titles"
                     ],
                     "folded": true
+                },
+                {
+                    "key": "save_watch_history",
+                    "label": "Keep Watch History",
+                    "type": "checkbox",
+                    "description": "Watched state, counts, and positions are kept and put back after the rename.",
+                    "default": true
                 }
             ],
             "run_options": [
@@ -20616,6 +21188,18 @@
                 {
                     "reason": "The new folder name drops the ID a media server reads",
                     "when": "The folder name holds an ID tag that a media server showing the library matches the title by, and the new name would not, so the server could match it to another work. The details say how to add the ID to the folder format."
+                },
+                {
+                    "reason": "Watch history could not be saved",
+                    "when": "Watch history could not be saved, so no folder is renamed. The cause follows the reason."
+                },
+                {
+                    "reason": "Another task is working on the series",
+                    "when": "*Set Episode Order in Media Servers*, a .plexmatch task, or a rename to an order works on the series. Which one follows the reason."
+                },
+                {
+                    "reason": "Its watch history could not be read again",
+                    "when": "The run is over several series, and the marks of this one could not be read again right before its turn, so its folder keeps its name. The cause follows the reason."
                 },
                 {
                     "reason": "The folder already has the name of its folder format",
@@ -21476,7 +22060,7 @@
                     "key": "normalize_text",
                     "label": "Repair Text Errors",
                     "type": "checkbox",
-                    "description": "Mistakes that no correct subtitle holds are repaired: characters that a wrong encoding broke, escape codes such as &amp; and \\N, italic tags that are never closed or are empty, and letters that OCR misread in English, French, Swedish, or Spanish, such as l'm for I'm, yOu for you, Dont for Don't, and lci for Ici. A subtitle from a disc or a streaming service stays as it is.",
+                    "description": "Mistakes that no correct subtitle holds are repaired: characters that a wrong encoding broke, escape codes such as &amp; and \\N, italic tags that are never closed or are empty, and letters that OCR misread in English, French, Swedish, or Spanish, such as l'm for I'm, yOu for you, Dont for Don't, and lci for Ici. In French text it also restores a lost cedilla, such as Ca va for Ça va, whether OCR misread it or a person typed it without one. A subtitle from a disc or a streaming service stays as it is.",
                     "default": true,
                     "heading": "Text Rewrites"
                 },
@@ -21651,6 +22235,10 @@
                     "when": "The file is empty, or its text has no cue, so there is nothing to fix."
                 },
                 {
+                    "reason": "*Fix Subtitle Files* works on SRT and WebVTT files, so the {format} file was left as it is. *Convert Subtitle Files* makes an SRT file of it",
+                    "when": "The subtitle is neither an SRT nor a WebVTT file, such as an ASS file added to *Required Extensions*, and the fix works on those two alone. *Convert Subtitle Files* makes an SRT file of it."
+                },
+                {
                     "reason": "Not named by the plan",
                     "when": "The run comes from Edit Subtitles, and its plan does not name the file."
                 },
@@ -21748,7 +22336,7 @@
         },
         "de89cee9": {
             "label": "Set Languages of Undetermined Subtitle Tracks",
-            "description": "A subtitle track tagged undetermined, text or picture, is tagged with the language its text reads as.",
+            "description": "A subtitle track tagged undetermined, text or image-based, is tagged with the language its text reads as.",
             "notice": "",
             "category": "subtitles",
             "labels": [
@@ -21804,6 +22392,15 @@
                             {
                                 "name": "FFmpeg",
                                 "setting": "tools.ffmpeg_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "An undetermined PGS, VobSub, or DVB track",
+                        "tools": [
+                            {
+                                "name": "Tesseract",
+                                "setting": "tools.tesseract_path"
                             }
                         ]
                     }
@@ -21877,8 +22474,24 @@
                     "when": "Every subtitle track of the video carries a language, or the video has no subtitle track."
                 },
                 {
-                    "reason": "Every undetermined subtitle track is a picture subtitle Tabularr cannot read",
-                    "when": "Each undetermined subtitle track is a picture subtitle Tabularr cannot read yet, because Tesseract or its models are not installed on Settings → Media Tools. Edit Tracks sets its language by hand."
+                    "reason": "{count} undetermined subtitle tracks were left, for {reasons} different reasons",
+                    "when": "The undetermined subtitle tracks are left for different reasons, such as one Tabularr is not sure of and an image-based subtitle that waits for Tesseract. A line for each track says which. Where every track gives the same reason, that reason is the result instead."
+                },
+                {
+                    "reason": "Tesseract is not installed",
+                    "when": "Each undetermined subtitle track is an image-based subtitle, which Tabularr reads with Tesseract, and Tesseract is not installed. Its line on *Settings → Media Tools* says how to install it, and *Edit Tracks* sets a language by hand."
+                },
+                {
+                    "reason": "Tesseract cannot run",
+                    "when": "Each undetermined subtitle track is an image-based subtitle, which Tabularr reads with Tesseract, and Tesseract cannot run, such as when no program is at the path set for it. The result says why."
+                },
+                {
+                    "reason": "Tesseract's English model is not installed",
+                    "when": "Each undetermined subtitle track is an image-based subtitle, which Tesseract reads with a language model, and no model is installed. *Install* beside *Tesseract* on *Settings → Media Tools* installs the English one."
+                },
+                {
+                    "reason": "The undetermined image-based subtitles hold no text to read",
+                    "when": "Each undetermined subtitle track is an image-based subtitle of a format that holds no text Tesseract can read. *Edit Tracks* sets its language by hand."
                 },
                 {
                     "reason": "Tabularr is not sure of the language of any undetermined subtitle track",

@@ -33,7 +33,7 @@ use App\Web\Presenters\ViewEscape;
  * when a live refresh patches the list.
  *
  * @param array{
- *     totals: array{count: int, originals: string, outputs: string, change: string, state: string},
+ *     totals: array{count: int, originals: string, outputs: string, change: string, state: string, replaces: bool, added: string},
  *     pills: list<array{taskKey: string, label: string, icon: string, count: int}>,
  *     runs: list<array{jobId: int, label: string, icon: string, trigger: string, startedAt: string, count: int}>,
  *     filter: array{task: string, job: int, search: string, runLabel: string},
@@ -44,7 +44,7 @@ use App\Web\Presenters\ViewEscape;
  * @param DateFormatter|null $dateFormatter The per-request template global.
  */
 
-/** @var array{totals: array{count: int, originals: string, outputs: string, change: string, state: string}, pills: list<array{taskKey: string, label: string, icon: string, count: int}>, needsLook: int, runs: list<array{jobId: int, label: string, icon: string, trigger: string, startedAt: string, count: int}>, filter: array{task: string, job: int, search: string, runLabel: string}, pagination: array{page: int, pageSize: int, total: int, totalPages: int, rangeStart: int, rangeEnd: int}, sort: array{column: string, direction: string, headers: array<string, array{next: string, arrow: string, aria: string}>}, rows: list<array<string, mixed>>} $staged */
+/** @var array{totals: array{count: int, originals: string, outputs: string, change: string, state: string, replaces: bool, added: string}, pills: list<array{taskKey: string, label: string, icon: string, count: int}>, needsLook: int, runs: list<array{jobId: int, label: string, icon: string, trigger: string, startedAt: string, count: int}>, filter: array{task: string, job: int, search: string, runLabel: string}, pagination: array{page: int, pageSize: int, total: int, totalPages: int, rangeStart: int, rangeEnd: int}, sort: array{column: string, direction: string, headers: array<string, array{next: string, arrow: string, aria: string}>}, rows: list<array<string, mixed>>} $staged */
 $formatter = ($dateFormatter ?? null) instanceof DateFormatter ? $dateFormatter : null;
 $when = static fn(string $at): string => $formatter !== null ? $formatter->eventHtml($at) : ViewEscape::escape($at);
 $totals = $staged['totals'];
@@ -81,9 +81,14 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
     <?php if ($totals['count'] > 0): ?>
         <dl class="sf-totals">
             <div class="sf-stat"><dt>Waiting</dt><dd><?= ViewEscape::escape(CountFormatter::withNoun($totals['count'], 'file', 'files')) ?></dd></div>
+            <?php if ($totals['replaces']): ?>
             <div class="sf-stat"><dt>Originals</dt><dd><?= ViewEscape::escape($totals['originals']) ?></dd></div>
             <div class="sf-stat"><dt>Outputs</dt><dd><?= ViewEscape::escape($totals['outputs']) ?></dd></div>
             <div class="sf-stat sf-stat--<?= ViewEscape::escape($totals['state']) ?>"><dt>Change</dt><dd><?= ViewEscape::escape($totals['change']) ?></dd></div>
+            <?php endif; ?>
+            <?php if ($totals['added'] !== ''): ?>
+            <div class="sf-stat" data-tooltip="The new files Accept puts beside their originals, which stay where they are"><dt>Added</dt><dd><?= ViewEscape::escape($totals['added']) ?></dd></div>
+            <?php endif; ?>
         </dl>
     <?php endif; ?>
 </header>
@@ -162,7 +167,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
         <span role="columnheader" class="sf-actions-head">Actions</span>
     </div>
     <?php foreach ($staged['rows'] as $row):
-        /** @var array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{added: bool, original: string, output: string, percent: string, diff: string, state: string, fill: float, tip: string}, acceptTip: string, outputs: list<array{index: int, name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, placed: bool, editCues: bool, subtitles: list<array{name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, size: string, missing: bool}>}>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool} $row */
+        /** @var array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{added: bool, original: string, output: string, percent: string, diff: string, state: string, fill: float, tip: string}, acceptTip: string, outputs: list<array{index: int, name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, answered: bool, placed: bool, editCues: bool, subtitles: list<array{name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, size: string, missing: bool}>}>, subtitleOutputs: list<array{name: string, viewUrl: string, compareUrl: string, editFileId: int, editRefusal: string}>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool} $row */
         $id = $row['id'];
         $size = $row['size'];
         $accepting = $row['accepting'] ? ' disabled' : '';
@@ -290,7 +295,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                     </div>
                     <?php $partNumber = 0; ?>
                     <?php foreach ($row['outputs'] as $output):
-                        $playable = !$output['missing'] && !$output['placed'] && PreviewableMedia::isPlayable($output['extension']);
+                        $playable = $output['answered'] && !$output['missing'] && !$output['placed'] && PreviewableMedia::isPlayable($output['extension']);
                         // Each play button names what it plays, and its tooltip and aria-label add the file's name.
                         $play = static fn(float $offset, string $label, Icon $icon, string $tip): string => '<button type="button" class="btn btn--sm" data-action="staged.play"'
                             . ' data-id="' . ViewEscape::escape($id) . '" data-index="' . ViewEscape::escape($output['index']) . '" data-offset="' . ViewEscape::escape($offset) . '"'
@@ -334,6 +339,32 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                             </div>
                         <?php endforeach; ?>
                         <?php if ($output['isPart']) { $partNumber++; } ?>
+                    <?php endforeach; ?>
+                    <?php // Each subtitle track the run wrote into the video, read out of the staged video.?>
+                    <?php foreach ($row['subtitleOutputs'] as $control): ?>
+                        <div class="sf-out-row sf-out-row--subtitle">
+                            <span class="sf-out-subtitle"><i class="<?= Icon::SubtitleFile->classes() ?>" aria-hidden="true"></i><span class="sf-out-name"<?= ValueTitle::attribute($control['name']) ?>><?= ViewEscape::name($control['name']) ?></span></span>
+                            <span></span>
+                            <span></span>
+                            <span></span>
+                            <span class="sf-out-play">
+                                <?php $viewTip = 'View the subtitle track the run wrote, ' . $control['name']; ?>
+                                <button type="button" class="btn btn--sm" data-action="preview.open-subtitle-track" data-url="<?= ViewEscape::escape($control['viewUrl']) ?>" data-label="<?= ViewEscape::escape($control['name']) ?>"
+                                        data-tooltip="<?= ViewEscape::escape($viewTip) ?>" aria-label="<?= ViewEscape::escape($viewTip) ?>">
+                                    <i class="<?= Icon::previewControl(false)->classes() ?>" aria-hidden="true"></i> View
+                                </button>
+                                <?php if ($control['compareUrl'] !== ''): ?>
+                                    <?php $compareTip = 'Compare the subtitle track the run wrote with the track it was made from, ' . $control['name']; ?>
+                                    <button type="button" class="btn btn--sm" hx-get="<?= ViewEscape::escape($control['compareUrl']) ?>" hx-target="#task-log-modal-anchor" hx-swap="innerHTML"
+                                            data-tooltip="<?= ViewEscape::escape($compareTip) ?>" aria-label="<?= ViewEscape::escape($compareTip) ?>">
+                                        <i class="<?= Icon::CompareVersions->classes() ?>" aria-hidden="true"></i> Compare
+                                    </button>
+                                <?php endif; ?>
+                                <button type="button" class="btn btn--sm" aria-disabled="true" data-tooltip="<?= ViewEscape::escape($control['editRefusal']) ?>" aria-label="Edit <?= ViewEscape::escape($control['name']) ?>">
+                                    <i class="<?= Icon::EditSubtitles->classes() ?>" aria-hidden="true"></i> Edit
+                                </button>
+                            </span>
+                        </div>
                     <?php endforeach; ?>
                     <?php foreach ($row['subtitlesTrashedWhole'] as $trashedName): ?>
                         <p class="sf-noteline sf-out-note"><i class="<?= Icon::StatusInfo->classes() ?>" aria-hidden="true"></i> <span><?= ViewEscape::name($trashedName) ?> cannot be cut at the parts, so it goes to the trash with the original.</span></p>

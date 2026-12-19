@@ -117,6 +117,20 @@ final class MediaManagerSatelliteRepositoryTest extends TestCase
         );
     }
 
+    /**
+     * Lidarr reads the album's own edition, so a disc of another release of the album at the same
+     * number, made first, is never the disc Lidarr's tracks land on.
+     */
+    public function testLidarrReadsTheAlbumsOwnEditionOfADisc(): void
+    {
+        $this->db->exec("INSERT INTO media_volumes (id, media_title_id, number, edition, created_at, updated_at) VALUES
+            (7, 2, 1, 'release-deluxe', '" . self::NOW . "', '" . self::NOW . "'),
+            (8, 2, 1, '', '" . self::NOW . "', '" . self::NOW . "')");
+
+        self::assertSame(8, $this->repository->findVolumeId(2, 1));
+        self::assertSame(8, $this->repository->findOrCreateVolumeId(2, 1, self::NOW));
+    }
+
     public function testEpisodeAndVolumeUpsertsKeepOneRowPerConnection(): void
     {
         $this->repository->upsertEpisode(1, 1, ['season' => 1, 'episode' => 2, 'remote_id' => 101,

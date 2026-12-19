@@ -19,13 +19,15 @@ use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\RowCast;
+use App\Library\Owed\OwedWorkLedger;
 
 /**
  * Dates again the files of each media server connection that was turned off or on, or deleted,
  * so a file's File Added date counts only the media servers in use.
  *
- * The trigger `connections_file_added_in_use` records such a connection in
- * `connection_owed_file_dates` in the transaction of the change, with the place 0, and
+ * The trigger `connections_file_added_in_use` records such a connection in the owed work ledger,
+ * as the reason {@see OwedWorkLedger::FILE_ADDED_DATES}, in the transaction of the change, with the
+ * place 0, and
  * {@see repay()} dates its files again from that place, {@see SettingsRegistry::FILE_ADDED_DATES_IDS_PER_BATCH} file IDs at a
  * time, each range in a transaction of its own that moves the place on. A batch takes tens of
  * milliseconds, so a scan or a sync never waits long for the write lock, and a stopped run goes
@@ -55,6 +57,7 @@ class FileAddedDatesOwed
         SqliteRunnerFactory $sqliteRunnerFactory,
         private readonly LoggerInterface $logger,
         private readonly MonotonicClock $clock,
+        private readonly OwedWorkLedger $ledger,
     ) {
         $this->db = $mainDatabase->getDb();
         $this->runner = $sqliteRunnerFactory->createStatementRunner($this->db, $logger, SqliteRetryPolicy::defaultWrite());
@@ -68,7 +71,12 @@ class FileAddedDatesOwed
      */
     public function anyOwed(): Result
     {
-        return $this->runner->exists('SELECT 1 FROM connection_owed_file_dates', [], 'any file date owed', LogCategory::forClass(self::class));
+        return $this->runner->exists(
+            'SELECT 1 FROM scan_owed_work_items WHERE reason = :reason',
+            [':reason' => [OwedWorkLedger::FILE_ADDED_DATES, SQLITE3_TEXT]],
+            'any file date owed',
+            LogCategory::forClass(self::class),
+        );
     }
 
     /**
@@ -86,7 +94,12 @@ class FileAddedDatesOwed
         if ($lastFile->isFailure()) {
             return $lastFile;
         }
-        $owedAtStart = $this->runner->fetchScalarInt('SELECT COUNT(*) FROM connection_owed_file_dates', [], 'the connections that owe file dates', LogCategory::forClass(self::class));
+        $owedAtStart = $this->runner->fetchScalarInt(
+            'SELECT COUNT(*) FROM scan_owed_work_items WHERE reason = :reason',
+            [':reason' => [OwedWorkLedger::FILE_ADDED_DATES, SQLITE3_TEXT]],
+            'the connections that owe file dates',
+            LogCategory::forClass(self::class),
+        );
         if ($owedAtStart->isFailure()) {
             return $owedAtStart;
         }
@@ -136,8 +149,8 @@ class FileAddedDatesOwed
     private function batch(int $lastFile): ?array
     {
         $owed = $this->runner->fetchOne(
-            'SELECT connection_id, after_file_id FROM connection_owed_file_dates ORDER BY connection_id',
-            [],
+            'SELECT subject_id AS connection_id, CAST(detail AS INTEGER) AS after_file_id FROM scan_owed_work_items WHERE reason = :reason ORDER BY subject_id',
+            [':reason' => [OwedWorkLedger::FILE_ADDED_DATES, SQLITE3_TEXT]],
             'the next connection that owes file dates',
             LogCategory::forClass(self::class),
         );
@@ -179,14 +192,24 @@ class FileAddedDatesOwed
         if ($undated->isFailure()) {
             return null;
         }
-        $moved = $this->runner->execute(
-            $to >= $lastFile
-                ? 'DELETE FROM connection_owed_file_dates WHERE connection_id = :connection'
-                : 'UPDATE connection_owed_file_dates SET after_file_id = :to WHERE connection_id = :connection',
-            [':connection' => [$connection, SQLITE3_INTEGER], ...($to >= $lastFile ? [] : [':to' => [$to, SQLITE3_INTEGER]])],
-            'move the place of the file dates on',
-            LogCategory::forClass(self::class),
-        );
+        $moved = $to >= $lastFile
+            ? $this->runner->execute(
+                'DELETE FROM scan_owed_work_items WHERE reason = :reason AND subject_id = :connection',
+                [':reason' => [OwedWorkLedger::FILE_ADDED_DATES, SQLITE3_TEXT], ':connection' => [$connection, SQLITE3_INTEGER]],
+                'settle the file dates of a connection',
+                LogCategory::forClass(self::class),
+            )
+            : $this->ledger->write(fn(int $seq): Result => $this->runner->execute(
+                'UPDATE scan_owed_work_items SET detail = :to, written_seq = :seq WHERE reason = :reason AND subject_id = :connection',
+                [
+                    ':reason'     => [OwedWorkLedger::FILE_ADDED_DATES, SQLITE3_TEXT],
+                    ':connection' => [$connection, SQLITE3_INTEGER],
+                    ':to'         => [(string) $to, SQLITE3_TEXT],
+                    ':seq'        => [$seq, SQLITE3_INTEGER],
+                ],
+                'move the place of the file dates on',
+                LogCategory::forClass(self::class),
+            ), 'move the place of the file dates on');
         if ($moved->isFailure()) {
             return null;
         }

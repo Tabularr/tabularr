@@ -659,7 +659,7 @@ final class BatchTaskAdapterTest extends TestCase
             new ResultHandler(self::createStub(LoggerInterface::class)),
             $tagScope,
             null,
-            $history,
+            taskFileHistory: $history,
         );
     }
 

@@ -38,14 +38,20 @@
 
 .PARAMETER IconsAlone
     With -StopIn, close the tray icons and nothing else.
+
+.PARAMETER ClosedList
+    With -IconsAlone, the file to write the session and the account of each icon closed to, one line
+    each, which Setup hands to start-tray-again.ps1 once the install finished.
 #>
 [CmdletBinding()]
 param(
     [string] $StopIn = '',
-    [switch] $IconsAlone
+    [switch] $IconsAlone,
+    [string] $ClosedList = ''
 )
 
-# The icons of this install, in every session, each with the event that asks it to close.
+# The icons of this install, in every session, each with the event that asks it to close, its
+# session, and the security identifier of its account, which is '' when Windows does not say.
 #
 # The program is matched on its path, like the executables below. The tray was a script in
 # powershell.exe up to the version that made it a program, and an upgrade meets that one, whose
@@ -64,12 +70,23 @@ function Get-TabularrTrayIcons {
     try {
         foreach ($process in @(Get-CimInstance Win32_Process -Filter "Name='TabularrTray.exe' OR Name='powershell.exe'" -ErrorAction Stop)) {
             $processId = [int] $process.ProcessId
+            $icon = $null
             if ($process.Name -ieq 'TabularrTray.exe') {
                 if ($process.ExecutablePath -and $process.ExecutablePath.Replace('/', '\') -ieq $program) {
-                    $icons += @{ Id = $processId; ExitEvent = "Global\TabularrTrayIconExit-$processId" }
+                    $icon = @{ Id = $processId; ExitEvent = "Global\TabularrTrayIconExit-$processId" }
                 }
             } elseif ($processId -ne $PID -and $process.CommandLine -and $process.CommandLine.Replace('/', '\') -match $script) {
-                $icons += @{ Id = $processId; ExitEvent = "Local\TabularrTrayIconExit-$processId" }
+                $icon = @{ Id = $processId; ExitEvent = "Local\TabularrTrayIconExit-$processId" }
+            }
+            if ($null -ne $icon) {
+                $icon.SessionId = [int] $process.SessionId
+                $icon.Sid = ''
+                try {
+                    $icon.Sid = [string] (Invoke-CimMethod -InputObject $process -MethodName GetOwnerSid -ErrorAction Stop).Sid
+                } catch {
+                    # The icon still closes, and only its start afterwards is lost.
+                }
+                $icons += $icon
             }
         }
     } catch {
@@ -84,14 +101,25 @@ function Get-TabularrTrayIcons {
 # from the notification area. A process that is killed leaves a dead icon there until the mouse
 # passes over it, which after an upgrade shows as a second icon. One that has not gone after five
 # seconds, or that has no event, is killed.
+#
+# With -ClosedList it writes the session and the account of each icon to that file, so Setup can
+# start each again once the install finished, which is the only time the list is written.
 function Stop-TabularrTrayIcons {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)] [string] $AppRoot,
-        [string] $LogPrefix = '[stop-install-processes]'
+        [string] $LogPrefix = '[stop-install-processes]',
+        [string] $ClosedList = ''
     )
 
     $icons = @(Get-TabularrTrayIcons -AppRoot $AppRoot -LogPrefix $LogPrefix)
+    if ($ClosedList -ne '' -and $icons.Count -gt 0) {
+        try {
+            [System.IO.File]::WriteAllLines($ClosedList, [string[]] @(Format-TabularrClosedTrayIcons -Icons $icons))
+        } catch {
+            Write-Host "$LogPrefix could not write the list of tray icons to start again"
+        }
+    }
     foreach ($icon in $icons) {
         $icon.Process = Get-Process -Id $icon.Id -ErrorAction SilentlyContinue
         $icon.Asked = $false
@@ -124,6 +152,18 @@ function Stop-TabularrTrayIcons {
         Stop-OneTabularrProcess -ProcessId $icon.Id -Alone
     }
     return $icons.Count
+}
+
+# One line for each icon whose account is known: its session, a tab, and its account's security
+# identifier.
+function Format-TabularrClosedTrayIcons {
+    param([object[]] $Icons)
+
+    foreach ($icon in $Icons) {
+        if ($icon.Sid) {
+            "{0}`t{1}" -f $icon.SessionId, $icon.Sid
+        }
+    }
 }
 
 # Every process this install is running, split into the supervisors and everything else,
@@ -295,7 +335,7 @@ function Stop-OneTabularrProcess {
 
 if ($StopIn -ne '') {
     if ($IconsAlone) {
-        Stop-TabularrTrayIcons -AppRoot $StopIn | Out-Null
+        Stop-TabularrTrayIcons -AppRoot $StopIn -ClosedList $ClosedList | Out-Null
     } else {
         Stop-TabularrInstallProcesses -AppRoot $StopIn
     }

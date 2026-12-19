@@ -237,6 +237,30 @@ class JellyfinFamilyApiClient
     }
 
     /**
+     * GET /System/Configuration, returning the seconds the server waits after it hears of a changed
+     * folder, from a library scan request or its own folder watcher, before it reads the folder.
+     * Jellyfin names it `LibraryMonitorDelay` and Emby `LibraryMonitorDelaySeconds`, 60 and 90 by
+     * default (Jellyfin 10.11.11 and Emby 4.9.5, 2026-12-19), and both answer it to an
+     * administrator's key.
+     *
+     * @return Result<int>
+     */
+    public function getLibraryMonitorDelay(string $baseUrl, #[\SensitiveParameter] string $token): Result
+    {
+        $result = $this->getJson($baseUrl, $token, '/System/Configuration');
+        if ($result->isFailure()) {
+            return $result;
+        }
+        $delay = $result->getValue()['LibraryMonitorDelay'] ?? $result->getValue()['LibraryMonitorDelaySeconds'] ?? null;
+        if (!is_int($delay) || $delay < 0) {
+            return Result::runtimeFailure('/System/Configuration answered without the library monitor delay.', LogLevel::Warning)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::successWithInt($delay, 'Library monitor delay loaded.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * The server's version, '' where its answer holds none.
      *
      * @return Result<string>

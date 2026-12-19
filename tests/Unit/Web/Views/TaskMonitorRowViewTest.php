@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\SubtitleOutput;
 use App\Tasks\User\Fix\RepairDurationMismatch;
 use App\Tasks\User\Manage\MoveFiles;
 use App\Tasks\User\Manage\SplitMultiEpisodeFile;
+use App\Web\Presenters\SubtitleOutputControls;
 use App\Web\Presenters\ViewEscape;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -751,6 +753,34 @@ final class TaskMonitorRowViewTest extends TestCase
     }
 
     /**
+     * A blocked row offers Retry where a failed row does, which runs the task again on that file
+     * alone as a blocked file, and once a later task retries it the row names that task instead.
+     */
+    public function testABlockedRowOffersRetryAsAFailedRowDoes(): void
+    {
+        $definition = ['category' => 'files', 'result_profile' => 'mutation', 'class_name' => RepairDurationMismatch::class];
+        $row = [
+            'id' => 908, 'media_file_id' => 908, 'status' => 'skipped',
+            'report_json' => FileReport::summary('The difference of 12.5 s is over the 10 s that is trimmed automatically')->toJson(),
+            'file_path' => '/media/c.mkv', 'filename' => 'c.mkv', 'file_extension' => 'mkv',
+        ];
+
+        $blocked = $this->render($row, $definition);
+        if (preg_match('~<button\b[^>]*class="[^"]*tmr-retry-btn[^"]*"[^>]*>~', $blocked, $match) !== 1) {
+            self::fail('A blocked row offers no Retry.');
+        }
+        self::assertStringContainsString('hx-post="/ui/tasks/1/retry"', $match[0]);
+        self::assertSame(['blocked' => '1', 'media_file_ids' => '908'], json_decode(html_entity_decode((string) preg_replace('~^.*hx-vals="([^"]*)".*$~s', '$1', $match[0]), ENT_QUOTES), true));
+
+        $retried = $this->render(['retried_in_job_id' => 24] + $row, $definition);
+        self::assertStringNotContainsString('tmr-retry-btn', $retried);
+        self::assertStringContainsString('Retried in task #24', $retried);
+
+        $needless = $this->render(['report_json' => FileReport::summary('Nothing to trim')->toJson()] + $row, $definition);
+        self::assertStringNotContainsString('tmr-retry-btn', $needless, 'A file that needed nothing offers Retry.');
+    }
+
+    /**
      * A row that stands for a whole series, as the Plex lock task's rows and the row of a
      * tvshow.nfo do, is named for the series, and its path is the series folder rather than the
      * first file the run was given for it.
@@ -854,6 +884,42 @@ final class TaskMonitorRowViewTest extends TestCase
         self::assertStringContainsString('data-index="1"', $html);
         self::assertStringContainsString('Part 2', $html);
         self::assertStringNotContainsString('original_archive', $html);
+    }
+
+    /**
+     * Each subtitle track a run names in its report is viewed, compared, and edited from the
+     * Files menu, whichever task wrote it: read out of the staged video while it waits, where
+     * Edit says why it does nothing, and out of the new version once it is in the library. A
+     * track with no text before it, as one read from pictures, has no Compare.
+     */
+    public function testEachSubtitleTrackTheRunWroteIsViewedComparedAndEditedFromTheFilesMenu(): void
+    {
+        $report = FileReport::summary('Added 2 SRT tracks')->withSubtitleOutputs([
+            new SubtitleOutput(3, 'Subtitle 4, Signs (Converted from ASS)', 2, 'ass'),
+            new SubtitleOutput(5, 'Subtitle 6, English (Converted from PGS)'),
+        ])->toJson();
+        $staged = $this->render([
+            'id' => 930, 'media_file_id' => 930, 'status' => 'evaluated', 'effect' => 'staged',
+            'file_path' => '/media/Movie/Movie.mkv', 'filename' => 'Movie.mkv', 'file_extension' => 'mkv',
+            'staged_output_id' => 8, 'staged_outputs_json' => '[{"role":"replacement","final_path":"/media/Movie/Movie.mkv"}]',
+            'report_json' => $report,
+        ], ['category' => 'files', 'result_profile' => 'mutation']);
+
+        self::assertSame(2, substr_count($staged, 'data-action="preview.open-subtitle-track"'));
+        self::assertStringContainsString('data-url="/ui/staged/8/outputs/0/embedded-subtitle?track=3&amp;format=srt"', $staged);
+        self::assertSame(1, substr_count($staged, 'hx-get="/partials/staged/8/outputs/0/subtitle-tracks/compare?before=2&amp;before_format=ass&amp;after=3&amp;'));
+        self::assertSame(2, substr_count($staged, 'data-tooltip="' . htmlspecialchars(SubtitleOutputControls::STAGED_EDIT_REFUSAL, ENT_QUOTES) . '"'));
+        self::assertStringNotContainsString('data-action="subtitle-output.edit"', $staged);
+
+        $installed = $this->render([
+            'id' => 931, 'media_file_id' => 931, 'new_media_file_id' => 932, 'status' => 'evaluated', 'effect' => 'changed',
+            'file_path' => '/media/Movie/Movie.mkv', 'filename' => 'Movie.mkv', 'file_extension' => 'mkv',
+            'report_json' => $report,
+        ], ['category' => 'files', 'result_profile' => 'mutation']);
+
+        self::assertStringContainsString('data-url="/ui/files/932/embedded-subtitle?track=5&amp;format=srt"', $installed);
+        self::assertStringContainsString('hx-get="/partials/files/932/subtitle-tracks/compare?before=2', $installed);
+        self::assertSame(2, substr_count($installed, 'data-action="subtitle-output.edit" data-file-id="932"'));
     }
 
     /** A file the run added from this row's file, such as an extracted audio track, is previewed from the menu. */

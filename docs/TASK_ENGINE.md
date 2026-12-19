@@ -344,7 +344,7 @@ A launch is refused, with no job, when any of these holds:
 | No usable connection serves a role the task declares in `requiredConnections`, refused as "Add Release Group Tags cannot run: no Radarr or Sonarr is connected. Add one under Settings → Connections." | `TaskConnectionPreflight`, which `bin/run.php` asks too |
 | The task implements `WritesNfoFiles` and Allow Tabularr to Write NFO Files is off, refused as "Write NFO Files cannot run, because Allow Tabularr to Write NFO Files is off in the NFO Files section of the Settings → Scanning page.", a dry run too. Run Task shows the sentence on the tile from `setting_refusal` | `TaskNfoPreflight`, which `bin/run.php` asks too |
 | The task writes files and Library Access is read only | `WritePolicy::isReadOnly()` |
-| A target lies outside every library and work folder, and Tasks Outside Libraries is off | `LibraryPathGuard` |
+| A target lies outside every library and work folder, and Tasks Outside Libraries is off, except the exact temp path of an SRT file that waits in Staged Files from Convert Embedded Picture Subtitles to SRT Files, for a run of Edit Subtitle Files, because Save in Edit Cues writes such a file where it waits, which a Custom Folder puts outside every library. The batch run asks the processor the same through `TakesFilesOutsideLibrariesInterface` | `LibraryPathGuard`, and `WaitingSubtitleFiles::at()` for the exception |
 | A task that takes the files it is given out of the library, Move to Trash or Delete Title, is given a folder that holds a library, or `run_all`. Remove Release Leftover Files, which declares `removesOnlyWhatItFinds` because it takes out only the leftovers it finds among its files, is made for such a run | `TaskDefinition::refusesWholeLibraries()`, `LibraryPathGuard::pathsHoldingARoot()`, and `everyLibraryRefusal()`, which `bin/run.php` asks for `--run-all` too |
 | A target sits in a library the app may not write | `WritePolicy::verdictFor()` |
 | The folder a Copy or Move plan writes into is one the app may not write, such as a read-only library or a folder that runs programs at sign-in | `WritesIntoFolder`, asked of `WritePolicy::verdictFor()` and `AppFileBoundary::diskRefusal()` |
@@ -1657,9 +1657,10 @@ writes nothing. `FinishedOutput` holds its three values:
 
 `tasks.default_finished_output` is `install`, because a staged video takes its disk space a second
 time until it is accepted, and a scheduled run whose outputs wait installs nothing until a person
-comes back. [Split Multi-Episode Files](../site/content/manual/manage-tasks/split-multi-episode-files.md) and
-[Join Video Parts](../site/content/manual/manage-tasks/join-video-parts.md) declare
-`always-wait`, and [Fix Audio Sync Delay](../site/content/manual/audio-tasks/fix-audio-sync-delay.md),
+comes back. [Split Multi-Episode Files](../site/content/manual/manage-tasks/split-multi-episode-files.md),
+[Join Video Parts](../site/content/manual/manage-tasks/join-video-parts.md), and
+[Add SRT Track from Image-Based Subtitles](../site/content/manual/subtitle-tasks/add-srt-track-from-image-based-subtitles.md) declare
+`always-wait`, and the last holds every output whatever the run says, because Tesseract misreads some cues, and [Fix Audio Sync Delay](../site/content/manual/audio-tasks/fix-audio-sync-delay.md),
 [Convert Dolby Vision Profile 7 to 8.1](../site/content/manual/convert-tasks/convert-dolby-vision-profile-7-to-8-1.md),
 and [Remove Dolby Vision Layer](../site/content/manual/convert-tasks/remove-dolby-vision-layer.md) declare
 `wait-when-unsure`. `AbstractBatchProcessor::holdsOutput()` reads the value, and
@@ -1764,7 +1765,7 @@ and `StagedAdjustmentDeclarationTest` fails a list that names a kind twice or No
 |---|---|---|---|
 | `Timeline` | `label`, `mark`, `marks`, `adds`, `keyframes`, and `removes` | Split Multi-Episode Files, and Join Video Parts with `removes` | Moves, adds, or removes marks on the original's timeline, or with `removes` marks stretches of the output to cut out |
 | `ChooseItems` | `label`, `item`, `items`, `orders`, and `kept` and `left`, the lines an item whose box the person changed shows | Add AC3 Track from DTS or TrueHD, Add Stereo AAC Track, Join Video Parts, Remove Audio Tracks, Remove Subtitle Tracks, Remove Audio in Other Languages, Remove Subtitles in Other Languages | Keeps, leaves out, or orders the items the task chose |
-| `OpenEditor` | `label`, `editor`, and `step` for Edit Subtitles | Clean Embedded Subtitles, Clean Subtitle Files, Cover Burned-in Subtitles, Fix Subtitle Files, Fix Embedded Subtitles, Retime Subtitle Files, Retime Embedded Subtitles, Convert Embedded Picture Subtitles to SRT Files, and Edit Tracks with the editor `track-editor` | Opens the editor on the original with the staging run's options, and Edit Tracks with its presets and plan. For Convert Embedded Picture Subtitles to SRT Files it opens the Edit step on the waiting SRT file beside its video, whose Apply writes the corrections into that file, as [SUBTITLE_MANAGER.md](SUBTITLE_MANAGER.md) says |
+| `OpenEditor` | `label`, `editor`, and `step` for Edit Subtitles | Clean Embedded Subtitles, Clean Subtitle Files, Cover Burned-in Subtitles, Fix Subtitle Files, Fix Embedded Subtitles, Retime Subtitle Files, Retime Embedded Subtitles, Convert Embedded Image-Based Subtitles to SRT Files, and Edit Tracks with the editor `track-editor` | Opens the editor on the original with the staging run's options, and Edit Tracks with its presets and plan. For Convert Embedded Image-Based Subtitles to SRT Files it opens the Edit step on the waiting SRT file beside its video, whose Apply writes the corrections into that file, as [SUBTITLE_MANAGER.md](SUBTITLE_MANAGER.md) says |
 | `None` | `reason` | Every other stager | Run Again with Other Options only |
 
 The data an adjustment opens on travels in the file's report, `FileReport::$adjustment`, so a
@@ -2301,6 +2302,8 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Add AC3 Track from DTS or TrueHD](../site/content/manual/audio-tasks/add-ac3-track-from-dts-or-truehd.md) | `add-ac3-track-from-dts-or-truehd` | `a0c5135a` | `AddAc3TrackFromDtsOrTrueHd` |
 | [Add Blank Forced Subtitle Tracks](../site/content/manual/subtitle-tasks/add-blank-forced-subtitle-tracks.md) | `add-blank-forced-subtitle-tracks` | `e14e526a` | `AddBlankForcedSubtitleTracks` |
 | [Add Release Group Tags](../site/content/manual/connection-tasks/add-release-group-tags.md) | `add-release-group-tags` | `5184af5c` | `AddReleaseGroupTags` |
+| [Add SRT Track from ASS or VTT](../site/content/manual/subtitle-tasks/add-srt-track-from-ass-or-vtt.md) | `add-srt-track-from-ass-or-vtt` | `b8e4abd5` | `AddSrtTrackFromAssOrVtt` |
+| [Add SRT Track from Image-Based Subtitles](../site/content/manual/subtitle-tasks/add-srt-track-from-image-based-subtitles.md) | `add-srt-track-from-image-based-subtitles` | `2cb5ac23` | `AddSrtTrackFromImageBasedSubtitles` |
 | [Add Stereo AAC Track](../site/content/manual/audio-tasks/add-stereo-aac-track.md) | `add-stereo-aac-track` | `ee4009d0` | `AddStereoAacTrack` |
 | [Add Streaming Service Tags](../site/content/manual/connection-tasks/add-streaming-service-tags.md) | `add-streaming-service-tags` | `ae01d58d` | `AddStreamingServiceTags` |
 | [Add Titles Back to Media Manager](../site/content/manual/connection-tasks/add-titles-back-to-media-manager.md) | `add-titles-back-to-media-manager` | `3fc27da9` | `AddToMediaManager` |
@@ -2315,7 +2318,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Clean Subtitle Files](../site/content/manual/subtitle-tasks/clean-subtitle-files.md) | `clean-subtitle-files` | `4b48ea81` | `CleanSubtitleFiles` |
 | [Convert Dolby Vision Profile 7 to 8.1](../site/content/manual/convert-tasks/convert-dolby-vision-profile-7-to-8-1.md) | `convert-dolby-vision-profile-7-to-8-1` | `56e572fc` | `ConvertDolbyVisionProfile7To81` |
 | [Convert Embedded ASS to SRT](../site/content/manual/subtitle-tasks/convert-embedded-ass-to-srt.md) | `convert-embedded-ass-to-srt` | `5ae46524` | `ConvertAssToSrt` |
-| [Convert Embedded Picture Subtitles to SRT Files](../site/content/manual/subtitle-tasks/convert-embedded-picture-subtitles-to-srt-files.md) | `convert-embedded-picture-subtitles-to-srt-files` | `38fe7369` | `ConvertEmbeddedPictureSubtitlesToSrtFiles` |
+| [Convert Embedded Image-Based Subtitles to SRT Files](../site/content/manual/subtitle-tasks/convert-embedded-image-based-subtitles-to-srt-files.md) | `convert-embedded-image-based-subtitles-to-srt-files` | `38fe7369` | `ConvertEmbeddedPictureSubtitlesToSrtFiles` |
 | [Convert Embedded VTT to SRT](../site/content/manual/subtitle-tasks/convert-embedded-vtt-to-srt.md) | `convert-embedded-vtt-to-srt` | `4f522198` | `ConvertVttToSrt` |
 | [Convert Subtitle Files](../site/content/manual/subtitle-tasks/convert-subtitle-files.md) | `convert-subtitle-files` | `a5f62764` | `ConvertSubtitles` |
 | [Convert to MKV](../site/content/manual/convert-tasks/convert-to-mkv.md) | `convert-to-mkv` | `4c0462e8` | `ConvertToMkv` |
@@ -2584,9 +2587,19 @@ to a script too, except that a script cannot declare `stagesOutput`.
    works without the tool, such as one with nothing to fix or one read from a stored reading,
    declares it in `toolsFor` instead, keyed by the files that need it, such as `ToolFiles::MKV`,
    so the task's manual page names every tool a run can reach. A file that needs a tool that
-   cannot run is skipped with `FileReport::REASON_TOOL_UNAVAILABLE`, because `CommandRunner`
-   gives the refused command the tool as its failure reason and the batch processor finds it in
-   the cause chain. A wrapper of a command's failure keeps it with `withCause()`. `TaskManualPagesTest` fails a task page that names a
+   cannot run is skipped with the tool's own diagnosis as its reason, such as "mkvmerge is not
+   installed, or not on this machine's PATH", and the step that mends it below, because
+   `CommandRunner` gives the refused command the tool as its failure reason and the batch
+   processor finds it in the cause chain. A wrapper of a command's failure keeps it with
+   `withCause()`. Run Task names a `toolsFor` tool that cannot run, and a model of `models` that
+   is not installed, on the task's row while the task stays launchable, and a run whose every file
+   needs one stops before its first file with one sentence that names it and where to install it,
+   which `TaskNeeds` and `RunStartNeeds` decide, each step right after the causes it mends. A task
+   whose files need a model for only some of their tracks, as Convert Embedded Image-Based
+   Subtitles to SRT Files and Add SRT Track from Image-Based Subtitles need a Tesseract model per
+   language, implements `ChecksFileNeedsInterface`, which reads the stored tracks of each file
+   through `ImageBasedModelNeeds`, and `TasksThatReadWithTesseractCheckTheirModelsTest` holds every
+   task that needs Tesseract to it. `TaskManualPagesTest` fails a task page that names a
    tool its task declares neither way. Declare `stagesOutput` when the task produces a file
    that replaces or splits the original.
 6. Emit progress through the reporter, and check `isCancelRequested()` in a long loop that

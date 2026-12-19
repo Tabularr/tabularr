@@ -196,9 +196,13 @@ class ConvertVttToSrt extends AbstractBatchProcessor
         $this->logger->debug('processItem: ' . LogText::path($taskRunFile->getRealPath()) . ' isMkv=' . ($isMkv ? '1' : '0'), LogCategory::forClass(self::class));
 
         if ($isMkv) {
-            $data = $this->mkvMergeProvider->getMetadata($taskRunFile);
-
+            $metadata = $this->mkvMergeProvider->getMetadataResult($taskRunFile)->log($this->resultHandler, __METHOD__);
+            if ($metadata->isFailure()) {
+                // A tool that cannot run is named in this failure's causes, which the file's report reads.
+                return Result::commandFailure(MkvMergeProvider::READ_FAILED)->withCause($metadata);
+            }
             /** @var array{tracks: array<int, array{type: string, id: int, properties: array<string, bool|int|string>}>} $data */
+            $data = $metadata->getValue();
             $getTracksResult = $this->subtitleTrackProvider->getTrackCollection($taskRunFile->getRealPath(), $data)
                 ->log($this->resultHandler, __METHOD__);
             if ($getTracksResult->isFailure()) {
@@ -307,6 +311,15 @@ class ConvertVttToSrt extends AbstractBatchProcessor
     private function styledSkip(int $count): TaskSkip
     {
         return $count === 1 ? TaskSkip::of(self::TRACK_STYLED) : TaskSkip::of(self::TRACKS_STYLED, count: $count);
+    }
+
+    /**
+     * A conversion replaces each track and adds none, so the workflow never leaves a track for
+     * having its SRT track, and the reason falls back to the one for nothing to convert.
+     */
+    private function alreadyAddedSkip(int $count, string $tracks): TaskSkip
+    {
+        return TaskSkip::of(self::NO_TRACK_TO_CONVERT, tracks: $tracks);
     }
 
     #[\Override]

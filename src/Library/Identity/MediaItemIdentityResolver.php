@@ -750,8 +750,10 @@ class MediaItemIdentityResolver
     }
 
     /**
-     * The line of the video a companion of a series or a film belongs to by its name, or null where no
-     * one such video is found, so the caller goes by the numbers in its name. Each copy of an episode
+     * The line of the video a companion of a series or a film belongs to by its name, or of the song a
+     * lyrics file of an album belongs to by its name, or null where no one such video or song is
+     * found, so the caller goes by the numbers in its name. A lyrics file is matched by its name alone,
+     * because a song's file name and its tags number the track in many ways. Each copy of an episode
      * has a line of its own, so a subtitle named for the 720p copy rides that copy's line even where
      * the numbers in its name say only the episode, and it follows a video that Sonarr has on other
      * episodes than its name numbers, or whose name holds no number, as a file named by its air date.
@@ -765,8 +767,14 @@ class MediaItemIdentityResolver
      */
     private function itemOfItsPlacedVideo(int $titleId, string $filePath, ?MediaKind $mediaKind, ?int $volumeNumber, array $entryNumbers): ?int
     {
-        if ($filePath === '' || ($mediaKind !== MediaKind::Series && $mediaKind !== MediaKind::Movie)) {
+        $lyrics = $mediaKind === MediaKind::Music
+            && FileTypeService::getCategory(pathinfo($filePath, PATHINFO_EXTENSION)) === FileTypeService::CATEGORY_SUBTITLE;
+        if ($filePath === '' || ($mediaKind !== MediaKind::Series && $mediaKind !== MediaKind::Movie && !$lyrics)) {
             return null;
+        }
+        if ($lyrics) {
+            $volumeNumber = null;
+            $entryNumbers = [];
         }
         $path = PathNormalizer::normalize($filePath);
         $folder = dirname($path);
@@ -789,8 +797,8 @@ class MediaItemIdentityResolver
         $key = static fn(string $name): string => FolderCase::key($name, $ignoresCase);
         $startKeys = array_map($key, $starts);
         $videos = $ignoresCase
-            ? $this->mediaIdentityRepository->findLiveVideosNamed($titleId, $folder, [], '')
-            : $this->mediaIdentityRepository->findLiveVideosNamed($titleId, $folder, $words === null ? $starts : [], $words);
+            ? $this->mediaIdentityRepository->findLiveVideosNamed($titleId, $folder, [], '', $lyrics)
+            : $this->mediaIdentityRepository->findLiveVideosNamed($titleId, $folder, $words === null ? $starts : [], $words, $lyrics);
         if ($videos->isFailure()) {
             $this->logger->warning('Read no video for the companion ' . LogText::path($filePath) . ': ' . $videos->getMessage(), LogCategory::forClass(self::class));
 

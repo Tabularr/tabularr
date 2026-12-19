@@ -672,8 +672,9 @@ class TasksController
         // The task monitor's Retry buttons ask for the failed files alone: `failed=1` for
         // every one of them, or `media_file_ids` for the rows named. Without either, the
         // whole task runs again, which is the dashboard's Retry. `deferred=1` asks for the
-        // deferred files, and `detailed=1` for Read Detailed MediaInfo and Run Again, which
-        // takes the deferred files that wait for their Detailed MediaInfo.
+        // deferred files, `blocked=1` for the blocked files, and `detailed=1` for Read Detailed
+        // MediaInfo and Run Again, which takes the deferred files that wait for their Detailed
+        // MediaInfo.
         $mediaFileIds = array_values(array_filter(
             array_map(
                 static fn(mixed $value): int => Cast::toInt($value),
@@ -685,13 +686,16 @@ class TasksController
 
         $deferredOnly = Cast::toBool($request->getBodyParam('deferred', false));
         $readsDetailed = Cast::toBool($request->getBodyParam('detailed', false));
+        $blockedOnly = Cast::toBool($request->getBodyParam('blocked', false));
         $result = ($readsDetailed
             ? $this->taskLifecycleService->readDetailedMediaInfoAndRetry($id, $mediaFileIds)
+            : ($blockedOnly
+            ? $this->taskLifecycleService->retryBlockedFiles($id, $mediaFileIds)
             : ($deferredOnly
             ? $this->taskLifecycleService->retryDeferredFiles($id, $mediaFileIds)
             : ($failedOnly
             ? $this->taskLifecycleService->retryFailedFiles($id, $mediaFileIds)
-            : $this->taskLifecycleService->retry($id))))->asAnswer()->log($this->resultHandler, __METHOD__);
+            : $this->taskLifecycleService->retry($id)))))->asAnswer()->log($this->resultHandler, __METHOD__);
         if ($result->isFailureOrNoOp()) {
             $notFound = $result->isFileNotFoundFailure();
             $this->logger->notice('retry failed id=' . $id . ' error=' . $result->getMessage(), LogCategory::forClass(self::class));

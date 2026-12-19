@@ -16,6 +16,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
+use App\Library\Owed\OwedWorkLedger;
 use App\MetadataProvider\MetadataProviderDetailPurge;
 use App\MetadataProvider\MetadataProviderDetailsSwitch;
 use App\MetadataProvider\MetadataProviderRefetchSpread;
@@ -280,7 +281,7 @@ final class MetadataProviderDetailRowsTest extends LibraryMutationDatabaseTest
 
     private function repository(): MetadataProviderTitleRepository
     {
-        return new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory));
+        return new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)));
     }
 
     private static function details(): MetadataProviderTitleLinks

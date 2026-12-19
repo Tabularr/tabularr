@@ -356,16 +356,17 @@ class MediaServerOwedReadRepository
      * @param list<OwedRead> $rows
      * @param array<int, true> $readable connection ids whose rows may wait for another read
      * @param array<int, string> $nextReadAt read count to the time that read falls due
+     * @param array<int, array<int, string>> $nextReadAtFor by connection id, the read count to a later time that read falls due for that connection, whose server waits longer before it reads
      * @return Result<array{listed: int, dropped: int, waiting: int, spent: list<OwedRead>, unread: list<OwedRead>}>
      */
-    public function settle(array $rows, array $readable, array $nextReadAt): Result
+    public function settle(array $rows, array $readable, array $nextReadAt, array $nextReadAtFor = []): Result
     {
         $outcome = ['listed' => 0, 'dropped' => 0, 'waiting' => 0, 'spent' => [], 'unread' => []];
         if ($rows === []) {
             return Result::successWithArray($outcome);
         }
 
-        $applied = $this->sqliteTransactionRunner->runImmediateOnKey(RuntimeDatabase::SCHEMA_ALIAS, 'mediaserver_owed_reads', 'media_file_id', function () use ($rows, $readable, $nextReadAt, &$outcome): bool {
+        $applied = $this->sqliteTransactionRunner->runImmediateOnKey(RuntimeDatabase::SCHEMA_ALIAS, 'mediaserver_owed_reads', 'media_file_id', function () use ($rows, $readable, $nextReadAt, $nextReadAtFor, &$outcome): bool {
             $outcome = ['listed' => 0, 'dropped' => 0, 'waiting' => 0, 'spent' => [], 'unread' => []];
             foreach ($rows as $row) {
                 $connectionId = $row['connection_id'];
@@ -383,7 +384,7 @@ class MediaServerOwedReadRepository
                     $outcome['spent'][] = $row;
                     continue;
                 } else {
-                    if ($this->postpone($connectionId, $fileId, $reads, $nextReadAt[$reads])->isFailure()) {
+                    if ($this->postpone($connectionId, $fileId, $reads, $nextReadAtFor[$connectionId][$reads] ?? $nextReadAt[$reads])->isFailure()) {
                         return false;
                     }
                     $outcome['waiting']++;

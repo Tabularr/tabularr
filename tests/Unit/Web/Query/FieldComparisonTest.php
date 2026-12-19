@@ -8,6 +8,7 @@ use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Utils\RowCast;
+use App\MediaInfo\MediaInfoDerivation;
 use App\MediaTable\Fields\FieldComparisonRuleValidator;
 use App\MediaTable\Fields\MediaTableMetadata;
 use App\Web\Models\MediaQueryState;
@@ -43,6 +44,8 @@ final class FieldComparisonTest extends TestCase
             (1, 100, 'Café', 1, '2020-01-01 00:00:00 UTC'), (2, 100, 'Café', 1, '2020-01-01 00:00:00.500 UTC'),
             (3, 100, '', 0, NULL), (4, 0, 'Test', 2, '2019-06-01 12:00:00'), (5, NULL, 'Test', 0, NULL),
             (6, 100, 'Test', 0, NULL)");
+        // Every file's derived values are current, so no music field waits for MediaInfoDerivation.
+        $this->db->exec('ALTER TABLE mediainfo_general_tracks ADD COLUMN derivation_version INTEGER NOT NULL DEFAULT ' . MediaInfoDerivation::VERSION);
         $this->db->exec("INSERT INTO mediainfo_music_tags VALUES
             (1, 'Café', 'rg-1'), (2, 'Other', 'rg-2'), (3, NULL, 'rg-3')");
         $this->db->exec("INSERT INTO media_file_releases VALUES

@@ -26,8 +26,9 @@ use App\Core\Utils\RowCast;
  * A profile is given back only while the file's row keeps the size and the modified time the
  * profile was read with, so a replaced or edited file is read again rather than lined up with the
  * speech of the file it replaced. Each profile given back for a sync counts as a use, and
- * {@see prune()} drops the profiles not used for Audio Reading Retention's days and, past Most
- * Space for Speech Profiles, the least recently used first.
+ * {@see prune()} drops the profiles not used for Audio Reading Retention's days, and
+ * {@see AudioReadingSpace} drops the least recently used past Most Space for Audio Readings, which
+ * the profiles share with the waveforms.
  */
 class SpeechProfileStore
 {
@@ -172,18 +173,16 @@ class SpeechProfileStore
     }
 
     /**
-     * Drops the profiles no sync used for Audio Reading Retention's days, those of files that are
-     * gone or were replaced, and then, while the rest take more than Most Space for Audio
-     * Readings, the least recently used, in one transaction.
+     * Drops the profiles no sync used for Audio Reading Retention's days and those of files that
+     * are gone or were replaced, in one transaction. {@see AudioReadingSpace} holds the rest to
+     * Most Space for Audio Readings.
      *
      * @return Result<int> How many profiles it dropped.
      */
     public function prune(int $now): Result
     {
         $before = DbClock::fromTimestamp($now - $this->config->settingInt('speech_profiles.keep_days') * 86_400);
-        $maxBytes = $this->config->settingInt('speech_profiles.max_mb') * 1024 * 1024;
-
-        return $this->transactions->runSavepoint(function () use ($before, $maxBytes): Result {
+        return $this->transactions->runSavepoint(function () use ($before): Result {
             $old = $this->runner->execute(
                 'DELETE FROM runtime.cache_speech_profiles WHERE used_at < :before',
                 [':before' => [$before, SQLITE3_TEXT]],
@@ -204,20 +203,7 @@ class SpeechProfileStore
             if ($gone->isFailure()) {
                 return $gone;
             }
-            $over = $this->runner->execute(
-                'DELETE FROM runtime.cache_speech_profiles WHERE media_file_id IN (
-                    SELECT media_file_id FROM (
-                        SELECT media_file_id, SUM(length(profile)) OVER (ORDER BY used_at DESC, media_file_id DESC) AS kept
-                          FROM runtime.cache_speech_profiles)
-                     WHERE kept > :max)',
-                [':max' => [$maxBytes, SQLITE3_INTEGER]],
-                'Drop the least recently used speech profiles past the size to keep',
-                self::category(),
-            );
-            if ($over->isFailure()) {
-                return $over;
-            }
-            $dropped = $old->getValue() + $gone->getValue() + $over->getValue();
+            $dropped = $old->getValue() + $gone->getValue();
 
             return Result::successWithInt($dropped, 'Dropped ' . $dropped . ' speech profile(s).', LogLevel::Debug)->withCategory(self::category());
         }, 'speech profiles');

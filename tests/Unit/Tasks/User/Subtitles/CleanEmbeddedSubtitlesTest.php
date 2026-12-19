@@ -110,9 +110,9 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
             ->willReturn(FileSource::DATABASE);
 
         $this->mkvMergeProvider->expects($this->once())
-            ->method('getMetadata')
+            ->method('getMetadataResult')
             ->with($taskRunFile)
-            ->willReturn(['tracks' => []]);
+            ->willReturn(Result::successWithArray(['tracks' => []]));
 
         $this->subtitleTrackProvider->expects($this->once())
             ->method('getTrackCollection')
@@ -143,6 +143,29 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
         $this->assertSame([], $outcome->outputs);
     }
 
+    /**
+     * mkvmerge that cannot run reaches the file's failure as its cause, so the run blocks the file under
+     * mkvmerge's name and Retry Blocked offers it again once mkvmerge runs.
+     */
+    public function testAnMkvmergeThatCannotRunIsTheCauseOfTheFilesFailure(): void
+    {
+        $processor = $this->newProcessor();
+        $this->runOptions->method('getFileSource')->willReturn(FileSource::DATABASE);
+        $refusal = Result::commandFailure('No executable exists at the path configured for mkvmerge (/opt/missing/mkvmerge). ' . \App\Core\Process\ToolAvailability::FIX_HINT)
+            ->withFailureReason(\App\Core\Process\ExternalTool::MkvMerge);
+        $this->mkvMergeProvider->method('getMetadataResult')
+            ->willReturn(Result::commandFailure('Could not read the file with mkvmerge')->withCause($refusal));
+
+        $result = $processor->processItem($this->taskRunFile('C:/media/show/file.mkv'));
+
+        self::assertTrue($result->isFailure());
+        $reasons = [];
+        for ($cause = $result; $cause !== null; $cause = $cause->getCause()) {
+            $reasons[] = $cause->getFailureReason();
+        }
+        self::assertContains(\App\Core\Process\ExternalTool::MkvMerge, $reasons);
+    }
+
     public function testProcessItemUsesMediaInfoPathForNonMkv(): void
     {
         $processor = $this->newProcessor();
@@ -154,7 +177,7 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
             ->willReturn(FileSource::DATABASE);
 
         $this->mkvMergeProvider->expects($this->never())
-            ->method('getMetadata');
+            ->method('getMetadataResult');
 
         $this->containerTracks->expects($this->once())
             ->method('read')
@@ -188,8 +211,8 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
             ->willReturn(FileSource::DISK);
 
         $this->mkvMergeProvider->expects($this->once())
-            ->method('getMetadata')
-            ->willReturn(['tracks' => []]);
+            ->method('getMetadataResult')
+            ->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
 
         $this->subtitleTrackProvider->expects($this->once())
             ->method('getTrackCollection')
@@ -311,7 +334,7 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
         $taskRunFile ??= $this->taskRunFile('C:/media/show/file.mkv');
 
         $this->runOptions->method('getFileSource')->willReturn(FileSource::DATABASE);
-        $this->mkvMergeProvider->method('getMetadata')->willReturn(['tracks' => []]);
+        $this->mkvMergeProvider->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $this->subtitleTrackProvider->method('getTrackCollection')
             ->willReturn(Result::successWithObject($this->singleTrackCollection()));
         $this->subtitlesWorkflow->expects($this->once())->method('extractCleanEmbed')
@@ -347,7 +370,7 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
     {
         $this->taskRunOptions->initialize(['cleaning_languages' => '']);
         $this->runOptions->method('getFileSource')->willReturn(FileSource::DISK);
-        $this->mkvMergeProvider->method('getMetadata')->willReturn(['tracks' => []]);
+        $this->mkvMergeProvider->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $tracks = $this->singleTrackCollection();
         $this->subtitleTrackProvider->method('getTrackCollection')->willReturn(Result::successWithObject($tracks));
         $this->subtitleTrackProvider->expects($this->once())->method('hasTracks')
@@ -449,7 +472,7 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
             ->method('getFileSource')
             ->willReturn(FileSource::DISK);
 
-        $this->mkvMergeProvider->method('getMetadata')->willReturn(['tracks' => []]);
+        $this->mkvMergeProvider->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $this->subtitleTrackProvider->method('getTrackCollection')
             ->willReturn(Result::successWithObject($tracks));
 
@@ -479,7 +502,7 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
         $tracks = $this->singleTrackCollection();
 
         $this->runOptions->method('getFileSource')->willReturn(FileSource::DATABASE);
-        $this->mkvMergeProvider->method('getMetadata')->willReturn(['tracks' => []]);
+        $this->mkvMergeProvider->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $this->subtitleTrackProvider->method('getTrackCollection')->willReturn(Result::successWithObject($tracks));
 
         $capturedTypes = null;
@@ -520,7 +543,7 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
             ['stream_order' => 2, 'unique_id' => '333', 'line_overrides' => ['1000:abc' => 'keep']],
         ]));
         $this->runOptions->method('getFileSource')->willReturn(FileSource::DISK);
-        $this->mkvMergeProvider->method('getMetadata')->willReturn(['tracks' => []]);
+        $this->mkvMergeProvider->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $this->subtitleTrackProvider->method('getTrackCollection')
             ->willReturn(Result::successWithObject(self::tracks([2 => '333', 3 => '444'])));
         $this->subtitleTrackProvider->expects($this->never())->method('hasTracks');
@@ -556,7 +579,7 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
         $admission = VideoSubtitlePlanAdmissionFactory::forPlan(
             VideoSubtitlePlanAdmissionFactory::planFor($video, [['stream_order' => 2, 'unique_id' => '333']], size: 1),
         );
-        $this->mkvMergeProvider->expects($this->never())->method('getMetadata');
+        $this->mkvMergeProvider->expects($this->never())->method('getMetadataResult');
         $this->subtitlesWorkflow->expects($this->never())->method('extractCleanEmbed');
 
         $result = $this->newProcessor($admission)->processItem($this->taskRunFile($video));
@@ -574,7 +597,7 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
         $admission = VideoSubtitlePlanAdmissionFactory::forPlan(
             VideoSubtitlePlanAdmissionFactory::planFor($video, [['stream_order' => 2, 'unique_id' => '333']]),
         );
-        $this->mkvMergeProvider->method('getMetadata')->willReturn(['tracks' => []]);
+        $this->mkvMergeProvider->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $this->subtitleTrackProvider->method('getTrackCollection')
             ->willReturn(Result::successWithObject(self::tracks([2 => '999'])));
         $this->subtitlesWorkflow->expects($this->never())->method('extractCleanEmbed');
@@ -683,7 +706,7 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
     {
         $this->taskRunOptions->initialize(['cleaning_languages' => ['en']]);
         $this->runOptions->method('getFileSource')->willReturn(FileSource::DISK);
-        $this->mkvMergeProvider->method('getMetadata')->willReturn(['tracks' => []]);
+        $this->mkvMergeProvider->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $tracks = $path === 'empty' ? new SubtitleTrackCollection() : $this->singleTrackCollection();
         $this->subtitleTrackProvider->method('getTrackCollection')->willReturn($path === 'tracks-fail'
             ? Result::commandFailure('/private/input tool detail') : Result::successWithObject($tracks));
@@ -760,7 +783,7 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
     {
         $this->taskRunOptions->initialize(['cleaning_languages' => ['en']]);
         $this->runOptions->method('getFileSource')->willReturn(FileSource::DISK);
-        $this->mkvMergeProvider->method('getMetadata')->willReturn(['tracks' => []]);
+        $this->mkvMergeProvider->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $this->subtitleTrackProvider->method('getTrackCollection')->willReturn(Result::successWithObject($this->singleTrackCollection()));
         $this->subtitleTrackProvider->method('hasTracks')->willReturn(true);
         $kept = ['track' => new SubtitleTrackSummary(3, 'eng', 'srt'), 'reason' => TrackLeftReason::EveryCueIsAnAd];
@@ -792,7 +815,7 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
     {
         $this->taskRunOptions->initialize(['cleaning_languages' => ['en']]);
         $this->runOptions->method('getFileSource')->willReturn(FileSource::DISK);
-        $this->mkvMergeProvider->method('getMetadata')->willReturn(['tracks' => []]);
+        $this->mkvMergeProvider->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $this->subtitleTrackProvider->method('getTrackCollection')->willReturn(Result::successWithObject($this->singleTrackCollection()));
         $this->subtitleTrackProvider->method('hasTracks')->willReturn(true);
         $left = [];

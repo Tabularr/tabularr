@@ -395,6 +395,11 @@ apps, in Task Manager, in the taskbar's list of icons, and on each notification.
   `TrayMenuThemeTest` draws the menu in both.
 - It runs as the user who started it and asks for nothing. Service control that needs approval
   relaunches `powershell.exe` elevated, so the prompt names a program Windows can verify.
+- In the Service shape it looks for the service's update request each time it looks at the
+  machine, and `TrayUpdate.cs` checks the installer and offers it with a notification and an
+  Install Update item in the menu. The person's click starts it through Windows' administrator
+  prompt, because Windows brings that prompt to the front only for a program the person just used,
+  as SECURITY.md "Updates from a service that is not an administrator" describes.
 - `TrayState.cs` turns what is observed into the state shown, and asks the machine nothing.
   `TrayPendingStateTest` walks it. The machine is looked at on a thread of its own, every five
   seconds and after each click, so a server that does not answer holds up no menu. That thread alone
@@ -421,6 +426,14 @@ apps, in Task Manager, in the taskbar's list of icons, and on each notification.
   `deploy/windows/stop-install-processes.ps1` sets it for the icons of every session, waits five
   seconds, and ends an icon that stays. Setup runs its own copy before an update, the uninstaller runs
   `stop-tray.ps1`, and the process sweep runs it on every pass.
+- Setup's copy writes the session and the account of each icon it closes, and once the install
+  finished, `deploy/windows/start-tray-again.ps1` starts each again in that person's session, where
+  the person kept the icon, through a one-time scheduled task of the account that opens the icon's
+  Startup shortcut and that the script removes. That is what brings the icons back after a Setup in
+  session 0, which the Windows service on Local System runs for its own update and a management tool
+  runs for a silent install, and after any Setup for the other people signed in. Setup's own session
+  is left to its finish page and to the update Tabularr started there, which start the icon
+  themselves.
 - `--port=N` and `--data-dir=PATH` point it at another server, and `--log` writes its states to the
   console it was started from. Every shortcut starts it without one.
 

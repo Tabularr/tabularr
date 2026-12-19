@@ -168,6 +168,7 @@ final class SettingsListRowHeightTest extends TestCase
         // Each view that draws group rows, with the view that draws the table around them.
         $grouped = [
             'partials/logs-file-table.php' => 'partials/logs-file-inventory.php',
+            'partials/media-detail/comparison.php' => 'partials/media-detail/comparison.php',
             'partials/settings/connections/table.php' => 'partials/settings/connections/table.php',
             'partials/settings/libraries/master-detail.php' => 'partials/settings/libraries/master-detail.php',
             'partials/settings/schedules/schedule-list.php' => 'partials/settings/schedules/schedule-list.php',

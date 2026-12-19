@@ -11,9 +11,11 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\MediaTable\Presets\UiPreset;
 use App\MediaTable\Presets\UiPresetRepository;
+use App\Tasks\Batch\Models\MissingNeed;
 use App\Tasks\Execution\Models\MasterOptions;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\TaskConnectionPreflight;
+use App\Tasks\Execution\TaskNeeds;
 use App\Tasks\Execution\TaskNfoPreflight;
 use App\Tasks\User\Rename\RenameFromTemplate;
 use App\Web\Config\SettingsDestination;
@@ -44,6 +46,7 @@ final class TaskDefinitionPresenter
         private readonly ?ResultHandler      $resultHandler = null,
         private readonly ?TaskConnectionPreflight $connectionPreflight = null,
         private readonly ?Config $config = null,
+        private readonly ?TaskNeeds $taskNeeds = null,
     ) {}
 
     /**
@@ -75,7 +78,7 @@ final class TaskDefinitionPresenter
             $payload = $this->present($definition);
             $summary = array_intersect_key($payload, array_flip([
                 'key', 'label', 'icon', 'task_picker_eligible', 'requires_plan',
-                'supports_multi_select', 'writes_files', 'labels', 'connection_refusal', 'connection_fix', 'setting_refusal', 'setting_refusal_link',
+                'supports_multi_select', 'writes_files', 'labels', 'connection_refusal', 'connection_fix', 'setting_refusal', 'setting_refusal_link', 'tool_refusal', 'tool_fix', 'needs_notice',
                 'targets_table_view', 'fixed_target',
             ]));
             $summary['has_options'] = $payload['options_schema'] !== [];
@@ -107,7 +110,10 @@ final class TaskDefinitionPresenter
      * such as "Add one". `setting_refusal` is the sentence that refuses a task a setting keeps from
      * running, as Allow Tabularr to Write NFO Files keeps Write NFO Files, or "", and
      * `setting_refusal_link` names the settings page it names, with the address of the setting, so the
-     * tile links it. A field declaring
+     * tile links it. `tool_refusal` names each tool the task's every file needs that cannot run, which
+     * keeps the task from launching, and `tool_fix` where to install it, or both are "".
+     * `needs_notice` names each tool some files need and each model the task needs that is not
+     * installed, with the step that installs it, while the task stays launchable, or "". A field declaring
      * `'showInTaskPicker' => false` is left out, because another step of the launch
      * already sets it.
      *
@@ -125,6 +131,10 @@ final class TaskDefinitionPresenter
             'page' => SettingsDestination::Scanning->label(),
             'href' => AppLink::url(SettingsDestination::Scanning, NfoWriteGate::SETTING, NfoWriteGate::SECTION),
         ];
+        $required = $this->taskNeeds?->requiredMissing($definition) ?? [];
+        $payload['tool_refusal'] = implode('. ', array_map(static fn(MissingNeed $need): string => $need->cause, $required));
+        $payload['tool_fix'] = implode(' ', array_values(array_unique(array_map(static fn(MissingNeed $need): string => $need->step, $required))));
+        $payload['needs_notice'] = $required !== [] ? '' : self::needsNotice($this->taskNeeds?->missing($definition) ?? []);
         $schema = $payload['options_schema'] ?? [];
         $payload['options_schema'] = TaskOptionNames::marked(array_map($this->withConnectedChoices(...), array_values(array_filter(
             is_array($schema) ? $schema : [],
@@ -132,6 +142,17 @@ final class TaskDefinitionPresenter
         ))));
 
         return $payload;
+    }
+
+    /**
+     * The sentences that name each missing tool or model with the step that installs it, or "" when
+     * nothing is missing. See {@see MissingNeed::sentences()}.
+     *
+     * @param list<MissingNeed> $needs
+     */
+    private static function needsNotice(array $needs): string
+    {
+        return MissingNeed::sentences($needs);
     }
 
     /** @return array<string, mixed> */

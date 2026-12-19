@@ -32,6 +32,9 @@ parameters:
         - feedback/templates
         # The example script task, which ScriptTaskApiOnlyRule holds to the public set.
         - examples
+        # The script the Windows tray runs to check a downloaded Setup, an entry point outside bin/
+        # because it is no process of the app and writes no log.
+        - deploy/windows/check-update-file.php
     excludePaths:
         - vendor
         # RuleTestCase fixture intentionally contains an unhandled Result.
@@ -46,9 +49,11 @@ parameters:
         - tools/phpstan-bootstrap.php
     scanFiles:
         - tools/data-consistency.php
-        # RootUpdaterTest requires the Linux packages' root updater, which runs on its own as root
-        # and so stays outside the architecture rules written for application code.
+        # RootUpdaterTest and PutBackSettingsTest require the Linux packages' root updater and the
+        # script that puts config.json back on going back a version, which run on their own, outside
+        # the app, and so stay outside the architecture rules written for application code.
         - deploy/tabularr-update.php
+        - deploy/put-back-settings.php
         # `tests/bootstrap.php` calls lower_cpu_priority() from this file.
         - tools/cpu-priority.php
         # `tools/` is not analyzed, but IconCatalogConsistencyTest require_once's this
@@ -352,6 +357,9 @@ services:
                 # they share its exact connection by construction. See
                 # docs/DATABASE.md "Schema and migrations".
                 - App\Core\Database\Migration\SchemaMigrator
+                # FileLineageSplit, which the steps build with their own connection's runner,
+                # builds FileLineageSplitPages with that runner for an item too large to read whole.
+                - App\Core\Database\Migration\FileLineageSplit
                 # Migration steps receive their connection at apply time, outside DI.
                 # V148, V151, V159, V161, V193, V196, V200, V207, V238, V251, V256, V260, V263, V265, V275, V277, V302, V304, V305, V306, V324, V348, and V349 build their runner and handler for that connection only.
                 - App\Core\Database\Migration\Steps\V148UniqueTaskPresetNames
@@ -396,6 +404,8 @@ services:
                 - App\Core\Database\Migration\Steps\V357JobMessageIsFailureCount
                 - App\Core\Database\Migration\Steps\V358SideFileLines
                 - App\Core\Database\Migration\Steps\V359SongIdentities
+                - App\Core\Database\Migration\Steps\V360MusicEditions
+                - App\Core\Database\Migration\Steps\V362LyricsFilesOnTheirSongsLines
                 # Per-domain DI definition providers — composition-root data that
                 # Bootstrap merges. Building products is their job, exactly like the
                 # Bootstrap closures they were split out of. See
@@ -560,6 +570,9 @@ services:
                 # Spawns bin/setup-webhook-job.php, which boots the full container and
                 # publishes on the hub. It forwards the already-resolved values.
                 - App\Web\Setup\SetupWebhookJobLauncher
+                # Spawns bin/waveform-read.php, which boots the full container and publishes on
+                # the hub. It forwards the already-resolved values.
+                - App\MediaProcessing\Subtitles\Waveform\WaveformReadLauncher
         tags:
             - phpstan.rules.rule
     -
@@ -990,6 +1003,9 @@ services:
                 # The update request is renamed into place in the service's own runtime folder,
                 # so the root updater never reads half of one. It moves no media.
                 - App\Updates\LinuxRootUpdate
+                # The request for the tray icons is renamed into place in the data root's update
+                # folder, so a tray never reads half of one. It moves no media.
+                - App\Updates\WindowsTrayUpdate
         tags:
             - phpstan.rules.rule
     -
@@ -1147,6 +1163,9 @@ services:
                 - App\Updates\UpdateInstaller
                 # The update request in /run/tabularr, which only root reads.
                 - App\Updates\LinuxRootUpdate
+                # The request for the tray icons in the data root's update folder, whose
+                # permissions Setup sets.
+                - App\Updates\WindowsTrayUpdate
                 - App\Web\PlexProvider\PlexProviderActivity
                 - App\Web\PlexProvider\PlexProviderHostAddresses
                 - App\Web\Query\FolderCountLock
@@ -1164,6 +1183,7 @@ services:
                 - App\Web\Setup\UnconfirmedWebhookSaves
                 - App\Web\Setup\SetupWebhookJobs
                 - App\Web\Setup\SetupWebhookJobLauncher
+                - App\MediaProcessing\Subtitles\Waveform\WaveformReadLauncher
                 - App\ImageCache\PosterFetchLane
                 - App\Web\Query\PreparedSortFiles
                 - App\Web\Services\CliViewerTurn
@@ -1184,6 +1204,7 @@ services:
                 - App\Backup\RestoreLock
                 - App\Backup\BackupRunLock
                 - App\MediaProcessing\Subtitles\Waveform\WaveformReadLock
+                - App\MediaProcessing\Subtitles\Waveform\WaveformReadRequests
                 - App\Library\Libraries\LibraryEditLock
                 - App\Core\Database\LandedRestoreFile
                 - App\Auth\RecoveryAccount

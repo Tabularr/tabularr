@@ -17,7 +17,7 @@ help:
 You do not need to start it. Tabularr starts it by itself when a Plex, Jellyfin, or Emby connection is turned on or off, deleted, marked missing, or brought back, on {page:Settings.Connections}, in {page:Setup}, by an imported settings file, or by a restored backup. It also starts it after an update that finds such a server already off, and a few minutes after a run that stopped early. A run that Tabularr starts by itself in the first five minutes after Tabularr starts waits until those minutes have passed, and its row on the {page:Tasks} says when it starts, but a change of a connection made meanwhile starts it at once. You can start it yourself from *Run Task* to finish a stopped run at once, and a run with no file waiting ends at once and says so.
 
 <!-- fold What is the File Added date? -->
-Each media server records when it first saw a file. A file's *File Added* date in Tabularr is the earliest of those dates among the media servers that are turned on, so a server you turn off no longer counts. The *File Added* column and sort on {page:MediaTable} show it.
+Each media server records when it first saw a file. A file's *File Added* date in Tabularr is the earliest of those dates among the media servers that are turned on, so a server you turn off no longer counts. When no media server dated a file, Tabularr uses the file's modification time, and for a file that was rewritten, renamed, or moved, or that Sonarr or Radarr upgraded, the modification time of its earliest version, so a converted file keeps the date it first came into the library. The *File Added* column and sort on {page:MediaTable} show it.
 <!-- /fold -->
 
 ## What it does

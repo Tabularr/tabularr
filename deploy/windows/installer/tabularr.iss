@@ -784,7 +784,9 @@ end;
 // [Run] entry: Inno Setup runs those before ssPostInstall, when the task does not exist yet. The
 // task runs as the account it was registered for, whichever administrator approved Windows'
 // prompt, and the tray starts through explorer.exe as the person who started the update, as the
-// finish page's entry does, and only where the person kept it.
+// finish page's entry does, and only where the person kept it. Before the tray, Setup asks the
+// Server for its first page through open-first-page.ps1, which stops after 90 seconds, so
+// Defender reads the new files that page needs now rather than in front of the person.
 procedure StartDesktopAgainAfterInAppUpdate();
 var
   ResultCode: Integer;
@@ -792,7 +794,11 @@ begin
   if not IsInAppDesktopUpdate() then
     Exit;
   if not Exec(ExpandConstant('{sys}\schtasks.exe'), '/Run /TN "{#TaskName}"', '', SW_HIDE, ewNoWait, ResultCode) then
-    Log('Could not start the task {#TaskName} again: ' + SysErrorMessage(ResultCode));
+    Log('Could not start the task {#TaskName} again: ' + SysErrorMessage(ResultCode))
+  else if not Exec('powershell.exe', '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'
+      + ExpandConstant('{app}\deploy\windows\open-first-page.ps1') + '" -DataDir "' + DataRootPath() + '"',
+      '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    Log('Could not ask {#AppName} for its first page: ' + SysErrorMessage(ResultCode));
   if WizardIsTaskSelected('trayicon') then
     if not ExecAsOriginalUser(ExpandConstant('{win}\explorer.exe'), '"' + ExpandConstant('{commonstartup}\{#AppName} Tray.lnk') + '"',
         '', SW_SHOWNORMAL, ewNoWait, ResultCode) then
@@ -1103,6 +1109,75 @@ begin
       InteractiveUser := SessionUser(SessionId);
   end;
   Result := InteractiveUser;
+end;
+
+// Whether this Setup runs in a person's session rather than in session 0, where a service runs.
+function RunsInAPersonsSession(): Boolean;
+var
+  SessionId: Cardinal;
+begin
+  SessionId := 0;
+  Result := (ProcessIdToSessionId(GetCurrentProcessId(), SessionId) <> 0) and (SessionId <> 0);
+end;
+
+// A Windows service whose account is not an administrator has the tray icon of a signed-in person
+// start its update's Setup through Windows' prompt, so this Setup runs silently in that person's
+// session. Like every Setup it closes the tray icons first, and the finish page's entry that starts
+// the icon again is skipped in a silent run, so this starts it again for that person, where the
+// person kept it. The service's own Setup, on an account that may start it, runs in session 0,
+// where no icon belongs.
+procedure StartTrayAgainAfterTrayUpdate();
+var
+  ResultCode: Integer;
+begin
+  if ShapeIsDesktop() or (ExpandConstant('{param:UPDATEOUTCOME|}') = '') or not RunsInAPersonsSession() then
+    Exit;
+  if WizardIsTaskSelected('trayicon') then
+    if not ExecAsOriginalUser(ExpandConstant('{win}\explorer.exe'), '"' + ExpandConstant('{commonstartup}\{#AppName} Tray.lnk') + '"',
+        '', SW_SHOWNORMAL, ewNoWait, ResultCode) then
+      Log('Could not start the tray icon again: ' + SysErrorMessage(ResultCode));
+end;
+
+// The file Setup's sweep writes the session and the account of each tray icon it closed to.
+function ClosedTrayIconsList(): String;
+begin
+  Result := ExpandConstant('{tmp}\closed-tray-icons.txt');
+end;
+
+// Setup closes the tray icon of every signed-in person, and the entries above start it again only in
+// Setup's own session. A Setup in session 0, as the Windows service on Local System runs its own update
+// and a management tool runs a silent install, starts no icon at all, so on a Windows 11 lab guest every
+// icon stayed closed until its person signed in again. This starts each icon the sweep closed again,
+// where the person kept the icon, through a one-time task of each account that start-tray-again.ps1
+// registers, runs in that person's session, and removes. Setup's own session is left to the finish page
+// and to the two entries above when one of them starts the icon there.
+procedure StartTrayAgainInOtherSessions();
+var
+  ResultCode: Integer;
+  SessionId: Cardinal;
+  ExceptSession: String;
+  ReportPath: String;
+  Lines: TArrayOfString;
+  I: Integer;
+begin
+  if not WizardIsTaskSelected('trayicon') or not FileExists(ClosedTrayIconsList()) then
+    Exit;
+  ExceptSession := '-1';
+  if RunsInAPersonsSession() and (not WizardSilent or (ExpandConstant('{param:UPDATEOUTCOME|}') <> '')) then
+  begin
+    SessionId := 0;
+    if ProcessIdToSessionId(GetCurrentProcessId(), SessionId) <> 0 then
+      ExceptSession := IntToStr(SessionId);
+  end;
+  ReportPath := ExpandConstant('{tmp}\start-tray-again.txt');
+  if not Exec('powershell.exe', '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'
+      + ExpandConstant('{app}\deploy\windows\start-tray-again.ps1') + '" -List "' + ClosedTrayIconsList()
+      + '" -Shortcut "' + ExpandConstant('{commonstartup}\{#AppName} Tray.lnk') + '" -ExceptSession ' + ExceptSession
+      + ' -Report "' + ReportPath + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    Log('Could not start the tray icons again: ' + SysErrorMessage(ResultCode))
+  else if LoadStringsFromFile(ReportPath, Lines) then
+    for I := 0 to GetArrayLength(Lines) - 1 do
+      Log(Lines[I]);
 end;
 
 // The person signed in at the computer's own screen, qualified, or '' when nobody is.
@@ -2387,11 +2462,13 @@ begin
   // The two removals below run the installed scripts, so neither runs when the program folder was
   // open. post-install.ps1, copied fresh into the closed folder, registers the chosen shape
   // afterwards.
+  // The sweep writes the session and the account of each icon it closes, so the icons can start again once
+  // the install finished, which StartTrayAgainInOtherSessions does.
   ExtractTemporaryFile('sweep-install-processes.ps1');
   SweepScript := ExpandConstant('{tmp}\sweep-install-processes.ps1');
   Exec('powershell.exe',
     '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + SweepScript
-      + '" -StopIn "' + ExpandConstant('{app}') + '" -IconsAlone',
+      + '" -StopIn "' + ExpandConstant('{app}') + '" -IconsAlone -ClosedList "' + ClosedTrayIconsList() + '"',
     '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 
   // The service stops before either removal below runs. Both removal scripts end every
@@ -3413,6 +3490,13 @@ begin
   // The service shape grants the person at the keyboard control of the service.
   else if SelectedControlUser() <> '' then
     Params := Params + ' -ControlUser "' + SelectedControlUser() + '"';
+  // The Desktop shape starts no Server in Setup, so the person's first page waited about a minute on a
+  // Windows 11 lab guest with two cores after a fresh install, most of it Defender reading the new
+  // files. post-install.ps1 then starts the Server once, asks for its first page, and stops it again,
+  // inside the step whose progress shows. An update Tabularr started starts the Server again and asks
+  // for the page itself, in StartDesktopAgainAfterInAppUpdate.
+  if ShapeIsDesktop() and not IsInAppDesktopUpdate() then
+    Params := Params + ' -OpenFirstPage';
   // A new install asks for a claim code only when Setup runs with /CLAIMCODE, and an install
   // that already has a config.json is not changed by it.
   if ClaimCodeRequested() then
@@ -3488,7 +3572,11 @@ begin
   end;
 
   if ResultCode = 0 then
+  begin
     StartDesktopAgainAfterInAppUpdate();
+    StartTrayAgainAfterTrayUpdate();
+    StartTrayAgainInOtherSessions();
+  end;
 
   if ResultCode <> 0 then
   begin

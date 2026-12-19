@@ -15,6 +15,7 @@ use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;
@@ -351,7 +352,7 @@ final class SettingsToolsController
      * its English model. A badge is a tone, an icon, a text, and its attributes.
      *
      * @param list<ToolInstallStatus> $statuses
-     * @return list<array{package: string, label: string, badge: array{0: BadgeTone, 1: Icon, 2: string, 3: array<string, string>}, desc: string, instruction: ?InstallInstruction, actionable: bool, size: string, homepageUrl: string}>
+     * @return list<array{package: string, label: string, badge: array{0: BadgeTone, 1: Icon, 2: string, 3: array<string, string>}, desc: string, instruction: ?InstallInstruction, actionable: bool, size: string, homepageUrl: string, version: string}>
      */
     private function ocrRows(array $statuses): array
     {
@@ -380,12 +381,12 @@ final class SettingsToolsController
                 ? self::windowsTesseractInstruction()
                 : $this->packageManager->reinstallInstruction([HostPackage::Tesseract]);
         } elseif (!$runs) {
-            $desc = 'Optional. Convert Embedded Picture Subtitles to SRT Files needs it.';
+            $desc = NameMark::fromStars('Optional. *Convert Embedded Image-Based Subtitles to SRT Files* and *Add SRT Track from Image-Based Subtitles* need it.');
             $instruction = $this->packageManager->distribution === \App\Tools\Provisioning\HostDistribution::Windows
                 ? self::windowsTesseractInstruction()
                 : $this->packageManager->instruction([HostPackage::Tesseract]);
         } elseif (!$english) {
-            $desc = 'Optional. Install downloads the model Tesseract reads English picture subtitles with.';
+            $desc = NameMark::fromStars('Optional. *Install* downloads the model Tesseract reads English image-based subtitles with.');
         }
 
         return [
@@ -398,6 +399,8 @@ final class SettingsToolsController
                 'actionable' => !$english,
                 'size' => $this->byteFormatter->format($this->ocrModelCatalog->bytes(OcrModelSet::English)),
                 'homepageUrl' => ToolPackage::Tesseract->homepageUrl(),
+                // Tabularr reads no version of Tesseract, so the row says up to date alone.
+                'version' => '',
             ],
             $this->otherLanguagesRow(),
         ];
@@ -409,7 +412,7 @@ final class SettingsToolsController
      * languages they read, which ones Install adds, and the size of the rest, because the tasks
      * already read with the models that are there.
      *
-     * @return array{package: string, label: string, badge: array{0: BadgeTone, 1: Icon, 2: string, 3: array<string, string>}, desc: string, instruction: ?InstallInstruction, actionable: bool, size: string, homepageUrl: string}
+     * @return array{package: string, label: string, badge: array{0: BadgeTone, 1: Icon, 2: string, 3: array<string, string>}, desc: string, instruction: ?InstallInstruction, actionable: bool, size: string, homepageUrl: string, version: string}
      */
     private function otherLanguagesRow(): array
     {
@@ -417,11 +420,11 @@ final class SettingsToolsController
         $missing = $this->ocrModels->missing(OcrModelSet::OtherLanguages);
         $installed = array_values(array_filter($all, fn(OcrModel $model): bool => $this->ocrModels->isInstalled($model)));
         [$badge, $desc] = match (true) {
-            $missing === [] => [[BadgeTone::Success, Icon::ActionSucceeded, 'Ready, installed by Tabularr ' . OcrModelCatalog::VERSION, []], ''],
-            $installed === [] => [[BadgeTone::Info, Icon::StatusInfo, 'Not installed', []], 'Optional. Reads picture subtitles in ' . self::languagesOf($all) . '.'],
+            $missing === [] => [[BadgeTone::Success, Icon::ActionSucceeded, 'Ready, installed by Tabularr', []], ''],
+            $installed === [] => [[BadgeTone::Info, Icon::StatusInfo, 'Not installed', []], 'Optional. Reads image-based subtitles in ' . self::languagesOf($all) . '.'],
             default => [
                 [BadgeTone::Info, Icon::StatusInfo, count($installed) . ' of ' . count($all) . ' installed', []],
-                'Reads picture subtitles in ' . self::languagesOf($installed) . '. Install downloads the ' . CountFormatter::noun(count($missing), 'model', 'models') . ' of ' . self::languagesOf($missing) . '.',
+                'Reads image-based subtitles in ' . self::languagesOf($installed) . '. ' . NameMark::of('Install') . ' downloads the ' . CountFormatter::noun(count($missing), 'model', 'models') . ' of ' . self::languagesOf($missing) . '.',
             ],
         };
 
@@ -434,6 +437,8 @@ final class SettingsToolsController
             'actionable' => $missing !== [],
             'size' => $this->byteFormatter->format(array_sum(array_map(static fn(OcrModel $model): int => $model->bytes, $missing === [] ? $all : $missing))),
             'homepageUrl' => 'https://github.com/tesseract-ocr/tessdata_best',
+            // The version of the models, which the row gives beside up to date once every model is there.
+            'version' => $missing === [] ? OcrModelCatalog::VERSION : '',
         ];
     }
 
@@ -673,7 +678,9 @@ final class SettingsToolsController
                 'empty'            => $status->emptyTools,
                 'providedBySystem' => $status->isProvidedBySystem(),
                 'runsManagedCopy'  => $status->runsManagedCopy,
-                'runningVersion'   => $status->runningVersion(),
+                // The version of the copy that runs, which Tabularr knows only of a copy it installed, and
+                // none for a copy that cannot run, so the row never names the version of a broken copy.
+                'version'          => $status->isRunnable() ? $status->runningVersion() : '',
                 'homepageUrl'      => $status->package->homepageUrl(),
                 'optional'         => !$status->package->isMediaTool(),
                 'optionalPurpose'  => $status->package->optionalPurpose(),

@@ -28,7 +28,7 @@ use App\Web\Repositories\MediaComparisonTrack;
  * media table's column preset, so a quick comparison never changes the table.
  *
  * @phpstan-type ComparisonCell array{value: string, odd: bool, usual: string}
- * @phpstan-type ComparisonRow array{id: int, code: string, title: string, current: bool, cells: array<string, ComparisonCell>}
+ * @phpstan-type ComparisonRow array{id: int, code: string, title: string, current: bool, cells: array<string, ComparisonCell>, release: string, releaseEdition: string}
  * @phpstan-type ComparisonColumn array{key: string, label: string, compared: bool}
  */
 final readonly class MediaComparisonTable
@@ -153,6 +153,8 @@ final readonly class MediaComparisonTable
                 'title' => $namesTitles && $file->titleName !== '' ? $file->titleName . ', ' . self::title($file) : self::title($file),
                 'current' => $file->id === $currentFileId,
                 'cells' => $cells,
+                'release' => $file->release,
+                'releaseEdition' => $file->releaseEdition,
             ];
         }
 

@@ -10,9 +10,9 @@ use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 
 /**
- * The reasons Convert Embedded ASS to SRT and Convert Embedded VTT to SRT give for a video they leave as it
- * was. Both read the tracks, select them and run the same convert, clean and embed
- * workflow, so they leave a video for the same reasons, in the same words.
+ * The reasons Convert Embedded ASS to SRT, Convert Embedded VTT to SRT, and Add SRT Track from ASS or
+ * VTT give for a video they leave as it was. They read the tracks, select them and convert them
+ * through the same workflow, so they leave a video for the same reasons, in the same words.
  */
 trait SkipsVideosTheConversionLeft
 {
@@ -90,6 +90,7 @@ trait SkipsVideosTheConversionLeft
             TrackLeftReason::SameAsVideo => $count === 1 ? TaskSkip::of(self::TRACK_SAME_AS_VIDEO) : TaskSkip::of(self::TRACKS_SAME_AS_VIDEO, count: $count),
             TrackLeftReason::OutsideCleaningLanguages => $count === 1 ? TaskSkip::of(self::TRACK_OUTSIDE_LANGUAGES) : TaskSkip::of(self::TRACKS_OUTSIDE_LANGUAGES, count: $count),
             TrackLeftReason::AlreadyClean => $count === 1 ? TaskSkip::of(self::TRACK_ALREADY_CLEAN) : TaskSkip::of(self::TRACKS_ALREADY_CLEAN, count: $count),
+            TrackLeftReason::AlreadyAdded => $this->alreadyAddedSkip($count, $tracks),
         };
         foreach (SubtitleConversionReport::leftDetails($outcome) as $detail) {
             $skip = $skip->withDetail($detail);
@@ -103,4 +104,10 @@ trait SkipsVideosTheConversionLeft
      * names its option to convert them, and Convert Embedded VTT to SRT names the ASS tracks it cleans.
      */
     abstract private function styledSkip(int $count): TaskSkip;
+
+    /**
+     * The reason for tracks that already have the SRT track an earlier run added beside them,
+     * which only Add SRT Track from ASS or VTT leaves, because only it adds a track.
+     */
+    abstract private function alreadyAddedSkip(int $count, string $tracks): TaskSkip;
 }

@@ -106,6 +106,12 @@ final readonly class TaskRunSummary implements TaskOutcome
         public string $listNotWritten = '',
         /** The checked files whose output waits in Staged Files for a person, which the task monitor lists under Staged. */
         public int $staged = 0,
+        /**
+         * The sentence of a run that stopped before its first file, because every file needs a tool
+         * or a model that cannot run here, which names it and where to install it, or ''. Such a run
+         * fails with this sentence, as a run whose list could not be written does.
+         */
+        public string $stoppedAtStart = '',
     ) {}
 
     /**
@@ -200,7 +206,7 @@ final readonly class TaskRunSummary implements TaskOutcome
      */
     public function messageIsFailureCount(): bool
     {
-        if ($this->listNotWritten !== '' || $this->runTimeLimitReachedSeconds > 0 || $this->closingLead !== '' || $this->closingNote !== '') {
+        if ($this->listNotWritten !== '' || $this->stoppedAtStart !== '' || $this->runTimeLimitReachedSeconds > 0 || $this->closingLead !== '' || $this->closingNote !== '') {
             return false;
         }
         if ($this->closingSentence !== null && trim($this->closingSentence) !== '') {
@@ -247,6 +253,7 @@ final readonly class TaskRunSummary implements TaskOutcome
             reportUnit: $state->getReportUnit(),
             listNotWritten: $state->getListNotWritten(),
             staged: $state->getTotalStaged(),
+            stoppedAtStart: $state->getStoppedAtStart(),
         );
     }
 
@@ -328,6 +335,7 @@ final readonly class TaskRunSummary implements TaskOutcome
     {
         return $this->runTimeLimitReachedSeconds > 0
             || $this->listNotWritten !== ''
+            || $this->stoppedAtStart !== ''
             || $this->closingLead !== ''
             || $this->changed > 0
             || $this->failed > 0
@@ -355,7 +363,7 @@ final readonly class TaskRunSummary implements TaskOutcome
      */
     public function terminalLifecycle(): JobLifecycle
     {
-        if ($this->runTimeLimitReachedSeconds > 0 || $this->listNotWritten !== '') {
+        if ($this->runTimeLimitReachedSeconds > 0 || $this->listNotWritten !== '' || $this->stoppedAtStart !== '') {
             return JobLifecycle::Failed;
         }
         return $this->failed > 0 || $this->closingLead !== '' ? JobLifecycle::CompletedWithErrors : JobLifecycle::Completed;
@@ -424,6 +432,9 @@ final readonly class TaskRunSummary implements TaskOutcome
     {
         if ($this->listNotWritten !== '') {
             return 'Stopped before working on any file, because the list of the run\'s files could not be saved. ' . $this->listNotWritten;
+        }
+        if ($this->stoppedAtStart !== '') {
+            return $this->stoppedAtStart;
         }
         if ($this->runTimeLimitReachedSeconds > 0) {
             return 'Stopped after ' . \App\Core\Utils\DurationFormatter::words($this->runTimeLimitReachedSeconds)

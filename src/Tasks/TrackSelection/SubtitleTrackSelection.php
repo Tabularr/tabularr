@@ -24,7 +24,7 @@ final readonly class SubtitleTrackSelection
     public function report(FileReport|string $report): FileReport
     {
         $report = is_string($report) ? FileReport::summary($report) : $report;
-        return new FileReport($report->summary, [...$report->details, ...$this->details], $report->code);
+        return $report->withDetails([...$report->details, ...$this->details]);
     }
 
     /** Adds source selection reasons after a task's declared reason and its details. */

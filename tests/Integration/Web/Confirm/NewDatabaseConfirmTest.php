@@ -27,8 +27,6 @@ final class NewDatabaseConfirmTest extends ControllerDatabaseTest
         'cache_library_totals' => 'a cache',
         'cache_versions' => 'cache versions',
         'connection_data_clears' => 'the data it counts goes with the database',
-        'connection_owed_file_dates' => 'the file dates a media server owes, which a new database works out from its own rows',
-        'connection_owed_title_merges' => 'the merges a connection turned on or off owes, which a new database works out from its own rows',
         'connection_versions' => 'the next check of each connection fills it',
         'connections' => 'written from config.json at the next start',
         'fts5_search_entries' => 'the search index, built from the rows',

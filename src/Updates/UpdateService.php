@@ -50,6 +50,12 @@ final class UpdateService
         private readonly HostPackageManager    $packageManager,
     ) {}
 
+    /** The update feed's address, which a tray icon reads the signed feed from itself. */
+    public function feedUrl(): string
+    {
+        return $this->settings->feedUrl();
+    }
+
     /**
      * What is known right now, without asking anyone.
      */
@@ -62,7 +68,7 @@ final class UpdateService
         // download and verify a release and then has to hand the file over rather than run
         // it, because its process holds no elevated token: the user-session mode's task by
         // design, and a service on an account that is not an administrator.
-        $byHandOff = $this->installer->handOffReason() !== null;
+        $throughTray = $this->installer->handOffReason() !== null;
 
         if (!$this->settings->isConfigured()) {
             return new UpdateStatus(
@@ -74,7 +80,7 @@ final class UpdateService
                 notesUrl: '',
                 error: '',
                 canApply: false,
-                appliesByHandOff: $byHandOff,
+                appliesThroughTray: $throughTray,
             );
         }
 
@@ -90,7 +96,7 @@ final class UpdateService
                 notesUrl: '',
                 error: '',
                 canApply: false,
-                appliesByHandOff: $byHandOff,
+                appliesThroughTray: $throughTray,
             );
         }
 
@@ -106,7 +112,7 @@ final class UpdateService
                 notesUrl: '',
                 error: $recorded->feedRefusal,
                 canApply: false,
-                appliesByHandOff: $byHandOff,
+                appliesThroughTray: $throughTray,
             );
         }
 
@@ -133,7 +139,7 @@ final class UpdateService
             notesUrl: $recorded->notesUrl,
             error: $recorded->error,
             canApply: $applicable,
-            appliesByHandOff: $byHandOff,
+            appliesThroughTray: $throughTray,
             refusal: $this->installer->lastRefusal(),
             fileUrl: $recorded->fileUrl,
             fileSha256: $recorded->fileSha256,

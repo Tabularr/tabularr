@@ -89,7 +89,7 @@ A tab opens the sheet under the band on that tab's pane. Clicking the open tab, 
 | *Overview* | The episode's or the movie's summary, then the title's, with its genres, network, and ratings, and below them the title's details and how TMDB and TVDB matched it. The title's summary starts on the source [Metadata Priority](../settings/metadata.md#metadata-priority) picks, and the names above it switch to another source's. For an album, *Artist* is beside it |
 | *File* | The file's name, folder, size, dates, container, and the tools that wrote it |
 | *Tracks* | Every track of the file, with its codec, language, and flags. A *Forced* flag is gold and a *Default* flag teal, so a track with both shows two flags you can tell apart. *Edit Tracks* opens the track editor on it |
-| *Episodes* or *Tracklist* | Every episode of the season, or every track of the album, side by side with their files |
+| *Episodes* or *Tracklist* | Every episode of the season, or every track of the album, side by side with their files. The songs of a release other than the album's own, such as a deluxe edition in the same album folder, come under a row that names the release by its album tag, or by its MusicBrainz release ID when the songs have no album tag |
 | *Order* | For a series, how many of your files each episode order has at the same episode number, which order Tabularr, Sonarr, and each media server use, and which orders Plex offers |
 | *Sources* | What each media manager, media server, metadata provider, and the title's NFO files say about it, one at a time |
 | *Cast* | The title's cast, with the role each one plays |

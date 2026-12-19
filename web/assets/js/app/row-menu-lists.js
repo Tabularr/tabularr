@@ -21,6 +21,7 @@ declareRowMenu("task-run", {
         [
             {action: "run-again", label: "Run Again"},
             {action: "retry-failed", label: "Retry Failed Files"},
+            {action: "retry-blocked", label: "Retry Blocked Files"},
             {action: "retry-deferred", label: "Retry Deferred Files"},
             {action: "read-detailed-retry", label: "Read Detailed MediaInfo and Run Again", icon: "read-detailed-retry"},
             {action: "undo-rename", label: "Undo Rename", icon: "undo-rename"},

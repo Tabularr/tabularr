@@ -224,9 +224,13 @@ class CleanEmbeddedSubtitles extends AbstractBatchProcessor
         $isMkv = strtolower($taskRunFile->getExtension()) === 'mkv';
 
         if ($isMkv) {
-            $data = $this->mkvMergeProvider->getMetadata($taskRunFile);
-
+            $metadata = $this->mkvMergeProvider->getMetadataResult($taskRunFile)->log($this->resultHandler, __METHOD__);
+            if ($metadata->isFailure()) {
+                // A tool that cannot run is named in this failure's causes, which the file's report reads.
+                return Result::commandFailure(MkvMergeProvider::READ_FAILED)->withCause($metadata);
+            }
             /** @var array{tracks: array<int, array{type: string, id: int, properties: array<string, bool|int|string>}>} $data */
+            $data = $metadata->getValue();
             $getTracksResult = $this->subtitleTrackProvider->getTrackCollection($taskRunFile->getRealPath(), $data)
                 ->log($this->resultHandler, __METHOD__);
             if ($getTracksResult->isFailure()) {
@@ -353,8 +357,8 @@ class CleanEmbeddedSubtitles extends AbstractBatchProcessor
             TrackLeftReason::Empty => $count === 1 ? TaskSkip::of(self::TRACK_EMPTY) : TaskSkip::of(self::TRACKS_EMPTY, count: $count),
             TrackLeftReason::SameAsVideo => $count === 1 ? TaskSkip::of(self::TRACK_SAME_AS_VIDEO) : TaskSkip::of(self::TRACKS_SAME_AS_VIDEO, count: $count),
             TrackLeftReason::OutsideCleaningLanguages => $count === 1 ? TaskSkip::of(self::TRACK_OUTSIDE_LANGUAGES) : TaskSkip::of(self::TRACKS_OUTSIDE_LANGUAGES, count: $count),
-            // A clean converts nothing, so the conversion reasons never reach this task.
-            TrackLeftReason::AlreadyClean, TrackLeftReason::ConversionFailed, TrackLeftReason::Styled
+            // A clean converts and adds nothing, so the conversion reasons never reach this task.
+            TrackLeftReason::AlreadyClean, TrackLeftReason::ConversionFailed, TrackLeftReason::Styled, TrackLeftReason::AlreadyAdded
                 => $count === 1 ? TaskSkip::of(self::TRACK_ALREADY_CLEAN) : TaskSkip::of(self::TRACKS_ALREADY_CLEAN, count: $count),
         };
         foreach (SubtitleConversionReport::leftDetails($outcome) as $detail) {

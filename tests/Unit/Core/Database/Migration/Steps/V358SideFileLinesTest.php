@@ -31,6 +31,17 @@ final class V358SideFileLinesTest extends TestCase
 
     private const string THEN = '2026-12-01 10:00:00';
 
+    /** The lone side files of the test that names many, ten to a series. */
+    private const int LONE = 40000;
+
+    private const int SERIES = self::LONE / 10;
+
+    /** The subtitles, each beside its video, of the test that names the videos of one large folder. */
+    private const int ONE_FOLDER = 10000;
+
+    /** The subtitles the version before kept on one title item, in the test of the split's pages. */
+    private const int ONE_ITEM = 30000;
+
 
 
     private MainDatabase $main;
@@ -256,12 +267,97 @@ final class V358SideFileLinesTest extends TestCase
     }
 
 
+    /**
+     * The step holds one lone side file at a time while it names their videos, so 40,000 subtitles
+     * that no episode was known for, ten on the title's item of each of 4,000 series, each beside its
+     * own video, cost it about 11 MB, as 30,000 and 60,000 do, where holding each costs more than 32 MB,
+     * and each still names its video.
+     */
+    public function testNamingTheVideosOfManyLoneSideFilesHoldsOneAtATime(): void
+    {
+        $then = "'" . self::THEN . "'";
+        $numbers = 'WITH RECURSIVE n(k) AS (SELECT 1 UNION ALL SELECT k + 1 FROM n WHERE k < ' . self::LONE . ')';
+        $this->exec("{$numbers} INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at)
+            SELECT 10000 + k, 'Show ' || k, '/tv/Show ' || k, 'series', {$then}, {$then} FROM n WHERE k <= " . self::SERIES);
+        $this->exec("{$numbers} INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at)
+            SELECT 500000 + k, 10000 + k, 'title', {$then}, {$then} FROM n WHERE k <= " . self::SERIES . "
+            UNION ALL SELECT 1000 + k, 10001 + k % " . self::SERIES . ", 'dedicated', {$then}, {$then} FROM n");
+        $this->exec("{$numbers} INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, edge_hash, created_at)
+            SELECT 100000 + k, 1000 + k, '/tv/Show ' || (1 + k % " . self::SERIES . ") || '/Season 1/Show - Day ' || k || '.mkv', 'Show - Day ' || k || '.mkv', 'mkv', 100, 1, X'aa' || k, {$then} FROM n
+            UNION ALL
+            SELECT 200000 + k, 500001 + k % " . self::SERIES . ", '/tv/Show ' || (1 + k % " . self::SERIES . ") || '/Season 1/Show - Day ' || k || '.en.srt', 'Show - Day ' || k || '.en.srt', 'srt', 2, 1, X'bb' || k, {$then} FROM n");
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+
+        self::assertTrue($this->apply());
+
+        $grown = memory_get_peak_usage() - $before;
+        self::assertSame([[self::LONE]], $this->rows("SELECT count(*) FROM media_items s JOIN media_files f ON f.media_item_id = s.id AND f.id > 200000
+            JOIN media_files v ON v.id = f.id - 100000 AND v.media_item_id = s.video_item_id WHERE s.kind = 'companion'"), 'Each subtitle names its own video.');
+        self::assertLessThan(16 * 1024 * 1024, $grown, 'The step held ' . intdiv($grown, 1024) . ' KB while it named ' . self::LONE . ' videos.');
+    }
+
+    /**
+     * The step looks up each video whose name a lone side file's name begins with, so 10,000
+     * subtitles beside their 10,000 videos in one folder, as a daily show's season holds them, take a
+     * few seconds, where pairing every side file with every video of its folder took minutes.
+     */
+    public function testLoneSideFilesOfOneLargeFolderNameTheirVideosWithoutReadingTheWholeFolderForEach(): void
+    {
+        $then = "'" . self::THEN . "'";
+        $numbers = 'WITH RECURSIVE n(k) AS (SELECT 1 UNION ALL SELECT k + 1 FROM n WHERE k < ' . self::ONE_FOLDER . ')';
+        $this->item(12, 1, 'title');
+        $this->exec("{$numbers} INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) SELECT 1000 + k, 1, 'dedicated', {$then}, {$then} FROM n");
+        $this->exec("{$numbers} INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, edge_hash, created_at)
+            SELECT 100000 + k, 1000 + k, '/tv/Show/Season 1/Show.' || k || '.720p.mkv', 'Show.' || k || '.720p.mkv', 'mkv', 100, 1, X'aa' || k, {$then} FROM n
+            UNION ALL
+            SELECT 200000 + k, 12, '/tv/Show/Season 1/Show.' || k || '.720p.en.srt', 'Show.' || k || '.720p.en.srt', 'srt', 2, 1, X'bb' || k, {$then} FROM n");
+        $started = hrtime(true);
+
+        self::assertTrue($this->apply());
+
+        $seconds = (hrtime(true) - $started) / 1e9;
+        self::assertSame([[self::ONE_FOLDER]], $this->rows("SELECT count(*) FROM media_items s JOIN media_files f ON f.media_item_id = s.id AND f.id > 200000
+            JOIN media_files v ON v.id = f.id - 100000 AND v.media_item_id = s.video_item_id WHERE s.kind = 'companion'"), 'Each subtitle names its own video.');
+        self::assertLessThan(30.0, $seconds, sprintf('The step took %.1f s to name the videos of %d subtitles in one folder.', $seconds, self::ONE_FOLDER));
+    }
+
+    /**
+     * The split reads the files of one item in pages, so 30,000 subtitles that the version before
+     * kept on one series' title item cost the step no more than a few megabytes, where holding them
+     * all at once cost about 56 MB, and each still gets a line of its own that names its video.
+     */
+    public function testTheSplitOfOneItemOfManySideFilesHoldsAPageAtATime(): void
+    {
+        $then = "'" . self::THEN . "'";
+        $numbers = 'WITH RECURSIVE n(k) AS (SELECT 1 UNION ALL SELECT k + 1 FROM n WHERE k < ' . self::ONE_ITEM . ')';
+        $this->item(12, 1, 'title');
+        $this->exec("{$numbers} INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) SELECT 1000 + k, 1, 'dedicated', {$then}, {$then} FROM n");
+        $this->exec("{$numbers} INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, edge_hash, created_at)
+            SELECT 100000 + k, 1000 + k, '/tv/Show/Season ' || (k / 10) || '/Show - Day ' || k || '.mkv', 'Show - Day ' || k || '.mkv', 'mkv', 100, 1, X'aa' || k, {$then} FROM n
+            UNION ALL
+            SELECT 200000 + k, 12, '/tv/Show/Season ' || (k / 10) || '/Show - Day ' || k || '.en.srt', 'Show - Day ' || k || '.en.srt', 'srt', 2, 1, X'bb' || k, {$then} FROM n");
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+
+        self::assertTrue($this->apply());
+
+        $grown = memory_get_peak_usage() - $before;
+        self::assertSame([[self::ONE_ITEM]], $this->rows("SELECT count(*) FROM media_items s JOIN media_files f ON f.media_item_id = s.id AND f.id > 200000
+            JOIN media_files v ON v.id = f.id - 100000 AND v.media_item_id = s.video_item_id WHERE s.kind = 'companion'"), 'Each subtitle names its own video.');
+        self::assertSame([[self::ONE_ITEM]], $this->rows('SELECT count(DISTINCT media_item_id) FROM media_files WHERE id > 200000'), 'Each subtitle has a line of its own.');
+        self::assertLessThan(16 * 1024 * 1024, $grown, 'The step held ' . intdiv($grown, 1024) . ' KB while it split one item of ' . self::ONE_ITEM . ' subtitles.');
+    }
+
     private function apply(): bool
     {
         $step = new V358SideFileLines();
         self::assertSame(358, $step->targetVersion());
 
-        return $step->apply($this->db, new SchemaDdlOperations($this->main, self::createStub(LoggerInterface::class)), self::createStub(LoggerInterface::class))->isSuccess();
+        $applied = $step->apply($this->db, new SchemaDdlOperations($this->main, self::createStub(LoggerInterface::class)), self::createStub(LoggerInterface::class));
+        self::assertSame('', $applied->isSuccess() ? '' : $applied->getMessage(), 'The step failed.');
+
+        return $applied->isSuccess();
     }
 
     private function item(int $id, int $title, string $kind): void

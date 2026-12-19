@@ -41,16 +41,25 @@ final readonly class SetAsideFiles
 
     /**
      * Every set-aside file in the databases folder, then in the data folder, newest first in each,
-     * and by name within the same time.
+     * and by name within the same time. A data folder that is the databases folder itself, as a
+     * db_dir set to the data folder makes it, is listed once, as the databases folder.
      *
      * @return list<SetAsideFile>
      */
     public function all(): array
     {
         $files = [];
+        $listed = [];
         foreach (SetAsideFolder::cases() as $folder) {
+            $path = $this->folder($folder);
+            $real = realpath($path);
+            $identity = $real === false ? $path : $real;
+            if (in_array($identity, $listed, true)) {
+                continue;
+            }
+            $listed[] = $identity;
             $found = [];
-            foreach (FolderListing::scan($this->folder($folder)) ?: [] as $name) {
+            foreach (@FolderListing::scan($path) ?: [] as $name) {
                 $file = $this->file($folder, $name);
                 if ($file !== null) {
                     $found[] = $file;

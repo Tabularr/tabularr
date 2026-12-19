@@ -86,7 +86,7 @@ final class ShippedIniRefusesUrlReadsTest extends TestCase
      */
     public static function scriptlets(): iterable
     {
-        foreach (['deploy/debian/postinst', 'deploy/arch/tabularr.install'] as $relative) {
+        foreach (['deploy/debian/postinst', 'deploy/debian/postrm', 'deploy/arch/tabularr.install'] as $relative) {
             yield $relative => [$relative, explode("\n", self::read($relative))];
         }
 
@@ -129,7 +129,7 @@ final class ShippedIniRefusesUrlReadsTest extends TestCase
         }
 
         self::assertSame(
-            ['deploy/debian/postinst', 'deploy/arch/tabularr.install', 'deploy/rpm/tabularr.spec %post', 'deploy/rpm/tabularr.spec %posttrans'],
+            ['deploy/debian/postinst', 'deploy/debian/postrm', 'deploy/arch/tabularr.install', 'deploy/rpm/tabularr.spec %post', 'deploy/rpm/tabularr.spec %preun', 'deploy/rpm/tabularr.spec %posttrans'],
             array_keys($checked),
             'The scriptlets that run PHP have changed, so this test reads the wrong ones.',
         );

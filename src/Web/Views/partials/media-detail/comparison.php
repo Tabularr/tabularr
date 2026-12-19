@@ -24,6 +24,10 @@ use App\Web\Presenters\ViewEscape;
  * keyboard. The selection's Files leave it off, because the selection band holds the panel
  * while two or more files are selected, and a file opened there would load out of sight.
  *
+ * An album folder can hold two releases of the album, and the songs of a release other than the
+ * album's own come after its own songs, under a row that spans the table and names that release, so
+ * two songs numbered 1 read as songs of two releases.
+ *
  * @var list<\App\Web\Repositories\MediaComparisonFile> $files
  * @var list<string> $columns
  * @var int $currentFileId
@@ -82,7 +86,11 @@ foreach ($table->rows as $row) {
     <?php if ($table->rows === []): ?>
         <?= EmptyState::line('No files to compare.') ?>
     <?php else: ?>
-        <table class="data-table data-table--sm data-table--pan data-table--sticky<?= $opensFiles ? ' data-table--hover data-table--select' : '' ?>">
+        <?php
+        // A table with release rows is grouped, so its head and the release rows alternate as every grouped table's do.
+        $grouped = array_any($table->rows, static fn(array $row): bool => $row['releaseEdition'] !== '');
+        ?>
+        <table class="data-table data-table--sm data-table--pan data-table--sticky<?= $grouped ? ' data-table--grouped' : '' ?><?= $opensFiles ? ' data-table--hover data-table--select' : '' ?>">
             <thead>
             <tr>
                 <?php if ($table->hasCodes): ?><th><?= ViewEscape::escape($table->codeLabel) ?></th><?php endif; ?>
@@ -94,7 +102,14 @@ foreach ($table->rows as $row) {
             </tr>
             </thead>
             <tbody>
+            <?php $shownRelease = ''; ?>
             <?php foreach ($table->rows as $row): ?>
+                <?php if ($row['releaseEdition'] !== '' && $row['releaseEdition'] !== $shownRelease): ?>
+                    <tr class="data-table__group">
+                        <th scope="colgroup" colspan="<?= ($table->hasCodes ? 2 : 1) + count($table->columns) ?>"><?= ViewEscape::name($row['release']) ?></th>
+                    </tr>
+                <?php endif; ?>
+                <?php $shownRelease = $row['releaseEdition']; ?>
                 <tr<?= $row['current'] ? ' class="is-selected" aria-current="true"' : '' ?> data-file-id="<?= (int) $row['id'] ?>"<?= $opensFiles ? ' data-action="media-panel.open-file"' : '' ?>>
                     <?php if ($table->hasCodes): ?><td><?= ViewEscape::escape($row['code']) ?></td><?php endif; ?>
                     <?php if ($opensFiles): ?>
