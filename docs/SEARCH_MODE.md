@@ -136,10 +136,10 @@ and spellings, and these cases come before the mode:
 - A task implementing `SettlesLibraryFilesInterface` settles each path as a library file it
   names through `settledFile()`, removed files included, so the row keeps that file's ID and
   the values the task gives it. [List Library File History](../site/content/manual/find-tasks/list-library-file-history.md) lists the library's history this
-  way, and a removed file seeds under its own deleted ID, because the run resolves a path to
-  its newest row, deleted or not. Its results view lists the run's settled files whether or
-  not they are live, which `#[Task(resultListsRemovedFiles: true)]` turns on for that task
-  alone.
+  way, and a removed file seeds under its own deleted ID, because the run names a path by its
+  live row and a path with none by its newest gone row. Its results view lists the run's
+  settled files whether or not they are live, which `#[Task(resultListsRemovedFiles: true)]`
+  turns on for that task alone.
 - Named files walk the disk whatever the mode and File List Source say.
 - Named folders and `run_all` walk the disk in `filesystem` mode. In `query` mode with a
   query of its own, that query runs, and `discover()` keeps only the rows at or under the

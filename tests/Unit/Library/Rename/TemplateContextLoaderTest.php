@@ -89,33 +89,40 @@ final class TemplateContextLoaderTest extends TestCase
     }
 
     /**
-     * A film's parts carry how many parts it has, counting only items that hold a live file,
-     * and a film in one part carries nothing.
+     * A film's parts carry how many parts it has, counting the part numbers of the film's items
+     * that hold a live file, and a film in one part carries nothing. Two versions of a film, such
+     * as a 1080p and a 480p copy in one folder, are items of the same part number, because each
+     * version has an item of its own, so they are one part and each keeps its rename.
      */
     public function testAFilmInPartsCarriesItsPartCount(): void
     {
         $db = $this->openDatabase();
         $db->exec("INSERT INTO media_titles (id, title, title_path, kind, release_year, created_at, updated_at) VALUES
             (3, 'Sherlock Jr.', '/media/Sherlock Jr. (1924)', 'movie', 1924, '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
-            (4, 'Nosferatu', '/media/Nosferatu (1922)', 'movie', 1922, '2020-01-01 00:00:00', '2020-01-01 00:00:00')");
+            (4, 'Nosferatu', '/media/Nosferatu (1922)', 'movie', 1922, '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
+            (5, 'Metropolis', '/media/Metropolis (1927)', 'movie', 1927, '2020-01-01 00:00:00', '2020-01-01 00:00:00')");
         self::assertNotFalse($db->exec("INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) VALUES
             (30, 3, 1, 'media', '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
             (31, 3, 2, 'media', '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
             (40, 4, 1, 'media', '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
-            (41, 4, 2, 'media', '2020-01-01 00:00:00', '2020-01-01 00:00:00')"));
+            (41, 4, 2, 'media', '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
+            (50, 5, 1, 'media', '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
+            (51, 5, 1, 'media', '2020-01-01 00:00:00', '2020-01-01 00:00:00')"));
         $this->insertFileOnly($db, 1, 30, 'Sherlock Jr. (1924)/Sherlock Jr. (1924) - cd1.mkv');
         $this->insertFileOnly($db, 2, 31, 'Sherlock Jr. (1924)/Sherlock Jr. (1924) - cd2.mkv');
         $this->insertFileOnly($db, 3, 40, 'Nosferatu (1922)/Nosferatu (1922).mkv');
         $this->insertFileOnly($db, 4, 41, 'Nosferatu (1922)/Nosferatu Part 2 (1922).mkv');
+        $this->insertFileOnly($db, 5, 50, 'Metropolis (1927)/Metropolis (1927) [Bluray-1080p].mkv');
+        $this->insertFileOnly($db, 6, 51, 'Metropolis (1927)/Metropolis (1927) [DVD-480p].mkv');
         $db->exec("UPDATE media_files SET deleted_at = '2020-01-02 00:00:00' WHERE id = 4");
 
         $parts = array_map(
             static fn(TemplateContext $context): ?int => $context->intOrNull(FilenameTemplateEngine::FILM_PARTS_KEY),
-            $this->loader($db)->load([1, 2, 3])->getValue(),
+            $this->loader($db)->load([1, 2, 3, 5, 6])->getValue(),
         );
         ksort($parts);
 
-        self::assertSame([1 => 2, 2 => 2, 3 => null], $parts);
+        self::assertSame([1 => 2, 2 => 2, 3 => null, 5 => null, 6 => null], $parts);
     }
 
     /**

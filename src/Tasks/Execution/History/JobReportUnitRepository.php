@@ -234,6 +234,33 @@ class JobReportUnitRepository
     }
 
     /**
+     * Removes the units of a run that no file row of the run names, which the listing of a run
+     * that ended while it was still listing its files wrote for the rows it then lost, a few
+     * thousand at a time, and leaves the units whose files the run keeps.
+     *
+     * @return Result<int> How many units were removed.
+     */
+    public function dropUnitsWithoutFiles(int $jobId): Result
+    {
+        $removed = 0;
+        do {
+            $deleted = $this->runner->execute(
+                'DELETE FROM "runtime"."job_data_groups" WHERE id IN (SELECT g.id FROM "runtime"."job_data_groups" g WHERE g.job_id = :job_id AND g.seq IS NOT NULL
+                     AND g.id NOT IN (SELECT l.unit_id FROM "runtime"."job_listed_files" l WHERE l.job_id = :job_id AND l.unit_id IS NOT NULL) LIMIT 5000)',
+                [':job_id' => [$jobId, SQLITE3_INTEGER]],
+                'dropUnitsWithoutFiles',
+                LogCategory::forClass(self::class),
+            );
+            if ($deleted->isFailure()) {
+                return $deleted;
+            }
+            $removed += $deleted->getValue();
+        } while ($deleted->getValue() > 0);
+
+        return Result::successWithInt($removed, 'Units without files removed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Names the unit of each listed file of the run, found by the path the run listed it under.
      * A file with a media_files row is found by that row's path, and one listed by path by its
      * `job_files` row.

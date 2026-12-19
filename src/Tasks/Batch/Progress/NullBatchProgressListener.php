@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Batch\Progress;
 
 use App\Tasks\Batch\Contracts\BatchProgressListener;
+use App\Tasks\Batch\Models\ListedFilesTable;
 use App\Tasks\Execution\Models\TaskRunSummary;
 
 /**
@@ -26,9 +27,9 @@ final class NullBatchProgressListener implements BatchProgressListener
         // Intentionally empty.
     }
 
-    public function onFilesListed(array $files): array
+    public function onFilesListedInTable(ListedFilesTable $table, int $afterSeq, int $lastSeq): void
     {
-        return [];
+        // Intentionally empty: a run with no listener lists no files.
     }
 
     public function onListComplete(int $total, int $scopeFileCount, int $listed): void

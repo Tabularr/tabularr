@@ -41,6 +41,8 @@ final class TitleTagTaskScope
      * @param array<int|string, mixed> $required
      * @param array<int|string, mixed> $excluded
      * @param bool $wholeLibrary whether an empty $targetPaths means every library rather than nothing
+     * @param array{0: string, 1: int}|null $page The page of the scope's files after the path given,
+     *        in the order of their bytes, of at most the count given, or null for every file
      * @return Result<array{paths: list<string>, excluded: int}>
      */
     public function resolve(
@@ -49,6 +51,7 @@ final class TitleTagTaskScope
         array $excluded,
         string $requiredMode,
         bool $wholeLibrary = false,
+        ?array $page = null,
     ): Result {
         $requiredKeys = self::tagKeys($required);
         $excludedKeys = self::tagKeys($excluded);
@@ -101,6 +104,11 @@ final class TitleTagTaskScope
             )";
         }
 
+        $paged = $page !== null;
+        if ($paged) {
+            $bindings[':after_path'] = [$page[0], SQLITE3_TEXT];
+            $bindings[':page_limit'] = [$page[1], SQLITE3_INTEGER];
+        }
         /* sql-identifier: two runs of named placeholders, one per bound tag key */
         $rows = $this->runner->fetchAll(
             'SELECT /* bulk-read-allow: the file paths of one task scope, read by the task worker */ DISTINCT mf.file_path
@@ -108,8 +116,8 @@ final class TitleTagTaskScope
                JOIN media_items mi ON mi.id = mf.media_item_id
               WHERE mf.deleted_at IS NULL
                 AND (' . ($pathPredicates === [] ? '1' : implode(' OR ', $pathPredicates)) . ')
-                AND ' . implode(' AND ', $tagPredicates) . '
-              ORDER BY mf.file_path COLLATE NOCASE',
+                AND ' . implode(' AND ', $tagPredicates)
+                . ($paged ? ' AND mf.file_path > :after_path ORDER BY mf.file_path LIMIT :page_limit' : ' ORDER BY mf.file_path COLLATE NOCASE'),
             $bindings,
             'resolve',
             LogCategory::forClass(self::class),

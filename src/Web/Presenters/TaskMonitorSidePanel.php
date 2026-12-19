@@ -196,7 +196,7 @@ final readonly class TaskMonitorSidePanel
         // The first paths show, the next ones up to the listed limit fold under a disclosure,
         // and the rest are only counted.
         $scopeEntry = static fn(string $path): array => ['label' => self::scopeLabel($path), 'path' => $path];
-        $listed = array_slice($job->targetPaths, 0, SettingsRegistry::TASK_TARGET_PATHS_LISTED);
+        $listed = array_slice($job->listedTargetPaths(), 0, SettingsRegistry::TASK_TARGET_PATHS_LISTED);
         $scope = array_map($scopeEntry, array_slice($listed, 0, SettingsRegistry::TASK_MONITOR_SCOPE_ENTRIES));
         $scopeFolded = array_map($scopeEntry, array_slice($listed, SettingsRegistry::TASK_MONITOR_SCOPE_ENTRIES));
 
@@ -207,7 +207,7 @@ final readonly class TaskMonitorSidePanel
             'presets' => array_values(array_filter($job->presetNames, static fn(string $name): bool => $name !== '')),
             'scope' => $scope,
             'scopeFolded' => $scopeFolded,
-            'scopeUnlisted' => max(0, count($job->targetPaths) - count($listed)),
+            'scopeUnlisted' => max(0, count($job->listedTargetPaths()) - count($listed)),
         ];
     }
 
