@@ -182,7 +182,8 @@ final class TasksDefinitions
             WorkerBatchProgressListenerFactory::class         => autowire(),
             BatchTaskFinalizer::class                         => autowire(),
             SystemTaskCliExecutor::class                      => autowire(),
-            BatchTaskCliExecutor::class                       => autowire(),
+            BatchTaskCliExecutor::class                       => autowire()
+                ->constructorParameter('taskNeeds', get(\App\Tasks\Execution\TaskNeeds::class)),
             CliTaskRunner::class                              => autowire(),
             LibraryScanCliRunner::class                       => autowire(),
             TaskWorkerRunner::class                           => autowire(),

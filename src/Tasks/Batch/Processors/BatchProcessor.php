@@ -881,7 +881,9 @@ class BatchProcessor
             return false;
         }
         $this->processState->markStoppedAtStart($sentence);
-        $this->logger->warning($sentence, LogCategory::forClass(self::class));
+        // The run's failed event carries the sentence to the Events page with the run beside it,
+        // so this line goes to the log alone and makes no second row.
+        $this->logger->info($sentence, LogCategory::forClass(self::class));
 
         return true;
     }

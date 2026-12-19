@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\Batch\Processors;
 
 use App\Config\Cli\RunOptions;
-use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Process\RuntimeProcessContext;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
@@ -28,6 +28,7 @@ use App\Tasks\Execution\TaskRegistry;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Logging\ProvidesBatchLogPresenter;
 use Tests\Support\Tasks\FileNeedsDouble;
 
@@ -39,6 +40,8 @@ use Tests\Support\Tasks\FileNeedsDouble;
 #[AllowMockObjectsWithoutExpectations]
 final class BatchProcessorStartNeedsTest extends TestCase
 {
+    private SpyLogger $logger;
+
     use ProvidesBatchLogPresenter;
 
     private const string SENTENCE = "Tesseract's English model is not installed, and every file of this run needs it, so the run stopped before its first file. Press Install beside Tesseract on Settings → Media Tools.";
@@ -60,6 +63,10 @@ final class BatchProcessorStartNeedsTest extends TestCase
         $definition = (new TaskRegistry())->get('38fe7369');
         self::assertNotNull($definition);
         self::assertSame(self::SENTENCE, TaskEventSentence::forSummary($summary, $definition));
+        // The run's failed event carries the sentence to the Events page with the run beside it,
+        // so the processor's own line stays in the log and makes no second row of it.
+        self::assertSame([], [...$this->logger->messagesAt(LogLevel::Warning), ...$this->logger->messagesAt(LogLevel::Error)]);
+        self::assertContains(self::SENTENCE, $this->logger->messagesAt(LogLevel::Info));
     }
 
     /** A file that can be worked on keeps the run going, and the files are listed as before. */
@@ -91,12 +98,13 @@ final class BatchProcessorStartNeedsTest extends TestCase
         $trackerFactory = self::createStub(GroupCompletionTrackerFactory::class);
         $trackerFactory->method('create')->willReturn(self::createStub(GroupCompletionTracker::class));
         $state = new ProcessState();
+        $this->logger = new SpyLogger();
 
         (new BatchProcessor(
             new \App\Core\Utils\SystemMonotonicClock(),
             $runOptions,
             self::createStub(ProcessorInterface::class),
-            self::createStub(LoggerInterface::class),
+            $this->logger,
             $fileDiscoverer,
             $state,
             self::createStub(BatchRunReporter::class),
