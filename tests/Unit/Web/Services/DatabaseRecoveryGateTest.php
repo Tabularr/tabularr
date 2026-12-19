@@ -288,7 +288,8 @@ final class DatabaseRecoveryGateTest extends TestCase
         self::assertStringContainsString('No backup named backup_gone.db', $response->getBody());
         // The page lists every backup, so a backup that is damaged is no reason to press again
         // on the same one.
-        self::assertStringContainsString('To try again, choose a backup and then Restore Backup.', $response->getBody());
+        // Restore Backup is the page's button, so the sentence draws it as a name.
+        self::assertStringContainsString('To try again, choose a backup and then <span class="option-name">Restore Backup</span>.', $response->getBody());
     }
 
     /**

@@ -2549,9 +2549,6 @@ return [
         'A proxy is not in Trusted Proxies',
         'If a reverse proxy runs at %1$s, add it to Trusted Proxies.',
     ],
-    'src/Web/Services/DatabaseRecoveryGate.php' => [
-        'Choose Restore Backup to try again.',
-    ],
     'src/Web/Services/EpisodeOrderReview.php' => [
         'Media Server: No Match counted.',
         'Media Server: No Match page read.',
