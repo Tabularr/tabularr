@@ -920,7 +920,14 @@ two processes.
    a file in the session folder `WebKernel` sets, and the settings are read again from
    `VersionedCache`. The restarted worker boots again inside the same launch, so the
    "Tabularr started" row on the Events page is written once for each launch, by the first
-   worker that claims it through `LaunchLatch`, and a restart writes none. A worker that
+   worker that claims it through `LaunchLatch`, and a restart writes none. The launch work of
+   `WebRuntimeBootstrapper`, which seeds the presets, lets saved copies follow their templates,
+   and syncs the task catalog, the built-in task presets, and the names made from task labels,
+   runs once for each launch through `LaunchLatch::once()` too, because every part of it writes
+   to the database while the other workers serve pages. The latch stays locked while the work
+   runs, so a worker that boots meanwhile waits for it to end, and it records the launch only
+   when every part finished, so a part that failed runs again at the next boot. A start of the
+   service, an update, and a restore each begin a new launch, which runs the work again. A worker that
    has served nothing since it started counts as released, so the restarted worker refuses the
    next probes and is not restarted again until it serves a page. A person's own Release
    Cached Memory restarts nothing. Measured on a Debian 13 guest with 2,148 files and four
@@ -943,19 +950,31 @@ two processes.
    names the process's figures as the whole web server's.
 
 What counts as use is a person using the app: opening or reloading a page, a click, typing, a
-dialog that opens, a scroll that loads rows, and an action. A request an open page sends by
+dialog that opens, a scroll that loads rows, an action, and a video or audio that plays in a
+page. A request an open page sends by
 itself does not count, such as a live update's refresh of the task activity or the status cards,
 the library figures' timer, and the requests a page sends again when its live updates reconnect,
 so a tab left open with nobody at it no longer keeps the workers from their release while a task
 runs. `web/assets/js/app/page-sent-requests.js` sets `WorkerActivity::SENT_BY_PAGE_HEADER` on
-every request HTMX sends and every `fetch()` the page makes, unless a pointer press, a key, the
-mouse wheel, a touch, the page's own opening, or the page coming to the front happened in the
-`PERSON_GRACE_MS` before it, three seconds, which a search field's debounce and a dialog's own
-parts fit in. It tells a person's request from the page's own by what the person did rather than
-by a list of requests, so a refresh added later is marked without anyone listing it, and
-`tests/js/page-sent-requests.test.js` fails when a request leaves the page another way. A request
-without the header counts, which keeps a browser that sends none, a beacon, and a playing video
-counted as use. A picture a page loads does not count, such as a title's fanart in a row a live
+every request HTMX sends and every `fetch()` the page makes, unless a pointer press or release, a
+key, the mouse wheel, a touch, a drag or its drop, the page's own opening, or the page coming to
+the front happened in the `PERSON_GRACE_MS` before it, three seconds, which a search field's
+debounce and a dialog's own parts fit in. A video or audio that plays counts as the person's input
+for as long as it plays, through the `timeupdate` event it fires several times a second, so the
+segments and the HLS keep-alive its player asks for count as use, while a paused player's
+keep-alive, which goes out once a minute through `fetch()`, does not. It tells a person's request
+from the page's own by what the person did rather than by a list of requests, so a refresh added
+later is marked without anyone listing it, and `tests/js/page-sent-requests.test.js` fails when a
+request leaves the page another way, or when a module other than the listed ones sends a beacon,
+which cannot carry the header and is kept for a page or a dialog that goes away. A request without
+the header counts, which keeps a browser that sends none, a beacon, and a video the browser plays
+from Tabularr's address counted as use. A person can use a page for minutes without the page
+sending anything, such as while typing a long text into a dialog's form or watching a video the
+browser has already loaded, so after the person acts the page sends a presence note to
+`WorkerActivity::PRESENCE_PATH` once nothing of the person's has reached the server for
+`PRESENCE_NOTE_MS`, one minute, and the note counts as use. It goes out three seconds after the
+input, so a click whose own request counted sends none, and at most once a minute for a tab, which
+keeps the shortest idle window of five minutes from passing while a person is at the page. A picture a page loads does not count, such as a title's fanart in a row a live
 update drew again, because it cannot carry the header and the page it belongs to counted when a
 person opened it: every browser asks for an image with an Accept header that begins with
 `image/`, over plain HTTP too, while the same address opened in a tab of its own asks for HTML.
@@ -988,9 +1007,9 @@ thread through its admin endpoint, which the release does not use.
 
 | Web workers | After the start | After the pages | After the idle release | Given back | FrankenPHP's reboot instead |
 |---|---|---|---|---|---|
-| 2 | 217 | 290 | 251 | 39 | 268 to 267 |
-| 4 | 258 | 389 | 306 | 83 | 354 to 338 |
-| 8 | 339 | 512 | 377 | 135 | 485 to 462 |
+| 2 | 218 | 291 | 252 | 39 | 269 to 268 |
+| 4 | 259 | 389 | 307 | 82 | 354 to 339 |
+| 8 | 340 | 512 | 377 | 135 | 485 to 463 |
 
 The restart gives back most of what the pages added, more as more workers served pages: 53% of it
 with 2 workers, 63% with 4, and 78% with 8, where 2 of the 8 had served nothing and had nothing to

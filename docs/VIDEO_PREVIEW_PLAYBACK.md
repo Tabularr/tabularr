@@ -537,7 +537,10 @@ Closing a player, loading the page again, and leaving the page each send the ses
 which ends ffmpeg at once. A browser that crashes, loses its network, or sleeps sends nothing,
 so the server learns it from silence. Every playlist and segment request touches the session's
 `.hls.alive`, and an open player sends `POST …/hls/{audioTrack}/alive` with the session's query
-every minute, paused or not, which touches it too. `HlsIdleSessionDuty`, in the background
+every minute, paused or not, which touches it too. The request goes through `fetch()`, which marks
+it as the page's own unless a person acted or the video played in the three seconds before it, so a
+playing video keeps the web workers from Release Idle Memory and a paused one left in a tab does not,
+as the paragraph of [PROCESS_LIFECYCLE.md](PROCESS_LIFECYCLE.md) on what counts as use says. `HlsIdleSessionDuty`, in the background
 runner, looks every 30 seconds and ends a session whose marker is more than five minutes old: it
 stops ffmpeg and deletes the whole folder, so a player that wakes from sleep asks for a segment
 and starts a new conversion rather than being told playback was canceled. A session without the
