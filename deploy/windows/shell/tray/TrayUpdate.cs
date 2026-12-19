@@ -67,7 +67,7 @@ namespace Tabularr.Tray
                     return;
                 }
             }
-            string answer = Path.Combine(folder, "answer-" + token + "-" + Process.GetCurrentProcess().SessionId + ".txt");
+            string answer = Path.Combine(folder, "answer-" + token + "-" + Process.GetCurrentProcess().SessionId + "-" + WindowsIdentity.GetCurrent().User.Value + ".txt");
             string claim = Path.Combine(folder, "claim-" + token + ".txt");
             try
             {

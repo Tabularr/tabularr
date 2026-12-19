@@ -80,7 +80,8 @@ All notable changes to this project are documented here. The format follows
   name rather than delete it. Under the backups, a list now shows each such file with its date and
   its size, its `-wal`, `-shm`, and journal files counted with it, and Delete asks first and
   deletes only that file and its own `-wal`, `-shm`, and journal files. Tabularr still never deletes
-  one itself, and the list does not show while there are none.
+  one itself. The list is a section of its own, Set-Aside Files, which On This Page names, and the
+  page has it only while there are such files.
 - **Deploy — Install Update installs a new release on the Mac app and the Linux packages.** The
   .deb, the .rpm, and the Arch Linux package install a small updater that runs as root only when
   Tabularr asks it to. It reads the signed release list itself, installs only the newest release on
@@ -88,8 +89,12 @@ All notable changes to this project are documented here. The format follows
   on and otherwise from the checked package file, with apt, dnf, zypper, or pacman, and refuses
   while `updates.feed_url` in config.json is `off`. Removing the package removes what it made. The
   Mac app downloads the disk image, checks that Tabularr's developer signed the app in it and that
-  Apple notarized it, replaces itself, and opens the new version. Docker, Podman, and Homebrew keep
-  their commands, and the Podman guide says how Podman can update Tabularr by itself.
+  Apple notarized it, replaces itself, and opens the new version. A Windows service whose account is
+  not an administrator, such as the one Windows gives a new service, asks the Tabularr tray icon of
+  a person signed in to Windows to check the installer against the signed release list and start it
+  after Windows asks them, one person at a time, and when nobody does, it says what each person
+  answered and names the checked file. Docker, Podman, and Homebrew keep their commands, and the
+  Podman guide says how Podman can update Tabularr by itself.
 - **Deploy — The Updates card lists what the versions you skip ask before you update.** When a
   version between yours and the new release has a Before You Update entry in its release notes, the
   card lists its title above the install button, oldest version first, and the confirmation asks
@@ -98,8 +103,9 @@ All notable changes to this project are documented here. The format follows
   anything, Tabularr keeps a copy of config.json in the backup folder, beside the backup of the
   database, with the same name and `.config.json` at its end, and removes the copy with that backup.
   An older version stops partway through its install when it finds a config.json that a newer
-  version wrote, so the manual's Go Back to an Older Version now says to put that copy back first,
-  with the commands for each kind of install.
+  version wrote. Installing an older .deb now sets the newer config.json aside and puts that copy
+  back by itself, and the manual's Go Back to an Older Version gives the commands that put it back
+  first for every other kind of install.
 
 - **Deploy — An update that fails at the same step three times stops and says how to go back.**
   The Updating the Database page no longer tries the same step again and again. After the third try
@@ -1115,6 +1121,17 @@ All notable changes to this project are documented here. The format follows
   video and the video stays. Such a row now shows the size it adds, such as +69.35 KB Added, with no
   share or bar, the totals and the sorts by size and by share count only what Accept replaces, and
   the page and the Accept button say that a new file is put beside its original.
+- **Deploy — After an install or an update on Windows, the first page opens without the wait.**
+  Microsoft Defender reads each new program file the first time it is opened, which made the first
+  page after an install or an update take about 15 seconds on a computer with two cores. Setup now
+  opens that page itself before it finishes, for up to 90 seconds, so Defender reads the files then.
+- **Deploy — The install log of a Windows service no longer says the server did not stay up when
+  it is still starting.** Setup gave each request to the new server 5 seconds and stopped asking
+  after 30, which a first start on a computer with two cores did not meet, so the log pointed at
+  the server's error output although the server was running. Setup now waits up to 90 seconds.
+- **Deploy — Install Update does not install while a task that started during the download runs.**
+  It reads the running tasks again before Setup starts on Windows and before the package manager
+  runs on Linux, and stops the update when one is running.
 - **Deploy — A step of an update that is tried again keeps its number.** The Updating the
   Database page and the page of an update that stopped give a step the number its first try gave
   it, such as Step 34 of 37, where a later try counted only the steps left.

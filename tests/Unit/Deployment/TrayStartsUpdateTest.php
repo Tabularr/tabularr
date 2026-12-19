@@ -55,6 +55,17 @@ final class TrayStartsUpdateTest extends TestCase
         self::assertMatchesRegularExpression('/SetupName = new Regex\(@"\^\[A-Za-z0-9\._-\]\+\\\\\.exe\$"\)/', $tray, 'The request names a file in the update folder and nothing more.');
     }
 
+    /**
+     * Each account writes its answer to a file only it and the service may change, so two accounts
+     * in one session, such as a program started as another user, need a file each.
+     */
+    public function testEachAccountAnswersInAFileOfItsOwn(): void
+    {
+        $tray = self::read('deploy/windows/shell/tray/TrayUpdate.cs');
+
+        self::assertStringContainsString('"answer-" + token + "-" + Process.GetCurrentProcess().SessionId + "-" + WindowsIdentity.GetCurrent().User.Value + ".txt"', $tray);
+    }
+
     public function testTheTrayLooksForARequestOnlyForTheWindowsService(): void
     {
         self::assertStringContainsString("if (latest.Shape == \"service\")\n                {\n                    TrayUpdate.Look(", self::read('deploy/windows/shell/tray/TrayIcon.cs'));
