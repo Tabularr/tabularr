@@ -179,8 +179,9 @@ class ProcessedFileLineageService
     }
 
     /**
-     * Records a produced sidecar under the source file's media item.
-     * An earlier live row at the destination becomes processed history.
+     * Records a file a task adds beside its source, a side file or a video or audio file kept with
+     * the source, on a line of its own. An earlier live row at the destination becomes processed
+     * history, and the new file continues its line.
      *
      * @return Result<array<string, mixed>>
      */
@@ -188,16 +189,17 @@ class ProcessedFileLineageService
     {
         $now = DbClock::now();
         // A side file has a line of its own, which names the source's video, so a subtitle a task
-        // extracts or joins is never a version of the video. See docs/MEDIA_IDENTITY.md "A side file
-        // has a line of its own".
-        $lineId = null;
-        if (!FileTypeService::isPrimaryMediaExtension(strtolower(pathinfo($newPath, PATHINFO_EXTENSION)))) {
-            $line = $this->mediaIdentityRepository->lineForAddedSideFile($sourceMediaFileId, $newPath, $now)->log($this->resultHandler, __METHOD__);
-            if ($line->isFailure()) {
-                return $line;
-            }
-            $lineId = $line->getValue();
+        // extracts or joins is never a version of the video. A video or audio file added beside its
+        // source, as the audio track Extract Audio writes beside its video, is another physical file
+        // of the same episodes, so it has a line of its own that holds what the source's line holds. See
+        // docs/MEDIA_IDENTITY.md "A side file has a line of its own" and "A line per file".
+        $line = FileTypeService::isPrimaryMediaExtension(strtolower(pathinfo($newPath, PATHINFO_EXTENSION)))
+            ? $this->mediaIdentityRepository->lineForAddedMediaFile($sourceMediaFileId, $newPath, $now)->log($this->resultHandler, __METHOD__)
+            : $this->mediaIdentityRepository->lineForAddedSideFile($sourceMediaFileId, $newPath, $now)->log($this->resultHandler, __METHOD__);
+        if ($line->isFailure()) {
+            return $line;
         }
+        $lineId = $line->getValue();
         /** @var Result<array{new_media_file_id: int}> $result */
         $result = $this->mediaFileLifecycleRepository->registerProducedFile(
             $sourceMediaFileId,

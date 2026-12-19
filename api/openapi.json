@@ -4762,7 +4762,7 @@
                                                 "key": "3bb18fdb",
                                                 "handle": "remove-audio-in-other-languages",
                                                 "name": "Remove Audio in Other Languages",
-                                                "description": "Non-English audio tracks are removed from MKV, MP4, M4V, and MOV files. Each file keeps its container and at least one audio track.",
+                                                "description": "Audio tracks in languages other than the ones to keep, English by default, are removed from MKV, MP4, M4V, and MOV files. Each file keeps its container and at least one audio track.",
                                                 "category": "audio",
                                                 "source": "built_in",
                                                 "writesFiles": true,
@@ -4817,12 +4817,25 @@
                                                         "unit": null
                                                     },
                                                     {
-                                                        "key": "auto_accept",
-                                                        "type": "boolean",
-                                                        "name": "Auto-accept Output",
-                                                        "description": "Output replaces the original as soon as it passes verification. When this is off, the output waits in Staged Files until you accept or reject it.",
-                                                        "default": true,
-                                                        "choices": null,
+                                                        "key": "finished_output",
+                                                        "type": "choice",
+                                                        "name": "Finished Output",
+                                                        "description": "What happens to a task's output once it passes verification. Install puts it in place of the original at once. Always Wait keeps it in Staged Files until you accept or reject it. Wait When Unsure installs it unless the task is unsure of it, by the measure its manual page gives, and then keeps it in Staged Files.",
+                                                        "default": "install",
+                                                        "choices": [
+                                                            {
+                                                                "value": "always-wait",
+                                                                "label": "Always Wait"
+                                                            },
+                                                            {
+                                                                "value": "wait-when-unsure",
+                                                                "label": "Wait When Unsure"
+                                                            },
+                                                            {
+                                                                "value": "install",
+                                                                "label": "Install"
+                                                            }
+                                                        ],
                                                         "minimum": null,
                                                         "maximum": null,
                                                         "unit": null

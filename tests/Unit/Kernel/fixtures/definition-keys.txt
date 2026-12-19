@@ -113,6 +113,7 @@ App\Core\Diagnostics\SqliteMemoryReleaser
 App\Core\Diagnostics\SqlitePageCacheReporter
 App\Core\Diagnostics\StartupBanner
 App\Core\Diagnostics\TaskWorkerRuns
+App\Core\Diagnostics\WebServerMemory
 App\Core\Diagnostics\WebTierActivityStamp
 App\Core\Diagnostics\WindowsProcessTable
 App\Core\Events\FlushedEventsAnnouncer

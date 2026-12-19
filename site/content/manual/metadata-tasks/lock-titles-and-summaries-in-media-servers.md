@@ -1,6 +1,6 @@
 ---
 title: Lock Titles and Summaries in Media Servers
-description: Lock Titles and Summaries in Media Servers keeps the titles and summaries that Plex, Jellyfin, and Emby show now for episodes and movies, so a refresh or a change of episode order does not replace them. It locks them on every server that holds the series or movie, writes no text of its own, and one click undoes a run.
+description: Lock Titles and Summaries in Media Servers keeps the titles and summaries that Plex, Jellyfin, and Emby show now for episodes and movies, so a metadata refresh or a change of episode order does not replace them. It locks them on every server that holds the series or movie, writes no text of its own, and one click undoes a run.
 order: 3
 covers:
   - task:20c92dd9
@@ -27,7 +27,7 @@ Reach for it when an ended series or a movie is right in your media server today
 
 ## What it does
 
-A media server fetches the title and summary of an episode or a movie again when it refreshes it, and Plex also does when the series' order changes. A locked field is left as it is.
+A media server fetches the title and summary of an episode or a movie again when it refreshes its metadata, and Plex also does when the series' order changes. A locked field is left as it is.
 
 <!-- fold What is a locked field? -->
 
@@ -129,7 +129,7 @@ The *Edit Metadata* dialog of Jellyfin and Emby can also lock an item as a whole
 
 ### An NFO file beside an Emby video
 
-Emby reads the NFO file beside a video, if there is one, when it refreshes the item. With Replace All Metadata chosen for the refresh in Emby, an NFO file that names no locked fields takes the lock away, though the text stays for that refresh. The next refresh then replaces it. Run the task again after such a refresh.
+Emby reads the NFO file beside a video, if there is one, when it refreshes the metadata of the item. With Replace All Metadata chosen for the metadata refresh in Emby, an NFO file that names no locked fields takes the lock away, though the text stays for that metadata refresh. The next metadata refresh then replaces it. Run the task again after such a metadata refresh.
 
 ### Another task on the same series
 
@@ -145,7 +145,7 @@ A series whose server does not answer fails, the run asks that server nothing mo
 
 ### The server refreshes the series at the same time
 
-A refresh may change a text at the moment it is locked. The server then keeps the new one, and the result says how many. *Undo Lock* unlocks them too. Wait for the refresh to end and run the dry run again if the new text is not the one you want.
+A metadata refresh may change a text at the moment it is locked. The server then keeps the new one, and the result says how many. *Undo Lock* unlocks them too. Wait for the metadata refresh to end and run the dry run again if the new text is not the one you want.
 
 ## Examples
 
