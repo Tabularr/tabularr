@@ -24,7 +24,10 @@ declare(strict_types=1);
  * account can read and only root can write, as Setup does on Windows: `started`, then `checked`
  * once nothing is left that stops it before the install, or `refused` or `failed` with the reason,
  * and `installed` with the new version at the end. The app's Install Update task waits for
- * `checked` or a refusal, and the Updates card shows a refusal or a failure.
+ * `checked` or a refusal, and the Updates card shows a refusal or a failure. After `checked` it
+ * waits a few seconds, in which the app may write the request's token into
+ * /run/tabularr/update-stop, because a task started while the package downloaded, and then it
+ * installs nothing.
  *
  * Its record of the newest feed it accepted from each key is /var/lib/tabularr-update, and its
  * download folder /var/cache/tabularr-update, which it empties when it ends. Both exist only once
@@ -36,6 +39,7 @@ final class TabularrRootUpdater
     public const array PATHS = [
         'program'  => '/opt/tabularr',
         'request'  => '/run/tabularr/update-request',
+        'stop'     => '/run/tabularr/update-stop',
         'outcomes' => '/run/tabularr-update',
         'state'    => '/var/lib/tabularr-update',
         'cache'    => '/var/cache/tabularr-update',
@@ -55,9 +59,21 @@ final class TabularrRootUpdater
 
     private const int FEED_BYTES = 1_048_576;
 
+    /** How long the feed may take, which is the app's own limit for any request, because it is a small document. */
+    private const int FEED_SECONDS = 120;
+
     private const int FILE_BYTES = 1_073_741_824;
 
-    /** The time the app's task has to write its last state after `checked`, before the service stops. */
+    /** How long the package may take to download, which is the app's own limit for the Windows installer. */
+    private const int FILE_SECONDS = 3600;
+
+    /** The longest request the app writes: a channel name, a token, and their two line ends. */
+    private const int REQUEST_BYTES = 128;
+
+    /**
+     * The time the app's task has after `checked` to read its tasks again, ask for a stop, and
+     * write its last state, before the package manager stops the service.
+     */
     private const int GRACE_SECONDS = 5;
 
     private const array EXTENSIONS = ['deb' => '.deb', 'rpm' => '.rpm', 'arch' => '.pkg.tar.zst'];
@@ -65,7 +81,7 @@ final class TabularrRootUpdater
     /** @var array<string, string> */
     private array $paths;
 
-    /** @var Closure(string, string, int): ?string Downloads a URL to a file, and returns why it could not or null. */
+    /** @var Closure(string, string, int, int): ?string Downloads a URL to a file within a size and a time, and returns why it could not or null. */
     private Closure $fetch;
 
     /** @var Closure(list<string>): array{int, string} Runs a program, and returns its exit code and output. */
@@ -91,13 +107,25 @@ final class TabularrRootUpdater
     /** Takes the request, installs what it may, and says how far it came. */
     public function run(): int
     {
-        [$channel, $this->token] = $this->takeRequest();
+        [$wellFormed, $channel, $this->token] = $this->takeRequest();
         $installed = $this->installedVersion();
         foreach (glob($this->paths['outcomes'] . '/outcome-*.txt') ?: [] as $earlier) {
             @unlink($earlier);
         }
         $this->say($installed, 'started', '');
+        // PHP ends on a fatal error, such as one of memory, without a catch, so the outcome says so
+        // then, because the app's task waits for an answer after `started`.
+        $finished = false;
+        register_shutdown_function(function () use (&$finished, $installed): void {
+            $error = error_get_last();
+            if (!$finished && $error !== null && in_array($error['type'], [E_ERROR, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
+                $this->say($installed, 'failed', 'The updater stopped on an error it did not expect: ' . $error['message']);
+            }
+        });
         try {
+            if (!$wellFormed) {
+                throw new TabularrUpdateStopped('refused', 'The update request is not one Tabularr writes, so nothing was installed.');
+            }
             if ($installed === '') {
                 throw new TabularrUpdateStopped('failed', 'The updater could not read which version is installed, so nothing was installed.');
             }
@@ -106,6 +134,9 @@ final class TabularrRootUpdater
             $install = $this->installCommand($kind, $version, $file);
             $this->say($installed, 'checked', $version);
             ($this->sleep)(self::GRACE_SECONDS);
+            if ($this->token !== '' && hash_equals($this->token, $this->takeStop())) {
+                throw new TabularrUpdateStopped('refused', 'Tabularr stopped the update before it was installed, because a task started while the update was downloaded.');
+            }
             [$code, $output] = ($this->run)($install);
             if ($code !== 0) {
                 throw new TabularrUpdateStopped('failed', 'The package manager did not install ' . $version . '. It said: ' . self::tail($output));
@@ -123,7 +154,13 @@ final class TabularrRootUpdater
             $this->say($installed, $stopped->outcome, $stopped->getMessage());
 
             return $stopped->outcome === 'refused' ? 0 : 1;
+        } catch (Throwable $error) {
+            $this->keepRunning();
+            $this->say($installed, 'failed', 'The updater stopped on an error it did not expect: ' . $error->getMessage());
+
+            return 1;
         } finally {
+            $finished = true;
             foreach (glob($this->paths['cache'] . '/*') ?: [] as $file) {
                 @unlink($file);
             }
@@ -132,30 +169,90 @@ final class TabularrRootUpdater
     }
 
     /**
-     * The channel the request names, or '' for the installed build's own, and its token, a random
-     * number of 32 hexadecimal digits, or ''. The request is moved into a folder only root can write
-     * before it is read, so the service account cannot change it between the check of what it is
-     * and the read, and anything but a short plain file is ignored.
+     * Whether the request is one the app writes, the channel it names, or '' for the installed
+     * build's own, and its token, a random number of 32 hexadecimal digits, or ''.
      *
-     * @return array{string, string}
+     * The request is moved into a folder only root can write before it is read, under a name of
+     * its own, so the service account can change it neither between the check of what it is and the
+     * read nor by leaving something that blocks the next request. Anything but a short plain file
+     * is no request the app writes. No request at all is root starting the updater itself, which
+     * updates on the installed build's own channel.
+     *
+     * @return array{bool, string, string}
      */
     private function takeRequest(): array
     {
-        $taken = $this->paths['outcomes'] . '/request';
         @mkdir($this->paths['outcomes'], 0o755, true);
-        @unlink($taken);
+        $taken = $this->paths['outcomes'] . '/request-' . bin2hex(random_bytes(8));
         if (!@rename($this->paths['request'], $taken)) {
-            return ['', ''];
+            return [true, '', ''];
         }
-        $info = @lstat($taken);
-        $text = is_array($info) && ($info['mode'] & 0o170000) === 0o100000 && $info['size'] <= 128 ? (string) @file_get_contents($taken) : '';
-        @unlink($taken);
+        $text = self::readSmall($taken, self::REQUEST_BYTES);
+        self::remove($taken);
+        if ($text === null) {
+            return [false, '', ''];
+        }
         [$channel, $token] = array_pad(array_map(trim(...), explode("\n", $text, 3)), 2, '');
 
         return [
+            true,
             preg_match('/^[a-z0-9][a-z0-9-]{0,31}$/D', $channel) === 1 ? $channel : '',
             preg_match('/^[0-9a-f]{32}$/D', $token) === 1 ? $token : '',
         ];
+    }
+
+    /**
+     * The token of the app's request to stop before the install, or '', taken out of the service
+     * account's reach before it is read, as the request is.
+     */
+    private function takeStop(): string
+    {
+        $taken = $this->paths['outcomes'] . '/stop-' . bin2hex(random_bytes(8));
+        if (!@rename($this->paths['stop'], $taken)) {
+            return '';
+        }
+        $text = self::readSmall($taken, self::REQUEST_BYTES);
+        self::remove($taken);
+
+        return trim((string) $text);
+    }
+
+    /**
+     * The contents of a plain file of at most `$limit` bytes, or null for anything else. The file is
+     * opened before it is looked at, and what is read is what was looked at, so a file swapped or
+     * grown after the look is never read past the limit.
+     */
+    private static function readSmall(string $path, int $limit): ?string
+    {
+        $handle = @fopen($path, 'rb');
+        if ($handle === false) {
+            return null;
+        }
+        $info = @fstat($handle);
+        $text = is_array($info) && ($info['mode'] & 0o170000) === 0o100000 && $info['size'] <= $limit ? @fread($handle, $limit + 1) : false;
+        fclose($handle);
+
+        return is_string($text) && strlen($text) <= $limit ? $text : null;
+    }
+
+    /**
+     * Removes a request taken into root's folder. One that is a folder is emptied of what it holds
+     * directly, links and files alike, without following any of them, and removed, and one that
+     * holds folders of its own stays until the next restart empties /run.
+     */
+    private static function remove(string $path): void
+    {
+        if (is_dir($path) && !is_link($path)) {
+            foreach (@scandir($path) ?: [] as $entry) {
+                if ($entry !== '.' && $entry !== '..' && !@unlink($path . '/' . $entry)) {
+                    @rmdir($path . '/' . $entry);
+                }
+            }
+            @rmdir($path);
+
+            return;
+        }
+        @unlink($path);
     }
 
     /** The installed version as the app names it, from the constants the package stamped, or ''. */
@@ -216,7 +313,7 @@ final class TabularrRootUpdater
     {
         $address = $this->feedAddress();
         $target = $this->cacheFile('feed.json');
-        $problem = ($this->fetch)($address, $target, self::FEED_BYTES);
+        $problem = ($this->fetch)($address, $target, self::FEED_BYTES, self::FEED_SECONDS);
         $document = $problem === null ? (string) @file_get_contents($target) : '';
         if ($problem !== null) {
             throw new TabularrUpdateStopped('failed', 'The update feed could not be read: ' . $problem);
@@ -268,11 +365,11 @@ final class TabularrRootUpdater
     /** The feed's address from config.json, as the app reads it, or a refusal where checks are off. */
     private function feedAddress(): string
     {
+        // The service account owns the data root, so the file is read only within its limit, as
+        // whatever it is when it is opened, and never through a link.
         $file = $this->paths['data'] . '/config.json';
-        $info = @lstat($file);
-        $config = is_array($info) && ($info['mode'] & 0o170000) === 0o100000 && $info['size'] <= 4_194_304
-            ? json_decode((string) @file_get_contents($file), true, 64)
-            : null;
+        $text = is_link($file) ? null : self::readSmall($file, 4_194_304);
+        $config = $text === null ? null : json_decode($text, true, 64);
         $global = is_array($config) && is_array($config['global_config'] ?? null) ? $config['global_config'] : [];
         $address = trim(is_string($global['updates.feed_url'] ?? null) ? $global['updates.feed_url'] : '');
         if (strtolower($address) === 'off') {
@@ -410,7 +507,7 @@ final class TabularrRootUpdater
     private function checkedDownload(string $version, array $file, string $extension): string
     {
         $target = $this->cacheFile('Tabularr.' . preg_replace('/[^A-Za-z0-9.~-]/', '_', $version) . $extension);
-        $problem = ($this->fetch)($file['url'], $target . '.part', $file['size'] + 1_048_576);
+        $problem = ($this->fetch)($file['url'], $target . '.part', $file['size'] + 1_048_576, self::FILE_SECONDS);
         if ($problem !== null) {
             throw new TabularrUpdateStopped('failed', "Downloading {$version} failed: {$problem}");
         }
@@ -473,8 +570,8 @@ final class TabularrRootUpdater
         return mb_substr(implode(' ', $lines), -600);
     }
 
-    /** Downloads over HTTPS alone, with the certificate checked, and stops past the size it may have. */
-    private static function download(string $url, string $target, int $maxBytes): ?string
+    /** Downloads over HTTPS alone, with the certificate checked, and stops past the size and the time it may have. */
+    private static function download(string $url, string $target, int $maxBytes, int $seconds): ?string
     {
         $handle = @fopen($target, 'wb');
         if ($handle === false) {
@@ -485,7 +582,7 @@ final class TabularrRootUpdater
             CURLOPT_FILE => $handle, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 5,
             CURLOPT_PROTOCOLS_STR => 'https', CURLOPT_REDIR_PROTOCOLS_STR => 'https',
             CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2, CURLOPT_FAILONERROR => true,
-            CURLOPT_CONNECTTIMEOUT => 30, CURLOPT_TIMEOUT => 3600, CURLOPT_USERAGENT => 'Tabularr-Updater',
+            CURLOPT_CONNECTTIMEOUT => 30, CURLOPT_TIMEOUT => $seconds, CURLOPT_USERAGENT => 'Tabularr-Updater',
             CURLOPT_NOPROGRESS => false, CURLOPT_XFERINFOFUNCTION => static fn($curl, int $total, int $received): int => $received > $maxBytes ? 1 : 0,
         ]);
         $done = curl_exec($curl);
