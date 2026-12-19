@@ -183,6 +183,12 @@ The task runner handles the unit, and no task groups its own rows.
   a batch of the whole run keep a season whole, and a directory batch keeps no unit whole, because
   the folders a run names can part a title. A stop between batches leaves whole units done or not
   reached.
+- A task that compares the files of each season with each other declares
+  `ComparesSeasonFilesInterface`, as the Find Mixed tasks and the Find Abnormal Episode tasks do, and
+  `BatchProcessor` gives it batches of one season whatever batch mode is asked, and logs that it did,
+  because the task takes its batch as the season: a title batch or a batch of the whole run would
+  compare a file with other seasons, and a batch of one file would compare it with none.
+  `SeasonComparingTaskInventoryTest` holds every task whose own batch mode is a season to it.
 - `JobReportUnitRepository` writes one `runtime.job_data_groups` row for each unit, keyed by its
   title folder, or its title folder and season joined by `|`, with a `seq`, a `state`, the mix of
   its files in `counts_json`, and the task's report for the unit in `report_json`. Each listed

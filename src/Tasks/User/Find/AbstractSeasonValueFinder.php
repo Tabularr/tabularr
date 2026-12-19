@@ -15,6 +15,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DisplayUtils;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\Tasks\Batch\Contracts\ComparesSeasonFilesInterface;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
@@ -29,7 +30,7 @@ use App\Tasks\Facts\ReleaseNames;
 use App\Tasks\Logging\BatchLogPresenter;
 
 /** Compares each file's value with the other values in its season. */
-abstract class AbstractSeasonValueFinder extends AbstractBatchProcessor
+abstract class AbstractSeasonValueFinder extends AbstractBatchProcessor implements ComparesSeasonFilesInterface
 {
     public const bool DEFAULT_IGNORE_UNKNOWN = false;
 

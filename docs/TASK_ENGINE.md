@@ -214,10 +214,12 @@ every file, as a run with the whole list does. It does not hold every file's rep
 `BatchContext::itemFinished()` hands the results of each 500 files it has finished to the run,
 which writes their rows and lets their reports go, as `SettingsRegistry::TASK_HAND_OFF_EVERY_FILES`
 sets. A processor with its own `afterBatch()` reads the reports of the whole batch when the batch
-ends, so its run keeps every report until then. Only the command line's `--batch-mode` reaches a
-run: a launch with the Run button or from a schedule carries no batch mode, because the task
-handler drops an option the task does not declare, and the API refuses a preset or a job that
-names one as an option the task does not have.
+ends, so its run keeps every report until then. A task that compares the files of each season,
+through `ComparesSeasonFilesInterface`, gets batches of one season whatever mode is asked, so an
+All run of it works by pages, as TASK_OUTCOMES.md "Report units" says. Only the command line's
+`--batch-mode` reaches a run: a launch with the Run button or from a schedule carries no batch
+mode, because the task handler drops an option the task does not declare, and the API refuses a
+preset or a job that names one as an option the task does not have.
 
 A run of a task that settles its own library files, through `SettlesLibraryFilesInterface`, as List
 Library File History and Add Titles Back to Media Manager do, keeps the whole list, because the

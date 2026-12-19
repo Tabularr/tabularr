@@ -19,6 +19,7 @@ use App\Library\Paths\TitlePathResolver;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Contracts\ClosingNoteInterface;
+use App\Tasks\Batch\Contracts\ComparesSeasonFilesInterface;
 use App\Tasks\Batch\Contracts\LeadsWithConnectionsNotReadInterface;
 use App\Tasks\Batch\Contracts\LeavesScopeUncheckedInterface;
 use App\Tasks\Batch\Contracts\NarrowsFoundFilesInterface;
@@ -49,6 +50,9 @@ use App\Tasks\Logging\BatchLogPresenter;
  */
 class BatchProcessor
 {
+    /** Whether this run's log already says a task that compares seasons works in season batches. */
+    private bool $seasonBatchesSaid = false;
+
     /**
      * @param RunOptions $runOptions
      * @param ProcessorInterface $processorInterface
@@ -127,6 +131,7 @@ class BatchProcessor
     public function run(int $jobId = 0): void
     {
         $codeStart = $this->monotonicClock->now();
+        $this->seasonBatchesSaid = false;
         // Off by default: without --perf-trace no window opens, so every probe across the
         // codebase stays a two-instruction no-op and nothing is printed.
         if ($this->runOptions->isPerfTrace()) {
@@ -241,9 +246,7 @@ class BatchProcessor
             $groupTracker->buildGroupIndex($files);
             PerfTrace::add('group_index', $perfMark);
 
-            $effectiveMode = BatchMode::normalize($this->runOptions->getBatchMode())
-                ?? BatchMode::normalize($this->processorInterface->getDefaultBatchMode())
-                ?? BatchMode::SINGLE;
+            $effectiveMode = $this->askedBatchMode();
             // A unit's work and its row need all of the unit's files in one batch, so a smaller
             // mode is raised to the unit, and a stop between batches leaves whole units done or
             // not reached.
@@ -382,12 +385,32 @@ class BatchProcessor
         return null;
     }
 
+    /**
+     * The batch mode the run asks for, else the task's own, and a season for a task that compares
+     * the files of each season, whatever the run asks for, which it says once in the run's log.
+     */
+    private function askedBatchMode(): string
+    {
+        $asked = BatchMode::normalize($this->runOptions->getBatchMode());
+        if ($this->processorInterface instanceof ComparesSeasonFilesInterface) {
+            if ($asked !== null && $asked !== BatchMode::SEASON && !$this->seasonBatchesSaid) {
+                $this->seasonBatchesSaid = true;
+                $this->logger->info(sprintf(
+                    'This task compares the files of each season, so its batches hold one season rather than the "%s" batches asked for.',
+                    $asked,
+                ), LogCategory::forClass(self::class));
+            }
+
+            return BatchMode::SEASON;
+        }
+
+        return $asked ?? BatchMode::normalize($this->processorInterface->getDefaultBatchMode()) ?? BatchMode::SINGLE;
+    }
+
     /** The run's batch mode, raised to the unit a task reports by when the mode asked for would split one. */
     private function effectiveMode(ReportUnit $unit): string
     {
-        $mode = BatchMode::normalize($this->runOptions->getBatchMode())
-            ?? BatchMode::normalize($this->processorInterface->getDefaultBatchMode())
-            ?? BatchMode::SINGLE;
+        $mode = $this->askedBatchMode();
         $unitMode = $unit->batchMode();
 
         return $unitMode !== null && !$unit->keptWholeBy($mode) ? $unitMode : $mode;
@@ -415,9 +438,7 @@ class BatchProcessor
             return;
         }
         $unit = ReportUnits::of($this->processorInterface);
-        $asked = BatchMode::normalize($this->runOptions->getBatchMode())
-            ?? BatchMode::normalize($this->processorInterface->getDefaultBatchMode())
-            ?? BatchMode::SINGLE;
+        $asked = $this->askedBatchMode();
         $effectiveMode = $this->effectiveMode($unit);
         $unitMode = $unit->batchMode();
         if ($unitMode !== null && !$unit->keptWholeBy($asked)) {

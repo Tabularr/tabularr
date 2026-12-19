@@ -323,6 +323,7 @@ to Failed with the reason.
 | `MediaProcessing\Pipeline\Models\TaskRunFile` | The file processItem() receives. |
 | `MediaProcessing\Pipeline\Services\FileInstaller` | The single way an output replaces or joins a library file. |
 | `Tasks\Batch\Contracts\ClosingNoteInterface` | A task ends its run's closing line with a sentence of its own, such as what it could not check. |
+| `Tasks\Batch\Contracts\ComparesSeasonFilesInterface` | A task that compares the files of each season gets batches of one season, whatever batch mode a run asks for. |
 | `Tasks\Batch\Contracts\LeavesScopeUncheckedInterface` | A run that could not check part of its folders says so, and needs attention without failing. |
 | `Tasks\Batch\Contracts\RunCompletionProcessorInterface` | A task that sums up its run does so once, after the run's last batch. |
 | `Tasks\Batch\Models\BatchContext` | The type of the base class's batch hooks. |

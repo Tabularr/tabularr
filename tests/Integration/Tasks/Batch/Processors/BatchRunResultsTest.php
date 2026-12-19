@@ -8,9 +8,9 @@ use App\Config\AppDataRoot;
 use App\Config\Cli\NamedFilePages;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
-use App\Config\SettingsRegistry;
 use App\Config\Model\LibraryPath;
 use App\Config\Registry\LibraryRegistry;
+use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Migration\MigrationLock;
@@ -35,9 +35,9 @@ use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanStart;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
-use App\Tasks\Execution\History\TaskFileHistoryRepository;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
+use App\Tasks\Batch\Contracts\ComparesSeasonFilesInterface;
 use App\Tasks\Batch\Contracts\NarrowsFoundFilesInterface;
 use App\Tasks\Batch\Contracts\OrdersFoundFilesInterface;
 use App\Tasks\Batch\Contracts\ProvidesOwnFilesInterface;
@@ -63,6 +63,7 @@ use App\Tasks\Batch\Results\ItemResolution;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\SettledFile;
 use App\Tasks\Contracts\Task;
+use App\Tasks\Execution\History\TaskFileHistoryRepository;
 use App\Tasks\Execution\Support\BatchRunStages;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\Support\TaskProgressReporterFactory;
@@ -173,6 +174,34 @@ final class BatchRunResultsTest extends TestCase
                 yield substr(strrchr($task, '\\') ?: $task, 1) . ', ' . BatchMode::DIRECTORY . ', ' . $scope => [$task, BatchMode::DIRECTORY, $scope, SearchMode::FILESYSTEM];
             }
         }
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function modesOfASeasonComparison(): iterable
+    {
+        foreach ([BatchMode::SINGLE, BatchMode::TITLE, BatchMode::DIRECTORY, BatchMode::ALL] as $mode) {
+            foreach ([false, true] as $byPage) {
+                yield $mode . ($byPage ? ', by pages' : ', with the whole list') => [$mode, $byPage];
+            }
+        }
+    }
+
+    /**
+     * A task that compares the files of each season with each other works in batches of one season
+     * whatever batch mode the run asks for, because a batch of a title or of every file would
+     * compare a file with other seasons, and a batch of one file with none.
+     */
+    #[DataProvider('modesOfASeasonComparison')]
+    public function testATaskThatComparesTheFilesOfASeasonWorksInBatchesOfOneSeason(string $mode, bool $byPage): void
+    {
+        $options = ['directories' => [$this->root . '/A-work', $this->shows, $this->root . '/Z-work'], 'check_file_use' => false, 'ask_connections_to_rescan' => false];
+
+        $season = $this->runOnce(RunResultsSeasonComparingTask::class, SearchMode::FILESYSTEM, ['batch_mode' => BatchMode::SEASON] + $options, $byPage);
+        $asked = $this->runOnce(RunResultsSeasonComparingTask::class, SearchMode::FILESYSTEM, ['batch_mode' => $mode] + $options, $byPage);
+
+        self::assertIsArray($season['batches']);
+        self::assertGreaterThan(1, count($season['batches']), 'The library holds more than one season.');
+        self::assertSame($season, $asked);
     }
 
     /** @param class-string<RunResultsTask> $class */
@@ -993,6 +1022,10 @@ final class RunResultsTitleTask extends RunResultsTask {}
 
 #[Task(key: 'run-results-test', label: 'Run Results Test', writesFiles: false, reportUnit: ReportUnit::Season)]
 final class RunResultsSeasonTask extends RunResultsTask {}
+
+/** Compares the files of each season with each other, as Find Mixed Release Groups does. */
+#[Task(key: 'run-results-test', label: 'Run Results Test', writesFiles: false, reportUnit: ReportUnit::Season)]
+final class RunResultsSeasonComparingTask extends RunResultsTask implements ComparesSeasonFilesInterface {}
 
 #[Task(key: 'run-results-test', label: 'Run Results Test', writesFiles: true)]
 final class RunResultsWritingTask extends RunResultsTask {}

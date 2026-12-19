@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\Batch\Progress;
 
-use App\Tasks\Batch\Models\ListedFilesTable;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
+use App\Tasks\Batch\Models\ListedFilesTable;
 use App\Tasks\Execution\Models\TaskRunSummary;
 
 /**

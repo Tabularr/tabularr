@@ -945,6 +945,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — The Find Mixed and Find Abnormal Episode tasks compare each file with its own season
+  in every batch mode.** A run of a Find Mixed task in batches of a title or of every file, which
+  only `--batch-mode` on the command line sets, compared each file with the files of other
+  seasons, and in batches of every file it listed every value of the library in each file's
+  result. The three Find Abnormal Episode tasks did the same, and in batches of a folder or of one
+  file they compared a file with the other files of its folder or with none. These tasks now work
+  one season at a time whatever batch mode is asked, and their task log says so.
 - **Processing — A subtitle read from pictures has fewer wrong cues.** Convert Embedded Picture
   Subtitles to SRT Files writes the star a French broadcaster sets before a line to show who speaks
   as the star, where Tesseract read an x, and keeps a cue that shows only dots as "...". The name

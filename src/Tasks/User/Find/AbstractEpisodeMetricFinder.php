@@ -19,6 +19,7 @@ use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\Tasks\Batch\Contracts\ComparesSeasonFilesInterface;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
@@ -31,7 +32,7 @@ use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Logging\BatchLogPresenter;
 
 /** Computes season averages and per-file deviations for one episode measurement. */
-abstract class AbstractEpisodeMetricFinder extends AbstractBatchProcessor
+abstract class AbstractEpisodeMetricFinder extends AbstractBatchProcessor implements ComparesSeasonFilesInterface
 {
     /** @var array{bitrate: int, filesize: int, duration: float} */
     private array $groupAverages = ['bitrate' => 0, 'filesize' => 0, 'duration' => 0.0];
