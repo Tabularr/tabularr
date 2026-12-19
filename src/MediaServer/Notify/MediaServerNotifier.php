@@ -640,8 +640,9 @@ class MediaServerNotifier
      * @param array<string, list<string>> $moveDestinations Title folders files left => the title folders they went to.
      * @param list<string> $sidecarOnlyTitlePaths The changed titles and the folders files left whose every changed or departed file is an NFO file, other text, or an image.
      * @param list<string> $heldDestinations The title folders files went to that hold files that did not arrive in the scan, so they held files before it.
+     * @param list<string> $goneFiles The files the scan found gone and marked missing.
      */
-    public function afterScanLedger(array $changedTitlePaths, string $triggerSource, array $moveDestinations = [], array $sidecarOnlyTitlePaths = [], array $heldDestinations = []): void
+    public function afterScanLedger(array $changedTitlePaths, string $triggerSource, array $moveDestinations = [], array $sidecarOnlyTitlePaths = [], array $heldDestinations = [], array $goneFiles = []): void
     {
         if ($this->runOptions->isDryRun()) {
             return;
@@ -704,7 +705,34 @@ class MediaServerNotifier
                 }
             }
         }
-        $events = [...array_values($created), ...array_values($deleted)];
+        // A file the scan found gone is told as a file it found added is: one library scan of its
+        // title's folder per run, and of the library's own folder for a file directly in it, under
+        // the same cap. It goes as a deletion, the shape Tabularr's own deletions take, so a server
+        // that reads a folder as gone takes its items away, and a title the ledger or a move names
+        // already is asked for once.
+        $gone = [];
+        $goneFilesOf = [];
+        foreach ($goneFiles as $file) {
+            $file = PathNormalizer::normalize($file);
+            if ($file === '') {
+                continue;
+            }
+            $title = $this->titleFolderOf(PathNormalizer::normalize(dirname($file)));
+            $key = PathNormalizer::onDiskKey($title);
+            if (isset($created[$key]) || isset($deleted[$key])) {
+                continue;
+            }
+            $gone[$key] ??= ['sourcePath' => $title, 'directory' => $title, 'type' => MediaServerUpdateType::Deleted];
+            $goneFilesOf[$key][] = $file;
+            if (in_array(FileTypeService::getCategory(pathinfo($file, PATHINFO_EXTENSION)), [FileTypeService::CATEGORY_TEXT, FileTypeService::CATEGORY_IMAGE], true)) {
+                $sidecarOnly[$key] ??= true;
+            } else {
+                $withMedia[$key] = true;
+            }
+        }
+        $gone = $gone === [] ? [] : $this->withRemovedFolders(array_values($gone), array_merge(...array_values($goneFilesOf)));
+
+        $events = [...array_values($created), ...array_values($deleted), ...$gone];
         $sidecarOnly = array_diff_key($sidecarOnly, $withMedia);
 
         $keys = $this->serverKeys->current();

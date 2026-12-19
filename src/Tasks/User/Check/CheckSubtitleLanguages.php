@@ -178,17 +178,23 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
     #[SkipReason(when: 'A subtitle file is selected on its own and *Subtitle Sources* is Embedded.')]
     private const string EMBEDDED_ONLY = 'This run checks embedded subtitles only';
 
-    #[SkipReason(when: 'The run reads one subtitle of the file, and its text is in the language of its tag.')]
+    #[SkipReason(when: 'The run reads one subtitle of the file that has visible text, and its text is in the language of its tag. A blank subtitle beside it is named in a line below the result.')]
     private const string ONE_MATCHES = "The subtitle's text matches its {language} tag";
 
-    #[SkipReason(when: 'The run reads more than one subtitle of the file, and the text of each is in the language of its tag. The lines below the result name each subtitle.')]
+    #[SkipReason(when: 'The run reads more than one subtitle of the file that has visible text, and the text of each is in the language of its tag. The lines below the result name each subtitle, a blank one included.')]
     private const string EVERY_ONE_MATCHES = "Every subtitle's text matches its language tag";
 
-    #[SkipReason(when: 'The text of each subtitle the check could judge is in the language of its tag, and the lines below the result name the subtitles it could not judge and why. Nobody knows whether those match their tags.', blocked: true)]
+    #[SkipReason(when: 'The text of each subtitle the check could judge is in the language of its tag, and the lines below the result name the subtitles it could not judge and why. Nobody knows whether those match their tags. A blank subtitle is not one the check could not judge, and is named in a line of its own.', blocked: true)]
     private const string EVERY_JUDGED_MATCHES = 'The text matches its language tag in every subtitle the check could judge';
 
-    #[SkipReason(when: 'The check could judge no subtitle of the file, because each is too short or mixed to tell its language, or is tagged with a language the check cannot read. The lines below the result say which.', blocked: true)]
+    #[SkipReason(when: 'The check could judge no subtitle of the file that has visible text, because each is too short or mixed to tell its language, or is tagged with a language the check cannot read. The lines below the result say which, and name a blank subtitle beside them.', blocked: true)]
     private const string NONE_JUDGED = 'The check could not judge the language of any subtitle';
+
+    #[SkipReason(when: 'The run reads one subtitle of the file, and it is blank: it has no cues, or every cue holds only spaces, zero-width spaces, or markup, such as the blank track *Add Blank Forced Subtitle Tracks* adds. Nothing in it can disagree with its tag.')]
+    private const string ONE_BLANK = 'The subtitle is blank, so it has no language to check';
+
+    #[SkipReason(when: 'The run reads more than one subtitle of the file, and each is blank: it has no cues, or every cue holds only spaces, zero-width spaces, or markup. The lines below the result name each subtitle.')]
+    private const string EVERY_BLANK = 'Every subtitle is blank, so none has a language to check';
 
     #[SkipReason(when: 'The run already flagged a subtitle of the file, under its video or on its own, so the subtitle is listed once.')]
     private const string LISTED_ELSEWHERE = "A subtitle's text does not match its language tag, as listed under {file}";
@@ -360,6 +366,9 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
 
             return ItemResult::skipped($skip, 'No subtitle to check.', LogLevel::Verbose);
         }
+        if ($flagged === [] && $this->judgedVerdicts() === []) {
+            return ItemResult::skipped($this->withUnread($this->unflagged()), 'No subtitle with visible text to check.', LogLevel::Verbose);
+        }
         if ($flagged === []) {
             $this->logger->verbose('No mislabeled subtitles found.', LogCategory::forClass(self::class));
 
@@ -368,9 +377,15 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
 
         $summary = implode('; ', $flagged);
         $this->recordFileResult($taskRunFile, null, ['mislabeled_subtitles' => $summary]);
+        $report = FileReport::summary($summary);
+        foreach ($this->verdicts as $verdict) {
+            if ($verdict['verdict'] === LanguageTagVerdict::Blank) {
+                $report = $report->withDetail(FileReportDetail::text(self::verdictText($verdict)));
+            }
+        }
 
         return Result::successWithObject(
-            ProcessOutcome::matched()->withReport(FileReport::summary($summary)),
+            ProcessOutcome::matched()->withReport($report),
             'Mislabeled subtitles found.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
@@ -379,25 +394,62 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
     /**
      * The answer for a file none of whose subtitles is flagged: whether the text of each matches
      * its language tag, and, when there is more than one subtitle or one the check could not
-     * judge, a line for each subtitle that says what the check found.
+     * judge, a line for each subtitle that says what the check found. A blank subtitle has nothing
+     * that can disagree with its tag, so the answer is the one the other subtitles give, as if the
+     * blank ones were not there, and each blank one is named in a line of its own. A file whose
+     * every subtitle is blank says so.
      */
     private function unflagged(): TaskSkip
     {
-        $matched = array_values(array_filter($this->verdicts, static fn(array $verdict): bool => $verdict['verdict'] === LanguageTagVerdict::Matches));
-        $skip = match (true) {
-            $matched === [] => TaskSkip::of(self::NONE_JUDGED),
-            count($this->verdicts) === 1 => TaskSkip::of(self::ONE_MATCHES, language: $this->tagName($matched[0]['tag'] ?? '')),
-            count($matched) === count($this->verdicts) => TaskSkip::of(self::EVERY_ONE_MATCHES),
-            default => TaskSkip::of(self::EVERY_JUDGED_MATCHES),
-        };
-        if (count($this->verdicts) === 1 && $matched !== []) {
+        $judged = $this->judgedVerdicts();
+        if ($judged === []) {
+            if (count($this->verdicts) === 1) {
+                return TaskSkip::of(self::ONE_BLANK);
+            }
+            $skip = TaskSkip::of(self::EVERY_BLANK);
+            foreach ($this->verdicts as $verdict) {
+                $skip = $skip->withDetail(FileReportDetail::text(self::verdictText($verdict)));
+            }
+
             return $skip;
         }
+        $matched = array_values(array_filter($judged, static fn(array $verdict): bool => $verdict['verdict'] === LanguageTagVerdict::Matches));
+        $skip = match (true) {
+            $matched === [] => TaskSkip::of(self::NONE_JUDGED),
+            count($judged) === 1 => TaskSkip::of(self::ONE_MATCHES, language: $this->tagName($matched[0]['tag'] ?? '')),
+            count($matched) === count($judged) => TaskSkip::of(self::EVERY_ONE_MATCHES),
+            default => TaskSkip::of(self::EVERY_JUDGED_MATCHES),
+        };
+        // One subtitle that matches needs no line, because the answer names it, but a blank one
+        // beside it still gets its own.
+        $onlyBlankLines = count($judged) === 1 && $matched !== [];
         foreach ($this->verdicts as $verdict) {
-            $skip = $skip->withDetail(FileReportDetail::text($verdict['subject'] === '' ? $verdict['line'] : $verdict['subject'] . ': ' . $verdict['line']));
+            if (!$onlyBlankLines || $verdict['verdict'] === LanguageTagVerdict::Blank) {
+                $skip = $skip->withDetail(FileReportDetail::text(self::verdictText($verdict)));
+            }
         }
 
         return $skip;
+    }
+
+    /**
+     * The verdicts of the file in hand on subtitles that have visible text.
+     *
+     * @return list<array{subject: string, line: string, verdict: LanguageTagVerdict, tag: string}>
+     */
+    private function judgedVerdicts(): array
+    {
+        return array_values(array_filter($this->verdicts, static fn(array $verdict): bool => $verdict['verdict'] !== LanguageTagVerdict::Blank));
+    }
+
+    /**
+     * A verdict's line below the result, led by the track or the file name it is about.
+     *
+     * @param array{subject: string, line: string, verdict: LanguageTagVerdict, tag: string} $verdict
+     */
+    private static function verdictText(array $verdict): string
+    {
+        return $verdict['subject'] === '' ? $verdict['line'] : $verdict['subject'] . ': ' . $verdict['line'];
     }
 
     /**
@@ -480,7 +532,7 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
         $cueList = $cues->getValue();
         // A subtitle file the run was given on its own is the row's own file, so its answer
         // needs no name, and a subtitle file beside a video is named by its file name.
-        $label = $this->judge($this->languageTagChecker->check(self::cueText($cueList), $tag), $videoStem === null ? '' : $name, $name, $cueList);
+        $label = $this->judge($this->languageTagChecker->checkCues($cueList, $tag), $videoStem === null ? '' : $name, $name, $cueList);
         $last = array_key_last($this->verdicts);
         $this->checkedSubtitles[$key]['verdict'] = $last === null ? null : $this->verdicts[$last];
         if ($label !== null) {
@@ -538,7 +590,7 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
             $tag = $track->getLanguage();
             $name = 'Track ' . ($matroska ? $track->getId() : ($track->getStreamOrder() ?? $track->getId()));
             $logSubject = $name . ' ' . (LanguageTagChecker::isUntagged($tag) ? 'undetermined' : $tag);
-            $label = $this->judge($this->languageTagChecker->check(self::cueText($cueList), $tag), $name, $logSubject, $cueList);
+            $label = $this->judge($this->languageTagChecker->checkCues($cueList, $tag), $name, $logSubject, $cueList);
             if ($label !== null) {
                 $this->backUp($taskRunFile, $track);
                 $flagged[] = $label;
@@ -591,6 +643,7 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
             LanguageTagVerdict::Mislabeled, LanguageTagVerdict::Untagged => $tagged . ' the text reads as ' . $readsAs,
             LanguageTagVerdict::Undetermined => $tagged . ' the language of the text could not be told',
             LanguageTagVerdict::Unchecked => 'Tagged ' . $this->tagName($check->tag) . ', a language the check cannot read',
+            LanguageTagVerdict::Blank => 'The track is blank, so it has no language to check',
         };
     }
 
@@ -617,6 +670,11 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
 
         if ($check->verdict === LanguageTagVerdict::Unchecked) {
             $this->logger->verbose($subject . ' is tagged ' . $check->tag . ', a language the check cannot read.', LogCategory::forClass(self::class));
+
+            return false;
+        }
+        if ($check->verdict === LanguageTagVerdict::Blank) {
+            $this->logger->verbose($subject . ' is blank, so it has no language to check.', LogCategory::forClass(self::class));
 
             return false;
         }
@@ -736,11 +794,6 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
         $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
 
         return in_array($extension, ExtensionGroupDefaults::getBuiltInGroup('subtitle'), true);
-    }
-
-    private static function cueText(CueList $cues): string
-    {
-        return LanguageTagChecker::cueText($cues);
     }
 
     /** A start time in the SRT form, `00:01:02,345`. */

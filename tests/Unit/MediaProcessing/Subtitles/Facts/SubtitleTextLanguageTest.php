@@ -48,6 +48,7 @@ final class SubtitleTextLanguageTest extends TestCase
             'english fixture' => (string) file_get_contents(self::FIXTURES . 'The Harbor House (2020).en.srt'),
             'half and half' => DialogueInLanguages::srt([...DialogueInLanguages::ENGLISH, ...DialogueInLanguages::FRENCH], 2),
             'too short' => "1\n00:00:01,000 --> 00:00:02,000\nOui.\n\n",
+            'blank' => "1\n00:00:01,000 --> 00:00:02,000\n<i> </i>\n\n2\n00:00:03,000 --> 00:00:04,000\n\u{200B}\n\n",
         ];
         $tags = ['en', 'eng', 'EN', 'fr', 'fre', 'fra', 'es', 'spa', 'pt-BR', 'nb', 'no', 'und', '', 'xx', 'zz-Latn'];
         $seen = [];
@@ -58,7 +59,7 @@ final class SubtitleTextLanguageTest extends TestCase
             $detection = $facts->language;
             self::assertNotNull($detection, $name);
             foreach ($tags as $tag) {
-                $task = $checker->check(LanguageTagChecker::cueText($cues->getValue()), $tag)->verdict;
+                $task = $checker->checkCues($cues->getValue(), $tag)->verdict;
                 $page = $checker->checkDetection($detection, $tag);
                 self::assertSame($task, $page->verdict, $name . ' tagged "' . $tag . '"');
                 $shown = SubtitleTextLanguage::of($page, static fn(string $t): string => $t, static fn(string $l): string => $l);
@@ -70,6 +71,29 @@ final class SubtitleTextLanguageTest extends TestCase
 
         // The sample reaches every verdict, so the agreement above is not one verdict compared with itself.
         self::assertEqualsCanonicalizing(array_map(static fn(LanguageTagVerdict $v): string => $v->value, LanguageTagVerdict::cases()), array_keys($seen));
+    }
+
+    /**
+     * A subtitle whose cues hold no visible text says Blank subtitle, muted in place of the green
+     * check, and one with no cues at all says so in its timing fact alone.
+     */
+    public function testABlankSubtitleSaysSoOnce(): void
+    {
+        $labels = function (string $srt): array {
+            $content = $this->reader()->read($srt, 'srt');
+            $language = $content->language === null ? null : SubtitleTextLanguage::of(
+                (new LanguageTagChecker(TextLanguageDetectorFactory::real(), new LanguageUtils()))->checkDetection($content->language, 'en'),
+                static fn(string $t): string => 'English',
+                static fn(string $l): string => $l,
+            );
+
+            return array_column(SubtitleRowFacts::describe($content, 12 * 30_000, 23.976, language: $language)->facts(), 'label');
+        };
+
+        self::assertContains('Blank subtitle', $labels("1\n00:00:01,000 --> 00:00:02,000\n<i> </i>\n\n"));
+        $empty = $labels('');
+        self::assertContains('No cues', $empty);
+        self::assertNotContains('Blank subtitle', $empty);
     }
 
     /** A mislabeled subtitle's row says what its text reads as, as a warning with its whole sentence. */

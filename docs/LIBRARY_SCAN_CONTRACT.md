@@ -1678,7 +1678,10 @@ Each pending row retains its origin through queueing and settlement. A later app
 upgrade a discovery row without restarting its read count or due time.
 
 `MediaServerNotifier::afterScanLedger()` sends Created for destination title folders and
-Deleted for move-source title folders to connections set to All Changes. `ScanState` keeps
+Deleted for move-source title folders to connections set to All Changes. It sends Deleted for the
+title folder of each file the scan found gone and marked missing, `ScanState::goneFiles()`, too, once
+per title and under the same cap, and a file gone from a library's own folder reaches the server as
+that folder's one library scan at the run's end, as a file the scan found new there does. `ScanState` keeps
 source folders separately, each with the title folders its files went to, so they never widen the
 changed-title ledger. Plex is asked about a source folder only in a library none of those folders
 is in, and Jellyfin and Emby are told of every one, with a library scan of the folder where the

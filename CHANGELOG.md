@@ -528,6 +528,23 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — The Live and Dry Run switch of Run Task sits in the footer.** It sits left of Cancel,
+  beside the buttons that run, with a thin line between them, so you choose a dry run once you have
+  filled in the options without going back to the top of the dialog. A preset still saves it, and
+  the preset editor keeps it where it was.
+- **Tasks — The recently used tasks of Run Task read as one panel.** Each row on the Recently Used
+  tray takes the tray's faint accent wash and its accent edge, in the light and the dark theme, and a
+  row under the pointer is still a step stronger.
+- **Tasks — Check Actual Subtitle Language tells a blank subtitle apart.** A subtitle with no cues,
+  or whose every cue holds only spaces, zero-width spaces, or markup, such as the blank track Add
+  Blank Forced Subtitle Tracks adds where the subtitles are burned into the picture, reads "The
+  subtitle is blank, so it has no language to check" and is counted under Skipped rather than
+  Blocked, and the language of its text is not read. Beside other subtitles, a blank one leaves the
+  result the others give and gets a line of its own, such as "Track 2: The track is blank, so it has
+  no language to check". The Track Editor counts a blank track any tool made as it counts the one
+  Tabularr adds, and New Subtitles shows such a subtitle as Blank subtitle in place of Language
+  unclear.
+
 - **Settings — Your libraries and connections are kept in one place, the database.** A change on
   the Settings → Libraries or Settings → Connections page is saved at once and stays saved, and a
   start no longer reads config.json to bring them up to date, which took several seconds whenever
@@ -1000,6 +1017,19 @@ All notable changes to this project are documented here. The format follows
   is named Middle English in the run's results when its file name or track says `enm`.
 
 ### Fixed
+
+- **Library — A library scan that finds a file gone tells the media servers.** Plex, Jellyfin, and
+  Emby are sent the same library scan of the title's folder a scan sends for a file it finds added,
+  once per title per run, so a deleted episode or movie no longer stays listed in the server until
+  its own scheduled scan. A file directly in a library's own folder is one library scan of that
+  folder, and past 25 titles in a run nothing is sent, as for files added. No metadata refresh is
+  sent.
+- **Tasks — A title run that changed a title and deferred a file says both.** A Delete Title run
+  that moved the video to the trash and deferred an NFO file modified a moment before reads "1 title
+  changed; 1 file deferred because it is recently modified." rather than "Nothing was processed",
+  and so does every season or title run whose titles changed some files before others were
+  deferred. The run's row on the Tasks page counts such a title as changed beside the deferred
+  one, rather than "Nothing checked".
 
 - **Library — The library band says a library is not counted yet before its first count.** Until
   Update Library Statistics first counts a library, its Recently Added shelf says "Not counted yet"

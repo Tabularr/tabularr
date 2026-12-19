@@ -43,7 +43,7 @@ final class TrackSubtitleIssueEvaluator
         $videoEnd = $durations === [] ? 0 : (int) round(max($durations) * 1000);
         foreach ($subtitles as $track) {
             $analysis = $analysisResults[TrackIssueRef::fromSnapshot($track)->identity()] ?? null;
-            if ($analysis === null || $analysis->placeholder) {
+            if ($analysis === null || $analysis->blank) {
                 continue;
             }
             if ($analysis->signature !== '') {
@@ -92,7 +92,7 @@ final class TrackSubtitleIssueEvaluator
             foreach ($subtitles as $candidate) {
                 $other = $analysisResults[TrackIssueRef::fromSnapshot($candidate)->identity()] ?? null;
                 if ($candidate !== $track && $this->metadata->full($candidate) && $this->groups->language($candidate) === $language
-                    && $other !== null && $other->dialogueAvailable && !$other->placeholder && $other->language?->evidence->value !== 'mixed'
+                    && $other !== null && $other->dialogueAvailable && !$other->blank && $other->language?->evidence->value !== 'mixed'
                     && count($other->dialogue) >= TrackIssuePolicy::MIN_REFERENCE_CUES) {
                     $references[] = [$candidate, $other];
                 }

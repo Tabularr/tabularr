@@ -20,7 +20,7 @@ use App\MediaProcessing\Subtitles\Cleaning\SubtitleRegexProfile;
 final readonly class SubtitleFactsRules
 {
     /** Raise this when what the facts hold or how they are worked out changes, so every kept answer is read again. */
-    public const int VERSION = 12;
+    public const int VERSION = 13;
 
     private string $key;
 

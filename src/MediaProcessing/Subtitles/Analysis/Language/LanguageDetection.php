@@ -49,6 +49,15 @@ final readonly class LanguageDetection
         public LanguageEvidence $evidence,
     ) {}
 
+    /**
+     * The detection of a subtitle with no visible text, which reads no language, so the page that
+     * keeps it and the task that checks languages both call the subtitle blank.
+     */
+    public static function blank(): self
+    {
+        return new self(null, 0.0, null, 0.0, LanguageEvidence::Blank);
+    }
+
     /** A detection for a text with nothing to read. */
     public static function undetermined(): self
     {
