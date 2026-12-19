@@ -106,6 +106,22 @@ readonly class BackupFileProbe
         return null;
     }
 
+    /**
+     * The schema version the header of a database file holds, or null when the file cannot be
+     * read as a database. It opens no connection, so it leaves no `-wal` or `-shm` beside the file.
+     */
+    public static function schemaVersion(string $path): ?int
+    {
+        $header = self::header($path);
+        if ($header === null || strlen($header) < self::HEADER_BYTES || !str_starts_with($header, "SQLite format 3\0")) {
+            return null;
+        }
+        /** @var array{version: int} $fields */
+        $fields = unpack('Nversion', substr($header, self::USER_VERSION_OFFSET, 4));
+
+        return $fields['version'];
+    }
+
     /** The first {@see HEADER_BYTES} of the database a file holds, inflated when it is an archive, or null when they cannot be read. */
     private static function header(string $path): ?string
     {

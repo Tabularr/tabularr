@@ -1179,9 +1179,11 @@ services:
                 - App\Auth\RecoveryAccount
                 - App\Web\Services\DatabaseRecoveryCodes
                 # Backups, support bundles and the restore report, in folders the user chose
-                # for them. They hold the configuration and its keys, so they keep the umask.
+                # for them, and the copy of config.json an update keeps beside its backup. They
+                # hold the configuration and its keys, so they keep the umask.
                 - App\Backup\BackupService
                 - App\Backup\LandingBackup
+                - App\Backup\PreUpdateBackup
                 # The run folders where a backup is made, beside the database in the data root.
                 - App\Backup\BackupWorkingFolder
                 - App\Backup\RestoredSettings
