@@ -666,6 +666,35 @@ final class TasksControllerTest extends TestCase
         self::assertSame(TaskKeys::of(ConvertToMkv::class), $captured['task_key']);
     }
 
+    /**
+     * Retry Blocked posts `blocked=1`, which runs the task again on the blocked files alone, read
+     * by the run's task, so the reasons that task declares blocked pick them.
+     */
+    public function testBlockedRetryTargetsOnlyBlockedFiles(): void
+    {
+        $this->csrf->method('validateRequest')->willReturn(true);
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->terminalJob()));
+        $this->fileHistoryRepo = $this->createMock(TaskFileHistoryRepository::class);
+        $this->fileHistoryRepo->expects($this->once())
+            ->method('getBlockedFilePathsForJob')
+            ->with(7, ConvertToMkv::class, [])
+            ->willReturn(Result::successWithArray(['/library/A/one.mkv']));
+
+        $captured = null;
+        $this->taskHandler->method('launch')->willReturnCallback(function (array $input) use (&$captured): Result {
+            $captured = $input;
+            return Result::successWithArray(['job_id' => 102, 'status' => 'queued']);
+        });
+
+        $response = $this->controller()->retry($this->request(['blocked' => '1'], ['id' => 7]));
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertStringContainsString('"retried_files":1', $response->getBody());
+        self::assertNotNull($captured);
+        self::assertSame(['/library/A/one.mkv'], $captured['target_paths']);
+        self::assertSame(7, $captured['retry_of_job_id']);
+    }
+
     /** Deferred retries use their recorded subset rather than the whole scope or failures. */
     public function testDeferredRetryTargetsOnlyDeferredFilesAndRetainsItsOrigin(): void
     {

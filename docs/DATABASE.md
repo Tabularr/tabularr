@@ -341,7 +341,8 @@ audio track it was read from, and the profile itself compressed with `gzcompress
 byte for each hundredth of a second, the power of the speech band in half-decibel steps under the
 loudest level in `top_db`. `SpeechProfileStore` gives a row back only while the file's size and time
 still match, and Prune History and Logs drops the rows no sync used for `speech_profiles.keep_days`
-and then the ones used longest ago until all of them fit in `speech_profiles.max_mb`.
+and then, with `AudioReadingSpace`, the profiles and the waveforms used longest ago, counted
+together, until both fit in `speech_profiles.max_mb`.
 `media_file_owed_speech_profiles` holds the videos a sync asked for that Read Audio for Subtitle Checks has not
 read yet, with the reason it refused one, such as a video whose audio is only dubbed. `RuntimeSchema`
 creates both, and R107 adds them to an existing `runtime.db`. Both are safe to empty, because a sync
@@ -353,8 +354,9 @@ read, the audio track it was read from, how long the read took in `read_ms`, and
 compressed with `gzcompress`, one byte for each hundredth of a second on a scale of decibels.
 `WaveformStore` gives a row back only while the file's size and time still match and notes its use
 in `used_at`, and Prune History and Logs drops the rows not shown for `speech_profiles.keep_days`
-and then the ones shown longest ago until all of them fit in `speech_profiles.max_mb`, and the rows
-of deleted files. `RuntimeSchema` creates it, and R123 adds it to an existing `runtime.db`. It is
+and the rows of deleted files, and then, with `AudioReadingSpace`, the waveforms and the speech
+profiles used longest ago, counted together, until both fit in `speech_profiles.max_mb`.
+`RuntimeSchema` creates it, and R123 adds it to an existing `runtime.db`. It is
 safe to empty, because the strip reads a waveform again when it finds none.
 
 `cache_speech_checks` in `runtime.db` holds what a check of one subtitle against the audio of its
@@ -652,6 +654,14 @@ case, and links
 each whole-album file that a cue sheet describes to every track the sheet lists, inserting the missing
 volume, tracks, and links and deleting none. One transaction covers it. MEDIA_IDENTITY.md "A line per
 file", "A side file has a line of its own", and "A whole album in one file" cover the rest.
+
+`V360MusicEditions` adds `media_volumes.edition`, empty for every disc and season the version
+before held, and makes `idx_media_volumes_title_number` again with the same name and condition on
+the title, the edition, and the number, removing no index. It then reads each album that has a
+track two songs share and gives each song of another release a track at the same disc and number on its release's edition, as `AlbumEditions` decides for
+a scan, keeping the links it moves in `media_entry_item_spans` and moving its media server rows, while
+the Lidarr rows stay on the album's own edition. One transaction covers it. MEDIA_IDENTITY.md "Two
+releases in one album folder" covers the rest.
 
 ### Change journal
 

@@ -212,9 +212,13 @@ class TrimSubtitlesToVideoDuration extends AbstractBatchProcessor
             return $this->skippedItem(TaskSkip::of(self::NOT_MKV), LogCategory::forClass(self::class));
         }
 
-        $data = $this->mkvMergeProvider->getMetadata($taskRunFile);
+        $metadata = $this->mkvMergeProvider->getMetadataResult($taskRunFile)->log($this->resultHandler, __METHOD__);
+        if ($metadata->isFailure()) {
+            // A tool that cannot run is named in this failure's causes, which the file's report reads.
+            return Result::commandFailure(MkvMergeProvider::READ_FAILED)->withCause($metadata);
+        }
         /** @var array{tracks: array<int, array{type: string, id: int, properties: array<string, bool|int|string>}>} $data */
-
+        $data = $metadata->getValue();
         $getTracksResult = $this->subtitleTrackProvider->getTrackCollection($taskRunFile->getRealPath(), $data)
             ->log($this->resultHandler, __METHOD__);
         if ($getTracksResult->isFailure()) {

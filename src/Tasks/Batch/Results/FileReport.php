@@ -47,7 +47,13 @@ final readonly class FileReport
     public const string REASON_OUTSIDE_LIBRARY = 'Outside every library';
     public const string REASON_GONE_BEFORE_CHANGE = 'Moved or deleted before the change started';
     public const string REASON_DISC_TREE = 'Inside a disc folder, which stays whole';
-    public const string REASON_TOOL_UNAVAILABLE = 'A tool it needs cannot run';
+
+    /**
+     * Why a file was left when a tool it needs is there but cannot run, with the tool's label for
+     * `%s`. The tool's own diagnosis, such as a desktop build where the command-line one belongs,
+     * follows as a detail. A tool that is not installed gives that diagnosis as the reason itself.
+     */
+    public const string REASON_TOOL_CANNOT_RUN = '%s cannot run';
 
     /** Why the run left out a file that moved before the run reached it. A detail says where it is now. */
     public const string REASON_IN_TRASH = 'Moved to the trash before the run reached it';

@@ -11,6 +11,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
+use App\Core\Utils\NameMark;
 
 /**
  * Asks the root updater of a Linux package for an update, and reads its answer.
@@ -91,7 +92,7 @@ final readonly class LinuxRootUpdate
 
             return Result::fileSystemFailure(
                 'Tabularr could not write its update request to ' . LogText::path($folder) . ', so the updater could not be asked.'
-                . ' Restart Tabularr and choose Install Update again.',
+                . NameMark::fromStars(' Restart Tabularr and choose *Install Update* again.'),
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }

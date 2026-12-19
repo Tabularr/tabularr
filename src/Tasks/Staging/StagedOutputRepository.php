@@ -340,11 +340,18 @@ class StagedOutputRepository implements HeldOutputTemps
         }
         $installing = self::idsJson($installingIds);
         $replaced = self::replacedBytesSql();
+        // A row replaces a file when it takes the original away or sends a file at one of its
+        // names to the trash, as StagedFilesPresenter decides, and every other row only adds files,
+        // whose size the page counts apart from the originals and the outputs.
+        $replaces = '(' . $replaced . ' > 0 OR ' . self::takesOriginalSql() . ')';
         // The order a task or a run first appears in when the rows are read newest first.
         $newest = "MAX(s.staged_at || '|' || printf('%020d', s.id))";
-        /* sql-identifier: replacedBytesSql() and $newest are fixed SQL text of this class */
+        /* sql-identifier: replacedBytesSql(), takesOriginalSql() and $newest are fixed SQL text of this class */
         $totals = $this->sqliteStatementRunner->fetchOne(
-            "SELECT COUNT(*) AS waiting, COALESCE(SUM({$replaced}), 0) AS originals, COALESCE(SUM(s.bytes), 0) AS outputs,
+            "SELECT COUNT(*) AS waiting, COALESCE(SUM({$replaced}), 0) AS originals,
+                    COALESCE(SUM(CASE WHEN {$replaces} THEN s.bytes ELSE 0 END), 0) AS outputs,
+                    COALESCE(SUM(CASE WHEN {$replaces} THEN 0 ELSE s.bytes END), 0) AS added,
+                    COALESCE(SUM(CASE WHEN {$replaces} THEN 1 ELSE 0 END), 0) AS replacing,
                     COALESCE(SUM(s.review_reason IS NOT NULL AND s.id NOT IN (SELECT value FROM json_each(:installing))), 0) AS needs_look
                FROM staged_outputs s",
             [':installing' => [$installing, SQLITE3_TEXT]],
@@ -388,6 +395,8 @@ class StagedOutputRepository implements HeldOutputTemps
                 'count'    => RowCast::int($run['waiting'] ?? null),
                 'stagedAt' => RowCast::string($run['staged_at'] ?? null),
             ], $runs->getValue()),
+            RowCast::int($row['added'] ?? null),
+            RowCast::int($row['replacing'] ?? null),
         ), 'Waiting rows summed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::CATEGORY));
     }
 
@@ -462,24 +471,47 @@ class StagedOutputRepository implements HeldOutputTemps
      */
     private static function replacedBytesSql(): string
     {
-        $roles = implode(', ', array_map(static fn(StagedFileRole $role): string => "'" . $role->value . "'", StagedFileRole::cases()));
-        $takesOriginal = implode(', ', array_map(
-            static fn(StagedFileRole $role): string => "'" . $role->value . "'",
-            array_filter(StagedFileRole::cases(), static fn(StagedFileRole $role): bool => $role->replaces() || $role === StagedFileRole::Part || $role === StagedFileRole::ReplacedPart),
-        ));
-        $files = "json_each(CASE WHEN json_valid(s.outputs_json) AND json_type(s.outputs_json) = 'array' THEN s.outputs_json ELSE '[]' END) f
-              WHERE json_type(f.value) = 'object'
-                AND COALESCE(json_extract(f.value, '$.temp_path'), '') <> ''
-                AND json_extract(f.value, '$.role') IN ({$roles})";
-        $archivesOriginal = "(json_extract(f.value, '$.role') = '" . StagedFileRole::Archive->value . "'
-                         AND " . self::SAME_PATH_FUNCTION . "(json_extract(f.value, '$.temp_path'), s.source_path))";
+        $files = self::rowFilesSql();
+        $archivesOriginal = self::archivesOriginalSql();
 
-        return "(CASE WHEN EXISTS (SELECT 1 FROM {$files}
-                AND (json_extract(f.value, '$.role') IN ({$takesOriginal}) OR {$archivesOriginal})) THEN s.source_size ELSE 0 END
+        return "(CASE WHEN " . self::takesOriginalSql() . " THEN s.source_size ELSE 0 END
             + COALESCE((SELECT SUM(COALESCE(CAST(json_extract(f.value, '$.source_size') AS INTEGER), 0))
                FROM {$files}
                 AND json_extract(f.value, '$.role') <> '" . StagedFileRole::ReplacedPart->value . "'
                 AND NOT {$archivesOriginal}), 0))";
+    }
+
+    /**
+     * Whether row `s` takes its original away, as {@see StagedOutput::removesOriginal()} decides:
+     * a file of a role that replaces it, a part of a split, or an archive entry of the original.
+     */
+    private static function takesOriginalSql(): string
+    {
+        $takesOriginal = implode(', ', array_map(
+            static fn(StagedFileRole $role): string => "'" . $role->value . "'",
+            array_filter(StagedFileRole::cases(), static fn(StagedFileRole $role): bool => $role->replaces() || $role === StagedFileRole::Part || $role === StagedFileRole::ReplacedPart),
+        ));
+
+        return "EXISTS (SELECT 1 FROM " . self::rowFilesSql() . "
+                AND (json_extract(f.value, '$.role') IN ({$takesOriginal}) OR " . self::archivesOriginalSql() . "))";
+    }
+
+    /** The files of row `s` as `f`, each an entry with a temp path and a known role. */
+    private static function rowFilesSql(): string
+    {
+        $roles = implode(', ', array_map(static fn(StagedFileRole $role): string => "'" . $role->value . "'", StagedFileRole::cases()));
+
+        return "json_each(CASE WHEN json_valid(s.outputs_json) AND json_type(s.outputs_json) = 'array' THEN s.outputs_json ELSE '[]' END) f
+              WHERE json_type(f.value) = 'object'
+                AND COALESCE(json_extract(f.value, '$.temp_path'), '') <> ''
+                AND json_extract(f.value, '$.role') IN ({$roles})";
+    }
+
+    /** Whether file `f` of row `s` is the archive entry of the row's own original. */
+    private static function archivesOriginalSql(): string
+    {
+        return "(json_extract(f.value, '$.role') = '" . StagedFileRole::Archive->value . "'
+                         AND " . self::SAME_PATH_FUNCTION . "(json_extract(f.value, '$.temp_path'), s.source_path))";
     }
 
     /**

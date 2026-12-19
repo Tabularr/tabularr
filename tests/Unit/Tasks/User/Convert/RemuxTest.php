@@ -132,9 +132,9 @@ final class RemuxTest extends TestCase
     /** Original first, then the rebuilt output. The order processItem() reads them in. */
     private function primeDurations(?float $originalSeconds, ?float $outputSeconds): void
     {
-        $this->mkvMergeProvider->method('getMetadata')->willReturnOnConsecutiveCalls(
-            $this->metadata($originalSeconds),
-            $this->metadata($outputSeconds),
+        $this->mkvMergeProvider->method('getMetadataResult')->willReturnOnConsecutiveCalls(
+            \App\Core\Models\Result::successWithArray($this->metadata($originalSeconds)),
+            \App\Core\Models\Result::successWithArray($this->metadata($outputSeconds)),
         );
     }
 
@@ -170,7 +170,7 @@ final class RemuxTest extends TestCase
         $this->dryRun = true;
         $this->mkvMergeProcessor->expects($this->never())->method('remux');
         $this->mkvMergeProcessor->expects($this->never())->method('finalize');
-        $this->mkvMergeProvider->expects($this->never())->method('getMetadata');
+        $this->mkvMergeProvider->expects($this->never())->method('getMetadataResult');
 
         $result = $this->process();
 
@@ -217,7 +217,7 @@ final class RemuxTest extends TestCase
     public function testARemuxFailureIsACommandFailureAndNothingIsProbedOrInstalled(): void
     {
         $this->mkvMergeProcessor->method('remux')->willReturn(Result::commandFailure('mkvmerge exited 2'));
-        $this->mkvMergeProvider->expects($this->never())->method('getMetadata');
+        $this->mkvMergeProvider->expects($this->never())->method('getMetadataResult');
         $this->mkvMergeProcessor->expects($this->never())->method('finalize');
 
         $result = $this->process();
@@ -266,8 +266,8 @@ final class RemuxTest extends TestCase
     public function testAnUnreadableOriginalDurationIsInvalidMetadataAndSkipsTheOutputProbe(): void
     {
         $this->mkvMergeProcessor->method('remux')->willReturn(Result::success());
-        $this->mkvMergeProvider->expects($this->once())->method('getMetadata')
-            ->willReturn($this->metadata(null));
+        $this->mkvMergeProvider->expects($this->once())->method('getMetadataResult')
+            ->willReturn(\App\Core\Models\Result::successWithArray($this->metadata(null)));
         $this->mkvMergeProcessor->expects($this->never())->method('finalize');
 
         $result = $this->process();
@@ -298,8 +298,8 @@ final class RemuxTest extends TestCase
         $this->writeFiles(10_000, 5_000);
         $this->mkvMergeProcessor->method('remux')->willReturn(Result::success());
         // Exactly one call: the original. The output is never reached.
-        $this->mkvMergeProvider->expects($this->once())->method('getMetadata')
-            ->willReturn($this->metadata(3600.0));
+        $this->mkvMergeProvider->expects($this->once())->method('getMetadataResult')
+            ->willReturn(\App\Core\Models\Result::successWithArray($this->metadata(3600.0)));
         $this->mkvMergeProcessor->expects($this->never())->method('finalize');
 
         $result = $this->process();
@@ -430,7 +430,7 @@ final class RemuxTest extends TestCase
         $this->ffmpegProcessor->method('getTempFile')->willReturn($this->tempOutput);
         $this->ffmpegProcessor->method('remux')->willReturn(Result::success());
         $this->ffmpegProcessor->expects($this->once())->method('finalize')->willReturn(Result::success());
-        $this->mkvMergeProvider->method('getMetadata')->willReturn($this->metadata(null));
+        $this->mkvMergeProvider->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray($this->metadata(null)));
         $mediainfo = $this->createMock(MediaInfoService::class);
         $mediainfo->expects($this->exactly(2))->method('getMediaInfoForPathInMemory')
             ->willReturnCallback(fn(string $path): Result => Result::successWithObject(new MediaInfoRecord(
@@ -466,7 +466,7 @@ final class RemuxTest extends TestCase
 
     public function testZeroFallbackDurationIsRejectedBeforeInstallation(): void
     {
-        $this->mkvMergeProvider->method('getMetadata')->willReturn($this->metadata(null));
+        $this->mkvMergeProvider->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray($this->metadata(null)));
         $this->mediainfoService = self::createStub(MediaInfoService::class);
         $this->mediainfoService->method('getMediaInfoForPathInMemory')->willReturn(Result::successWithObject(new MediaInfoRecord(general: new MediaInfoGeneral(duration: 0.0))));
         $this->mkvMergeProcessor->method('remux')->willReturn(Result::success());

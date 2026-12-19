@@ -229,7 +229,10 @@ class Remux extends AbstractBatchProcessor
      */
     private function durationOf(TaskRunFile $item): ?float
     {
-        $duration = $this->getDurationFromMetadata($this->mkvMergeProvider->getMetadata($item));
+        $metadata = $this->mkvMergeProvider->getMetadataResult($item)->log($this->resultHandler, __METHOD__);
+        /** @var array<string, mixed> $data */
+        $data = $metadata->isSuccess() ? $metadata->getValue() : [];
+        $duration = $this->getDurationFromMetadata($data);
         if ($duration !== null) {
             return $duration;
         }

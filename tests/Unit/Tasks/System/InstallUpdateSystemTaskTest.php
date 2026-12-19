@@ -12,6 +12,7 @@ use App\Core\Lifecycle\InstallShape;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
 use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Models\TaskOutcome;
@@ -272,8 +273,8 @@ final class InstallUpdateSystemTaskTest extends TestCase
 
         self::assertInstanceOf(TaskOutcome::class, $outcome);
         self::assertStringEndsWith(
-            ' still running, so the Tabularr tray icon was not asked to start the installer. Let it finish, or stop it on the Tasks page, '
-            . 'and choose Install Update again. To run the installer yourself instead, it is at C:\\staged\\setup.exe',
+            NameMark::fromStars(' still running, so the Tabularr tray icon was not asked to start the installer. Let it finish, or stop it on the *Tasks* page, '
+            . 'and choose *Install Update* again. To run the installer yourself instead, it is at C:\\staged\\setup.exe'),
             $outcome->terminalMessage(),
         );
         self::assertStringStartsWith('Downloaded and verified ', $outcome->terminalMessage());
@@ -396,10 +397,8 @@ final class InstallUpdateSystemTaskTest extends TestCase
         $result = $this->runTask();
 
         self::assertTrue($result->isFailure());
-        self::assertStringEndsWith(
-            'still running, so the update was not started. Let it finish, or stop it on the Tasks page, and choose Install Update again.',
-            $result->getMessage(),
-        );
+        $ending = NameMark::fromStars('still running, so the update was not started. Let it finish, or stop it on the *Tasks* page, and choose *Install Update* again.');
+        self::assertSame($ending, substr($result->getMessage(), -strlen($ending)));
     }
 
     /**
@@ -427,7 +426,7 @@ final class InstallUpdateSystemTaskTest extends TestCase
 
         self::assertTrue($result->isFailure());
         self::assertStringEndsWith(
-            'still running, so the update was not started. Let it finish, or stop it on the Tasks page, and choose Install Update again.',
+            NameMark::fromStars('still running, so the update was not started. Let it finish, or stop it on the *Tasks* page, and choose *Install Update* again.'),
             $result->getMessage(),
         );
     }
@@ -459,7 +458,7 @@ final class InstallUpdateSystemTaskTest extends TestCase
 
         self::assertTrue($result->isFailure());
         self::assertStringEndsWith(
-            'still running, so the update was not started. Let it finish, or stop it on the Tasks page, and choose Install Update again.',
+            NameMark::fromStars('still running, so the update was not started. Let it finish, or stop it on the *Tasks* page, and choose *Install Update* again.'),
             $result->getMessage(),
         );
     }
@@ -519,8 +518,8 @@ final class InstallUpdateSystemTaskTest extends TestCase
         self::assertInstanceOf(TaskOutcome::class, $outcome);
         $label = (new TaskRegistry())->get(TaskKeys::scan('scan'))?->getLabel() ?? TaskKeys::scan('scan');
         self::assertStringContainsString(
-            $label . ' is still running, so the Tabularr tray icon was not asked to start the installer. Let it finish, or stop it on the Tasks page, '
-            . 'and choose Install Update again.',
+            $label . NameMark::fromStars(' is still running, so the Tabularr tray icon was not asked to start the installer. Let it finish, or stop it on the *Tasks* page, '
+            . 'and choose *Install Update* again.'),
             $outcome->terminalMessage(),
         );
         self::assertStringNotContainsString('half-updated', $outcome->terminalMessage());

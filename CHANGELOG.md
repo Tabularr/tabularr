@@ -74,6 +74,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Run Task names a tool or a model a task needs that is not installed, and a run that
+  would be blocked on every file stops at its start.** A task's row in Run Task names a tool or a
+  model it needs that cannot run here, with where to install it, as it names a connection with no
+  API key: Convert Embedded Picture Subtitles to SRT Files and Set Languages of Undetermined
+  Subtitle Tracks name the Tesseract English model, and Set Languages of Undetermined Audio Tracks
+  names the speech language model. A run in which every file needs what is missing stops before its
+  first file with one sentence that says what is missing and where to install it, and a run in which
+  some files need it runs the rest, whose reasons name it.
+- **Tasks — A canceled run offers Run Again, and blocked files offer Retry Blocked.** A canceled run
+  runs the whole task again on the same files and options from the Task Monitor's footer and from its
+  row on the Tasks page. A run with blocked files, canceled or finished, offers Retry Blocked with
+  their count beside Retry Failed and Retry Deferred, and a blocked file's row offers Retry, so files
+  a missing model blocked run again once the model is installed.
 - **Backup — Settings → Backups lists the files Tabularr set aside, each with Delete.** Going back
   to an older version, and a restore or a new database chosen when Tabularr stops at its database,
   move the replaced library database, `runtime.db`, or `config.json` aside under a `.set-aside-`
@@ -394,8 +407,10 @@ All notable changes to this project are documented here. The format follows
   row follows as you drag, with each drag one change for Undo. A cue that overlaps the one before
   it sits on a second row, so both stay whole. The strip moves only when you scroll it, zoom it from
   3 to 60 seconds, or drag the frame on the line under it, and a click on the sound moves the video
-  there. The first time for a video, Tabularr reads its sound, which takes a few seconds for an
-  episode, and keeps it under Audio Reading Retention and Most Space for Audio Readings.
+  there. The waveform draws nothing for sound more than 42 dB below full scale and rises faster
+  near the top, so speech stands out over music. The first time for a video, Tabularr reads its
+  sound, which takes a few seconds for an episode, and keeps it under Audio Reading Retention and
+  Most Space for Audio Readings.
 
 - **Tasks — A finished dry run runs for real on the files it found.** The task monitor of a dry
   run that found files offers Run for Real on 5 Files, which runs the task only on the files the dry
@@ -581,6 +596,45 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The waveform of Edit Subtitles reads the sound in the background, in the subtitle's
+  language, and says how far it has got.** The first read of a video's sound runs in a process of
+  its own, so every other page of Tabularr answers while a long film is read. It reads the audio
+  track in the subtitle's language, or the default track when none is in that language, and the
+  strip says how many of the video's minutes it has read. Stop, Hide Waveform, closing the dialog,
+  or leaving the page stops the read and keeps nothing, while a second tab that waits for the same
+  sound shares the one read and keeps it going. A video with no audio track says so, and a read
+  that ends on an error says that the sound could not be read rather than wait.
+
+- **Processing — Most Space for Audio Readings holds the speech profiles and the waveforms
+  together.** The setting is one space for both, and past it the least recently used of either is
+  deleted first, where each had a space of that size of its own.
+
+- **UI — A change in Edit Cues draws again only the rows it changed.** On a subtitle of 3,000
+  cues, a change takes about a third of the time it took, because the other rows stay as they are.
+
+- **Tasks — The highlighted reason of a file names its cause.** A file whose tracks were all left
+  for one cause shows that cause as its reason, such as "Tesseract's English model is not
+  installed", with the step to mend it below, in place of a general line such as "No picture
+  subtitle track of the video can be converted". A general reason now stands only where the tracks
+  were left for different causes, and it says how many. A file skipped because a tool cannot run
+  names the tool, such as "mkvmerge is not installed, or not on this machine's PATH", in place of "A
+  tool it needs cannot run", and it is blocked, so Retry Blocked runs it again once the tool runs. A
+  subtitle task whose mkvmerge has no file at the path Settings → Media Tools gives for it blocks each
+  MKV file as "mkvmerge cannot run" with that reason below, where it failed the file as "Could not
+  read the subtitle tracks". Convert Embedded Picture Subtitles to SRT Files, Set Languages of
+  Undetermined Subtitle Tracks, Set Languages of Undetermined Audio Tracks, and Mark Commentary
+  Tracks read this way.
+- **Settings — A tool's version on Media Tools stands beside Up to date, not in its status.** A tool
+  Tabularr installed reads "Ready, installed by Tabularr", and its version stands on the right, as
+  "Version 2.0.4, up to date.", or above *Update* when a newer version waits, where the status read
+  "Ready, installed by Tabularr 2.0.4" as if the number were Tabularr's. A copy whose version Tabularr
+  does not read still says "Up to date." alone.
+- **Tasks — Names in a task's reasons and in the Tool Status lines are set in semibold.** The
+  name of a button, an option, a page, or a task inside a file's reason, a run's closing sentence,
+  an Events message, and the lines of Settings → Media Tools reads in the medium weight a dialog
+  gives a name, as Install, Tesseract, and Settings → Media Tools are in "Press Install beside
+  Tesseract on Settings → Media Tools".
+
 - **Deploy — Install Update on Windows Desktop installs the update after Windows asks.** It used to
   download the installer and leave it for you to run. It now starts it through Windows'
   administrator prompt, and when you choose No, nothing is installed and the Updates card says so.
@@ -600,6 +654,25 @@ All notable changes to this project are documented here. The format follows
   `itis` and `ofthe` are two words again, `Dont` and `didn . t` get their apostrophe, and `lcan't`
   becomes `I can't`. Each changes only text that no correct subtitle holds, so `li'l`, `Hell!`,
   `McOwen`, `S0 E1`, `cant`, and `Ill` stay as they are.
+- **Processing — Repair Text Errors repairs what OCR misreads in French, Swedish, and Spanish, and
+  follows the language a subtitle reads as.** Fix Subtitle Files, Fix Embedded Subtitles, the New
+  Subtitles page's Text errors alert, and Convert Embedded Picture Subtitles to SRT Files now write
+  the French `ll` and `lls` as `il` and `ils`, with a capital where they open a sentence, `Ily a`
+  as `Il y a`, `lci` as `Ici`, `Je I'ai vu` as `Je l'ai vu`, `Ca va` as `Ça va`, and `Ft` as
+  `Et`, the Swedish `SOm` as `Som`, a zero inside a Swedish or Spanish word, as in `s0y`, as an o,
+  and the Spanish `iVamos!` as `¡Vamos!`, while names such as `iPhone` stay. A subtitle gets the
+  repairs of the language its text reads as, whatever its name says, so an English subtitle named
+  `.fr.srt` gets the English repairs, and the name decides only where the text is too short or too
+  mixed to tell. The Text errors alert follows the same rule, so a short subtitle named `.en.srt`
+  shows the text errors Fix repairs in it, and the same text named `.fr.srt` shows none. A short
+  subtitle whose name says no language gets no repairs of what OCR misreads, where it got the
+  English ones.
+- **UI — Timing unclear and Too few lines show only until the subtitle is checked against
+  the audio.** On the New Subtitles page, a comparison with a subtitle track inside the video that
+  is not sure says nothing once Tabularr has checked the subtitle against the audio, whatever the
+  check found, on the row, in the green check's tooltip, and in any alert's tooltip. While the
+  check has not run, as when Check New Subtitles Against the Audio is When Asked, the note stays,
+  and a comparison that found an offset or a change of speed stays either way.
 - **Tasks — Staged Files opens each SRT file that Tesseract read from its own row, and copies where
   a waiting file is.** Under Outputs of a Convert Embedded Picture Subtitles to SRT Files row, Edit
   Cues sits in the row of each SRT file and opens that file in the Edit step of Edit Subtitles, in
@@ -724,6 +797,12 @@ All notable changes to this project are documented here. The format follows
   album showed one song. The file now links each track the sheet lists, in order, the tracks the
   sheet adds take their titles from it, and the cue sheet goes with the file. A cue sheet beside one
   file per track changes nothing. The update links the whole-album files already in the library.
+- **Library — Two releases of an album in one folder each keep their own songs.** When an album
+  folder holds two releases of the album, such as the original and a deluxe edition, two songs with
+  the same disc and track number shared one track, which showed one title for both. The song of the
+  release that holds most of the album keeps the track, and the other song gets a track of its own
+  with its own title, so the Tracklist lists both. Lidarr still reads the album's own release. The
+  update gives each such song its track.
 - **Performance — A filter on an episode field that most files match loads faster in Folder
   view.** A rule such as Episode Number is not empty read every episode link again for each folder
   of the page, in an order that made each read slower as later files of old episodes arrived. It
@@ -1115,10 +1194,30 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — The strip of Edit Subtitles shows what the check against the audio found as soon as it
+  ends.** With Edit Subtitles open from New Subtitles, the strip above the steps kept saying Audio
+  not checked after the check of its subtitle had ended, until the dialog moved to another subtitle,
+  while the row behind it already showed the result. The strip is now drawn again when the check
+  of its subtitle, or of another subtitle its Review opened, ends.
+- **UI — The waveform takes every press of a held arrow key, and draws at its full width after a
+  change.** Shift, Ctrl, or Ctrl and Shift with an arrow key pressed quickly moved a cue only once,
+  and after some changes the strip drew its ruler and boxes squeezed into its left edge until it
+  was zoomed.
+- **UI — Edit Subtitles reads an SRT file that waits in Staged Files in a Custom Folder.**
+  While Working File Location is Custom Folder, Edit Cues in Staged Files said the waiting file was
+  a link to a file outside every library, and showed no cues, and Save said the file was not in the
+  library. The Edit step, the player, and Download now read it there, and Save writes it where it
+  waits.
+- **UI — Edit Cues says that a cue ends before it starts.** The Duration of such a cue said it
+  showed for less than 0.833 seconds.
+
 - **Tasks — Staged Files counts a file a task adds beside its original as added.** A row of
   Convert Embedded Picture Subtitles to SRT Files read like 3.58 GB to 69.35 KB, 0%, and the page's
   Originals and Change counted every video as replaced, although Accept adds the SRT file beside its
   video and the video stays. Such a row now shows the size it adds, such as +69.35 KB Added, with no
+  share or bar. Originals, Outputs, and Change at the top count only the rows that replace a file,
+  Added counts the new files apart, the sorts by size and by share count only what Accept
+  replaces, and the page and the Accept button say that a new file is put beside its original.
   share or bar, the totals and the sorts by size and by share count only what Accept replaces, and
   the page and the Accept button say that a new file is put beside its original.
 - **Deploy — After an install or an update on Windows, the first page opens without the wait.**
@@ -1141,6 +1240,10 @@ All notable changes to this project are documented here. The format follows
 - **Deploy — A build newer than every release is no longer called the newest release.** Check for
   Updates and the Updates card say that the running build is newer than the newest release on its
   channel, and name that release.
+- **UI — The rows of a tab under the title band no longer cover the path bar.** While the sheet
+  under the band opened, and for as long as a browser left a tab in the background undrawn, a tab's
+  rows reached past the media panel and drew over the path bar and the files under it. They now
+  scroll inside the sheet at every window size.
 - **Connections — Restore Watch History After Renames puts the marks back where two libraries
   show a series in two episode orders.** Two Plex libraries over one folder that number a series in
   two orders, such as the aired order and the DVD order, show a renamed file as a different episode
@@ -1149,6 +1252,29 @@ All notable changes to this project are documented here. The format follows
   and when both libraries still disagree it puts each mark back on the episode it belongs to in
   every library that shows that episode, and its closing line names the libraries and says how many
   marks each one got back. No metadata refresh is sent.
+- **Connections — Restore Watch History After Renames waits for every library to read the
+  rename.** Where a second library over the same folder was still busy with its library scan, the
+  task put the marks back through the library that had read the rename first, before anything could
+  tell whether the other library shows the series in another episode order, and so could give an
+  episode the marks of the file that held its number before. It now waits until no library lists a
+  file under the name it left, and sends one more library scan of the series' folder where a library
+  still does.
+- **Connections — Restore Watch History After Renames puts back by episode a series that two
+  libraries showed in two episode orders when its history was saved.** When a rename brought both
+  libraries to one order, the task put the marks back file by file, and gave an episode the plays
+  of another, such as Bushwhacked the two plays of The Train Job on Plex. It now goes by each
+  episode's own key there. A history saved by an earlier version goes by the item each mark was
+  read from, and a mark whose item shows another episode now is counted as not found rather than
+  put on that episode.
+- **Connections — Restore Watch History After Renames runs again after Tabularr stopped while it
+  ran.** A run cut off by an update or a restart was taken for a cancel, so the task did not run
+  again and the marks the rename had moved stayed where it left them. Only a cancel a person asked
+  for ends it now.
+- **Connections — A library scan that finds a title's folder gone asks Plex to scan that folder.**
+  When the scan also had another reason to read the title again, as when Read Missing MediaInfo
+  read its files after the scan that found them, Plex was sent nothing for it and kept listing the
+  title. Plex is now sent a library scan of the folder that is gone, as for any other title whose
+  files the scan finds gone.
 - **Tasks — The Find Mixed and Find Abnormal Episode tasks compare each file with its own season
   in every batch mode.** A run of a Find Mixed task in batches of a title or of every file, which
   only `--batch-mode` on the command line sets, compared each file with the files of other

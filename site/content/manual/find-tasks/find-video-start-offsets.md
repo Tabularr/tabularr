@@ -35,7 +35,7 @@ It changes no file, so there is nothing to undo.
 
 <!-- task:needs 2e9d5a3e -->
 
-mkvmerge reads the timestamps. Tabularr keeps each file's reading, so a file read before and unchanged since needs no mkvmerge. Without a working {setting:tools.mkvmerge_path}, the task still starts, and a file that needs mkvmerge is skipped with "A tool it needs cannot run". A file mkvmerge cannot read fails with "Could not read the track timestamps". A run that reads the library database also needs the media information a library scan stores.
+mkvmerge reads the timestamps. Tabularr keeps each file's reading, so a file read before and unchanged since needs no mkvmerge. Without a working {setting:tools.mkvmerge_path}, *Run Task* says so on the task, and the task still starts, and a file that needs mkvmerge is skipped with a reason that names it, such as "mkvmerge is not installed, or not on this machine's PATH". A run in which every file needs mkvmerge stops before its first file and says so. A file mkvmerge cannot read fails with "Could not read the track timestamps". A run that reads the library database also needs the media information a library scan stores.
 
 ## Options
 

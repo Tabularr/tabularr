@@ -7,12 +7,14 @@ namespace App\MediaProcessing\Subtitles\Facts;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\ListWords;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageDetection;
+use App\MediaProcessing\Subtitles\Analysis\Language\LanguageEvidence;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagChecker;
 use App\MediaProcessing\Subtitles\Analysis\Language\TextLanguageDetector;
 use App\MediaProcessing\Subtitles\Cleaning\CleanPreview;
 use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaningOptions;
 use App\MediaProcessing\Subtitles\Cues\CueList;
 use App\MediaProcessing\Subtitles\Cues\CueListLoader;
+use App\MediaProcessing\Subtitles\Fixing\OcrMisreadings;
 use App\MediaProcessing\Subtitles\Fixing\SubFixerTaskOptionsMapper;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 
@@ -30,14 +32,15 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
  *
  * The checks that Fix Subtitles answers, such as lines longer than the wrap length, are counted by
  * {@see SubtitleFixChecks} in the same read, so a subtitle is read once when it arrives and never
- * while the page draws. The fixer repairs letters that a scan of English text misread only in a
- * subtitle whose name claims English or no language. The facts know no name, so the reader gives
- * the checks the language the detector names, and a correct subtitle in Italian or Polish, which
- * write "i" as a word, raises no text error. The checks take the language even when the detector
- * is not sure of it, because Croatian and Serbian read too alike to tell apart and neither is
- * English, and a text too short to name one counts as one whose name claims no language, through
- * {@see \App\MediaProcessing\Subtitles\Analysis\Language\LanguageDetection::nameableLanguage()},
- * which Fix Subtitle Files reads a nameless subtitle with too.
+ * while the page draws. The fixer repairs the letters that OCR misreads with the list of the
+ * language the subtitle's text reads surely as, and with the list of the language its file's name
+ * claims where the text is too short, too mixed, or too close to another language to tell, through
+ * {@see \App\MediaProcessing\Subtitles\Fixing\RepairLanguageRule}. The facts are kept by the
+ * content and know no name, so a text the detector reads surely is counted once with its language,
+ * and a correct subtitle in Italian or Polish, which write "i" as a word, raises no text error,
+ * while any other text is counted once for each name a list of repairs depends on, and the page
+ * keeps the findings that hold for the row's own file name, through
+ * {@see SubtitleContentFacts::forName()}, so the row and Fix agree on every subtitle.
  *
  * The language of the cues' text is read as the task that checks subtitle languages reads it,
  * through {@see LanguageTagChecker::cueText()} and the same {@see TextLanguageDetector}, so the
@@ -107,8 +110,58 @@ final readonly class SubtitleContentFactsReader
             $note,
             '',
             $language,
-            [...$findings, ...$this->fixChecks->findings($text, $extension, $corrected, $removed, $language->nameableLanguage())],
+            [...$findings, ...$this->fixFindings($text, $extension, $corrected, $removed, $language)],
         );
+    }
+
+    /**
+     * What the checks of Fix Subtitles find, as {@see SubtitleFixChecks} counts them. A text the
+     * detector reads surely is repaired by its own language, so its findings hold for every name.
+     * A text with nothing to read is counted once, because no name gives it repairs. Any other
+     * text is repaired by the language its file's name claims, so it is counted once for
+     * each language that has a list of repairs and once for a name that claims none, and each
+     * finding holds for the names it was counted for, with a finding the same for every name kept
+     * once for all of them.
+     *
+     * @param array<string, string> $corrected
+     * @param array<string, true> $removed
+     * @return list<SubtitleContentFinding>
+     */
+    private function fixFindings(string $text, string $extension, array $corrected, array $removed, LanguageDetection $language): array
+    {
+        if ($language->isReliable()) {
+            return $this->fixChecks->findings($text, $extension, $corrected, $removed, $language->language);
+        }
+        // A text with nothing to read gets no repairs of a language under any name.
+        if ($language->evidence === LanguageEvidence::Blank) {
+            return $this->fixChecks->findings($text, $extension, $corrected, $removed);
+        }
+        /** @var array<string, array<string, SubtitleContentFinding>> $byCheck each check's finding for each name it was found for */
+        $byCheck = [];
+        $names = [...OcrMisreadings::LANGUAGES, ''];
+        foreach ($names as $name) {
+            foreach ($this->fixChecks->findings($text, $extension, $corrected, $removed, $name === '' ? null : $name) as $finding) {
+                $byCheck[$finding->check->value][$name] = $finding;
+            }
+        }
+        $findings = [];
+        foreach ($byCheck as $forNames) {
+            $first = array_first($forNames);
+            if ($first === null) {
+                continue;
+            }
+            $same = count($forNames) === count($names)
+                && array_all($forNames, static fn(SubtitleContentFinding $finding): bool => $finding == $first);
+            if ($same) {
+                $findings[] = $first;
+                continue;
+            }
+            foreach ($forNames as $name => $finding) {
+                $findings[] = $finding->forNameLanguage((string) $name);
+            }
+        }
+
+        return $findings;
     }
 
     /**

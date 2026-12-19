@@ -398,6 +398,7 @@ services:
                 - App\Core\Database\Migration\Steps\V357JobMessageIsFailureCount
                 - App\Core\Database\Migration\Steps\V358SideFileLines
                 - App\Core\Database\Migration\Steps\V359SongIdentities
+                - App\Core\Database\Migration\Steps\V360MusicEditions
                 # Per-domain DI definition providers — composition-root data that
                 # Bootstrap merges. Building products is their job, exactly like the
                 # Bootstrap closures they were split out of. See
@@ -562,6 +563,9 @@ services:
                 # Spawns bin/setup-webhook-job.php, which boots the full container and
                 # publishes on the hub. It forwards the already-resolved values.
                 - App\Web\Setup\SetupWebhookJobLauncher
+                # Spawns bin/waveform-read.php, which boots the full container and publishes on
+                # the hub. It forwards the already-resolved values.
+                - App\MediaProcessing\Subtitles\Waveform\WaveformReadLauncher
         tags:
             - phpstan.rules.rule
     -
@@ -1172,6 +1176,7 @@ services:
                 - App\Web\Setup\UnconfirmedWebhookSaves
                 - App\Web\Setup\SetupWebhookJobs
                 - App\Web\Setup\SetupWebhookJobLauncher
+                - App\MediaProcessing\Subtitles\Waveform\WaveformReadLauncher
                 - App\ImageCache\PosterFetchLane
                 - App\Web\Query\PreparedSortFiles
                 - App\Web\Services\CliViewerTurn
@@ -1192,6 +1197,7 @@ services:
                 - App\Backup\RestoreLock
                 - App\Backup\BackupRunLock
                 - App\MediaProcessing\Subtitles\Waveform\WaveformReadLock
+                - App\MediaProcessing\Subtitles\Waveform\WaveformReadRequests
                 - App\Library\Libraries\LibraryEditLock
                 - App\Core\Database\LandedRestoreFile
                 - App\Auth\RecoveryAccount

@@ -9,6 +9,7 @@ use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Models\MediaFile;
@@ -330,10 +331,19 @@ final class TrackPropertyTasksTest extends TestCase
         ])));
         self::assertFalse($default->changed);
         self::assertSame([], $this->set);
+        self::assertSame(NameMark::fromStars("A *Default* track's title names a commentary"), $default->report?->summary);
         self::assertStringContainsString('because it is the Default audio track', implode("\n", self::lines($default)));
+        self::assertSame(NameMark::fromStars('*Edit Tracks* marks a track as a commentary.'), array_last(self::lines($default)));
 
         $only = self::outcome($this->mark(self::record([self::audio(1, 'en', 'Commentary')])));
+        self::assertSame("The only audio track's title names a commentary", $only->report?->summary);
         self::assertStringContainsString('because it is the only audio track', implode("\n", self::lines($only)));
+
+        $both = self::outcome($this->mark(self::record([
+            self::audio(1, 'en', 'Commentary', default: true),
+            self::audio(2, 'en', 'No Commentary', default: false),
+        ])));
+        self::assertSame('Left 2 tracks whose titles name a commentary, for 2 different reasons', $both->report?->summary);
 
         $negated = self::outcome($this->mark(self::record([
             self::audio(1, 'en', 'English', default: true),
@@ -416,13 +426,22 @@ final class TrackPropertyTasksTest extends TestCase
         $left = self::outcome($this->setLanguages(self::record([self::audio(1, '', format: 'AAC')]), 'Japanese', []));
         self::assertFalse($left->changed);
         self::assertSame([], $this->set);
-        self::assertSame('Left 1 audio track undetermined, for the reason the report gives', $left->report?->summary);
+        self::assertSame("Nothing confirms that the undetermined audio is in the title's original language", $left->report?->summary);
         self::assertStringContainsString('It may be in Japanese, the title\'s original language, but no media manager lists', implode("\n", self::lines($left)));
-        self::assertStringContainsString('Allow Unconfirmed Languages sets it.', implode("\n", self::lines($left)));
+        self::assertStringContainsString(NameMark::of('Allow Unconfirmed Languages') . ' sets the original language on such a track.', implode("\n", self::lines($left)));
 
         $set = self::outcome($this->setLanguages(self::record([self::audio(1, '', format: 'AAC')]), 'Japanese', [], ['set_unconfirmed' => true]));
         self::assertSame(['101 language=ja'], $this->set);
         self::assertStringContainsString('which nothing confirms', implode("\n", self::lines($set)));
+    }
+
+    /** Tracks left for different causes keep the general reason, which counts the tracks and the causes. */
+    public function testTwoTracksLeftForDifferentCausesAreCounted(): void
+    {
+        $outcome = self::outcome($this->setLanguages(self::record([self::audio(1, 'und', format: 'AAC'), self::audio(2, 'und', 'Commentary', format: 'AAC')]), 'Japanese', ['German']));
+
+        self::assertSame([], $this->set);
+        self::assertSame('Left 2 undetermined audio tracks, for 2 different reasons', $outcome->report?->summary);
     }
 
     public function testADubTheMediaManagerNamesIsNeverSetEvenWhenAsked(): void

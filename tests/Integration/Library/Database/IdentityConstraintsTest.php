@@ -52,17 +52,18 @@ final class IdentityConstraintsTest extends TestCase
         $this->library->close();
     }
 
-    public function testVolumesAreUniquePerTitleAndNumber(): void
+    public function testVolumesAreUniquePerTitleEditionAndNumber(): void
     {
         $this->assertRejected(
             "INSERT INTO media_volumes (media_title_id, number, created_at, updated_at) VALUES (10, 1, 'now', 'now')",
-            'UNIQUE constraint failed: media_volumes.media_title_id, media_volumes.number',
+            'UNIQUE constraint failed: media_volumes.media_title_id, media_volumes.edition, media_volumes.number',
         );
         $this->assertRejected(
             "INSERT INTO media_volumes (media_title_id, number, created_at, updated_at) VALUES (10, NULL, 'now', 'now')",
             'UNIQUE constraint failed: media_volumes.media_title_id',
         );
         self::assertTrue($this->db->exec("INSERT INTO media_volumes (media_title_id, number, created_at, updated_at) VALUES (20, 1, 'now', 'now')"));
+        self::assertTrue($this->db->exec("INSERT INTO media_volumes (media_title_id, edition, number, created_at, updated_at) VALUES (10, 'release-deluxe', 1, 'now', 'now')"));
     }
 
     public function testEntriesAreNumberedUniquelyWithinTheirOwnTitlesVolume(): void

@@ -107,6 +107,12 @@ final class MercureEvents
     /** How many minutes of a video's audio a speech profile read has read, emitted on /subtitles/speech/{id}. */
     public const string SPEECH_READ_PROGRESS = 'subtitles.speech.read.progress';
 
+    /** How many minutes of a video's audio track a waveform read has read, emitted on /subtitles/waveform/{id}. */
+    public const string WAVEFORM_READ_PROGRESS = 'subtitles.waveform.read.progress';
+
+    /** A waveform read of a video's audio track ended, read or failed, emitted on /subtitles/waveform/{id}. */
+    public const string WAVEFORM_READ_ENDED = 'subtitles.waveform.read.ended';
+
     /** The MediaInfo of some files was stored, emitted on /mediainfo/read with their IDs. */
     public const string MEDIAINFO_READ = 'mediainfo.read';
 }

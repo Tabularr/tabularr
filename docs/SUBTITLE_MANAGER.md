@@ -607,17 +607,38 @@ selected cue while the video shows. Download is a link to `/ui/subtitles/source-
 
 Show Waveform draws the video's sound above the cues, in `subtitle-step-waveform`, and stays off
 until a person presses it, because the first time the server reads the whole video for it.
-`GET /ui/subtitles/waveform?media_file_id=N` answers one byte for each hundredth of a second, on a
-scale of decibels from 60 below full scale to full scale, since on a straight scale the quiet
-speech of a film draws as a flat line. `Waveforms` gives back the copy `WaveformStore` keeps in
-`runtime.cache_waveforms` while the file keeps its size and modified time, and otherwise has
-`WaveformReader` run FFmpeg once over the track a player starts with, the one marked default or
-else the first, under a lock of that media file, so two pages that ask at once read it once. The
-read decodes only the core of a DTS track and starts the timeline at 0 as the speech profiles do,
-so a cue's time and the waveform's line up. The request runs under `RequestTimeLimit`, because a
-three-hour film with lossless sound takes up to a minute and a half on a small machine.
+`GET /ui/subtitles/waveform?media_file_id=N&language=L&page=P` answers one byte for each
+hundredth of a second, on a scale of decibels from 60 below full scale to full scale, since on a
+straight scale the quiet speech of a film draws as a flat line. The strip draws nothing up to 42 dB
+below full scale and grows the height by the power 1.7 above it, in `heightAt()`, so speech stands
+out over music and a loud scene keeps its shape, and the kept bytes keep the whole 60 dB, so that
+look changes with nothing read again. The track is the audio track in
+the subtitle's language, else the one marked default, else the first, as `WaveformReader` picks it.
+`Waveforms` gives back the copy `WaveformStore` keeps in `runtime.cache_waveforms` while the file
+keeps its size and modified time. Otherwise the request records that page `P` waits for the
+track in `WaveformReadRequests` and answers 202 with the minutes read so far, and the first page to
+wait starts `WaveformReadLauncher`, which runs `bin/waveform-read.php` as a process of its own,
+because a three-hour film with lossless sound takes up to a minute and a half on a small machine
+and a read inside the request held one of the web server's few workers for all of it. The process
+reads under a lock of that track, so pages that ask at once share one FFmpeg, and publishes
+`subtitles.waveform.read.progress` and `subtitles.waveform.read.ended` on the video's topic, which
+the strip turns into its "It has read N of the video's M minutes." line and into one more request
+for the bytes. The read decodes only the core of a DTS track and starts the timeline at 0 as the
+speech profiles do, so a cue's time and the waveform's line up. A process that ends on a PHP error
+or at the memory limit before the read returns publishes the ended event as failed from a shutdown
+function, so the strip shows that the sound could not be read, but a process that is killed runs no
+shutdown function, and its pages wait until they ask again.
+
+Each wait has a name of its own, which the strip makes anew each time it starts waiting. Stop, Hide
+Waveform, a closed dialog, and a page that is left post `/ui/subtitles/waveform/release` with that
+name, by a beacon when the page goes, and the read stops, FFmpeg with it, and keeps nothing once no
+page waits for the track, while a read another page still waits for goes on. A released name is
+kept for 15 minutes, so a request the page sent before it stopped waiting cannot start the wait
+again. Nothing polls: a page that saw no ended event asks again when its Mercure connection opens
+again or when the person shows the strip again.
 Prune History and Logs drops kept waveforms under the two settings of the speech profiles, in the
-same step.
+same step, and `AudioReadingSpace` holds the waveforms and the speech profiles together to Most
+Space for Audio Readings, the least recently used of either first.
 
 The strip shows a box for each cue on one of two rows, the second for a cue that starts before
 the one on the first row ends, so overlapping cues stay whole. The rows and the view are kept while
@@ -1364,14 +1385,21 @@ Subtitles to SRT Files repairs what Tesseract read with too, so `TextErrors` cou
 misreading the OCR task repairs and the two never repair differently. A repair joins that list
 only when it changes no line of 400,000 typed subtitle lines of its language, whole or wrapped
 into two lines, and one that changes typed lines stays in `OcrRepairs`, which only the OCR task
-makes. The fixer makes them only in English text, as `EnglishRepairRule` decides: a name that claims English
-gets the repairs, a name that claims another language does not, and a name that claims no
-language gets them when `TextLanguageDetector` reads the cues' text as English or reads too
-little of it to name a language. The rule takes `LanguageDetection::nameableLanguage()`, even
-when `isReliable()` says the detector is not sure, because Croatian and Serbian read too alike to
-tell apart and neither is English. The facts know no name, so `SubtitleContentFactsReader` gives
-the checks the same nameable language, and a correct subtitle in Italian, Polish, or Croatian,
-which write "i" as a word, raises no `TextErrors`, named or not. In a subtitle that gets those
+makes. `OcrMisreadings::of()` holds a list for English, French, Swedish, and Spanish, keyed by the
+ISO 639-2 code Tesseract's models use, and the fixer takes the list of the language
+`RepairLanguageRule` decides: the language `TextLanguageDetector` reads the cues' text as when
+`isReliable()` says it is sure, whatever the name claims, and otherwise the language the name
+claims, with `.enm` read as English. A subtitle neither names gets no list, so a French repair
+never reaches English text, and a correct subtitle in Italian or Polish, which write "i" as a
+word, is never given the English list. The facts are kept by the content and know no name, so
+`SubtitleContentFactsReader` counts a text the detector reads surely once, with its language, and
+any other text once for each name a list depends on, the four languages of `OcrMisreadings` and a
+name that claims none, through `SubtitleFixChecks::findings()`. A finding the same for every name
+is kept once, and any other carries in `findings_json` the `OcrMisreadings::listLanguage()` of the
+names it holds for. `NewSubtitleRows` reads the row's file name, or for a track the name Fix
+Embedded Subtitles gives its copy, with `RepairLanguageFromName`, the class the fixer reads names
+with, and keeps only the findings that hold for it through `SubtitleContentFacts::forName()`, so
+`TextErrors` and Fix agree on every subtitle. In a subtitle that gets those
 repairs, the fixer also writes back as music notes the question marks that a code page with no
 music note, such as Windows-1252, left in their place, as in `?if it told that i love`, which
 `LostMusicNotes` decides once for the whole subtitle. It reads the cues as they were before the
@@ -1647,7 +1675,17 @@ it again.
 | `SubtitleComparison::syncNote()` | The note of Basic Sync's step: the found sentence, the sentence that Tabularr is extracting the reference, or nothing for an unsure answer, too few lines, or no reference. |
 
 A found answer replaces the length check's frame rate button, because it names the speed with
-the offset. `Unsure` and too few lines are notes: Neutral alerts that keep the green check.
+the offset. `Unsure` and too few lines are notes: Neutral alerts that keep the green check, and
+only until the subtitle is checked against the audio. `NewSubtitleRows` passes `audioChecked` to
+`SubtitleRowFacts::describe()` when the row's `SpeechCheckRow` holds a check that ran, whatever it
+found, and `facts()` then leaves out a comparison whose `isNote()` is true, so the row's notes,
+every alert's tooltip, the Alerts filter, and a live update all say nothing of it, because the
+audio answers what the comparison left open. While the check waits or has not been asked for, as
+with Check New Subtitles Against the Audio at When Asked, the note stays, and a comparison that
+found an offset or a change of speed stays either way. The row is drawn again when the check ends,
+as `SpeechCheckFollowUp` asks with `new-subtitles-read`, and so is the strip of an open Edit
+Subtitles whose row, or a row of whose walk, the event names, through `followRead()` in
+`app/new-subtitle-walk`.
 `NoReference` is kept like any answer, so the video is not looked at again on every request, but
 `SubtitleComparison::shows()` is false for it and the row shows no timing fact, because only a
 comparison that ran has something to say. The row's Basic Sync button opens Edit Subtitles with `speed` and `offset` in the

@@ -134,6 +134,18 @@ final class MercureTopics
     }
 
     /**
+     * The read of one of a video's waveforms, which the Edit step of Edit Subtitles draws.
+     *
+     * Every page that waits for the read subscribes to its video's topic, shows how many minutes of
+     * the video's audio the read has read as each progress event arrives, and asks for the waveform
+     * again when the read's end arrives.
+     */
+    public static function waveforms(int $mediaFileId): string
+    {
+        return '/subtitles/waveform/' . $mediaFileId;
+    }
+
+    /**
      * The files whose MediaInfo was just stored, by their IDs.
      *
      * New Subtitles subscribes while a row names its video by the file's name, because nothing

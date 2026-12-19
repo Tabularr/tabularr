@@ -16,6 +16,7 @@ use App\Core\Models\ResultStatus;
 use App\Core\ReleaseFile;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
@@ -278,8 +279,8 @@ class InstallUpdateSystemTask implements ExecutableTask
         $labels = $running->getValue();
         if ($labels !== []) {
             $summary = sprintf(
-                'Downloaded and verified %s. %s still running, so the Tabularr tray icon was not asked to start the installer. '
-                . 'Let %s finish, or stop %s on the Tasks page, and choose Install Update again. To run the installer yourself instead, it is at %s',
+                NameMark::fromStars('Downloaded and verified %s. %s still running, so the Tabularr tray icon was not asked to start the installer. '
+                . 'Let %s finish, or stop %s on the *Tasks* page, and choose *Install Update* again. To run the installer yourself instead, it is at %s'),
                 $release->version,
                 $this->runningTasks->describe($labels),
                 count($labels) === 1 ? 'it' : 'them',
@@ -440,7 +441,7 @@ class InstallUpdateSystemTask implements ExecutableTask
         // The reason stays out of the message, because an update replaces the program files a
         // running task works from and would leave the installation half old and half new.
         return Result::commandFailure(sprintf(
-            '%s still running, so the update was not started. Let %s finish, or stop %s on the Tasks page, and choose Install Update again.',
+            NameMark::fromStars('%s still running, so the update was not started. Let %s finish, or stop %s on the *Tasks* page, and choose *Install Update* again.'),
             $this->runningTasks->describe($labels),
             count($labels) === 1 ? 'it' : 'them',
             count($labels) === 1 ? 'it' : 'them',

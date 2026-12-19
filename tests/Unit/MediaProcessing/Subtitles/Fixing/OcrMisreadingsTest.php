@@ -145,25 +145,124 @@ final class OcrMisreadingsTest extends TestCase
         }
     }
 
-    public function testOnlyEnglishTextIsRepaired(): void
+    /**
+     * Shapes the 400,000 typed OPUS lines hold where a repair would make a line worse: a Roman
+     * numeral that OCR read with three l, a MicroDVD style code such as {y:i}, and a slash between
+     * two sound descriptions in parentheses, which the OCR task leaves too.
+     */
+    public function testWhatTheTypedLinesHoldThatNoRepairChanges(): void
     {
-        self::assertSame([], OcrMisreadings::of('fra'));
+        foreach (['I, Nicolas Vlll, king', '{y:i}There twixt heaven and earth'] as $text) {
+            self::assertSame($text, OcrMisreadings::repair($text, 'eng'), $text);
+        }
+        self::assertSame('(shouting / gasping)', OcrRepairs::repair('(shouting / gasping)', 'eng'));
+        self::assertSame('[ crying / sobbing ]', OcrRepairs::repair('[ crying / sobbing ]', 'eng'));
+        self::assertSame('Why should I slave for them?', OcrRepairs::repair('Why should / slave for them?', 'eng'));
+    }
+
+    /** A zero before a capital is a capital O, as in a word OCR read in capitals with an l for its I. */
+    public function testAZeroBeforeACapitalIsACapitalO(): void
+    {
+        self::assertSame('ACTlON', OcrMisreadings::repair('ACTl0N', 'eng'));
+        self::assertSame('London', OcrMisreadings::repair('L0ndon', 'eng'));
+    }
+
+    /**
+     * The misreadings of French, Swedish, and Spanish that a spell check of OCR output found again
+     * and again, each with what it is repaired to and the rule that repairs it.
+     *
+     * @return iterable<string, array{string, string, string, FixRule}>
+     */
+    public static function otherLanguages(): iterable
+    {
+        yield 'French Il read as two small L' => ['fra', 'll est là.', 'Il est là.', FixRule::FrenchIlMisread];
+        yield 'French Il read as a capital I and a one' => ['fra', 'I1 fait froid.', 'Il fait froid.', FixRule::FrenchIlMisread];
+        yield 'French Il read as a pipe and an exclamation mark' => ['fra', '|! fait froid.', 'Il fait froid.', FixRule::FrenchIlMisread];
+        yield 'French Ils read as lls' => ['fra', '- lls sont partis.', '- Ils sont partis.', FixRule::FrenchIlMisread];
+        yield 'French il read as two small L inside a sentence' => ['fra', 'Mais ll faut partir.', 'Mais il faut partir.', FixRule::FrenchIlMisread];
+        yield 'French il read as two small L after a comma' => ['fra', 'En attendant, ll a menti.', 'En attendant, il a menti.', FixRule::FrenchIlMisread];
+        yield 'French il read as two small L after the hyphen of a question' => ['fra', 'Que fait-ll ici ?', 'Que fait-il ici ?', FixRule::FrenchIlMisread];
+        yield 'French ils read as lls inside a sentence' => ['fra', 'Je sais où lls sont.', 'Je sais où ils sont.', FixRule::FrenchIlMisread];
+        yield 'French Il read as two small L after the end of a sentence' => ['fra', 'Oui. ll est là.', 'Oui. Il est là.', FixRule::FrenchIlMisread];
+        yield 'French l of an elided le read as a capital I on the second line of a sentence' => ['fra', "Il a vu\nI'homme.", "Il a vu\nl'homme.", FixRule::CapitalIForLetterL];
+        yield 'French l of an elided le read as a capital I after a comma and a quotation mark' => ['fra', 'Voilà, "I\'ennemi".', 'Voilà, "l\'ennemi".', FixRule::CapitalIForLetterL];
+        yield 'French Il y read as one word' => ['fra', 'Ily a un problème.', 'Il y a un problème.', FixRule::FrenchIlYReadAsOne];
+        yield 'French il y read as one word after an s and an apostrophe' => ['fra', "Viens s'ily a un souci.", "Viens s'il y a un souci.", FixRule::FrenchIlYReadAsOne];
+        yield 'French I read as a small L at the start of a word' => ['fra', "lci, c'est chez moi.", "Ici, c'est chez moi.", FixRule::LetterLForCapitalI];
+        yield 'French l of an elided le read as a capital I' => ['fra', "Je I'ai vu.", "Je l'ai vu.", FixRule::CapitalIForLetterL];
+        yield 'French ça without its cedilla' => ['fra', 'Ca va? Oui, ca va.', 'Ça va? Oui, ça va.', FixRule::LostCedilla];
+        yield 'French Et read as Ft' => ['fra', 'Ft alors?', 'Et alors?', FixRule::FtReadForEt];
+        yield 'Swedish o read as a capital after a capital' => ['swe', 'SOm du vill.', 'Som du vill.', FixRule::CapitalOAfterACapital];
+        yield 'Swedish o read as a zero' => ['swe', 'Det är g0tt.', 'Det är gott.', FixRule::ZeroForO];
+        yield 'Spanish o read as a zero' => ['spa', 'Yo s0y tu padre.', 'Yo soy tu padre.', FixRule::ZeroForO];
+        yield 'Spanish inverted exclamation mark read as a small i' => ['spa', 'iVamos!', '¡Vamos!', FixRule::InvertedExclamationMarkReadAsI];
+        yield 'Spanish inverted exclamation mark read as a small i after a dialogue dash' => ['spa', '-iNo, que es para el viaje!', '-¡No, que es para el viaje!', FixRule::InvertedExclamationMarkReadAsI];
+        yield 'Spanish inverted exclamation mark read as a small i on a cue of two lines' => ['spa', "iHola, Juan,\nqué bien te veo!", "¡Hola, Juan,\nqué bien te veo!", FixRule::InvertedExclamationMarkReadAsI];
+    }
+
+    #[DataProvider('otherLanguages')]
+    public function testTheOcrTaskRepairsTheMisreadingOfItsLanguage(string $language, string $read, string $repaired, FixRule $rule): void
+    {
+        self::assertSame($repaired, OcrRepairs::repair($read, $language));
+    }
+
+    #[DataProvider('otherLanguages')]
+    public function testRepairTextErrorsRepairsTheMisreadingOfTheSubtitlesLanguage(string $language, string $read, string $repaired, FixRule $rule): void
+    {
+        $name = 'film.' . ['fra' => 'fr', 'swe' => 'sv', 'spa' => 'es'][$language] . '.srt';
+        $groups = $this->changedGroups($read, $name);
+
+        self::assertSame([$repaired], $this->fixed($read, $name));
+        self::assertCount(1, $groups);
+        self::assertContains($rule, $groups[0]->rules);
+        self::assertSame([FixReason::TextNormalized], $groups[0]->reasons);
+    }
+
+    /**
+     * Correct text of each language that looks like one of its misreadings.
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function correctTextOfOtherLanguages(): iterable
+    {
+        yield 'French elided le and Il' => ['fra', "Il l'a dit. C'est l'homme."];
+        yield 'a Roman numeral II' => ['fra', 'Louis II est roi.'];
+        yield 'a French abbreviation in capitals' => ['fra', 'Le CA a augmenté.'];
+        yield 'pounds after a number' => ['fra', 'Il pèse 5 lbs.'];
+        yield 'an English contraction inside French' => ['fra', "Il chante I'm alive."];
+        yield 'a Swedish word in capitals' => ['swe', 'SOS! OK.'];
+        yield 'an emoticon of small and capital o' => ['fra', '--ooO--(_)--Ooo--'];
+        yield 'a Spanish capital O after an inverted exclamation mark' => ['spa', '¡Oye! ¡Otra vez!'];
+        yield 'a Spanish word that starts with a small i before a capital' => ['spa', '¡Tengo un iPhone! ¡Y un iPad, un iPod, un iMac, y iTunes en iCloud con iOS!'];
+        yield 'a Spanish small i before a capital in a line with no exclamation mark' => ['spa', 'Lo vi en iBooks.'];
+    }
+
+    #[DataProvider('correctTextOfOtherLanguages')]
+    public function testCorrectTextOfOtherLanguagesStays(string $language, string $text): void
+    {
+        self::assertSame($text, OcrRepairs::repair($text, $language));
+        self::assertSame([$text], $this->fixed($text, 'film.' . ['fra' => 'fr', 'swe' => 'sv', 'spa' => 'es'][$language] . '.srt'));
+    }
+
+    public function testALanguageWithNoListIsNotRepaired(): void
+    {
+        self::assertSame([], OcrMisreadings::of('ita'));
         self::assertSame('Dont yOu', OcrRepairs::repair('Dont yOu', 'deu'));
     }
 
     /** @return list<string> */
-    private function fixed(string $cue): array
+    private function fixed(string $cue, string $name = 'film.en.srt'): array
     {
-        $result = $this->preview()->fromText(self::srt($cue), 'film.en.srt', FixBuiltInPresets::SAFE_TEXT);
+        $result = $this->preview()->fromText(self::srt($cue), $name, FixBuiltInPresets::SAFE_TEXT);
         self::assertTrue($result->isSuccess(), $result->getMessage());
 
         return array_map(static fn($c): string => $c->markup, array_values($result->getValue()['after']->cues));
     }
 
     /** @return list<FixPreviewGroup> */
-    private function changedGroups(string $cue): array
+    private function changedGroups(string $cue, string $name = 'film.en.srt'): array
     {
-        $result = $this->preview()->fromText(self::srt($cue), 'film.en.srt', FixBuiltInPresets::SAFE_TEXT);
+        $result = $this->preview()->fromText(self::srt($cue), $name, FixBuiltInPresets::SAFE_TEXT);
         self::assertTrue($result->isSuccess(), $result->getMessage());
 
         return array_values(array_filter($result->getValue()['groups'], static fn(FixPreviewGroup $group): bool => $group->changed));

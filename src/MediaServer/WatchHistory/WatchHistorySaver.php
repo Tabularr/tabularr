@@ -353,6 +353,7 @@ final class WatchHistorySaver
             $item->state,
             $seriesId,
             $item->stateKey,
+            $item->libraryId,
         );
     }
 }

@@ -112,7 +112,7 @@ trait BuildsSubtitleCleanStep
         return new SubtitleStepTextReader(
             $reader,
             new ExternalSubtitleReader(ProbeGuardFactory::probesEverything(), CueListLoaderFactory::real(), new SubtitleInventoryFactory(), $resultHandler),
-            $this->sidecarLocator($libraryRoot),
+            new \App\Web\Services\Subtitles\SubtitleFileLocator($this->sidecarLocator($libraryRoot), new WaitingFiles(), self::createStub(\App\Tasks\Staging\StagedOutputLocator::class)),
             $resultHandler,
             $logger,
         );
@@ -154,7 +154,7 @@ trait BuildsSubtitleCleanStep
             new SubtitleTextNormalizer($logger),
             new PgsTimingReader(),
             new CueFactory(new CueAnalyzer()),
-            $this->sidecarLocator(dirname($cacheDirectory)),
+            new \App\Web\Services\Subtitles\SubtitleFileLocator($this->sidecarLocator(dirname($cacheDirectory)), new WaitingFiles(), self::createStub(\App\Tasks\Staging\StagedOutputLocator::class)),
             new EmbeddedTextCache(new EmbeddedTextStore($cacheDirectory), self::createStub(EmbeddedTextExtractionLauncher::class), $resultHandler, $logger),
             EmbeddedTextCueReaderFactory::real(),
             $resultHandler,

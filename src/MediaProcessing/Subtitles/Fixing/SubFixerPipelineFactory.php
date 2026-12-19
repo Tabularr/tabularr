@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Subtitles\Fixing;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\SubtitleLanguageFromName;
 use App\MediaProcessing\Subtitles\Analysis\Language\TextLanguageDetector;
 use App\MediaProcessing\Subtitles\FixingPlugins\BreakLines;
@@ -41,22 +42,13 @@ use App\MediaProcessing\Subtitles\FixingPlugins\UnBreakLines;
 final class SubFixerPipelineFactory
 {
     /**
-     * The languages whose subtitles get the English OCR repairs: English, and `enm`, Middle
-     * English, which some release writers tag English subtitles with and which `en` does not
-     * cover. `l'homme` is French, not a misread `I'm`.
-     */
-    private const array ENGLISH_REPAIR_LANGUAGES = ['en', 'enm'];
-
-    /** The tag a name that claims no language reads as. */
-    private const array NO_LANGUAGE = ['und'];
-
-    /**
      * The language rule and the detector reach each {@see SrtFile} here, because the container
      * never builds one.
      */
     public function __construct(
         private readonly SubtitleLanguageFromName $language,
         private readonly TextLanguageDetector $detector,
+        private readonly LanguageUtils $languages,
     ) {}
 
     /**
@@ -151,22 +143,9 @@ final class SubFixerPipelineFactory
             $pipeline->finalizer,
             $pipeline->textTools,
             $pipeline->srtLineFactory,
-            new EnglishRepairRule($this->englishByName(basename($standsFor ?? $realPath)), $this->detector),
+            new RepairLanguageRule((new RepairLanguageFromName($this->language, $this->languages))->languageOf(basename($standsFor ?? $realPath)), $this->detector, $this->languages),
             $sourceText,
             $textBeforeClean,
         );
-    }
-
-    /**
-     * Whether a subtitle's name claims English, true, another language, false, or no language,
-     * null, in which case {@see EnglishRepairRule} reads the text.
-     */
-    private function englishByName(string $baseName): ?bool
-    {
-        if ($this->language->matchesLanguages($baseName, self::ENGLISH_REPAIR_LANGUAGES)) {
-            return true;
-        }
-
-        return $this->language->matchesLanguages($baseName, self::NO_LANGUAGE) ? null : false;
     }
 }

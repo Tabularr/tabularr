@@ -14,6 +14,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DirectoryTools;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextExtractionLauncher;
+use App\MediaProcessing\Subtitles\Waveform\WaveformReadLauncher;
 use App\Notifications\NotificationSenderLauncher;
 use App\Tasks\Execution\WorkerBootstrapLog;
 use App\Tasks\Scripts\ScriptTaskProbeLauncher;
@@ -30,6 +31,7 @@ use App\Tasks\Scripts\ScriptTaskProbeLauncher;
  * `runtime/notification-worker.log` holds the notification sender's.
  * `runtime/script-task-probe.log` holds the script task probe's.
  * `runtime/setup-webhook-job.log` holds the jobs that write the webhooks Setup adds.
+ * `runtime/waveform-read.log` holds the reads of the waveforms Edit Subtitles draws.
  *
  * They are shell `>>` redirect targets, so the size cap and rotation that
  * {@see \App\Core\Logging\FileLogSink} applies never runs on them, and
@@ -125,6 +127,7 @@ class RuntimeLogCapper
             $runtime . '/' . EmbeddedTextExtractionLauncher::LOG_FILE,
             $runtime . '/' . NotificationSenderLauncher::LOG_FILE,
             $runtime . '/' . ScriptTaskProbeLauncher::LOG_FILE,
+            $runtime . '/' . WaveformReadLauncher::LOG_FILE,
             // App\Web\Setup\SetupWebhookJobLauncher::LOG_FILE, named here because a task names
             // nothing of the web layer, and RuntimeLogCapperTest holds the two to the same name.
             $runtime . '/' . self::SETUP_WEBHOOK_JOB_LOG,

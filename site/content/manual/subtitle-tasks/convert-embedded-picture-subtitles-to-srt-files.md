@@ -16,7 +16,7 @@ Reach for it when a video's only subtitles are pictures of text, the PGS tracks 
 
 ## What it does
 
-A PGS, VobSub, or DVB track holds each line of a subtitle as a picture, and a player draws the picture over the video. Tabularr reads the text in each picture with Tesseract, an open source text reader, which reads each language with a model of that language. Tesseract misreads some letters, so the task repairs the mistakes it makes most often, such as a capital I read as `l` or `|`, a music note read as another sign, and the star a French broadcaster sets before a line to show who speaks read as `x`. In English text it makes every repair that *Repair Text Errors* of [Fix Subtitle Files](/manual/subtitle-tasks/fix-subtitle-files#the-english-ocr-repairs-follow-the-language-of-the-subtitle) makes, such as `yOu` for `you` and `Dont` for `Don't`, and a few more that only text read from a picture gets, such as `1 think` for `I think`. Every SRT file it writes waits in [Staged Files](/manual/tasks/staged-files) for you to read before it takes its place.
+A PGS, VobSub, or DVB track holds each line of a subtitle as a picture, and a player draws the picture over the video. Tabularr reads the text in each picture with Tesseract, an open source text reader, which reads each language with a model of that language. Tesseract misreads some letters, so the task repairs the mistakes it makes most often, such as a capital I read as `l` or `|`, a music note read as another sign, and the star a French broadcaster sets before a line to show who speaks read as `x`. In English, French, Swedish, and Spanish text it makes every repair that *Repair Text Errors* of [Fix Subtitle Files](/manual/subtitle-tasks/fix-subtitle-files#the-ocr-repairs-follow-the-language-of-the-subtitle) makes in that language, such as `yOu` for `you`, `Dont` for `Don't`, and `lci` for `Ici`, and in English text a few more that only text read from a picture gets, such as `1 think` for `I think`. Every SRT file it writes waits in [Staged Files](/manual/tasks/staged-files) for you to read before it takes its place.
 
 Measured on real English Blu-ray subtitles, one to three cues in a hundred still need a correction after the repairs, which is 7 to 18 cues of an episode of 600 cues. Most are a short cue read as other signs, a letter of a name read as another, or a small word read in capitals. In the other languages more cues need a correction: on subtitles drawn for the measurement, 4 to 7 cues in a hundred in Spanish, French, German, Dutch, Swedish, Polish, and Russian, 16 in Korean, and 29 in Greek. *Edit Cues*, in the row of the SRT file under *Outputs* on the *Staged Files* row, opens the file in the *Edit* step of [Edit Subtitles](/manual/media-table/edit-subtitles), where you correct those cues before you accept it.
 
@@ -42,6 +42,8 @@ Every SRT file waits in [Staged Files](/manual/tasks/staged-files), and nothing 
 <!-- task:needs 38fe7369 -->
 
 It needs Tesseract and the model of each language it reads, which {page:Settings.Tools} installs: *Install* on the *Tesseract* line downloads the English model, and *Install* on the *Other Subtitle Languages* line the models of Spanish, French, German, Italian, Portuguese, Dutch, Swedish, Polish, Russian, Greek, and Korean. Tesseract's program comes from your system, and the Tesseract line says how to install it there. It also needs mkvmerge and mkvextract for a Matroska file, FFmpeg for any other container, and both FFmpeg and mkvextract for a VobSub track of a file other than Matroska.
+
+While the English model is not installed, the task's row in *Run Task* says so, with where to install it. A run in which every video waits for a model that is not installed stops before its first video and names the model, and a run in which only some videos wait for it converts the others.
 
 ## Options
 
@@ -89,4 +91,4 @@ A picture that shows two lines in two places, such as a sign at the top and dial
 
 ### A Spanish track without its model
 
-The same film's Spanish PGS track is left with "Subtitle 5 is in Spanish, whose model is not installed. Press Install beside Other Subtitle Languages on Settings → Media Tools."
+The same film's Spanish PGS track is left with "Subtitle 5 is in Spanish, whose model is not installed." and "Press Install beside Other Subtitle Languages on Settings → Media Tools."

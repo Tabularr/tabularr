@@ -125,7 +125,7 @@ trait BuildsMislabeledSubtitleTask
         }
 
         $mkvMerge = self::createStub(MkvMergeProvider::class);
-        $mkvMerge->method('getMetadata')->willReturn(['tracks' => []]);
+        $mkvMerge->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
 
         if ($mkvMergeExtractor === null) {
             $mkvMergeExtractor = self::createStub(SubtitleExtractorUsingMkvMerge::class);

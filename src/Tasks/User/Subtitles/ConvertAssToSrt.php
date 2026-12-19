@@ -213,8 +213,13 @@ class ConvertAssToSrt extends AbstractBatchProcessor
         $this->logger->debug('processItem: ' . LogText::path($taskRunFile->getRealPath()) . ' isMkv=' . ($isMkv ? '1' : '0'), LogCategory::forClass(self::class));
 
         if ($isMkv) {
+            $metadata = $this->mkvMergeProvider->getMetadataResult($taskRunFile)->log($this->resultHandler, __METHOD__);
+            if ($metadata->isFailure()) {
+                // A tool that cannot run is named in this failure's causes, which the file's report reads.
+                return Result::commandFailure(MkvMergeProvider::READ_FAILED)->withCause($metadata);
+            }
             /** @var array{tracks: array<int, array{type: string, id: int, properties: array<string, bool|int|string>}>} $data */
-            $data = $this->mkvMergeProvider->getMetadata($taskRunFile);
+            $data = $metadata->getValue();
 
             $getTracksResult = $this->subtitleTrackProvider->getTrackCollection($taskRunFile->getRealPath(), $data)
                 ->log($this->resultHandler, __METHOD__);
