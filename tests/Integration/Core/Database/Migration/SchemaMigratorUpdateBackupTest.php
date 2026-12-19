@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Core\Database\Migration;
 
-use App\Backup\Recovery\PreUpdateBackupName;
 use App\Backup\BackupRoom;
 use App\Backup\BackupRunLock;
 use App\Backup\BackupWorkingFolder;
 use App\Backup\PreUpdateBackup;
 use App\Backup\PreUpdateBackupCompression;
+use App\Backup\Recovery\PreUpdateBackupName;
 use App\Backup\WaitingCopy;
 use App\Config\Config;
 use App\Core\Database\MainDatabase;
