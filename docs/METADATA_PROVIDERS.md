@@ -1682,14 +1682,14 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   TMDB is not installed, and Unhide clears it on the row of every provider.
 
 - No Episode Number (`NoEpisodeNumber`) lists each series with a live video file that a scan gave a
-  `dedicated` item, because the file's name read no episode, and whose name `MediaKindEntryParsers`
+  line that links no episode, because the file's name read no episode, and whose name `MediaKindEntryParsers`
   still reads no episode number from, such as `Season 01/The Lonely Pride.mkv`. A name with a number
   that names no episode, such as S08E00, is left out. `EpisodeOrderReviewRepository::unplacedSeriesFiles()`
   reads the candidates through `SharedCounts`, `EpisodeOrderReview::filesWithoutEpisodeNumber()` reads
   each name again, and every card of the series lists the files with their paths, so the series is in
   its stored group too. The overview counts it as waiting, because a person renames the file, and
   Tabularr never guesses an episode from the episode's title in a name. See
-  [MEDIA_IDENTITY.md](MEDIA_IDENTITY.md) for the dedicated item.
+  [MEDIA_IDENTITY.md](MEDIA_IDENTITY.md#the-item-kind) for a line that links nothing.
 - Set in Plex lists `mediaserver_order_changes`, and a series in it is in its other group too. See
   [MEDIA_SERVERS.md "Episode orders"](MEDIA_SERVERS.md#episode-orders). Set in Tabularr (`Chosen`)
   lists the rows of `metadataprovider_title_choices` of TMDB and TheTVDB with an

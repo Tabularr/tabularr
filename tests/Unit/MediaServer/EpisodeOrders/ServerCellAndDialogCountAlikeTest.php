@@ -63,7 +63,7 @@ final class ServerCellAndDialogCountAlikeTest extends LibraryMutationDatabaseTes
         foreach (self::FILES as $id => $episodes) {
             // Two versions of an episode share its item.
             $item = $id === 22 ? 2 : $id;
-            $this->exec("INSERT OR IGNORE INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$item}, 1, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+            $this->exec("INSERT OR IGNORE INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$item}, 1, 'media', '" . self::NOW . "', '" . self::NOW . "')");
             foreach ($episodes as $position => $episode) {
                 $this->exec("INSERT OR IGNORE INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES ({$episode}, {$item}, 1, " . ($position + 1) . ", '" . self::NOW . "')");
             }

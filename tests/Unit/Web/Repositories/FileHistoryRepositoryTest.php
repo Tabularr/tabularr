@@ -56,7 +56,7 @@ final class FileHistoryRepositoryTest extends TestCase
         // v23 identity shape: media_items no longer carries media_entry_id; the
         // item to entry link lives in the media_entry_items junction. The production
         // file-history SQL reads that junction, so it must exist here too.
-        $this->db->exec("CREATE TABLE media_items (id INTEGER PRIMARY KEY AUTOINCREMENT, media_title_id INTEGER, part_number INTEGER NOT NULL DEFAULT 1, kind TEXT NOT NULL DEFAULT 'title', extra_key TEXT)");
+        $this->db->exec("CREATE TABLE media_items (id INTEGER PRIMARY KEY AUTOINCREMENT, media_title_id INTEGER, part_number INTEGER NOT NULL DEFAULT 1, kind TEXT NOT NULL DEFAULT 'media', extra_key TEXT, media_title_extra_id INTEGER, video_item_id INTEGER)");
         $this->db->exec('CREATE TABLE media_titles (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT)');
         $this->db->exec('CREATE TABLE media_volumes (id INTEGER PRIMARY KEY AUTOINCREMENT, media_title_id INTEGER NOT NULL, number INTEGER)');
         $this->db->exec('CREATE TABLE media_entries (id INTEGER PRIMARY KEY AUTOINCREMENT, media_volume_id INTEGER NOT NULL, media_title_id INTEGER NOT NULL, number INTEGER NOT NULL)');

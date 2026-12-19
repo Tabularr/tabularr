@@ -494,7 +494,7 @@ final class AddToMediaManagerTest extends TestCase
 
     private function file(int $titleId, string $path, string $createdAt, ?string $deletedAt = null): int
     {
-        $this->db->exec("INSERT INTO media_items (media_title_id, kind, created_at, updated_at) VALUES ($titleId, 'dedicated', '2026-08-13', '2026-08-13')");
+        $this->db->exec("INSERT INTO media_items (media_title_id, kind, created_at, updated_at) VALUES ($titleId, 'media', '2026-08-13', '2026-08-13')");
         $itemId = $this->db->lastInsertRowID();
         $stmt = $this->db->prepare(
             'INSERT INTO media_files (media_item_id, library_id, file_path, filename, file_extension, file_size, file_mtime, created_at, deleted_at, deleted_reason)

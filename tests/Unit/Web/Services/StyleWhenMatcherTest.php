@@ -180,7 +180,7 @@ final class StyleWhenMatcherTest extends TestCase
     private function identify(): void
     {
         self::assertTrue($this->db->exec("INSERT INTO media_titles (id, title_path, kind, title, created_at, updated_at) VALUES (1, '/one', 'movie', 'One', '2026-01-01', '2026-01-01'), (2, '/two', 'movie', 'Two', '2026-01-01', '2026-01-01')"));
-        self::assertTrue($this->db->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (1, 1, 'entry', '2026-01-01', '2026-01-01'), (2, 2, 'entry', '2026-01-01', '2026-01-01')"));
+        self::assertTrue($this->db->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (1, 1, 'media', '2026-01-01', '2026-01-01'), (2, 2, 'media', '2026-01-01', '2026-01-01')"));
         self::assertTrue($this->db->exec('UPDATE media_files SET media_item_id = CASE id WHEN 3 THEN 2 ELSE 1 END'));
     }
 

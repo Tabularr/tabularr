@@ -13,18 +13,19 @@ use App\Core\Models\Result;
  * Places each live file of a title again by the rules of its path's type now, which
  * {@see TitleKindFill} asks for when a title made under Other takes the kind Movie or Series.
  *
- * A file made under Other has the item the Other rules gave it, a `dedicated` item for a video
- * and the title's own item for a side file, and a scan resolves a file's item again only when
- * its title path changes. Without this a film would stay on its dedicated item while a subtitle
- * that came later took the title's item, and an episode would keep an item with no season or
- * episode that no media server's or Sonarr's episode attaches to.
+ * A file made under Other has the line the Other rules gave it, which links no episode, and a scan
+ * resolves a file's line again only when its title path changes. Without this an episode would
+ * keep a line with no season or episode that no media server's or Sonarr's episode attaches to,
+ * and a subtitle would name no video. A film keeps its line, because a film's line links no
+ * episode either.
  *
  * Each file is resolved as a scan resolves a new file, through
  * {@see MediaItemIdentityResolver::resolveItemIdForEntries()}, and its row moves to the item that
- * answers. A file that still reads as no episode keeps its dedicated item, because the file's own
- * row is passed as the row it replaces. A file leaving a dedicated item takes the item's earlier
- * versions along, so its history stays one timeline, and the dedicated item stays with no file,
- * because a scan never deletes identity. Only rows of the database change: no file is moved,
+ * answers. A file that still reads as no episode keeps its line, and a side file keeps its own line
+ * with what it holds placed again, because the file's own line is passed as the line it continues.
+ * A file leaving a line takes the line's earlier versions along, because a line holds the versions
+ * of one file, so its history stays one timeline, and the line stays with no file, because a scan
+ * never deletes identity. Only rows of the database change: no file is moved,
  * no file row is written, and the file keeps its MediaInfo. The files that carry media go first,
  * so a subtitle finds the episode item its video was just given. See docs/MEDIA_IDENTITY.md "A
  * title's kind after its path's type changes".
@@ -66,7 +67,7 @@ class TitleFileRelinker
                 [],
                 $row['file_path'],
                 $titlePath,
-                $row['id'],
+                $row['media_item_id'],
             );
             if ($itemId < 1) {
                 return Result::databaseFailure('No item could be resolved for ' . LogText::path($row['file_path']) . ', so the files of its title were left where they were.')
@@ -75,7 +76,7 @@ class TitleFileRelinker
             if ($itemId === $row['media_item_id']) {
                 continue;
             }
-            $written = $this->repository->moveFileToItem($row['id'], $row['media_item_id'], $itemId, $row['item_kind'] === MediaItemKind::DEDICATED);
+            $written = $this->repository->moveFileToItem($row['id'], $row['media_item_id'], $itemId, true);
             if ($written->isFailure()) {
                 return $written;
             }

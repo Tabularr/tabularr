@@ -147,14 +147,14 @@ final class FindUntrackedEpisodeFilesTest extends TestCase
         $files->method('findLiveFileByPath')->willReturnCallback(FileRowLookup::answering(static fn(string $p): ?array => isset($index[$p])
             ? ['media_file_id' => $index[$p]['id'], 'media_item_id' => $index[$p]['item'], 'media_entry_ids' => $index[$p]['entries']]
             : null));
-        $files->method('findLiveFilesByMediaItemId')->willReturnCallback(static function (int $item) use ($index): array {
+        $files->method('findLiveFilesOfIdentity')->willReturnCallback(static function (int $item) use ($index): Result {
             $rows = [];
             foreach ($index as $path => $row) {
                 if ($row['item'] === $item) {
                     $rows[] = ['id' => $row['id'], 'file_path' => $path];
                 }
             }
-            return $rows;
+            return Result::successWithArray($rows);
         });
 
         $logger = $this->logger = new \Tests\Support\Logging\SpyLogger();

@@ -14,6 +14,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\BeforeSideFileLines;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -46,6 +47,7 @@ final class V355FileLineagesTest extends TestCase
         $this->main = new MainDatabase(new SystemMonotonicClock(), $config, $logger);
         $this->db = $this->main->getDb();
         (new CurrentSchema($this->main, new SchemaDdlOperations($this->main, $logger)))->create();
+        BeforeSideFileLines::main($this->db);
         $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (1, 'Show', '/tv/Show', 'series', '" . self::THEN . "', '" . self::THEN . "')");
         $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (2, 'Film', '/movies/Film (2001)', 'movie', '" . self::THEN . "', '" . self::THEN . "')");
         $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (1, 1, 1, '" . self::THEN . "', '" . self::THEN . "')");

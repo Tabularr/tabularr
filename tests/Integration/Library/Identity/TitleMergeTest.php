@@ -715,7 +715,7 @@ final class TitleMergeTest extends TestCase
 
     private function titleItem(int $titleId): int
     {
-        return self::assertSucceeded($this->identity()->findOrCreateTitleItem($titleId, 1, self::NOW));
+        return self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, 1, self::NOW));
     }
 
     private function file(int $itemId, string $path, bool $live, string $content, string $foundAt, string $reason = 'missing'): int

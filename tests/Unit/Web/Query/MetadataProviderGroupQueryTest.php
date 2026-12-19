@@ -241,7 +241,7 @@ final class MetadataProviderGroupQueryTest extends LibraryMutationDatabaseTest
 
     private function file(int $id, int $titleId, ?int $entryId): void
     {
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$id}, {$titleId}, '" . ($entryId === null ? 'title' : 'entry') . "', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$id}, {$titleId}, '" . ($entryId === null ? 'media' : 'media') . "', '" . self::NOW . "', '" . self::NOW . "')");
         if ($entryId !== null) {
             $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES ({$entryId}, {$id}, {$titleId}, 1, '" . self::NOW . "')");
         }

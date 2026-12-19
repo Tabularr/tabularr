@@ -1027,6 +1027,7 @@ final class FileRestoreServiceTest extends TestCase
             self::createStub(LiveFileRegistrar::class),
             self::createStub(TitlePathResolver::class),
             new \Tests\Support\MediaInfo\RecordingMediaInfoHistory(),
+            self::createStub(\App\Library\Identity\MediaIdentityRepository::class),
         );
 
         $firstResult = $lineage->recordProcessedReplacement(

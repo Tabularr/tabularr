@@ -45,7 +45,7 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
             [$season, $number] = $n <= 3 ? [1, $n] : [2, $n - 3];
             $id = 100 * $season + $number;
             $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES ({$id}, 1{$season}, 1, {$number}, '" . self::NOW . "', '" . self::NOW . "')");
-            $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$id}, 1, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+            $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$id}, 1, 'media', '" . self::NOW . "', '" . self::NOW . "')");
             $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES ({$id}, {$id}, 1, 1, '" . self::NOW . "')");
             $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
                 VALUES ({$id}, {$id}, '/tv/Some Show/S0{$season}E0{$number}.mkv', 'S0{$season}E0{$number}.mkv', 'mkv', 1, 1, '" . self::NOW . "')");
@@ -611,7 +611,7 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
         $this->copy(1202, 102, 'Some Show - S01E02 - Salt and...mkv');
         $this->copy(1103, 103, 'Some Show - S01E03 - Episode 3.mkv');
         $this->copy(1201, 201, 'Some Show - S02E01 - Paper Lanterns.en.srt', 'srt');
-        $this->exec("INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) VALUES (2020, 1, 2, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) VALUES (2020, 1, 2, 'media', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (202, 2020, 1, 1, '" . self::NOW . "')");
         $this->copy(2020, 2020, 'Some Show - S02E02 - Paper Lanterns - part2.mkv');
         $this->rebuild();
@@ -777,7 +777,7 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
     public function testAFileBesideOnePartOrBesideAFileOfTwoEpisodesIsNoCopy(): void
     {
         $this->provider(3, 'themoviedb', $this->oneSeason());
-        $this->exec("INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) VALUES (2020, 1, 2, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) VALUES (2020, 1, 2, 'media', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (202, 2020, 1, 1, '" . self::NOW . "')");
         $this->copy(2020, 2020, 'Some Show - S02E02 - Paper Lanterns - part2.mkv');
         $this->copy(1202, 202, 'Some Show - S02E02 - Landfall - part1.mkv');
@@ -834,7 +834,7 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
         $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (203, 202, 1, 2, '" . self::NOW . "')");
         $this->exec('DELETE FROM media_files WHERE id = 203');
         $this->copy(1202, 202, 'Some Show - S02E02-E03.mkv');
-        $this->exec("INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) VALUES (2010, 1, 2, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) VALUES (2010, 1, 2, 'media', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (201, 2010, 1, 1, '" . self::NOW . "')");
         $this->copy(2010, 2010, 'Some Show - S02E01 - part2.mkv');
         $this->copy(1201, 201, 'Some Show - S02E01 - Paper Lanterns.mkv');

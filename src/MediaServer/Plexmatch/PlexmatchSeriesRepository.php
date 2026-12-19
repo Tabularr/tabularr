@@ -228,7 +228,7 @@ class PlexmatchSeriesRepository
                JOIN media_entry_items mei ON mei.media_item_id = mi.id
                JOIN media_entries me ON me.id = mei.media_entry_id
                JOIN media_volumes mv ON mv.id = me.media_volume_id
-              WHERE mi.media_title_id = :media_title_id AND mi.kind = 'entry'
+              WHERE mi.media_title_id = :media_title_id
               ORDER BY mf.file_path, mei.position",
             [':media_title_id' => [$series->id, SQLITE3_INTEGER]],
             'plexmatch videos',

@@ -138,7 +138,7 @@ final class TaskTargetNoticesTest extends EpisodeRenameDatabaseTest
         }
         $path = ($id === 1 ? $this->show . ' One' : $folder) . '/S01E01.mkv';
         $file = 1000 + $id;
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$file}, {$id}, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$file}, {$id}, 'media', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ({$file}, {$file}, '{$path}', 'S01E01.mkv', 'mkv', 1, 1, '" . self::NOW . "')");
         if ($plex) {
             $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, created_at, updated_at) VALUES ({$id}, 2, 'plex', '90{$id}', '" . self::NOW . "', '" . self::NOW . "')");

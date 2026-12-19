@@ -87,6 +87,7 @@ final class OutputIdentityChainIntegrationTest extends TestCase
             self::createStub(LiveFileRegistrar::class),
             self::createStub(TitlePathResolver::class),
             new \Tests\Support\MediaInfo\RecordingMediaInfoHistory(),
+            self::createStub(\App\Library\Identity\MediaIdentityRepository::class),
         );
         $replaceResult = $lineage->recordProcessedReplacement($oldPath, $newPath, 'processed', 'processor');
         self::assertTrue($replaceResult->isSuccess(), 'recordProcessedReplacement should succeed with a real new file on disk.');

@@ -334,7 +334,7 @@ final class MetadataMergeNfoAlbumTest extends LibraryMutationDatabaseTest
 
     private function live(int $title = 1, int $file = 1): void
     {
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$file}, {$title}, 'entry', 'n', 'n')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$file}, {$title}, 'media', 'n', 'n')");
         $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ({$file}, {$file}, '/music/Band/{$title}/0{$file}.flac', '0{$file}.flac', 'flac', 1, 1, 'n')");
     }
 

@@ -15,11 +15,11 @@ final class FolderEventTimelineTest extends TestCase
 {
     private const int T = 1_790_000_000;
 
-    private static function file(int $id, string $path, int $found, ?int $ended = null, string $reason = '', ?string $hash = null, int $item = 1, string $itemKind = 'entry', int $size = 100): FolderFile
+    private static function file(int $id, string $path, int $found, ?int $ended = null, string $reason = '', ?string $hash = null, int $item = 1, int $size = 100): FolderFile
     {
         $name = basename($path);
 
-        return new FolderFile($id, $item, $itemKind, $path, $name, strtolower(pathinfo($name, PATHINFO_EXTENSION)), $size, $hash, gmdate('Y-m-d H:i:s', $found), $found, $ended, $reason);
+        return new FolderFile($id, $item, $path, $name, strtolower(pathinfo($name, PATHINFO_EXTENSION)), $size, $hash, gmdate('Y-m-d H:i:s', $found), $found, $ended, $reason);
     }
 
     /**
@@ -28,9 +28,9 @@ final class FolderEventTimelineTest extends TestCase
      * @param list<FolderFile> $others
      * @return list<string> `kind old>new@seconds` in time order
      */
-    private static function read(array $files, array $changes = [], array $others = [], bool $isMovie = false): array
+    private static function read(array $files, array $changes = [], array $others = []): array
     {
-        $events = FolderEventTimeline::events($files, $others, $changes, $isMovie);
+        $events = FolderEventTimeline::events($files, $others, $changes);
         usort($events, static fn(FolderEvent $a, FolderEvent $b): int => [$a->at, $a->fileId()] <=> [$b->at, $b->fileId()]);
 
         return array_map(
@@ -129,26 +129,27 @@ final class FolderEventTimelineTest extends TestCase
         ]));
     }
 
-    /** An item that spans a title's episodes is not one file, so the name decides. */
-    public function testATitleLevelItemPairsTheSameEpisodeOnly(): void
+    /** A line holds the versions of one file, so a file is replaced by the next file of its own line, not by another episode's. */
+    public function testAFileIsReplacedOnItsOwnLineOnly(): void
     {
         self::assertSame(['found >1@0', 'found >2@500', 'replaced 1>3@500'], self::read([
-            self::file(1, '/t/S01E01 [720p].mkv', self::T, self::T + 500, 'missing', itemKind: 'title'),
-            self::file(2, '/t/S01E02 [1080p].mkv', self::T + 500, itemKind: 'title'),
-            self::file(3, '/t/S01E01 [1080p].mkv', self::T + 500, itemKind: 'title'),
+            self::file(1, '/t/S01E01 [720p].mkv', self::T, self::T + 500, 'missing', item: 1),
+            self::file(2, '/t/S01E02 [1080p].mkv', self::T + 500, item: 2),
+            self::file(3, '/t/S01E01 [1080p].mkv', self::T + 500, item: 1),
         ]));
     }
 
-    /** A movie's item holds one video, whatever the release is called. */
+    /** A movie's video is replaced by the next video of its line, whatever the release is called, and a video of another line is no replacement. */
     public function testAMoviesVideoIsReplacedByItsNextVideo(): void
     {
-        $files = [
-            self::file(1, '/t/Movie [a] -X.mkv', self::T, self::T + 500, 'missing', itemKind: 'title'),
-            self::file(2, '/t/Movie [b] -Y.mkv', self::T + 500, itemKind: 'title'),
-        ];
-
-        self::assertSame(['found >1@0', 'replaced 1>2@500'], self::read($files, isMovie: true));
-        self::assertSame(['found >1@0', 'missing 1>@500', 'found >2@500'], self::read($files));
+        self::assertSame(['found >1@0', 'replaced 1>2@500'], self::read([
+            self::file(1, '/t/Movie [a] -X.mkv', self::T, self::T + 500, 'missing'),
+            self::file(2, '/t/Movie [b] -Y.mkv', self::T + 500),
+        ]));
+        self::assertSame(['found >1@0', 'missing 1>@500', 'found >2@500'], self::read([
+            self::file(1, '/t/Movie [a] -X.mkv', self::T, self::T + 500, 'missing'),
+            self::file(2, '/t/Movie [b] -Y.mkv', self::T + 500, item: 2),
+        ]));
     }
 
     /** Two files cannot both be replaced by one, so the second is missing. */

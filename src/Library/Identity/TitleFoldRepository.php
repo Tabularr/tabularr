@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Identity;
 
+use App\Config\Model\MediaKind;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -34,19 +35,20 @@ class TitleFoldRepository
      * Each item of the title that holds a file, with what finds its counterpart on another
      * title: its kind, part, extra key and ordered season and episode numbers.
      *
-     * @return Result<list<array{id: int, kind: string, part: int, extraKey: ?string, entries: list<array{volume: ?int, entry: int}>}>>
+     * @return Result<list<array{id: int, kind: string, part: int, extraKey: ?string, video: ?int, film: bool, entries: list<array{volume: ?int, entry: int}>}>>
      */
     public function findItemsWithFiles(int $titleId): Result
     {
         $read = $this->runner->fetchAll(
-            'SELECT mi.id, mi.kind, mi.part_number, mi.extra_key, mv.number AS volume_number, me.number AS entry_number
+            'SELECT mi.id, mi.kind, mi.part_number, mi.extra_key, mi.video_item_id, mv.number AS volume_number, me.number AS entry_number,
+                    (SELECT mt.kind FROM media_titles mt WHERE mt.id = mi.media_title_id) AS title_kind
                FROM media_items mi
                LEFT JOIN media_entry_items mei ON mei.media_item_id = mi.id
                LEFT JOIN media_entries me ON me.id = mei.media_entry_id
                LEFT JOIN media_volumes mv ON mv.id = me.media_volume_id
               WHERE mi.media_title_id = :title
                 AND EXISTS (SELECT 1 FROM media_files mf WHERE mf.media_item_id = mi.id)
-              ORDER BY mi.id, mei.position',
+              ORDER BY mi.kind = \'companion\', mi.id, mei.position',
             [':title' => [$titleId, SQLITE3_INTEGER]],
             'findItemsWithFiles',
             LogCategory::forClass(self::class),
@@ -55,7 +57,7 @@ class TitleFoldRepository
             return $read;
         }
 
-        /** @var array<int, array{id: int, kind: string, part: int, extraKey: ?string, entries: list<array{volume: ?int, entry: int}>}> $items */
+        /** @var array<int, array{id: int, kind: string, part: int, extraKey: ?string, video: ?int, film: bool, entries: list<array{volume: ?int, entry: int}>}> $items */
         $items = [];
         foreach ($read->getValue() as $row) {
             $id = RowCast::int($row['id'] ?? null);
@@ -64,6 +66,8 @@ class TitleFoldRepository
                 'kind'     => RowCast::string($row['kind'] ?? null),
                 'part'     => max(1, RowCast::int($row['part_number'] ?? null)),
                 'extraKey' => RowCast::nullableString($row['extra_key'] ?? null),
+                'video'    => RowCast::nullableInt($row['video_item_id'] ?? null),
+                'film'     => RowCast::string($row['title_kind'] ?? null) === MediaKind::Movie->titleKind(),
                 'entries'  => [],
             ];
             $entry = RowCast::nullableInt($row['entry_number'] ?? null);

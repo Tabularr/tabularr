@@ -178,6 +178,7 @@ final class StoppedMoveLibraryRowsTest extends LibraryMutationDatabaseTest
             self::createStub(LiveFileRegistrar::class),
             self::createStub(TitlePathResolver::class),
             new MediaInfoHistory(new MediaInfoSnapshotRepository($this->main, $this->factory, $this->logger), $config),
+            self::createStub(\App\Library\Identity\MediaIdentityRepository::class),
         );
         $releases = self::createStub(MediaFileReleaseRepository::class);
         $releases->method('carryOverAndMerge')->willReturn(Result::successWithInt(0, '', LogLevel::Debug));

@@ -105,7 +105,7 @@ final class IdentityConstraintsTest extends TestCase
             "INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (101, 10, NULL, '{$now}', '{$now}')",
             "INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (1000, 100, 10, 1, '{$now}', '{$now}')",
             "INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (1001, 100, 10, 2, '{$now}', '{$now}')",
-            "INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (5000, 10, 'entry', '{$now}', '{$now}')",
+            "INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (5000, 10, 'media', '{$now}', '{$now}')",
             "INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (1000, 5000, 10, 1, '{$now}')",
         ] as $sql) {
             self::assertTrue($this->db->exec($sql), $sql . ': ' . $this->db->lastErrorMsg());

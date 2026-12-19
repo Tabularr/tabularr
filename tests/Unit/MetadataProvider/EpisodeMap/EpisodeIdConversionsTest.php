@@ -45,7 +45,7 @@ final class EpisodeIdConversionsTest extends LibraryMutationDatabaseTest
         $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (1, 'Some Show', '/tv/Some Show', 'series', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (12, 1, 2, '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (201, 12, 1, 1, '" . self::NOW . "', '" . self::NOW . "')");
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (201, 1, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (201, 1, 'media', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (201, 201, 1, 1, '" . self::NOW . "')");
         $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (201, 201, '/tv/Some Show/S02E01.mkv', 'S02E01.mkv', 'mkv', 1, 1, '" . self::NOW . "')");
         $this->exec("INSERT INTO mediamanager_entries (media_entry_id, connection_id, service, title, release_date, created_at, updated_at) VALUES (201, 1, 'sonarr', 'The Amber Gate', '2024-01-01', '" . self::NOW . "', '" . self::NOW . "')");

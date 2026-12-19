@@ -402,11 +402,25 @@ class FileHistoryRepository
         return array_map('intval', array_keys($out));
     }
 
+    /** The episodes the line of a found rename's old row `oi` holds, a side file's line counting its video's, in ID order. */
+    private const string OLD_LINE_EPISODES = '(SELECT group_concat(e.media_entry_id) FROM (SELECT l.media_entry_id FROM media_entry_items l
+                  WHERE l.media_item_id = COALESCE(oi.video_item_id, oi.id) ORDER BY l.media_entry_id) e)';
+
+    /** The episodes the line of a found rename's new row `ni` holds, a side file's line counting its video's, in ID order. */
+    private const string NEW_LINE_EPISODES = '(SELECT group_concat(e.media_entry_id) FROM (SELECT l.media_entry_id FROM media_entry_items l
+                  WHERE l.media_item_id = COALESCE(ni.video_item_id, ni.id) ORDER BY l.media_entry_id) e)';
+
     /**
      * Both ends of each rename or move a scan found that took a file of $ids to another item of
      * its title, as to another episode. A scan closes the old row as renamed or moved and writes
      * the new one in the same second with the same size and edge hash, and records no event, so the
      * two are joined here by those values. See docs/MEDIA_IDENTITY.md "History by identity".
+     *
+     * Two files of the same bytes renamed in the same second, such as the same subtitle beside two
+     * episodes, give each old row two new ones. Of several, the one whose line holds the same
+     * episodes as the old row's line is its next version, where a side file's line holds its
+     * video's, and where none or more than one does, the old row has no next version here, so a
+     * file's History never lists another episode's file by its checksum alone.
      *
      * @param list<int> $ids
      * @return list<int>
@@ -417,18 +431,80 @@ class FileHistoryRepository
         if ($ids === []) {
             return [];
         }
+        $touching = $this->foundRenamePairs($ids);
+        if ($touching === []) {
+            return [];
+        }
+        $ends = [];
+        foreach ($touching as $pair) {
+            $ends[$pair['old']] = true;
+            $ends[$pair['new']] = true;
+        }
+        // Every pair of every end, so each old row's and new row's other candidates are known.
+        $pairs = $this->foundRenamePairs(array_values(array_map('intval', array_keys($ends))));
+        $byOld = [];
+        $byNew = [];
+        foreach ($pairs as $pair) {
+            $byOld[$pair['old']][$pair['new']] = $pair;
+            $byNew[$pair['new']][$pair['old']] = $pair;
+        }
+        $seeds = array_fill_keys($ids, true);
+        $out = [];
+        foreach ($pairs as $pair) {
+            if (self::onlyCandidate($byOld[$pair['old']]) !== $pair['new'] || self::onlyCandidate($byNew[$pair['new']]) !== $pair['old']) {
+                continue;
+            }
+            if (isset($seeds[$pair['old']])) {
+                $out[$pair['new']] = true;
+            }
+            if (isset($seeds[$pair['new']])) {
+                $out[$pair['old']] = true;
+            }
+        }
+
+        return array_map('intval', array_keys($out));
+    }
+
+    /**
+     * The candidate of a row that is its other end: the only candidate, or of several the only one
+     * whose line holds the same episodes as the row's own, else none.
+     *
+     * @param non-empty-array<int, array{old: int, new: int, same: bool}> $candidates
+     */
+    private static function onlyCandidate(array $candidates): ?int
+    {
+        if (count($candidates) === 1) {
+            return array_key_first($candidates);
+        }
+        $same = array_keys(array_filter($candidates, static fn(array $pair): bool => $pair['same']));
+
+        return count($same) === 1 ? $same[0] : null;
+    }
+
+    /**
+     * Every pair of a renamed or moved row and a row of another item of its title written in the
+     * second it was closed with the same size and edge hash, where either end is one of $ids, with
+     * whether the two lines hold the same episodes, a side file's line counting its video's.
+     *
+     * @param non-empty-list<int> $ids
+     * @return list<array{old: int, new: int, same: bool}>
+     */
+    private function foundRenamePairs(array $ids): array
+    {
         $allocator = new SqlPlaceholderAllocator();
         $idRun = SqlBoundValues::of($ids, $allocator, SQLITE3_INTEGER);
         $reasons = SqlBoundValues::of([DeleteReason::RENAMED, DeleteReason::MOVED], $allocator, SQLITE3_TEXT);
 
         $fetch = $this->sqliteStatementRunner->fetchAll(
-            'SELECT /* bulk-read-allow: the files one or two steps from the versions of one file, which are a handful */ n.id FROM media_files o
+            'SELECT /* bulk-read-allow: the files one or two steps from the versions of one file, which are a handful */
+                    o.id AS old_id, n.id AS new_id, ' . self::OLD_LINE_EPISODES . ' AS old_episodes, ' . self::NEW_LINE_EPISODES . ' AS new_episodes
+               FROM media_files o
                JOIN media_items oi ON oi.id = o.media_item_id
                JOIN media_items ni ON ni.media_title_id = oi.media_title_id AND ni.id <> oi.id
                JOIN media_files n ON n.media_item_id = ni.id AND n.created_at = o.deleted_at AND n.file_size = o.file_size AND n.edge_hash = o.edge_hash AND n.id > o.id
               WHERE o.id IN (' . $idRun->sql . ') AND o.deleted_reason IN (' . $reasons->sql . ') AND o.edge_hash IS NOT NULL
              UNION
-             SELECT o.id FROM media_files n
+             SELECT o.id, n.id, ' . self::OLD_LINE_EPISODES . ', ' . self::NEW_LINE_EPISODES . ' FROM media_files n
                JOIN media_files o ON o.deleted_at = n.created_at AND o.file_size = n.file_size AND o.edge_hash = n.edge_hash AND o.id < n.id
                 AND o.deleted_reason IN (' . $reasons->sql . ') AND o.media_item_id <> n.media_item_id
                JOIN media_items oi ON oi.id = o.media_item_id
@@ -441,8 +517,18 @@ class FileHistoryRepository
         if ($fetch->isFailure()) {
             return [];
         }
+        $pairs = [];
+        foreach ($fetch->getValue() as $row) {
+            $old = RowCast::int($row['old_id'] ?? null);
+            $new = RowCast::int($row['new_id'] ?? null);
+            if ($old < 1 || $new < 1) {
+                continue;
+            }
+            $oldEpisodes = RowCast::nullableString($row['old_episodes'] ?? null);
+            $pairs[] = ['old' => $old, 'new' => $new, 'same' => $oldEpisodes !== null && $oldEpisodes === RowCast::nullableString($row['new_episodes'] ?? null)];
+        }
 
-        return array_values(array_filter(array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $fetch->getValue()), static fn(int $id): bool => $id > 0));
+        return $pairs;
     }
 
     /**

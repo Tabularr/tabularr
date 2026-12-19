@@ -49,7 +49,7 @@ final class TitleExtraLinesPlanTest extends TestCase
         }
         for ($item = 1; $item <= 3000; $item++) {
             $isExtra = $item <= 10;
-            $kind = $isExtra ? "'extra'" : "'title'";
+            $kind = $isExtra ? "'extra'" : "'media'";
             $key = $isExtra ? "'trailers/teaser " . (($item - 1) % 5 + 1) . "'" : 'NULL';
             $extraId = $isExtra ? (string) (($item - 1) % 5 + 1) : 'NULL';
             $part = $isExtra ? 1 : $item;

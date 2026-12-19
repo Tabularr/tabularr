@@ -42,11 +42,8 @@ final class PreviewLibraryCoverageTest extends TestCase
      */
     private const array MARKS_EVERY_VALUE = [
         'bit-depth-colors'      => 'It colors 8 bits, and 10 and more.',
-        'bitrate-bars'          => 'It draws a bar for every kind of title.',
         'completion-colors'     => 'It colors a complete title and an incomplete one.',
         'custom-format-score'   => 'It colors a score below zero, at zero, and above it.',
-        'duration-bars'         => 'It draws a bar for every kind of title.',
-        'file-size-bars'        => 'It draws a bar for every kind of title.',
         'height-colors'         => 'Its ranges cover every height.',
         'kind-colors'           => 'It colors each of the three kinds.',
         'monitor-colors'        => 'It marks monitored and not monitored.',
@@ -54,7 +51,6 @@ final class PreviewLibraryCoverageTest extends TestCase
         'parse-state-colors'    => 'It colors each state there is.',
         'quality-profile-pills' => 'Its last style takes every other profile.',
         'streamable-status'     => 'It marks yes and no.',
-        'title-size-bars'       => 'It draws a bar for every kind of title.',
         'track-flag-dots'       => 'It marks yes and no.',
         'video-codec-colors'    => 'It colors each video codec there is, and a cover image is no video stream.',
         'yes-and-no-dots'       => 'It marks yes and no.',

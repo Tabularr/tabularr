@@ -74,7 +74,7 @@ final class FilmExtraItemResolutionTest extends TestCase
         $featurette = $this->resolve($titleId, $title, 'Featurettes/The Restoration.mkv');
         $extrasFolder = $this->resolve($titleId, $title, 'Extras/Interview.mkv');
 
-        self::assertSame(MediaItemKind::TITLE, $this->kindOf($film));
+        self::assertSame(MediaItemKind::MEDIA, $this->kindOf($film));
         self::assertSame([MediaItemKind::EXTRA, 'metropolis (1927)-trailer'], [$this->kindOf($trailer), $this->keyOf($trailer)]);
         self::assertSame([MediaItemKind::EXTRA, 'featurettes/the restoration'], [$this->kindOf($featurette), $this->keyOf($featurette)]);
         self::assertSame(MediaItemKind::EXTRA, $this->kindOf($extrasFolder));
@@ -119,8 +119,11 @@ final class FilmExtraItemResolutionTest extends TestCase
         self::assertSame($film, $loneSecondPart, 'A cd2 with no cd1 beside it is the whole film, as Plex reads it.');
     }
 
-    /** A sidecar rides its extra once the extra has an item, and the film's sidecar rides the film. */
-    public function testACompanionJoinsTheExtraItsKeyNames(): void
+    /**
+     * A sidecar goes with its extra once the extra has a line, and never creates one, and a sidecar
+     * the name of no extra gives goes with no extra. Each has a line of its own.
+     */
+    public function testASideFileGoesWithTheExtraItsKeyNames(): void
     {
         $title = $this->root . '/Metropolis (1927)';
         $titleId = $this->title($title);
@@ -135,13 +138,16 @@ final class FilmExtraItemResolutionTest extends TestCase
         $bareSidecar = $this->resolve($titleId, $title, 'Trailers/Teaser.srt');
         $info = $this->resolve($titleId, $title, 'Trailers/Teaser.nfo');
 
-        self::assertSame($film, $early, 'A companion never creates an extra.');
-        self::assertSame($trailer, $late);
-        self::assertSame($trailer, $bareSidecar, 'A sidecar with the video\'s own stem has the extra\'s key itself.');
-        self::assertSame($trailer, $info);
-        self::assertSame($film, $suffixSidecar, 'No extra has the key metropolis (1927)-trailer yet.');
-        self::assertSame($film, $filmSidecar);
-        self::assertSame($film, $poster);
+        $extra = $this->extraOf($trailer);
+        self::assertGreaterThan(0, $extra);
+        self::assertSame(0, $this->extraOf($early), 'A side file never creates an extra.');
+        self::assertSame($extra, $this->extraOf($late));
+        self::assertSame($extra, $this->extraOf($bareSidecar), 'A sidecar with the video\'s own stem has the extra\'s key itself.');
+        self::assertSame($extra, $this->extraOf($info));
+        self::assertSame(0, $this->extraOf($suffixSidecar), 'No extra has the key metropolis (1927)-trailer yet.');
+        self::assertSame(0, $this->extraOf($filmSidecar));
+        self::assertSame(0, $this->extraOf($poster));
+        self::assertCount(9, array_unique([$film, $trailer, $early, $late, $suffixSidecar, $filmSidecar, $poster, $bareSidecar, $info]), 'Each file has a line of its own.');
     }
 
     /** A video with a longer key never rides a shorter one: Teaser and Teaser 2 are two extras. */
@@ -155,7 +161,8 @@ final class FilmExtraItemResolutionTest extends TestCase
         $sidecar = $this->resolve($titleId, $title, 'Trailers/Teaser 2.en.srt');
 
         self::assertNotSame($teaser, $teaserTwo);
-        self::assertSame($teaserTwo, $sidecar);
+        self::assertNotSame($this->extraOf($teaser), $this->extraOf($teaserTwo));
+        self::assertSame($this->extraOf($teaserTwo), $this->extraOf($sidecar));
     }
 
     /**
@@ -199,7 +206,7 @@ final class FilmExtraItemResolutionTest extends TestCase
         $this->follower()->follow($renamed, $title . '/Trailers/B.mkv', $this->now);
 
         self::assertSame('trailers/b', $this->keyOf($trailer));
-        self::assertSame($trailer, $this->resolve($titleId, $title, 'Trailers/B.en.srt'));
+        self::assertSame($this->extraOf($trailer), $this->extraOf($this->resolve($titleId, $title, 'Trailers/B.en.srt')));
         $newcomer = $this->resolve($titleId, $title, 'Trailers/A.mkv');
         self::assertNotSame($trailer, $newcomer, 'Another trailer at the old path is another extra.');
         self::assertNotSame($film, $newcomer);
@@ -306,7 +313,7 @@ final class FilmExtraItemResolutionTest extends TestCase
             $show . '/Featurettes/Making Of.mkv',
             $show,
         );
-        self::assertSame(MediaItemKind::DEDICATED, $this->kindOf($extra));
+        self::assertSame(MediaItemKind::MEDIA, $this->kindOf($extra));
     }
 
     private function resolve(int $titleId, string $titlePath, string $belowTitle): int

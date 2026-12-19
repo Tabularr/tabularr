@@ -55,7 +55,7 @@ final class UnparsedNameRereaderTest extends TestCase
     {
         $this->db = new SqliteConnection(':memory:');
         $this->db->exec("CREATE TABLE media_titles (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, title_path TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT 'series', year INTEGER, created_at TEXT, updated_at TEXT)");
-        $this->db->exec("CREATE TABLE media_items (id INTEGER PRIMARY KEY AUTOINCREMENT, media_title_id INTEGER, part_number INTEGER NOT NULL DEFAULT 1, kind TEXT NOT NULL DEFAULT 'title', created_at TEXT, updated_at TEXT)");
+        $this->db->exec("CREATE TABLE media_items (id INTEGER PRIMARY KEY AUTOINCREMENT, media_title_id INTEGER, part_number INTEGER NOT NULL DEFAULT 1, kind TEXT NOT NULL DEFAULT 'media', created_at TEXT, updated_at TEXT)");
         $this->db->exec('CREATE TABLE media_volumes (id INTEGER PRIMARY KEY AUTOINCREMENT, media_title_id INTEGER, number INTEGER, name TEXT, created_at TEXT, updated_at TEXT, UNIQUE(media_title_id, number))');
         $this->db->exec('CREATE TABLE media_entries (id INTEGER PRIMARY KEY AUTOINCREMENT, media_volume_id INTEGER, media_title_id INTEGER, number INTEGER, name TEXT, duration REAL, release_date TEXT, created_at TEXT, updated_at TEXT, UNIQUE (media_volume_id, number))');
         $this->db->exec('CREATE TABLE media_entry_items (media_entry_id INTEGER NOT NULL, media_item_id INTEGER NOT NULL, media_title_id INTEGER NOT NULL, position INTEGER NOT NULL DEFAULT 1, created_at TEXT, PRIMARY KEY (media_entry_id, media_item_id), UNIQUE (media_item_id, position))');
@@ -66,8 +66,8 @@ final class UnparsedNameRereaderTest extends TestCase
 
         $this->db->exec("INSERT INTO media_titles (id, title, title_path, kind) VALUES (1, '56 Days', '" . self::TITLE_PATH . "', 'series')");
 
-        // Four media files, each on its own dedicated item, which is what a strict scan does
-        // with a name it cannot read.
+        // Four media files, each on a line of its own that links no episode, which is what a strict
+        // scan does with a name it cannot read.
         $names = [
             '56 Days 1x01.mkv',
             '56 Days Ep06.mkv',
@@ -76,7 +76,7 @@ final class UnparsedNameRereaderTest extends TestCase
         ];
         foreach ($names as $index => $name) {
             $itemId = 100 + $index;
-            $this->db->exec("INSERT INTO media_items (id, media_title_id, kind) VALUES ({$itemId}, 1, 'dedicated')");
+            $this->db->exec("INSERT INTO media_items (id, media_title_id, kind) VALUES ({$itemId}, 1, 'media')");
             $path = self::TITLE_PATH . '/Season 1/' . $name;
             $this->db->exec(
                 'INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, created_at) VALUES ('
@@ -85,11 +85,11 @@ final class UnparsedNameRereaderTest extends TestCase
             );
         }
 
-        // A companion on the title's own item, and a file that already parsed. Neither is
-        // Unparsed, so neither is a candidate.
-        $this->db->exec("INSERT INTO media_items (id, media_title_id, kind) VALUES (110, 1, 'title')");
+        // A side file on a line of its own, and a file that already parsed. Neither is Unparsed, so
+        // neither is a candidate.
+        $this->db->exec("INSERT INTO media_items (id, media_title_id, kind) VALUES (110, 1, 'companion')");
         $this->db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension) VALUES (210, 110, '" . self::TITLE_PATH . "/poster.jpg', 'poster.jpg', 'jpg')");
-        $this->db->exec("INSERT INTO media_items (id, media_title_id, kind) VALUES (111, 1, 'entry')");
+        $this->db->exec("INSERT INTO media_items (id, media_title_id, kind) VALUES (111, 1, 'media')");
         $this->db->exec('INSERT INTO media_volumes (id, media_title_id, number) VALUES (500, 1, 1)');
         $this->db->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number) VALUES (600, 500, 1, 2)");
         $this->db->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (600, 111, 1, 1, '2026-09-01 00:00:00')");

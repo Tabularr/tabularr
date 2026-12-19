@@ -112,6 +112,7 @@ class UnparsedNameRereader
             [],
             // The path, so two parts of one episode stay two identities by their folder's stack.
             $filePath,
+            formerItemId: $candidate['media_item_id'],
         );
         if ($itemId < 1 || $itemId === $candidate['media_item_id']) {
             return false;

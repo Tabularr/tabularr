@@ -102,7 +102,7 @@ abstract class NfoWriterDatabaseTest extends LibraryMutationDatabaseTest
             $this->insert('media_entries', ['id' => 20 + $number, 'media_volume_id' => 11, 'media_title_id' => 1, 'number' => $number]);
             $this->video('Firefly (2002) - S01E0' . $number . ' - ' . $name . '.mkv', [$number]);
         }
-        $this->insert('media_items', ['id' => 50, 'media_title_id' => 2, 'kind' => 'title']);
+        $this->insert('media_items', ['id' => 50, 'media_title_id' => 2, 'kind' => 'media']);
         $this->mediaFile(50, $this->movie . '/Alien (1979).mkv');
     }
 
@@ -115,7 +115,7 @@ abstract class NfoWriterDatabaseTest extends LibraryMutationDatabaseTest
     protected function video(string $name, array $numbers): string
     {
         $item = 30 + (int) $this->db->querySingle('SELECT COUNT(*) FROM media_items');
-        $this->insert('media_items', ['id' => $item, 'media_title_id' => 1, 'kind' => 'entry']);
+        $this->insert('media_items', ['id' => $item, 'media_title_id' => 1, 'kind' => 'media']);
         foreach ($numbers as $index => $number) {
             $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (" . (20 + $number) . ", {$item}, 1, " . ($index + 1) . ", 'n')");
         }
@@ -362,7 +362,7 @@ abstract class NfoWriterDatabaseTest extends LibraryMutationDatabaseTest
     protected function track(int $number, array $tags): string
     {
         $item = 79 + $number;
-        $this->insert('media_items', ['id' => $item, 'media_title_id' => 3, 'kind' => 'entry']);
+        $this->insert('media_items', ['id' => $item, 'media_title_id' => 3, 'kind' => 'media']);
         $path = $this->album . '/0' . $number . '.flac';
         file_put_contents($path, 'audio');
         $this->insert('media_files', ['id' => $item, 'media_item_id' => $item, 'file_path' => $path, 'filename' => basename($path), 'file_extension' => 'flac', 'file_size' => 5, 'file_mtime' => 1, 'created_at' => 'n']);

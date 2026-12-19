@@ -64,7 +64,7 @@ final class CalculatedFieldRowsTest extends TestCase
             $item = $id % 9 === 0 ? 'NULL' : (string) $id;
             if ($item !== 'NULL') {
                 $title = mt_rand(1, 12);
-                self::exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$id}, {$title}, 'title', {$now}, {$now})");
+                self::exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$id}, {$title}, 'media', {$now}, {$now})");
                 for ($entry = mt_rand(0, 2); $entry > 0; $entry--) {
                     $entryId = $id * 10 + $entry;
                     self::exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES ({$entryId}, {$entryId}, {$title}, {$entry}, {$now}, {$now})");

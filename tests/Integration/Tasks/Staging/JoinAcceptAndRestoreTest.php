@@ -111,6 +111,27 @@ final class JoinAcceptAndRestoreTest extends ControllerDatabaseTest
     }
 
     /**
+     * The joined file is the next version of part 1, so it continues part 1's line, while part 2's
+     * line ends with its file, removed as joined, and no other file continues it. The joined subtitle
+     * has a line of its own that names the joined file's line, and the check of part 2's subtitle
+     * stays on part 2's line, as row 750 5 A of the design keeps it.
+     */
+    public function testTheJoinedFileContinuesPartOnesLineAndPartTwosLineEnds(): void
+    {
+        $partOne = RowCast::int($this->db->querySingle('SELECT media_item_id FROM media_files WHERE id = ' . $this->ids['Film (1999) - cd1.avi']));
+        $partTwo = RowCast::int($this->db->querySingle('SELECT media_item_id FROM media_files WHERE id = ' . $this->ids['Film (1999) - cd2.avi']));
+        $joined = RowCast::int($this->db->querySingle("SELECT media_item_id FROM media_files WHERE deleted_at IS NULL AND filename = 'Film (1999).mkv'"));
+        $subtitle = RowCast::int($this->db->querySingle("SELECT media_item_id FROM media_files WHERE deleted_at IS NULL AND filename = 'Film (1999).en.srt'"));
+
+        self::assertNotSame($partOne, $partTwo);
+        self::assertSame($partOne, $joined, 'The joined file continues part 1\'s line.');
+        self::assertSame(0, RowCast::int($this->db->querySingle('SELECT COUNT(*) FROM media_files WHERE deleted_at IS NULL AND media_item_id = ' . $partTwo)), 'No live file continues part 2\'s line.');
+        self::assertSame(DeleteReason::JOINED, $this->row($this->ids['Film (1999) - cd2.avi'])['deleted_reason']);
+        self::assertNotSame($joined, $subtitle, 'The joined subtitle is on a line of its own.');
+        self::assertSame($joined, RowCast::int($this->db->querySingle('SELECT video_item_id FROM media_items WHERE id = ' . $subtitle)), 'The joined subtitle goes with the joined file.');
+    }
+
+    /**
      * @param list<int> $order
      */
     #[DataProvider('restoreOrders')]
