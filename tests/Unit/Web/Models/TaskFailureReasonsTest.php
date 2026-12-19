@@ -12,18 +12,21 @@ final class TaskFailureReasonsTest extends TestCase
 {
     use \Tests\Support\AssertsResults;
 
-    /** Only error runs whose message is the count sentence, in either wording, need a reason. */
-    public function testOnlyCountSentenceErrorRunsNeedAReason(): void
+    /**
+     * Only error runs whose row says their message is the failure count sentence need a reason,
+     * whatever the message reads, so a reworded sentence keeps its runs' reasons.
+     */
+    public function testOnlyErrorRunsWhoseMessageIsTheCountSentenceNeedAReason(): void
     {
         $jobs = [
-            $this->job(1, 'completed_with_errors', 'Finished with 1 error(s) (0 checked of 1).'),
-            $this->job(2, 'failed', '12 files failed (0 checked of 12).'),
-            $this->job(3, 'failed', 'ffmpeg exited with code 1'),
-            $this->job(4, 'completed', '1 file failed (0 checked of 1).'),
-            $this->job(5, 'completed_with_errors', null),
+            $this->job(1, 'completed_with_errors', '1 of 1 file failed.', true),
+            $this->job(2, 'failed', 'Finished with 1 error(s) (0 checked of 1).', false),
+            $this->job(3, 'failed', 'ffmpeg exited with code 1', false),
+            $this->job(4, 'completed', '1 of 1 file failed.', true),
+            $this->job(5, 'completed_with_errors', 'A sentence reworded since.', true),
         ];
 
-        self::assertSame([1, 2], TaskFailureReasons::jobIdsNeedingReasons($jobs));
+        self::assertSame([1, 5], TaskFailureReasons::jobIdsNeedingReasons($jobs));
     }
 
     /** The top group is the reason, cleaned for display, and the other groups are counted. */
@@ -55,8 +58,8 @@ final class TaskFailureReasonsTest extends TestCase
         self::assertNull(TaskFailureReasons::none()->describe(7));
     }
 
-    private function job(int $id, string $status, ?string $message): TaskJob
+    private function job(int $id, string $status, ?string $message, bool $failureCount): TaskJob
     {
-        return self::assertSucceeded(TaskJob::fromRow(['id' => $id, 'task_key' => 'remux', 'status' => $status, 'error_message' => $message, 'updated_at' => '2026-10-16 10:00:00']));
+        return self::assertSucceeded(TaskJob::fromRow(['id' => $id, 'task_key' => 'remux', 'status' => $status, 'error_message' => $message, 'message_is_failure_count' => $failureCount ? 1 : 0, 'updated_at' => '2026-10-16 10:00:00']));
     }
 }

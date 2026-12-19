@@ -24,6 +24,19 @@ use App\Web\Templating\ViewRenderer;
 /** Serves the toolbar's tags, pin actions and library subfolder lists. */
 class PathNavController
 {
+    /**
+     * How many entries the first batch of the check for a first subfolder asks about. The check
+     * stops at the first batch that holds a folder, so a library folder of thousands of title
+     * folders answers after its first few entries.
+     */
+    public const int FIRST_BATCH = 16;
+
+    /**
+     * How much larger each later batch is than the one before, so a folder that holds no
+     * subfolder among thousands of files is still answered in a few asks of its share.
+     */
+    private const int BATCH_GROWTH = 4;
+
     public function __construct(
         private readonly PathNavRepository $pathNavRepository,
         private readonly ViewRenderer      $viewRenderer,
@@ -288,6 +301,10 @@ class PathNavController
      * [] when there are none or it is not a folder, or null when its drive gave no answer. A
      * share is asked from a child, so a silent one answers at once.
      *
+     * The first one alone is asked for in batches, in the order the folder lists its entries,
+     * from {@see self::FIRST_BATCH} entries upward, and the asking stops at the first batch that
+     * holds a folder.
+     *
      * @return list<string>|null
      */
     private function subfolders(string $path, bool $firstOnly): ?array
@@ -297,13 +314,17 @@ class PathNavController
             return null;
         }
         $names = $entries === false ? [] : array_values(array_filter($entries, static fn(string $entry): bool => $entry !== '.' && $entry !== '..'));
-        $answers = $this->rootGuard->ask(array_map(static fn(string $name): array => [DiskOps::IS_DIR, $path . '/' . $name], $names));
         $subfolders = [];
-        foreach ($names as $index => $name) {
-            if (($answers[$index] ?? false) === true) {
-                $subfolders[] = $name;
-                if ($firstOnly) {
-                    break;
+        $size = $firstOnly ? self::FIRST_BATCH : max(1, count($names));
+        for ($start = 0; $start < count($names); $start += $size, $size *= self::BATCH_GROWTH) {
+            $batch = array_slice($names, $start, $size);
+            $answers = $this->rootGuard->ask(array_map(static fn(string $name): array => [DiskOps::IS_DIR, $path . '/' . $name], $batch));
+            foreach ($batch as $index => $name) {
+                if (($answers[$index] ?? false) === true) {
+                    $subfolders[] = $name;
+                    if ($firstOnly) {
+                        return $subfolders;
+                    }
                 }
             }
         }

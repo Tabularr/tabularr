@@ -192,6 +192,20 @@ left, and fails a step that fails there or changes the schema again. A step copi
 behavior never changes after it ships. `SchemaDdlOperations` holds the shared DDL helpers. Each
 keeps a statement SQLite refuses, and the runner fails a step that leaves one, whatever the step
 returned, so no version is stamped over a column, index, or name that is not there.
+A step holds its memory to a batch of rows, because an update runs under the package's PHP
+memory limit of 128 MB on a library of any size, and a step that runs out of memory ends in a
+fatal error that leaves the app unable to open. The step that gave each file its own line of
+versions once read every item with more than one file in one `fetchAll()`, which took 466 MB on a
+library of four million files and stopped every update of it. A step reads a batch at a time,
+keyed on the last ID it read or over a batch of IDs, or streams its rows with `fetchUntil()` or a
+`fetchArray()` loop, and keeps in PHP only what the batch needs. `SchemaStepReadMustBeBoundedRule`
+refuses a read of a whole result in `App\Core\Database\Migration` unless a `LIMIT` or a batch of
+IDs bounds it or the class has an entry with its reason, and `SchemaStepMemoryTest` runs each
+step in a child process under that limit on two generated databases, one four times the size of
+the other, and fails a step whose peak heap grows with the library. The runner logs each step's
+time and peak heap beside the limit, and a step that passes half the limit writes a warning that
+becomes a row on the Events page, while the update goes on.
+
 A step's `describe()` is its name, which says what Tabularr is doing while the step runs. The
 Updating the Database page shows it after "Step N of M:" while the step runs and after "Failed
 while" when it failed, and the error lines of `SchemaMigrator` and `RuntimeSchemaMigrator` quote
@@ -580,6 +594,14 @@ featurette belongs to, and splits the lines of two copies of one extra apart wit
 without its uniqueness. `CurrentSchema::MEDIA_ITEMS_EXTRA_KEY_INDEX` is still the unique form, which
 the released `V154FilmExtraItems` calls, and `CurrentSchema::CURRENT_MEDIA_ITEMS_EXTRA_KEY_INDEX` is
 the index a database holds now. MEDIA_IDENTITY.md "Film extras" covers the rest.
+
+`V357JobMessageIsFailureCount` adds `jobs.message_is_failure_count`, which says whether a run's
+message is the failure count sentence and nothing else, so the Task Dashboard shows the run's leading
+failure reason in its place without reading the words of the message. A run sets it as it ends, from
+`TaskRunSummary::messageIsFailureCount()`, and a sentence added to the message afterwards clears it.
+The step marks each run that ended in an error and is stored already by the three wordings the
+dashboard matched before, which the step keeps, so a stored run shows the same reason after the update
+as before it. It reads the runs 500 at a time in the order of their IDs.
 
 `V358SideFileLines` gives each side file a line of versions of its own. It rebuilds `media_items`,
 because SQLite cannot change a CHECK in place, with every ID, every row, and the AUTOINCREMENT

@@ -130,7 +130,7 @@ final class TaskRunSummaryTest extends TestCase
 
         $this->assertSame('3,346 of 65,642 files failed, 62,296 were checked, and 3,171 would change.', $dryRun->terminalMessage());
         $this->assertSame('1 of 7 files failed, 4 were checked, 3 changed, 1 matched, and 2 were skipped.', $skipped->terminalMessage());
-        $this->assertTrue(TaskRunSummary::isFailureCountSentence($dryRun->terminalMessage()));
+        $this->assertTrue($dryRun->messageIsFailureCount());
     }
 
     /** A named file the run could not see counts as failed and is named, beside what the rest of the run did. */
@@ -150,35 +150,25 @@ final class TaskRunSummaryTest extends TestCase
         $this->assertSame($none, $none->failingUnseenFiles());
     }
 
-    /** Both the current sentence and the one stored runs still hold read as the failure count sentence. */
-    #[DataProvider('failureCountSentences')]
-    public function testItRecognizesTheFailureCountSentence(?string $message, bool $expected): void
+    /**
+     * A run's message is the failure count sentence when files failed and nothing leads or closes
+     * the sentence, because the Task Dashboard shows the run's leading failure reason in place of a
+     * message that only repeats its counts, and a lead or a note says more than the counts.
+     */
+    public function testTheMessageIsTheFailureCountSentenceOnlyWhenNothingElseIsSaid(): void
     {
-        $this->assertSame($expected, TaskRunSummary::isFailureCountSentence($message));
-    }
+        $failing = new TaskRunSummary(total: 3, evaluated: 1, failed: 2, skipped: 0, changed: 1);
+        $words = new \App\Tasks\Execution\Models\TaskResultWording(noun: 'title folder', nouns: 'title folders');
 
-    /** @return iterable<string, array{?string, bool}> */
-    public static function failureCountSentences(): iterable
-    {
-        yield 'one file' => ['1 file failed (0 checked of 1).', true];
-        yield 'many files' => ['1,234 of 1,241 files failed, 5 were checked, and 2 were skipped.', true];
-        yield 'one clause' => ['12 of 1,200 files failed and 1,188 were checked.', true];
-        yield 'every file' => ['1 of 1 file failed.', true];
-        yield 'with a closing note' => ['1 of 1 file failed. Shorten the name of the folder "Show" by at least 5 characters.', false];
-        yield 'a reason that only starts like it' => ['1 of 3 files failed to move because the disk is full.', false];
-        yield 'wording before it counted the total' => ['1,234 files failed (5 checked, 2 skipped of 1,241).', true];
-        yield 'what the summary writes' => [(new TaskRunSummary(total: 3, evaluated: 1, failed: 2, skipped: 0, changed: 1))->terminalMessage(), true];
-        yield 'a safety policy whose name has a dot' => [(new TaskRunSummary(total: 3, evaluated: 1, failed: 1, skipped: 1, changed: 1, protectedBy: ['Keep v2.0 files' => 1]))->terminalMessage(), true];
-        yield 'a safety policy whose name ends a sentence' => [(new TaskRunSummary(total: 3, evaluated: 1, failed: 1, skipped: 1, changed: 1, protectedBy: ['Dr. Who' => 1]))->terminalMessage(), true];
-        yield 'a title run that names its rows' => [(new TaskRunSummary(total: 7, evaluated: 6, failed: 1, skipped: 0, changed: 3))->inWords(new \App\Tasks\Execution\Models\TaskResultWording(noun: 'title folder', nouns: 'title folders'))->terminalMessage(), true];
-        yield 'old wording' => ['Finished with 1 error(s) (0 checked of 1).', true];
-        yield 'old wording, many' => ['Finished with 12 error(s) (0 checked of 12).', true];
-        yield 'surrounding space' => ["  Finished with 1 error(s) (0 checked of 1).\n", true];
-        yield 'a real reason' => ['Command timed out after 10s: mediainfo', false];
-        yield 'a reason naming a count' => ['2 files failed to move because the disk is full.', false];
-        yield 'a sentence that only starts like it' => ['Finished with 1 error(s) (0 checked of 1). The disk is full.', false];
-        yield 'empty' => ['', false];
-        yield 'null' => [null, false];
+        $this->assertTrue($failing->messageIsFailureCount());
+        $this->assertTrue((new TaskRunSummary(total: 3, evaluated: 1, failed: 1, skipped: 1, changed: 1, protectedBy: ['Dr. Who' => 1]))->messageIsFailureCount());
+        $this->assertTrue($failing->inWords($words)->messageIsFailureCount());
+        $this->assertFalse(new TaskRunSummary(total: 3, evaluated: 1, failed: 2, skipped: 0, changed: 1, closingNote: 'Shorten the name of the folder "Show" by at least 5 characters.')->messageIsFailureCount());
+        $this->assertFalse($failing->withClosingLead('Plex could not be read.')->messageIsFailureCount());
+        $this->assertFalse($failing->withClosingSentence('2 of 3 files failed.')->messageIsFailureCount());
+        $this->assertFalse((new TaskRunSummary(total: 2, evaluated: 2, failed: 0, skipped: 0, changed: 1, unseenFiles: ['/media/a.srt']))->failingUnseenFiles()->messageIsFailureCount());
+        $this->assertFalse((new TaskRunSummary(total: 3, evaluated: 3, failed: 0, skipped: 0, changed: 1))->messageIsFailureCount());
+        $this->assertFalse((new TaskRunSummary(total: 3, evaluated: 1, failed: 1, skipped: 0, changed: 0, runTimeLimitReachedSeconds: 60))->messageIsFailureCount());
     }
 
     public function testTerminalMessageZeroCandidates(): void
@@ -786,7 +776,7 @@ final class TaskRunSummaryTest extends TestCase
 
         $failing = new TaskRunSummary(total: 5000, evaluated: 0, failed: 20, skipped: 4980, changed: 0, blockedSkipped: 4980, units: $titles(4, 0, 957), reportUnit: ReportUnit::Title)->inWords($words);
         self::assertSame('4 of 961 series and movies failed and 957 were left unchanged.', $failing->terminalMessage());
-        self::assertTrue(TaskRunSummary::isFailureCountSentence($failing->terminalMessage()));
+        self::assertTrue($failing->messageIsFailureCount());
 
         $completed = new TaskRunSummary(total: 30, evaluated: 10, failed: 0, skipped: 20, changed: 10, blockedSkipped: 20, units: $titles(0, 1, 2), reportUnit: ReportUnit::Title)->inWords($words);
         self::assertSame('Completed: 1 series or movie checked, 1 changed, 2 left unchanged.', $completed->terminalMessage());

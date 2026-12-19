@@ -74,6 +74,31 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Deploy — An update that fails at the same step three times stops and says how to go back.**
+  The Updating the Database page no longer tries the same step again and again. After the third try
+  it says that the update stopped, at which step, and what went wrong, names the version that last
+  opened the database with the command or steps that install it again on this kind of install, and
+  names the backup from before the update that the older version then offers to restore. A Try
+  Again button gives the update three more tries once the cause is gone, such as a full disk. The
+  failure and the stop are each a row on the Events page.
+- **Deploy — The update log gives each step's time and memory.** Each step of a database update
+  writes how long it took and the most memory it used beside the memory PHP lets the update use,
+  and a step that uses more than half of it leaves a warning on the Events page while the update
+  goes on. When PHP stops an update for running out of memory or time, the log, the Events page,
+  and the Updating the Database page name the step and say so in words.
+- **Backup — Restore Backup shows its progress, and closing the page does not stop it.** On the
+  page an older version shows for data a newer version changed, and on the page shown when the
+  database does not open, Restore Backup now restores in the background and turns the page into a
+  list of the steps, copying the backup, checking the copy, setting the other database aside, and
+  bringing the backup up to date, with a bar that shows how much of the backup is copied. The app
+  opens by itself when the restore is done. A second press or a second browser starts no second
+  restore, and a restore that fails says so on the page with what to do.
+- **Security — The recovery code field gives the command that reads the code.** In a browser on
+  another computer, the page that restores a backup gives, under the Recovery Code field, the
+  command that reads the code on this install, with its real path and a Copy button: `sudo cat` on
+  Linux, a PowerShell command on Windows, the path on a Mac, and `docker exec` or `podman exec` in a
+  container.
+
 - **Library — An OptimFROG file has its length, channels, sample rate, and bit depth.** A library
   scan reads them from the file's own header, with its tags and ReplayGain, because MediaInfo and
   FFprobe read nothing from an OptimFROG file, so the Media Table shows its format, bitrate,
@@ -979,6 +1004,20 @@ All notable changes to this project are documented here. The format follows
 - **Library — The library band says a library is not counted yet before its first count.** Until
   Update Library Statistics first counts a library, its Recently Added shelf says "Not counted yet"
   rather than "Nothing in the last 30 days", which stated the result of a count that had not run.
+  The History section of its drawer says "Not counted yet" too, rather than saying nothing in the
+  library carries an added date.
+- **Library — A click in the Media Table no longer waits behind the path bar.** The path bar asked
+  the server twice for each click whether each folder it shows holds a subfolder, and the server
+  asked the disk about every entry of a library folder before it answered, which took almost five
+  seconds for a large library on a network share and held both web workers, so the title's detail
+  waited. The path bar now asks once per click, keeps each answer while the page is open, and asks
+  again about the folder a person opens, and the server stops at the first few entries that hold a
+  folder.
+- **Tasks — The Task Dashboard shows the leading failure reason of a run by what the run stored.**
+  A run keeps whether its message is the sentence that counts its failures, so the dashboard shows
+  the run's leading failure reason in place of that sentence without matching its words, and a
+  sentence reworded later keeps its runs' reasons. A run stored before the update shows the same
+  reason as before.
 - **Tasks — The progress card of a queued task says Queued.** The Monitor window of a queued run
   names what it waits for above, such as "Waiting for Library Scan #6000 to finish.", and its
   progress card no longer adds "Waiting for an available worker." whatever it waits for.

@@ -24,6 +24,8 @@ final readonly class TaskTerminalVerdict
         public string        $message,
         public bool          $needsAttention,
         public ?FailureCause $cause = null,
+        /** Whether the message is the failure count sentence alone, see {@see TaskRunSummary::messageIsFailureCount()}. */
+        public bool          $messageIsFailureCount = false,
     ) {}
 
     /**
@@ -53,6 +55,7 @@ final readonly class TaskTerminalVerdict
                 || $status === JobLifecycle::CompletedWithErrors->value
                 || $unfinished
                 || $scopeIncomplete,
+            messageIsFailureCount: $outcome instanceof TaskRunSummary && $outcome->messageIsFailureCount(),
         );
     }
 

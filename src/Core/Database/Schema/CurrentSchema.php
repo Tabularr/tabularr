@@ -1612,6 +1612,9 @@ final class CurrentSchema
         // When the Title History began, which a new database leaves empty, because it keeps the
         // history of every title from the start. See V354TitleHistoryStart.
         $this->db->exec(self::TITLE_HISTORY_START);
+        // Whether a run's message is the sentence that counts its failures, and nothing else. See
+        // V357JobMessageIsFailureCount.
+        $this->ddl->addColumnIfMissing('jobs', 'message_is_failure_count', 'INTEGER NOT NULL DEFAULT 0');
     }
 
     /**

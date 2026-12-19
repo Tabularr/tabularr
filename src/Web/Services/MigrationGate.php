@@ -14,6 +14,8 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogPaths;
 use App\Core\Logging\LogText;
 use App\Core\Process\WindowsLongPath;
+use App\Tools\Provisioning\GoingBack;
+use App\Tools\Provisioning\HostPackageManager;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Templating\ViewRenderer;
@@ -52,6 +54,9 @@ final class MigrationGate
 {
     /** How often the gate page reloads itself when JavaScript is unavailable. */
     private const int META_REFRESH_SECONDS = 10;
+
+    /** Where Try Again on the page of a stopped update posts. */
+    public const string TRY_AGAIN_PATH = '/migration-try-again';
 
     public function __construct(
         private readonly MigrationState    $state,
@@ -107,6 +112,12 @@ final class MigrationGate
         if ($path === '/api/health') {
             return $this->healthResponse();
         }
+        // Who may read the text of a failure may also go back or try again, so the page of a
+        // stopped update asks once, and only that page asks.
+        $mayAct = $snapshot->status === MigrationStatus::Stopped && $mayReadDetails !== null && $mayReadDetails();
+        if ($path === self::TRY_AGAIN_PATH && $request->isMethod('POST')) {
+            return $this->tryAgain($request, $mayAct);
+        }
 
         // A machine client gets the facts, not a page. HTMX is included: a fragment
         // request that swapped a full gate document into a table cell would be worse
@@ -126,6 +137,7 @@ final class MigrationGate
                 'ok'    => false,
                 'error' => match ($snapshot->status) {
                     MigrationStatus::Failed => 'The database schema update failed; Tabularr is not serving requests.',
+                    MigrationStatus::Stopped => 'The database schema update stopped after its tries; Tabularr is not serving requests.',
                     MigrationStatus::TooOld => 'The database is older than this release updates; Tabularr is not serving requests.',
                     MigrationStatus::TooNew => 'The database comes from a newer release; Tabularr is not serving requests.',
                     MigrationStatus::NotBackedUp => 'The database was not updated, because its backup could not be made; Tabularr is not serving requests.',
@@ -138,7 +150,8 @@ final class MigrationGate
 
         // The text of a failure is shown only to a visitor who may read it, and the visitor is
         // asked only when there is text, so the progress page never reads a session.
-        $readsError = $snapshot->error !== '' && $mayReadDetails !== null && $mayReadDetails();
+        $readsError = $snapshot->error !== '' && ($mayAct || ($snapshot->status !== MigrationStatus::Stopped && $mayReadDetails !== null && $mayReadDetails()));
+        $goingBack = $mayAct && $snapshot->previousVersion !== '' ? GoingBack::forHost(HostPackageManager::forThisHost()) : null;
         $content = $this->viewRenderer->render('pages/migration.php', [
             'status'        => $snapshot->status->value,
             'stepLine'      => $snapshot->stepLine(),
@@ -159,11 +172,18 @@ final class MigrationGate
             // reading config, and this page may not depend on the app being able to.
             'logPath'       => LogPaths::mainLogFilename(),
             'cspNonce'      => $cspNonce,
+            'tries'         => $snapshot->tries,
+            'mayAct'        => $mayAct,
+            'previousVersion' => $mayAct ? $snapshot->previousVersion : '',
+            'goingBack'     => $goingBack?->instruction($snapshot->previousVersion),
+            'tryAgainPath'  => self::TRY_AGAIN_PATH,
+            'returnPath'    => self::returnPath($request),
         ]);
 
         $html = $this->viewRenderer->render('layout-gate.php', [
             'pageTitle'      => match ($snapshot->status) {
                 MigrationStatus::Failed => 'Database update failed',
+                MigrationStatus::Stopped => 'Database update stopped',
                 MigrationStatus::TooOld => 'Database too old',
                 MigrationStatus::TooNew => 'Database from a newer release',
                 MigrationStatus::NotBackedUp => 'Database not updated',
@@ -180,6 +200,39 @@ final class MigrationGate
         return Response::html($html, 503)
             ->withHeader('Retry-After', (string) self::META_REFRESH_SECONDS)
             ->withHeader('Cache-Control', 'no-store');
+    }
+
+    /**
+     * Starts the tries of a stopped update again for a visitor who may act on the page, and sends
+     * the browser back to the page it was on, which then shows the update running. A post from
+     * another site is refused, because the session cookie alone would let it through.
+     */
+    private function tryAgain(Request $request, bool $mayAct): Response
+    {
+        $origin = (string) $request->getHeader('Origin', '');
+        $site = (string) $request->getHeader('Sec-Fetch-Site', '');
+        $sameOrigin = $site !== 'cross-site' && $site !== 'same-site'
+            && ($origin === '' || parse_url($origin, PHP_URL_HOST) . (parse_url($origin, PHP_URL_PORT) !== null ? ':' . parse_url($origin, PHP_URL_PORT) : '') === (string) $request->getHeader('Host', ''));
+        if (!$mayAct || !$sameOrigin) {
+            return Response::html('Try Again is for a browser that may read why the update stopped.', 403)->withHeader('Cache-Control', 'no-store');
+        }
+        if ($this->state->tryAgain()) {
+            $this->logger->notice('A person chose Try Again on the page of the stopped update, so the update starts its tries again.', LogCategory::forClass(self::class));
+            $started = $this->runnerLauncher->ensureRunning();
+            if ($started->isFailure()) {
+                $this->logger->error($started->getMessage(), LogCategory::forClass(self::class));
+            }
+        }
+
+        return Response::redirect(self::returnPath($request), 303)->withHeader('Cache-Control', 'no-store');
+    }
+
+    /** The page the visitor is on, which Try Again comes back to, or the start page. */
+    private static function returnPath(Request $request): string
+    {
+        $back = $request->getStringInput('back', $request->getPath());
+
+        return str_starts_with($back, '/') && !str_starts_with($back, '//') && $back !== self::TRY_AGAIN_PATH && !str_contains($back, '\\') ? $back : '/';
     }
 
     /** The state as JSON, for the gate page's poll. Reads a file; never the database. */

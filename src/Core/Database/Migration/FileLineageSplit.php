@@ -151,11 +151,13 @@ final class FileLineageSplit
     }
 
     /**
-     * Lists the work in two temporary tables, so the split holds a batch of it in memory and never
+     * Lists the work in temporary tables, so the split holds a batch of it in memory and never
      * the whole of it: `lineage_across` holds every version whose next version is on another item of
      * the same title, by an event or by a successor of the same bytes written in the second the
      * version was closed, and `lineage_items` every item to read, which is every item of the scope
-     * that holds two rows or more and every item that holds an end of such a version. A film's extra
+     * that holds two rows or more and every item that holds an end of such a version, and
+     * `lineage_closed`, while the first is listed, every version a successor of the same bytes can
+     * follow, keyed on the second it was closed, its size, and its edge hash. A film's extra
      * takes part in neither end of a version across items. The tables live in the temporary
      * database of the connection, which SQLite keeps out of PHP's memory, and they go with the
      * caller's transaction when it rolls back.
@@ -173,21 +175,36 @@ final class FileLineageSplit
             new SqlFragment('CREATE TEMP TABLE lineage_items (title INTEGER NOT NULL, item INTEGER NOT NULL, file_rows INTEGER NOT NULL, linked INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (title, item)) WITHOUT ROWID', []),
         ];
         if ($this->scope !== self::SCOPE_EXTRAS) {
+            // The versions a successor can follow are listed first, keyed on the second they were
+            // closed, their size, and their edge hash, so each file is looked up once. Joined on the
+            // second alone, a file written in a second that closed thousands of versions, as a
+            // library scan that finds a rename of a whole library writes them, read every one of
+            // them, and the listing took the square of the library's size.
+            $statements[] = new SqlFragment(
+                'CREATE TEMP TABLE lineage_closed (closed_at TEXT NOT NULL, file_size INTEGER NOT NULL, edge_hash BLOB NOT NULL, id INTEGER NOT NULL, item INTEGER NOT NULL, title INTEGER NOT NULL, PRIMARY KEY (closed_at, file_size, edge_hash, id)) WITHOUT ROWID',
+                [],
+            );
+            $statements[] = new SqlFragment(
+                "INSERT INTO temp.lineage_closed (closed_at, file_size, edge_hash, id, item, title)
+                 SELECT o.deleted_at, o.file_size, o.edge_hash, o.id, o.media_item_id, oi.media_title_id FROM media_files o
+                   JOIN media_items oi ON oi.id = o.media_item_id AND oi.kind <> 'extra'
+                  WHERE o.deleted_reason IN (SELECT value FROM json_each(:reasons)) AND o.edge_hash IS NOT NULL AND o.deleted_at IS NOT NULL",
+                [':reasons' => [$this->reasonList(), SQLITE3_TEXT]],
+            );
             $statements[] = new SqlFragment(
                 "INSERT OR IGNORE INTO temp.lineage_across (title, old_id, new_id)
-                 SELECT oi.media_title_id, o.id, n.id FROM media_files o
-                   JOIN media_items oi ON oi.id = o.media_item_id AND oi.kind <> 'extra'
-                   JOIN media_files n ON n.created_at = o.deleted_at AND n.file_size = o.file_size AND n.edge_hash = o.edge_hash
-                    AND n.media_item_id <> o.media_item_id AND n.id > o.id
-                   JOIN media_items ni ON ni.id = n.media_item_id AND ni.media_title_id = oi.media_title_id AND ni.kind <> 'extra'
-                  WHERE o.deleted_reason IN (SELECT value FROM json_each(:reasons)) AND o.edge_hash IS NOT NULL
+                 SELECT c.title, c.id, n.id FROM media_files n
+                  CROSS JOIN temp.lineage_closed c ON c.closed_at = n.created_at AND c.file_size = n.file_size AND c.edge_hash = n.edge_hash
+                    AND c.item <> n.media_item_id AND c.id < n.id
+                   JOIN media_items ni ON ni.id = n.media_item_id AND ni.media_title_id = c.title AND ni.kind <> 'extra'
+                  WHERE n.edge_hash IS NOT NULL
                  UNION
                  SELECT oi.media_title_id, e.media_file_id, e.new_media_file_id FROM media_file_events e
                    JOIN media_files o ON o.id = e.media_file_id
                    JOIN media_items oi ON oi.id = o.media_item_id AND oi.kind <> 'extra'
                    JOIN media_files n ON n.id = e.new_media_file_id AND n.id > o.id AND n.media_item_id <> o.media_item_id
                    JOIN media_items ni ON ni.id = n.media_item_id AND ni.media_title_id = oi.media_title_id AND ni.kind <> 'extra'",
-                [':reasons' => [$this->reasonList(), SQLITE3_TEXT]],
+                [],
             );
         }
         $statements[] = new SqlFragment(
@@ -220,7 +237,7 @@ final class FileLineageSplit
     /** @return Result<null> */
     private function dropWork(): Result
     {
-        foreach (['lineage_across', 'lineage_items'] as $table) {
+        foreach (['lineage_closed', 'lineage_across', 'lineage_items'] as $table) {
             $dropped = $this->execute(new SqlFragment('DROP TABLE IF EXISTS temp.' . $table, []));
             if ($dropped->isFailure()) {
                 return $dropped;
