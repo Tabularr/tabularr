@@ -29,9 +29,10 @@ use App\Tools\Provisioning\HostPackageManager;
  *
  * A Windows service runs the release's setup.exe itself, the Windows Desktop shape starts it
  * through Windows' administrator prompt, a Windows service on an account that is not an
- * administrator downloads and checks it and hands it over, a Linux package asks its root updater
- * ({@see LinuxRootUpdate}), and the Mac app replaces itself with the app in the release's disk
- * image ({@see MacAppUpdate}). A container, the Homebrew server, and a Linux package whose root
+ * administrator downloads and checks it and asks the tray icon of a signed-in person to start it
+ * ({@see WindowsTrayUpdate}), handing the file over when nobody does, a Linux package asks its
+ * root updater ({@see LinuxRootUpdate}), and the Mac app replaces itself with the app in the
+ * release's disk image ({@see MacAppUpdate}). A container, the Homebrew server, and a Linux package whose root
  * updater is not installed are told how to install the release themselves, and
  * {@see isSupportedOnThisPlatform()} keeps the button away from them.
  *
