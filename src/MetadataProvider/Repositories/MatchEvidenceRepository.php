@@ -17,6 +17,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
+use App\Library\Identity\MediaItemKind;
 use App\Library\Merge\MetadataSourceCounts;
 use App\MetadataProvider\Matching\MatchEvidence;
 
@@ -129,12 +130,14 @@ class MatchEvidenceRepository
     private function seasons(array $titleIds): Result
     {
         $in = SqlBoundList::in('me.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        /* sql-identifier: MediaItemKind::holdsItsEntriesSql() is literal SQL over a literal alias */
         $rows = $this->runner->fetchAll(
             'SELECT me.media_title_id AS title_id, mv.number AS season, COUNT(*) AS episodes
                FROM media_entries me
                JOIN media_volumes mv ON mv.id = me.media_volume_id
               WHERE ' . $in->sql . ' AND mv.number > 0
                 AND EXISTS (SELECT 1 FROM media_entry_items mei
+                              JOIN media_items hi ON hi.id = mei.media_item_id AND ' . MediaItemKind::holdsItsEntriesSql('hi') . '
                               JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
                              WHERE mei.media_entry_id = me.id)
               GROUP BY me.media_title_id, mv.number',

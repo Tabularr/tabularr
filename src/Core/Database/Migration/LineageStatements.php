@@ -43,6 +43,45 @@ final class LineageStatements
     }
 
     /**
+     * A new line of the kind `companion` with the title, part, and extra of `$itemId`, for a side file
+     * that was on it.
+     *
+     * @return Result<int>
+     */
+    public function copyItemForSideFile(int $itemId, string $createdAt, string $now): Result
+    {
+        $done = $this->runner->executeReturning(
+            "INSERT INTO media_items (media_title_id, part_number, kind, created_at, updated_at, extra_key, media_title_extra_id)
+             SELECT media_title_id, part_number, 'companion', :created, :now, extra_key, media_title_extra_id FROM media_items WHERE id = :item RETURNING id",
+            [':item' => [$itemId, SQLITE3_INTEGER], ':created' => [$createdAt, SQLITE3_TEXT], ':now' => [$now, SQLITE3_TEXT]],
+            'LineageStatements copyItemForSideFile',
+            LogCategory::forClass(self::class),
+        );
+        if ($done->isFailure()) {
+            return $done;
+        }
+        $rows = $done->getValue();
+        if (count($rows) !== 1) {
+            return Result::databaseFailure('Item ' . $itemId . ' was not there to copy for a side file.')->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::successWithInt(RowCast::int($rows[0]['id'] ?? null));
+    }
+
+    /**
+     * Names the line of a video in the line of a side file.
+     *
+     * @return Result<int> The lines changed.
+     */
+    public function pointAtVideo(int $sideFileItemId, int $videoItemId): Result
+    {
+        return $this->run(new SqlFragment(
+            'UPDATE media_items SET video_item_id = :video WHERE id = :item',
+            [':video' => [$videoItemId, SQLITE3_INTEGER], ':item' => [$sideFileItemId, SQLITE3_INTEGER]],
+        ));
+    }
+
+    /**
      * Copies the episode and track links of one item to another, with their positions.
      *
      * @return Result<int> The links copied.

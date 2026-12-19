@@ -250,7 +250,7 @@ final class FilterStyleAgreementTest extends TestCase
             if ($title !== null && $id % 2 === 1) {
                 self::fill('media_titles', ['id' => $title, 'kind' => 'movie', 'title_path' => "/m/T{$title}"]);
                 self::fill('media_title_details', ['media_title_id' => $title]);
-                self::fill('media_items', ['id' => $title, 'media_title_id' => $title, 'kind' => 'title']);
+                self::fill('media_items', ['id' => $title, 'media_title_id' => $title, 'kind' => 'media', 'video_item_id' => null, 'extra_key' => null, 'media_title_extra_id' => null]);
             }
             self::fill('media_files', ['id' => $id, 'media_item_id' => $title !== null && (self::$titleMade[$title] ?? false) ? $title : null, 'file_path' => "/m/T{$id}/f{$id}.mkv", 'filename' => "f{$id}.mkv", 'library_id' => 1, 'deleted_at' => null]);
             if ($id % 5 !== 0) {

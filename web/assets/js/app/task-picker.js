@@ -1789,6 +1789,7 @@ function pickerEditor(def = getTaskDefByKey(String(appState.pickerTaskKey || "")
     }
     optionsEditor = createTaskOptionsEditor(host, definition, {
         presetHost: document.getElementById("task-picker-preset-bar"), idPrefix: "",
+        runModeHost: document.getElementById("task-picker-run-mode-host"),
         onPresetSelected: () => renderSavedSettingsBanner(false),
         onChange: () => {
             setInlineStatus(document.getElementById("task-picker-launch-status"), "");

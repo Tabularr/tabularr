@@ -29,12 +29,15 @@ use App\Core\Utils\RowCast;
  * The line that holds the newest live video or audio file keeps the item's ID, so every reference
  * to the item stays, and every other line gets a new item with the same title, part, and kind and
  * a copy of the item's links with their positions, because it holds the same episodes. The scope
- * says which items are split: every item but a film's extra, or a film's extras alone, whose lines
- * the caller then links to their extra. A version never continues across two extras. While
- * `$sideFilesApart` is false, a side file such as a subtitle stays on the line of the video whose
- * name, now or in an earlier version, starts its own, also when that video left the item they
- * shared, or on the line that keeps the item, because the readers of a video's side files still
- * find them on the video's item.
+ * says which items are split: every item but a film's extra, a film's extras alone, whose lines
+ * the caller then links to their extra, or every item. A version never continues across two
+ * extras. While `$sideFilesApart` is false, a side file such as a subtitle stays on the line of the
+ * video whose name, now or in an earlier version, starts its own, also when that video left the
+ * item they shared, or on the line that keeps the item. While it is true, each side file gets a
+ * line of its own of the kind `companion`, with the item's links, part, and extra, which names the
+ * line of the video on the item whose name starts its own, the longest such name, in
+ * `video_item_id`, or no line where no video's name does, and a new subtitle names the line of the
+ * video its file goes with.
  *
  * A subtitle check goes with every line whose video had the bytes it was made on, and one that
  * matches none stays where it was. Where a line holds the same check already, made by Tabularr, it
@@ -55,6 +58,9 @@ final class FileLineageSplit
 
     /** A film's extras alone, the scope of {@see \App\Core\Database\Migration\Steps\V356TitleExtras}. */
     public const string SCOPE_EXTRAS = 'extras';
+
+    /** Every item, the scope of {@see \App\Core\Database\Migration\Steps\V358SideFileLines}. */
+    public const string SCOPE_ALL = 'all';
 
     /** The reasons a version was closed with that name a version which came in its place. */
     public const array SUCCESSOR_REASONS = ['renamed', 'moved', 'processed', 'changed', 'consumed', 'joined', 'media_manager_upgraded', 'upload_replaced'];
@@ -145,11 +151,13 @@ final class FileLineageSplit
     }
 
     /**
-     * Lists the work in two temporary tables, so the split holds a batch of it in memory and never
+     * Lists the work in temporary tables, so the split holds a batch of it in memory and never
      * the whole of it: `lineage_across` holds every version whose next version is on another item of
      * the same title, by an event or by a successor of the same bytes written in the second the
      * version was closed, and `lineage_items` every item to read, which is every item of the scope
-     * that holds two rows or more and every item that holds an end of such a version. A film's extra
+     * that holds two rows or more and every item that holds an end of such a version, and
+     * `lineage_closed`, while the first is listed, every version a successor of the same bytes can
+     * follow, keyed on the second it was closed, its size, and its edge hash. A film's extra
      * takes part in neither end of a version across items. The tables live in the temporary
      * database of the connection, which SQLite keeps out of PHP's memory, and they go with the
      * caller's transaction when it rolls back.
@@ -167,21 +175,36 @@ final class FileLineageSplit
             new SqlFragment('CREATE TEMP TABLE lineage_items (title INTEGER NOT NULL, item INTEGER NOT NULL, file_rows INTEGER NOT NULL, linked INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (title, item)) WITHOUT ROWID', []),
         ];
         if ($this->scope !== self::SCOPE_EXTRAS) {
+            // The versions a successor can follow are listed first, keyed on the second they were
+            // closed, their size, and their edge hash, so each file is looked up once. Joined on the
+            // second alone, a file written in a second that closed thousands of versions, as a
+            // library scan that finds a rename of a whole library writes them, read every one of
+            // them, and the listing took the square of the library's size.
+            $statements[] = new SqlFragment(
+                'CREATE TEMP TABLE lineage_closed (closed_at TEXT NOT NULL, file_size INTEGER NOT NULL, edge_hash BLOB NOT NULL, id INTEGER NOT NULL, item INTEGER NOT NULL, title INTEGER NOT NULL, PRIMARY KEY (closed_at, file_size, edge_hash, id)) WITHOUT ROWID',
+                [],
+            );
+            $statements[] = new SqlFragment(
+                "INSERT INTO temp.lineage_closed (closed_at, file_size, edge_hash, id, item, title)
+                 SELECT o.deleted_at, o.file_size, o.edge_hash, o.id, o.media_item_id, oi.media_title_id FROM media_files o
+                   JOIN media_items oi ON oi.id = o.media_item_id AND oi.kind <> 'extra'
+                  WHERE o.deleted_reason IN (SELECT value FROM json_each(:reasons)) AND o.edge_hash IS NOT NULL AND o.deleted_at IS NOT NULL",
+                [':reasons' => [$this->reasonList(), SQLITE3_TEXT]],
+            );
             $statements[] = new SqlFragment(
                 "INSERT OR IGNORE INTO temp.lineage_across (title, old_id, new_id)
-                 SELECT oi.media_title_id, o.id, n.id FROM media_files o
-                   JOIN media_items oi ON oi.id = o.media_item_id AND oi.kind <> 'extra'
-                   JOIN media_files n ON n.created_at = o.deleted_at AND n.file_size = o.file_size AND n.edge_hash = o.edge_hash
-                    AND n.media_item_id <> o.media_item_id AND n.id > o.id
-                   JOIN media_items ni ON ni.id = n.media_item_id AND ni.media_title_id = oi.media_title_id AND ni.kind <> 'extra'
-                  WHERE o.deleted_reason IN (SELECT value FROM json_each(:reasons)) AND o.edge_hash IS NOT NULL
+                 SELECT c.title, c.id, n.id FROM media_files n
+                  CROSS JOIN temp.lineage_closed c ON c.closed_at = n.created_at AND c.file_size = n.file_size AND c.edge_hash = n.edge_hash
+                    AND c.item <> n.media_item_id AND c.id < n.id
+                   JOIN media_items ni ON ni.id = n.media_item_id AND ni.media_title_id = c.title AND ni.kind <> 'extra'
+                  WHERE n.edge_hash IS NOT NULL
                  UNION
                  SELECT oi.media_title_id, e.media_file_id, e.new_media_file_id FROM media_file_events e
                    JOIN media_files o ON o.id = e.media_file_id
                    JOIN media_items oi ON oi.id = o.media_item_id AND oi.kind <> 'extra'
                    JOIN media_files n ON n.id = e.new_media_file_id AND n.id > o.id AND n.media_item_id <> o.media_item_id
                    JOIN media_items ni ON ni.id = n.media_item_id AND ni.media_title_id = oi.media_title_id AND ni.kind <> 'extra'",
-                [':reasons' => [$this->reasonList(), SQLITE3_TEXT]],
+                [],
             );
         }
         $statements[] = new SqlFragment(
@@ -214,7 +237,7 @@ final class FileLineageSplit
     /** @return Result<null> */
     private function dropWork(): Result
     {
-        foreach (['lineage_across', 'lineage_items'] as $table) {
+        foreach (['lineage_closed', 'lineage_across', 'lineage_items'] as $table) {
             $dropped = $this->execute(new SqlFragment('DROP TABLE IF EXISTS temp.' . $table, []));
             if ($dropped->isFailure()) {
                 return $dropped;
@@ -292,11 +315,16 @@ final class FileLineageSplit
 
     /**
      * The condition on an item `i` that it is in the split's scope. A film's extra was one item until
-     * its key's index stopped being unique, so it is split apart from every other item.
+     * its key's index stopped being unique, so it was split apart from every other item, and the step
+     * that gives each side file a line of its own splits every item.
      */
     private function scopeCondition(): string
     {
-        return $this->scope === self::SCOPE_EXTRAS ? "i.kind = 'extra'" : "i.kind <> 'extra'";
+        return match ($this->scope) {
+            self::SCOPE_EXTRAS => "i.kind = 'extra'",
+            self::SCOPE_ALL => '1',
+            default => "i.kind <> 'extra'",
+        };
     }
 
     /**
@@ -437,7 +465,9 @@ final class FileLineageSplit
                     return Result::databaseFailure('Could not read item ' . $home . ' to give a file its own line.');
                 }
                 $created = min(array_map(static fn(int $id): string => $byId[$id]['created'], $components[$line]));
-                $newItem = $statements->copyItem($home, $created, $now);
+                $newItem = $this->sideFilesApart && !$byId[max($components[$line])]['media']
+                    ? $statements->copyItemForSideFile($home, $created, $now)
+                    : $statements->copyItem($home, $created, $now);
                 if ($newItem->isFailure()) {
                     return $newItem;
                 }
@@ -455,9 +485,48 @@ final class FileLineageSplit
                     return $moved;
                 }
             }
+            if ($this->sideFilesApart) {
+                $pointed = $this->pointSideFilesAtVideos($byId, $components, $targets, $itemOfLine);
+                if ($pointed->isFailure()) {
+                    return $pointed;
+                }
+            }
         }
 
         return $this->writeLinkHistory();
+    }
+
+    /**
+     * Names in each side file's new line the line of the video on the same item whose name, without
+     * its extension, starts the side file's name, the longest such name, and leaves the line of a side
+     * file whose name no video's name starts naming none, so no side file goes with one copy of an
+     * episode by a guess.
+     *
+     * @param array<int, array{id: int, item: int, path: string, name: string, media: bool, ext: string, size: int, hash: ?string, created: string, deleted: ?string, reason: ?string}> $byId
+     * @param array<int, non-empty-list<int>> $components
+     * @param array<int, int> $targets
+     * @param array<int, int> $itemOfLine
+     * @return Result<null>
+     */
+    private function pointSideFilesAtVideos(array $byId, array $components, array $targets, array $itemOfLine): Result
+    {
+        $videos = array_values(array_filter(array_keys($targets), static fn(int $root): bool => $byId[max($components[$root])]['media']));
+        foreach ($targets as $root => $line) {
+            if ($line === self::KEEPS_ITEM || $byId[max($components[$root])]['media']) {
+                continue;
+            }
+            $video = $this->videoNamed($byId[max($components[$root])]['name'], $byId, $components, $videos);
+            if ($video === null) {
+                continue;
+            }
+            $pointed = $this->statements->pointAtVideo($itemOfLine[$line], $itemOfLine[$targets[$video]]);
+            if ($pointed->isFailure()) {
+                return $pointed;
+            }
+            $this->counts['side_files_followed'] += $pointed->getValue();
+        }
+
+        return Result::success('Side files point at their videos.', LogLevel::Debug);
     }
 
     /**
@@ -720,14 +789,18 @@ final class FileLineageSplit
     }
 
     /**
-     * Puts each new subtitle of the batch's files on its file's item, naming the check of the same
-     * subtitle and video there when that item holds one, as the trigger the split set aside does.
+     * Puts each new subtitle of the batch's files on its file's item, or on the line of the video its
+     * file goes with while side files go apart, naming the check of the same subtitle and video there
+     * when that line holds one, as the trigger the split set aside does.
      *
      * @param list<int> $fileIds
      * @return Result<null>
      */
     private function followNewSubtitles(array $fileIds): Result
     {
+        $line = $this->sideFilesApart
+            ? '(SELECT COALESCE(i.video_item_id, i.id) FROM media_files f JOIN media_items i ON i.id = f.media_item_id WHERE f.id = media_new_subtitles.media_file_id)'
+            : '(SELECT f.media_item_id FROM media_files f WHERE f.id = media_new_subtitles.media_file_id)';
         foreach (array_chunk($fileIds, self::IDS_PER_STATEMENT) as $chunk) {
             $ids = [':ids' => [self::json($chunk), SQLITE3_TEXT]];
             $renamed = $this->execute(new SqlFragment(
@@ -736,15 +809,15 @@ final class FileLineageSplit
                                                      JOIN media_subtitle_checks held
                                                        ON held.subtitle_hash = own.subtitle_hash AND held.video_edge_hash = own.video_edge_hash
                                                       AND held.video_size = own.video_size AND held.subtitle_kind = own.subtitle_kind
-                                                      AND held.media_item_id = (SELECT f.media_item_id FROM media_files f WHERE f.id = media_new_subtitles.media_file_id)
+                                                      AND held.media_item_id = ' . $line . '
                                                     WHERE own.id = media_new_subtitles.media_subtitle_check_id)
                   WHERE media_file_id IN (SELECT value FROM json_each(:ids))
-                    AND media_item_id <> (SELECT f.media_item_id FROM media_files f WHERE f.id = media_new_subtitles.media_file_id)
+                    AND media_item_id <> ' . $line . '
                     AND EXISTS (SELECT 1 FROM media_subtitle_checks own
                                   JOIN media_subtitle_checks held
                                     ON held.subtitle_hash = own.subtitle_hash AND held.video_edge_hash = own.video_edge_hash
                                    AND held.video_size = own.video_size AND held.subtitle_kind = own.subtitle_kind
-                                   AND held.media_item_id = (SELECT f.media_item_id FROM media_files f WHERE f.id = media_new_subtitles.media_file_id)
+                                   AND held.media_item_id = ' . $line . '
                                  WHERE own.id = media_new_subtitles.media_subtitle_check_id)',
                 $ids,
             ));
@@ -752,9 +825,9 @@ final class FileLineageSplit
                 return $renamed;
             }
             $followed = $this->execute(new SqlFragment(
-                'UPDATE media_new_subtitles SET media_item_id = (SELECT f.media_item_id FROM media_files f WHERE f.id = media_new_subtitles.media_file_id)
+                'UPDATE media_new_subtitles SET media_item_id = ' . $line . '
                   WHERE media_file_id IN (SELECT value FROM json_each(:ids))
-                    AND media_item_id <> (SELECT f.media_item_id FROM media_files f WHERE f.id = media_new_subtitles.media_file_id)',
+                    AND media_item_id <> ' . $line,
                 $ids,
             ));
             if ($followed->isFailure()) {

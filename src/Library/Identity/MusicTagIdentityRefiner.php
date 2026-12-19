@@ -392,9 +392,10 @@ class MusicTagIdentityRefiner
 
     /**
      * The album's songs that can be decided: live primary audio files with a tags row, each
-     * the only song of its item. `companions` are the live files on the item that carry no media.
+     * the only song of its line. A side file has a line of its own, which follows the song's line
+     * onto its track when it names the song and stays where it is otherwise, so no side file moves here.
      *
-     * @return array<int, array{item_id: int, companions: list<int>, facts: AlbumTrackFile, track_title: ?string, disc_subtitle: ?string,
+     * @return array<int, array{item_id: int, facts: AlbumTrackFile, track_title: ?string, disc_subtitle: ?string,
      *     mb_recording: ?string, mb_track: ?string, mb_work: ?string, duration: ?float}>
      */
     private function loadSongs(int $titleId): array
@@ -418,14 +419,6 @@ class MusicTagIdentityRefiner
         );
         if ($result->isFailure()) {
             return [];
-        }
-        /** @var array<int, list<int>> $companions by item */
-        $companions = [];
-        foreach ($result->getValue() as $row) {
-            $extension = RowCast::string($row['extension'] ?? '');
-            if ($extension !== '' && !FileTypeService::isPrimaryMediaExtension($extension)) {
-                $companions[RowCast::int($row['item_id'] ?? null)][] = RowCast::int($row['file_id'] ?? null);
-            }
         }
         $rows = array_values(array_filter(
             $result->getValue(),
@@ -453,7 +446,6 @@ class MusicTagIdentityRefiner
             $duration = RowCast::nullableFloat($row['duration_seconds'] ?? null);
             $songs[$fileId] = [
                 'item_id' => RowCast::int($row['item_id'] ?? null),
-                'companions' => $companions[RowCast::int($row['item_id'] ?? null)] ?? [],
                 // The disc defaults to 1, which matches Plex's parentIndex and prevents split
                 // volumes.
                 'facts' => new AlbumTrackFile(
@@ -558,7 +550,7 @@ class MusicTagIdentityRefiner
      * Links a song's item to the track at its position, creating the track when none is there,
      * and moves the song's server rows along. Returns the failure, or null.
      *
-     * @param array{item_id: int, companions: list<int>, ...} $song
+     * @param array{item_id: int, ...} $song
      * @param array{disc: int, track: int} $position
      * @param array{entries: array<string, int>, links: array<int, list<int>>, holders: array<int, int>, members: array<int, array<int, true>>} $layout
      * @param array<int, int> $moved
@@ -581,9 +573,6 @@ class MusicTagIdentityRefiner
         if ($relink->isFailure()) {
             return 'relink: ' . $relink->getMessage();
         }
-        if ($song['companions'] !== [] && !$this->moveToTitleItem($titleId, $song['companions'], $now)) {
-            return 'could not move the companion files.';
-        }
         foreach ($current as $oldEntryId) {
             $layout['holders'][$oldEntryId] = max(0, ($layout['holders'][$oldEntryId] ?? 0) - 1);
             unset($layout['members'][$oldEntryId][$itemId]);
@@ -597,33 +586,6 @@ class MusicTagIdentityRefiner
         $moved[$fileId] = $entryId;
 
         return null;
-    }
-
-    /**
-     * Moves files onto the title's own item, found or created. The song's item is an entry item
-     * by now, so it is never the one found.
-     *
-     * @param list<int> $fileIds
-     */
-    private function moveToTitleItem(int $titleId, array $fileIds, string $now): bool
-    {
-        $titleItem = $this->mediaIdentityRepository->findOrCreateTitleItem($titleId, 1, $now);
-        if ($titleItem->isFailure()) {
-            return false;
-        }
-        foreach ($fileIds as $fileId) {
-            $moved = $this->runner->execute(
-                'UPDATE media_files SET media_item_id = :item_id WHERE id = :file_id',
-                [':item_id' => [$titleItem->getValue(), SQLITE3_INTEGER], ':file_id' => [$fileId, SQLITE3_INTEGER]],
-                'move companion to the title',
-                LogCategory::forClass(self::class),
-            );
-            if ($moved->isFailure()) {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     /**

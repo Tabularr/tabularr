@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Files;
 
+use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\PathScopeCondition;
@@ -370,8 +371,8 @@ class MediaFileScopeRepository
     }
 
     /**
-     * Every file under these paths on a title's own item or on an extra item, live or replaced,
-     * with its item's kind and its title's path.
+     * Every file of a film under these paths, live or replaced, with its line's kind and its title's
+     * path: the film's own lines, its extras' lines, and the lines of their side files.
      *
      * It is the read Re-read Names moves a film's extras from. Replaced versions come with the
      * live files, because an extra's history moves with it and no file is parted from its own
@@ -407,11 +408,11 @@ class MediaFileScopeRepository
                  JOIN media_items mi ON mi.id = media_files.media_item_id
                  JOIN media_titles mt ON mt.id = mi.media_title_id
                  WHERE (' . $scope->sql . ')
-                   AND mi.kind IN (:title_kind, :extra_kind)
+                   AND NOT EXISTS (SELECT 1 FROM media_entry_items mei WHERE mei.media_item_id = mi.id)
+                   AND mt.kind = :movie_kind
                    AND mt.title_path <> \'\'',
                 $scope->bindings + [
-                    ':title_kind' => [MediaItemKind::TITLE, SQLITE3_TEXT],
-                    ':extra_kind' => [MediaItemKind::EXTRA, SQLITE3_TEXT],
+                    ':movie_kind' => [MediaKind::Movie->titleKind(), SQLITE3_TEXT],
                 ],
                 'findFilesOnTitleAndExtraItemsUnderPaths',
                 LogCategory::forClass(self::class),
@@ -449,13 +450,13 @@ class MediaFileScopeRepository
      * under.
      *
      * Unparsed is the last branch of `calc_file.parse_state`, so the conditions here are that
-     * branch spelled as SQL: a live file on an item of its own kind, carrying no entry link, and
-     * not the file its own title is named after. The extension is returned rather than filtered
+     * branch spelled as SQL: a live file on the line of a video outside a film, carrying no entry
+     * link, and not the file its own title is named after. The extension is returned rather than filtered
      * on, because what counts as a file carrying media is `FileTypeService`'s list and restating
      * it here would be a second copy of it.
      *
      * It is a bounded read rather than a stream. On a 139k-file library the whole set is about 28
-     * rows, because a dedicated item is minted only for media whose entry would not resolve.
+     * rows, because a line that links nothing is made only for media whose entry would not resolve.
      *
      * @param array<array-key, string> $paths
      * @return Result<list<array{id: int, file_path: string, file_extension: string, media_item_id: int, media_title_id: int}>>
@@ -484,10 +485,10 @@ class MediaFileScopeRepository
                  JOIN media_titles mt ON mt.id = mi.media_title_id
                  WHERE media_files.deleted_at IS NULL
                    AND (' . $scope->sql . ')
-                   AND mi.kind = \'' . MediaItemKind::DEDICATED . '\'
+                   AND mi.kind = \'' . MediaItemKind::MEDIA . '\' AND mt.kind IS NOT :movie_kind
                    AND NOT EXISTS (SELECT 1 FROM media_entry_items mei WHERE mei.media_item_id = mi.id)
                    AND NOT (mt.title_path <> \'\' AND mt.title_path = media_files.file_path)',
-                $scope->bindings,
+                $scope->bindings + [':movie_kind' => [MediaKind::Movie->titleKind(), SQLITE3_TEXT]],
                 'findUnparsedFilesUnderPaths',
                 LogCategory::forClass(self::class),
             );

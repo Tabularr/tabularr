@@ -8,7 +8,7 @@ use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
 use Tests\Support\Library\EpisodeLibraryTest;
 
 /**
- * A scan puts a subtitle with the video whose name starts its own, as every rename, move, trash,
+ * A scan gives a subtitle a line that names the video whose name starts its own, as every rename, move, trash,
  * and restore task takes it along, and on a drive that ignores letter case that video's name may be
  * in other letters, so `GOEDAM - S01E02.en.srt` is the companion of `Goedam - S01E02.mkv` there. The
  * folder itself is asked, as {@see \App\Core\Files\FolderCase} asks it, so the records and the tasks
@@ -35,8 +35,8 @@ final class CompanionLetterCaseScanTest extends EpisodeLibraryTest
         $this->write($this->season() . '/goedam - s01e02.ko.srt', 'korean');
         $this->scan();
 
-        self::assertSame($video, $this->item('GOEDAM - S01E02.en.srt'));
-        self::assertSame($video, $this->item('goedam - s01e02.ko.srt'));
+        self::assertSame($video, $this->videoOf('GOEDAM - S01E02.en.srt'));
+        self::assertSame($video, $this->videoOf('goedam - s01e02.ko.srt'));
         self::assertSame(['GOEDAM - S01E02.en.srt' => ['S01E03'], 'Goedam - S01E02.mkv' => ['S01E03'], 'goedam - s01e02.ko.srt' => ['S01E03']], $this->places());
     }
 
@@ -52,6 +52,12 @@ final class CompanionLetterCaseScanTest extends EpisodeLibraryTest
         $this->write($this->season() . '/GOEDAM - 2020-08-14 - DESTINATION.en.srt', 'english');
         $this->scan();
 
-        self::assertSame($video, $this->item('GOEDAM - 2020-08-14 - DESTINATION.en.srt'));
+        self::assertSame($video, $this->videoOf('GOEDAM - 2020-08-14 - DESTINATION.en.srt'));
+    }
+
+    /** The line of the video the side file's own line names. */
+    private function videoOf(string $name): int
+    {
+        return $this->number("SELECT i.video_item_id FROM media_files f JOIN media_items i ON i.id = f.media_item_id WHERE f.deleted_at IS NULL AND f.filename = '" . $name . "'");
     }
 }

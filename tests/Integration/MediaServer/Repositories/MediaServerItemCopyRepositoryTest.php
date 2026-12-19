@@ -58,8 +58,10 @@ final class MediaServerItemCopyRepositoryTest extends TestCase
     #[DataProvider('works')]
     public function testTwoTitlesOfOneWorkHoldCopiesOfEachOther(array $one, array $other, bool $same): void
     {
-        $this->file($this->title('/a/One', $one), '/a/One/one.mkv');
-        $this->file($this->title('/b/One', $other), '/b/One/one.mkv');
+        // A song is a track of its album, and a film holds its whole title.
+        $track = static fn(array $title): array => $title['kind'] === 'album' ? [[1, 1]] : [];
+        $this->file($this->title('/a/One', $one), '/a/One/one.mkv', $track($one));
+        $this->file($this->title('/b/One', $other), '/b/One/one.mkv', $track($other));
 
         self::assertSame($same ? ['/a/One/one.mkv' => ['/b/One/one.mkv']] : [], $this->copies('/a/One/one.mkv'));
     }
@@ -72,8 +74,8 @@ final class MediaServerItemCopyRepositoryTest extends TestCase
         $this->file($one, '/a/Show/S1/e1.mkv', [[1, 1]]);
         $this->file($one, '/a/Show/S1/e2.mkv', [[1, 2]]);
         $this->file($one, '/a/Show/S1/e3-e4.mkv', [[1, 3], [1, 4]]);
-        $this->file($one, '/a/Show/unnumbered.mkv', kind: 'dedicated');
-        $this->file($two, '/b/Show/unnumbered.mkv', kind: 'dedicated');
+        $this->file($one, '/a/Show/unnumbered.mkv', kind: 'media');
+        $this->file($two, '/b/Show/unnumbered.mkv', kind: 'media');
         $this->file($two, '/b/Show/S1/e1.mkv', [[1, 1]]);
         $this->file($two, '/b/Show/S2/e2.mkv', [[2, 2]]);
         $this->file($two, '/b/Show/S1/e4.mkv', [[1, 4]]);
@@ -183,12 +185,12 @@ final class MediaServerItemCopyRepositoryTest extends TestCase
     }
 
     /** @param list<array{int, int}> $episodes Season and episode numbers. */
-    private function file(int $titleId, string $path, array $episodes = [], string $kind = 'title'): int
+    private function file(int $titleId, string $path, array $episodes = [], string $kind = 'media'): int
     {
         $id = $this->nextId++;
         $now = self::NOW;
         $db = $this->db();
-        $kind = $episodes === [] ? $kind : 'entry';
+        $kind = $episodes === [] ? $kind : 'media';
         $db->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$id}, {$titleId}, '{$kind}', '{$now}', '{$now}')");
         foreach ($episodes as $position => [$season, $episode]) {
             $db->exec("INSERT INTO media_volumes (media_title_id, number, created_at, updated_at)

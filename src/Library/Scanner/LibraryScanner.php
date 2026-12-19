@@ -74,6 +74,9 @@ class LibraryScanner implements LibraryScannerInterface
     /** @var list<string> */
     private array $lastHeldMoveDestinations = [];
 
+    /** @var list<string> */
+    private array $lastGoneFiles = [];
+
     public function __construct(
         private readonly LoggerInterface            $logger,
         private readonly LibraryOptionsFactory $libraryOptionsFactory,
@@ -177,6 +180,18 @@ class LibraryScanner implements LibraryScannerInterface
     public function heldMoveDestinations(): array
     {
         return $this->lastHeldMoveDestinations;
+    }
+
+    /**
+     * The files the last successful scan found gone and marked missing, which the media servers are
+     * told of as a library scan of each one's title folder. They stay out of the changed-title
+     * ledger, because a title that only lost files needs no source read again.
+     *
+     * @return list<string>
+     */
+    public function goneFiles(): array
+    {
+        return $this->lastGoneFiles;
     }
 
     /** @return list<string> Changed-title ledger from the last successful scan. */
@@ -308,6 +323,7 @@ class LibraryScanner implements LibraryScannerInterface
         $this->lastSidecarOnlyTitlePaths = [];
         $this->lastMoveDestinations = [];
         $this->lastHeldMoveDestinations = [];
+        $this->lastGoneFiles = [];
 
         if (!$gates->hasAnyGateEnabled()) {
             return Result::invalidArgumentFailure(
@@ -594,6 +610,7 @@ class LibraryScanner implements LibraryScannerInterface
         $this->lastSidecarOnlyTitlePaths = $state->sidecarOnlyTitlePaths();
         $this->lastMoveDestinations = $state->getMoveDestinations();
         $this->lastHeldMoveDestinations = $this->heldBefore($this->lastMoveDestinations, $state->arrivedFileIds());
+        $this->lastGoneFiles = $state->getGoneFiles();
 
         return Result::successWithObject($state->stats(), 'Scan complete.', LogLevel::Debug)->withCategory(LogChannel::LIBRARY_SCAN);
     }

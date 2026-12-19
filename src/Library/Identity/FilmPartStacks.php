@@ -120,7 +120,7 @@ class FilmPartStacks
      * live features stack to different parts, such as a version beside a part, is left as it
      * is, because renumbering it would carry the other file along.
      *
-     * @param list<array{id: int, file_path: string, file_extension: string, media_item_id: int, item_kind: string, item_part: int}> $liveRows
+     * @param list<array{id: int, file_path: string, file_extension: string, media_item_id: int, item_kind: string, item_linked: bool, item_part: int}> $liveRows
      * @return Result<int>
      */
     public function renumberTitle(int $titleId, array $liveRows, string $titlePath, ?string $arrivingPath, string $now): Result
@@ -216,7 +216,7 @@ class FilmPartStacks
     /**
      * The basenames of the features on the title's own items, by folder.
      *
-     * @param list<array{id: int, file_path: string, file_extension: string, media_item_id: int, item_kind: string, item_part: int}> $rows
+     * @param list<array{id: int, file_path: string, file_extension: string, media_item_id: int, item_kind: string, item_linked: bool, item_part: int}> $rows
      * @return array<string, list<string>>
      */
     private function featureNamesByFolder(array $rows, string $titlePath): array
@@ -232,10 +232,10 @@ class FilmPartStacks
         return $names;
     }
 
-    /** @param array{id: int, file_path: string, file_extension: string, media_item_id: int, item_kind: string, item_part: int} $row */
+    /** @param array{id: int, file_path: string, file_extension: string, media_item_id: int, item_kind: string, item_linked: bool, item_part: int} $row */
     private function isFeature(array $row, string $titlePath): bool
     {
-        return $row['item_kind'] === MediaItemKind::TITLE
+        return $row['item_kind'] === MediaItemKind::MEDIA && !$row['item_linked']
             && $row['file_extension'] !== ''
             && FileTypeService::isPrimaryMediaExtension($row['file_extension'])
             && $this->filmFileRoleParser->parse($row['file_path'], $titlePath) === FilmFileRole::Feature;

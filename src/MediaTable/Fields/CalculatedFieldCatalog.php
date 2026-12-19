@@ -207,6 +207,15 @@ final class CalculatedFieldCatalog
     /** The placeholder for the quoted `media_items.kind` of a film's extra, which {@see MediaItemKind} spells. */
     private const string EXTRA_ITEM_KIND = '{{EXTRA_ITEM_KIND}}';
 
+    /** The placeholder for the quoted `media_items.kind` of a video or audio file's line, which {@see MediaItemKind} spells. */
+    private const string MEDIA_ITEM_KIND = '{{MEDIA_ITEM_KIND}}';
+
+    /** The placeholder for the test that the line `hi_c` holds its entries on the disk, {@see MediaItemKind::holdsItsEntriesSql()}. */
+    private const string HOLDS_ITS_ENTRIES = '{{HOLDS_ITS_ENTRIES}}';
+
+    /** The placeholder for the test that the line `mi_c` holds its entries on the disk, {@see MediaItemKind::holdsItsEntriesSql()}. */
+    private const string ITEM_HOLDS_ITS_ENTRIES = '{{ITEM_HOLDS_ITS_ENTRIES}}';
+
     /**
      * The placeholder for the ids of the items that hold the identity of the item `mi_c`, it
      * included, which {@see SameIdentitySql} spells. Each copy of an episode or a film has a line
@@ -354,7 +363,7 @@ final class CalculatedFieldCatalog
                                  FROM ({{KEYED_ITEMS}}) ki_c
                                  JOIN media_files mf_c ON mf_c.media_item_id = ki_c.id AND mf_c.deleted_at IS NULL
                                  JOIN mediainfo_general_tracks mg_c ON mg_c.media_file_id = mf_c.id
-                                WHERE ki_c.kind <> {{EXTRA_ITEM_KIND}}
+                                WHERE ki_c.extra_id IS NULL
                                 GROUP BY ki_c.title_id, ki_c.identity_key) mi_c
                          GROUP BY mi_c.title_id)",
             'on'    => 'ctr.title_id = mi.media_title_id',
@@ -397,6 +406,7 @@ final class CalculatedFieldCatalog
             'sql'   => '(SELECT mei_c.media_title_id AS title_id,
                                 COUNT(DISTINCT mei_c.media_entry_id) AS filled_count
                          FROM media_entry_items mei_c
+                         JOIN media_items hi_c ON hi_c.id = mei_c.media_item_id AND {{HOLDS_ITS_ENTRIES}}
                          JOIN media_files mf_c ON mf_c.media_item_id = mei_c.media_item_id
                               AND mf_c.deleted_at IS NULL
                          GROUP BY mei_c.media_title_id)',
@@ -464,6 +474,7 @@ final class CalculatedFieldCatalog
             'sql'   => '(SELECT me_c.media_volume_id AS volume_id,
                                 COUNT(DISTINCT mei_c.media_entry_id) AS filled_count
                          FROM media_entry_items mei_c
+                         JOIN media_items hi_c ON hi_c.id = mei_c.media_item_id AND {{HOLDS_ITS_ENTRIES}}
                          JOIN media_entries me_c ON me_c.id = mei_c.media_entry_id
                          JOIN media_files mf_c ON mf_c.media_item_id = mei_c.media_item_id
                               AND mf_c.deleted_at IS NULL
@@ -512,13 +523,14 @@ final class CalculatedFieldCatalog
         // `file_count` counts every file on the entry, a subtitle named after the episode
         // included. `media_file_count` counts only the files that carry media, so two of them
         // mean two copies or versions of the episode or track. `item_count` counts the sets of
-        // episodes or tracks that hold the entry, each copy of a set once.
+        // episodes or tracks that hold the entry, each copy of a set once, and a subtitle whose line
+        // names no video holds none.
         'entry_files'         => [
             'alias' => 'cef',
             'sql'   => '(SELECT mei_c.media_entry_id AS entry_id,
                                 COUNT(DISTINCT mf_c.id) AS file_count,
                                 COUNT(DISTINCT CASE WHEN {{COUNTED_FILE_CARRIES_MEDIA}} THEN mf_c.id END) AS media_file_count,
-                                COUNT(DISTINCT (SELECT MIN(media_item_id) FROM ({{IDENTITY_ITEMS}}))) AS item_count
+                                COUNT(DISTINCT CASE WHEN {{ITEM_HOLDS_ITS_ENTRIES}} THEN (SELECT MIN(media_item_id) FROM ({{IDENTITY_ITEMS}})) END) AS item_count
                          FROM media_entry_items mei_c
                          JOIN media_items mi_c ON mi_c.id = mei_c.media_item_id
                          JOIN media_files mf_c ON mf_c.media_item_id = mei_c.media_item_id
@@ -559,15 +571,15 @@ final class CalculatedFieldCatalog
         //
         // The order of the branches is the answer's precedence, not a convenience. An entry
         // outranks everything, because a file that resolved to one is parsed whatever else is true
-        // of it, a subtitle riding its episode's item included. An album is the exception, because
+        // of it, a subtitle whose line holds its episode included. An album is the exception, because
         // its companions name no track, and a cover on one was put there by an earlier version. `Disc` is next: every file of a
         // film's BDMV or VIDEO_TS tree, clips and navigation files alike, which the writing tasks
-        // leave whole. A film is next, because a movie library has no episode to parse and a title
-        // item holding media is the whole of a correct answer there. `Extra` is a film's trailer or
-        // featurette on an item of its own, beside the film. `Loose title` is then the file that
-        // had to become its own title, which is the split the lab measures. `Companion` is a file
-        // that is not media and did not land on an entry. `Unparsed` is what is left: a media file
-        // on an item of its own, which is what the resolver does with a name it could not read.
+        // leave whole. A film is next, because a movie library has no episode to parse and a line of
+        // a video there is the whole of a correct answer. `Extra` is a film's trailer or featurette
+        // on a line of its extra, beside the film. `Loose title` is then the file that had to become
+        // its own title, which is the split the lab measures. `Companion` is a file that is not media
+        // and links no entry. `Unparsed` is what is left: a video on a line that links nothing,
+        // which is what the resolver does with a name it could not read.
         //
         // NULL is a file no item owns yet, which is a row mid-scan rather than a state.
         'calc_file.parse_state'                     => [
@@ -583,12 +595,12 @@ final class CalculatedFieldCatalog
                                         THEN CASE WHEN mt.kind = {{MUSIC_TITLE_KIND}} THEN 'Track' ELSE 'Episode' END
                                    WHEN mt.kind = {{MOVIE_TITLE_KIND}} AND mt.title_path <> ''
                                         AND {{IN_DISC_FOLDER}} THEN 'Disc'
-                                   WHEN mi.kind = 'title' AND mt.kind = {{MOVIE_TITLE_KIND}}
+                                   WHEN mi.kind = {{MEDIA_ITEM_KIND}} AND mt.kind = {{MOVIE_TITLE_KIND}}
                                         AND NOT ({{CARRIES_NO_MEDIA}}) THEN 'Film'
                                    WHEN mi.kind = {{EXTRA_ITEM_KIND}} AND NOT ({{CARRIES_NO_MEDIA}}) THEN 'Extra'
                                    WHEN mt.title_path <> '' AND mt.title_path = mf.file_path THEN 'Loose title'
                                    WHEN {{CARRIES_NO_MEDIA}} THEN 'Companion'
-                                   WHEN mi.kind = 'dedicated' THEN 'Unparsed'
+                                   WHEN mi.kind = {{MEDIA_ITEM_KIND}} THEN 'Unparsed'
                                    ELSE NULL
                                END)",
         ],
@@ -1493,6 +1505,9 @@ final class CalculatedFieldCatalog
             self::MOVIE_TITLE_KIND => "'" . MediaKind::Movie->titleKind() . "'",
             self::MUSIC_TITLE_KIND => "'" . MediaKind::Music->titleKind() . "'",
             self::EXTRA_ITEM_KIND => "'" . MediaItemKind::EXTRA . "'",
+            self::MEDIA_ITEM_KIND => "'" . MediaItemKind::MEDIA . "'",
+            self::HOLDS_ITS_ENTRIES => MediaItemKind::holdsItsEntriesSql('hi_c'),
+            self::ITEM_HOLDS_ITS_ENTRIES => MediaItemKind::holdsItsEntriesSql('mi_c'),
             self::IN_DISC_FOLDER => self::inDiscFolderSql(),
             self::IDENTITY_ITEMS => SameIdentitySql::itemIds('mi_c')->sql,
             self::KEYED_ITEMS => SameIdentitySql::keyedItems()->sql,

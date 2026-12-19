@@ -18,6 +18,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
+use App\Library\Identity\MediaItemKind;
 use App\Library\Statistics\LibraryAddedDates;
 use App\MediaManager\MediaManagerUnlistedFileReason;
 use App\MediaManager\MediaManagerWinningRow;
@@ -99,12 +100,14 @@ class TitleDetailsRepository
 
         // A season or disc counts once one of its entries has a live file, the rule the
         // header's own counts use.
+        /* sql-identifier: MediaItemKind::holdsItsEntriesSql() is literal SQL over a literal alias */
         $groupsResult = $this->runner->fetchOne(
             'SELECT COUNT(DISTINCT me.media_volume_id) AS group_count, COUNT(DISTINCT me.id) AS member_count
                FROM media_entries me
               WHERE me.media_title_id = :title_id
                 AND EXISTS (
                     SELECT 1 FROM media_entry_items mei
+                    JOIN media_items hi ON hi.id = mei.media_item_id AND ' . MediaItemKind::holdsItsEntriesSql('hi') . '
                     INNER JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
                     WHERE mei.media_entry_id = me.id
                 )',

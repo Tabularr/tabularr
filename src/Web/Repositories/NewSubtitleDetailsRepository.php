@@ -133,12 +133,15 @@ class NewSubtitleDetailsRepository
             "WITH wanted AS (SELECT value AS id FROM json_each(:ids)),
                   others AS (
                       SELECT other.id FROM media_files mf
-                        JOIN media_items mi ON mi.id = mf.media_item_id AND mi.kind <> 'entry'
+                        JOIN media_items mi ON mi.id = mf.media_item_id AND mi.kind <> 'companion'
+                             AND NOT EXISTS (SELECT 1 FROM media_entry_items ml WHERE ml.media_item_id = mi.id)
                         JOIN media_items oi ON oi.media_title_id = mi.media_title_id AND oi.kind = mi.kind
+                             AND NOT EXISTS (SELECT 1 FROM media_entry_items ol WHERE ol.media_item_id = oi.id)
                         JOIN media_files other ON other.media_item_id = oi.id AND other.deleted_at IS NULL
                              AND lower(other.file_extension) IN (SELECT value FROM json_each(:extensions))
                        WHERE mf.id IN (SELECT id FROM wanted))
-             SELECT mf.id, mf.filename, mf.file_size, mf.file_mtime, g.duration, mi.media_title_id, mi.kind AS item_kind,
+             SELECT mf.id, mf.filename, mf.file_size, mf.file_mtime, g.duration, mi.media_title_id,
+                    CASE WHEN EXISTS (SELECT 1 FROM media_entry_items kl WHERE kl.media_item_id = mi.id) THEN 'linked' ELSE mi.kind END AS item_kind,
                     mf.id IN (SELECT id FROM wanted) AS wanted,
                     vt.frame_rate, vt.width, vt.height, vt.format AS video_format, vt.codec_id, vt.encoded_library_name,
                     r.resolution AS release_resolution,
@@ -185,7 +188,8 @@ class NewSubtitleDetailsRepository
                 'codec' => null,
             ];
             $label = trim((string) $video['edition']) . "\n" . NewSubtitleRowText::release($video['quality'], $video['resolution'], fileName: $video['fileName']);
-            if (RowCast::string($row['item_kind'] ?? null) !== 'entry' && $label !== "\n") {
+            // A video of a film or an extra is told from its copies by its label, and an episode's by its episode.
+            if (RowCast::string($row['item_kind'] ?? null) !== 'linked' && $label !== "\n") {
                 $key = RowCast::int($row['media_title_id'] ?? null) . "\n" . RowCast::string($row['item_kind'] ?? null) . "\n" . $label;
                 $labels[$key][] = $id;
                 $group = RowCast::nullableString($row['release_group'] ?? null);

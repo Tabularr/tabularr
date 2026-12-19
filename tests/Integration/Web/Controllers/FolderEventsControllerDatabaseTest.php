@@ -50,7 +50,7 @@ final class FolderEventsControllerDatabaseTest extends ControllerDatabaseTest
     {
         $this->insert('media_volumes', ['id' => $volume, 'media_title_id' => 1, 'number' => $volume, 'created_at' => '2026-01-01', 'updated_at' => '2026-01-01']);
         $this->insert('media_entries', ['id' => $volume, 'media_volume_id' => $volume, 'media_title_id' => 1, 'number' => 1, 'created_at' => '2026-01-01', 'updated_at' => '2026-01-01']);
-        $this->insert('media_items', ['id' => 100 + $volume, 'media_title_id' => 1, 'kind' => 'entry', 'created_at' => '2026-01-01', 'updated_at' => '2026-01-01']);
+        $this->insert('media_items', ['id' => 100 + $volume, 'media_title_id' => 1, 'kind' => 'media', 'created_at' => '2026-01-01', 'updated_at' => '2026-01-01']);
         $this->insert('media_entry_items', ['media_entry_id' => $volume, 'media_item_id' => 100 + $volume, 'media_title_id' => 1, 'created_at' => '2026-01-01']);
         $this->row(100 + $volume, $this->title . '/' . $folder . '/S0' . $volume . 'E01.mkv', '2026-09-0' . $volume . ' 00:00:00');
         $this->db->exec('UPDATE media_files SET media_item_id = ' . (100 + $volume) . ' WHERE id = ' . (100 + $volume));

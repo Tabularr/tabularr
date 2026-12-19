@@ -11,6 +11,7 @@ use App\Config\Model\LibraryPath;
 use App\Config\Model\MountMap;
 use App\Config\Registry\LibraryRegistry;
 use App\Config\SettingsRegistry;
+use App\Core\Files\FileTypeService;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Progress\NullWorkProgress;
@@ -264,7 +265,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
     public function testAFolderThatReadsNoneStillNotesTheFilesTabularrWrote(): void
     {
         $this->movie('Alien (1979)', 'Alien (1979).mkv');
-        $this->file($this->movies . '/Alien (1979)/Alien (1979) - 4K.mkv', $this->titleId('Alien (1979)'), 'title');
+        $this->file($this->movies . '/Alien (1979)/Alien (1979) - 4K.mkv', $this->titleId('Alien (1979)'));
         file_put_contents($this->movies . '/Alien (1979)/Alien (1979) - 4K.mkv', 'video');
         $this->movie('Brazil (1985)', 'Brazil (1985).mkv');
         $bytes = NfoMark::marked(NfoXml::DECLARATION, "<movie>\n  <title>Alien</title>\n  <tagline>In space.</tagline>\n</movie>\n", FixedInstallationId::ID);
@@ -549,7 +550,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
     {
         $video = $this->movies . '/Alien (1979).mkv';
         $nfo = $this->write($this->movies . '/Alien (1979).nfo', '<movie><title>Alien</title></movie>');
-        $this->file($video, $this->title($video, 'movie'), 'title');
+        $this->file($video, $this->title($video, 'movie'));
 
         self::assertSame(1, $this->scan(files: [$video]));
         self::assertSame('Alien', $this->titles()[0]['title']);
@@ -824,7 +825,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
         $title = $this->db->querySingle('SELECT id FROM media_titles');
         self::assertIsInt($title);
         for ($track = 10; $track < 70; $track++) {
-            $this->file($this->movies . '/Alien (1979)/Alien (1979).a' . $track . '.srt', $title, 'title');
+            $this->file($this->movies . '/Alien (1979)/Alien (1979).a' . $track . '.srt', $title);
         }
         $this->write($this->movies . '/Alien (1979)/Alien (1979).nfo', '<movie><title>Alien</title></movie>');
 
@@ -880,7 +881,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
         touch($outside . '/Alien.mkv');
         $folder = $this->movies . '/Alien (1979)';
         $this->link($outside, $folder);
-        $this->file($folder . '/Alien.mkv', $this->title($folder, 'movie'), 'title');
+        $this->file($folder . '/Alien.mkv', $this->title($folder, 'movie'));
 
         self::assertSame(1, $this->scan());
 
@@ -1070,7 +1071,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
         $this->episode('Firefly', 'Season 01', 'Firefly S01E05 A.mkv', 1, [5]);
         touch($this->series . '/Firefly/Season 01/Firefly S01E05 B.mkv');
         $title = $this->series('Firefly');
-        $item = $this->file($this->series . '/Firefly/Season 01/Firefly S01E05 B.mkv', $title, 'entry');
+        $item = $this->file($this->series . '/Firefly/Season 01/Firefly S01E05 B.mkv', $title);
         $this->exec('INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at)
             SELECT id, ' . $item . ', media_title_id, 1, \'n\' FROM media_entries');
         mkdir($this->series . '/Firefly/Season 1');
@@ -1792,7 +1793,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
         $path = $this->movies . '/' . $folder;
         mkdir($path);
         touch($path . '/' . $file);
-        $this->file($path . '/' . $file, $this->title($path, 'movie'), 'title');
+        $this->file($path . '/' . $file, $this->title($path, 'movie'));
     }
 
     private function series(string $folder): int
@@ -1815,7 +1816,7 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
             mkdir($folder);
         }
         touch($folder . '/' . $file);
-        $item = $this->file($folder . '/' . $file, $title, 'entry');
+        $item = $this->file($folder . '/' . $file, $title);
         $this->exec("INSERT INTO media_volumes (media_title_id, number, created_at, updated_at) VALUES ({$title}, {$volume}, 'n', 'n')");
         $volumeId = $this->db->lastInsertRowID();
         foreach ($numbers as $position => $number) {
@@ -1832,12 +1833,14 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
         return $this->db->lastInsertRowID();
     }
 
-    private function file(string $path, int $title, string $itemKind): int
+    /** A file on a line of its own, a video's line or a side file's, as a scan gives it. */
+    private function file(string $path, int $title): int
     {
         if (!is_file($path)) {
             touch($path);
         }
-        $this->exec("INSERT INTO media_items (media_title_id, kind, created_at, updated_at) VALUES ({$title}, '{$itemKind}', 'n', 'n')");
+        $kind = FileTypeService::isPrimaryMediaExtension(strtolower(pathinfo($path, PATHINFO_EXTENSION))) ? 'media' : 'companion';
+        $this->exec("INSERT INTO media_items (media_title_id, kind, created_at, updated_at) VALUES ({$title}, '{$kind}', 'n', 'n')");
         $item = $this->db->lastInsertRowID();
         $this->exec("INSERT INTO media_files (media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
             VALUES ({$item}, '{$path}', '" . basename($path) . "', '" . pathinfo($path, PATHINFO_EXTENSION) . "', 0, 1, 'n')");

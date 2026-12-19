@@ -323,6 +323,9 @@ function pathNavGoTo(path = "", addToStack = true, opts = {}) {
         pathNavRecordRecentPath(navDirPath);
     }
 
+    // The folder a person opens is asked about again, so a folder that changed on disk since the
+    // path bar last asked shows its chevron as it is now.
+    subfolderAnswers.delete(path);
     // Update the breadcrumbs. pathNavRenderCrumbs handles an empty path and the filter chips.
     // submitFilters() moves path-nav-input into filter-path.
     pathNavRenderCrumbs(path);
@@ -1016,28 +1019,46 @@ function pathNavRenderCrumbs(path) {
 }
 
 /**
- * Checks in one batch which breadcrumb paths have subfolders, and reveals the hidden chevron
- * button of each one that does.
+ * Whether each folder the path bar has asked about holds a subfolder, or the request that will
+ * say so while it is on its way, by the folder's server path, for as long as the page is open.
+ * The path bar is drawn when a click goes and again when its page arrives, so a folder is asked
+ * about once rather than at every drawing, and a library folder of many titles is asked about
+ * once rather than at every click inside it. {@see pathNavGoTo()} forgets the answer of the
+ * folder a person opens, so a folder that changed on disk is asked about again then.
+ * @type {Map<string, Promise<boolean>>}
+ */
+const subfolderAnswers = new Map();
+
+/**
+ * Reveals the hidden chevron button of each breadcrumb path that has subfolders, asking in one
+ * request about the paths no earlier drawing asked about.
  * @param {string[]} paths
  * @returns {Promise<void>}
  */
 async function pathNavCheckSubfolders(paths) {
-    const params = new URLSearchParams();
-    paths.forEach(p => params.append("paths[]", p));
-    const data = await pathNavFetch(`/ui/path-nav/check-subfolders?${params.toString()}`);
-    if (!data?.ok || !data?.data) {
-        return;
+    const unasked = [...new Set(paths)].filter((p) => !subfolderAnswers.has(p));
+    if (unasked.length > 0) {
+        const params = new URLSearchParams();
+        unasked.forEach(p => params.append("paths[]", p));
+        const request = pathNavFetch(`/ui/path-nav/check-subfolders?${params.toString()}`).then((data) => {
+            if (!data?.ok || !data?.data) {
+                // A failed request leaves no answer, so the next drawing asks again.
+                unasked.forEach((p) => subfolderAnswers.delete(p));
+                return /** @type {Record<string, boolean>} */ ({});
+            }
+            return /** @type {Record<string, boolean>} */ (data.data);
+        });
+        unasked.forEach((p) => subfolderAnswers.set(p, request.then((answers) => answers[p] === true)));
     }
-    /** @type {Record<string, boolean>} */
-    const resultMap = /** @type {Record<string, boolean>} */ (data.data);
+    const answers = await Promise.all(paths.map(async (p) => [p, await (subfolderAnswers.get(p) ?? false)]));
     const crumbs = document.getElementById("path-nav-crumbs");
     if (!crumbs) {
         return;
     }
+    const hasSubfolders = new Map(answers);
     crumbs.querySelectorAll('[data-action="path-nav-open-subfolders"]').forEach((btn) => {
         const el = /** @type {HTMLElement} */ (btn);
-        const chipPath = el.dataset.path || "";
-        if (resultMap[chipPath]) {
+        if (hasSubfolders.get(el.dataset.path || "") === true) {
             el.hidden = false;
         }
     });

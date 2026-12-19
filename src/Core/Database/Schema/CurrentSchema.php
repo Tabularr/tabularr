@@ -162,27 +162,7 @@ final class CurrentSchema
             )',
         );
 
-        $this->db->exec(
-            // `kind` says what the item is for: the title's own item, an item linked to an
-            // exact entry set, one file's dedicated item, or a film's extra. A title item and a
-            // dedicated item are otherwise the same shape, both entry-less, which is what let a
-            // companion join a media file's identity. The CHECK lists MediaItemKind::all(), and
-            // MediaItemKindTest fails when the two differ. An extra's line names its extra in
-            // `media_title_extra_id` and carries the extra's key in `extra_key`, which is set on an
-            // extra alone, so two copies of one extra are two lines with the same key.
-            "CREATE TABLE IF NOT EXISTS media_items (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                media_title_id INTEGER NOT NULL,
-                part_number INTEGER NOT NULL DEFAULT 1 CHECK (part_number > 0),
-                kind TEXT NOT NULL DEFAULT 'title' CHECK (kind IN ('title', 'entry', 'dedicated', 'extra')),
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL,
-                extra_key TEXT CHECK ((kind = 'extra') = (extra_key IS NOT NULL)),
-                media_title_extra_id INTEGER REFERENCES media_title_extras(id),
-                FOREIGN KEY(media_title_id) REFERENCES media_titles(id),
-                UNIQUE (id, media_title_id)
-            )",
-        );
+        $this->db->exec(self::MEDIA_ITEMS_DDL);
 
         foreach (self::MEDIA_TITLE_EXTRAS_DDL as $statement) {
             $this->db->exec($statement);
@@ -1039,8 +1019,14 @@ final class CurrentSchema
         // See docs/SUBTITLE_MANAGER.md "Subtitle checks".
         /* sql-identifier: mediaSubtitleChecksDdl() returns a literal */
         $this->db->exec(self::mediaSubtitleChecksDdl());
-        /* sql-identifier: newSubtitlesFollowFileTrigger() returns a literal */
-        $this->db->exec(self::newSubtitlesFollowFileTrigger());
+        /* sql-identifier: currentNewSubtitlesFollowFileTrigger() returns a literal */
+        $this->db->exec(self::currentNewSubtitlesFollowFileTrigger());
+        // A side file's line holds the links, the part, and the extra of its video's line, and these
+        // triggers keep them so, whatever writer changes the video's line.
+        foreach (self::sideFileLineTriggers() as $trigger) {
+            /* sql-identifier: sideFileLineTriggers() returns literals */
+            $this->db->exec($trigger);
+        }
 
         // media_subtitle_downloads holds what a subtitle manager recorded about each subtitle it
         // downloaded, by the subtitle's content hash. See docs/SUBTITLE_MANAGER_CONNECTIONS.md.
@@ -1626,6 +1612,9 @@ final class CurrentSchema
         // When the Title History began, which a new database leaves empty, because it keeps the
         // history of every title from the start. See V354TitleHistoryStart.
         $this->db->exec(self::TITLE_HISTORY_START);
+        // Whether a run's message is the sentence that counts its failures, and nothing else. See
+        // V357JobMessageIsFailureCount.
+        $this->ddl->addColumnIfMissing('jobs', 'message_is_failure_count', 'INTEGER NOT NULL DEFAULT 0');
     }
 
     /**
@@ -2143,6 +2132,38 @@ SQL);
     ];
 
     /**
+     * `media_items` holds one line of versions for each physical file. `kind` says what the file is,
+     * a video or audio file, a side file, or a film's extra, and the CHECK lists MediaItemKind::all(),
+     * which MediaItemKindTest holds the two to. An extra's line, and the line of a side file of the
+     * extra, names the extra in `media_title_extra_id` and carries its key in `extra_key`, so two
+     * copies of one extra are two lines with the same key. A side file's line names the line of its
+     * video in `video_item_id`, which loses it when that line is purged. See docs/MEDIA_IDENTITY.md
+     * "A side file has a line of its own".
+     */
+    public const string MEDIA_ITEMS_DDL = "CREATE TABLE IF NOT EXISTS media_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                media_title_id INTEGER NOT NULL,
+                part_number INTEGER NOT NULL DEFAULT 1 CHECK (part_number > 0),
+                kind TEXT NOT NULL DEFAULT 'media' CHECK (kind IN ('media', 'companion', 'extra')),
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                extra_key TEXT,
+                media_title_extra_id INTEGER REFERENCES media_title_extras(id),
+                video_item_id INTEGER REFERENCES media_items(id) ON DELETE SET NULL,
+                FOREIGN KEY(media_title_id) REFERENCES media_titles(id),
+                UNIQUE (id, media_title_id),
+                CHECK (CASE kind WHEN 'media' THEN extra_key IS NULL WHEN 'extra' THEN extra_key IS NOT NULL ELSE 1 END),
+                CHECK ((extra_key IS NULL) = (media_title_extra_id IS NULL)),
+                CHECK (video_item_id IS NULL OR kind = 'companion')
+            )";
+
+    /**
+     * The index that finds the side files of a video's line, which the triggers that keep a side
+     * file's line in step with its video read, and so does every reader of a video's side files.
+     */
+    public const string MEDIA_ITEMS_VIDEO_INDEX = 'CREATE INDEX IF NOT EXISTS idx_media_items_video ON media_items(video_item_id) WHERE video_item_id IS NOT NULL';
+
+    /**
      * The index on the key of a film's extras as `V154FilmExtraItems` made it, unique in its title,
      * which that released step still calls. {@see CURRENT_MEDIA_ITEMS_EXTRA_KEY_INDEX} is the index
      * a database holds now.
@@ -2186,6 +2207,7 @@ SQL);
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_media_items_lookup ON media_items(media_title_id, part_number)');
         $this->db->exec(self::CURRENT_MEDIA_ITEMS_EXTRA_KEY_INDEX);
         $this->db->exec(self::MEDIA_ITEMS_TITLE_EXTRA_INDEX);
+        $this->db->exec(self::MEDIA_ITEMS_VIDEO_INDEX);
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_media_entry_items_title ON media_entry_items(media_title_id)');
     }
 
@@ -2705,6 +2727,152 @@ CREATE TRIGGER IF NOT EXISTS media_new_subtitles_follow_file
          WHERE media_file_id = NEW.id AND media_item_id <> NEW.media_item_id;
     END;
 SQL;
+    }
+
+    /**
+     * The trigger that keeps a row of `media_new_subtitles` on the line of the video its file goes
+     * with, as {@see newSubtitlesFollowFileTrigger()} kept it on the file's item before each side
+     * file had a line of its own, which that form, which earlier released steps call, still does.
+     *
+     * The line is the video's own line for a video and its tracks, and for a side file the line its
+     * own line names in `video_item_id`, or its own line where it names no one video. The check the
+     * row names moves with it as before, and a new subtitle and a person's check so stay where they
+     * were when each side file got a line of its own.
+     */
+    public static function currentNewSubtitlesFollowFileTrigger(): string
+    {
+        return 'CREATE TRIGGER IF NOT EXISTS media_new_subtitles_follow_file
+    AFTER UPDATE OF media_item_id ON media_files
+    WHEN NEW.media_item_id IS NOT NULL AND NEW.media_item_id IS NOT OLD.media_item_id
+    BEGIN
+' . self::newSubtitlesFollowStatements('media_file_id = NEW.id', '(SELECT COALESCE(h.video_item_id, h.id) FROM media_items h WHERE h.id = NEW.media_item_id)') . '
+    END';
+    }
+
+    /**
+     * The triggers that keep the line of a side file in step with the line of its video, which the
+     * side file's line names in `video_item_id`: the same links at the same positions, the same part,
+     * and the same extra and key. A video's live file that moves to another line of its title and
+     * leaves no live file behind takes its side files' lines along. A side file's line that takes a line of a video, when it is written
+     * or later, takes the video's links, part, and extra at once, and its new subtitles and the checks
+     * they name follow it there, as when a side file moved onto its video's item before. A line of a
+     * side file that names no video keeps the links its writer gave it. See docs/MEDIA_IDENTITY.md
+     * "A side file has a line of its own".
+     *
+     * @return list<string>
+     */
+    public static function sideFileLineTriggers(): array
+    {
+        // The links a side file's line drops are kept in media_entry_item_spans, as a video's are, so
+        // its History still lists what it held before.
+        $takesVideo = '        INSERT INTO media_entry_item_spans (media_entry_id, media_item_id, position, started_at, ended_at)
+            SELECT o.media_entry_id, o.media_item_id, o.position, o.created_at, NEW.updated_at FROM media_entry_items o
+             WHERE o.media_item_id = NEW.id
+               AND NOT EXISTS (SELECT 1 FROM media_entry_items l WHERE l.media_item_id = NEW.video_item_id AND l.media_entry_id = o.media_entry_id AND l.position = o.position);
+        DELETE FROM media_entry_items WHERE media_item_id = NEW.id;
+        INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at)
+            SELECT l.media_entry_id, NEW.id, NEW.media_title_id, l.position, l.created_at
+              FROM media_entry_items l JOIN media_items v ON v.id = l.media_item_id
+             WHERE l.media_item_id = NEW.video_item_id AND v.media_title_id = NEW.media_title_id;
+        UPDATE media_items
+           SET part_number = (SELECT v.part_number FROM media_items v WHERE v.id = NEW.video_item_id),
+               media_title_extra_id = (SELECT v.media_title_extra_id FROM media_items v WHERE v.id = NEW.video_item_id),
+               extra_key = (SELECT v.extra_key FROM media_items v WHERE v.id = NEW.video_item_id)
+         WHERE id = NEW.id;
+';
+
+        return [
+            "CREATE TRIGGER IF NOT EXISTS media_items_side_files_follow_link_added
+    AFTER INSERT ON media_entry_items
+    WHEN EXISTS (SELECT 1 FROM media_items c WHERE c.video_item_id = NEW.media_item_id)
+    BEGIN
+        INSERT OR IGNORE INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at)
+            SELECT NEW.media_entry_id, c.id, c.media_title_id, NEW.position, NEW.created_at
+              FROM media_items c WHERE c.video_item_id = NEW.media_item_id AND c.media_title_id = NEW.media_title_id;
+    END",
+            "CREATE TRIGGER IF NOT EXISTS media_items_side_files_follow_link_removed
+    AFTER DELETE ON media_entry_items
+    WHEN EXISTS (SELECT 1 FROM media_items c WHERE c.video_item_id = OLD.media_item_id)
+    BEGIN
+        INSERT INTO media_entry_item_spans (media_entry_id, media_item_id, position, started_at, ended_at)
+            SELECT o.media_entry_id, o.media_item_id, o.position, o.created_at, datetime('now')
+              FROM media_entry_items o JOIN media_items c ON c.id = o.media_item_id
+             WHERE o.media_entry_id = OLD.media_entry_id AND c.video_item_id = OLD.media_item_id;
+        DELETE FROM media_entry_items
+         WHERE media_entry_id = OLD.media_entry_id
+           AND media_item_id IN (SELECT c.id FROM media_items c WHERE c.video_item_id = OLD.media_item_id);
+    END",
+            "CREATE TRIGGER IF NOT EXISTS media_items_side_files_follow_line
+    AFTER UPDATE OF part_number, media_title_extra_id, extra_key ON media_items
+    WHEN NEW.kind <> 'companion'
+     AND (NEW.part_number IS NOT OLD.part_number OR NEW.media_title_extra_id IS NOT OLD.media_title_extra_id OR NEW.extra_key IS NOT OLD.extra_key)
+    BEGIN
+        UPDATE media_items
+           SET part_number = NEW.part_number, media_title_extra_id = NEW.media_title_extra_id, extra_key = NEW.extra_key, updated_at = NEW.updated_at
+         WHERE video_item_id = NEW.id;
+    END",
+            "CREATE TRIGGER IF NOT EXISTS media_items_side_file_written_with_video
+    AFTER INSERT ON media_items
+    WHEN NEW.video_item_id IS NOT NULL
+    BEGIN
+" . $takesVideo . "    END",
+            "CREATE TRIGGER IF NOT EXISTS media_files_side_files_follow_video
+    AFTER UPDATE OF media_item_id ON media_files
+    WHEN OLD.media_item_id IS NOT NULL AND NEW.media_item_id IS NOT NULL AND NEW.media_item_id IS NOT OLD.media_item_id
+     AND NEW.deleted_at IS NULL
+     AND EXISTS (SELECT 1 FROM media_items c WHERE c.video_item_id = OLD.media_item_id)
+     AND (SELECT kind FROM media_items WHERE id = NEW.media_item_id) <> 'companion'
+     AND NOT EXISTS (SELECT 1 FROM media_files o WHERE o.media_item_id = OLD.media_item_id AND o.deleted_at IS NULL)
+    BEGIN
+        UPDATE media_items SET video_item_id = NEW.media_item_id
+         WHERE video_item_id = OLD.media_item_id
+           AND media_title_id = (SELECT v.media_title_id FROM media_items v WHERE v.id = NEW.media_item_id);
+    END",
+            "CREATE TRIGGER IF NOT EXISTS media_items_side_file_takes_video
+    AFTER UPDATE OF video_item_id ON media_items
+    WHEN NEW.video_item_id IS NOT NULL AND NEW.video_item_id IS NOT OLD.video_item_id
+    BEGIN
+" . $takesVideo . self::newSubtitlesFollowStatements('media_file_id IN (SELECT f.id FROM media_files f WHERE f.media_item_id = NEW.id)', 'NEW.video_item_id') . "
+    END",
+            "CREATE TRIGGER IF NOT EXISTS media_items_side_file_leaves_video
+    AFTER UPDATE OF video_item_id ON media_items
+    WHEN NEW.video_item_id IS NULL AND OLD.video_item_id IS NOT NULL
+    BEGIN
+" . self::newSubtitlesFollowStatements('media_file_id IN (SELECT f.id FROM media_files f WHERE f.media_item_id = NEW.id)', 'NEW.id') . "
+    END",
+        ];
+    }
+
+    /**
+     * The statements that move the rows of `media_new_subtitles` whose file `$files` selects onto the
+     * line `$line`, with the checks they name, as {@see newSubtitlesFollowFileTrigger()} moves them.
+     */
+    private static function newSubtitlesFollowStatements(string $files, string $line): string
+    {
+        return "        UPDATE OR IGNORE media_subtitle_checks
+           SET media_item_id = {$line}
+         WHERE id IN (SELECT n.media_subtitle_check_id FROM media_new_subtitles n
+                       WHERE n.{$files} AND n.media_item_id <> {$line}
+                         AND n.media_subtitle_check_id = media_subtitle_checks.id
+                         AND n.media_item_id = media_subtitle_checks.media_item_id);
+        UPDATE media_new_subtitles
+           SET media_subtitle_check_id = (SELECT held.id FROM media_subtitle_checks own
+                                            JOIN media_subtitle_checks held
+                                              ON held.subtitle_hash = own.subtitle_hash AND held.video_edge_hash = own.video_edge_hash
+                                             AND held.video_size = own.video_size AND held.subtitle_kind = own.subtitle_kind
+                                             AND held.media_item_id = {$line}
+                                           WHERE own.id = media_new_subtitles.media_subtitle_check_id)
+         WHERE {$files} AND media_item_id <> {$line}
+           AND EXISTS (SELECT 1 FROM media_subtitle_checks own
+                         JOIN media_subtitle_checks held
+                           ON held.subtitle_hash = own.subtitle_hash AND held.video_edge_hash = own.video_edge_hash
+                          AND held.video_size = own.video_size AND held.subtitle_kind = own.subtitle_kind
+                          AND held.media_item_id = {$line}
+                        WHERE own.id = media_new_subtitles.media_subtitle_check_id
+                          AND own.media_item_id = media_new_subtitles.media_item_id);
+        UPDATE media_new_subtitles
+           SET media_item_id = {$line}
+         WHERE {$files} AND media_item_id <> {$line};";
     }
 
     /**

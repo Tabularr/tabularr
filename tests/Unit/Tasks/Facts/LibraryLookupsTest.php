@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\Facts;
 
 use App\Config\Model\MediaKind;
+use App\Core\Models\Result;
 use App\Library\Extensions\ExtensionGroupService;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Identity\MediaIdentityRepository;
@@ -33,15 +34,15 @@ final class LibraryLookupsTest extends TestCase
         self::assertSame(MediaKind::Series, $lookups->mediaKind('/library/Show/Season 01/S01E01.mkv'));
     }
 
-    public function testSiblingsAreTheItemsOtherLiveFilesNewestFirst(): void
+    public function testSiblingsAreTheOtherLiveFilesOfTheIdentityNewestFirst(): void
     {
         $files = self::createStub(MediaFileRepository::class);
         $files->method('findLiveFileByPath')->willReturn(FileRowLookup::found(['media_file_id' => 7, 'media_item_id' => 3, 'media_entry_ids' => '[101]']));
-        $files->method('findLiveFilesByMediaItemId')->willReturnMap([[3, [
+        $files->method('findLiveFilesOfIdentity')->willReturnMap([[3, Result::successWithArray([
             ['id' => 9, 'file_path' => '/library/Show/S01E01 WEBDL.mkv'],
             ['id' => 7, 'file_path' => '/library/Show/S01E01.mkv'],
             ['id' => 8, 'file_path' => '/library/Show/S01E01 HDTV.mkv'],
-        ]]]);
+        ])]]);
 
         self::assertSame(
             ['/library/Show/S01E01 WEBDL.mkv', '/library/Show/S01E01 HDTV.mkv'],
@@ -57,7 +58,7 @@ final class LibraryLookupsTest extends TestCase
             ['/library/unresolved.mkv', ['media_file_id' => 7, 'media_item_id' => 3, 'media_entry_ids' => '[]']],
             ['/library/orphan.mkv', ['media_file_id' => 7, 'media_item_id' => 0, 'media_entry_ids' => '[101]']],
         ]));
-        $files->expects(self::never())->method('findLiveFilesByMediaItemId');
+        $files->expects(self::never())->method('findLiveFilesOfIdentity');
         $lookups = self::libraryLookups(mediaFileRepository: $files);
 
         self::assertSame([], $lookups->episodeSiblingPaths('/library/unindexed.mkv'));

@@ -57,10 +57,14 @@ final class ExtraKeyOfFileSeekTest extends TestCase
         $db->exec("INSERT INTO libraries (id, config_key, name, kind) VALUES (1, 'films', 'Films', 'library')");
         $db->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (1, 'Film', '/m/Film (2001)', 'movie', '" . self::NOW . "', '" . self::NOW . "')");
         for ($item = 1; $item <= 3000; $item++) {
-            $kind = $item <= 5 ? "'extra'" : "'title'";
+            if ($item <= 5) {
+                self::assertNotFalse($db->exec("INSERT INTO media_title_extras (id, media_title_id, extra_key, created_at, updated_at) VALUES ($item, 1, 'trailer-$item', '" . self::NOW . "', '" . self::NOW . "')"), $db->lastErrorMsg());
+            }
+            $kind = $item <= 5 ? "'extra'" : "'media'";
             $key = $item <= 5 ? "'trailer-" . $item . "'" : 'NULL';
+            $extra = $item <= 5 ? (string) $item : 'NULL';
             $part = $item <= 5 ? 1 : $item;
-            $db->exec("INSERT INTO media_items (id, media_title_id, part_number, kind, extra_key, created_at, updated_at) VALUES ($item, 1, $part, $kind, $key, '" . self::NOW . "', '" . self::NOW . "')");
+            self::assertNotFalse($db->exec("INSERT INTO media_items (id, media_title_id, part_number, kind, extra_key, media_title_extra_id, created_at, updated_at) VALUES ($item, 1, $part, $kind, $key, $extra, '" . self::NOW . "', '" . self::NOW . "')"), $db->lastErrorMsg());
         }
         $db->exec('COMMIT');
         $db->exec('ANALYZE main.media_items');

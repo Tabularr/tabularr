@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Repositories;
 
-use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\PathScopeCondition;
@@ -33,7 +32,7 @@ use App\Web\Services\FolderEvents\FolderFileChange;
  */
 class FolderEventsRepository
 {
-    private const string FILE_COLUMNS = 'mf.id, mf.media_item_id, mi.kind AS item_kind, mf.file_path, mf.filename, mf.file_extension,
+    private const string FILE_COLUMNS = 'mf.id, mf.media_item_id, mf.file_path, mf.filename, mf.file_extension,
                     mf.file_size, mf.edge_hash, mf.created_at, mf.deleted_at, mf.deleted_reason';
 
     private readonly SqliteStatementRunner $sqliteStatementRunner;
@@ -64,7 +63,7 @@ class FolderEventsRepository
         }
         $in = SqlFragment::inList('title_path', $candidates, new SqlPlaceholderAllocator());
         $titles = $this->sqliteStatementRunner->fetchAll(
-            'SELECT id, title_path, kind FROM media_titles WHERE ' . $in->sql . ' ORDER BY LENGTH(title_path) DESC',
+            'SELECT id, title_path FROM media_titles WHERE ' . $in->sql . ' ORDER BY LENGTH(title_path) DESC',
             $in->bindings,
             'FolderEvents title',
             LogCategory::forClass(self::class),
@@ -80,7 +79,6 @@ class FolderEventsRepository
             RowCast::int($title['id'] ?? 0),
             RowCast::string($title['title_path'] ?? ''),
             $path,
-            MediaKind::fromTitleKind(RowCast::string($title['kind'] ?? '')) === MediaKind::Movie,
         );
         if ($scope->path !== $scope->titlePath) {
             $volumes = $this->volumeCount($scope);

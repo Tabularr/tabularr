@@ -234,8 +234,9 @@ class TitleMerge
             return $items;
         }
         $moves = [];
+        $targets = [];
         foreach ($items->getValue() as $item) {
-            $target = $this->counterpart($keptId, $item, $now);
+            $target = $this->counterpart($keptId, $item, $now, $targets);
             if ($target->isFailure()) {
                 return $target;
             }
@@ -248,6 +249,7 @@ class TitleMerge
                 return $moved;
             }
             $moves[] = [$item['id'], $target->getValue(), $fileIds->getValue()];
+            $targets[$item['id']] = $target->getValue();
         }
 
         return Result::successWithArray($moves);
@@ -458,31 +460,42 @@ class TitleMerge
      * title's episodes, and joins a line of the kept title only where that line holds the same file
      * moved there, by its bytes, as a renamed title folder that a scan read as a new title does. A
      * line of an extra gets a new line of the kept title's extra of the same key, which it joins the
-     * same way, and an unidentified file keeps the rules a scan resolves a file with.
+     * same way, and an unidentified file keeps the rules a scan resolves a file with. A side file's
+     * line gets a new side file's line that names the kept title's line of its video, which the
+     * videos, read first, already have in `$targets`, or else links what its line linked.
      *
-     * @param array{id: int, kind: string, part: int, extraKey: ?string, entries: list<array{volume: ?int, entry: int}>} $item
+     * @param array{id: int, kind: string, part: int, extraKey: ?string, video: ?int, film: bool, entries: list<array{volume: ?int, entry: int}>} $item
+     * @param array<int, int> $targets The kept title's line of each line of the merged title moved so far.
      * @return Result<int>
      */
-    private function counterpart(int $titleId, array $item, string $now): Result
+    private function counterpart(int $titleId, array $item, string $now, array $targets): Result
     {
-        if ($item['kind'] === MediaItemKind::TITLE) {
-            return $this->identity->newLineForTitle($titleId, $item['part'], $now, $item['id']);
+        $entryIds = [];
+        foreach ($item['entries'] as $entry) {
+            $volumeId = $this->identity->findOrCreateMediaVolume($titleId, $entry['volume'], $now);
+            $entryId = $volumeId < 1 ? null : $this->identity->findOrCreateMediaEntry($titleId, $volumeId, $entry['entry'], $now);
+            if ($entryId === null || $entryId < 1) {
+                return Result::databaseFailure('Could not find or create entry ' . $entry['entry'] . ' on title ' . $titleId . '.')->withCategory(LogCategory::forClass(self::class));
+            }
+            $entryIds[] = $entryId;
+        }
+        if ($item['kind'] === MediaItemKind::COMPANION) {
+            $video = $item['video'] === null ? null : ($targets[$item['video']] ?? null);
+            $extra = $video === null && $item['extraKey'] !== null ? $this->identity->findExtraForCompanion($titleId, $item['extraKey']) : Result::successWithNullableInt(null);
+            if ($extra->isFailure()) {
+                return $extra;
+            }
+
+            return $this->identity->lineForSideFile($titleId, $item['part'], $video, $video === null ? $entryIds : [], $extra->getValue(), $now);
         }
         if ($item['kind'] === MediaItemKind::EXTRA && $item['extraKey'] !== null) {
             return $this->identity->newLineForExtra($titleId, $item['extraKey'], $now, $item['id']);
         }
-        if ($item['kind'] === MediaItemKind::ENTRY && $item['entries'] !== []) {
-            $entryIds = [];
-            foreach ($item['entries'] as $entry) {
-                $volumeId = $this->identity->findOrCreateMediaVolume($titleId, $entry['volume'], $now);
-                $entryId = $volumeId < 1 ? null : $this->identity->findOrCreateMediaEntry($titleId, $volumeId, $entry['entry'], $now);
-                if ($entryId === null || $entryId < 1) {
-                    return Result::databaseFailure('Could not find or create entry ' . $entry['entry'] . ' on title ' . $titleId . '.')->withCategory(LogCategory::forClass(self::class));
-                }
-                $entryIds[] = $entryId;
-            }
-
+        if ($entryIds !== []) {
             return $this->identity->newLineForEntries($titleId, $entryIds, $item['part'], $now, $item['id']);
+        }
+        if ($item['film']) {
+            return $this->identity->newLineForTitle($titleId, $item['part'], $now, $item['id']);
         }
 
         $created = $this->identity->createMediaItem($titleId, null, $now, $item['part']);

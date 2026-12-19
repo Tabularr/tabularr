@@ -239,7 +239,7 @@ class RestoredSidecars
         if ($subtitle->deletedReason !== DeleteReason::JOINED || SidecarFiles::isVideo($subtitle->filename)) {
             return self::joined(null);
         }
-        $parts = $this->mediaFileRepository->findVersionPathsByMediaItemId($subtitle->mediaItemId);
+        $parts = $this->mediaFileRepository->findVersionPathsWithTheirVideo($subtitle->mediaItemId);
         if ($parts->isFailure()) {
             return $parts;
         }

@@ -69,7 +69,7 @@ final class RestoredSidecarsReadsTest extends TestCase
 
     public function testAJoinedSubtitleWhosePartsReadFailsStopsTheRestore(): void
     {
-        $this->files->method('findVersionPathsByMediaItemId')->willReturn(FileRowLookup::failed());
+        $this->files->method('findVersionPathsWithTheirVideo')->willReturn(FileRowLookup::failed());
 
         $joined = $this->sidecars()->joinedFrom($this->subtitle());
 
@@ -78,7 +78,7 @@ final class RestoredSidecarsReadsTest extends TestCase
 
     public function testAJoinedSubtitleWithoutPartsAnswersNone(): void
     {
-        $this->files->method('findVersionPathsByMediaItemId')->willReturn(Result::successWithArray([]));
+        $this->files->method('findVersionPathsWithTheirVideo')->willReturn(Result::successWithArray([]));
 
         $joined = $this->sidecars()->joinedFrom($this->subtitle());
 

@@ -224,6 +224,16 @@ Write a step's number only in the places that section lists, such as the step's 
 of `targetVersion()`, and a version with its letter like `V292`, because a number written anywhere
 else refuses the renumbering.
 
+A step holds its memory to a batch of rows, because an update runs under the package's PHP
+memory limit of 128 MB whatever the size of the library, and a step that runs out of memory stops
+every update of that library until a person goes back to the older version. Read a batch at a time
+with a `LIMIT` keyed on the last ID read, or over a batch of IDs, or stream the rows with
+`fetchUntil()` or a `fetchArray()` loop, and never read a whole table into PHP with `fetchAll()`.
+Enforced: `SchemaStepReadMustBeBoundedRule`, for every class in `App\Core\Database\Migration`,
+with the shipped steps that read a whole result of rows a person makes listed with their reasons,
+and `SchemaStepMemoryTest`, which runs each step under that limit on two sizes of library and
+fails a step whose peak heap grows with it. DATABASE.md "Schema and migrations" has the rest.
+
 A step's `describe()` names what Tabularr is doing while the step runs, because the Updating the
 Database page shows it after "Step N of M:" and after "Failed while". It starts with the -ing
 form of a verb and has no closing period, such as "Recording the files a scan could not read",
@@ -712,14 +722,21 @@ makes history and self-healing (a returning file reconnects to the *same* item I
   file it renamed or replaced, or else a line of the same episodes whose file is gone, and start a
   new line otherwise, so a writer that knows the file is new, such as a split's part, a merge's
   counterpart, or a renumber onto an episode another file holds, calls `newLineForEntries()` or
-  `newLineForTitle()`. A companion rides the line of the video it is named after. No writer finds
+  `newLineForTitle()`. A side file gets a line of its own through `lineForSideFile()`, which names
+  the line of the video it is named after in `video_item_id`, and a side file a task adds gets one
+  through `lineForAddedSideFile()`. No writer puts a side file on a video's line, and no writer finds
   a line by its episodes alone, because that would put a second copy on the first copy's line.
 - An episode, a track, a film, or an extra is the identity, and a `media_items` row is the line of
   versions of one physical file that holds it, so two copies of an episode are two items with the
-  same links. A read that asks about the identity rather than one file's line, such as a count of
-  the files on an episode or a title's running time, finds the other items through
-  `SameIdentitySql`, and the link history of a line is kept in `media_entry_item_spans`, which
-  `replaceItemEntryLinks()` writes for every link it drops.
+  same links, and a subtitle is a line of its own beside its video's. `kind` says what the file is,
+  `media`, `companion`, or `extra`, and a reader learns what a line holds from its links and its
+  extra, never from its kind. A read that asks about the identity rather than one file's line, such
+  as a count of the files on an episode or a title's running time, finds the other items through
+  `SameIdentitySql`, a read that asks whether an episode has a file on disk counts only a line that
+  holds its entries for itself, `MediaItemKind::holdsItsEntriesSql()`, and a read of a subtitle's
+  checks or its row of the New Subtitles page goes to the video's line, `COALESCE(video_item_id, id)`.
+  The link history of a line is kept in `media_entry_item_spans`, which `replaceItemEntryLinks()`
+  writes for every link it drops.
 - The mkvmerge metadata cache in `runtime.db` is disposable and touches no identity.
 
 Enforced: `IdentityDeleteMustUsePurgerRule` (the `deleteOrphaned*()` methods are callable only
@@ -3551,7 +3568,7 @@ All custom rules live in `tests/PHPStan/Rules/` (fixtures in `tests/PHPStan/data
 registered in `phpstan.neon`, and each has a matching `*Test`. The full mechanics and
 allowlists are documented on the rule classes. When adding a rule, document it in the relevant
 section above and add a row here. This table is the completeness check, and it lists exactly
-the classes in `tests/PHPStan/Rules/` (85 as of 2026-12; EntryPointScope and SourceTree are helpers, not
+the classes in `tests/PHPStan/Rules/` (86 as of 2026-12; EntryPointScope and SourceTree are helpers, not
 rules). Enforced: `PhpstanRuleInventoryTest`, which checks the class, the `phpstan.neon`
 registration, the `*RuleTest`, this table and a mention in a section above against each
 other in both directions, plus the count above.
@@ -3602,6 +3619,7 @@ other in both directions, plus the count above.
 | `SettingReadMustUseRegistryDefaultRule` | No inline default restated for a registered settings key, because the registry owns defaults |
 | `FetchOneMustNotIncludeLimitRule` | No `LIMIT` in SQL handed to `fetchOne()`, which appends its own and refuses a second |
 | `BulkReadMustBeBoundedRule` | `fetchAll()` or `fetchColumnList()` over a library-sized table carries a bound (`LIMIT`, `=` or `IN` of a row-identifying column with a value or a bound list, a bare aggregate) or `/* bulk-read-allow */` |
+| `SchemaStepReadMustBeBoundedRule` | A schema step, and a class in `App\Core\Database\Migration` a step calls, reads a whole result only when a `LIMIT` or a batch of IDs bounds it or the class is in the rule's `ALLOWED` with its reason |
 | `MutatingTaskMustClaimRule` | A `mutatesFiles` task with its own `processItem()` calls `claimFileForMutation()` |
 | `TaskResultMustCarryReportRule` | A user task's results carry a `FileReport`: no bare no-op, dry-run no-op, reportless outcome, or passed-up failure, and a failure's first line is fixed text |
 | `TaskSkipReasonMustBeDeclaredRule` | A task's own reason for leaving a file as it was is a `TaskSkip` built from a constant carrying `#[SkipReason]` on the task, with every placeholder filled |

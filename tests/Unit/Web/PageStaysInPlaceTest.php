@@ -132,6 +132,9 @@ final class PageStaysInPlaceTest extends TestCase
         'src/Web/Views/pages/migration.php' => [
             ['window.location.reload()', 2, self::WHOLE_APP, 'The database migration finished, so the app the page belongs to is new.'],
         ],
+        'src/Web/Views/pages/background-restore.php' => [
+            ['window.location.reload()', 1, self::WHOLE_APP, 'A restore in the background moved to its next step or ended, and once it ends the database under the whole app is the backup.'],
+        ],
         'src/Web/Views/layout-gate.php' => [
             ['http-equiv="refresh"', 1, self::WHOLE_APP, 'The gate page shows while the app cannot answer, and a reload is how it comes back without a script.'],
         ],

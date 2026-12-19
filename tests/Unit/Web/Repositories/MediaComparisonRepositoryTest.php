@@ -99,7 +99,7 @@ final class MediaComparisonRepositoryTest extends TestCase
     public function testAFilmKeptLooseIsTheFileItsTitlePathNames(): void
     {
         $this->seedTitle(3, 'Heat', '/movies/Heat (1995).mkv', ['kind' => 'movie']);
-        $this->insert('media_items', ['id' => 301, 'media_title_id' => 3, 'kind' => 'title', 'created_at' => self::NOW, 'updated_at' => self::NOW]);
+        $this->insert('media_items', ['id' => 301, 'media_title_id' => 3, 'kind' => 'media', 'created_at' => self::NOW, 'updated_at' => self::NOW]);
         $this->insert('media_files', ['id' => 31, 'media_item_id' => 301, 'library_id' => 1, 'file_path' => '/movies/Heat (1995).mkv', 'filename' => 'Heat (1995).mkv',
             'file_extension' => 'mkv', 'file_size' => 1, 'file_mtime' => 1700000000, 'created_at' => self::NOW]);
 
@@ -147,9 +147,10 @@ final class MediaComparisonRepositoryTest extends TestCase
     public function testAFilmsExtrasNameTheirTypeAndTheFilmNamesNone(): void
     {
         $this->seedTitle(2, 'Metropolis', '/movies/Metropolis (1927)', ['kind' => 'movie']);
-        $this->insert('media_items', ['id' => 201, 'media_title_id' => 2, 'kind' => 'title', 'created_at' => self::NOW, 'updated_at' => self::NOW]);
+        $this->insert('media_items', ['id' => 201, 'media_title_id' => 2, 'kind' => 'media', 'created_at' => self::NOW, 'updated_at' => self::NOW]);
         foreach ([[202, 'trailers/teaser'], [203, 'metropolis (1927)-featurette']] as [$item, $key]) {
-            $this->insert('media_items', ['id' => $item, 'media_title_id' => 2, 'kind' => 'extra', 'extra_key' => $key, 'created_at' => self::NOW, 'updated_at' => self::NOW]);
+            $this->insert('media_title_extras', ['id' => $item, 'media_title_id' => 2, 'extra_key' => $key, 'created_at' => self::NOW, 'updated_at' => self::NOW]);
+            $this->insert('media_items', ['id' => $item, 'media_title_id' => 2, 'kind' => 'extra', 'extra_key' => $key, 'media_title_extra_id' => $item, 'created_at' => self::NOW, 'updated_at' => self::NOW]);
         }
         foreach ([[21, 201, 'Metropolis (1927).mkv'], [22, 202, 'Trailers/Teaser.mkv'], [23, 203, 'Metropolis (1927)-featurette.mkv']] as [$id, $item, $below]) {
             $path = '/movies/Metropolis (1927)/' . $below;

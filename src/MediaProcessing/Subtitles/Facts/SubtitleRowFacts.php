@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Subtitles\Facts;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
+use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagVerdict;
 
 /**
  * What a row of New Subtitles says about its subtitle: how its cues measure against the video's
@@ -25,8 +26,8 @@ use App\Core\Utils\ListWords;
  * A check of the text that did not run, or that could not decide, is a fact too, drawn muted,
  * because the row's green check says that every check ran and found nothing: Not all checked
  * where the cleaner did not run, as on a track whose text is not read yet or a picture subtitle,
- * and Language unclear or Language not checked where the language check could not tell the
- * language of the text or cannot read the language of the tag.
+ * and Language unclear, Language not checked, or Blank subtitle where the language check could
+ * not tell the language of the text, cannot read the language of the tag, or found no visible text.
  *
  * Each fact is a short label, which the row and the strip of Edit Subtitles show, and the whole
  * sentence, which the label's tooltip shows. It is built from kept facts and the video's MediaInfo,
@@ -158,11 +159,13 @@ final readonly class SubtitleRowFacts
         }
         // A text in the language of its tag says nothing, as the task that checks languages lists
         // nothing then, and a text with no tag that reads clearly as one language is a note. A
-        // language the check could not tell, or a tag whose language it cannot read, is a check
-        // that did not decide, so it takes the green check away.
+        // language the check could not tell, a tag whose language it cannot read, or a subtitle
+        // with no visible text is a check that did not decide, so it takes the green check away.
+        // A subtitle with no cues at all says so in its timing fact, so it says Blank subtitle once.
+        $blankSaidAlready = $this->language?->verdict === LanguageTagVerdict::Blank && $timing->kind === SubtitleTimingKind::NoCues;
         if ($this->language !== null && ($this->language->warns() || $this->language->notes())) {
             $facts[] = self::fact(self::LANGUAGE_KIND, $this->language->label(), $this->language->sentence(), $this->language->warns(), false, notes: $this->language->notes());
-        } elseif ($this->language !== null && $this->language->undecided()) {
+        } elseif ($this->language !== null && $this->language->undecided() && !$blankSaidAlready) {
             $facts[] = self::fact(self::NOT_ALL_CHECKED_KIND, $this->language->label(), $this->language->sentence(), false, true);
         } elseif ($this->language === null && $this->content->cleanRemovals !== null && $this->content->cueCount > 0) {
             // Text the cleaner read but the language check never did, which Not all checked names

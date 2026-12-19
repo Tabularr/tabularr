@@ -4339,7 +4339,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
             $id = 100 * $season + 1;
             $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES ({$season}, 1, {$season}, '" . self::NOW . "', '" . self::NOW . "')");
             $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES ({$id}, {$season}, 1, 1, '" . self::NOW . "', '" . self::NOW . "')");
-            $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$id}, 1, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+            $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$id}, 1, 'media', '" . self::NOW . "', '" . self::NOW . "')");
             $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES ({$id}, {$id}, 1, 1, '" . self::NOW . "')");
             $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
                 VALUES ({$id}, {$id}, '/tv/Show/S0{$season}E01.mkv', 'S0{$season}E01.mkv', 'mkv', 1, 1, '" . self::NOW . "')");

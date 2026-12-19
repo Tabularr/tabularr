@@ -109,6 +109,7 @@ final class MediaInfoHistoryReplacementTest extends LibraryMutationDatabaseTest
             self::createStub(LiveFileRegistrar::class),
             self::createStub(TitlePathResolver::class),
             new MediaInfoHistory($this->snapshots(), $config),
+            self::createStub(\App\Library\Identity\MediaIdentityRepository::class),
         );
     }
 

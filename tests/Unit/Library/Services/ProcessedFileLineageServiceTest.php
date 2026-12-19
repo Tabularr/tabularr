@@ -56,6 +56,7 @@ final class ProcessedFileLineageServiceTest extends TestCase
             self::createStub(LiveFileRegistrar::class),
             self::createStub(TitlePathResolver::class),
             $this->history,
+            self::createStub(\App\Library\Identity\MediaIdentityRepository::class),
         );
     }
 
@@ -105,6 +106,7 @@ final class ProcessedFileLineageServiceTest extends TestCase
             self::createStub(LiveFileRegistrar::class),
             self::createStub(TitlePathResolver::class),
             $this->history,
+            self::createStub(\App\Library\Identity\MediaIdentityRepository::class),
         );
         $this->mediaFileRepository->expects($this->once())->method('replaceProcessedFile')
             ->with('/library/a.mkv', $newPath, 'processed', self::anything(), "\x00hash", null, null)
@@ -197,7 +199,7 @@ final class ProcessedFileLineageServiceTest extends TestCase
         $logger = self::createStub(LoggerInterface::class);
         $follower = $this->createMock(FilmExtraKeyFollower::class);
         $follower->expects(self::once())->method('follow')->with(42, $path, self::matchesRegularExpression('/^\d{4}-\d{2}-\d{2} /'));
-        $service = new ProcessedFileLineageService($this->mediaFileRepository, $logger, $cleaner, new ResultHandler($logger), self::createStub(EdgeHashReader::class), $follower, self::createStub(LiveFileRegistrar::class), self::createStub(TitlePathResolver::class), $this->history);
+        $service = new ProcessedFileLineageService($this->mediaFileRepository, $logger, $cleaner, new ResultHandler($logger), self::createStub(EdgeHashReader::class), $follower, self::createStub(LiveFileRegistrar::class), self::createStub(TitlePathResolver::class), $this->history, self::createStub(\App\Library\Identity\MediaIdentityRepository::class));
 
         $result = $service->recordFileMoved(41, $path, $purge);
 
@@ -224,7 +226,7 @@ final class ProcessedFileLineageServiceTest extends TestCase
                 return Result::successWithArray([]);
             });
         $logger = self::createStub(LoggerInterface::class);
-        $service = new ProcessedFileLineageService($this->mediaFileRepository, $logger, $cleaner, new ResultHandler($logger), self::createStub(EdgeHashReader::class), self::createStub(FilmExtraKeyFollower::class), self::createStub(LiveFileRegistrar::class), self::createStub(TitlePathResolver::class), $this->history);
+        $service = new ProcessedFileLineageService($this->mediaFileRepository, $logger, $cleaner, new ResultHandler($logger), self::createStub(EdgeHashReader::class), self::createStub(FilmExtraKeyFollower::class), self::createStub(LiveFileRegistrar::class), self::createStub(TitlePathResolver::class), $this->history, self::createStub(\App\Library\Identity\MediaIdentityRepository::class));
 
         $result = $service->recordProcessedReplacement('/library/Show/Episode.mkv', $newPath, 'processed', purgeOldFile: $purge);
 

@@ -56,13 +56,24 @@ final class TitleColumnValuesTest extends LibraryMutationDatabaseTest
                 'created_at' => '2026-01-01', 'updated_at' => '2026-01-01']);
             $this->counted[$title] = [];
             foreach ($files as $index => [$variant, $counts]) {
-                $item = $title * 100 + ($name === 'a version' || $name === 'a subtitle' ? 0 : $index);
+                // A version shares its line, and a subtitle has a line of its own that names its video's.
+                $item = $title * 100 + ($name === 'a version' ? 0 : $index);
                 $kind = match (true) {
                     $name === 'an extra' && $index === 1 => 'extra',
-                    $movie => 'title',
-                    default => 'entry',
+                    $name === 'a subtitle' && $index === 1 => 'companion',
+                    default => 'media',
                 };
-                $this->exec("INSERT OR IGNORE INTO media_items (id, media_title_id, kind, part_number, extra_key, created_at, updated_at) VALUES ({$item}, {$title}, '{$kind}', " . ($name === 'a copy' ? 1 : $index + 1) . ', ' . ($kind === 'extra' ? "'x'" : 'NULL') . ", '2026-01-01', '2026-01-01')");
+                if ($kind === 'extra') {
+                    $this->exec("INSERT INTO media_title_extras (id, media_title_id, extra_key, created_at, updated_at) VALUES ({$title}, {$title}, 'x', '2026-01-01', '2026-01-01')");
+                }
+                $this->exec("INSERT OR IGNORE INTO media_items (id, media_title_id, kind, part_number, extra_key, media_title_extra_id, video_item_id, created_at, updated_at) VALUES ({$item}, {$title}, '{$kind}', "
+                    . ($name === 'a copy' || $kind === 'companion' ? 1 : $index + 1) . ', ' . ($kind === 'extra' ? "'x', {$title}" : 'NULL, NULL') . ', ' . ($kind === 'companion' ? $title * 100 : 'NULL') . ", '2026-01-01', '2026-01-01')");
+                if (!$movie) {
+                    // A series' line holds its episode, which is what makes it the title's own.
+                    $this->exec("INSERT OR IGNORE INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES ({$title}, {$title}, 1, '2026-01-01', '2026-01-01')");
+                    $this->exec("INSERT OR IGNORE INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES ({$item}, {$title}, {$title}, " . ($index + 1) . ", '2026-01-01', '2026-01-01')");
+                    $this->exec("INSERT OR IGNORE INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES ({$item}, {$item}, {$title}, 1, '2026-01-01')");
+                }
                 $id = $this->file($item, $name, $variant, $name === 'a subtitle' && $index === 1 ? 'srt' : 'mkv');
                 if ($counts) {
                     $this->counted[$title][] = $id;
@@ -79,7 +90,7 @@ final class TitleColumnValuesTest extends LibraryMutationDatabaseTest
         $this->title('a track with no value', [['a', null], ['a']]);
         // An extra of a series has an item of its own, and the title has episodes.
         $id = $this->file(9000, 'all the same', 9, 'mkv');
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (9000, 2, 'dedicated', '2026-01-01', '2026-01-01')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (9000, 2, 'media', '2026-01-01', '2026-01-01')");
         self::assertGreaterThan(0, $id);
         // A list that holds nothing is none.
         $this->insert('media_title_details', ['media_title_id' => 1, 'genres_json' => '[]']);
@@ -316,9 +327,12 @@ final class TitleColumnValuesTest extends LibraryMutationDatabaseTest
     private function countedFiles(): array
     {
         $counted = [];
-        foreach ($this->rows('SELECT f.id, f.file_extension AS e, i.kind, (SELECT COUNT(1) FROM media_items x WHERE x.media_title_id = i.media_title_id AND x.kind = \'entry\') AS entries FROM media_files f LEFT JOIN media_items i ON i.id = f.media_item_id WHERE f.deleted_at IS NULL') as $row) {
+        // A line that holds no episode in a title whose other lines do is an extra of a series.
+        foreach ($this->rows('SELECT f.id, f.file_extension AS e, i.kind, EXISTS (SELECT 1 FROM media_entry_items l WHERE l.media_item_id = i.id) AS linked,
+                                     EXISTS (SELECT 1 FROM media_entry_items t WHERE t.media_title_id = i.media_title_id) AS series
+                                FROM media_files f LEFT JOIN media_items i ON i.id = f.media_item_id WHERE f.deleted_at IS NULL') as $row) {
             $kind = Cast::toString($row['kind']);
-            if ($row['e'] === 'mkv' && ($kind === '' || $kind === 'entry' || $kind === 'title' || ($kind === 'dedicated' && Cast::toInt($row['entries']) === 0))) {
+            if ($row['e'] === 'mkv' && ($kind === '' || ($kind === 'media' && (Cast::toInt($row['linked']) === 1 || Cast::toInt($row['series']) === 0)))) {
                 $counted[] = Cast::toInt($row['id']);
             }
         }
@@ -488,7 +502,7 @@ final class TitleColumnValuesTest extends LibraryMutationDatabaseTest
     public function testATitleOfManyFilesHasOneValue(): void
     {
         $this->insert('media_titles', ['id' => 500, 'title' => 'Many', 'title_path' => '/m/many', 'kind' => 'series', 'created_at' => '2026-01-01', 'updated_at' => '2026-01-01']);
-        $this->exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 5000) INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) SELECT 100000 + i, 500, 'entry', '2026-01-01', '2026-01-01' FROM n");
+        $this->exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 5000) INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) SELECT 100000 + i, 500, 'media', '2026-01-01', '2026-01-01' FROM n");
         $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) SELECT id, id, '/m/many/' || id || '.mkv', id || '.mkv', 'mkv', 1, 1, '2026-01-01' FROM media_items WHERE media_title_id = 500");
         $this->exec("INSERT INTO mediainfo_audio_tracks (media_file_id, stream_order, stream_kind_order, format) SELECT id, 1, 0, 'AAC' FROM media_files WHERE id > 100000");
         self::assertSame(['AAC', 5000], $this->formatOf(500));
@@ -534,7 +548,7 @@ final class TitleColumnValuesTest extends LibraryMutationDatabaseTest
         $this->insert('media_titles', ['id' => $title, 'title' => ucfirst($name), 'title_path' => '/m/' . $name, 'kind' => 'series', 'created_at' => '2026-01-01', 'updated_at' => '2026-01-01']);
         foreach ($files as $index => $tracks) {
             $item = $title * 100 + $index;
-            $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$item}, {$title}, 'entry', '2026-01-01', '2026-01-01')");
+            $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$item}, {$title}, 'media', '2026-01-01', '2026-01-01')");
             $id = $this->file($item, $name, 0, 'mkv');
             foreach ($tracks as $order => $format) {
                 $this->insert('mediainfo_audio_tracks', ['media_file_id' => $id, 'stream_order' => count($tracks) - $order, 'stream_kind_order' => $order, 'format' => $format]);

@@ -648,7 +648,10 @@ final class LibraryStatisticsCalculatorTest extends TestCase
         $film = $this->seedFile($lib, $this->tempDir . '/Metropolis (1927)/Metropolis (1927).mkv');
         $trailer = $this->seedFile($lib, $this->tempDir . '/Metropolis (1927)/Metropolis (1927)-trailer.mkv');
         self::assertNotFalse($this->db->exec(
-            "UPDATE media_items SET kind = 'extra', extra_key = 'metropolis (1927)-trailer' WHERE id = {$trailer['item']}",
+            "INSERT INTO media_title_extras (media_title_id, extra_key, created_at, updated_at) VALUES ({$trailer['title']}, 'metropolis (1927)-trailer', '2026-01-01', '2026-01-01')",
+        ));
+        self::assertNotFalse($this->db->exec(
+            "UPDATE media_items SET kind = 'extra', extra_key = 'metropolis (1927)-trailer', media_title_extra_id = last_insert_rowid() WHERE id = {$trailer['item']}",
         ));
         $this->seedVideo($film['file'], format: 'HEVC', width: 3840, height: 2160);
         $this->seedVideo($trailer['file'], format: 'AVC', width: 1920, height: 1080);

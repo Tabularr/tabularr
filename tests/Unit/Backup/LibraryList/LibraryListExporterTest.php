@@ -314,7 +314,7 @@ final class LibraryListExporterTest extends TestCase
     /** An item of the title, linked to entry `$number` of volume 1, or an entry-less item. */
     private function item(int $titleId, ?int $number): int
     {
-        $kind = $number === null ? 'title' : 'entry';
+        $kind = 'media';
         $this->db->exec("INSERT INTO media_items (media_title_id, kind, created_at, updated_at) VALUES ($titleId, '$kind', '2026-08-13', '2026-08-13')");
         $itemId = $this->db->lastInsertRowID();
         if ($number === null) {

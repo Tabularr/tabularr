@@ -45,18 +45,19 @@ final class JoinVideoPartsSearchQueryTest extends TestCase
 
     public function testOnlyPartOneOfALiveStackIsFound(): void
     {
-        $film = $this->seedPart('film/M - cd1.mkv', 1, 'title');
-        $this->seedPart('film/M - cd2.mkv', 2, 'title');
-        $gap = $this->seedPart('gap/D - cd1.mkv', 1, 'title');
-        $this->seedPart('gap/D - cd3.mkv', 3, 'title');
-        $episode = $this->seedPart('show/S01E01 - pt1.mkv', 1, 'entry', entry: 1);
-        $this->seedPart('show/S01E01 - pt2.mkv', 2, 'entry', entry: 1);
-        $this->seedPart('show/S01E02.mkv', 1, 'entry', entry: 2);
-        $this->seedPart('whole/W.mkv', 1, 'title');
-        $this->seedPart('gone/G - cd1.mkv', 1, 'title');
-        $this->seedPart('gone/G - cd2.mkv', 2, 'title', deletedAt: $this->prefilterNow);
-        $this->seedPart('kinds/K - cd1.mkv', 1, 'entry');
-        $this->seedPart('kinds/K - cd2.mkv', 2, 'title');
+        $film = $this->seedPart('film/M - cd1.mkv', 1, 'movie');
+        $this->seedPart('film/M - cd2.mkv', 2, 'movie');
+        $gap = $this->seedPart('gap/D - cd1.mkv', 1, 'movie');
+        $this->seedPart('gap/D - cd3.mkv', 3, 'movie');
+        $episode = $this->seedPart('show/S01E01 - pt1.mkv', 1, 'series', entry: 1);
+        $this->seedPart('show/S01E01 - pt2.mkv', 2, 'series', entry: 1);
+        $this->seedPart('show/S01E02.mkv', 1, 'series', entry: 2);
+        $this->seedPart('whole/W.mkv', 1, 'movie');
+        $this->seedPart('gone/G - cd1.mkv', 1, 'movie');
+        $this->seedPart('gone/G - cd2.mkv', 2, 'movie', deletedAt: $this->prefilterNow);
+        // A second part that holds no episode of the first part's, in a series, is no part of it.
+        $this->seedPart('kinds/K - cd1.mkv', 1, 'series', entry: 3);
+        $this->seedPart('kinds/K - cd2.mkv', 2, 'series');
 
         self::assertSame(
             [$this->prefilterFilePath($film), $this->prefilterFilePath($gap), $this->prefilterFilePath($episode)],
@@ -64,11 +65,12 @@ final class JoinVideoPartsSearchQueryTest extends TestCase
         );
     }
 
-    private function seedPart(string $name, int $part, string $kind, ?string $deletedAt = null, int $entry = 0): int
+    private function seedPart(string $name, int $part, string $titleKind, ?string $deletedAt = null, int $entry = 0): int
     {
         $id = $this->seedPrefilterFile($name, null, deletedAt: $deletedAt);
         $item = RowCast::int($this->prefilterDb->querySingle("SELECT media_item_id FROM media_files WHERE id = {$id}"));
-        $this->prefilterDb->exec("UPDATE media_items SET part_number = {$part}, kind = '{$kind}' WHERE id = {$item}");
+        self::assertTrue($this->prefilterDb->exec("UPDATE media_items SET part_number = {$part}, kind = 'media' WHERE id = {$item}"));
+        self::assertTrue($this->prefilterDb->exec("UPDATE media_titles SET kind = '{$titleKind}' WHERE id = (SELECT media_title_id FROM media_items WHERE id = {$item})"));
         if ($entry > 0) {
             $title = RowCast::int($this->prefilterDb->querySingle("SELECT media_title_id FROM media_items WHERE id = {$item}"));
             $now = $this->prefilterNow;

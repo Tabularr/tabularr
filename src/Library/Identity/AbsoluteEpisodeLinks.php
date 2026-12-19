@@ -51,10 +51,10 @@ class AbsoluteEpisodeLinks
             'SELECT mi.id, mf.filename, mf.file_extension
                FROM media_items mi
               CROSS JOIN media_files mf ON mf.media_item_id = mi.id AND mf.deleted_at IS NULL
-              WHERE mi.media_title_id = :title AND mi.kind = :dedicated
+              WHERE mi.media_title_id = :title AND mi.kind = :media
                 AND NOT EXISTS (SELECT 1 FROM media_entry_items mei WHERE mei.media_item_id = mi.id)
               ORDER BY mi.id, mf.id',
-            [':title' => [$titleId, SQLITE3_INTEGER], ':dedicated' => [MediaItemKind::DEDICATED, SQLITE3_TEXT]],
+            [':title' => [$titleId, SQLITE3_INTEGER], ':media' => [MediaItemKind::MEDIA, SQLITE3_TEXT]],
             'videos named in absolute numbers',
             LogCategory::forClass(self::class),
         );

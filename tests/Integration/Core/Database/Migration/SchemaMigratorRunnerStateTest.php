@@ -343,6 +343,83 @@ final class SchemaMigratorRunnerStateTest extends TestCase
     }
 
     /**
+     * A step that fails on every try stops the update after its tries, so nothing starts it again
+     * for good, and the record keeps the step, the reason, and the version that last opened the
+     * database. A stopped update stays stopped until Try Again, and Try Again starts the tries over.
+     * The web tier announces each start before it hands the update to the runner, as it does on an
+     * install, which records the update as running and must not lose why the last try failed.
+     */
+    public function testAStepThatFailsOnEveryTryStopsTheUpdateUntilTryAgain(): void
+    {
+        $this->seedV81Fixture();
+        self::assertTrue($this->db->exec("INSERT INTO app_settings (setting_key, setting_value) VALUES ('app.last_seen_version', '0.2.0-beta')"));
+        self::assertTrue($this->db->exec("INSERT INTO jobs (task_id) VALUES ('" . V82CleanSubtitlesTaskId::OLD_ID . "')"));
+        self::assertTrue($this->db->exec("CREATE TRIGGER refuse_job_update BEFORE UPDATE ON jobs BEGIN SELECT RAISE(ABORT, 'refused'); END"));
+
+        for ($try = 1; $try <= SettingsRegistry::MIGRATION_TRIES; $try++) {
+            $this->createMigrator()->announcePending();
+            $this->createMigrator()->migrate();
+            $snapshot = $this->state->read();
+            self::assertSame(MigrationStatus::Failed, $snapshot->status, 'Try ' . $try . ' fails and waits for the next.');
+            self::assertSame($try, $snapshot->tries);
+            self::assertSame('0.2.0-beta', $snapshot->previousVersion, 'The version to go back to is the one that last opened the database.');
+        }
+
+        $this->createMigrator()->announcePending();
+        self::assertSame(MigrationStatus::Running, $this->state->read()->status);
+        $this->createMigrator()->migrate();
+        $stopped = $this->state->read();
+        self::assertSame(MigrationStatus::Stopped, $stopped->status, 'A try past the bound stops the update.');
+        self::assertSame((new V82CleanSubtitlesTaskId())->describe(), $stopped->stepLabel);
+        self::assertStringContainsString('refused', $stopped->error, 'The reason the last try gave is kept.');
+        self::assertSame('0.2.0-beta', $stopped->previousVersion);
+        self::assertSame(MigrationV81Fixture::VERSION, $this->userVersion());
+
+        $this->createMigrator()->migrate();
+        self::assertSame(MigrationStatus::Stopped, $this->state->read()->status, 'A stopped update does not start again by itself.');
+
+        self::assertTrue($this->db->exec('DROP TRIGGER refuse_job_update'));
+        self::assertTrue($this->state->tryAgain(), 'Try Again starts the tries of a stopped update over.');
+        self::assertSame(0, $this->state->read()->tries);
+        $this->createMigrator()->migrate();
+        self::assertSame(MigrationStatus::Idle, $this->state->read()->status, 'With the cause removed, the update finishes.');
+        self::assertSame(SchemaMigrator::SCHEMA_VERSION, $this->userVersion());
+    }
+
+    /**
+     * A try that ended without a word, as a process the system killed or one PHP stopped before
+     * this record existed, leaves the update recorded as running, and it counts as a try, so such
+     * tries stop too.
+     */
+    public function testTriesThatEndedWithoutAWordStopTheUpdateToo(): void
+    {
+        $this->seedV81Fixture();
+        self::assertSucceeded($this->state->markRunning(MigrationV81Fixture::VERSION, SchemaMigrator::SCHEMA_VERSION, 'Some step', tries: SettingsRegistry::MIGRATION_TRIES, previousVersion: '0.2.0-beta'));
+
+        $this->createMigrator()->migrate();
+
+        $stopped = $this->state->read();
+        self::assertSame(MigrationStatus::Stopped, $stopped->status);
+        self::assertSame(MigrationV81Fixture::VERSION, $this->userVersion(), 'No step ran.');
+        self::assertStringContainsString('ended without a word', $stopped->error);
+    }
+
+    /**
+     * A step that finished is progress, so a try that stops at the next step starts its count
+     * there afresh rather than adding to the tries of an earlier step.
+     */
+    public function testATryThatGetsFurtherStartsItsCountAgain(): void
+    {
+        $this->seedV81Fixture();
+        self::assertSucceeded($this->state->markRunning(MigrationV81Fixture::VERSION - 1, SchemaMigrator::SCHEMA_VERSION, 'An earlier step', tries: SettingsRegistry::MIGRATION_TRIES));
+
+        $this->createMigrator()->migrate();
+
+        self::assertSame(MigrationStatus::Idle, $this->state->read()->status);
+        self::assertSame(SchemaMigrator::SCHEMA_VERSION, $this->userVersion());
+    }
+
+    /**
      * A step whose column SQLite refuses to add fails, though the step itself reports success, and
      * the header stays at the version before it. V84 adds one column and runs nothing after it, so
      * without the runner's check it would be stamped with the column missing for good.

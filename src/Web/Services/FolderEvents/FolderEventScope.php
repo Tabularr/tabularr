@@ -11,7 +11,6 @@ final readonly class FolderEventScope
         public int $titleId,
         public string $titlePath,
         public string $path,
-        public bool $isMovie,
     ) {}
 
     /** Whether a path lies in the folder. The title's own folder holds every file of the title. */

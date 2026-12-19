@@ -49,6 +49,14 @@ enum MigrationStatus: string
      */
     case NotBackedUp = 'not_backed_up';
 
+    /**
+     * The update failed {@see \App\Config\SettingsRegistry::MIGRATION_TRIES} times at the same
+     * step, so nothing starts it again until a person chooses Try Again or goes back to the version
+     * they had. A step that keeps failing would otherwise be started again for good, every try
+     * ending where the last one did, while the page went on saying the update was running.
+     */
+    case Stopped = 'stopped';
+
     /** Whether normal traffic must be held back while the app is in this state. */
     public function blocksRequests(): bool
     {
@@ -58,7 +66,7 @@ enum MigrationStatus: string
     /** Whether only a person ends this state, by a restart, a restore or a new database. */
     public function needsAction(): bool
     {
-        return $this === self::Failed || $this === self::TooOld || $this === self::TooNew || $this === self::NotBackedUp;
+        return $this === self::Failed || $this === self::TooOld || $this === self::TooNew || $this === self::NotBackedUp || $this === self::Stopped;
     }
 
     /** Whether the update is held for a while and then tried again, after a failed step or a backup that was not made. */
