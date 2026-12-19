@@ -33,6 +33,21 @@ final class SubtitleFilesTest extends TestCase
         self::assertSame('', $byName['Film.srt']['language']);
     }
 
+    /** Every subtitle format Tabularr lists and moves with a video is a subtitle file beside it, SAMI and TTML included. */
+    public function testEverySubtitleFormatTheCatalogNamesIsListed(): void
+    {
+        $dir = $this->createTemporaryDirectory('subtitle-files');
+        foreach (['Film.mkv', 'Film.en.smi', 'Film.en.ttml', 'Film.en.dfxp', 'Film.en.sbv', 'Film.en.vtt'] as $name) {
+            file_put_contents($dir . '/' . $name, 'x');
+        }
+
+        $files = (new SubtitleFiles(new SidecarSubtitleScanner(), new SubtitleNameParser(new LanguageUtils())))->beside($dir . '/Film.mkv')->getValue();
+        $names = array_column($files, 'name');
+        sort($names);
+
+        self::assertSame(['Film.en.dfxp', 'Film.en.sbv', 'Film.en.smi', 'Film.en.ttml', 'Film.en.vtt'], $names);
+    }
+
     public function testAFolderThatCannotBeListedIsAFailureAndNotNoSubtitles(): void
     {
         $beside = (new SubtitleFiles(new SidecarSubtitleScanner(), new SubtitleNameParser(new LanguageUtils())))->beside($this->createTemporaryDirectory('subtitle-files') . '/gone/Film.mkv');

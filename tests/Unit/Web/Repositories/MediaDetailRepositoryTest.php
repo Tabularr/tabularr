@@ -722,7 +722,7 @@ final class MediaDetailRepositoryTest extends TestCase
             $details = [
                 'service' => $service->value, 'label' => $service->label(),
                 'connection_id' => $connectionId, 'connection_in_use' => true, 'remote_id' => 'item-' . $service->value,
-                'artwork_flags' => 7, 'section_title' => $service->value . ' library', 'section_type' => 'movie',
+                'section_title' => $service->value . ' library', 'section_type' => 'movie',
                 'guid' => 'guid-' . $service->value, 'title' => 'Remote ' . $service->value,
                 'title_sort' => 'Sort ' . $service->value, 'original_title' => 'Original ' . $service->value,
                 'artist_title' => 'Artist ' . $service->value, 'studio' => 'Studio ' . $service->value,
@@ -740,7 +740,8 @@ final class MediaDetailRepositoryTest extends TestCase
             }
             $this->insert('mediaserver_titles', $satellite + [
                 'media_title_id' => 1, 'service' => $service->value, 'remote_library_id' => 'library',
-                'library_type' => 'movie', 'has_trailer' => 1, 'episode_order' => 'alternate', 'remote_episode_order_name' => $details['episode_order'],
+                // The artwork route reads a server's artwork flags itself, so the detail block leaves them out.
+                'artwork_flags' => 7, 'library_type' => 'movie', 'has_trailer' => 1, 'episode_order' => 'alternate', 'remote_episode_order_name' => $details['episode_order'],
                 'genres_json' => $details['genres'], 'labels_json' => $details['labels'], 'collections_json' => $details['collections'],
                 'remote_added_at' => $details['added_at'], 'remote_updated_at' => $details['updated_at'],
                 'created_at' => '2026-10-10 00:00:00', 'updated_at' => '2026-10-10 00:00:00',
@@ -790,7 +791,7 @@ final class MediaDetailRepositoryTest extends TestCase
             'tmdb_id' => '22', 'imdb_id' => 'tt33', 'title_slug' => 'album-slug', 'duration' => 100.5,
             'original_language' => 'en', 'servarr_title_id' => 77, 'lidarr_album_id' => 'album-123',
             'mediamanager_tags' => '[4]', 'studio' => 'Remote studio', 'connection_id' => 1,
-            'servarr_artwork_flags' => 9, 'media_type' => 'unknown',
+            'media_type' => 'unknown',
         ], $title);
         self::assertSame(['exists' => false], $this->successArray($this->repository->pathExistsInDatabase('   ')));
     }

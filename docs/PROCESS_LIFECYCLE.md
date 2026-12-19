@@ -992,9 +992,9 @@ idle release.
   successor is launched for the same server, and the lease is released for it, which it takes
   within its acquire retries. So the runner restarts at most once for each idle stretch, and its
   successor, which starts idle, never restarts before it has worked.
-- Release Cached Memory asks it too. The worker that serves the button touches
-  `RunnerReleaseRequest`'s file under the runtime directory, and the runner releases at its next
-  look, within ten seconds, whatever it is doing, and restarts by the same rules when it is idle
+- Release Cached Memory asks it too. The worker that serves the button counts its request in
+  `RunnerReleaseRequest`'s file under the runtime directory, so two presses within one second are
+  two requests, and the runner releases at its next look, within ten seconds, whatever it is doing, and restarts by the same rules when it is idle
   at that look, without waiting for the idle window. The button's figures are the worker's
   alone.
 
