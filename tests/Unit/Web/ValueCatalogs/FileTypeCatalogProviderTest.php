@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\ValueCatalogs;
 
+use App\Core\Files\FileTypeService;
 use App\Core\Models\Result;
 use App\Core\ValueCatalog;
 use App\Library\Extensions\FileTypeName;
-use App\Library\Extensions\FileTypeService;
 use App\Web\Repositories\FileExtensionCountRepository;
 use App\Web\ValueCatalogs\CatalogEntry;
 use App\Web\ValueCatalogs\FileTypeCatalogProvider;

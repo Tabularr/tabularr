@@ -854,11 +854,11 @@ class TaskLifecycleService
      */
     private function removeOutputsOfEndedWorker(int $jobId, int $workerPid): void
     {
-        $removed = $this->endedOutputs?->removeOutputsOf($workerPid) ?? 0;
-        if ($removed > 0) {
+        $removed = $this->endedOutputs?->removeOutputsOf($workerPid);
+        if ($removed !== null && $removed->count() > 0) {
             $this->logger->info(sprintf(
                 'Removed %s the canceled task run #%d left unfinished.',
-                CountFormatter::withNoun($removed, 'output file', 'output files'),
+                $removed->phrase(),
                 $jobId,
             ), LogCategory::forClass(self::class));
         }

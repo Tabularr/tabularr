@@ -51,6 +51,9 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
     /** What the key of a scan of a whole section starts with. */
     private const string SECTION = 'section ';
 
+    /** What the key of a scan of one of a section's own folders starts with. */
+    private const string LIBRARY_FOLDER = 'library folder ';
+
     /** What the key of the metadata refresh of one moved title starts with. */
     private const string ITEM = 'item ';
 
@@ -169,15 +172,19 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
                 continue;
             }
             // A changed file that lies in the library's own folder, with no title folder around it,
-            // is reached by no library scan of a folder below it, so the run scans the whole library
-            // once at its end. That is a library scan, never a metadata refresh.
-            if (!$sender->byPerson() && self::isLocationOf($refresh['path'], $sections, $refresh['sectionKey'])) {
-                $scans[self::SECTION . $refresh['sectionKey']] ??= $this->sectionScan($connection, $baseUrl, $refresh['sectionKey']);
+            // is reached by no library scan of a folder below it, so the run scans that folder once
+            // at its end, which walks the whole library where the library has that folder alone and
+            // less than the whole section where it has others. That is a library scan, never a
+            // metadata refresh.
+            $location = $sender->byPerson() ? null : self::locationAt($refresh['path'], $sections, $refresh['sectionKey']);
+            if ($location !== null) {
+                if (!isset($scans[self::SECTION . $refresh['sectionKey']])) {
+                    $scans[self::libraryFolderKey($refresh['sectionKey'], $location)] ??= $this->libraryFolderScan($connection, $baseUrl, $refresh['sectionKey'], $location);
+                }
                 $this->logger->verbose(sprintf(
-                    '%s is asked for a library scan of its whole library %s once the run is over, because a changed file lies in the library\'s own folder %s.',
+                    '%s is asked for a library scan of the library\'s own folder %s once the run is over, because a changed file lies in it.',
                     LogText::name($connection->name),
-                    $refresh['sectionKey'],
-                    LogText::path($refresh['path']),
+                    LogText::path($location),
                 ), LogCategory::forClass(self::class));
                 continue;
             }
@@ -244,7 +251,36 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
             return count($parts) < 2 ? null : $this->titleRefresh($connection, $baseUrl, $parts[0], array_slice($parts, 1));
         }
 
+        if (str_starts_with($key, self::LIBRARY_FOLDER)) {
+            $parts = explode("\0", substr($key, strlen(self::LIBRARY_FOLDER)), 2);
+
+            return count($parts) < 2 ? null : $this->libraryFolderScan($connection, $baseUrl, $parts[0], $parts[1]);
+        }
+
         return str_starts_with($key, self::SECTION) ? $this->sectionScan($connection, $baseUrl, substr($key, strlen(self::SECTION))) : null;
+    }
+
+    /**
+     * The key of the library scan of one of a section's own folders, which names the section and
+     * the folder as Plex lists it, so the request is made again from the key after the run's
+     * process ended.
+     */
+    private static function libraryFolderKey(string $sectionKey, string $location): string
+    {
+        return self::LIBRARY_FOLDER . $sectionKey . "\0" . $location;
+    }
+
+    /** @return \Closure(): void */
+    private function libraryFolderScan(Connection $connection, string $baseUrl, string $sectionKey, string $location): \Closure
+    {
+        return function () use ($baseUrl, $connection, $sectionKey, $location): void {
+            if (!$this->stillHolds($connection, $baseUrl, $sectionKey)) {
+                return;
+            }
+            $this->folderRefresh
+                ->refreshLibraryFolder($connection, $baseUrl, $sectionKey, $location)
+                ->log($this->resultHandler, __METHOD__);
+        };
     }
 
     /**
@@ -283,16 +319,17 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
     }
 
     /**
-     * Whether the path is one of the section's own folders, as the server names it.
+     * The section's own folder the path is, as the server lists it, or null when the path is none
+     * of them.
      *
      * @param list<array{key: string, locations: list<string>}> $sections
      */
-    private static function isLocationOf(string $path, array $sections, string $sectionKey): bool
+    private static function locationAt(string $path, array $sections, string $sectionKey): ?string
     {
         $section = array_find($sections, static fn(array $one): bool => $one['key'] === $sectionKey);
         $asked = PathNormalizer::toUnix(rtrim($path, '/\\'));
 
-        return $section !== null && array_any(
+        return $section === null ? null : array_find(
             $section['locations'],
             static fn(string $location): bool => PathNormalizer::isUnderRemoteRoot($asked, PathNormalizer::toUnix(rtrim($location, '/\\')))
                 && PathNormalizer::isUnderRemoteRoot(PathNormalizer::toUnix(rtrim($location, '/\\')), $asked),

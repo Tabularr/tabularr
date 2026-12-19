@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Services;
 
 use App\Config\Model\MediaKind;
+use App\Core\Files\FileTypeService;
 use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -15,7 +16,6 @@ use App\Core\Utils\DbClock;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
-use App\Library\Extensions\FileTypeService;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Files\MediaWriteTransaction;

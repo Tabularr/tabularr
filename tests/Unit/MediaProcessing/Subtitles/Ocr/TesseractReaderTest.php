@@ -69,13 +69,13 @@ final class TesseractReaderTest extends TestCase
 
         self::assertTrue($read->isFailure());
         $why = $read->getCause()?->getMessage() ?? '';
-        self::assertStringContainsString('has 5 MB free, and Tabularr keeps 256 MB free beside each output it writes, so the folder of pictures that Tesseract reads for', $why);
-        self::assertStringContainsString('Movie (2020).mkv, about 7 MB, was not written.', $why);
+        self::assertStringContainsString('has 5 MB free, less than the 7 MB the folder of pictures that Tesseract reads for', $why);
+        self::assertStringContainsString('Movie (2020).mkv needs, so it was not written.', $why);
         self::assertFalse($ran, 'Tesseract ran although its pictures had no room.');
         self::assertSame([], glob($temp . '/*/ocr-*') ?: []);
     }
 
-    /** A batch of pictures under a hundredth of the margin needs only its own size, as every small output does. */
+    /** A batch of pictures needs only its own size, as every picture Tabularr writes does. */
     public function testSmallPicturesNeedOnlyTheirOwnSize(): void
     {
         $texts = ['One', 'Two'];

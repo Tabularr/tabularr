@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Release;
 
 use App\Config\SettingsRegistry;
-use App\Library\Extensions\FileTypeService;
+use App\Core\Files\FileTypeService;
 
 /** Parses typed release facts from a filename. */
 final class ReleaseFactsParser

@@ -413,23 +413,24 @@ class ImportFiles extends AbstractBatchProcessor implements RunCompletionProcess
 
         // The two checks use different tools, and swapping them breaks both.
         //
-        // `LibraryPathGuard::isWithin()` realpath()s its candidate and requires an existing
-        // directory. That is what makes it safe against `..` and symlinks, and it is why it
-        // can only be asked about `destinationDir`, which exists. Asking it about `$newPath`
-        // returns false for every import, because neither the file nor its subtree is there
-        // yet, and the task would refuse itself.
+        // `LibraryPathGuard::isWithinOnceMade()` realpath()s the nearest folder of
+        // `destinationDir` that exists and requires the names below it to hold no `..`, which is
+        // what makes it safe against traversal and links. A script that imports a new series
+        // names the series folder before it is made, so the folder itself need not exist, and
+        // the import makes it. It is asked about `destinationDir` and not `$newPath`, whose file
+        // is not there yet either way.
         //
         // The entry-inside-destination check therefore compares strings, through
         // `isAncestorOrEqualOnDisk()`, which is case-folded per filesystem and touches no
         // disk. That is sound here because the first check already anchored
         // `destinationDir` to a realpath'd library root, so a traversal in `$newPath` cannot
         // escape a prefix it has to match.
-        if (!$this->libraryPathGuard->isWithin($plan->destinationDir, $this->libraryPathGuard->libraryRoots())) {
+        if (!$this->libraryPathGuard->isWithinOnceMade($plan->destinationDir, $this->libraryPathGuard->libraryRoots())) {
             // This is not a skip. The user asked for an import and the destination cannot
             // receive one. Reporting it as skipped would let a whole run finish green
             // having imported nothing.
             return Result::invalidArgumentFailure(
-                "Destination is not inside a library path\n" . LogText::path($plan->destinationDir),
+                "The destination folder is outside every library\n" . LogText::path($plan->destinationDir),
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }

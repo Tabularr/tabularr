@@ -7,6 +7,7 @@ namespace App\Library\Extensions;
 use App\Config\AppSettingsRepository;
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
+use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;

@@ -32,7 +32,7 @@ use App\MediaProcessing\Subtitles\Checks\NewSubtitleSource;
  *    `table.css` that style what it emits;
  *  - the per-task `#[Task] icon:` declarations under `App\Tasks`, because a task's icon is
  *    part of its stored identity and ships in job rows and the API;
- *  - `App\Library\Extensions\FileTypeService`'s category icons, because Core may not depend on
+ *  - `App\Core\Files\FileTypeService`'s category icons, because Core may not depend on
  *    the Web layer and those describe file types rather than actions.
  *
  * Each is excluded from the gate's scan for the reason above rather than overlooked.

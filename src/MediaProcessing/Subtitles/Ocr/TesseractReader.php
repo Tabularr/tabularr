@@ -8,7 +8,6 @@ use App\Core\Files\OutputRoom;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
-use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandRunner;
@@ -67,7 +66,7 @@ final class TesseractReader
     {
         $scratch = $this->tempPaths->getProcessTempDir();
         $folder = $scratch . DIRECTORY_SEPARATOR . TempDirectoryNames::ocrPicturesDirectoryName();
-        $room = $this->room->check($scratch, self::largestBatchBytes($cues, $folder), 'the folder of pictures that Tesseract reads for ' . LogText::path($source))
+        $room = $this->room->check($scratch, self::largestBatchBytes($cues, $folder), OutputRoom::picturesTesseractReadsFor($source))
             ->log($this->resultHandler, __METHOD__);
         if ($room->isFailure()) {
             return Result::fileSystemFailure('Could not write the pictures of the cues for Tesseract')->withCause($room)->withCategory(LogCategory::forClass(self::class));

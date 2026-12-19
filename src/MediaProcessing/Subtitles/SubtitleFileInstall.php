@@ -11,6 +11,7 @@ use App\Core\Files\TransferOptions;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ResultHandler;
+use App\Library\Cleanup\TrashFailure;
 use App\Library\Cleanup\TrashFolder;
 use App\Library\Cleanup\TrashPathProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -51,19 +52,18 @@ class SubtitleFileInstall
                 return Result::fileSystemFailure('Could not write the subtitle')->withCause($opens);
             }
         }
-        // A copy a stopped run left there with the same bytes and time is taken as this run's own.
-        $archive = $this->trashPathProvider->getTrashVariantFileReusing($path, $path, 'ORIGINAL', TrashFolder::ofTheRun())->log($this->resultHandler, __METHOD__);
-        if ($archive->isFailure()) {
-            return Result::fileSystemFailure('Could not archive the original subtitle')->withCause($archive);
-        }
-        $original = $archive->getValue()->path;
+        // The room for the changed text and for the copy of the original is asked for before either
+        // is written or a folder is made in the trash, so a full disk leaves both as they were.
         $room = $this->fileTransfer->roomToReplaceContents($path, $text)->log($this->resultHandler, __METHOD__);
-        if ($room->isSuccess() && !$archive->getValue()->alreadyThere) {
-            $room = $this->fileTransfer->roomToCopy($path, $original, OutputRoom::trashCopyOf($path))->log($this->resultHandler, __METHOD__);
-        }
         if ($room->isFailure()) {
             return Result::fileSystemFailure('Could not write the subtitle')->withCause($room);
         }
+        // A copy a stopped run left there with the same bytes and time is taken as this run's own.
+        $archive = $this->trashPathProvider->getTrashVariantFileReusing($path, $path, 'ORIGINAL', TrashFolder::ofTheRun(), copy: OutputRoom::trashCopyOf($path))->log($this->resultHandler, __METHOD__);
+        if ($archive->isFailure()) {
+            return Result::fileSystemFailure($archive->getFailureReason() === TrashFailure::NoRoom ? 'Could not write the subtitle' : 'Could not archive the original subtitle')->withCause($archive);
+        }
+        $original = $archive->getValue()->path;
         $copied = $archive->getValue()->alreadyThere
             ? Result::success()
             : $this->fileTransfer->copy($path, $original, TransferOptions::labeled('trash-original-subtitle'))->log($this->resultHandler, __METHOD__);

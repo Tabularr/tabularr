@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Library\Extensions;
+namespace App\Core\Files;
 
 /**
  * Maps a file extension to a category and a friendly name.

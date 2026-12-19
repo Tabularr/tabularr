@@ -13,7 +13,7 @@ namespace App\Library\Extensions;
  * Membership of video, audio, image and subtitle is the user-facing classifier, read by
  * library exclusions, task include and exclude extensions, the convert-to-MKV and MP4
  * defaults, the Media Table chips and the `file_extension` filters. Identity does not read
- * it, because {@see \App\Library\Extensions\FileTypeService::isPrimaryMediaExtension} stays in
+ * it, because {@see \App\Core\Files\FileTypeService::isPrimaryMediaExtension} stays in
  * code. The video list here equals FileTypeService's video set, which
  * ExtensionGroupDefaultsTest enforces. The `text` group is skip-list vocabulary and may differ.
  */

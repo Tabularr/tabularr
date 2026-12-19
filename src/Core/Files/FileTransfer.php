@@ -1092,18 +1092,19 @@ class FileTransfer
     }
 
     /**
-     * Whether the disk of `$destination` has room for a copy of `$source`, which `$what` names in
-     * the refusal, such as "the copy of Movie.srt kept in the trash". A source whose size cannot be
-     * read is no refusal, because the copy then says what is wrong with it.
+     * Whether the disk of `$destination` has room for a copy of `$source`, which `$file` names in
+     * the refusal and sizes by its kind, such as "the copy of Movie.srt that Tabularr keeps in the
+     * trash", a subtitle. A source whose size cannot be read is no refusal, because the copy then
+     * says what is wrong with it.
      *
      * @return Result<null>
      */
-    public function roomToCopy(string $source, string $destination, string $what): Result
+    public function roomToCopy(string $source, string $destination, WrittenFile $file): Result
     {
         $size = @filesize(WindowsLongPath::forPhp($source));
 
         return is_int($size)
-            ? $this->outputRoom->check(dirname($destination), $size, $what)
+            ? $this->outputRoom->check(dirname($destination), $size, $file)
             : Result::success('Source size unknown; no space check.', LogLevel::Debug);
     }
 
@@ -1115,7 +1116,7 @@ class FileTransfer
      * @param list<string> $sources
      * @return Result<null>
      */
-    public function roomToCopyAll(array $sources, string $destination, string $what): Result
+    public function roomToCopyAll(array $sources, string $destination, WrittenFile $file): Result
     {
         $bytes = 0;
         foreach ($sources as $source) {
@@ -1124,7 +1125,7 @@ class FileTransfer
             $bytes += is_int($size) ? $size : 0;
         }
 
-        return $this->outputRoom->check(dirname($destination), $bytes, $what);
+        return $this->outputRoom->check(dirname($destination), $bytes, $file);
     }
 
     /**
@@ -1138,14 +1139,14 @@ class FileTransfer
      * @param list<string> $sources
      * @return Result<null>
      */
-    public function roomToMove(array $sources, string $destination, string $what): Result
+    public function roomToMove(array $sources, string $destination, WrittenFile $file): Result
     {
         $source = $sources[0] ?? '';
         if ($source === '' || is_link(WindowsLongPath::forPhp($source)) || $this->deviceIdentity->sameDevice($source, dirname($destination)) === true) {
             return Result::success('The move is a rename.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
-        return $this->roomToCopyAll($sources, $destination, $what);
+        return $this->roomToCopyAll($sources, $destination, $file);
     }
 
     /**

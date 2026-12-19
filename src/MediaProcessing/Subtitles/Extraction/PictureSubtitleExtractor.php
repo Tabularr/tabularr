@@ -7,7 +7,6 @@ namespace App\MediaProcessing\Subtitles\Extraction;
 use App\Core\Files\FittedFileName;
 use App\Core\Files\OutputRoom;
 use App\Core\Files\OutputTempPathProvider;
-use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
@@ -210,7 +209,7 @@ class PictureSubtitleExtractor
             return Result::success('No stream size to check.', LogLevel::Debug);
         }
 
-        return $this->room->check($folder, $bytes, 'the copy of the picture subtitles of ' . LogText::path($taskRunFile->getRealPath()));
+        return $this->room->check($folder, $bytes, OutputRoom::pictureSubtitlesOf($taskRunFile->getRealPath()));
     }
 
     /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Rename;
 
 use App\Core\Files\EpisodeTitles;
+use App\Core\Files\FileTypeService;
 use App\Core\Files\LongNameMode;
 use App\Core\Files\LongNamePolicy;
 use App\Core\Files\TitleCutRules;
@@ -12,7 +13,6 @@ use App\Core\Files\WholeWordFit;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
-use App\Library\Extensions\FileTypeService;
 
 /**
  * Fits the name a rename gives a file through {@see LongNamePolicy}, so a rename task and its

@@ -3577,7 +3577,10 @@ or file, and `media-panel-view--selection` for the selection band. `app/panel-la
 view onto the frame as `data-view`. The frame's height is the band's, Full at 122px at every
 width or Slim at 44px as the panel shell's `data-band` says, the same for all three views, so the table stays
 where it is when the selection changes, and the slim library band is one line with the
-library's name, its figures, its recent count, and Explore Library. The 220px sheet adds to it
+library's name, its figures, its recent count, the band options button, and Explore Library, and
+leaves out the recent count below the Narrow breakpoint. The
+band options button opens the shell's one band options menu, which shows only Band and Sheet from
+the library band. The 220px sheet adds to it
 while the shell's `data-sheet` is `open`: the tabs' panes under the detail and selection bands
 and the drawer under the library band, which a slim band keeps as its only sheet. The
 sheet is one part with one height and one Pin Open pin, `ui.media_panel_sheet_keep_open`, so the

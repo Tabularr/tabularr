@@ -379,7 +379,7 @@ final class TaskJobOrphanReconcileTest extends TestCase
     {
         $this->insertJob(2, 'running', self::DEAD_PID);
         $outputs = $this->createMock(\App\Core\Files\EndedOutputTemps::class);
-        $outputs->expects($this->once())->method('removeOutputsOf')->with(self::DEAD_PID)->willReturn(1);
+        $outputs->expects($this->once())->method('removeOutputsOf')->with(self::DEAD_PID)->willReturn(new \App\Core\Files\RemovedOutputs(files: 1));
         $this->repo = $this->repository(endedOutputs: $outputs);
 
         self::assertSame(1, $this->sweep());

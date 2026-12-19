@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Files\FileTypeService;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
-use App\Library\Extensions\FileTypeService;
 use App\Web\Repositories\MediaFolderFile;
 
 /**

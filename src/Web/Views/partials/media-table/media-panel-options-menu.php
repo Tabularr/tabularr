@@ -4,7 +4,9 @@ declare(strict_types=1);
 use App\Web\Presenters\ViewEscape;
 
 /**
- * The media panel's band options, which the sliders button on the band opens.
+ * The media panel's band options, which the sliders button on a title's or a selection's band opens,
+ * and the same button on the library band, which shows only the Band and Sheet sections, because
+ * the sections marked `data-options-detail-only` are about a title's band.
  *
  * It sits in the panel shell rather than in the detail partial, so a row click that replaces
  * the band leaves an open menu and its state alone. Every row is a database setting, written
@@ -45,6 +47,8 @@ $flagRow = static function (string $key, string $attribute, string $label, bool 
                data-setting-key="ui.media_panel_band" data-shell-attribute="band"<?= $checked($band === 'slim') ?>>
         <span class="menu-item-label">Slim</span><span class="menu-item-meta">44 px</span>
     </label>
+    <?php // On the Band and Links are about a title's band, so the library band's button hides them, as app/media-panel-sheet does.?>
+    <div data-options-detail-only>
     <div class="menu-sep" role="presentation"></div>
     <div class="menu-heading">On the Band</div>
     <?= $flagRow('ui.media_panel_ratings', 'ratings', 'Ratings', $panelOptions['ratings'] ?? true) ?>
@@ -70,6 +74,7 @@ $flagRow = static function (string $key, string $attribute, string $label, bool 
     <?= $flagRow('ui.media_panel_ids', 'ids', 'TVDB, TMDB, IMDb, and MusicBrainz', $panelOptions['ids'] ?? true) ?>
     <?= $flagRow('ui.external_ids_compact_in_detail', 'id-numbers', 'With the ID Numbers', $panelOptions['id_numbers'] ?? true, inverted: true, sub: true) ?>
     <?= $flagRow('ui.media_panel_copy_buttons', 'copy-buttons', 'Always Show Copy Buttons', $panelOptions['copy_buttons'] ?? false) ?>
+    </div>
     <div class="menu-sep" role="presentation"></div>
     <div class="menu-heading">Sheet</div>
     <?= $flagRow('ui.media_panel_sheet_keep_open', 'keep-open', 'Pin Open Across Selections', $panelOptions['keep_open'] ?? false) ?>

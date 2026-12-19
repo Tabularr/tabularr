@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Library\Extensions;
 
+use App\Core\Files\FileTypeService;
 use App\Core\Files\ProgramFiles;
-use App\Library\Extensions\FileTypeService;
 use App\Library\Extensions\OpenableFiles;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use PHPUnit\Framework\Attributes\DataProvider;

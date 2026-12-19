@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Library\Extensions;
 
+use App\Core\Files\FileTypeService;
+
 /**
  * The name of a file's type that the File Type column shows, which reads as the Type column of
  * Windows Explorer does: the extension in capitals and the kind of file, such as "MKV Video",

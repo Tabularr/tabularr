@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Core\Files\FileTransfer;
+use App\Core\Files\WrittenFile;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Library\Cleanup\TrashCopyDestination;
+use App\Library\Cleanup\TrashFailure;
 use App\Library\Cleanup\TrashFolder;
 use App\Library\Cleanup\TrashPathProvider;
 use App\Library\Files\TrashRecordHint;
@@ -49,8 +52,11 @@ final class FlatTrashPathProvider extends TrashPathProvider
      * @param Closure(): string $trashDir Resolves the trash root at call time. Return ''
      *     to simulate trash being disabled, which every method reports as a failure
      *     as the real provider does.
+     * @param FileTransfer|null $room Asked for the room of a copy kept in the trash, as the real
+     *     provider asks before it makes the copy's folder, for a test about a disk without room.
+     *     No room is asked without it.
      */
-    public function __construct(Closure $trashDir)
+    public function __construct(Closure $trashDir, private readonly ?FileTransfer $room = null)
     {
         // parent::__construct() is not called. The parent's collaborators are only touched by
         // the methods overridden below, so constructing them would have no effect on what these
@@ -87,19 +93,27 @@ final class FlatTrashPathProvider extends TrashPathProvider
      * shape here is what lets those assertions document it.
      *
      * The anchor is ignored, because the layout is flat, but it is still declared, so a caller
-     * that forgets to pass one fails here the same way it fails in production. The name comes
-     * from the backed-up path, and a leading temp dot is dropped, both as the real provider
-     * does.
+     * that forgets to pass one fails here the same way it fails in production. The copy's room is
+     * asked only of the transfer a test gave, and a refusal is the real provider's `NoRoom`. The
+     * name comes from the backed-up path, and a leading temp dot is dropped, both as the real
+     * provider does.
      *
      * @return Result<string>
      */
-    public function getTrashVariantFile(string $anchorRealPath, string $backedUpRealPath, string $variant, TrashFolder $folder, ?TrashRecordHint $hint = null): Result
+    public function getTrashVariantFile(string $anchorRealPath, string $backedUpRealPath, string $variant, TrashFolder $folder, ?TrashRecordHint $hint = null, ?WrittenFile $copy = null): Result
     {
         $basename = ltrim(basename($backedUpRealPath), '.');
         $extension = pathinfo($basename, PATHINFO_EXTENSION);
         $stem = pathinfo($basename, PATHINFO_FILENAME);
+        $path = $this->flatPath($stem . '.' . strtoupper($variant) . ($extension === '' ? '' : '.' . $extension), $folder);
+        if ($path->isFailure() || $copy === null || $this->room === null) {
+            return $path;
+        }
+        $room = $this->room->roomToCopy($backedUpRealPath, $path->getValue(), $copy);
 
-        return $this->flatPath($stem . '.' . strtoupper($variant) . ($extension === '' ? '' : '.' . $extension), $folder);
+        return $room->isFailure()
+            ? Result::fileSystemFailure($room->getMessage())->withCause($room)->withFailureReason(TrashFailure::NoRoom)->withCategory('FlatTrashPathProvider')
+            : $path;
     }
 
     /**
@@ -108,9 +122,9 @@ final class FlatTrashPathProvider extends TrashPathProvider
      *
      * @return Result<TrashCopyDestination>
      */
-    public function getTrashVariantFileReusing(string $anchorRealPath, string $backedUpRealPath, string $variant, TrashFolder $folder, ?TrashRecordHint $hint = null): Result
+    public function getTrashVariantFileReusing(string $anchorRealPath, string $backedUpRealPath, string $variant, TrashFolder $folder, ?TrashRecordHint $hint = null, ?WrittenFile $copy = null): Result
     {
-        $path = $this->getTrashVariantFile($anchorRealPath, $backedUpRealPath, $variant, $folder, $hint);
+        $path = $this->getTrashVariantFile($anchorRealPath, $backedUpRealPath, $variant, $folder, $hint, $copy);
         if ($path->isFailure()) {
             return $path;
         }

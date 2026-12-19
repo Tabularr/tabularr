@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Web\Services;
 
 use App\Config\SettingsRegistry;
+use App\Core\Files\FileTypeService;
 use App\Core\Utils\CountFormatter;
-use App\Library\Extensions\FileTypeService;
 use App\Library\Rename\SidecarFiles;
 use Closure;
 
