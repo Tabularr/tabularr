@@ -262,6 +262,8 @@ final class ViewEchoScanner
         'OptionName::names' => \App\Web\Presenters\OptionName::class,
         // A text's marks escape the text around each mark and the name inside it.
         'OptionName::keepMarks' => \App\Web\Presenters\OptionName::class,
+        // A text that carries its names in NameMarks escapes each part, and wraps each name in a fixed span.
+        'OptionName::marked' => \App\Web\Presenters\OptionName::class,
         // A flag's image escapes its glyph as the alt text, its source, and its title.
         'FlagIcon::renderFlagImg' => \App\Web\Presenters\FlagIcon::class,
         // An extension field's host escapes its id, its class, its suggested value and the

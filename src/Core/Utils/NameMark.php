@@ -6,9 +6,9 @@ namespace App\Core\Utils;
 
 /**
  * The mark of a name of a control, an option, a page, or a task inside a text that is stored or
- * passed as plain text, such as a task's reason for a file, a tool's line on Settings → Media
- * Tools, or an Events message, so the page draws the name in semibold as `OptionName::html()`
- * draws it in a view.
+ * passed as plain text, such as a task's reason for a file, a tool's line on
+ * Settings → Media Tools, or an Events message, so the page draws the name in semibold as
+ * `OptionName::html()` draws it in a view.
  *
  * A text is written with each name between asterisks, as a guide or a manual page writes it, and
  * {@see fromStars()} turns each such name into a mark of two invisible characters, U+2061 and

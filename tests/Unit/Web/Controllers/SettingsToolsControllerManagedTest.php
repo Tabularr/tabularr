@@ -12,6 +12,7 @@ use App\Core\Platform\HostPlatform;
 use App\Core\Process\ToolLocator;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\MercureSettings;
 use App\Tasks\Execution\TaskHandler;
@@ -185,7 +186,7 @@ final class SettingsToolsControllerManagedTest extends TestCase
         [$tesseract, $languages] = $this->ocrRows();
 
         self::assertSame(['tesseract', 'Tesseract', 'Not installed', true], [$tesseract['package'], $tesseract['label'], $tesseract['badge'][2], $tesseract['actionable']]);
-        self::assertSame('Optional. Convert Embedded Picture Subtitles to SRT Files needs it.', $tesseract['desc']);
+        self::assertSame(NameMark::fromStars('Optional. *Convert Embedded Picture Subtitles to SRT Files* needs it.'), $tesseract['desc']);
         self::assertSame(['sudo apt install tesseract-ocr'], $tesseract['instruction']?->commands);
         self::assertSame((new ByteFormatter())->format(15_400_601), $tesseract['size']);
         self::assertSame(['tesseract-languages', 'Other Subtitle Languages', 'Not installed', true], [$languages['package'], $languages['label'], $languages['badge'][2], $languages['actionable']]);
@@ -242,7 +243,7 @@ final class SettingsToolsControllerManagedTest extends TestCase
         $languages = $this->ocrRows()[1];
 
         self::assertSame(['2 of 3 installed', true], [$languages['badge'][2], $languages['actionable']]);
-        self::assertSame('Reads picture subtitles in Spanish and French. Install downloads the model of Italian.', $languages['desc']);
+        self::assertSame(NameMark::fromStars('Reads picture subtitles in Spanish and French. *Install* downloads the model of Italian.'), $languages['desc']);
         self::assertSame((new ByteFormatter())->format(3000), $languages['size']);
 
         $this->rendered = [];
@@ -261,7 +262,7 @@ final class SettingsToolsControllerManagedTest extends TestCase
         [$tesseract] = $this->ocrRows();
 
         self::assertSame(
-            ['English model not installed', true, 'Optional. Install downloads the model Tesseract reads English picture subtitles with.', null],
+            ['English model not installed', true, NameMark::fromStars('Optional. *Install* downloads the model Tesseract reads English picture subtitles with.'), null],
             [$tesseract['badge'][2], $tesseract['actionable'], $tesseract['desc'], $tesseract['instruction']],
         );
     }

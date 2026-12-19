@@ -3832,6 +3832,7 @@
         "Restore Latest",
         "Restore Original",
         "Retry",
+        "Retry Blocked {}",
         "Retry Deferred {}",
         "Retry Failed {}",
         "Retry Update",

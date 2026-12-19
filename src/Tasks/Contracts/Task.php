@@ -333,8 +333,8 @@ class Task
         // which also refuses the launch, and never here.
         /** @var array<string, list<\App\Core\Process\ExternalTool>> */
         public readonly array              $toolsFor = [],
-        // models: the models the task reads with, which a person installs on Settings → Media
-        // Tools, such as Tesseract's English model. Run Task names one that is not installed on
+        // models: the models the task reads with, which a person installs on
+        // Settings → Media Tools, such as Tesseract's English model. Run Task names one that is not installed on
         // the task's row with the button that installs it, and the task's manual page lists them.
         // A model only some files need still belongs here, because the row says so before a run,
         // while a run whose every file needs a missing one stops at its start through
