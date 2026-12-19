@@ -207,10 +207,10 @@ final readonly class LookForNewOrdersSystemTask implements ExecutableTask
         }
         $sentences[] = match (true) {
             !$serverRead && $refreshed === 0 => '',
-            $refreshed > 0 => 'Tabularr asked ' . $label . ' to refresh ' . ($refreshed === 1 ? 'one show' : CountFormatter::format($refreshed) . ' shows')
+            $refreshed > 0 => 'Tabularr asked ' . $label . ' for a metadata refresh of ' . ($refreshed === 1 ? 'one show' : CountFormatter::format($refreshed) . ' shows')
                 . '. ' . $label . ' takes a few seconds for each one, so an order it adds after that shows when you press Read Again from ' . $label . ' or open the dialog again.',
-            $allowed => $label . ' did not take the request to refresh the show.',
-            default  => 'Tabularr did not ask ' . $label . ' to refresh the show, because Allow Setting Episode Orders is off in its connection.',
+            $allowed => $label . ' did not take the request for a metadata refresh of the show.',
+            default  => 'Tabularr did not ask ' . $label . ' for a metadata refresh of the show, because Allow Setting Episode Orders is off in its connection.',
         };
 
         return implode(' ', array_filter([...$sentences, ...$problems], static fn(string $sentence): bool => $sentence !== ''));

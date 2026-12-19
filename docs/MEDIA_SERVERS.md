@@ -718,7 +718,7 @@ request and no walk.
   the stamp that moves when the server scans its folders. Plex's is `scannedAt`. The Jellyfin
   family's joins the end of the last completed `RefreshLibrary` run from `/ScheduledTasks`, read
   once per listing, with the library's newest `DateCreated` and item count from the probe, read
-  once per library, because a refresh of one library and the path scan Sonarr and Radarr ask for
+  once per library, because a library scan of one library and the path scan Sonarr and Radarr ask for
   run no task and move only the items. A move of any part both stamps give counts as a library
   scan, so a scan that changed nothing in the library is counted only when it ran the task. A failed Jellyfin family probe gives no
   library state, which an owed read takes as no answer. On a connection whose change feed the scan

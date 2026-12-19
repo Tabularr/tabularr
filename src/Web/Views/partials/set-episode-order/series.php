@@ -121,7 +121,7 @@ $fetchBusy = Icon::BusySpinner->html('fa-spin pm-busy');
             CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['data-set-order-hints-elsewhere' => true]) ?>
     <?php endif; ?>
     <?php if ($show !== null && $preview->groupsMissing && $mode === SetEpisodeOrderController::SET): ?>
-        <?php $refreshTip = $show->refreshedAt !== null && $dateFormatter !== null ? 'Plex last refreshed this series on ' . $dateFormatter->absolute($show->refreshedAt) . '.' : 'Asks Plex to refresh this series, which lists TMDB\'s other orders.'; ?>
+        <?php $refreshTip = $show->refreshedAt !== null && $dateFormatter !== null ? 'Plex last refreshed this series on ' . $dateFormatter->absolute($show->refreshedAt) . '.' : 'Asks Plex for a metadata refresh of this series, which lists TMDB\'s other orders.'; ?>
         <div data-set-order-refresh>
             <?= Callout::open(CalloutTone::Info, Icon::StatusInfo, small: true) ?>
                 <span>Plex lists only TMDB's aired order for this series.</span>
@@ -173,7 +173,7 @@ $fetchBusy = Icon::BusySpinner->html('fa-spin pm-busy');
             <div class="list-toolbar__end so-toolbar__end">
                 <?php if ($preview->readAt !== null): ?><?php $compact = false; require __DIR__ . '/read.php'; ?><?php endif; ?>
                 <?php if ($show !== null && $mode === SetEpisodeOrderController::SET): ?>
-                    <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" data-tooltip="Fetches the series' orders from TMDB and TVDB again and asks <?= ViewEscape::escape($preview->server) ?> to refresh the series."><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
+                    <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" data-tooltip="Fetches the series' orders from TMDB and TVDB again and asks <?= ViewEscape::escape($preview->server) ?> for a metadata refresh of the series."><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
                 <?php endif; ?>
                 <a class="btn btn--sm" href="/ui/title/<?= (int) $preview->titleId ?>/set-episode-order.csv?<?= ViewEscape::escape($query) ?>" download><?= Icon::Export->html() ?> Export Table as CSV</a>
             </div>
@@ -191,7 +191,7 @@ $fetchBusy = Icon::BusySpinner->html('fa-spin pm-busy');
         <div class="so-read-line">
             <?php $compact = false; require __DIR__ . '/read.php'; ?>
             <?php if ($show !== null && $mode === SetEpisodeOrderController::SET): ?>
-                <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" data-tooltip="Fetches the series' orders from TMDB and TVDB again and asks <?= ViewEscape::escape($preview->server) ?> to refresh the series."><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
+                <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" data-tooltip="Fetches the series' orders from TMDB and TVDB again and asks <?= ViewEscape::escape($preview->server) ?> for a metadata refresh of the series."><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
             <?php endif; ?>
         </div>
     <?php endif; ?>
