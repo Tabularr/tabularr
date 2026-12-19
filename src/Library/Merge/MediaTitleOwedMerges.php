@@ -55,6 +55,17 @@ class MediaTitleOwedMerges
     }
 
     /**
+     * Whether any title is owed a merge, or a connection turned on or off waits for its titles to be
+     * owed one, which {@see repay()} would merge.
+     *
+     * @return Result<bool>
+     */
+    public function anyOwed(): Result
+    {
+        return $this->owed->anyOwed();
+    }
+
+    /**
      * Owes the titles of each connection turned on or off a merge, then repays every owed merge, a
      * chunk at a time, and stops at the first failure, which leaves the rest owed.
      *

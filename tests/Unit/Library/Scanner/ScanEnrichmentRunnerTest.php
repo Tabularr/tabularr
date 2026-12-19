@@ -1178,17 +1178,22 @@ final class ScanEnrichmentRunnerTest extends TestCase
         $this->runEnrichment(new ScanGates(populateMediaInfo: true), rawDirs: [], cleanupDirs: ['/lib'], owedScanMerges: $debts);
     }
 
-    /** A scan that read only a changed NFO file has no title of its own to merge, and merges the ones it owes. */
+    /**
+     * A scan that changed no title merges the titles it owes all the same, because owed work that
+     * waits for an unrelated change breaks the scan contract, and a scan that read an NFO file
+     * repays even with nothing owed, because the people of an album join its artist's files then.
+     */
     #[DataProvider('nfoReadingScans')]
-    public function testAScanThatReadsNfoFilesRepaysTheMergesItOwesAlone(bool $reads, int $repaid): void
+    public function testAScanThatChangedNoTitleRepaysTheMergesItOwes(bool $reads, bool $owes, int $repaid): void
     {
         $this->mediainfoRepository->method('getLiveMediaFileIdsWithoutMediaInfo')->willReturn([]);
         $this->mergeService = $this->createMock(MetadataMergeService::class);
         $this->mergeService->expects(self::never())->method('mergeTitles');
         $owed = $this->createMock(\App\Library\Merge\MediaTitleOwedMerges::class);
-        $owed->expects(self::exactly($repaid))->method('repay')->willReturn(Result::successWithInt(1));
+        $owed->expects(self::exactly($repaid))->method('repay')->willReturn(Result::successWithInt($owes ? 1 : 0));
         $owed->method('oweRecordedConnections')->willReturn(Result::successWithInt(0));
-        $owed->method('owedTitles')->willReturn(Result::successWithInt(1));
+        $owed->method('owedTitles')->willReturn(Result::successWithInt($owes ? 1 : 0));
+        $owed->method('anyOwed')->willReturn(Result::successWithBool($owes));
         $libraries = FixedLibraryRegistry::of([new Library('lib', 'Lib', '', [new LibraryPath('/lib', 'movie', 1, null, false, readNfo: $reads)])]);
         $gates = new ScanGates(reconcileFiles: true);
         $registry = StubConnectionRegistry::allScanProviders()->providers();
@@ -1222,6 +1227,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
 
             return Result::successWithInt(3);
         });
+        $owed->method('anyOwed')->willReturn(Result::successWithBool(true));
         $owed->method('repay')->willReturn(Result::successWithInt(0));
         $gates = new ScanGates(reconcileFiles: true);
 
@@ -1230,11 +1236,13 @@ final class ScanEnrichmentRunnerTest extends TestCase
         self::assertSame(['owe', 'count'], array_slice($calls, 0, 2));
     }
 
-    /** @return iterable<string, array{bool, int}> */
+    /** @return iterable<string, array{bool, bool, int}> */
     public static function nfoReadingScans(): iterable
     {
-        yield 'a path reads' => [true, 1];
-        yield 'no path reads' => [false, 0];
+        yield 'a path reads, merges owed' => [true, true, 1];
+        yield 'a path reads, nothing owed' => [true, false, 1];
+        yield 'no path reads, merges owed' => [false, true, 1];
+        yield 'no path reads, nothing owed' => [false, false, 0];
     }
 
     /**

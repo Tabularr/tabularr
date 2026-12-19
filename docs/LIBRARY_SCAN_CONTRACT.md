@@ -3355,7 +3355,9 @@ merge. [METADATA_PROVIDERS.md](METADATA_PROVIDERS.md) is the role's contract bey
 - The final merge repays every owed merge, the `title-merge` rows of the ledger, through
   `mergeTitlesAfterSourceRemoval()`, because a failed fetch can clear the data that was a title's
   only source of a value. The clear writes the row in its own transaction, so a scan stopped before
-  its final merge leaves the debt for the next scan or the daily sweep.
+  its final merge leaves the debt for the next scan or the daily sweep. A scan that changed no title
+  repays them too, whenever the ledger owes one, because owed work never waits for an unrelated
+  change, and it pays one lookup of the ledger when it owes none.
 - A series' seasons and episodes are fetched with its title, in the order `EpisodeOrderChain`
   resolves. A series whose stored episodes were fetched in another order is due, so a changed
   order refetches it on the next pass of any kind that covers it. So is a title asked in another
