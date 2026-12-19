@@ -215,6 +215,40 @@ final class PathNavControllerTest extends TestCase
     }
 
     /**
+     * The check for a first subfolder asks the entries of a folder in small batches, in the order
+     * the folder lists them, and stops at the first batch that holds a folder, so a library folder
+     * of thousands of title folders on a share answers after its first few entries, while a folder
+     * with no subfolder among thousands of files still answers that it has none.
+     */
+    public function testTheFirstSubfolderCheckStopsAtTheFirstBatchThatHoldsAFolder(): void
+    {
+        $this->libraryRepository->method('listPathStrings')->willReturn(Result::successWithArray(['//nas/media']));
+        $disk = new \Tests\Support\Files\InProcessDiskQuestions();
+        $titles = array_map(static fn(int $i): string => 'Title ' . $i, range(1, 5000));
+        $files = array_map(static fn(int $i): string => 'File ' . $i . '.mkv', range(1, 5000));
+        $disk->answers[\App\Core\Process\WindowsLongPath::forPhp('//nas/media/Movies')] = $titles;
+        $disk->answers[\App\Core\Process\WindowsLongPath::forPhp('//nas/media/Loose')] = $files;
+        foreach ($titles as $title) {
+            $disk->answers[\App\Core\Process\WindowsLongPath::forPhp('//nas/media/Movies/' . $title)] = true;
+        }
+        foreach ($files as $file) {
+            $disk->answers[\App\Core\Process\WindowsLongPath::forPhp('//nas/media/Loose/' . $file)] = false;
+        }
+        $guard = new \App\Core\Files\UnreachableRootGuard(new \Tests\Support\Logging\SpyLogger(), new \Tests\Support\Clock\SettableMonotonicClock(), $disk, new \App\Core\Files\MountTable(sys_get_temp_dir() . '/tabularr-no-such-mounts-file'));
+
+        $movies = json_decode($this->controller($guard)->checkSubfolders(new \App\Web\Http\Request('GET', '/ui/path-nav/check-subfolders', ['paths' => ['//nas/media/Movies']]))->getBody(), true);
+        $moviesAsked = count(array_filter($disk->questions, static fn(array $question): bool => $question[0] === \App\Core\Files\DiskOps::IS_DIR));
+        $disk->questions = [];
+        $loose = json_decode($this->controller($guard)->checkSubfolders(new \App\Web\Http\Request('GET', '/ui/path-nav/check-subfolders', ['paths' => ['//nas/media/Loose']]))->getBody(), true);
+        $looseAsked = count(array_filter($disk->questions, static fn(array $question): bool => $question[0] === \App\Core\Files\DiskOps::IS_DIR));
+
+        self::assertSame(['ok' => true, 'data' => ['//nas/media/Movies' => true]], $movies);
+        self::assertLessThanOrEqual(\App\Web\Controllers\PathNavController::FIRST_BATCH, $moviesAsked);
+        self::assertSame(['ok' => true, 'data' => ['//nas/media/Loose' => false]], $loose);
+        self::assertSame(5000, $looseAsked);
+    }
+
+    /**
      * A share on another computer that no library names is never asked about, so a page that
      * names it cannot make the server open a connection to that computer.
      */
