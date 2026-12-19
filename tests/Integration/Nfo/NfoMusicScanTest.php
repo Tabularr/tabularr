@@ -27,6 +27,7 @@ use App\Library\Exclusions\ScanExclusionPolicyFactory;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\Libraries\LibraryRepository;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
+use App\Library\Owed\OwedWorkLedger;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Scanner\FileSearch;
 use App\Library\Scanner\ScanTitlePathCache;
@@ -97,7 +98,7 @@ final class NfoMusicScanTest extends LibraryMutationDatabaseTest
             $this->rows('SELECT name, genres_json, styles_json, formed_on, (SELECT value FROM shared_strings WHERE id = summary_id) AS biography FROM nfo_people'),
         );
         self::assertSame([['role_kind' => 'artist', 'media_title_id' => null], ['role_kind' => 'album', 'media_title_id' => $title]], $this->rows('SELECT role_kind, media_title_id FROM nfo_files ORDER BY role_kind DESC'));
-        self::assertSame([['media_title_id' => $title, 'data_went' => 0]], $this->rows('SELECT media_title_id, data_went FROM media_title_owed_merges'));
+        self::assertSame([['media_title_id' => $title, 'data_went' => 0]], $this->rows('SELECT media_title_id, data_went FROM owed_title_merges'));
 
         $this->opened = [];
         self::assertSame(0, $this->scan());
@@ -121,14 +122,14 @@ final class NfoMusicScanTest extends LibraryMutationDatabaseTest
         $album = $this->write('Lanternfish/First Light (2001)/album.nfo', '<album><title>A</title><musicbrainzreleasegroupid>' . self::OTHER . '</musicbrainzreleasegroupid></album>');
         $artist = $this->write('Lanternfish/artist.nfo', '<artist><name>A</name></artist>');
         $this->scan();
-        $this->exec('DELETE FROM media_title_owed_merges');
+        $this->exec('DELETE FROM owed_title_merges');
 
         $this->write('Lanternfish/First Light (2001)/album.nfo', '<album><title>Longer</title></album>');
         $this->write('Lanternfish/artist.nfo', '<artist><name>Longer</name></artist>');
         self::assertSame(2, $this->scan());
         self::assertSame([['title' => 'Longer']], $this->rows('SELECT title FROM nfo_titles'));
         self::assertSame([['name' => 'Longer']], $this->rows('SELECT name FROM nfo_people'));
-        self::assertSame([['media_title_id' => $title, 'data_went' => 1]], $this->rows('SELECT media_title_id, data_went FROM media_title_owed_merges'), 'An id that went leaves the album with the merge.');
+        self::assertSame([['media_title_id' => $title, 'data_went' => 1]], $this->rows('SELECT media_title_id, data_went FROM owed_title_merges'), 'An id that went leaves the album with the merge.');
 
         unlink($album);
         unlink($artist);
@@ -143,11 +144,11 @@ final class NfoMusicScanTest extends LibraryMutationDatabaseTest
         $this->album('Lanternfish/First Light (2001)');
         $this->write('Lanternfish/First Light (2001)/album.nfo', '<album><title>A</title><style>B</style></album>');
         $this->scan();
-        $this->exec('DELETE FROM media_title_owed_merges');
+        $this->exec('DELETE FROM owed_title_merges');
         $this->exec('UPDATE nfo_files SET read_owed = 1, content_hash = NULL');
 
         self::assertSame(1, $this->scan(changed: []));
-        self::assertSame([], $this->rows('SELECT media_title_id FROM media_title_owed_merges'));
+        self::assertSame([], $this->rows('SELECT media_title_id FROM owed_title_merges'));
     }
 
     /** A scan of an album folder alone, as a watcher's is, lists no folder above it. */
@@ -246,7 +247,7 @@ final class NfoMusicScanTest extends LibraryMutationDatabaseTest
         $release = static fn(string $id): string => '<album><title>A</title><musicbrainzreleasegroupid>' . self::OTHER . '</musicbrainzreleasegroupid><musicbrainzalbumid>' . $id . '</musicbrainzalbumid></album>';
         $this->write('A/One/album.nfo', $release(self::LANTERNFISH));
         $this->scan();
-        $this->exec('DELETE FROM media_title_owed_merges');
+        $this->exec('DELETE FROM owed_title_merges');
 
         $file = $this->write('A/Two/album.nfo', $release(self::LANTERNFISH));
         $this->scan();
@@ -459,8 +460,8 @@ final class NfoMusicScanTest extends LibraryMutationDatabaseTest
     /** @return list<array<string, mixed>> the merges owed, which are settled */
     private function owed(): array
     {
-        $owed = $this->rows('SELECT media_title_id, data_went FROM media_title_owed_merges ORDER BY media_title_id');
-        $this->exec('DELETE FROM media_title_owed_merges');
+        $owed = $this->rows('SELECT media_title_id, data_went FROM owed_title_merges ORDER BY media_title_id');
+        $this->exec('DELETE FROM owed_title_merges');
 
         return $owed;
     }
@@ -602,7 +603,7 @@ final class NfoMusicScanTest extends LibraryMutationDatabaseTest
 
     private function join(): NfoJoin
     {
-        return new NfoJoin($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory));
+        return new NfoJoin($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)));
     }
 
     private function idChanges(): NfoIdChanges
@@ -614,7 +615,7 @@ final class NfoMusicScanTest extends LibraryMutationDatabaseTest
         return new NfoIdChanges(
             new NfoTitleIdRepository($this->main, $this->registry(), $this->logger, $this->factory),
             $providers,
-            new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory),
+            new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)),
         );
     }
 

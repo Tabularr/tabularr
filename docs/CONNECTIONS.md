@@ -783,7 +783,7 @@ is read against `ServarrTitleHolder`.
 
 A title that moves while Sonarr or Radarr does not answer moves here anyway, and the service
 keeps the old folder. `ServarrProcessor::syncTitleFolderPath()` then records the new folder in
-`mediamanager_owed_paths`, with the folder the title left, and logs a warning that says it is
+the owed work ledger as a `media-manager-path` row, with the folder the title left, and logs a warning that says it is
 owed. `ServarrOwedPathSender` sends it the first time the service answers: `ServarrTitleHolder`
 asks before every check above, and each media manager sync asks before it reads the
 connection. Without the record, the original would be refused as a copy of the folder it left.
@@ -920,7 +920,7 @@ container, and `VOCABULARY` is empty. CODING_STANDARDS "Layers" has the whole ta
 `App\Connections\Registry` also declares `ConnectionUseChange`, which `ConnectionRepository::syncFromConfig()`
 tells, inside the save's transaction, the IDs of every connection the save took into use or out of it.
 `ConnectionUseOwedMerges` in `App\Library\Merge` implements it and records each connection among them
-in `connection_owed_title_merges`, whose titles the next repayment of owed merges owes a merge, so the
+in the owed work ledger as a `connection-title-merges` row, whose titles the next repayment of owed merges owes a merge, so the
 registry reaches the merge without naming a layer above it.
 METADATA_PROVIDERS.md ["Which connection's row counts"](METADATA_PROVIDERS.md#which-connections-row-counts)
 says why.

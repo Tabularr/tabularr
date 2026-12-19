@@ -20,6 +20,7 @@ use App\Library\Exclusions\ScanExclusionPolicyFactory;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaInfo\MediaInfoDerivation;
 use App\MediaInfo\Models\MediaInfoRecord;
+use App\MediaInfo\Services\MediaInfoReadFollowUp;
 use App\Tasks\Jobs\ActiveLibraryScans;
 use App\Tasks\System\MediaInfoDerivationDuty;
 use Override;
@@ -54,6 +55,11 @@ final class MediaInfoDerivationDutyTest extends TestCase
     private SpyLogger $logger;
 
     private bool $scanning = false;
+
+    private ?MediaInfoReadFollowUp $followUp = null;
+
+    /** @var list<int> The files the follow-up of a read was given. */
+    private array $followedUp = [];
 
     protected function setUp(): void
     {
@@ -297,6 +303,51 @@ final class MediaInfoDerivationDutyTest extends TestCase
         $this->assertASecondPassChangesNothing();
     }
 
+    /**
+     * 762 1 MUSIC-TAGS-IN-THE-DERIVATION: a song's music values are worked out again by the present
+     * rules from the tags MediaInfo gave, which its row keeps, here a release type that a joined tag
+     * names, and the song goes through what follows a read, so it moves to the track its tags name.
+     */
+    public function testASongsMusicTagsAreWorkedOutAgainFromTheTagsMediaInfoGave(): void
+    {
+        $this->released(1, ['duration' => 200.0, 'derivation_version' => 4, 'given_json' => '{}']);
+        $this->insert('mediainfo_music_tags', ['media_file_id' => 1, 'album' => 'Album', 'release_type' => 'album / compilation', 'track_position' => 3,
+            'given_json' => '{"album":["Album"],"releasetype":["album / compilation"],"tracknumber":["4/12"]}']);
+        $this->followUp = $this->createMock(MediaInfoReadFollowUp::class);
+        $this->followUp->expects(self::atLeastOnce())->method('filesRead')->willReturnCallback(function (array $ids): void {
+            foreach ($ids as $id) {
+                $this->followedUp[] = RowCast::int($id);
+            }
+        });
+
+        $this->runToTheEnd();
+
+        self::assertSame([1 => ['Album', 'Album', 4, 12]], $this->column('mediainfo_music_tags', 'album', 'release_type', 'track_position', 'track_position_total'));
+        self::assertSame([1], $this->followedUp, 'The song goes through what follows a read.');
+        $this->assertASecondPassChangesNothing();
+    }
+
+    /**
+     * A song stored before Tabularr kept the tags MediaInfo gave is worked out from the values its row
+     * holds, which the row keeps as its tags from then on, and what the present rules leave as it was
+     * stays.
+     */
+    public function testASongStoredBeforeItsTagsWereKeptIsWorkedOutFromTheValuesItHolds(): void
+    {
+        $this->released(1, ['duration' => 200.0, 'derivation_version' => 4, 'given_json' => '{}']);
+        $this->insert('mediainfo_music_tags', ['media_file_id' => 1, 'album' => 'Album', 'album_performer' => 'A; B', 'release_type' => 'ep',
+            'track_position' => 3, 'part_position' => 2, 'musicbrainz_recording_id' => 'rec', 'musicbrainz_track_id' => 'trk', 'original_released_date' => '1997-05-06', 'cover' => 1]);
+
+        $this->runToTheEnd();
+
+        self::assertSame(
+            [1 => ['Album', 'A; B', 'EP', 3, 2, 'rec', 'trk', 1997, 1]],
+            $this->column('mediainfo_music_tags', 'album', 'album_performer', 'release_type', 'track_position', 'part_position', 'musicbrainz_recording_id', 'musicbrainz_track_id', 'original_year', 'cover'),
+        );
+        self::assertStringContainsString('"musicbrainz_trackid":["rec"]', RowCast::string($this->db->querySingle('SELECT given_json FROM mediainfo_music_tags')));
+        $this->assertASecondPassChangesNothing();
+    }
+
     /** A file a scan or a task read again after the duty read its rows keeps the new read. */
     public function testAFileReadAgainMeanwhileKeepsItsNewRead(): void
     {
@@ -309,7 +360,7 @@ final class MediaInfoDerivationDutyTest extends TestCase
         $counts = $repository->storeDerived([['stored' => $stored, 'derived' => MediaInfoDerivation::again($stored)]]);
 
         self::assertTrue($counts->isSuccess(), $counts->getMessage());
-        self::assertSame(['stored' => 0, 'changed' => 0], $counts->getValue());
+        self::assertSame(['stored' => 0, 'changed' => 0, 'music' => []], $counts->getValue());
         self::assertSame([5.0, 0], [$this->db->querySingle('SELECT duration FROM mediainfo_general_tracks'), $this->db->querySingle('SELECT derivation_version FROM mediainfo_general_tracks')]);
     }
 
@@ -328,7 +379,7 @@ final class MediaInfoDerivationDutyTest extends TestCase
         $counts = $repository->storeDerived([['stored' => $stored, 'derived' => MediaInfoDerivation::again($stored)]]);
 
         self::assertTrue($counts->isSuccess(), $counts->getMessage());
-        self::assertSame(['stored' => 0, 'changed' => 0], $counts->getValue());
+        self::assertSame(['stored' => 0, 'changed' => 0, 'music' => []], $counts->getValue());
         self::assertSame(5.0, $this->db->querySingle('SELECT duration FROM mediainfo_general_tracks'));
     }
 
@@ -350,7 +401,7 @@ final class MediaInfoDerivationDutyTest extends TestCase
         $counts = $repository->storeDerived([['stored' => $stored, 'derived' => MediaInfoDerivation::again($stored)]]);
 
         self::assertTrue($counts->isSuccess(), $counts->getMessage());
-        self::assertSame(['stored' => 0, 'changed' => 0], $counts->getValue());
+        self::assertSame(['stored' => 0, 'changed' => 0, 'music' => []], $counts->getValue());
         self::assertSame($afterWriter, $this->column('mediainfo_video_tracks', 'statistics_writer', 'bit_rate_figure', 'bit_rate_figure_source'));
         self::assertSame(0, $this->db->querySingle('SELECT waits_for_read FROM mediainfo_general_tracks'));
     }
@@ -367,7 +418,7 @@ final class MediaInfoDerivationDutyTest extends TestCase
         $repository = $this->repository();
         $stored = self::assertSucceededRecord($repository->findStoredRecordByMediaFileId(1));
         $counts = $repository->storeDerived([['stored' => $stored, 'derived' => MediaInfoDerivation::again($stored)]]);
-        self::assertSame(['stored' => 1, 'changed' => 1], $counts->getValue());
+        self::assertSame(['stored' => 1, 'changed' => 1, 'music' => []], $counts->getValue());
 
         $writer = $repository->storeStatisticsWriter($stored, 'mkvmerge');
 
@@ -439,7 +490,7 @@ final class MediaInfoDerivationDutyTest extends TestCase
         $scans = self::createStub(ActiveLibraryScans::class);
         $scans->method('any')->willReturnCallback(fn(): Result => Result::successWithBool($this->scanning));
 
-        return new MediaInfoDerivationDuty($this->repository(), $scans, $this->clock, new ResultHandler($this->logger), $this->logger);
+        return new MediaInfoDerivationDuty($this->repository(), $scans, $this->clock, new ResultHandler($this->logger), $this->logger, $this->followUp ?? self::createStub(MediaInfoReadFollowUp::class));
     }
 
     private function repository(): MediaInfoRepository
@@ -566,7 +617,7 @@ final class MediaInfoDerivationDutyTest extends TestCase
     private function everything(): array
     {
         $all = [];
-        foreach (['mediainfo_general_tracks', 'mediainfo_video_tracks', 'mediainfo_audio_tracks', 'mediainfo_text_tracks'] as $table) {
+        foreach (['mediainfo_general_tracks', 'mediainfo_video_tracks', 'mediainfo_audio_tracks', 'mediainfo_text_tracks', 'mediainfo_music_tags'] as $table) {
             $read = $this->db->query('SELECT * FROM ' . $table . ' ORDER BY media_file_id, rowid');
             self::assertNotFalse($read);
             while (($row = $read->fetchArray(SQLITE3_ASSOC)) !== false) {

@@ -35,6 +35,7 @@ abstract class LibraryMutationDatabaseTest extends TestCase
         $this->main->method('getDatabasePath')->willReturn($this->databasePath());
         $this->factory = new SqliteRunnerFactory();
         (new CurrentSchema($this->main, new SchemaDdlOperations($this->main, $this->logger)))->create();
+        OwedWorkViews::create($this->db);
         $this->transaction = new MediaWriteTransaction($this->main, $this->logger, $this->factory);
     }
 

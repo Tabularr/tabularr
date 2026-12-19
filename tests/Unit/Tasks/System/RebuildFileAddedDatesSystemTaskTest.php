@@ -15,6 +15,7 @@ use App\Library\Merge\MediaTitleOwedMerges;
 use App\Library\Merge\MetadataMergeService;
 use App\Library\Merge\MetadataSourcePrecedence;
 use App\Library\Merge\ScanOwedMergeRepository;
+use App\Library\Owed\OwedWorkLedger;
 use App\Library\Statistics\FileAddedDatesOwed;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Execution\Context\TaskExecutionContext;
@@ -192,7 +193,7 @@ final class RebuildFileAddedDatesSystemTaskTest extends LibraryMutationDatabaseT
     {
         $this->events = [];
         $task = new RebuildFileAddedDatesSystemTask(
-            new FileAddedDatesOwed($this->main, $this->factory, self::createStub(LoggerInterface::class), new SettableMonotonicClock()),
+            new FileAddedDatesOwed($this->main, $this->factory, self::createStub(LoggerInterface::class), new SettableMonotonicClock(), new OwedWorkLedger($this->main, self::createStub(LoggerInterface::class), $this->factory)),
             new TaskDeadline(new SettableMonotonicClock()),
         );
 
@@ -234,7 +235,7 @@ final class RebuildFileAddedDatesSystemTaskTest extends LibraryMutationDatabaseT
     /** @return array<int, int> */
     private function owed(): array
     {
-        return $this->pairs('SELECT connection_id, after_file_id FROM connection_owed_file_dates ORDER BY connection_id');
+        return $this->pairs('SELECT connection_id, after_file_id FROM owed_file_dates ORDER BY connection_id');
     }
 
     /** @return array<int, int> */

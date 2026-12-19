@@ -31,8 +31,9 @@ use App\Core\Utils\RowCast;
  * {@see AlbumEditions}, which a scan asks too: the song of the release that holds most of the album
  * stays on the track, and each other song gets a track at the same disc and number on its release's
  * edition, named by its MusicBrainz release ID, else by its album tag, with its own tags' title,
- * MusicBrainz IDs, and duration. Its line's link to the shared track is kept in the link history and
- * a link to its own track is added, its side files follow it, and its media server rows follow it,
+ * MusicBrainz IDs, and duration. Its line's link moves from the shared track to its own track with no
+ * link history, because the shared track was a wrong merge rather than a track the song was on, its
+ * side files follow it, and its media server rows follow it,
  * while the Lidarr rows stay on the shared track, which Lidarr reads as the album's own edition. A
  * value the shared track took from the song that left it, such as its title, becomes the staying
  * song's. One transaction covers it, so a failure changes nothing, and a second run finds nothing to
@@ -290,8 +291,10 @@ final class V360MusicEditions implements MigrationStep
     }
 
     /**
-     * Keeps the links of the song's line and of its side files' lines to the shared track in the link
-     * history, points them at the song's own track at the same position, and moves its media server rows.
+     * Points the links of the song's line and of its side files' lines from the shared track to the
+     * song's own track at the same position, and moves its media server rows. The links it moves keep
+     * no link history, because the shared track was the wrong merge of every release onto the album's
+     * tracks, so History would list the other release's song as a track the file was once on.
      *
      * @param array<string, mixed> $song
      * @return Result<null>
@@ -307,9 +310,6 @@ final class V360MusicEditions implements MigrationStep
             ':now' => [$now, SQLITE3_TEXT],
         ];
         foreach ([
-            'keep the links' => 'INSERT INTO media_entry_item_spans (media_entry_id, media_item_id, position, started_at, ended_at)
-                 SELECT media_entry_id, media_item_id, position, created_at, :now FROM media_entry_items
-                  WHERE media_entry_id = :shared AND (media_item_id = :item OR media_item_id IN (SELECT c.id FROM media_items c WHERE c.video_item_id = :item))',
             'move the links' => 'UPDATE media_entry_items SET media_entry_id = :entry, created_at = :now
                   WHERE media_entry_id = :shared AND (media_item_id = :item OR media_item_id IN (SELECT c.id FROM media_items c WHERE c.video_item_id = :item))',
             'move the server rows' => 'UPDATE mediaserver_entries SET media_entry_id = :entry

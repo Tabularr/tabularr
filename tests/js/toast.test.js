@@ -76,6 +76,16 @@ describe("showing a toast", () => {
     });
 
     /**
+     * A sentence the server sent carries each name it holds between two marks, which a toast, a
+     * plain text, shows as the name's words alone, so a copied message carries no hidden characters.
+     */
+    it("shows a marked name as its words, without the marks", () => {
+        toast.error("Press \u2061Install\u2062 beside \u2061Tesseract\u2062.");
+
+        expect(document.querySelector(".toast__msg").textContent).toBe("Press Install beside Tesseract.");
+    });
+
+    /**
      * An error interrupts; the other three do not. Announcing everything as an
      * alert makes a screen reader cut the user off for a routine confirmation.
      */

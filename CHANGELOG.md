@@ -620,6 +620,13 @@ All notable changes to this project are documented here. The format follows
   Settings → Media Tools → Custom Executable Paths after a tool that cannot run. A tooltip, the
   settings search, a log file, and the command line write the same words plain, and the search of
   Run Task finds a description by the words a person reads.
+- **UI — The Tracklist names each release of an album other than the album's own.** The songs of
+  another release, such as a deluxe edition in the same album folder, come under a row that names
+  the release by its album tag, or by its MusicBrainz release ID when the songs hold no album tag.
+- **MediaInfo — A correction of how Tabularr reads a song's music tags reaches every song by
+  itself.** Each song keeps the music tags MediaInfo gave, so when a later version reads them
+  differently, the background runner works out the song's values again from what it kept, with no
+  new read of the file.
 - **Tasks — Picture subtitles are called image-based subtitles.** Every page and guide that said
   picture subtitle, such as the manual pages of Convert to MP4 and Repair Duration Mismatch, says
   image-based subtitle, as Edit Subtitles already did.
@@ -1237,6 +1244,35 @@ All notable changes to this project are documented here. The format follows
   a VobSub index with no .sub file beside it, and counts the reasons with a line for each when
   they differ. A run from an earlier version that Embed Subtitles blocked can still be retried
   with Retry Blocked.
+- **Tasks — Add SRT Track from Image-Based Subtitles names a missing Tesseract model.** Its tile in
+  Run Task now says when Tesseract's English model is not installed and where to install it, and a
+  run whose every video waits for a model stops before its first video with one sentence, as
+  Convert Embedded Image-Based Subtitles to SRT Files does, where the run opened each video only to
+  skip it.
+- **Tasks — A missing tool's step stands right after that tool.** Where the tile in Run Task, or a
+  run that stops before its first file, names a missing tool and a missing model, each step follows
+  the tool or the model it mends, so "Set its location" no longer stands after the model's sentence.
+- **API — A webhook and the API carry plain words.** A notification sent to a webhook, a
+  chat, or a script, and an answer of the API, no longer carry the two invisible characters that
+  mark a name, such as the button Install in a run's sentence about a missing model, and a toast
+  shows a name as its words alone.
+- **Tasks — A staged output on a drive that does not answer reads Drive not answering.** Staged
+  Files showed a red Missing for the output of a run whose drive gave no answer, such as a network
+  share that is asleep, as if the file were gone, and offered no way to tell. It now reads Drive not
+  answering, without the play button, until the drive answers.
+- **Tasks — Image-based in place of picture in the last texts.** The description of Set Languages of
+  Undetermined Subtitle Tracks and the manual pages of that task and of Convert to MP4 say
+  image-based, as every other text does.
+- **Library — A file a task rewrote keeps the File Added date it was first added on.** A file that
+  Edit Tracks, Embed Subtitles, a conversion, a rename, or a move replaced with a new version took
+  the new version's modified time as its File Added date when no media server dates it, so the
+  Recently Added files and the Files view of the Added chart listed it as new. It now reads the
+  oldest modified time of the versions that came one after another up to it.
+- **Library — A lyrics file goes with its song.** A lyrics file of an album, such as `01 - Tide.lrc`
+  beside `01 - Tide.flac` or in a `Subs` folder below it, now goes on its song's line, as a subtitle
+  goes on its video's, so the song's History lists it. The update gives the lyrics
+  files a library already holds their songs, where the file names match in letter case, and the
+  next library scan of an album gives the rest.
 - **UI — A dialog opened from a menu gives the focus back to the menu's button.** Closing a dialog
   that a row of a menu opened, such as an entry of the Task Monitor's Files menu, put the focus on
   the dialog under it or the first control of the area, because the menu had closed. The focus now

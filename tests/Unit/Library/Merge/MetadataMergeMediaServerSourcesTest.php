@@ -460,7 +460,7 @@ final class MetadataMergeMediaServerSourcesTest extends TestCase
             new MetadataSourcePrecedence($settings, new ResultHandler($logger)),
             new ResultHandler($logger),
             $logger,
-            serverItems: $judging ? new MediaServerAnotherWorkRepository($main, new SqliteRunnerFactory(), $logger, new \App\Library\Identity\PeopleRepository($main, new SqliteRunnerFactory(), $logger), self::createStub(\App\MetadataProvider\MetadataProviderIdChanges::class), new \App\Library\Merge\MediaTitleOwedMergeRepository($main, $logger, new SqliteRunnerFactory())) : null,
+            serverItems: $judging ? new MediaServerAnotherWorkRepository($main, new SqliteRunnerFactory(), $logger, new \App\Library\Identity\PeopleRepository($main, new SqliteRunnerFactory(), $logger), self::createStub(\App\MetadataProvider\MetadataProviderIdChanges::class), new \App\Library\Merge\MediaTitleOwedMergeRepository($main, $logger, new SqliteRunnerFactory(), new \App\Library\Owed\OwedWorkLedger($main, $logger, new SqliteRunnerFactory()))) : null,
         );
     }
 

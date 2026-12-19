@@ -128,6 +128,20 @@ final class MusicTagNormalizerTest extends TestCase
         self::assertSame(1, $music->cover);
     }
 
+    /**
+     * 762 1 MUSIC-TAGS-IN-THE-DERIVATION: the row keeps the tags MediaInfo gave that the rules read,
+     * from the top level and the extra map, and the rules make the same row of them again, so a later
+     * version works a song's values out without a read. A tag the rules do not read is not kept.
+     */
+    public function testTheRowKeepsTheTagsMediaInfoGaveAndTheRulesMakeTheSameRowOfThem(): void
+    {
+        $music = $this->normalizer->normalize(['Album' => 'X', 'Track_Position' => '4', 'Encoded_Library' => 'LAME'], ['MUSICBRAINZ_ALBUMID' => 'rel', 'ARTIST' => 'A / B', 'Unrelated' => 'z'], 7);
+
+        self::assertInstanceOf(MediaInfoMusic::class, $music);
+        self::assertSame(['album' => ['X'], 'track_position' => ['4'], 'musicbrainz_albumid' => ['rel'], 'artist' => ['A / B']], $music->given);
+        self::assertEquals($music, MusicTagNormalizer::fromGiven($music->given, 7));
+    }
+
     public function testNonMusicGeneralTrackWithOnlyTitleYieldsNoRow(): void
     {
         // A movie's General.Title must never spawn a music row.

@@ -76,14 +76,14 @@ enum ScannedData implements Consequence
             self::TitleSources => [
                 'mediamanager_entries', 'mediamanager_released_titles', 'mediamanager_title_absences', 'mediamanager_titles', 'mediamanager_volumes',
                 'mediaserver_entries', 'mediaserver_titles', 'mediaserver_volumes',
-                'metadataprovider_entries', 'metadataprovider_entry_matches', 'metadataprovider_episode_orders', 'metadataprovider_titles', 'metadataprovider_volumes', 'media_title_owed_merges',
+                'metadataprovider_entries', 'metadataprovider_entry_matches', 'metadataprovider_episode_orders', 'metadataprovider_titles', 'metadataprovider_volumes',
                 'metadataprovider_title_keywords', 'metadataprovider_title_companies', 'metadataprovider_title_ratings', 'metadataprovider_title_lists',
                 'metadataprovider_releases', 'metadataprovider_trailers', 'metadataprovider_awards', 'metadataprovider_inspirations', 'metadataprovider_links',
                 'nfo_entries', 'nfo_files', 'nfo_titles', 'nfo_volumes',
             ],
             self::Tags => ['media_title_tags', 'title_tag_removals', 'runtime.title_tag_changes'],
             self::Choices => ['media_title_metadata_choices', 'metadataprovider_title_choices', 'media_title_split_choices', 'media_title_events', 'tag_definition_titles', 'tag_mapping_exclusions', 'media_title_folder_choices', 'media_subtitle_checks', 'media_new_subtitles.media_subtitle_check_id'],
-            self::WaitingChanges => ['mediamanager_owed_paths', 'tag_mapping_titles', 'tag_connection_items'],
+            self::WaitingChanges => ['scan_owed_work_items', 'tag_mapping_titles', 'tag_connection_items'],
             self::FirstScan => ['library_paths.first_scanned_at', 'library_paths.first_scan_started_at'],
         };
     }

@@ -94,7 +94,7 @@ final class V208MergedTextsTest extends LibraryMutationDatabaseTest
         $sweeper->method('run')->willReturn(Result::successWithInt(0));
         $mercure = self::createStub(\App\Realtime\Mercure\MercurePublisher::class);
         $mercure->method('publishEvent')->willReturn(\App\Core\Models\Result::success());
-        $task = new RebuildTitleMetadataSystemTask($merge, $precedence, $this->logger, $debts, $mercure, new \App\Core\Utils\ResultHandler($this->logger), $sweeper, new \App\Library\Merge\MediaTitleOwedMerges(new \App\Library\Merge\MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory), $merge));
+        $task = new RebuildTitleMetadataSystemTask($merge, $precedence, $this->logger, $debts, $mercure, new \App\Core\Utils\ResultHandler($this->logger), $sweeper, new \App\Library\Merge\MediaTitleOwedMerges(new \App\Library\Merge\MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new \App\Library\Owed\OwedWorkLedger($this->main, $this->logger, $this->factory)), $merge));
         $repaid = $task->execute(new TaskExecutionContext(12, TaskKeys::of(RebuildTitleMetadataSystemTask::class), [], [], null), self::createStub(TaskProgressReporter::class));
 
         self::assertTrue($repaid->isSuccess(), $repaid->getMessage());

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration\MediaManager\Repositories;
 
 use App\Core\Database\SqliteRunnerFactory;
+use App\Library\Owed\OwedWorkLedger;
 use App\MediaManager\Models\MediaManagerOwedPath;
 use App\MediaManager\Repositories\MediaManagerOwedPathRepository;
 use PHPUnit\Framework\TestCase;
@@ -21,7 +22,7 @@ final class MediaManagerOwedPathRepositoryTest extends TestCase
     {
         $this->createJobDatabase();
         $this->db->enableExceptions(false);
-        $this->repository = new MediaManagerOwedPathRepository($this->library, $this->logger, new SqliteRunnerFactory());
+        $this->repository = new MediaManagerOwedPathRepository($this->library, $this->logger, new SqliteRunnerFactory(), new OwedWorkLedger($this->library, $this->logger, new SqliteRunnerFactory()));
         $this->db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr', 'Sonarr', 'sonarr'), (2, 'radarr', 'Radarr', 'radarr')");
         $this->db->exec("INSERT INTO media_titles (id, title_path, kind, created_at, updated_at) VALUES
             (1, '/tv/ANIME-DUB/Show', 'series', '2026-11-11 10:00:00', '2026-11-11 10:00:00'),

@@ -7,7 +7,8 @@ namespace App\Library\Files;
 use App\Core\Utils\RowCast;
 
 /**
- * One `media_owed_trash_records` row: a move into the trash that no ledger records yet.
+ * One trash record of the owed work ledger: a move into the trash that no ledger of the trash
+ * records yet.
  *
  * `$sourcePath` is where the bytes were, and `$anchorPath` the library file the copy belongs
  * to, which differs for a backup of an extracted track. The process that moves the file is

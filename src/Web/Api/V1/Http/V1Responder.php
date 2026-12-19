@@ -123,7 +123,8 @@ final class V1Responder
      */
     private static function encode(Request $request, array $body, int $status, string $mediaType): Response
     {
-        $json = Json::encodeDisplayValue($body);
+        // A reader of the API draws each text as it is, so a name stored in its mark leaves as plain words.
+        $json = Json::encodeDisplayValue(NameMark::plainIn($body));
         if ($json === null) {
             $failure = new Problem(ErrorCode::InternalError, 'The response could not be encoded as JSON.');
             $json = (string) Json::encodeValue($failure->toArray($request->requestId()));

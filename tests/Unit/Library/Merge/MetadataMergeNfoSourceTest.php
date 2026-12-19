@@ -24,6 +24,7 @@ use App\Library\Merge\MetadataSourcePrecedence;
 use App\Library\MetadataChoices\LibraryPathChoices;
 use App\Library\MetadataChoices\MetadataChoiceResolver;
 use App\Library\MetadataChoices\TitleMetadataChoiceRepository;
+use App\Library\Owed\OwedWorkLedger;
 use App\Library\Scanner\TitleMetadataParser;
 use App\Library\TitleNames\TitleNameRepository;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
@@ -725,7 +726,7 @@ final class MetadataMergeNfoSourceTest extends LibraryMutationDatabaseTest
 
     private function joined(): void
     {
-        $owed = new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory);
+        $owed = new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory));
         self::assertTrue(new NfoJoin($this->main, $this->logger, $this->factory, $owed)->chooseWinnersAfter(new NfoLostValues([1], [20]))->isSuccess());
     }
 
@@ -737,7 +738,7 @@ final class MetadataMergeNfoSourceTest extends LibraryMutationDatabaseTest
 
     private function owe(): void
     {
-        self::assertTrue(new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory)->owe([1])->isSuccess());
+        self::assertTrue(new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory))->owe([1])->isSuccess());
     }
 
     private function repaid(?ChangedRows $changes = null): void
@@ -750,9 +751,9 @@ final class MetadataMergeNfoSourceTest extends LibraryMutationDatabaseTest
             new TitleNameRepository($this->main, $this->logger, $this->factory),
             $this->transaction,
         );
-        $repaid = new MediaTitleOwedMerges(new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory), $this->service(), $names)->repay(changes: $changes);
+        $repaid = new MediaTitleOwedMerges(new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)), $this->service(), $names)->repay(changes: $changes);
         self::assertTrue($repaid->isSuccess(), $repaid->getMessage());
-        self::assertSame([], $this->rows('SELECT * FROM media_title_owed_merges'));
+        self::assertSame([], $this->rows('SELECT * FROM owed_title_merges'));
     }
 
     private function service(bool $reads = true): MetadataMergeService
@@ -787,7 +788,7 @@ final class MetadataMergeNfoSourceTest extends LibraryMutationDatabaseTest
             nfoUnheldIds: new NfoUnheldIds(
                 new MetadataProviderConversionAbsenceRepository($this->main, $this->logger, $this->factory),
                 new NfoTitleIdRepository($this->main, $libraries, $this->logger, $this->factory),
-                new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory),
+                new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)),
                 new MetadataProviderTitlesRegistry([FakeMetadataProviderTitles::TYPE => new FakeMetadataProviderTitles()]),
             ),
         );

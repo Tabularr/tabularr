@@ -28,6 +28,7 @@ use App\Library\Identity\PeopleRepository;
 use App\Library\Libraries\LibraryAffinityRefresh;
 use App\Library\Libraries\LibraryRepository;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
+use App\Library\Owed\OwedWorkLedger;
 use App\Library\TitleNames\TitleNameRepository;
 use App\Library\ValueObjects\ScanGates;
 use App\MediaManager\MediaManagerDeepLinks;
@@ -762,7 +763,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
             new MetadataProviderMatchRepository($this->main, $this->logger, $this->factory),
             $this->decisions(),
             new MetadataProviderTitleChoiceRepository($this->main, $this->logger, $this->factory),
-            new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory)),
+            new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory))),
             new MetadataProviderSourceIdRepository($this->main, $this->logger, $this->factory),
             new MetadataProviderTitlesRegistry([self::TMDB => $tmdb, self::TVDB => $tvdb]),
             new MetadataProviderArtworkRegistry([]),
@@ -1136,7 +1137,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
             new MetadataProviderSourceIdRepository($this->main, $this->logger, $this->factory),
             new MetadataProviderTitleChoiceRepository($this->main, $this->logger, $this->factory),
             new MetadataProviderMatchRepository($this->main, $this->logger, $this->factory),
-            new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory)),
+            new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory))),
             new PeopleRepository($this->main, $this->factory, $this->logger),
             new MatchEvidenceRepository($this->main, $this->logger, $this->factory),
             new MetadataProviderMatcher(),

@@ -386,7 +386,7 @@ final class LibraryPathMetadataTest extends LibraryMutationDatabaseTest
         $chain = new EpisodeOrderChain($titleChoices, new MetadataProviderSourceIdRepository($this->main, $this->logger, $this->factory), $libraries, $providers, new EpisodeOrderRepository($this->main, $this->logger, $this->factory));
         $locales = new ProviderLocaleCatalog(new LanguageCatalog(new LanguageUtils()), new CountryCatalog());
         $orders = new MetadataChoiceOrders(
-            new MetadataProviderEpisodeRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory)),
+            new MetadataProviderEpisodeRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory))),
             $titleChoices,
             $chain,
             $precedence,

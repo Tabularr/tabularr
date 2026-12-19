@@ -60,13 +60,13 @@ final class MediaIdentityPurgeListsTest extends TestCase
     public function testAListedTableTheSchemaLacksAndAnUnlistedOneAreBothFound(): void
     {
         $db = $this->freshSchema();
-        self::assertTrue($db->exec('ALTER TABLE media_title_owed_merges RENAME TO owed_title_merges'));
+        self::assertTrue($db->exec('ALTER TABLE media_title_extras RENAME TO title_extras'));
         self::assertTrue($db->exec('CREATE TABLE media_title_reminders (media_title_id INTEGER NOT NULL REFERENCES media_titles(id))'));
 
         $problems = $this->problems($db);
 
-        self::assertContains('listed, and the schema has no media_title_owed_merges.media_title_id', $problems);
-        self::assertContains('not listed: owed_title_merges.media_title_id', $problems);
+        self::assertContains('listed, and the schema has no media_title_extras.media_title_id', $problems);
+        self::assertContains('not listed: title_extras.media_title_id', $problems);
         self::assertContains('not listed: media_title_reminders.media_title_id', $problems);
     }
 

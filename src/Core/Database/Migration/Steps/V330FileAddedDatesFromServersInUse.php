@@ -35,6 +35,28 @@ use App\Core\Models\Result;
  */
 final class V330FileAddedDatesFromServersInUse implements MigrationStep
 {
+    /**
+     * The connections turned on or off whose titles a merge has not yet been owed for, as the step
+     * made the table. V363OwedTablesIntoTheLedger moves its rows into the owed work ledger and drops it.
+     */
+    private const string CONNECTION_OWED_TITLE_MERGES_DDL = 'CREATE TABLE IF NOT EXISTS connection_owed_title_merges (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                connection_id INTEGER NOT NULL UNIQUE
+            )';
+
+    /**
+     * The place each media server connection's files are dated again from, and the trigger that
+     * records a connection there, as the step made them. V363OwedTablesIntoTheLedger moves the rows
+     * into the owed work ledger, drops the table, and makes the trigger write the ledger.
+     */
+    private const array OWED_FILE_DATES = [
+        'CREATE TABLE IF NOT EXISTS connection_owed_file_dates (
+                connection_id INTEGER PRIMARY KEY,
+                after_file_id INTEGER NOT NULL DEFAULT 0
+            )',
+        'DROP TRIGGER IF EXISTS connections_file_added_in_use',
+    ];
+
     public function targetVersion(): int
     {
         return 330;
@@ -77,12 +99,21 @@ final class V330FileAddedDatesFromServersInUse implements MigrationStep
         $statements = [
             ...$statements,
             ...CurrentSchema::currentAddedDateStatements(),
+            ...self::OWED_FILE_DATES,
+            "CREATE TRIGGER IF NOT EXISTS connections_file_added_in_use
+    AFTER UPDATE OF enabled, deleted_at ON connections
+    WHEN " . ConnectionInUseSql::row('OLD') . ' IS NOT ' . ConnectionInUseSql::row('NEW') . "
+    BEGIN
+        INSERT INTO connection_owed_file_dates (connection_id, after_file_id)
+        SELECT NEW.id, 0 WHERE EXISTS (SELECT 1 FROM mediaserver_files WHERE connection_id = NEW.id)
+        ON CONFLICT(connection_id) DO UPDATE SET after_file_id = 0;
+    END",
             'INSERT INTO connection_owed_file_dates (connection_id, after_file_id)
              SELECT c.id, 0 FROM connections c
               WHERE NOT ' . ConnectionInUseSql::row('c') . '
                 AND EXISTS (SELECT 1 FROM mediaserver_files WHERE connection_id = c.id)
              ON CONFLICT(connection_id) DO UPDATE SET after_file_id = 0',
-            CurrentSchema::CONNECTION_OWED_TITLE_MERGES_DDL,
+            self::CONNECTION_OWED_TITLE_MERGES_DDL,
         ];
         foreach ($statements as $sql) {
             /* sql-identifier: the trigger names, currentAddedDateStatements(), ConnectionInUseSql::row() and the table's DDL are literal SQL */

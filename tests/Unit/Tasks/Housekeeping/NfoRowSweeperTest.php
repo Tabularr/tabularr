@@ -16,6 +16,7 @@ use App\Library\Merge\MediaTitleOwedMergeRepository;
 use App\Library\Merge\MediaTitleOwedMerges;
 use App\Library\Merge\MetadataMergeService;
 use App\Library\Merge\MetadataSourcePrecedence;
+use App\Library\Owed\OwedWorkLedger;
 use App\Library\Scanner\TitleMetadataParser;
 use App\MetadataProvider\MetadataProviderIdChanges;
 use App\Nfo\Storage\NfoFileRepository;
@@ -80,7 +81,7 @@ final class NfoRowSweeperTest extends LibraryMutationDatabaseTest
 
         self::assertSame([['title' => 'Film', 'release_year' => 2001, 'tmdb_id' => null]], $this->rows('SELECT title, release_year, tmdb_id FROM media_titles'));
         self::assertSame([['tagline' => null]], $this->rows('SELECT tagline FROM media_title_details'));
-        self::assertSame([], $this->rows('SELECT * FROM media_title_owed_merges'));
+        self::assertSame([], $this->rows('SELECT * FROM owed_title_merges'));
     }
 
     /** The switch of a music path turned off takes an album's values and an artist's file, and no person. */
@@ -104,7 +105,7 @@ final class NfoRowSweeperTest extends LibraryMutationDatabaseTest
         self::assertSame([['title' => 'Album', 'musicbrainz_release_group_id' => null, 'musicbrainz_release_id' => null]], $this->rows('SELECT title, musicbrainz_release_group_id, musicbrainz_release_id FROM media_titles WHERE id = 1'));
         self::assertSame([['nfo_file_id' => 12]], $this->rows('SELECT nfo_file_id FROM nfo_titles WHERE nfo_file_id > 9'));
         self::assertSame([[], [['id' => 1]]], [$this->rows('SELECT id FROM nfo_people'), $this->rows('SELECT id FROM people')]);
-        self::assertSame([], $this->rows('SELECT media_title_id FROM media_title_owed_merges'));
+        self::assertSame([], $this->rows('SELECT media_title_id FROM owed_title_merges'));
     }
 
     public function testAConfigurationThatNamesNoLibraryDeletesNothing(): void
@@ -145,7 +146,7 @@ final class NfoRowSweeperTest extends LibraryMutationDatabaseTest
         });
         $providers->method('nfoOrdersChanged')->willReturn(Result::success());
 
-        $owed = new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory);
+        $owed = new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory));
 
         return new NfoRowSweeper(
             new NfoFileRepository($this->main, $this->logger, $this->factory),

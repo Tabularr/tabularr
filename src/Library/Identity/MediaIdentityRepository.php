@@ -754,9 +754,13 @@ class MediaIdentityRepository
      * @param list<int> $orderedEntryIds
      * @param bool $keepsDropped Whether the item may hold links this drops, which are kept in
      *        `media_entry_item_spans`. An item made a moment ago holds none.
+     * @param bool $correctsAMerge Whether the links this drops were a wrong merge the move corrects,
+     *        as when a song of another release of an album leaves the album's own track for a track
+     *        of its release. Neither the line nor the lines of its side files then keep a dropped
+     *        link, because History would list the other song of that track as a place the file was.
      * @return Result<null>
      */
-    public function replaceItemEntryLinks(int $mediaItemId, int $mediaTitleId, array $orderedEntryIds, string $now, bool $keepsDropped = true): Result
+    public function replaceItemEntryLinks(int $mediaItemId, int $mediaTitleId, array $orderedEntryIds, string $now, bool $keepsDropped = true, bool $correctsAMerge = false): Result
     {
         if ($mediaItemId < 1 || $mediaTitleId < 1 || $orderedEntryIds === [] || count($orderedEntryIds) !== count(array_unique($orderedEntryIds))) {
             return Result::invalidArgumentFailure('Entry link list must be non-empty and unique.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
@@ -783,10 +787,18 @@ class MediaIdentityRepository
             return Result::invalidArgumentFailure('Entry/item links must belong to the supplied title.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
         }
 
-        return $this->withSavepoint('sp_replace_item_entry_links', function () use ($mediaItemId, $mediaTitleId, $orderedEntryIds, $now, $keepsDropped): Result {
-            $kept = $keepsDropped ? $this->keepDroppedLinks($mediaItemId, $orderedEntryIds, $now) : Result::success('', LogLevel::Debug);
+        return $this->withSavepoint('sp_replace_item_entry_links', function () use ($mediaItemId, $mediaTitleId, $orderedEntryIds, $now, $keepsDropped, $correctsAMerge): Result {
+            $kept = $keepsDropped && !$correctsAMerge ? $this->keepDroppedLinks($mediaItemId, $orderedEntryIds, $now) : Result::success('', LogLevel::Debug);
             if ($kept->isFailure()) {
                 return $kept;
+            }
+            // The trigger that takes a side file's links along keeps each link it drops, so the
+            // rows it writes during this delete are taken back when the move corrects a merge.
+            $lastSpan = $correctsAMerge
+                ? $this->sqliteStatementRunner->fetchScalarInt('SELECT COALESCE(MAX(id), 0) FROM media_entry_item_spans', [], 'the last link kept', LogCategory::forClass(self::class))
+                : Result::successWithInt(0);
+            if ($lastSpan->isFailure()) {
+                return $lastSpan;
             }
             $deleted = $this->sqliteStatementRunner->execute(
                 'DELETE FROM media_entry_items WHERE media_item_id = :item_id',
@@ -796,6 +808,18 @@ class MediaIdentityRepository
             );
             if ($deleted->isFailure()) {
                 return Result::databaseFailure('Could not delete old entry links: ' . $deleted->getMessage())->withCategory(LogCategory::forClass(self::class));
+            }
+            if ($correctsAMerge) {
+                $forgotten = $this->sqliteStatementRunner->execute(
+                    'DELETE FROM media_entry_item_spans WHERE id > :last
+                        AND media_item_id IN (SELECT c.id FROM media_items c WHERE c.video_item_id = :item_id)',
+                    [':last' => [$lastSpan->getValue(), SQLITE3_INTEGER], ':item_id' => [$mediaItemId, SQLITE3_INTEGER]],
+                    'replaceItemEntryLinks forget the side files\' merged links',
+                    LogCategory::forClass(self::class),
+                );
+                if ($forgotten->isFailure()) {
+                    return $forgotten;
+                }
             }
             foreach (array_values($orderedEntryIds) as $index => $entryId) {
                 $link = $this->linkEntryToItem($entryId, $mediaItemId, $mediaTitleId, $index + 1, $now);
@@ -1721,11 +1745,13 @@ class MediaIdentityRepository
      *
      * @param string $folder The folder's normalized path with a slash at its end.
      * @param list<string> $stems
+     * @param bool $withSongs Whether audio files count as well, as the songs of an album do for its
+     *        lyrics files.
      * @return Result<list<array{file_path: string, media_item_id: int}>>
      */
-    public function findLiveVideosNamed(int $mediaTitleId, string $folder, array $stems, ?string $words): Result
+    public function findLiveVideosNamed(int $mediaTitleId, string $folder, array $stems, ?string $words, bool $withSongs = false): Result
     {
-        $extensions = FileTypeService::extensionsIn(FileTypeService::CATEGORY_VIDEO);
+        $extensions = $withSongs ? FileTypeService::primaryMediaExtensions() : FileTypeService::extensionsIn(FileTypeService::CATEGORY_VIDEO);
         $bindings = [
             ':title_id'   => [$mediaTitleId, SQLITE3_INTEGER],
             ':extensions' => [(string) Json::encodeValue($extensions), SQLITE3_TEXT],
