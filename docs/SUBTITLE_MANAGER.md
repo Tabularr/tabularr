@@ -358,6 +358,17 @@ cleaner, because `SrtLine` carries far more state per cue than `SubtitleLine`.
 - A row of an ASS file's `[Events]` that is no event, such as a `; note`, is written back before
   the event that followed it, and a blank line stays between `[Events]` and the next section.
 
+Fix Subtitle Files works on SRT and WebVTT files and leaves any other format, such as an ASS file a
+person added to Required Extensions, with a reason that names Convert Subtitle Files, because the
+fixer would read no cue in it. `Fixing\WebVttWriteBack` hands the cleaner and the fixer an SRT copy of
+a WebVTT file's cues alone, since `SrtFile::CUE_PATTERN` would read a cue identifier or a `NOTE`
+block as text of the cue before it, and writes the fixed cues back as WebVTT. The header and the
+lines below it stay, and so do the `STYLE`, `REGION`, and `NOTE` blocks, a block between two cues
+before the cue that followed it by start time. A fixed cue takes the settings of the cue it overlaps
+most, and the identifier of a cue only when it kept that cue's times, so two halves of a split never
+share one. An ampersand and a `<` that opens no tag are written as references, and a `.vtt` file
+without the `WEBVTT` header gets it.
+
 ## Cleaning options
 
 The Clean tasks, [Fix Subtitle Files](../site/content/manual/subtitle-tasks/fix-subtitle-files.md) and [Fix Embedded Subtitles](../site/content/manual/subtitle-tasks/fix-embedded-subtitles.md) take the same cleaning options, and
@@ -502,7 +513,9 @@ different files, and a task's name and its processed-file record say which one i
 
 - A video task applies every change of one video in one extraction and one remux, through
   `EmbeddedTrackRewriter`. Tracks keep their position, UID, and flags. MKV and the MP4 family
-  only.
+  only. An MKV holding a track mkvmerge cannot read, such as a DVB track whose codec data has no
+  headers, is left as it is with that reason, because `ContainerLayoutReader` counts its streams
+  with ffprobe and mkvmerge would write the video without that track.
 - [Fix Subtitle Files](../site/content/manual/subtitle-tasks/fix-subtitle-files.md) cleans and fixes a working copy, and the source changes only on install.
 - [Fix Embedded Subtitles](../site/content/manual/subtitle-tasks/fix-embedded-subtitles.md) removes every overlap in an MP4, whose text track shows one cue at a
   time.
@@ -687,7 +700,7 @@ Subtitles, sends the row's ID with each step as `replaces_staged`, and its Apply
 whatever the setting says, so the sentence says the new file takes the place of the output waiting
 in Staged Files, and the originals note is left out.
 
-An SRT file that Convert Embedded Picture Subtitles to SRT Files read from pictures waits in Staged
+An SRT file that Convert Embedded Image-Based Subtitles to SRT Files read from pictures waits in Staged
 Files beside its video, and Edit Subtitles lists it beside the video with the status Waiting in
 Staged Files. `StagedSubtitleFiles` finds those files for the `WaitingSubtitleFiles` port of the
 inventory, `SubtitleInventoryService` adds each as a `SubtitleSource` that carries its staged row's
@@ -1199,7 +1212,10 @@ task ends if a library scan runs or waits, as Read Detailed MediaInfo does, and 
 again after the scan. It runs beside every task, as `TaskRegistry::keysBesideEveryTask()` names it.
 
 After each batch `NewSubtitlesNotifier::subtitlesRead($ids)` publishes `subtitles.new.read` with
-the rows it read. mercure.js raises `new-subtitles-read`, and the page asks for the rows of the
+the rows it read. `SpeechCheckFollowUp` publishes it too when checks against the speech end, with
+every row of the checked videos and `checked` true, because a track a check found in sync becomes
+the reference of the video's other subtitles and their timing comparisons are made again, so the
+page draws every row the event names again, those it read itself included, and no other. mercure.js raises `new-subtitles-read`, and the page asks for the rows of the
 event that it shows again, as it does for `subtitles.downloads.read`, so an open page draws each
 row's alerts with no request of its own. The page's own read of unread rows stays for the rows the
 task has not reached yet. The top bar's count is the count of rows that wait, which the alerts do
@@ -1218,7 +1234,10 @@ they all follow the kind. `NewSubtitlesPage::alertMenu()` lists All with every r
 every kind with its count, and the partial draws a kind whose count is 0 muted with
 `combobox-option--muted`, still a choice, as the Subtitle Manager's kind chips draw theirs, so no
 check seems to be gone while no row holds its kind. A failed count offers All and the chosen kind
-alone, because counts of 0 would say no row holds a kind when nobody knows.
+alone, because counts of 0 would say no row holds a kind when nobody knows. The menu names the
+address of its counts in `data-counts-url`, and each time it opens, on the combobox's
+`combobox-open`, `app/new-subtitles` reads it again and puts the counts in the open menu, because a
+live update or a row action changes the rows' alerts after the menu was drawn.
 
 | Kind | Facts |
 |---|---|

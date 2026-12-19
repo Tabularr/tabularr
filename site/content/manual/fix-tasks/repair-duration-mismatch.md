@@ -85,9 +85,9 @@ The first cut is at the video's own length. When the copy still reads long, each
 
 The cut is at the longest video track. Audio that runs on after the last video frame is cut with it, which is what a sound track that plays over a black screen needs.
 
-### Picture subtitles keep a line that spans the end
+### Image-based subtitles keep a line that spans the end
 
-Only SRT and ASS subtitles are cut line by line. A PGS, VobSub, or other picture subtitle goes straight to the stream cut, which drops each line that starts after the video's end but keeps a line that starts before it whole. Such a line can leave the track reading a few seconds past the video, which is within the default tolerance.
+Only SRT and ASS subtitles are cut line by line. A PGS, VobSub, or other image-based subtitle goes straight to the stream cut, which drops each line that starts after the video's end but keeps a line that starts before it whole. Such a line can leave the track reading a few seconds past the video, which is within the default tolerance.
 
 ### A held remux is not trimmed in the same run
 

@@ -54,7 +54,7 @@ use Tests\Support\ToolAvailabilityFactory;
 
 /**
  * Set Languages of Undetermined Subtitle Tracks tags each text track tagged undetermined with the
- * language its text reads as, and leaves a picture subtitle and a track it is not sure of tagged
+ * language its text reads as, and leaves an image-based subtitle and a track it is not sure of tagged
  * as they are, each named in the result for a person to set in Edit Tracks. The detector is the
  * real one, and the writers are doubles that record what they were asked to write.
  */
@@ -169,7 +169,7 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
 
     /**
      * Before its first file, a run asks which files wait for Tesseract: a file whose every
-     * undetermined track is a picture subtitle waits, and a file with an undetermined text track, or
+     * undetermined track is an image-based subtitle waits, and a file with an undetermined text track, or
      * with no undetermined track, does not.
      */
     public function testTheFilesWaitingForTesseractAreToldFromTheStoredTracks(): void
@@ -376,7 +376,7 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
         self::assertSame([['track' => '9001', 'language' => 'en']], $this->mkvLanguages);
         $lines = self::lines($outcome);
         self::assertCount(4, $lines);
-        self::assertStringStartsWith('Subtitle 4 is a picture subtitle (PGS)', $lines[0]);
+        self::assertStringStartsWith('Subtitle 4 is an image-based subtitle (PGS)', $lines[0]);
         self::assertStringStartsWith('Subtitle 3: Tabularr is not sure', $lines[1]);
         self::assertSame(ToolAvailability::FIX_HINT, $lines[2]);
         self::assertSame(NameMark::fromStars('To choose a language Tabularr left, select the video and open *Edit Tracks*.'), $lines[3]);

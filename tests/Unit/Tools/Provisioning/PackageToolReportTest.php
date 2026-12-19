@@ -620,7 +620,7 @@ final class PackageToolReportTest extends TestCase
     {
         $lines = self::text(HostDistribution::Debian, PackageToolReport::BINARIES);
 
-        self::assertStringContainsString("    tesseract    reading picture subtitles as text\n", $lines);
+        self::assertStringContainsString("    tesseract    reading image-based subtitles as text\n", $lines);
         self::assertStringContainsString("    sudo apt install ffmpeg mediainfo mkvtoolnix inotify-tools bzip2 tesseract-ocr\n", $lines);
     }
 

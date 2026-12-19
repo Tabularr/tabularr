@@ -13,7 +13,7 @@ use App\Tools\Provisioning\OcrModel;
 use App\Tools\Provisioning\OcrModels;
 
 /**
- * Turns a picture subtitle into text: {@see PgsReader} draws each cue of a Blu-ray's PGS file,
+ * Turns an image-based subtitle into text: {@see PgsReader} draws each cue of a Blu-ray's PGS file,
  * {@see VobSubReader} each cue of a DVD's `.idx` and `.sub` files, and {@see DvbSubReader} each cue
  * of a television recording's DVB track copied into a transport stream, {@see TesseractReader}
  * reads it with a language model Tabularr downloaded, and {@see OcrRepairs} repairs what Tesseract
@@ -236,12 +236,12 @@ class PictureSubtitleOcr
     {
         $bytes = @file_get_contents(WindowsLongPath::forPhp($path));
         if ($bytes === false) {
-            return Result::fileSystemFailure('Could not read the extracted picture subtitle.')->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('Could not read the extracted image-based subtitle.')->withCategory(LogCategory::forClass(self::class));
         }
         if (strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'idx') {
             $sub = @file_get_contents(WindowsLongPath::forPhp(substr($path, 0, -3) . 'sub'));
             if ($sub === false) {
-                return Result::fileSystemFailure('Could not read the extracted picture subtitle.')->withCategory(LogCategory::forClass(self::class));
+                return Result::fileSystemFailure('Could not read the extracted image-based subtitle.')->withCategory(LogCategory::forClass(self::class));
             }
             $cues = $this->vobSubReader->read($bytes, $sub);
         } elseif (self::isDvb($path)) {
@@ -250,7 +250,7 @@ class PictureSubtitleOcr
             $cues = $this->pgsReader->read($bytes);
         }
         if (is_string($cues)) {
-            return Result::parsingFailure('Could not read the picture subtitle, because ' . $cues . '.')->withCategory(LogCategory::forClass(self::class));
+            return Result::parsingFailure('Could not read the image-based subtitle, because ' . $cues . '.')->withCategory(LogCategory::forClass(self::class));
         }
 
         return $cues;

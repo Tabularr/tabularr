@@ -9,6 +9,7 @@ use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
 use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Batch\Results\SubtitleOutput;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -100,6 +101,27 @@ final class FileReportTest extends TestCase
         self::assertSame('A Show (2019)', $stored?->subject);
         self::assertNull(FileReport::fromJson(FileReport::summary('Skipped')->toJson(), $jsonProblem)?->written);
         self::assertStringNotContainsString('written', FileReport::summary('Skipped')->toJson());
+    }
+
+    /**
+     * The subtitle tracks a run wrote survive the column, and a stored entry without a usable
+     * track place is dropped, while one whose before is missing reads as having no before.
+     */
+    public function testSubtitleOutputsSurviveTheColumn(): void
+    {
+        $report = FileReport::summary('Added 2 SRT tracks')->withSubtitleOutputs([
+            new SubtitleOutput(3, 'Subtitle 4, Signs (Converted from ASS)', 2, 'ass'),
+            new SubtitleOutput(1, 'Subtitle 2, English (Converted from PGS)'),
+        ])->withDetail(FileReportDetail::text('kept'));
+
+        $read = FileReport::fromJson($report->toJson(), $problem);
+
+        self::assertNull($problem);
+        self::assertEquals($report->subtitleOutputs, $read?->subtitleOutputs);
+        self::assertFalse($read?->subtitleOutputs[1]->hasBefore());
+        $stored = FileReport::fromJson('{"v":1,"summary":"s","details":[],"subtitle_outputs":[{"track":-1,"name":"x"},{"track":2,"name":"y","before":"1"}]}', $problem);
+        self::assertEquals([new SubtitleOutput(2, 'y')], $stored?->subtitleOutputs);
+        self::assertStringNotContainsString('subtitle_outputs', FileReport::summary('Nothing')->toJson());
     }
 
     /** A failure message of several lines keeps one line as its summary and the rest as output. */

@@ -15,7 +15,7 @@ Reach for it when a video from a streaming source carries WebVTT subtitle tracks
 
 ## What it does
 
-A release taken from a streaming service often carries its subtitles as WebVTT tracks inside the MKV. Many players read SRT tracks and skip VTT ones, and some show VTT cue settings as text. An SRT track holds the same lines and timing, and plays everywhere.
+A release taken from a streaming service often carries its subtitles as WebVTT tracks inside the MKV. Many players read SRT tracks and skip VTT ones, and some show VTT cue settings as text. An SRT track holds the same lines and timing, and plays everywhere. The converted track takes the VTT track's place, and {task:b8e4abd5} adds the SRT track beside the VTT track instead.
 
 ## How it works
 

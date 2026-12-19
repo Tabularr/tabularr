@@ -459,3 +459,9 @@ file's MediaInfo compare reads a live version's stored record, probes a replaced
 copy through `MediaInfoVersionReader`, the same `TrashSourceResolver` lookup, and falls back
 to its MediaInfo History snapshot once the copy is gone. Its Compare shows while either is
 there. A split's parts are accepted only as the outputs its run recorded.
+
+A subtitle track a run wrote into a video is compared with the track it was made from by
+`GET /partials/files/{mediaFileId}/subtitle-tracks/compare` and
+`GET /partials/staged/{id}/outputs/{index}/subtitle-tracks/compare`, which find the video as its
+player does through `PlaybackSubjects` and read both tracks out of it with ffmpeg in
+`SubtitleOutputCompareReader`. Each starts a process, so each takes the page's token.

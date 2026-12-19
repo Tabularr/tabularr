@@ -124,7 +124,7 @@ Recommends:     inotify-tools
 # that the system's tar hands to it. A minimal cloud image may not have it.
 Recommends:     bzip2
 
-# Tesseract, which reads picture subtitles as text, the counterpart of the .deb's
+# Tesseract, which reads image-based subtitles as text, the counterpart of the .deb's
 # tesseract-ocr. Fedora and Rocky name the package tesseract and openSUSE
 # tesseract-ocr, so the rich dependency names both, and a system whose
 # repositories carry neither skips it, as a weak dependency is.

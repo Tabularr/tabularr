@@ -26,4 +26,6 @@ enum TrackLeftReason: string
     case SameAsVideo = 'same_as_video';
     /** Every cue of the track scores as an ad, so the cleaner keeps the track whole. */
     case EveryCueIsAnAd = 'every_cue_is_an_ad';
+    /** The video already holds the SRT track an earlier run added beside the track. */
+    case AlreadyAdded = 'already_added';
 }

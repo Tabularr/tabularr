@@ -28,7 +28,7 @@ The task rewrites each such file with FFmpeg as an MP4, puts the index at the st
 
 1. It finds the files to convert. By default it asks the library for every video that is not already an MP4, so the files must have been scanned.
 2. It reads the source's duration from the library's MediaInfo, or from the file when no scan has read it.
-3. It sorts the subtitle tracks the same MediaInfo lists. SRT, ASS, SSA, and other text tracks can go into an MP4. WebVTT tracks and picture subtitles, such as PGS from a Blu-ray or VobSub from a DVD, cannot.
+3. It sorts the subtitle tracks the same MediaInfo lists. SRT, ASS, SSA, and other text tracks can go into an MP4. WebVTT tracks and image-based subtitles, such as PGS from a Blu-ray or VobSub from a DVD, cannot.
 4. When a track cannot go into an MP4, *Incompatible Subtitle Handling* decides. *Skip File* skips the file and names the tracks, and *Drop Tracks* converts it without them.
 5. FFmpeg writes the new file:
    - It copies the video, audio, and data tracks and the chapters.

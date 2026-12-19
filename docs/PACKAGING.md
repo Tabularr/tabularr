@@ -1040,7 +1040,7 @@ opens the port, and none ships a firewalld service file, because the port is a s
 service file would open 7676 alone. Its journal lines carry `sudo`, because `journalctl -u`
 shows nothing to an account outside `wheel`, `adm`, and `systemd-journal`, which is every account
 on openSUSE. `bin/tool-report.php` adds the media tools that did not arrive, with `bzip2`, which
-the speech language model needs, and Tesseract, which reads picture subtitles as text. Its lines are
+the speech language model needs, and Tesseract, which reads image-based subtitles as text. Its lines are
 `PackageToolReport`'s, which Settings → Media Tools shares. Where its commands add a repository
 whose key `dnf` asks about, the report gives each key's fingerprint from
 `HostPackageManager::keyFingerprints()`, which pins those of EPEL, RPM Fusion, and MKVToolNix
@@ -1402,7 +1402,7 @@ the file at each release.
   creates, and an unrecognized directory is taken over only under 1,000 entries.
   `ContainerUidRemapTest` holds the allowlist against the app's sources.
 - The image installs `ffmpeg`, `mediainfo`, `mkvtoolnix`, `inotify-tools`, and `tesseract-ocr` from
-  Debian, so it carries the media tools and the program that reads picture subtitles, and `THIRD-PARTY-NOTICES.txt` has a section for them.
+  Debian, so it carries the media tools and the program that reads image-based subtitles, and `THIRD-PARTY-NOTICES.txt` has a section for them.
 - The program under `/app` is read-only to the app. Every `COPY` from the build context sets
   mode 755, because a context on a Windows folder reads as 0777 in WSL, and the build fails
   when a file under `/app` is writable by group or others.

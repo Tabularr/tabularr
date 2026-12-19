@@ -78,7 +78,7 @@ By default the run leaves out every file under a folder named `Specials`, throug
 
 ### Which subtitles carry a duration
 
-MediaInfo gives a duration for the text and picture subtitles stored inside a file: SRT, ASS, SSA, WebVTT, PGS, VobSub, and DVB subtitles in a Matroska file, and timed text in an MP4 file. The task compares these with the video.
+MediaInfo gives a duration for the text and image-based subtitles stored inside a file: SRT, ASS, SSA, WebVTT, PGS, VobSub, and DVB subtitles in a Matroska file, and timed text in an MP4 file. The task compares these with the video.
 
 ### What it cannot see
 

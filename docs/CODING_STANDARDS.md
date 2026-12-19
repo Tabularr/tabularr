@@ -1179,8 +1179,9 @@ The rule has six parts, and every change a person can see in the web UI keeps al
    patches it in place.
 2. A dialog closes back to the same page with the same scroll position, open folds, filter, page
    number, and selection, and the focus returns to what opened it, or to its nearest neighbor
-   when that left. `app/modal-focus` returns the focus to the opener, and when the dialog's
-   action took the opener away, such as a Delete in a row's menu, to the opener's nearest
+   when that left. `app/modal-focus` returns the focus to the opener, to the button of the menu
+   when the opener was a row of a menu that has closed, which names the menu in `aria-controls`,
+   and when the dialog's action took the opener away, such as a Delete in a row's menu, to the opener's nearest
    neighbor still on the page: the next row of its list, else the previous one, else the list's
    container, which `app/focus-place` finds. A dialog that closes under another one, such as a
    group's dialog under its Delete confirm, hands its opener to the one over it, so the focus

@@ -64,7 +64,7 @@ final readonly class SpeechCheckFollowUp
                 $byId[$listing->id] = $listing;
             }
             $pending = $this->reads->readRows($listings->getValue());
-            $this->notifier->subtitlesRead(array_values(array_diff($read, $pending)));
+            $this->notifier->subtitlesRead(array_values(array_diff($read, $pending)), checked: true);
             $this->bazarr->after($settled, array_intersect_key($byId, $rowIds));
         }
         foreach (array_keys($videos) as $videoId) {
