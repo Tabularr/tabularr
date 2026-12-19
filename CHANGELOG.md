@@ -87,6 +87,10 @@ All notable changes to this project are documented here. The format follows
   Forced Subtitle Tracks now name each track they wrote in Staged Files and in the task monitor's
   Files menu, as the Add SRT Track tasks do. Compare shows a rewritten track beside the same track
   of the video the run read, while that video or its copy in the trash is there.
+- **Tasks — A subtitle file that waits in Staged Files is compared from the task monitor.** The
+  Files menu of a run of Clean, Fix, or Retime Subtitle Files, or of Remove ASS Tags from SRT Files,
+  offers Compare Before and After for a subtitle file that waits, which shows the same diff as the
+  file's Changes panel in Staged Files.
 - **Library — Rename Title Folders from Template and Rename Title Folders to Match Media Manager keep
   watch history.** Their new Keep Watch History option starts on, as in Rename Files to Episode
   Order. Before the first folder moves, the watched state, play count, and position of every
@@ -635,8 +639,9 @@ All notable changes to this project are documented here. The format follows
 
 - **Tasks — Fix Subtitle Files fixes WebVTT files by default.** Required Extensions is `srt` and
   `vtt` at its default, so a run finds the WebVTT files it writes back as WebVTT without a person
-  adding the extension. A preset or a schedule saved with its own list of extensions keeps that
-  list.
+  adding the extension. A preset or a schedule saved in 0.2.0 or earlier that holds `srt` alone
+  holds it because Run Task saved every value it showed, so it now takes `srt` and `vtt` too. One
+  saved with any other list of extensions keeps that list.
 - **UI — The Tracklist names each release of an album other than the album's own.** The songs of
   another release, such as a deluxe edition in the same album folder, come under a row that names
   the release by its album tag, or by its MusicBrainz release ID when the songs hold no album tag.
@@ -1341,7 +1346,10 @@ All notable changes to this project are documented here. The format follows
 - **Processing — Fix Subtitle Files names the formats it works on when it leaves a file.** A file
   that is neither SRT nor WebVTT, such as an ASS file added to Required Extensions, failed with "The
   fix would leave an empty subtitle". It is now left with "Fix Subtitle Files works on SRT and
-  WebVTT files, so the ASS file was left as it is. Convert Subtitle Files makes an SRT file of it".
+  WebVTT files, so the ASS file was left as it is. Convert Subtitle Files makes an SRT file of it",
+  and counted as skipped with no Retry button, because running the task again leaves it the same.
+  Edit Subtitles and the API name the same formats for such a file, "Fix Subtitle Files works on
+  SRT and WebVTT files.", where they said "SRT and VTT files".
 - **Processing — A subtitle task no longer drops a track of an MKV that mkvmerge cannot read.** A
   task that changes or adds a subtitle track inside an MKV wrote the video again without any track
   mkvmerge cannot read, such as a DVB subtitle track that ffmpeg wrote, because mkvmerge leaves such

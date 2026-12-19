@@ -15,6 +15,7 @@ use App\Tasks\Batch\Results\FileUseCheckReport;
 use App\Tasks\Execution\History\JobFileState;
 use App\Tasks\Execution\Models\TaskResultProfile;
 use App\Tasks\Execution\Models\TaskResultWording;
+use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\User\Manage\MoveFiles;
 use App\Tasks\User\Manage\SplitMultiEpisodeFile;
 use App\Tasks\User\Rename\RenameReport;
@@ -578,6 +579,14 @@ $compareUrl = $origFileId > 0 && $compareAfter > 0 && $compareAfter !== $origFil
     ? '/partials/files/' . $origFileId . '/compare/' . $compareAfter
     : '';
 $compareTitle = 'Compare before and after';
+// A subtitle file that waits in Staged Files compares with the output that waits to be written in
+// its place, the diff the Changes panel of Staged Files shows.
+foreach ($compareUrl === '' ? $stagedOutputs : [] as $stagedOutput) {
+    if ($stagedOutput['role'] === StagedFileRole::InPlace->value && CueListLoader::canRead($stagedOutput['ext'])) {
+        $compareUrl = '/partials/staged/' . $stagedOutputId . '/compare';
+        break;
+    }
+}
 // A dry run that writes NFO files compares the file as it is with the one it would write.
 if ($compareUrl === '' && $report?->code === FileReport::CODE_NFO_COMPARE && $filePath !== '') {
     $compareUrl = '/partials/tasks/' . $jobId . '/nfo-compare?path=' . rawurlencode($filePath);

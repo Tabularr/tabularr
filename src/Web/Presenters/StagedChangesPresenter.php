@@ -17,10 +17,12 @@ use App\MediaInfo\Compare\TrackIdentity;
 use App\MediaInfo\Compare\TrackPairing;
 use App\MediaInfo\Display\MediaInfoDisplayLabels;
 use App\MediaInfo\Models\MediaInfoRecord;
+use App\MediaProcessing\Subtitles\Cues\CueListLoader;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
 use App\Tasks\Batch\Results\OutputKind;
+use App\Tasks\Staging\StagedFile;
 use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\Staging\StagedOutput;
 use App\Tasks\Staging\StagedOutputProbe;
@@ -71,25 +73,53 @@ final class StagedChangesPresenter
 
         $summary = $this->summary($row->report, $original, $probes, $parts > 1, $row->replacedBytes(), $row->bytes, trashedWhole: self::subtitlesTrashedWhole($row));
 
-        $subtitle = null;
-        foreach ($row->files as $file) {
-            if ($file->role !== StagedFileRole::InPlace) {
-                continue;
-            }
-            // Both are asked from a child on a share, so a silent one leaves the diff out.
-            $originalText = $this->rootGuard->read($row->sourcePath, SettingsRegistry::SUBTITLE_PREVIEW_MAX_FILE_BYTES);
-            $outputText = $this->rootGuard->read($file->tempPath, SettingsRegistry::SUBTITLE_PREVIEW_MAX_FILE_BYTES);
-            if (is_string($originalText) && is_string($outputText)) {
-                $subtitle = ['original' => $originalText, 'output' => $outputText];
-            }
-            break;
-        }
+        $subtitle = $this->subtitleTexts($row);
 
         return [
             'rows' => $summary['rows'],
             'footnote' => $subtitle !== null ? 'The diff above shows what the task changed in the subtitle.' : $summary['footnote'],
             'subtitle' => $subtitle,
         ];
+    }
+
+    /**
+     * The text of the row's original and of the output that waits to be written in its place,
+     * which the Changes panel and the compare dialog both draw as a diff, or null when the row
+     * has no such output or either text cannot be read. Both are asked from a child on a share,
+     * so a silent one leaves the diff out.
+     *
+     * @return array{original: string, output: string}|null
+     */
+    public function subtitleTexts(StagedOutput $row): ?array
+    {
+        $file = self::inPlaceFile($row);
+        if ($file === null) {
+            return null;
+        }
+        $originalText = $this->rootGuard->read($row->sourcePath, SettingsRegistry::SUBTITLE_PREVIEW_MAX_FILE_BYTES);
+        $outputText = $this->rootGuard->read($file->tempPath, SettingsRegistry::SUBTITLE_PREVIEW_MAX_FILE_BYTES);
+
+        return is_string($originalText) && is_string($outputText) ? ['original' => $originalText, 'output' => $outputText] : null;
+    }
+
+    /** Whether the row waits to write a subtitle file in its original's place, whose diff the compare dialog shows. */
+    public static function waitsAsASubtitleFile(StagedOutput $row): bool
+    {
+        $file = self::inPlaceFile($row);
+
+        return $file !== null && CueListLoader::canRead(pathinfo($file->finalPath !== '' ? $file->finalPath : $row->sourcePath, PATHINFO_EXTENSION));
+    }
+
+    /** The row's output that is written in its original's place, the first where a row holds more. */
+    public static function inPlaceFile(StagedOutput $row): ?StagedFile
+    {
+        foreach ($row->files as $file) {
+            if ($file->role === StagedFileRole::InPlace) {
+                return $file;
+            }
+        }
+
+        return null;
     }
 
     /**
