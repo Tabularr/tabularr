@@ -49,19 +49,6 @@ use Override;
  */
 final readonly class TaskRunSummary implements TaskOutcome
 {
-    /**
-     * The failure count sentence, `12 of 1,200 files failed, 1,188 were checked, and 3 changed.`.
-     * Its one free text is a safety policy's name, which stands in quotes and may hold a dot, so a
-     * dot inside quotes does not end the sentence.
-     */
-    private const string FAILURE_COUNT_SENTENCE = '/^[\d,]+ of [\d,]+ (?:files?|[a-z][a-z ]*?) failed(?:,? (?:and )?[\d,]+ (?:[^."]|"[^"]*")*)?\.$/';
-
-    /** The failure count sentence before it counted the total, `12 files failed (0 checked of 12).`. */
-    private const string UNCOUNTED_FAILURE_COUNT_SENTENCE = '/^[\d,]+ files? failed \(.*\)\.$/';
-
-    /** The failure count sentence before it named files, `Finished with 12 error(s) (0 checked of 12).`. */
-    private const string LEGACY_FAILURE_COUNT_SENTENCE = '/^Finished with [\d,]+ error\(s\) \(.*\)\.$/';
-
     public function __construct(
         public int $total,
         public int $evaluated,
@@ -205,18 +192,25 @@ final readonly class TaskRunSummary implements TaskOutcome
     }
 
     /**
-     * Whether a stored run message is the failure count sentence {@see terminalMessage()}
-     * writes, in its current wording or the `Finished with 1 error(s)` wording runs still
-     * hold. That sentence repeats the counts, so the Task Dashboard shows the run's leading
-     * failure reason in its place.
+     * Whether {@see terminalMessage()} is the failure count sentence and nothing else. That
+     * sentence repeats the counts the Task Dashboard row shows, so the row shows the run's leading
+     * failure reason in its place. A sentence the task worked out for itself, the lead that names
+     * the connections the run could not read, and the note a task adds after the counts each say
+     * more than the counts, so a message with any of them is kept.
      */
-    public static function isFailureCountSentence(?string $message): bool
+    public function messageIsFailureCount(): bool
     {
-        $message = trim($message ?? '');
+        if ($this->listNotWritten !== '' || $this->runTimeLimitReachedSeconds > 0 || $this->closingLead !== '' || $this->closingNote !== '') {
+            return false;
+        }
+        if ($this->closingSentence !== null && trim($this->closingSentence) !== '') {
+            return false;
+        }
+        if ($this->units !== null && $this->reportUnit->groupsFiles()) {
+            return $this->countedInUnits()->messageIsFailureCount();
+        }
 
-        return preg_match(self::FAILURE_COUNT_SENTENCE, $message) === 1
-            || preg_match(self::UNCOUNTED_FAILURE_COUNT_SENTENCE, $message) === 1
-            || preg_match(self::LEGACY_FAILURE_COUNT_SENTENCE, $message) === 1;
+        return $this->failed > 0;
     }
 
     /**

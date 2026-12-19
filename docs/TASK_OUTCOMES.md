@@ -303,7 +303,9 @@ is never wholly `failed` for a few failed files.
 whether the run needs attention. A run needs attention when it failed, when files failed,
 when every file was busy so nothing happened, or when it covered less than its scope. Such a
 run keeps its sentence on the job row and closes at warning level. Any other run closes at
-info and keeps no message.
+info and keeps no message. The verdict also says whether the sentence is only the count of the
+run's failures, which the row keeps in `jobs.message_is_failure_count`, so the Task Dashboard
+shows the run's leading failure reason in its place without matching the sentence's words.
 
 Terminal status has one owner. `TaskWorkerService` and `TaskJobLifecycle::finalize()`, for a
 CLI-owned job, both close through `TaskJobLifecycle::recordTerminal()`, and `markFinished()`

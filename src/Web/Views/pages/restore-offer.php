@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Backup\Recovery\NewerData;
 use App\Core\AppVersion;
 use App\Core\Utils\Cast;
+use App\Tools\Provisioning\RecoveryCodeCommand;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
@@ -27,7 +28,7 @@ use App\Web\Presenters\ViewEscape;
  * @var string $backupDirectory The folder the offered backup is in, the backup folder when none is offered, or '' for a visitor who is not on this computer.
  * @var string $formToken
  * @var bool   $codeRequired    Whether the visitor proves they own this install with the recovery code.
- * @var string $codeFile        The recovery code's file name.
+ * @var RecoveryCodeCommand|null $codeCommand The command that reads the recovery code on this install, for a visitor who must give it.
  * @var string $actionPath
  * @var string $error           Why the last confirmation did not restore, or ''.
  */
@@ -43,7 +44,7 @@ $backupSize = Cast::toString($backupSize ?? '');
 $backupDirectory = Cast::toString($backupDirectory ?? '');
 $formToken = Cast::toString($formToken ?? '');
 $codeRequired = ($codeRequired ?? false) === true;
-$codeFile = Cast::toString($codeFile ?? '');
+$codeCommand = ($codeCommand ?? null) instanceof RecoveryCodeCommand ? $codeCommand : null;
 $actionPath = Cast::toString($actionPath ?? '');
 $error = Cast::toString($error ?? '');
 // $showHostPath, because the backup folder lives on the machine running the app.
@@ -163,12 +164,14 @@ $files = match (true) {
                             <span class="gate-field-label">Recovery Code</span>
                             <input class="gate-input" id="recovery-code" type="text" name="recovery_code" autocomplete="off" spellcheck="false" required>
                         </label>
-                        <p class="gate-hint">
-                            Sign-in cannot be checked against a database this version cannot read, so
-                            a browser on another computer proves that you own this install with a code.
-                            It is in the file <code><?= ViewEscape::name($codeFile) ?></code>, in the
-                            runtime folder of the data folder of <?= $name ?> on the computer it runs on.
-                        </p>
+                        <?php if ($codeCommand !== null): ?>
+                            <p class="gate-hint">
+                                Sign-in cannot be checked against a database this version cannot read, so
+                                a browser on another computer proves that you own this install with a code.
+                                On the computer <?= $name ?> runs on, read it in <?= ViewEscape::escape($codeCommand->where) ?> with
+                            </p>
+                            <span class="gate-command"><code><?= ViewEscape::escape($codeCommand->command) ?></code><button type="button" class="btn btn--xs btn--quiet gate-copy" data-copy-text="<?= ViewEscape::escape($codeCommand->command) ?>" aria-label="Copy command">Copy</button></span>
+                        <?php endif; ?>
                     </div>
                 <?php endif; ?>
 
