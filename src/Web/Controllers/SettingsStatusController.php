@@ -506,6 +506,7 @@ class SettingsStatusController
             'byHandOff'      => $status->appliesByHandOff,
             'runsNewer'      => $status->runsNewerThanTheNewestRelease(),
             'beforeYouUpdate' => $status->beforeYouUpdate,
+            'installSentence' => $status->installSentence,
             'manualUpdate'   => $this->packageManager->appUpdate($status->fileUrl, $status->fileSha256),
             'configured'     => $status->state !== UpdateAvailability::NotConfigured,
             'turnedOff'      => $this->updateSettings->isTurnedOff(),

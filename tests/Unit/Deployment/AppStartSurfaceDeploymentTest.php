@@ -3329,4 +3329,45 @@ final class AppStartSurfaceDeploymentTest extends TestCase
         self::assertStringNotContainsString('reconciled when it next starts', $tray);
         self::assertStringNotContainsString('hard restart', $tray);
     }
+
+    /**
+     * An update the Desktop shape started from the app runs Setup silently, and the finish page's
+     * entries skip a silent run, so two entries of their own start the Server's task and the tray
+     * icon again once the files are in place. The task runs as the account it was registered for,
+     * whoever approved the administrator prompt, and the tray only where the person kept it.
+     */
+    public function testAnInAppDesktopUpdateStartsTheServerAndTheTrayAgain(): void
+    {
+        $iss = $this->read('deploy/windows/installer/tabularr.iss');
+
+        $server = $this->issEntry($iss, 'Filename: "{sys}\schtasks.exe"');
+        self::assertStringContainsString('Parameters: "/Run /TN ""{#TaskName}"""', $server);
+        self::assertStringContainsString('Check: IsInAppDesktopUpdate', $server);
+        self::assertStringNotContainsString('skipifsilent', $server);
+
+        $trayEntries = array_values(array_filter(
+            array_map(fn(int $start): string => $this->issEntry(substr($iss, $start), 'Filename: "{win}\explorer.exe"'), self::offsetsOf($iss, 'Filename: "{win}\explorer.exe"')),
+            static fn(string $entry): bool => str_contains($entry, 'Tray.lnk') && str_contains($entry, 'IsInAppDesktopUpdate'),
+        ));
+        self::assertCount(1, $trayEntries, 'One entry starts the tray after an in-app Desktop update.');
+        self::assertStringContainsString('Tasks: trayicon', $trayEntries[0]);
+        self::assertStringContainsString('runasoriginaluser', $trayEntries[0]);
+        self::assertStringNotContainsString('skipifsilent', $trayEntries[0]);
+
+        self::assertMatchesRegularExpression(
+            "/function IsInAppDesktopUpdate\(\): Boolean;\nbegin\n\s+Result := ShapeIsDesktop\(\) and \(ExpandConstant\('\{param:UPDATEOUTCOME\|\}'\) <> ''\);\nend;/",
+            $iss,
+        );
+    }
+
+    /** @return list<int> Where each occurrence of the text starts. */
+    private static function offsetsOf(string $haystack, string $needle): array
+    {
+        $offsets = [];
+        for ($at = strpos($haystack, $needle); $at !== false; $at = strpos($haystack, $needle, $at + 1)) {
+            $offsets[] = $at;
+        }
+
+        return $offsets;
+    }
 }

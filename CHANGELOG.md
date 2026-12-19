@@ -74,6 +74,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Deploy — Install Update installs a new release on the Mac app and the Linux packages.** The
+  .deb, the .rpm, and the Arch Linux package install a small updater that runs as root only when
+  Tabularr asks it to. It reads the signed release list itself, installs only the newest release on
+  the channel and only when it is newer, from the package repository where the system has it turned
+  on and otherwise from the checked package file, with apt, dnf, zypper, or pacman, and refuses
+  while `updates.feed_url` in config.json is `off`. Removing the package removes what it made. The
+  Mac app downloads the disk image, checks that Tabularr's developer signed the app in it and that
+  Apple notarized it, replaces itself, and opens the new version. Docker, Podman, and Homebrew keep
+  their commands, and the Podman guide says how Podman can update Tabularr by itself.
+- **Deploy — The Updates card lists what the versions you skip ask before you update.** When a
+  version between yours and the new release has a Before You Update entry in its release notes, the
+  card lists its title above the install button, oldest version first, and the confirmation asks
+  you to read it.
 - **Deploy — An update that fails at the same step three times stops and says how to go back.**
   The Updating the Database page no longer tries the same step again and again. After the third try
   it says that the update stopped, at which step, and what went wrong, names the version that last
@@ -528,6 +541,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Deploy — Install Update on Windows Desktop installs the update after Windows asks.** It used to
+  download the installer and leave it for you to run. It now starts it through Windows'
+  administrator prompt, and when you choose No, nothing is installed and the Updates card says so.
+  Tabularr and its tray icon start again after the update.
+- **UI — The Updates card has one Install Update button, with a sentence that says what it does.**
+  The sentence under the button says how this installation installs the release before you choose
+  it, and the button no longer names the version, which the Latest Release row shows.
+- **UI — Install and update commands stand one a line in a block with a Copy button.** Each command
+  on the Updates card and on the pages that say how to install tools is a line of its own, the Copy
+  button copies all of them, and the notes about them open from the help icon beside them.
 - **Tasks — The Live and Dry Run switch of Run Task sits in the footer.** It sits left of Cancel,
   beside the buttons that run, with a thin line between them, so you choose a dry run once you have
   filled in the options without going back to the top of the dialog. A preset still saves it, and
@@ -1018,6 +1041,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Deploy — A build newer than every release is no longer called the newest release.** Check for
+  Updates and the Updates card say that the running build is newer than the newest release on its
+  channel, and name that release.
 - **Library — A library scan that finds a file gone tells the media servers.** Plex, Jellyfin, and
   Emby are sent the same library scan of the title's folder a scan sends for a file it finds added,
   once per title per run, so a deleted episode or movie no longer stays listed in the server until

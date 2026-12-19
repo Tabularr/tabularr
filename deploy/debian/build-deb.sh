@@ -136,6 +136,13 @@ install -D -m 0644 "$APP_ROOT/deploy/linux/tabularr.service" \
 install -D -m 0644 "$APP_ROOT/deploy/linux/tabularr.service.d/oom-policy.conf" \
     "$STAGE/usr/lib/systemd/system/tabularr.service.d/oom-policy.conf"
 
+# The root updater's two units: the path unit that watches for the request Install Update writes,
+# and the one-shot service that installs the newest signed release as root. deploy/tabularr-update.php
+# says what the updater trusts.
+for unit in tabularr-update.path tabularr-update.service; do
+    install -D -m 0644 "$APP_ROOT/deploy/linux/$unit" "$STAGE/usr/lib/systemd/system/$unit"
+done
+
 # The desktop entry, AppStream metainfo, icon, launcher and window make the package an
 # application rather than a set of files. Without them a software center has only the
 # package name to show, which is how KDE Discover came to call this "media-browser_0". They

@@ -120,6 +120,10 @@ final class UpdateService
             default                                                    => UpdateAvailability::UpToDate,
         };
 
+        // Offered only when there is something to apply, this platform can apply it, and the
+        // release publishes a file for it.
+        $applicable = $canApply && $state === UpdateAvailability::Available && $recorded->fileUrl !== '';
+
         return new UpdateStatus(
             state: $state,
             currentVersion: $current,
@@ -128,14 +132,13 @@ final class UpdateService
             checkedAt: $recorded->checkedAt,
             notesUrl: $recorded->notesUrl,
             error: $recorded->error,
-            // Offered only when there is something to apply, this platform can apply it, and
-            // the release publishes a file for it.
-            canApply: $canApply && $state === UpdateAvailability::Available && $recorded->fileUrl !== '',
+            canApply: $applicable,
             appliesByHandOff: $byHandOff,
             refusal: $this->installer->lastRefusal(),
             fileUrl: $recorded->fileUrl,
             fileSha256: $recorded->fileSha256,
             beforeYouUpdate: $state === UpdateAvailability::Available ? self::askedBefore($recorded->beforeYouUpdate, $current, $recorded->latestVersion) : [],
+            installSentence: $applicable ? $this->installer->installSentence() : '',
         );
     }
 
@@ -324,10 +327,20 @@ final class UpdateService
             ), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
-        if ($release->file(ReleaseFile::Windows) === null) {
+        // The file this host installs, which the Linux root updater downloads itself and the other
+        // routes here. A release that publishes none for this host has nothing to install on it.
+        $file = $this->packageManager->releaseFile() ?? ReleaseFile::Windows;
+        if ($release->file($file) === null) {
             return Result::unexpectedValueFailure(sprintf(
-                'Release %s publishes no Windows installer.',
+                'Release %s publishes no %s.',
                 $release->version,
+                match ($file) {
+                    ReleaseFile::MacApp => 'disk image of the Mac app',
+                    ReleaseFile::Deb    => '.deb package',
+                    ReleaseFile::Rpm    => '.rpm package',
+                    ReleaseFile::Arch   => 'Arch Linux package',
+                    default             => 'Windows installer',
+                },
             ), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
 

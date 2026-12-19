@@ -147,7 +147,9 @@ Screen Sharing and other remote desktop apps share the Mac's display, and macOS 
 
 ## Update it
 
-Quit Tabularr first: open its menu bar icon and choose Quit. Finder cannot replace an app that is open, and says the item "Tabularr" is in use. The server keeps running while you update, so other computers still reach the library. When the new version first opens, the server moves onto it and a task that was running stops, so run it again afterwards.
+When {page:Settings.Status} shows a new release, choose *Install Update* there. Tabularr downloads the disk image, checks that Tabularr's developer signed the app in it and that Apple notarized it, replaces the app, and opens the new version, so you do nothing else.
+
+To update by hand instead, quit Tabularr first: open its menu bar icon and choose Quit. Finder cannot replace an app that is open, and says the item "Tabularr" is in use. The server keeps running while you update, so other computers still reach the library. When the new version first opens, the server moves onto it and a task that was running stops, so run it again afterwards.
 
 1. Download the new disk image and open it.
 2. Drag Tabularr onto Applications and choose Replace.

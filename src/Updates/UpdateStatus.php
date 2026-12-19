@@ -46,6 +46,8 @@ final readonly class UpdateStatus
          * @var list<string>
          */
         public array $beforeYouUpdate = [],
+        /** What Install Update does on this installation, as one sentence, '' where it hands the file over or cannot install. */
+        public string $installSentence = '',
     ) {}
 
     public function isAvailable(): bool

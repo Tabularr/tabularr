@@ -345,6 +345,20 @@ Filename: "{win}\explorer.exe"; \
     Description: "Open {#AppName}"; \
     Flags: postinstall nowait runasoriginaluser skipifsilent
 
+; An update the Desktop shape started from the app runs this Setup silently, so the two
+; finish-page entries above are skipped, and nothing else starts the Server's task again before
+; the next sign-in. These two do that once the files are in place. The task runs as the account
+; it was registered for, whichever administrator approved Windows' prompt, and the tray starts
+; through explorer.exe for the reason the entry above gives, and only where the person kept it.
+; A service update needs neither, because post-install starts the service and a service's tray
+; belongs to whoever signed in.
+Filename: "{sys}\schtasks.exe"; \
+    Parameters: "/Run /TN ""{#TaskName}"""; \
+    Flags: runhidden nowait; Check: IsInAppDesktopUpdate
+Filename: "{win}\explorer.exe"; \
+    Parameters: """{commonstartup}\{#AppName} Tray.lnk"""; \
+    Flags: nowait runasoriginaluser; Tasks: trayicon; Check: IsInAppDesktopUpdate
+
 ; The other half of declining the tray on a re-run. [InstallDelete] deletes the Startup
 ; shortcut, and a tray started at this session's logon is still on screen. Without this,
 ; clearing the checkbox removes the icon's autostart and leaves the icon there until the next
@@ -769,6 +783,13 @@ end;
 function ShapeIsService(): Boolean;
 begin
   Result := SelectedShape() <> 'desktop';
+end;
+
+// Whether Tabularr's own updater started this Setup on the Desktop shape, which is the run that
+// starts the Server's task and the tray again itself, because it is silent.
+function IsInAppDesktopUpdate(): Boolean;
+begin
+  Result := ShapeIsDesktop() and (ExpandConstant('{param:UPDATEOUTCOME|}') <> '');
 end;
 
 // The libraries the Windows service cannot open, one indented line each, or '' for none.

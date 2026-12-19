@@ -354,6 +354,26 @@ final class UpdateServiceTest extends TestCase
         self::assertSame('', $status->refusal);
     }
 
+    /** What Install Update does here is said before anyone chooses it, and only where it can be chosen. */
+    public function testTheStatusSaysWhatInstallUpdateDoesWhereItCanBeChosen(): void
+    {
+        $this->installer->method('installSentence')->willReturn('Install Update downloads the installer.');
+        $this->respondWith($this->manifest('999.0.0-beta'));
+        self::assertFalse($this->service()->check()->isFailure());
+
+        self::assertSame('Install Update downloads the installer.', $this->service()->status()->installSentence);
+    }
+
+    /** With nothing newer to install, nothing describes installing it. */
+    public function testNoSentenceWhereThereIsNothingToInstall(): void
+    {
+        $this->installer->method('installSentence')->willReturn('Install Update downloads the installer.');
+        $this->respondWith($this->manifest(AppVersion::full()));
+        self::assertFalse($this->service()->check()->isFailure());
+
+        self::assertSame('', $this->service()->status()->installSentence);
+    }
+
     /** Why Setup did not install the last update is part of the answer the card renders. */
     public function testTheLastSetupRefusalIsPartOfTheStatus(): void
     {
@@ -456,6 +476,7 @@ final class UpdateServiceTest extends TestCase
 
         $checked = $this->service()->check();
 
+        self::assertTrue($checked->isSuccess(), $checked->getMessage());
         self::assertSame(
             AppVersion::full() . ' is newer than 0.0.1-beta, the newest release on the beta channel.',
             $checked->getMessage(),
@@ -470,12 +491,18 @@ final class UpdateServiceTest extends TestCase
     {
         $list = json_decode($this->manifest('9.9.9-beta'), true);
         self::assertIsArray($list);
-        $list['channels']['beta']['before_you_update'] = [
+        $channels = $list['channels'] ?? null;
+        self::assertIsArray($channels);
+        $beta = $channels['beta'] ?? null;
+        self::assertIsArray($beta);
+        $beta['before_you_update'] = [
             ['version' => '9.9.9-beta', 'items' => ['Change your scripts first.']],
             ['version' => '0.1.0-beta', 'items' => ['Already installed.']],
             ['version' => '9.0.0-beta', 'items' => ['Sign in again after the update.']],
             ['version' => '10.0.0-beta', 'items' => ['Not in this release.']],
         ];
+        $channels['beta'] = $beta;
+        $list['channels'] = $channels;
         $this->respondWith((string) json_encode($list));
 
         self::assertTrue($this->service()->check()->isSuccess());

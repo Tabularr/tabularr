@@ -29,6 +29,7 @@ declare(strict_types=1);
  * @param string $refusal          Why Setup did not install the last update, "" otherwise.
  * @param bool   $canApply         Whether the one-click button can work here.
  * @param bool   $byHandOff        Whether pressing it downloads and verifies only.
+ * @param string $installSentence  What Install Update does on this installation, '' where it hands the file over.
  * @param bool   $runsNewer        Whether this installation runs a build newer than the newest release.
  * @param list<string> $beforeYouUpdate What the versions up to the release ask before an update, oldest first.
  * @param InstallInstruction|null $manualUpdate How this host installs a release by hand.
@@ -67,6 +68,7 @@ $error = Cast::toString($error ?? '');
 $refusal = Cast::toString($refusal ?? '');
 $canApply = !empty($canApply ?? false);
 $byHandOff = !empty($byHandOff ?? false);
+$installSentence = Cast::toString($installSentence ?? '');
 $runsNewer = !empty($runsNewer ?? false);
 $beforeYouUpdate = array_values(array_filter(is_array($beforeYouUpdate ?? null) ? $beforeYouUpdate : [], is_string(...)));
 $manualUpdate = ($manualUpdate ?? null) instanceof InstallInstruction ? $manualUpdate : null;
@@ -238,7 +240,9 @@ $releaseNotes = $notesUrl !== ''
             <?php if ($canApply): ?>
                 <?php
                 // hx-confirm, because the ordinary path is not undoable by pressing it
-                // again: it stops the service, replaces the program files and restarts.
+                // again: it stops the app, replaces the program files and starts it again.
+                // Every installation that can do that names the button Install Update, and
+                // the sentence under the buttons says how it does it there.
                 //
                 // Both the label and the confirmation change in hand-off mode. The
                 // button does something different there, finishing with a verified file
@@ -255,16 +259,16 @@ $releaseNotes = $notesUrl !== ''
                             data-confirm-ok="Download"
                         <?php else: ?>
                             hx-confirm="<?= ViewEscape::escape(($beforeYouUpdate !== [] ? 'Read Before You Update on this card first. ' : '') . 'Download and install ' . $latestVersion . '? Tabularr stops, updates, and restarts.') ?>"
-                            data-confirm-title="Update"
+                            data-confirm-title="Install Update"
                             data-confirm-variant="warning"
-                            data-confirm-ok="Update"
+                            data-confirm-ok="Install"
                         <?php endif; ?>
                         hx-target="#update-status"
                         hx-swap="outerHTML">
                     <?php if ($byHandOff): ?>
                         Download <?= ViewEscape::escape($latestVersion) ?>
                     <?php else: ?>
-                        Update to <?= ViewEscape::escape($latestVersion) ?>
+                        Install Update
                     <?php endif; ?>
                 </button>
             <?php endif; ?>
@@ -280,6 +284,10 @@ $releaseNotes = $notesUrl !== ''
                 Check Now
             </button>
         </div>
+
+        <?php if ($state === 'available' && $canApply && !$byHandOff && $installSentence !== ''): ?>
+            <p class="settings-fact-caption" data-update-does><?= ViewEscape::escape($installSentence) ?></p>
+        <?php endif; ?>
 
         <?php if ($state === 'available' && $canApply && $byHandOff): ?>
             <?php

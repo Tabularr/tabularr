@@ -26,6 +26,7 @@ use App\Updates\UpdateFeed;
 use App\Updates\UpdateFeedVerifier;
 use App\Updates\UpdateInstaller;
 use App\Updates\UpdateManifestParser;
+use App\Updates\UpdateRoute;
 use App\Updates\UpdateService;
 use App\Updates\UpdateSettings;
 use App\Updates\UpdateSigningKeys;
@@ -82,6 +83,9 @@ final class InstallUpdateSystemTaskTest extends TestCase
     /** @var Result<null> what the Setup the launch starts answers */
     private Result $setupOutcome;
 
+    /** How the doubled installer says this installation installs a release. */
+    private UpdateRoute $route = UpdateRoute::WindowsSetup;
+
     /** The pid the task waited for, null when it waited for none. */
     private ?int $awaitedPid = null;
 
@@ -123,6 +127,7 @@ final class InstallUpdateSystemTaskTest extends TestCase
 
         // The common case: Windows, and only this job running.
         $this->installer->method('isSupportedOnThisPlatform')->willReturn(true);
+        $this->installer->method('route')->willReturnCallback(fn(): UpdateRoute => $this->route);
         $this->setupOutcome = Result::success('Setup found nothing to refuse.');
         $this->installer->method('awaitOutcome')->willReturnCallback(function (int $pid): Result {
             $this->awaitedPid = $pid;
@@ -207,6 +212,72 @@ final class InstallUpdateSystemTaskTest extends TestCase
             ->willReturn(Result::successWithInt(4242, 'spawned'));
 
         self::assertFalse($this->runTask()->isFailure());
+    }
+
+    // A Linux package and the Mac app
+
+    /**
+     * A Linux package asks its root updater for the release on its channel and downloads nothing
+     * itself, because the updater reads the signed feed and checks the file on its own.
+     */
+    public function testALinuxPackageAsksTheRootUpdaterAndDownloadsNothing(): void
+    {
+        $this->route = UpdateRoute::LinuxPackage;
+        $this->installer->expects(self::never())->method('download');
+        $this->installer->expects(self::never())->method('launch');
+        $this->installer->expects(self::once())->method('requestRootUpdate')->with(AppVersion::channelKey())
+            ->willReturn(Result::successWithString('0123456789abcdef0123456789abcdef', 'asked'));
+        $this->installer->expects(self::once())->method('awaitRootUpdate')->with('0123456789abcdef0123456789abcdef')
+            ->willReturn(Result::successWithString('9.9.9-beta', 'checked'));
+
+        $result = $this->runTask();
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(TaskOutcome::class, $outcome);
+        self::assertSame(
+            "Tabularr's updater checked 9.9.9-beta and is installing it (this installation runs " . AppVersion::full() . '). Tabularr restarts on the new version, so reload the page in a moment.',
+            $outcome->terminalMessage(),
+        );
+    }
+
+    /** What the root updater refused is the run's failure, in its own words. */
+    public function testALinuxRootUpdaterRefusalIsTheRunsFailure(): void
+    {
+        $this->route = UpdateRoute::LinuxPackage;
+        $this->installer->method('requestRootUpdate')->willReturn(Result::successWithString('0123456789abcdef0123456789abcdef', 'asked'));
+        $this->installer->method('awaitRootUpdate')->willReturn(Result::commandFailure('The update feed was refused.'));
+
+        $result = $this->runTask();
+
+        self::assertTrue($result->isFailure());
+        self::assertSame('The update feed was refused.', $result->getMessage());
+    }
+
+    /** A Linux package replaces the program files the running tasks execute from, so it waits for them as Windows does. */
+    public function testALinuxPackageRefusesWhileAnotherTaskIsRunning(): void
+    {
+        $this->runningTasks([TaskKeys::of(InstallUpdateSystemTask::class) => 1, TaskKeys::scan('scan') => 1]);
+        $this->route = UpdateRoute::LinuxPackage;
+        $this->installer->expects(self::never())->method('requestRootUpdate');
+
+        self::assertTrue($this->runTask()->isFailure());
+    }
+
+    /** The Mac app downloads the release's disk image and starts its replacement with the version the feed names. */
+    public function testTheMacAppDownloadsTheDiskImageAndStartsItsReplacement(): void
+    {
+        $this->route = UpdateRoute::MacApp;
+        $this->installer->expects(self::once())->method('download')
+            ->with(self::anything(), self::callback(static fn(\App\Updates\ReleaseArtifact $file): bool => $file->url === 'https://example.test/Tabularr.dmg'))
+            ->willReturn(Result::successWithString('/staged/Tabularr-9.9.9-beta.dmg', 'ok'));
+        $this->installer->expects(self::once())->method('launch')->with('/staged/Tabularr-9.9.9-beta.dmg', '9.9.9-beta')
+            ->willReturn(Result::successWithInt(4242, 'spawned'));
+
+        $result = $this->runTask();
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(4242, $this->awaitedPid);
     }
 
     // Refusals
@@ -574,11 +645,18 @@ final class InstallUpdateSystemTaskTest extends TestCase
                     'version'   => $this->feedVersion,
                     'released'  => '2026-09-01',
                     'notes_url' => 'https://example.test/notes',
-                    'files'     => ['windows' => [
-                        'url'    => 'https://example.test/setup.exe',
-                        'sha256' => str_repeat('ab', 32),
-                        'size'   => 47_185_920,
-                    ]],
+                    'files'     => [
+                        'windows' => [
+                            'url'    => 'https://example.test/setup.exe',
+                            'sha256' => str_repeat('ab', 32),
+                            'size'   => 47_185_920,
+                        ],
+                        'macos' => [
+                            'url'    => 'https://example.test/Tabularr.dmg',
+                            'sha256' => str_repeat('cd', 32),
+                            'size'   => 52_428_800,
+                        ],
+                    ],
                 ],
             ],
         ]);

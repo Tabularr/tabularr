@@ -299,6 +299,8 @@ To upgrade, download the newer package and install it the same way. It restarts 
 
 <!-- /repository -->
 
+You can also choose *Install Update* on {page:Settings.Status} when it shows a new release. Tabularr's updater, which the package installed and which runs as root only when Tabularr asks, then installs the release with `dnf` and keeps your data, as [Install Update](../../manual/system-tasks/install-update.md) describes.
+
 ## If it does not start
 
 Another program may be using port 7676. The install then names that program, and the service waits and starts by itself once the port is free, so close that program. To give Tabularr another port instead, install the `nano` editor with the first command, which Fedora has already, and open the settings file in it with the second. Set `server.port` in `global_config` to another port, save with Ctrl+O and Enter, and leave with Ctrl+X. The service that waits for the port starts on the new port within a few seconds of the save, and the third command is needed only when the service was not waiting, such as after you stopped it. When {page:Setup}'s *Automation* step added webhooks to Sonarr, Radarr, or Bazarr, {page:Settings.Status} then offers *Update Webhooks*, which moves those webhooks to the new port.

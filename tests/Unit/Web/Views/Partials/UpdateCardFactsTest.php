@@ -158,6 +158,36 @@ final class UpdateCardFactsTest extends TestCase
         self::assertStringContainsString('Read Before You Update', (string) $xpath->evaluate('string(//button[@data-update-action="apply"]/@hx-confirm)'));
     }
 
+    /**
+     * Every installation that can update itself offers one Install Update button, and the sentence
+     * under it says what the button does there before anyone chooses it.
+     */
+    public function testInstallUpdateSaysWhatItDoesBeforeItIsChosen(): void
+    {
+        $xpath = $this->xpath($this->render([
+            'state'           => 'available',
+            'latestVersion'   => '0.2.0-beta',
+            'canApply'        => true,
+            'installSentence' => 'Install Update downloads the installer, checks it against the signed update feed, and runs it.',
+        ]));
+
+        self::assertSame('Install Update', trim((string) $xpath->evaluate('string(//button[@data-update-action="apply"])')));
+        self::assertSame('Install Update', (string) $xpath->evaluate('string(//button[@data-update-action="apply"]/@data-confirm-title)'));
+        self::assertSame(
+            'Install Update downloads the installer, checks it against the signed update feed, and runs it.',
+            trim((string) $xpath->evaluate('string(//div[contains(@class, "settings-facts-actions")]/p[@data-update-does])')),
+        );
+    }
+
+    /** An installation that hands the file over keeps its Download button and its own sentence. */
+    public function testAHandOffKeepsItsDownloadButton(): void
+    {
+        $xpath = $this->xpath($this->render(['state' => 'available', 'latestVersion' => '0.2.0-beta', 'canApply' => true, 'byHandOff' => true]));
+
+        self::assertSame('Download 0.2.0-beta', trim((string) $xpath->evaluate('string(//button[@data-update-action="apply"])')));
+        self::assertSame(0, $this->countNodes($xpath, '//p[@data-update-does]'));
+    }
+
     /** A release that asks nothing shows no such list. */
     public function testAReleaseThatAsksNothingShowsNoList(): void
     {
