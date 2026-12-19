@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Services\SubtitleManager;
 
 use App\Core\Files\WritePolicy;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Inventory\MatchEvidenceKind;
 use App\MediaProcessing\Subtitles\Inventory\MatchOutcome;
 use App\MediaProcessing\Subtitles\Inventory\SourceFingerprint;
@@ -75,7 +76,8 @@ final class SubtitleTreePresenterTest extends TestCase
 
         $statuses = $this->presenter()->present($this->inventory([$this->video([$track])]), 1000)->videos[0]->tracks[0]->statuses;
 
-        self::assertSame([['kind' => 'waiting', 'label' => 'Waiting in Staged Files', 'title' => SubtitleTreePresenter::WAITING_TRACK]], $statuses);
+        self::assertSame([['kind' => 'waiting', 'label' => 'Waiting in Staged Files', 'title' => NameMark::fromStars(SubtitleTreePresenter::WAITING_TRACK)]], $statuses);
+        self::assertStringNotContainsString('*', $statuses[0]['title'], 'A tooltip shows the names in their marks, never between asterisks.');
         self::assertSame('A task wrote this track into a copy of the video that waits in *Staged Files*. Correct it in the *Edit* step, then accept the copy on the *Staged Files* page.', SubtitleTreePresenter::WAITING_TRACK);
     }
 

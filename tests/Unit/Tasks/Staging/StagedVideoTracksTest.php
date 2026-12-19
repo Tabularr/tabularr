@@ -11,6 +11,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Inventory\WaitingVideoTrack;
 use App\Tasks\Batch\Results\FileReport;
@@ -19,6 +20,7 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Staging\StagedCopyReplacer;
 use App\Tasks\Staging\StagedFile;
 use App\Tasks\Staging\StagedFileRole;
+use App\Tasks\Staging\StagedOutput;
 use App\Tasks\Staging\StagedOutputNotifier;
 use App\Tasks\Staging\StagedOutputProbe;
 use App\Tasks\Staging\StagedOutputProber;
@@ -69,9 +71,9 @@ final class StagedVideoTracksTest extends TestCase
     {
         $id = $this->stage();
         // A subtitle file that waits names no subtitle track, so its row is not read as a copy.
-        $this->repository()->stage(8, TaskKeys::of(FixSubtitleFiles::class), 41, $this->dir . '/Show S01E01.en.srt', 10, 1, [
+        self::assertSucceeded($this->repository()->stage(8, TaskKeys::of(FixSubtitleFiles::class), 41, $this->dir . '/Show S01E01.en.srt', 10, 1, [
             new StagedFile($this->dir . '/.tmp/Show S01E01.en.c3d4.srt', $this->dir . '/Show S01E01.en.srt', StagedFileRole::InPlace),
-        ], FileReport::summary('Fixed'), 10);
+        ], FileReport::summary('Fixed'), 10));
 
         $tracks = $this->tracks()->forVideos([41, 42]);
 
@@ -95,9 +97,10 @@ final class StagedVideoTracksTest extends TestCase
 
         self::assertTrue($replaced->isSuccess(), $replaced->getMessage());
         $row = self::assertSucceeded($this->repository()->find($id));
-        self::assertSame($edited, $row?->files[0]->tempPath);
-        self::assertSame($this->dir . '/Show S01E01.mkv', $row?->files[0]->finalPath);
-        self::assertSame(1050, $row?->bytes, 'The row grows by the 50 bytes the edit added.');
+        self::assertInstanceOf(StagedOutput::class, $row);
+        self::assertSame($edited, $row->files[0]->tempPath);
+        self::assertSame($this->dir . '/Show S01E01.mkv', $row->files[0]->finalPath);
+        self::assertSame(1050, $row->bytes, 'The row grows by the 50 bytes the edit added.');
         self::assertFileDoesNotExist($this->copy);
         self::assertFileExists($edited);
     }
@@ -109,7 +112,8 @@ final class StagedVideoTracksTest extends TestCase
 
         $replaced = $this->replacer()->replace(99, $this->copy, $edited);
 
-        self::assertSame(StagedCopyReplacer::DECIDED, $replaced->getMessage());
+        self::assertTrue($replaced->isFailure());
+        self::assertSame(NameMark::fromStars(StagedCopyReplacer::DECIDED), $replaced->getMessage());
         self::assertFileDoesNotExist($edited);
         self::assertFileExists($this->copy);
     }

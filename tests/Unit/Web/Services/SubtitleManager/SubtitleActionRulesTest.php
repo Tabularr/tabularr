@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Services\SubtitleManager;
 
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Inventory\SourceFingerprint;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryFactory;
@@ -143,7 +144,7 @@ final class SubtitleActionRulesTest extends TestCase
         $rules = new SubtitleActionRules();
 
         foreach (SubtitleAction::cases() as $action) {
-            self::assertSame($action === SubtitleAction::Edit ? '' : WaitingVideoTrack::ONLY_EDIT, $rules->refusal($action, $ass, '', '/tv/Show/Show - S01E01.mkv'), $action->value);
+            self::assertSame($action === SubtitleAction::Edit ? '' : NameMark::fromStars(WaitingVideoTrack::ONLY_EDIT), $rules->refusal($action, $ass, '', '/tv/Show/Show - S01E01.mkv'), $action->value);
         }
         self::assertSame(SubtitleActionRules::EDIT_FORMAT, $rules->refusal(SubtitleAction::Edit, $vtt, ''));
     }

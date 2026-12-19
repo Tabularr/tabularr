@@ -14,6 +14,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Subtitles\Cues\EditedCue;
@@ -308,7 +309,7 @@ readonly class SubtitleApplyRouter
         string                 $videoPath,
     ): ?string {
         if ($source->isWaiting() && $action !== SubtitleApplyAction::Edit) {
-            return $source->isWaitingTrack() ? WaitingVideoTrack::ONLY_EDIT : WaitingSubtitleFile::ONLY_EDIT;
+            return $source->isWaitingTrack() ? NameMark::fromStars(WaitingVideoTrack::ONLY_EDIT) : WaitingSubtitleFile::ONLY_EDIT;
         }
         if ($selection->lineOverrides !== [] && !$action->acceptsLineOverrides() && !self::keepsLinesOfASync($action, $selection, $options)) {
             return self::REASON_LINE_CHOICES;

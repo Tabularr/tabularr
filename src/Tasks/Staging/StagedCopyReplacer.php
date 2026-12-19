@@ -12,6 +12,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 
@@ -56,7 +57,7 @@ class StagedCopyReplacer
             return $this->discard($newCopy, $busy);
         }
         if (!$row instanceof StagedOutput || isset($busy->getValue()[$row->id])) {
-            return $this->discard($newCopy, Result::fileNotFoundFailure(self::DECIDED, LogLevel::Notice));
+            return $this->discard($newCopy, Result::fileNotFoundFailure(NameMark::fromStars(self::DECIDED), LogLevel::Notice));
         }
 
         clearstatcache(true, WindowsLongPath::forPhp($newCopy));
@@ -92,7 +93,7 @@ class StagedCopyReplacer
             $files[] = $file;
         }
         if (!$replaced) {
-            return $this->discard($newCopy, Result::fileNotFoundFailure(self::DECIDED, LogLevel::Notice));
+            return $this->discard($newCopy, Result::fileNotFoundFailure(NameMark::fromStars(self::DECIDED), LogLevel::Notice));
         }
 
         $written = $this->stagedOutputs->replaceFiles($row->id, $files, max(0, $bytes))->log($this->resultHandler, __METHOD__);
@@ -106,7 +107,7 @@ class StagedCopyReplacer
         $this->outputTemps->release($oldCopy);
         $this->notifier->changed();
 
-        return Result::success('The edited copy waits in *Staged Files* in place of the copy it was made from.');
+        return Result::success(NameMark::fromStars('The edited copy waits in *Staged Files* in place of the copy it was made from.'));
     }
 
     /**

@@ -85,7 +85,7 @@ final class EditSubtitleTracksInStagedFilesTest extends TestCase
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->changed);
         self::assertFalse($outcome->isStaged());
-        self::assertSame('Wrote 2 cues as they were edited into 1 subtitle track of the copy that waits in *Staged Files*', $outcome->report?->summary);
+        self::assertSame("Wrote 2 cues as they were edited into 1 subtitle track of the copy that waits in \u{2061}Staged Files\u{2062}", $outcome->report?->summary);
         self::assertCount(1, $this->muxes);
         [$rewrites, $outputFor, $text] = $this->muxes[0];
         self::assertSame([1], array_map(static fn(TrackRewrite $rewrite): ?int => $rewrite->subtitleOrdinal, $rewrites));
@@ -169,6 +169,7 @@ final class EditSubtitleTracksInStagedFilesTest extends TestCase
             : Result::commandFailure('No such track'));
         $rewriter = self::createStub(EmbeddedTrackRewriter::class);
         $rewriter->method('rewrite')->willReturnCallback(function (TaskRunFile $video, array $rewrites, ?string $outputFor = null): Result {
+            /** @var list<TrackRewrite> $rewrites */
             self::assertSame($this->copy, $video->getRealPath());
             $this->muxes[] = [$rewrites, $outputFor, (string) file_get_contents((string) $rewrites[0]->contentPath)];
             file_put_contents($this->dir . '/.tmp/new.mkv', 'the edited copy');

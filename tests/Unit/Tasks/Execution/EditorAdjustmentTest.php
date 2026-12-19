@@ -137,7 +137,7 @@ final class EditorAdjustmentTest extends TestCase
         $opening = self::assertSucceeded($adjustment->forStagedTrack(4, 2));
 
         self::assertSame(['edit', [40], ['staged:40:4:track:2'], [], '', false], [$opening['step'], $opening['video_ids'], $opening['opened_keys'], $opening['options'], $opening['folder'], $opening['replaces']]);
-        self::assertSame('This track is no longer in the copy that waits in *Staged Files*.', $adjustment->forStagedTrack(4, 3)->getMessage());
+        self::assertSame("This track is no longer in the copy that waits in \u{2061}Staged Files\u{2062}.", $adjustment->forStagedTrack(4, 3)->getMessage());
     }
 
     /** @param class-string $task */
@@ -150,8 +150,8 @@ final class EditorAdjustmentTest extends TestCase
      * @param array<string, mixed>|null $options the staging run's options, or null when the run is gone
      * @param array<string, mixed> $plan the staging run's plan
      * @param array{ids: list<int>, unmatched: int} $presets the Edit Tracks presets of the run
+     * @param list<WaitingVideoTrack> $tracks the tracks of copies that wait in Staged Files
      */
-    /** @param list<WaitingVideoTrack> $tracks the tracks of copies that wait in Staged Files */
     private function adjustment(StagedOutput $row, ?array $options, array $plan = [], array $presets = ['ids' => [], 'unmatched' => 0], array $tracks = []): EditorAdjustment
     {
         $staged = self::createStub(StagedOutputRepository::class);

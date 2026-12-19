@@ -9,6 +9,7 @@ use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Extraction\SubtitleTrackText;
 use App\MediaProcessing\Subtitles\Inventory\ExternalSubtitleReader;
@@ -72,12 +73,12 @@ final readonly class SubtitleStepTextReader
         clearstatcache(true, $path);
         $stat = @stat($path);
         if ($stat === false) {
-            return SubtitleStepText::failed('The copy no longer waits in *Staged Files*.');
+            return SubtitleStepText::failed(NameMark::fromStars('The copy no longer waits in *Staged Files*.'));
         }
         $extension = $source->format->sidecarExtension();
         $text = $this->trackText->read($source->path, (int) $source->stagedTrack, $extension)->log($this->resultHandler, __METHOD__);
         if ($text->isFailure()) {
-            return SubtitleStepText::failed('The track cannot be read out of the copy that waits in *Staged Files*.');
+            return SubtitleStepText::failed(NameMark::fromStars('The track cannot be read out of the copy that waits in *Staged Files*.'));
         }
 
         return SubtitleStepText::readFromTrack($text->getValue(), $source->path, $extension, new SourceFingerprint($stat['size'], $stat['mtime']));

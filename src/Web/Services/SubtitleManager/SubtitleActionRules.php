@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services\SubtitleManager;
 
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
@@ -82,7 +83,7 @@ final class SubtitleActionRules
             return $writeRefusal;
         }
         if ($source->isWaiting() && $action !== SubtitleAction::Edit) {
-            return $source->isWaitingTrack() ? WaitingVideoTrack::ONLY_EDIT : WaitingSubtitleFile::ONLY_EDIT;
+            return $source->isWaitingTrack() ? NameMark::fromStars(WaitingVideoTrack::ONLY_EDIT) : WaitingSubtitleFile::ONLY_EDIT;
         }
 
         return match ($action) {

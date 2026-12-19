@@ -9,6 +9,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService;
@@ -93,7 +94,7 @@ class EditorAdjustment
             }
         }
 
-        return self::refusal(self::TRACK_GONE);
+        return self::refusal(NameMark::fromStars(self::TRACK_GONE));
     }
 
     /**

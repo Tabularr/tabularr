@@ -6,6 +6,7 @@ namespace App\Web\Services\SubtitleManager;
 
 use App\Core\Files\WritePolicy;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventory;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryFactory;
@@ -202,7 +203,7 @@ final readonly class SubtitleTreePresenter
         $statuses = [];
         if ($source->isWaiting()) {
             $statuses[] = ['kind' => 'waiting', 'label' => 'Waiting in Staged Files', 'title' => $source->isWaitingTrack()
-                ? self::WAITING_TRACK
+                ? NameMark::fromStars(self::WAITING_TRACK)
                 : 'Tesseract read this file from pictures. Correct it in the Edit step, then accept it on the Staged Files page.'];
         }
         if ($details !== null && $details->unreadable !== '') {

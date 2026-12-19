@@ -6,6 +6,7 @@ namespace App\Tasks\SubtitleApply;
 
 use App\Core\Utils\Cast;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SubtitleLanguageFromName;
 use App\Library\Cleanup\TrashFileMover;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
@@ -99,7 +100,7 @@ final readonly class SubtitleApplyGates
         // A track of a copy that waits in Staged Files is changed by Edit alone, through its own task.
         if ($source->isWaitingTrack()) {
             return match (true) {
-                $action !== SubtitleApplyAction::Edit => WaitingVideoTrack::ONLY_EDIT,
+                $action !== SubtitleApplyAction::Edit => NameMark::fromStars(WaitingVideoTrack::ONLY_EDIT),
                 $definition === null || $definition->getPlanClass() !== StagedTrackEditPlan::class => 'This task is not available.',
                 !$source->format->canClean() => 'Edit reads SRT and ASS tracks only.',
                 default => null,

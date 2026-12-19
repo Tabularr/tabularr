@@ -8,6 +8,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Inventory\EpisodeEvidenceParser;
 use App\MediaProcessing\Subtitles\Inventory\SourceFingerprint;
@@ -810,7 +811,7 @@ Hello.
         ]]], $this->launched(0, 'plan'));
 
         foreach ([SubtitleApplyAction::Clean, SubtitleApplyAction::Fix, SubtitleApplyAction::Sync] as $action) {
-            self::assertSame([['key' => $key, 'reason' => WaitingVideoTrack::ONLY_EDIT]], $this->route($action, [['key' => $key]])->refused, $action->value);
+            self::assertSame([['key' => $key, 'reason' => NameMark::fromStars(WaitingVideoTrack::ONLY_EDIT)]], $this->route($action, [['key' => $key]])->refused, $action->value);
         }
     }
 

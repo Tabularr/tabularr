@@ -15,6 +15,7 @@ use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Subtitles\Editing\SubtitleCueEditor;
@@ -216,10 +217,10 @@ class EditSubtitleTracksInStagedFiles extends AbstractBatchProcessor implements 
             if ($rewrites === []) {
                 return ItemResult::unchanged(TaskSkip::of(self::NO_EDIT))->withCategory(LogChannel::SUBTITLE_PLAN);
             }
-            $report = static fn(bool $dryRun): FileReport => FileReport::summary(
+            $report = static fn(bool $dryRun): FileReport => FileReport::summary(NameMark::fromStars(
                 ($dryRun ? 'Would write ' : 'Wrote ') . CountFormatter::withNoun($cues, 'cue', 'cues') . ' as they were edited into '
                 . CountFormatter::withNoun(count($rewrites), 'subtitle track', 'subtitle tracks') . ' of the copy that waits in *Staged Files*',
-            );
+            ));
             if ($this->runOptions->isDryRun()) {
                 return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()->report($report(true))->build());
             }
@@ -232,9 +233,9 @@ class EditSubtitleTracksInStagedFiles extends AbstractBatchProcessor implements 
             $replaced = $this->replacer->replace($entry->stagedId, $copy, $newCopy)->log($this->resultHandler, __METHOD__);
             $this->subtitleHelper->keepTempFile($newCopy);
             if ($replaced->isFailure()) {
-                return Result::fileSystemFailure('Could not put the edited copy in *Staged Files*')->withCause($replaced);
+                return Result::fileSystemFailure('Could not put the edited copy in place of the copy that waits')->withCause($replaced);
             }
-            $this->logger->info('The edited copy waits in *Staged Files*: ' . LogText::path($newCopy), LogChannel::SUBTITLE_PLAN);
+            $this->logger->info(NameMark::fromStars('The edited copy waits in *Staged Files*: ') . LogText::path($newCopy), LogChannel::SUBTITLE_PLAN);
 
             // Staged Files names the new copy, and the library records no copy, so it is declared
             // as a file the library does not track.
