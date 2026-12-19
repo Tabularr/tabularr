@@ -85,7 +85,7 @@ final class EditSubtitleTracksInStagedFilesTest extends TestCase
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->changed);
         self::assertFalse($outcome->isStaged());
-        self::assertSame('Wrote 2 cues as they were edited into 1 subtitle track of the copy that waits in Staged Files', $outcome->report?->summary);
+        self::assertSame('Wrote 2 cues as they were edited into 1 subtitle track of the copy that waits in *Staged Files*', $outcome->report?->summary);
         self::assertCount(1, $this->muxes);
         [$rewrites, $outputFor, $text] = $this->muxes[0];
         self::assertSame([1], array_map(static fn(TrackRewrite $rewrite): ?int => $rewrite->subtitleOrdinal, $rewrites));
@@ -120,7 +120,7 @@ final class EditSubtitleTracksInStagedFilesTest extends TestCase
         $result = $this->task()->processItem(new TaskRunFile($this->copy));
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        self::assertSame('The copy no longer waits in Staged Files, because it was accepted or rejected', $result->getValue()->report?->summary);
+        self::assertSame("The copy no longer waits in \u{2061}Staged Files\u{2062}, because it was accepted or rejected", $result->getValue()->report?->summary, 'A skip reason carries its marks as the invisible characters the report draws.');
         self::assertSame([], $this->muxes);
     }
 

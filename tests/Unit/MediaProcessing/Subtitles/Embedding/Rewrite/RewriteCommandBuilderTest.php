@@ -158,9 +158,9 @@ final class RewriteCommandBuilderTest extends TestCase
     }
 
     /**
-     * A Matroska file mkvmerge cannot read whole is written with ffmpeg, with the replaced track
-     * copied as it is, each attachment mapped after the tracks, and the cover attached again from
-     * its file under its name and MIME type.
+     * A Matroska file mkvmerge cannot read whole is written with ffmpeg, with the times the file
+     * holds, the replaced track copied as it is, each attachment mapped after the tracks, and the
+     * cover attached again from its file under its name and MIME type.
      */
     public function testAMatroskaFileMkvMergeCannotReadWholeIsWrittenWithFfmpegWithItsAttachments(): void
     {
@@ -171,7 +171,7 @@ final class RewriteCommandBuilderTest extends TestCase
         $argv = $this->builder->ffmpegMatroskaRemux('/media/in.mkv', $layout, $plan->getValue(), '/media/.tmp/out.mkv', [new MatroskaCover('/media/.tmp/out.mkv.cover0.jpg', 'cover.jpg', 'image/jpeg')])->argv();
 
         $this->assertSame([
-            'ffmpeg', '-y', '-i', '/media/in.mkv', '-i', '/tmp/new.ass',
+            'ffmpeg', '-y', '-copyts', '-i', '/media/in.mkv', '-i', '/tmp/new.ass',
             '-map', '0:0', '-map', '0:1', '-map', '0:2', '-map', '1:0', '-map', '0:4', '-map', '0:5',
             '-map_metadata', '0', '-map_chapters', '0', '-c', 'copy',
             '-metadata:s:1', 'title=Deutsch',

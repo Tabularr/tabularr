@@ -18575,7 +18575,7 @@
         },
         "c0729c4a": {
             "label": "Edit Subtitle Tracks in Staged Files",
-            "description": "Subtitle tracks of copies that wait in Staged Files are written with the cues edited in Edit Subtitles, and the videos in the library stay as they are.",
+            "description": "Subtitle tracks of video copies that wait to be accepted are written with the cues a person edited, and the videos in the library stay as they are.",
             "notice": "",
             "category": "subtitles",
             "labels": [
@@ -18662,11 +18662,11 @@
             "own_skips": [
                 {
                     "reason": "No cue of the subtitle tracks was edited",
-                    "when": "The Edit Subtitles plan names the copy, and its cues are the cues each track holds."
+                    "when": "The *Edit Subtitles* plan names the copy, and its cues are the cues each track holds."
                 },
                 {
-                    "reason": "The copy no longer waits in Staged Files, because it was accepted or rejected",
-                    "when": "The copy the Edit Subtitles plan names was accepted or rejected in Staged Files before the run started."
+                    "reason": "The copy no longer waits in *Staged Files*, because it was accepted or rejected",
+                    "when": "The copy the *Edit Subtitles* plan names was accepted or rejected in *Staged Files* before the run started."
                 },
                 {
                     "reason": "Not named by the plan",

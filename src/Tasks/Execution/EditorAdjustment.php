@@ -49,7 +49,7 @@ class EditorAdjustment
     ) {}
 
     /** Why a track's Edit opens nothing, when the copy no longer lists the track. */
-    public const string TRACK_GONE = 'This track is no longer in the copy that waits in Staged Files.';
+    public const string TRACK_GONE = 'This track is no longer in the copy that waits in *Staged Files*.';
 
     /**
      * What Edit Subtitles opens on for track `$track` of the copy that waits in staged row

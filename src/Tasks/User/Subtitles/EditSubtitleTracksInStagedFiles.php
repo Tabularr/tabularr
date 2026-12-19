@@ -72,7 +72,7 @@ use App\Tasks\SubtitleApply\SkipsFilesOffThePlan;
     label                : 'Edit Subtitle Tracks in Staged Files',
     writesFiles          : true,
     schedulable          : Schedulable::NeedsAPlan,
-    description          : 'Subtitle tracks of copies that wait in Staged Files are written with the cues edited in Edit Subtitles, and the videos in the library stay as they are.',
+    description          : 'Subtitle tracks of video copies that wait to be accepted are written with the cues a person edited, and the videos in the library stay as they are.',
     changeVerb           : 'edited',
     icon                 : 'fa-pen-to-square',
     category             : 'subtitles',
@@ -95,11 +95,11 @@ class EditSubtitleTracksInStagedFiles extends AbstractBatchProcessor implements 
     use StartsRunFromTitles;
     use SkipsFilesOffThePlan;
 
-    #[SkipReason(when: 'The Edit Subtitles plan names the copy, and its cues are the cues each track holds.')]
+    #[SkipReason(when: 'The *Edit Subtitles* plan names the copy, and its cues are the cues each track holds.')]
     private const string NO_EDIT = 'No cue of the subtitle tracks was edited';
 
-    #[SkipReason(when: 'The copy the Edit Subtitles plan names was accepted or rejected in Staged Files before the run started.', blocked: true)]
-    private const string NOT_WAITING = 'The copy no longer waits in Staged Files, because it was accepted or rejected';
+    #[SkipReason(when: 'The copy the *Edit Subtitles* plan names was accepted or rejected in *Staged Files* before the run started.', blocked: true)]
+    private const string NOT_WAITING = 'The copy no longer waits in *Staged Files*, because it was accepted or rejected';
 
     public function __construct(
         Config                                  $config,
@@ -218,7 +218,7 @@ class EditSubtitleTracksInStagedFiles extends AbstractBatchProcessor implements 
             }
             $report = static fn(bool $dryRun): FileReport => FileReport::summary(
                 ($dryRun ? 'Would write ' : 'Wrote ') . CountFormatter::withNoun($cues, 'cue', 'cues') . ' as they were edited into '
-                . CountFormatter::withNoun(count($rewrites), 'subtitle track', 'subtitle tracks') . ' of the copy that waits in Staged Files',
+                . CountFormatter::withNoun(count($rewrites), 'subtitle track', 'subtitle tracks') . ' of the copy that waits in *Staged Files*',
             );
             if ($this->runOptions->isDryRun()) {
                 return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()->report($report(true))->build());
@@ -232,9 +232,9 @@ class EditSubtitleTracksInStagedFiles extends AbstractBatchProcessor implements 
             $replaced = $this->replacer->replace($entry->stagedId, $copy, $newCopy)->log($this->resultHandler, __METHOD__);
             $this->subtitleHelper->keepTempFile($newCopy);
             if ($replaced->isFailure()) {
-                return Result::fileSystemFailure('Could not put the edited copy in Staged Files')->withCause($replaced);
+                return Result::fileSystemFailure('Could not put the edited copy in *Staged Files*')->withCause($replaced);
             }
-            $this->logger->info('The edited copy waits in Staged Files: ' . LogText::path($newCopy), LogChannel::SUBTITLE_PLAN);
+            $this->logger->info('The edited copy waits in *Staged Files*: ' . LogText::path($newCopy), LogChannel::SUBTITLE_PLAN);
 
             // Staged Files names the new copy, and the library records no copy, so it is declared
             // as a file the library does not track.
@@ -258,11 +258,11 @@ class EditSubtitleTracksInStagedFiles extends AbstractBatchProcessor implements 
     {
         $text = $this->trackText->read($copy, $edit->track, $edit->format)->log($this->resultHandler, __METHOD__);
         if ($text->isFailure()) {
-            return Result::commandFailure("Could not read a subtitle track of the copy\nSubtitle " . ($edit->track + 1))->withCause($text);
+            return Result::commandFailure("Could not read a subtitle track of the copy\nsubtitle track " . ($edit->track + 1))->withCause($text);
         }
         $written = $this->cueEditor->write($text->getValue(), 'track.' . $edit->format, $edit->cues)->log($this->resultHandler, __METHOD__);
         if ($written->isFailure()) {
-            return Result::commandFailure("Could not write the edited cues of a subtitle track\nSubtitle " . ($edit->track + 1))->withCause($written);
+            return Result::commandFailure("Could not write the edited cues of a subtitle track\nsubtitle track " . ($edit->track + 1))->withCause($written);
         }
         ['bytes' => $bytes, 'changed' => $changed] = $written->getValue();
 

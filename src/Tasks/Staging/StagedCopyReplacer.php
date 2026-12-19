@@ -28,7 +28,7 @@ use App\Core\Utils\ResultHandler;
 class StagedCopyReplacer
 {
     /** Why a new copy was not put in place of a copy whose row a decision already took. */
-    public const string DECIDED = 'The copy no longer waits in Staged Files, because it was accepted or rejected while the edit ran, so the edit was not kept.';
+    public const string DECIDED = 'The copy no longer waits in *Staged Files*, because it was accepted or rejected while the edit ran, so the edit was not kept.';
 
     public function __construct(
         private readonly StagedOutputRepository $stagedOutputs,
@@ -106,7 +106,7 @@ class StagedCopyReplacer
         $this->outputTemps->release($oldCopy);
         $this->notifier->changed();
 
-        return Result::success('The edited copy waits in Staged Files in place of the copy it was made from.');
+        return Result::success('The edited copy waits in *Staged Files* in place of the copy it was made from.');
     }
 
     /**

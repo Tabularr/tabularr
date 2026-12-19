@@ -17,7 +17,10 @@ namespace App\MediaProcessing\Subtitles\Inventory;
 final readonly class WaitingVideoTrack
 {
     /** Why a step other than Edit leaves a track of a waiting copy, which Edit Subtitles shows on the step and Apply refuses with. */
-    public const string ONLY_EDIT = 'This track is in a copy that waits in Staged Files, so only the Edit step changes it now. The other steps work on it once you accept the output.';
+    /** The start of the key of every such track, which no other kind of subtitle's key has. */
+    public const string KEY_PREFIX = 'staged:';
+
+    public const string ONLY_EDIT = 'This track is in a copy that waits in *Staged Files*, so only the *Edit* step changes it now. The other steps work on it once you accept the output.';
 
     public function __construct(
         public int $stagedId,
@@ -46,6 +49,6 @@ final readonly class WaitingVideoTrack
     /** The key of track `$track` of the copy of video `$videoId` that waits in staged row `$stagedId`. */
     public static function keyOf(int $videoId, int $stagedId, int $track): string
     {
-        return 'staged:' . $videoId . ':' . $stagedId . ':track:' . $track;
+        return self::KEY_PREFIX . $videoId . ':' . $stagedId . ':track:' . $track;
     }
 }

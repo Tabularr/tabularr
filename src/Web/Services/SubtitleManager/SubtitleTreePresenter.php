@@ -24,6 +24,9 @@ final readonly class SubtitleTreePresenter
 {
     public const string NO_LANGUAGE = '??';
 
+    /** The tooltip of the status of a track a task wrote into a copy of the video that waits in Staged Files. */
+    public const string WAITING_TRACK = 'A task wrote this track into a copy of the video that waits in *Staged Files*. Correct it in the *Edit* step, then accept the copy on the *Staged Files* page.';
+
     public function __construct(
         private SubtitleActionRules $rules,
         private WritePolicy $writePolicy,
@@ -198,7 +201,9 @@ final readonly class SubtitleTreePresenter
     {
         $statuses = [];
         if ($source->isWaiting()) {
-            $statuses[] = ['kind' => 'waiting', 'label' => 'Waiting in Staged Files', 'title' => 'Tesseract read this file from pictures. Correct it in the Edit step, then accept it on the Staged Files page.'];
+            $statuses[] = ['kind' => 'waiting', 'label' => 'Waiting in Staged Files', 'title' => $source->isWaitingTrack()
+                ? self::WAITING_TRACK
+                : 'Tesseract read this file from pictures. Correct it in the Edit step, then accept it on the Staged Files page.'];
         }
         if ($details !== null && $details->unreadable !== '') {
             $statuses[] = ['kind' => 'unreadable', 'label' => 'Unreadable', 'title' => $details->unreadable];

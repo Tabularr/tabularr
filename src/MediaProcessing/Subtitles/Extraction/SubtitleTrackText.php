@@ -20,6 +20,12 @@ use App\Core\Utils\ResultHandler;
  * It reads the whole track at once, at most {@see SettingsRegistry::EMBEDDED_SUBTITLE_STREAM_MAX_BYTES},
  * so it serves a file nothing has extracted yet, such as a copy that waits in Staged Files, whose
  * tracks the embedded text cache never holds because that cache is keyed by a library file.
+ *
+ * A track of an MKV is read with `-copyts`, so its times are the ones the file holds, as mkvextract
+ * writes them and as mkvmerge and the ffmpeg mux of an MKV write them back, and an edit that changes
+ * no time moves no cue. Without it ffmpeg takes the file's first time off every cue, which is not 0
+ * when an audio track starts before the video, as an AAC track with encoder delay does. A track of
+ * an MP4 is read as ffmpeg's own mux of an MP4 writes it back.
  */
 class SubtitleTrackText
 {
@@ -52,6 +58,7 @@ class SubtitleTrackText
         }
         $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
             ->with('-nostdin', '-loglevel', 'error')
+            ->withWhen(strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'mkv', '-copyts')
             ->with('-i', WindowsLongPath::forToolArgument($path))
             ->with('-map', '0:s:' . $ordinal)
             ->with('-f', $muxer, 'pipe:1');

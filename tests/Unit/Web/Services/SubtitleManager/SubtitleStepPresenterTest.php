@@ -8,10 +8,12 @@ use App\Core\Utils\LanguageUtils;
 use App\MediaProcessing\Subtitles\Cover\CoverTaskOptions;
 use App\MediaProcessing\Subtitles\Inventory\SourceFingerprint;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventory;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryFactory;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleOrigin;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
 use App\MediaProcessing\Subtitles\Inventory\VideoSubtitles;
+use App\MediaProcessing\Subtitles\Inventory\WaitingVideoTrack;
 use App\MediaProcessing\Subtitles\Naming\NameAndLanguagePreview;
 use App\MediaProcessing\Subtitles\Naming\SubtitleFileNamer;
 use App\MediaProcessing\Subtitles\Naming\SubtitleFlagChoice;
@@ -193,6 +195,22 @@ final class SubtitleStepPresenterTest extends TestCase
 
         $lead = $external && $embedded ? 'Runs two tasks: Files on 1 file and Tracks on 1 video.' : 'Runs Files on 1 file.';
         self::assertSame(trim($lead . ' ' . $expected), $view['footerNote']);
+    }
+
+    /**
+     * Save in the Edit step of a track of a copy that waits in Staged Files says that the edited copy
+     * takes the waiting copy's place, because nothing is kept in the trash and the video in the
+     * library is not touched.
+     */
+    public function testAnEditOfATrackOfAWaitingCopySaysTheEditedCopyTakesItsPlace(): void
+    {
+        $track = (new SubtitleInventoryFactory())->waitingTrack(new WaitingVideoTrack(41, 4, self::STEM . '.mkv', '/tv/.tmp/copy.mkv', 2, 'Converted from ASS', 'eng', 'en', 'srt', false, false, new SourceFingerprint(10, 1)));
+        $inventory = self::inventory([$track]);
+        $routes = [new SubtitleApplyRoute(SubtitleOrigin::Embedded, 'c', 'Edit Subtitle Tracks in Staged Files', [$track->key()], 1, [])];
+
+        $view = $this->presenter()->present(SubtitleApplyAction::Edit, new SubtitleApplyRouting($routes, [], inventory: $inventory), $inventory, [$track->key()], [], [], [], null);
+
+        self::assertSame('Runs Edit Subtitle Tracks in Staged Files on 1 video. The edited copy takes the place of the copy that waits to be accepted, and the video in the library stays as it is.', $view['footerNote']);
     }
 
     /** @return iterable<string, array{SubtitleApplyAction, bool, bool, array<string, mixed>, string}> */

@@ -72,12 +72,12 @@ final readonly class SubtitleStepTextReader
         clearstatcache(true, $path);
         $stat = @stat($path);
         if ($stat === false) {
-            return SubtitleStepText::failed('The copy no longer waits in Staged Files.');
+            return SubtitleStepText::failed('The copy no longer waits in *Staged Files*.');
         }
         $extension = $source->format->sidecarExtension();
         $text = $this->trackText->read($source->path, (int) $source->stagedTrack, $extension)->log($this->resultHandler, __METHOD__);
         if ($text->isFailure()) {
-            return SubtitleStepText::failed('The track cannot be read out of the copy that waits in Staged Files.');
+            return SubtitleStepText::failed('The track cannot be read out of the copy that waits in *Staged Files*.');
         }
 
         return SubtitleStepText::readFromTrack($text->getValue(), $source->path, $extension, new SourceFingerprint($stat['size'], $stat['mtime']));

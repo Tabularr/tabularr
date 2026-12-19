@@ -190,18 +190,24 @@ final readonly class RewriteCommandBuilder
                 '-metadata:s:t:' . $attachment, 'filename=' . $cover->name];
         }
 
-        return $this->ffmpegRemux($sourcePath, $plan, $outputPath, 'matroska', $layout->attachmentStreams, $attach);
+        return $this->ffmpegRemux($sourcePath, $plan, $outputPath, 'matroska', $layout->attachmentStreams, $attach, keepTimes: true);
     }
 
     /**
      * @param list<PlannedTrack> $plan Every source track, in file order.
      * @param list<int> $attachmentStreams The source streams that are attachments, mapped after the tracks.
      * @param list<string> $attach The options that attach each cover again, after every other option.
+     * @param bool $keepTimes Whether every stream keeps the times the source holds, with `-copyts`, which
+     *                        a Matroska file needs, because its new subtitle tracks are written with the
+     *                        times the file holds, and without it ffmpeg takes the source's first time
+     *                        off its own streams alone.
      */
-    private function ffmpegRemux(string $sourcePath, array $plan, string $outputPath, string $muxer, array $attachmentStreams, array $attach = []): CommandLine
+    private function ffmpegRemux(string $sourcePath, array $plan, string $outputPath, string $muxer, array $attachmentStreams, array $attach = [], bool $keepTimes = false): CommandLine
     {
         $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
-            ->with('-y', '-i', $sourcePath);
+            ->with('-y')
+            ->withWhen($keepTimes, '-copyts')
+            ->with('-i', $sourcePath);
 
         $inputs = 0;
         $maps = [];

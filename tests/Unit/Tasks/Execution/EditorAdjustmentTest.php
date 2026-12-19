@@ -137,7 +137,7 @@ final class EditorAdjustmentTest extends TestCase
         $opening = self::assertSucceeded($adjustment->forStagedTrack(4, 2));
 
         self::assertSame(['edit', [40], ['staged:40:4:track:2'], [], '', false], [$opening['step'], $opening['video_ids'], $opening['opened_keys'], $opening['options'], $opening['folder'], $opening['replaces']]);
-        self::assertSame('This track is no longer in the copy that waits in Staged Files.', $adjustment->forStagedTrack(4, 3)->getMessage());
+        self::assertSame('This track is no longer in the copy that waits in *Staged Files*.', $adjustment->forStagedTrack(4, 3)->getMessage());
     }
 
     /** @param class-string $task */

@@ -137,7 +137,7 @@ final readonly class SubtitlePreviewReader
         $extension = $source->format->sidecarExtension();
         $text = $this->trackText->read($source->path, (int) $source->stagedTrack, $extension)->log($this->resultHandler, __METHOD__);
         if ($text->isFailure()) {
-            return SubtitlePreviewContent::failed('The track cannot be read out of the copy that waits in Staged Files.');
+            return SubtitlePreviewContent::failed('The track cannot be read out of the copy that waits in *Staged Files*.');
         }
         $cues = $this->cueListLoader->fromText($text->getValue(), $extension, 'track.' . $extension)->log($this->resultHandler, __METHOD__);
         if ($cues->isFailure()) {

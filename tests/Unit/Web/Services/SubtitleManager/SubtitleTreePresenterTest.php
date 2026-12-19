@@ -16,6 +16,7 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleNameTags;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
 use App\MediaProcessing\Subtitles\Inventory\VideoMatch;
 use App\MediaProcessing\Subtitles\Inventory\VideoSubtitles;
+use App\MediaProcessing\Subtitles\Inventory\WaitingVideoTrack;
 use App\Web\Services\SubtitleManager\SubtitleActionRules;
 use App\Web\Services\SubtitleManager\SubtitleSourceDetails;
 use App\Web\Services\SubtitleManager\SubtitleTreePresenter;
@@ -62,6 +63,20 @@ final class SubtitleTreePresenterTest extends TestCase
         self::assertSame(SubtitleActionRules::IMAGE_BASED, $tracks[3]->refusals['clean']);
         self::assertSame(2, $tracks[2]->trackNumber, 'A track is numbered by its stream order, as the task reports name it.');
         self::assertSame('English, Track 2, English', $tracks[2]->chipTitle());
+    }
+
+    /**
+     * A track a task wrote into a copy that waits in Staged Files says where it waits and what to do,
+     * and never that Tesseract read it, which only a track read from pictures is.
+     */
+    public function testATrackOfACopyThatWaitsSaysItWaitsInTheCopy(): void
+    {
+        $track = (new SubtitleInventoryFactory())->waitingTrack(new WaitingVideoTrack(41, 4, self::VIDEO, '/tv/Harbor Lights/Season 01/.tmp/Harbor Lights - S01E04.mkv', 2, 'Converted from ASS', 'eng', 'en', 'srt', false, false, new SourceFingerprint(10, 1)));
+
+        $statuses = $this->presenter()->present($this->inventory([$this->video([$track])]), 1000)->videos[0]->tracks[0]->statuses;
+
+        self::assertSame([['kind' => 'waiting', 'label' => 'Waiting in Staged Files', 'title' => SubtitleTreePresenter::WAITING_TRACK]], $statuses);
+        self::assertSame('A task wrote this track into a copy of the video that waits in *Staged Files*. Correct it in the *Edit* step, then accept the copy on the *Staged Files* page.', SubtitleTreePresenter::WAITING_TRACK);
     }
 
     public function testAnExternalFileNotNamedAfterItsVideoSaysSoAndHowItMatched(): void
