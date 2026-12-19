@@ -8,6 +8,7 @@ use App\Connections\Jellyfin\Clients\JellyfinFamilyApiClient;
 use App\Connections\Jellyfin\Notify\JellyfinFamilyMediaUpdates;
 use App\Connections\Jellyfin\Notify\JellyfinFamilyNotifyClient;
 use App\Connections\Registry\Connection;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\Notify\MediaServerSender;
@@ -142,6 +143,29 @@ final class JellyfinFamilyNotifyClientTest extends TestCase
         $send = $client->atRunEnd($this->connection(), 'http://emby', "library\0/srv/tv\0/more/tv");
         self::assertNotNull($send);
         $send();
+    }
+
+    /**
+     * A title folder that holds a library's own folder, as a series whose season folder is a library
+     * of its own, is left out by the library folder guard, so the client builds no request for it and
+     * the work that asked does not count it as sent, as on lab guest 1558, where Restore Watch History
+     * After Renames wrote that it asked Jellyfin for a library scan that was never sent (806).
+     */
+    public function testATitleFolderThatHoldsALibrarysFolderIsNoRequest(): void
+    {
+        $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getLibraries')->willReturn(Result::successWithArray([
+            ['Name' => 'TV', 'Locations' => ['/srv/tv']],
+            ['Name' => 'Season', 'Locations' => ['/srv/tv/Show/Season 01']],
+        ]));
+        $api->expects(self::never())->method('notifyLibraryUpdates');
+
+        $requests = $this->client($api)->requests($this->connection(), 'http://emby', [
+            ['path' => '/srv/tv/Show', 'type' => MediaServerUpdateType::Modified, 'held' => 'series'],
+        ], MediaServerSender::FollowUpRead);
+
+        self::assertSame([[], []], [$requests->now, $requests->atRunEnd]);
+        self::assertCount(1, array_filter($this->logger->messagesAt(LogLevel::Info), static fn(string $message): bool => str_contains($message, 'was not asked to scan /srv/tv/Show')));
     }
 
     /** A rescan a person asked for is sent as it is, without a read of the libraries. */

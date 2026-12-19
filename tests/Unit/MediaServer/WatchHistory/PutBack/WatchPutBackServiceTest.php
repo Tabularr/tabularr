@@ -75,6 +75,34 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         self::assertSame([], $this->ledgers()->waiting(), 'What is put back is owed no more.');
     }
 
+    /**
+     * A series folder renamed whole, which Jellyfin 10.11.11 and Emby 4.9.5 take as a new series item
+     * with new episode items, is put back through the series the server holds at the new folder, as
+     * on lab guest 1558, where the put-back read only the series item the save named, which was gone,
+     * and waited 30 minutes for files it could not see (806).
+     */
+    public function testAFolderTheServerTookAsANewSeriesIsPutBackThroughTheSeriesAtItsNewFolder(): void
+    {
+        $this->server->mark('1', '5101', new WatchState(true, 3, 100));
+        $this->server->mark('1', '5102', new WatchState(positionMs: 600_000));
+        $ledger = $this->begun();
+        self::assertTrue($ledger->title(self::SHOW . ' (2002)') && $ledger->movingFolder(self::SHOW, self::SHOW . ' (2002)'));
+        foreach (array_keys($this->server->items) as $id) {
+            $item = $this->server->items[$id];
+            unset($this->server->items[$id]);
+            $this->server->add('9' . $id, str_replace('/data/Some Show/', '/data/Some Show (2002)/', $item['paths'][0]), (int) $item['season'], (int) $item['episode'], $item['name'], series: '950');
+        }
+        $this->server->seriesFolders['950'] = '/data/Some Show (2002)';
+        $ledger->release();
+
+        $outcome = $this->putBack();
+
+        self::assertSame([[], false], [$outcome->problems, $outcome->again]);
+        self::assertSame([true, 3], [$this->server->state('1', '95101')->watched, $this->server->state('1', '95101')->plays]);
+        self::assertSame(600_000, $this->server->state('1', '95102')->positionMs);
+        self::assertSame([], $this->ledgers()->waiting(), 'What is put back is owed no more.');
+    }
+
     public function testAMarkTheServerDropsAfterwardsIsPutBackAgain(): void
     {
         $this->server->mark('1', '5201', new WatchState(true, 1, 100));
@@ -145,6 +173,84 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         self::assertSame([], $outcome->problems);
         self::assertGreaterThan(40 + SettingsRegistry::WATCH_PUT_BACK_ALIKE_ANSWERS, $looks);
         self::assertTrue($this->server->states['1']['5105']->watched);
+    }
+
+    /**
+     * The line that says the server is asked again is written only when the request went out, so a
+     * library scan the connection's Scan Requests choice or the library folder guard left out is not
+     * told as one that was sent.
+     *
+     * @return iterable<string, array{list<string>, bool}>
+     */
+    public static function askedAgain(): iterable
+    {
+        yield 'sent' => [[self::SHOW], true];
+        yield 'left out' => [[], false];
+    }
+
+    /** @param list<string> $asked */
+    #[\PHPUnit\Framework\Attributes\DataProvider('askedAgain')]
+    public function testTheLineThatAsksAgainIsWrittenOnlyWhenTheRequestWentOut(array $asked, bool $written): void
+    {
+        $spy = new \Tests\Support\Logging\SpyLogger();
+        $this->logger = $spy;
+        $this->server->mark('1', '5201', new WatchState(true, 1, 100));
+        $ledger = $this->begun();
+        $ledger->moving(self::SHOW . '/S02E01.mkv', self::SHOW . '/S01E05.mkv');
+        $ledger->release();
+        $notifier = $this->createMock(MediaServerNotifier::class);
+        $this->notifier = $notifier;
+        $notifier->expects(self::once())->method('rescanTitlesFor')->willReturn($asked);
+        $looks = 0;
+
+        $this->putBack(pause: function () use (&$looks): void {
+            $this->clock->advance(SettingsRegistry::WATCH_PUT_BACK_LOOK_SECONDS);
+            if (++$looks === 40) {
+                $this->server->add('5201', '/data/Some Show/S01E05.mkv', 1, 5, 'Renamed', key: '5105');
+            }
+        }, moved: true);
+
+        $lines = array_map(static fn(array $entry): string => is_array($entry['message']) ? implode(' ', $entry['message']) : $entry['message'], $spy->entries);
+        self::assertSame($written, in_array('Asking Plex for a library scan of the renamed series again.', $lines, true), implode("\n", $lines));
+    }
+
+    /**
+     * A server that waits longer before it reads a folder is asked again only after that wait and a
+     * margin, because Emby starts its wait over on each request, and the marks are compared again
+     * only after it, because Jellyfin reads the series again about its wait after they are written.
+     */
+    public function testAServerThatWaitsLongerIsAskedAgainAndComparedAgainOnlyAfterItsWait(): void
+    {
+        $this->exec("UPDATE connections SET properties_json = '{\"mediaserver.folder_read_wait\": 300}' WHERE config_key = 'plex-1'");
+        $this->server->mark('1', '5201', new WatchState(true, 1, 100));
+        $ledger = $this->begun();
+        $ledger->moving(self::SHOW . '/S02E01.mkv', self::SHOW . '/S01E05.mkv');
+        $ledger->release();
+        $began = $this->clock->now();
+        $askedAt = null;
+        $notifier = $this->createMock(MediaServerNotifier::class);
+        $this->notifier = $notifier;
+        $notifier->expects(self::once())->method('rescanTitlesFor')->willReturnCallback(function () use (&$askedAt): array {
+            $askedAt = $this->clock->now();
+
+            return [self::SHOW];
+        });
+        $looks = 0;
+        $writtenAt = [];
+
+        $this->putBack(pause: function () use (&$looks, &$writtenAt): void {
+            $this->clock->advance(SettingsRegistry::WATCH_PUT_BACK_LOOK_SECONDS);
+            if (++$looks === 80) {
+                $this->server->add('5201', '/data/Some Show/S01E05.mkv', 1, 5, 'Renamed', key: '5105');
+            }
+            if (count($this->server->writes) > count($writtenAt)) {
+                $writtenAt[] = $this->clock->now();
+            }
+        }, moved: true);
+
+        self::assertNotNull($askedAt);
+        self::assertGreaterThanOrEqual(300 + SettingsRegistry::MEDIASERVER_FOLDER_READ_MARGIN_SECONDS, $askedAt - $began);
+        self::assertGreaterThanOrEqual(300 + SettingsRegistry::MEDIASERVER_FOLDER_READ_MARGIN_SECONDS, $this->clock->now() - ($writtenAt[0] ?? $this->clock->now()), 'The marks are compared again after the wait.');
     }
 
     /** Emby goes by an NFO that says an old number, and shows two files as one episode. */
@@ -661,6 +767,7 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
             new ResultHandler($this->logger),
             new \Tests\Support\StubMediaServerPause(fn(): string => $this->paused),
             $this->reach(),
+            $this->folderReadWait(),
         );
     }
 
@@ -853,7 +960,7 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
      * With $agreeAfter, library 1 takes the DVD order too, as Plex did on the lab for a series whose
      * order was set in the other library, so both libraries show each file as the same episode.
      */
-    private function renamedInTwoOrders(bool $agreeAfter = false): WatchPutBackLedger
+    private function renamedInTwoOrders(bool $agreeAfter = false, bool $jaynestown = false): WatchPutBackLedger
     {
         $this->server->items = [];
         $this->server->libraries = ['1', '2'];
@@ -866,6 +973,10 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         $this->server->mark('1', 'train-job', new WatchState(true, 2, 100));
         $this->server->mark('2', 'bushwhacked', new WatchState(positionMs: 600_000));
         $this->server->mark('1', '7001', new WatchState(true, 1, 100));
+        if ($jaynestown) {
+            $this->server->add('5104', '/data/Some Show/S01E04.mkv', 1, 4, 'Jaynestown', 'jaynestown', '900', '1');
+            $this->server->mark('1', 'jaynestown', new WatchState(true, 1, 100));
+        }
         $begun = $this->service()->begin([self::SHOW, self::OTHER], ['plex-1' => ['900' => 'Some Show', '901' => 'Some Show', '950' => 'Other']], 'Rename Files to Episode Order');
         self::assertTrue($begun->isSuccess(), $begun->getMessage());
         $ledger = $begun->getValue()->ledger;
@@ -874,6 +985,9 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         $ledger->moving(self::SHOW . '/S01E02.mkv', self::SHOW . '/S01E03.mkv');
         $ledger->moving(self::SHOW . '/S01E01.mkv', self::SHOW . '/S01E02.mkv');
         $ledger->moving(self::OTHER . '/S01E01.mkv', self::OTHER . '/S01E05.mkv');
+        if ($jaynestown) {
+            $ledger->moving(self::SHOW . '/S01E04.mkv', self::SHOW . '/S01E07.mkv');
+        }
         // Each library keeps its episodes and gives each the file of its number in that library's order.
         $this->server->items = [];
         $this->server->add('5102', '/data/Some Show/S01E02.mkv', 1, 2, 'Bushwhacked', 'bushwhacked', '900', '1');
@@ -881,6 +995,13 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         $this->server->add('6102', '/data/Some Show/S01E02.mkv', 1, 2, 'The Train Job', 'train-job', '901', '2');
         $this->server->add('6103', '/data/Some Show/S01E03.mkv', 1, 3, 'Bushwhacked', 'bushwhacked', '901', '2');
         $this->server->add('7005', '/data/Other/S01E05.mkv', 1, 5, 'Pilot', '', '950', '1');
+        if ($jaynestown) {
+            // Plex took the item of S01E04 away and made a new one for the file at its new number,
+            // and Jaynestown lost its mark.
+            $this->server->add('5107', '/data/Some Show/S01E07.mkv', 1, 7, 'Jaynestown', 'jaynestown', '900', '1');
+            $this->server->add('6107', '/data/Some Show/S01E07.mkv', 1, 7, 'Jaynestown', 'jaynestown', '901', '2');
+            unset($this->server->states['1']['jaynestown']);
+        }
         if ($agreeAfter) {
             $this->server->add('5102', '/data/Some Show/S01E02.mkv', 1, 2, 'The Train Job', 'train-job', '900', '1');
             $this->server->add('5103', '/data/Some Show/S01E03.mkv', 1, 3, 'Bushwhacked', 'bushwhacked', '900', '1');
@@ -932,6 +1053,48 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         self::assertSame([false, 0, 600_000], [$this->server->state('2', 'bushwhacked')->watched, $this->server->state('2', 'bushwhacked')->plays, $this->server->state('2', 'bushwhacked')->positionMs], 'Sam stopped Bushwhacked at ten minutes.');
         self::assertTrue($this->server->state('2', 'train-job')->isEmpty(), 'Sam never watched The Train Job.');
         self::assertSame([], $outcome->notes, 'The libraries show one order now, so nothing is said of two.');
+    }
+
+    /**
+     * A save made before the key and the library of each mark were kept, as one that 0.2.0 made and a
+     * put-back took up after the update, tells nothing of two orders by itself. The library and the
+     * key of each saved item are read from the server before the put-back, where the item is still
+     * there, so two libraries that showed two orders when the save was made and one order now still
+     * put each mark back on its own episode, and Bushwhacked does not get the two plays of The Train
+     * Job, as it did on the lab under 0.2.0 (801).
+     */
+    /**
+     * A mark of a 0.2.0 save whose item Plex replaced in the rename goes to the item that shows the
+     * same episode now, told by the series title and the episode title of its label, as Jaynestown's
+     * play did on lab guest 1558 after the update from 0.2.0, where it was left out (806).
+     */
+    public function testAMarkFrom020WhoseItemWasReplacedGoesToTheItemOfItsEpisodeNow(): void
+    {
+        $ledger = $this->renamedInTwoOrders(agreeAfter: true, jaynestown: true);
+        $this->withoutInSaves('key', 'lib');
+        $ledger->release();
+
+        $outcome = $this->putBack();
+
+        self::assertSame([[], false], [$outcome->problems, $outcome->again]);
+        self::assertSame([true, 1], [$this->server->state('1', 'jaynestown')->watched, $this->server->state('1', 'jaynestown')->plays]);
+        self::assertTrue($this->server->state('1', 'bushwhacked')->isEmpty());
+        self::assertSame([true, 2], [$this->server->state('1', 'train-job')->watched, $this->server->state('1', 'train-job')->plays]);
+    }
+
+    public function testASaveFrom020ReadsTheLibraryOfEachItemAndPutsEachMarkOnItsOwnEpisode(): void
+    {
+        $ledger = $this->renamedInTwoOrders(agreeAfter: true);
+        $this->withoutInSaves('key', 'lib');
+        $ledger->release();
+
+        $outcome = $this->putBack();
+
+        self::assertSame([[], false], [$outcome->problems, $outcome->again]);
+        self::assertSame([true, 2, 0], [$this->server->state('1', 'train-job')->watched, $this->server->state('1', 'train-job')->plays, $this->server->state('1', 'train-job')->positionMs]);
+        self::assertTrue($this->server->state('1', 'bushwhacked')->isEmpty(), 'Robin never watched Bushwhacked.');
+        self::assertSame([false, 0, 600_000], [$this->server->state('2', 'bushwhacked')->watched, $this->server->state('2', 'bushwhacked')->plays, $this->server->state('2', 'bushwhacked')->positionMs], 'Sam stopped Bushwhacked at ten minutes.');
+        self::assertTrue($this->server->state('2', 'train-job')->isEmpty(), 'Sam never watched The Train Job.');
     }
 
     /**

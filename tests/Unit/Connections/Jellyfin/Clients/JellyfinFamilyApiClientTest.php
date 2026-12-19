@@ -207,6 +207,14 @@ final class JellyfinFamilyApiClientTest extends TestCase
         self::assertNull($this->client('[{"Key": "RefreshLibrary"}]')->getLibraryScanEndedAt('http://host:8096', 'token')->getValue());
     }
 
+    /** Jellyfin names its library monitor delay `LibraryMonitorDelay` and Emby `LibraryMonitorDelaySeconds`, as each answered on the lab. */
+    public function testTheLibraryMonitorDelayIsReadUnderEitherServersName(): void
+    {
+        self::assertSame(60, $this->client('{"LibraryMonitorDelay": 60, "LibraryUpdateDuration": 30}')->getLibraryMonitorDelay('http://host:8096', 'token')->getValue());
+        self::assertSame(90, $this->client('{"LibraryMonitorDelaySeconds": 90, "MaxLibraryDatabaseConnections": 5}')->getLibraryMonitorDelay('http://host:8096', 'token')->getValue());
+        self::assertTrue($this->client('{"LibraryUpdateDuration": 30}')->getLibraryMonitorDelay('http://host:8096', 'token')->isFailure());
+    }
+
     public function testAWellFormedPageCarriesItemsAndTotal(): void
     {
         $client = $this->client('{"Items": [{"Id": "a"}], "TotalRecordCount": 41}');

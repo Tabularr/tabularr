@@ -337,11 +337,13 @@ final class LibraryDefinitions
                     \App\Connections\Registry\ConnectionTypes::versionOwedRefreshes(),
                 ),
             ),
-            // The monitor reports each probe's version. A version a descriptor names owes a refresh, and
-            // a media manager that answers is asked whether it writes NFO files too.
+            // The monitor reports each probe's version. A version a descriptor names owes a refresh,
+            // a media manager that answers is asked whether it writes NFO files too, and a Jellyfin or
+            // Emby how long it waits before it reads a folder a library scan names.
             \App\Connections\Registry\ServiceVersionObserver::class => factory(static fn(Container $container): \App\Connections\Registry\ServiceVersionObservers => new \App\Connections\Registry\ServiceVersionObservers([
                 self::resolve($container, \App\Library\OwedRefreshes\ServiceVersionRefreshes::class),
                 self::resolve($container, \App\Nfo\OtherWriters\NfoOtherWriterStatus::class),
+                self::resolve($container, \App\Connections\Jellyfin\Services\JellyfinFamilyFolderReadWait::class),
             ])),
             \App\Library\OwedRefreshes\ServiceVersionRefreshes::class => autowire(),
             \App\Library\OwedRefreshes\ConnectionVersionRepository::class => autowire(),

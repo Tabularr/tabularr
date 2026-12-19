@@ -182,6 +182,10 @@ final class PlainScanFillsWhatItFindsTest extends RecordedSyncDatabaseTest
             new MediaServerSync($pipeline, new MediaServerAdapters(['plex' => $adapter]), $this->logger),
             new MediaServerLibraryFills(new MediaServerLibraryFillRepository($this->main, $factory, $this->logger), self::createStub(\App\Library\Libraries\LibraryRepository::class), new ResultHandler($this->logger), $this->logger, self::createStub(\App\Connections\Registry\ConnectionRegistry::class)),
             new MediaServerTitleAbsenceRepository($this->main, $factory, $this->logger),
+            new \App\MediaServer\Notify\ServerFolderReadWait(
+                new \App\Connections\Registry\ConnectionRepository($this->main, $factory, $this->logger, self::createStub(\App\Connections\Registry\ConnectionTypeChangePurge::class), self::createStub(\App\Connections\Registry\ConnectionDataClearRepository::class)),
+                new ResultHandler($this->logger),
+            ),
         );
 
         self::assertSame(1, $reads(new FakeMediaServerSyncAdapter($libraries(100)))->recordMisses([3], [MediaServerService::from('plex')], false));

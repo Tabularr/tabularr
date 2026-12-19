@@ -26,6 +26,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MediaServer\MediaServerPause;
 use App\MediaServer\Notify\MediaServerNotifier;
+use App\MediaServer\Notify\ServerFolderReadWait;
 use App\MediaServer\WatchHistory\MediaServerWatchHistories;
 use App\MediaServer\WatchHistory\MediaServerWatchHistory;
 use App\MediaServer\WatchHistory\RunWatchAccounts;
@@ -83,6 +84,7 @@ class WatchPutBackService
         private readonly ResultHandler $resultHandler,
         private readonly MediaServerPause $pause,
         private readonly ConnectionReach $reach,
+        private readonly ServerFolderReadWait $folderReadWait,
     ) {}
 
     /**
@@ -461,13 +463,16 @@ class WatchPutBackService
         }
         $scanned = false;
         $told = false;
-        $savedSplit = $this->savedInTwoOrders($save);
+        $savedSplit = $this->savedInTwoOrders($save, $history, $connection, $baseUrl, $accounts);
 
-        return function () use ($part, $save, $connection, $history, $baseUrl, $accounts, $titlePaths, $since, $files, $stop, $say, $pause, $savedSplit, &$scanned, &$told, &$notes): Result {
-            $waited = $this->awaitFiles($history, $connection, $baseUrl, $accounts, $save->seriesIds, $part, $titlePaths, $since, $stop, $say, $pause, $scanned);
+        $held = $save->seriesIds;
+
+        return function () use ($part, &$save, &$held, $connection, $history, $baseUrl, $accounts, $titlePaths, $since, $files, $stop, $say, $pause, $savedSplit, &$scanned, &$told, &$notes): Result {
+            $waited = $this->awaitFiles($history, $connection, $baseUrl, $accounts, $held, $part, $titlePaths, $since, $stop, $say, $pause, $scanned);
             if ($waited->isFailure()) {
                 return $waited;
             }
+            $save = $held === [] ? $save : $save->limitedTo($held);
             $shownSplit = $waited->getValue()->seriesIds;
             $split = array_values(array_intersect($save->seriesIds, [...$shownSplit, ...$savedSplit]));
             $report = null;
@@ -505,28 +510,51 @@ class WatchPutBackService
      * held a mark under one key in one library and under another key in another. The save holds only
      * what was watched, so this is the sign it can show, and it is the one that matters, because
      * those two marks would meet on the file. A save made before the key and the library of each mark
-     * were kept tells none.
+     * were kept, as one 0.2.0 made, tells neither. The library of each item it names is read from
+     * the server where the item is still there, because an item stays in its library, and the
+     * episode is told by the mark's label, the series title, the number, and the episode title the
+     * library showed, because Plex gives an item the episode of its number when the library's order
+     * changes, so the item may name another episode now.
      *
+     * @param list<WatchAccount> $accounts
      * @return list<string>
      */
-    private function savedInTwoOrders(WatchHistorySave $save): array
+    private function savedInTwoOrders(WatchHistorySave $save, MediaServerWatchHistory $history, Connection $connection, string $baseUrl, array $accounts): array
     {
         // A series has an id of its own in each library, so the files are compared across series.
         /** @var array<string, array<string, array<string, true>>> $keys keys by file and library */
         $keys = [];
         /** @var array<string, array<string, true>> $seriesOf series by file */
         $seriesOf = [];
-        $read = $this->store->readMarks($save, static function (SavedWatchMark $mark) use (&$keys, &$seriesOf): void {
-            if ($mark->seriesId === '' || $mark->stateKey === '' || $mark->libraryId === '') {
+        /** @var array<string, array<string, array{paths: list<string>, seriesId: string, key: string}>> $unkept the marks saved without their library, by item */
+        $unkept = [];
+        $read = $this->store->readMarks($save, static function (SavedWatchMark $mark) use (&$keys, &$seriesOf, &$unkept): void {
+            $key = $mark->stateKey !== '' ? $mark->stateKey : $mark->label;
+            if ($mark->seriesId === '' || $key === '') {
+                return;
+            }
+            if ($mark->libraryId === '') {
+                if ($mark->remoteId !== '') {
+                    $unkept[$mark->remoteId][$mark->seriesId . "\0" . $key . "\0" . implode("\0", $mark->paths)] = ['paths' => $mark->paths, 'seriesId' => $mark->seriesId, 'key' => $key];
+                }
+
                 return;
             }
             foreach ($mark->paths as $path) {
-                $keys[$path][$mark->libraryId][$mark->stateKey] = true;
+                $keys[$path][$mark->libraryId][$key] = true;
                 $seriesOf[$path][$mark->seriesId] = true;
             }
         })->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
             return [];
+        }
+        foreach ($this->itemsNow($history, $connection, $baseUrl, $accounts, array_map(strval(...), array_keys($unkept))) as $item) {
+            foreach ($unkept[$item->remoteId] ?? [] as $mark) {
+                foreach ($mark['paths'] as $path) {
+                    $keys[$path][$item->libraryId][$mark['key']] = true;
+                    $seriesOf[$path][$mark['seriesId']] = true;
+                }
+            }
         }
         $split = [];
         foreach ($keys as $path => $libraries) {
@@ -542,6 +570,32 @@ class WatchPutBackService
         }
 
         return array_map(strval(...), array_keys($split));
+    }
+
+    /**
+     * The items of a save made before the library of each mark was kept, as the server shows them
+     * now, read in batches, for the library each is in. An item the server no longer has is left
+     * out, and a read that fails leaves out the rest, so those marks go back by file as before.
+     *
+     * @param list<WatchAccount> $accounts
+     * @param list<string> $remoteIds
+     * @return list<WatchItem>
+     */
+    private function itemsNow(MediaServerWatchHistory $history, Connection $connection, string $baseUrl, array $accounts, array $remoteIds): array
+    {
+        if ($remoteIds === [] || !isset($accounts[0])) {
+            return [];
+        }
+        $started = $this->clock->now();
+        $read = $history->readItems($connection, $baseUrl, $accounts[0], $remoteIds)->log($this->resultHandler, __METHOD__);
+        $this->logger->debug(sprintf(
+            'Read the library of %d items of a save made before the library of each mark was kept from %s in %.1f seconds, to find the libraries that showed its series in two episode orders.',
+            count($remoteIds),
+            LogText::name($connection->name),
+            $this->clock->now() - $started,
+        ), LogCategory::forClass(self::class));
+
+        return $read->isSuccess() ? $read->getValue() : [];
     }
 
     /**
@@ -650,7 +704,9 @@ class WatchPutBackService
     }
 
     /**
-     * Waits before the marks are compared again. False when the run was stopped.
+     * Waits before the marks are compared again, and longer for a server that waits longer before it
+     * reads a folder, because Jellyfin reads the series again about its LibraryMonitorDelay after the
+     * marks are written and can drop them. False when the run was stopped.
      *
      * @param callable(): bool $stop
      * @param callable(string): void $say
@@ -659,7 +715,8 @@ class WatchPutBackService
     private function settled(Connection $connection, callable $stop, callable $say, callable $pause): bool
     {
         $began = $this->clock->now();
-        while ($this->clock->now() - $began < SettingsRegistry::WATCH_PUT_BACK_SETTLE_SECONDS) {
+        $settle = $this->folderReadWait->after($connection->id, SettingsRegistry::WATCH_PUT_BACK_SETTLE_SECONDS);
+        while ($this->clock->now() - $began < $settle) {
             if ($stop()) {
                 return false;
             }
@@ -689,8 +746,12 @@ class WatchPutBackService
      * disagree once the answers after that scan hold still are handed back, so their series are put
      * back by episode rather than waited for, because no library scan changes an episode order.
      *
+     * A series folder renamed whole is a new series item with new episode items on Jellyfin and Emby,
+     * so while files are missing the series the server holds at the title folders are read with the
+     * saved ones, and the restore reads them too.
+     *
      * @param list<WatchAccount> $accounts
-     * @param list<string> $seriesIds
+     * @param list<string> $seriesIds The series of the save, and those found at the title folders.
      * @param list<string> $titlePaths
      * @param float $since When the first of these waits began, which a file that stays missing is counted from.
      * @param callable(): bool $stop
@@ -699,13 +760,16 @@ class WatchPutBackService
      * @param bool $scanned Whether the library scan of disagreeing libraries was sent, by this wait or an earlier one of the step.
      * @return Result<LibrariesInTwoOrders>
      */
-    private function awaitFiles(MediaServerWatchHistory $history, Connection $connection, string $baseUrl, array $accounts, array $seriesIds, WatchPutBackPart $part, array $titlePaths, float $since, callable $stop, callable $say, callable $pause, bool &$scanned): Result
+    private function awaitFiles(MediaServerWatchHistory $history, Connection $connection, string $baseUrl, array $accounts, array &$seriesIds, WatchPutBackPart $part, array $titlePaths, float $since, callable $stop, callable $say, callable $pause, bool &$scanned): Result
     {
         $began = $this->clock->now();
         $expected = $part->expected();
         $alike = 0;
         $before = '';
         $asked = false;
+        // A server that waits longer before it reads a folder is asked again only after that wait,
+        // because Emby starts its wait over on each request.
+        $askAfter = $this->folderReadWait->after($connection->id, SettingsRegistry::WATCH_PUT_BACK_ASK_AFTER_SECONDS);
         $mapper = (new PathMapper($connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
         while (true) {
             if ($stop()) {
@@ -716,6 +780,12 @@ class WatchPutBackService
             $items = array_merge(...array_values($bySeries));
             $listed = self::paths($items, $mapper);
             $missing = array_diff($expected, $listed);
+            // A save of every series has none to add to.
+            $moved = $missing === [] || $seriesIds === [] ? [] : array_values(array_diff($this->seriesAtTitles($history, $connection, $baseUrl, $accounts, $titlePaths, $mapper), $seriesIds));
+            if ($moved !== []) {
+                $seriesIds = [...$seriesIds, ...$moved];
+                continue;
+            }
             $stale = array_intersect($part->left(), $listed) !== [];
             $split = LibrariesInTwoOrders::of($bySeries, $mapper);
             $elapsed = $this->clock->now() - $began;
@@ -732,17 +802,40 @@ class WatchPutBackService
             if (!$scanned && $split->seriesIds !== []) {
                 $scanned = true;
                 $alike = 0;
-                $this->logger->info('Asking ' . LogText::name($connection->name) . ' for a library scan of the series in each library, because it shows some of their files as other episodes in one library than in another.', LogCategory::forClass(self::class));
-                $this->notifier->rescanTitlesFor($connection->id, $titlePaths);
+                // Each line is written only when the request went out, because the connection's
+                // Scan Requests choice or the library folder guard can leave the library scan out.
+                if ($this->notifier->rescanTitlesFor($connection->id, $titlePaths) !== []) {
+                    $this->logger->info('Asking ' . LogText::name($connection->name) . ' for a library scan of the series in each library, because it shows some of their files as other episodes in one library than in another.', LogCategory::forClass(self::class));
+                }
             }
-            if (!$asked && ($missing !== [] || $stale) && $elapsed >= SettingsRegistry::WATCH_PUT_BACK_ASK_AFTER_SECONDS) {
+            if (!$asked && ($missing !== [] || $stale) && $elapsed >= $askAfter) {
                 $asked = true;
-                $this->logger->info('Asking ' . LogText::name($connection->name) . ' for a library scan of the renamed series again.', LogCategory::forClass(self::class));
-                $this->notifier->rescanTitlesFor($connection->id, $titlePaths);
+                if ($this->notifier->rescanTitlesFor($connection->id, $titlePaths) !== []) {
+                    $this->logger->info('Asking ' . LogText::name($connection->name) . ' for a library scan of the renamed series again.', LogCategory::forClass(self::class));
+                }
             }
             $say(sprintf('Waiting for %s to list the files.', $connection->name));
             $pause();
         }
+    }
+
+    /**
+     * The server's ids of the series at the title folders, as the first account sees them, because
+     * an id names the same series for every account of Jellyfin and Emby. None where it cannot tell.
+     *
+     * @param list<WatchAccount> $accounts
+     * @param list<string> $titlePaths
+     * @return list<string>
+     */
+    private function seriesAtTitles(MediaServerWatchHistory $history, Connection $connection, string $baseUrl, array $accounts, array $titlePaths, PathMapper $mapper): array
+    {
+        if ($accounts === [] || $titlePaths === []) {
+            return [];
+        }
+        $folders = array_values(array_unique(array_merge(...array_map($mapper->toRemoteCandidates(...), $titlePaths))));
+        $found = $history->seriesAt($connection, $baseUrl, $accounts[0], $folders)->log($this->resultHandler, __METHOD__);
+
+        return $found->isSuccess() ? $found->getValue() : [];
     }
 
     /**

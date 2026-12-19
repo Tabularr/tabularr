@@ -821,6 +821,49 @@ final class MediaServerOwedReadsTest extends TestCase
     }
 
     /**
+     * A server that waits longer before it reads the folder a library scan names is read after that
+     * wait and a margin, and so is each later read, because Emby starts its wait over on the library
+     * scan a read that comes first sends. A server whose wait is not known keeps the fixed delays.
+     */
+    public function testAServerThatWaitsLongerIsReadAfterItsWaitEachTime(): void
+    {
+        $this->seedTitleChain(10, '/m/Movies/Ten (2020)', '/m/Movies/Ten (2020)/Ten.mkv');
+        $this->connection->exec("UPDATE connections SET properties_json = '{\"mediaserver.folder_read_wait\": 300}' WHERE config_key = 'jf_main'");
+        $service = $this->service();
+
+        $before = time();
+        self::assertSame(2, $service->recordMisses([$this->fileId('Ten.mkv')], [MediaServerService::from('plex'), MediaServerService::from('jellyfin')], false));
+
+        $due = $this->nextReadInSeconds($before);
+        self::assertEqualsWithDelta(SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS[0], $due[1], 2, 'Plex keeps the fixed first read.');
+        self::assertEqualsWithDelta(300 + SettingsRegistry::MEDIASERVER_FOLDER_READ_MARGIN_SECONDS, $due[2], 2, 'Jellyfin is read after its wait.');
+
+        $this->makeEveryRowDue();
+        $before = time();
+        $service->settle($service->due(), self::READ);
+
+        $due = $this->nextReadInSeconds($before);
+        self::assertEqualsWithDelta(SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS[1], $due[1], 2);
+        self::assertEqualsWithDelta(300 + SettingsRegistry::MEDIASERVER_FOLDER_READ_MARGIN_SECONDS, $due[2], 2);
+    }
+
+    /**
+     * Seconds from `$from` to each connection row's next read.
+     *
+     * @return array<int, int>
+     */
+    private function nextReadInSeconds(int $from): array
+    {
+        $due = [];
+        $rows = $this->connection->query('SELECT connection_id, next_read_at FROM owed_media_server_reads');
+        while ($rows !== false && ($row = $rows->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $due[RowCast::int($row['connection_id'])] = (DbClock::parse(RowCast::string($row['next_read_at'])) ?? 0) - $from;
+        }
+
+        return $due;
+    }
+
+    /**
      * The check of the changed files against the folders a server holds keys each folder once, so
      * its time does not grow with the number of folders. It compared each file with each folder and
      * keyed both every time, which made a lab guest's check of 570,523 changed files against one
@@ -2795,6 +2838,10 @@ final class MediaServerOwedReadsTest extends TestCase
                 self::createStub(\App\Connections\Registry\ConnectionRegistry::class),
             ),
             new MediaServerTitleAbsenceRepository($main, new SqliteRunnerFactory(), $logger),
+            new \App\MediaServer\Notify\ServerFolderReadWait(
+                new \App\Connections\Registry\ConnectionRepository($main, new SqliteRunnerFactory(), $logger, self::createStub(\App\Connections\Registry\ConnectionTypeChangePurge::class), self::createStub(\App\Connections\Registry\ConnectionDataClearRepository::class)),
+                new ResultHandler($logger),
+            ),
         );
     }
 

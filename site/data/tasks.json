@@ -13466,6 +13466,13 @@
                         "Replace Special Characters",
                         "Shorten Long Titles"
                     ]
+                },
+                {
+                    "key": "save_watch_history",
+                    "label": "Keep Watch History",
+                    "type": "checkbox",
+                    "description": "Watched state, counts, and positions are kept and put back after the rename.",
+                    "default": true
                 }
             ],
             "run_options": [
@@ -13508,6 +13515,18 @@
                 "run-time-limit"
             ],
             "own_skips": [
+                {
+                    "reason": "Watch history could not be saved",
+                    "when": "Watch history could not be saved, so no folder is renamed. The cause follows the reason."
+                },
+                {
+                    "reason": "Another task is working on the series",
+                    "when": "*Set Episode Order in Media Servers*, a .plexmatch task, or a rename to an order works on the series. Which one follows the reason."
+                },
+                {
+                    "reason": "Its watch history could not be read again",
+                    "when": "The run is over several series, and the marks of this one could not be read again right before its turn, so its folder keeps its name. The cause follows the reason."
+                },
                 {
                     "reason": "The folder name is kept on purpose",
                     "when": "The folder still has the name you kept on purpose in Find Renamed Title Folders, and *Rename Kept Folder Names* is off."
@@ -21085,6 +21104,13 @@
                         "Shorten Long Titles"
                     ],
                     "folded": true
+                },
+                {
+                    "key": "save_watch_history",
+                    "label": "Keep Watch History",
+                    "type": "checkbox",
+                    "description": "Watched state, counts, and positions are kept and put back after the rename.",
+                    "default": true
                 }
             ],
             "run_options": [
@@ -21162,6 +21188,18 @@
                 {
                     "reason": "The new folder name drops the ID a media server reads",
                     "when": "The folder name holds an ID tag that a media server showing the library matches the title by, and the new name would not, so the server could match it to another work. The details say how to add the ID to the folder format."
+                },
+                {
+                    "reason": "Watch history could not be saved",
+                    "when": "Watch history could not be saved, so no folder is renamed. The cause follows the reason."
+                },
+                {
+                    "reason": "Another task is working on the series",
+                    "when": "*Set Episode Order in Media Servers*, a .plexmatch task, or a rename to an order works on the series. Which one follows the reason."
+                },
+                {
+                    "reason": "Its watch history could not be read again",
+                    "when": "The run is over several series, and the marks of this one could not be read again right before its turn, so its folder keeps its name. The cause follows the reason."
                 },
                 {
                     "reason": "The folder already has the name of its folder format",
