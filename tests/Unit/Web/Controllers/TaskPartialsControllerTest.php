@@ -100,6 +100,7 @@ final class TaskPartialsControllerTest extends TestCase
     {
         $this->taskJobRepository = $this->createMock(TaskJobRepository::class);
         $this->taskJobRepository->method('retryIdsFor')->willReturn(Result::successWithArray([]));
+        $this->taskJobRepository->method('ranAgainIdsFor')->willReturn(Result::successWithArray([]));
         // Run 5 is a dry run that Run for Real stopped, and run 61 carries it out.
         $this->taskJobRepository->method('realRunIdsOf')->willReturnCallback(
             static fn(int $id): Result => Result::successWithArray($id === 5 ? [61] : []),
@@ -1701,6 +1702,7 @@ final class TaskPartialsControllerTest extends TestCase
         $this->taskJobRepository->method('getById')->willReturn(Result::successWithObject($job));
         $this->taskJobRepository->method('progressStages')->willReturn(Result::successWithObject(StageSnapshot::empty()));
         $this->taskJobRepository->method('retryIdsFor')->willReturn(Result::successWithArray([]));
+        $this->taskJobRepository->method('ranAgainIdsFor')->willReturn(Result::successWithArray([]));
         $this->taskFileHistoryRepository->method('getTabCountsForJob')->willReturn(Result::successWithArray([]));
         $this->taskFileHistoryRepository->expects($this->once())->method('getFileHistoryPageForJob')
             ->with(5, 1, 25, '', TaskMonitorTab::All, $expectedId)

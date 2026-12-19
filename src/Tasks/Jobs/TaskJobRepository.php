@@ -1745,6 +1745,45 @@ class TaskJobRepository
     }
 
     /**
+     * The retries of the given runs that Run Again started, see {@see TaskJob::RUN_AGAIN_OPTION}, so
+     * a run's row and Run card say it ran again as them where a retry of some files says it was
+     * retried. One read over `idx_jobs_retry_of`, as {@see retryIdsFor()} makes.
+     *
+     * @param list<int> $jobIds
+     * @return Result<list<int>>
+     */
+    public function ranAgainIdsFor(array $jobIds): Result
+    {
+        $jobIds = array_values(array_unique(array_filter($jobIds, static fn(int $id): bool => $id > 0)));
+        if ($jobIds === []) {
+            return Result::successWithArray([], 'ranAgainIdsFor: no job IDs.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $jobIdsJson = Json::encodeValue($jobIds);
+        if ($jobIdsJson === null) {
+            return Result::invalidJsonFailure('Could not encode IDs as JSON: ' . json_last_error_msg());
+        }
+
+        $rows = $this->sqliteStatementRunner->fetchAll(
+            "SELECT id FROM \"jobs\"
+              WHERE retry_of_job_id IN (SELECT value FROM json_each(:ids))
+                AND json_valid(options_json)
+                AND json_extract(options_json, '$." . TaskJob::RUN_AGAIN_OPTION . "') = 1
+              ORDER BY id DESC",
+            [':ids' => [$jobIdsJson, SQLITE3_TEXT]],
+            'ranAgainIdsFor',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+
+        $ids = array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $rows->getValue());
+
+        return Result::successWithArray(array_values($ids), 'Runs started by Run Again read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * The runs that carry out the dry run `$jobId` for real, newest first. A dry run that Run
      * for Real stopped opens the newest one from its monitor, over `idx_jobs_real_run_of`.
      *

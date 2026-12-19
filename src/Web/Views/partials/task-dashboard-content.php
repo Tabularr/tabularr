@@ -721,7 +721,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                                 <?php endif; ?>
                                 <?php $newestRetry = $runLinks->newestRetryOf($job->id); ?>
                                 <?php if ($newestRetry !== null): ?>
-                                    <span class="td-row-link">Retried as <?= $rowPresenter->runLink($newestRetry) ?></span>
+                                    <span class="td-row-link"><?= $runLinks->ranAgain($newestRetry) ? 'Ran again as' : 'Retried as' ?> <?= $rowPresenter->runLink($newestRetry) ?></span>
                                 <?php endif; ?>
                             </div>
                             <?php $laterSuccess = $runLinks->laterSuccessOf($job->id); ?>

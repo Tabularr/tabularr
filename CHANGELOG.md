@@ -1279,7 +1279,9 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — Run Again says it runs the task again.** Run Again on a failed or canceled run said
   "Retrying as task #33." and the new run's row said "Retry of #32", the words of Retry Failed and
   Retry Blocked. It now says "Running again as task #33.", and the row and the Task Monitor say
-  "Run again from #32". A run that retried some files keeps "Retry of".
+  "Run again from #32", while the run it started from says "Ran again as #33" on the Tasks page and
+  in the Task Monitor. A run that retried some files keeps "Retry of", and the run it retried keeps
+  "Retried as".
 - **Tasks — A run whose files were blocked never reads as clean on the Events page.** A run whose
   every file was blocked, as when mkvmerge cannot run, said "0 files were checked; nothing was
   changed." It now says "nothing was checked, and 3 files were blocked.", and a run that checked

@@ -251,6 +251,21 @@ final class TaskJobReviewTest extends TestCase
         self::assertSame([], self::assertSucceeded($this->jobs->retryIdsFor([])));
     }
 
+    /** Of a run's retries, the ones Run Again started are named, so the run's row says it ran again as them. */
+    public function testTheRetriesRunAgainStartedAreNamed(): void
+    {
+        $this->db->exec("INSERT INTO jobs (id, task_key, status, retry_of_job_id, options_json) VALUES
+            (10, 'remux', 'failed', 1, '{\"run_again\":true}'), (11, 'remux', 'completed', 1, '{\"retry_failed\":true}'),
+            (12, 'scan', 'queued', 5, '{\"run_again\":true}'), (13, 'remux', 'queued', NULL, '{\"run_again\":true}'),
+            (14, 'remux', 'queued', 6, 'not json')");
+
+        $ranAgain = self::assertSucceeded($this->jobs->ranAgainIdsFor([1, 5, 6, 2, 0]));
+        sort($ranAgain);
+
+        self::assertSame([10, 12], $ranAgain);
+        self::assertSame([], self::assertSucceeded($this->jobs->ranAgainIdsFor([])));
+    }
+
     /** The real runs of a dry run are listed newest first, which a stopped dry run's monitor opens. */
     public function testRealRunsAreListedNewestFirstForTheDryRunTheyCarryOut(): void
     {

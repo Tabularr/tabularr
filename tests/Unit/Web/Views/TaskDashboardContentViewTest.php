@@ -647,6 +647,30 @@ final class TaskDashboardContentViewTest extends TestCase
     }
 
     /**
+     * A run that Run Again started from says it ran again as the new run, and its Reviewed badge
+     * says so too, while a run that Retry Failed or Retry Blocked started from says it was retried.
+     * A run with both says the words of its newest one, which its row links.
+     */
+    public function testARowRunAgainStartedFromSaysItRanAgain(): void
+    {
+        $source = $this->reviewedJob(9930, ReviewSource::Retry);
+
+        $ranAgain = $this->renderHistory($source, runLinks: new TaskRunLinks([9930 => [9933]], ranAgain: [9933]));
+        self::assertMatchesRegularExpression('/<span class="td-row-link">Ran again as <button[^>]*data-job-id="9933">#9933<\/button><\/span>/', $ranAgain);
+        self::assertStringNotContainsString('Retried as', $ranAgain);
+        self::assertStringContainsString('data-tooltip="Reviewed when it was run again as #9933"', $ranAgain);
+
+        $retriedLast = $this->renderHistory($source, runLinks: new TaskRunLinks([9930 => [9935, 9933]], ranAgain: [9933]));
+        self::assertMatchesRegularExpression('/<span class="td-row-link">Retried as <button[^>]*data-job-id="9935">#9935<\/button><\/span>/', $retriedLast);
+        self::assertStringNotContainsString('Ran again as', $retriedLast);
+        self::assertStringContainsString('data-tooltip="Reviewed when it was run again as #9933"', $retriedLast);
+
+        $ranAgainLast = $this->renderHistory($source, runLinks: new TaskRunLinks([9930 => [9935, 9933]], ranAgain: [9935]));
+        self::assertMatchesRegularExpression('/<span class="td-row-link">Ran again as <button[^>]*data-job-id="9935">#9935<\/button><\/span>/', $ranAgainLast);
+        self::assertStringContainsString('data-tooltip="Reviewed when it was retried as #9933"', $ranAgainLast);
+    }
+
+    /**
      * A run's sentence carries the names it writes in their mark, as a run that stopped at its
      * start stores them, so the row sets them as names and shows no mark of its own.
      */

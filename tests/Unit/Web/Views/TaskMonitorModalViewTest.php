@@ -409,6 +409,37 @@ final class TaskMonitorModalViewTest extends TestCase
         self::assertStringNotContainsString('Retried as', $plain);
     }
 
+    /**
+     * The Run card lists the runs Run Again started from this one under "Ran again as" and the runs
+     * Retry Failed or Retry Blocked started under "Retried as", the term of the newest run first.
+     */
+    public function testTheRunCardSaysRanAgainAsForARunRunAgainStarted(): void
+    {
+        $terms = function (array $retryIds, array $ranAgainIds): array {
+            $xpath = $this->xpath($this->renderFiles('failed', retryIds: $retryIds, ranAgainIds: $ranAgainIds));
+            $read = [];
+            foreach ($xpath->query('//section[@id="tm-side-run"]//dt') ?: [] as $term) {
+                $definition = $term->nextSibling;
+                while ($definition !== null && !$definition instanceof DOMElement) {
+                    $definition = $definition->nextSibling;
+                }
+                $ids = [];
+                foreach ($definition instanceof DOMElement ? $xpath->query('.//button', $definition) ?: [] : [] as $button) {
+                    self::assertInstanceOf(DOMElement::class, $button);
+                    $ids[] = (int) $button->getAttribute('data-job-id');
+                }
+                $read[trim($term->textContent)] = $ids;
+            }
+
+            return array_intersect_key($read, ['Ran again as' => 1, 'Retried as' => 1]);
+        };
+
+        self::assertSame(['Ran again as' => [50]], $terms([50], [50]));
+        self::assertSame(['Retried as' => [50]], $terms([50], []));
+        self::assertSame(['Retried as' => [52], 'Ran again as' => [50]], $terms([52, 50], [50]));
+        self::assertSame(['Ran again as' => [52], 'Retried as' => [50, 45]], $terms([52, 50, 45], [52]));
+    }
+
     /** The Run card names the dry run a real run carries out, and the button opens its monitor. */
     public function testTheRunCardNamesTheDryRunARealRunCarriesOut(): void
     {
@@ -482,8 +513,11 @@ final class TaskMonitorModalViewTest extends TestCase
         self::assertStringContainsString('<div id="tm-side-undo-lock" hidden hx-swap-oob="true"></div>', $this->renderFiles('completed'));
     }
 
-    /** @param list<int> $retryIds */
-    private function renderFiles(string $status, ?int $retryOfJobId = null, array $retryIds = [], ?HelpTopics $helpTopics = null, ?int $realRunOfJobId = null, ?LockedCounts $undoLocks = null, bool $runAgain = false): string
+    /**
+     * @param list<int> $retryIds
+     * @param list<int> $ranAgainIds
+     */
+    private function renderFiles(string $status, ?int $retryOfJobId = null, array $retryIds = [], ?HelpTopics $helpTopics = null, ?int $realRunOfJobId = null, ?LockedCounts $undoLocks = null, bool $runAgain = false, array $ranAgainIds = []): string
     {
         $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
@@ -492,6 +526,7 @@ final class TaskMonitorModalViewTest extends TestCase
             'job' => $this->job($status, $retryOfJobId, $realRunOfJobId, runAgain: $runAgain),
             'helpTopics' => $helpTopics,
             'retryIds' => $retryIds,
+            'ranAgainIds' => $ranAgainIds,
             'files' => [],
             'paging' => ['page' => 1, 'page_size' => 100, 'total' => 0, 'total_pages' => 1, 'q' => ''],
             'tabCounts' => [],

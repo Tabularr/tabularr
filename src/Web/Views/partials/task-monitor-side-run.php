@@ -18,6 +18,7 @@ use App\Web\Presenters\ViewEscape;
  * @param DateFormatter|null $dateFormatter The per-request template global.
  * @param bool $oob
  * @param list<int> $retryIds The retries of this run, newest first.
+ * @param list<int> $ranAgainIds The retries of this run that Run Again started.
  * @param string $scanSources The sources of a scan that later launches joined, or ''.
  */
 /** @var TaskJob $job */
@@ -27,6 +28,14 @@ $oobAttribute = (bool) ($oob ?? false) ? ' hx-swap-oob="true"' : '';
 $scanSources = is_string($scanSources ?? null) ? $scanSources : '';
 /** @var list<int> $retryIds */
 $retryIds = is_array($retryIds ?? null) ? array_values(array_filter($retryIds, 'is_int')) : [];
+$ranAgainIds = is_array($ranAgainIds ?? null) ? array_values(array_filter($ranAgainIds, 'is_int')) : [];
+// A run that Run Again started from says it ran again as the new run, and one that Retry Failed or
+// Retry Blocked started from says it was retried as it. A run with both lists each under its own
+// term, the term of the newest run first, each newest first.
+$retryTerms = [];
+foreach ($retryIds as $retryId) {
+    $retryTerms[in_array($retryId, $ranAgainIds, true) ? 'Ran again as' : 'Retried as'][] = $retryId;
+}
 $time = static function (?string $value) use ($dateFormatter): string {
     if ($value === null || $value === '') {
         return '—';
@@ -67,11 +76,11 @@ $taskPage = LearnMore::html(HelpTopic::task($job->taskKey), $helpTopics ?? null)
             <dd><button class="btn btn--link" type="button" data-tooltip="Open run #<?= (int) $job->realRunOfJobId ?>"
                         data-action="task-monitor.open-task" data-job-id="<?= (int) $job->realRunOfJobId ?>">#<?= (int) $job->realRunOfJobId ?></button></dd>
         <?php endif; ?>
-        <?php if ($retryIds !== []): ?>
-            <dt>Retried as</dt>
-            <dd class="tm-side-run-links"><?php foreach ($retryIds as $retryId): ?><button class="btn btn--link" type="button" data-tooltip="Open run #<?= (int) $retryId ?>"
+        <?php foreach ($retryTerms as $retryTerm => $termRetryIds): ?>
+            <dt><?= ViewEscape::escape($retryTerm) ?></dt>
+            <dd class="tm-side-run-links"><?php foreach ($termRetryIds as $retryId): ?><button class="btn btn--link" type="button" data-tooltip="Open run #<?= (int) $retryId ?>"
                         data-action="task-monitor.open-task" data-job-id="<?= (int) $retryId ?>">#<?= (int) $retryId ?></button><?php endforeach; ?></dd>
-        <?php endif; ?>
+        <?php endforeach; ?>
         <?php if ($taskPage !== ''): ?>
             <dt>Task page</dt>
             <dd><?= $taskPage ?></dd>
