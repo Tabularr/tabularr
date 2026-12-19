@@ -19,6 +19,13 @@
     task needs no administrator rights to register, and it runs in their session, where the
     prompt shows.
 
+    The task starts its copy through TabularrRun.exe, which starts powershell.exe without a
+    console, because powershell.exe started by itself shows its console for a moment before
+    -WindowStyle Hidden hides it. It is a copy beside Setup, because Setup replaces the one in the
+    program folder, which a running copy would hold, and ends every TabularrRun.exe there, whose job
+    would end Setup with it. A program folder without one, as a build from a checkout may be,
+    starts powershell.exe as before.
+
     When the person answers No, Setup never starts, so this writes the refusal into the outcome file
     in Setup's own form, 'refused' on the first line and the reason after it, and the Install Update
     task fails with that reason. The task's copy waits for Setup to end.
@@ -54,7 +61,13 @@ if (-not $FromTask) {
         $self = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
         $argument = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $PSCommandPath + '"' `
             + ' -Setup "' + $Setup + '" -Log "' + $Log + '" -Outcome "' + $Outcome + '" -FromTask'
-        $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $argument
+        $launcher = 'powershell.exe'
+        $runner = Join-Path $PSScriptRoot 'shell\TabularrRun.exe'
+        if (Test-Path -LiteralPath $runner) {
+            $launcher = Join-Path (Split-Path -Parent $Setup) 'TabularrRun.exe'
+            Copy-Item -LiteralPath $runner -Destination $launcher -Force
+        }
+        $action = New-ScheduledTaskAction -Execute $launcher -Argument $argument
         $principal = New-ScheduledTaskPrincipal -UserId $self -LogonType Interactive -RunLevel Limited
         $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 2)
         Register-ScheduledTask -TaskName $taskName -TaskPath '\' -Action $action -Principal $principal -Settings $settings -Force | Out-Null

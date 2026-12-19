@@ -403,7 +403,7 @@ final class UpdateServiceTest extends TestCase
 
         $status = $this->service()->status();
         self::assertTrue($status->canApply, 'Downloading and verifying is still worth offering.');
-        self::assertTrue($status->appliesByHandOff, 'But it cannot start the installer itself.');
+        self::assertTrue($status->appliesThroughTray, 'But it cannot start the installer itself.');
     }
 
     /**
@@ -424,7 +424,7 @@ final class UpdateServiceTest extends TestCase
 
         $status = $this->service()->status();
         self::assertTrue($status->canApply);
-        self::assertFalse($status->appliesByHandOff);
+        self::assertFalse($status->appliesThroughTray);
     }
 
     public function testTheRunningVersionItselfIsNotAnUpdate(): void

@@ -56,6 +56,21 @@ final class StartUpdateScriptTest extends TestCase
         );
     }
 
+    /**
+     * The task starts its copy through a copy of TabularrRun.exe beside Setup, which opens no console
+     * where powershell.exe opens one before it hides it. A copy, because Setup replaces the one in
+     * the program folder and ends every TabularrRun.exe there, whose job would end Setup with it.
+     */
+    public function testTheTaskStartsItsCopyThroughACopyOfTabularrRunThatOpensNoConsole(): void
+    {
+        $script = self::script();
+
+        self::assertStringContainsString("Join-Path \$PSScriptRoot 'shell\\TabularrRun.exe'", $script);
+        self::assertStringContainsString("Join-Path (Split-Path -Parent \$Setup) 'TabularrRun.exe'", $script);
+        self::assertMatchesRegularExpression('/New-ScheduledTaskAction -Execute \$launcher -Argument \$argument/', $script);
+        self::assertStringNotContainsString("New-ScheduledTaskAction -Execute 'powershell.exe'", $script);
+    }
+
     public function testANoIsTheSentenceThatSaysSo(): void
     {
         $script = self::script();

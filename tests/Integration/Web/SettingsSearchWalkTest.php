@@ -74,12 +74,14 @@ final class SettingsSearchWalkTest extends TestCase
 
     /**
      * What the search leaves out on this walk's install, which runs no Desktop Server, has
-     * script tasks off, and has no work folder and no leave for a task outside the libraries.
+     * script tasks off, has no work folder and no leave for a task outside the libraries, and has
+     * no file set aside.
      * Each is a page and the key of an entry the page does not draw there.
      */
     private const array NOT_OFFERED_HERE = [
         ['libraries', 'work-folders'],
         ['security', 'server.listen'],
+        ['backups', 'set-aside'],
         ['script-tasks', 'script-tasks'],
         ['script-tasks', 'script_tasks.check_again'],
         ['script-tasks', 'script_tasks.new_key'],

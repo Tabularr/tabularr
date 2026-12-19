@@ -3184,8 +3184,9 @@ on the server cannot change the program folder, another user's files, or Windows
   recorded. NETWORK_STORAGE.md "The service's own identity" lists them.
 - The account reaches a share as the machine account, as LocalSystem does.
 - A service an update keeps stays on its account.
-- The in-app updater cannot start an installer from this account, so it hands the verified
-  `setup.exe` to the user, as it does for any account that is not an administrator.
+- The in-app updater cannot start an installer from this account, so it asks the tray icon of a
+  signed-in person to start it, as it does for any account that is not an administrator. See
+  "Updates from a service that is not an administrator".
 - A local folder named after Setup ran, such as one under a user profile, refuses the
   account until Setup runs again. The app names each such folder and Setup's repair where the
   user looks, as NETWORK_STORAGE.md "The account a new service runs as" describes.
@@ -3497,6 +3498,34 @@ right to change the program. The account can only ask.
   stopping its own tasks, and the package's own scripts still take the backup before the update.
 
 `RootUpdaterTest` and `LinuxRootUpdateTest` hold this section.
+
+### Updates from a service that is not an administrator
+
+A Windows service whose account is not an administrator, NetworkService among them, runs in session
+0, where Windows shows no administrator prompt, so it cannot start Setup. The Tabularr tray icon
+runs in each signed-in person's session and starts it there, with that person's Yes.
+
+- The service downloads the installer and checks its SHA-256 against the signed feed, as every
+  route does, into `runtime\updates` in the data root, and writes `runtime\updates\tray\request.txt`.
+  post-install.ps1 lets INTERACTIVE read the update folder and create files in the `tray` folder,
+  each of which only its creator, the service, and administrators may change, so a person can
+  answer and can neither change the installer nor the request. A folder that is a link gets no grant.
+- The tray reads names from the request, each held to a pattern, and joins them to the data root
+  it was started with, so the request can point it at no other file. It opens the installer so
+  nobody can change or remove it, checks it with the program folder's own `php.exe`, run with no
+  php.ini because the data root's is the service's to change, `deploy/windows/check-update-file.php`, the
+  release keys, and the certificate list, and starts it through the prompt while still holding it.
+  The check takes the feed's address from the request, and passes only a feed one of the program's
+  release keys signed that lists that version on that channel, newer than the installed one, with a
+  Windows installer of that SHA-256. So the service's account can make a tray start nothing but a
+  signed newer release, which is what Install Update offers anyway.
+- The trays of two people ask one at a time, through a claim file only the first can create.
+- An answer names the account that wrote it, and another account signed in at the computer could
+  write a file that claims another name. The answers only tell the card what happened, and Setup
+  starts only with a Yes at Windows' own prompt, so a false answer changes what the card says and
+  nothing else.
+
+`WindowsTrayUpdateTest`, `SetupFileCheckTest`, and `TrayStartsUpdateTest` hold this section.
 
 ## Dependency advisories are checked by one command
 

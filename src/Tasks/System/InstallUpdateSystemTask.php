@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Tasks\System;
 
 use App\Core\AppVersion;
-use App\Core\Lifecycle\InstallShape;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
@@ -67,12 +66,12 @@ use Override;
  * to its user is the exception, because the download replaces nothing, so it downloads and
  * names the running tasks that Setup would end, which {@see tasksSetupWouldEnd()} words.
  *
- * It stops early on one path and calls that a success. On a Windows user-session install,
- * {@see InstallShape::Desktop}, and on a service whose account is not an administrator, the
- * last step is impossible: neither process holds an elevated token, and the installer needs
- * one to install anything. The download and the hash check are
- * unaffected, so the task does both and finishes by naming the verified file. A red task
- * there would report a failure that is really a property of the install.
+ * A Windows service whose account is not an administrator holds no elevated token and runs in
+ * no person's session, so it cannot start the installer, which needs one. It downloads and
+ * checks the file and asks the Tabularr tray icon of the people signed in to Windows to start
+ * it, {@see askTheTray()}. When nobody does, it stops there and calls that a success, naming
+ * the verified file and why, because a red task would report a failure that is really a
+ * property of the install.
  *
  * It deliberately does not verify that the app came back. Proving a restart needs a process
  * that outlives it, and the only thing in that position is the supervisor. A poll from here
@@ -152,7 +151,7 @@ class InstallUpdateSystemTask implements ExecutableTask
         $release = $found->getValue();
         $route = $this->installer->route();
         if ($route === UpdateRoute::LinuxPackage) {
-            return $this->askTheRootUpdater($release, $reporter);
+            return $this->askTheRootUpdater($release, $reporter, $context);
         }
         $artifact = $release->file($route === UpdateRoute::MacApp ? ReleaseFile::MacApp : ReleaseFile::Windows);
         if ($artifact === null) {
@@ -183,42 +182,26 @@ class InstallUpdateSystemTask implements ExecutableTask
 
         $installerPath = Cast::toString($downloaded->getValue());
 
-        // An install whose process holds no elevated token finishes here, successfully.
-        //
-        // The user-session modes' scheduled task runs unelevated on purpose, because an
-        // elevated token carries none of the drive mappings the logon mode exists to reach,
-        // and a service on a scoped share account is no administrator. Windows refuses to
-        // CreateProcess an installer manifested `requireAdministrator` from either. The last
-        // step therefore belongs to the user, and the work this task did, fetching 45 MB and
-        // proving its SHA-256, is worth as much either way.
-        //
-        // It is reported as a success with the path rather than as a failure. Falling
-        // through to launch() would produce a red task on a machine where everything worked
-        // as designed, which is what the already-current branch above refuses to do.
-        // launch() keeps its own refusal as the backstop for any caller that does not check
-        // first.
-        //
-        // pruneStaging() is not called on this path. On every other path the file has just
-        // been handed to Windows and is disposable, whereas here it is the deliverable and
-        // the sentence below is the only record of where it went.
+        // A Windows service whose account is not an administrator holds no elevated token and
+        // runs in no person's session, so it cannot start Setup, which needs one. It asks the
+        // Tabularr tray icon of the people signed in to Windows instead, see {@see askTheTray()},
+        // and keeps the checked file, with the reason, when nobody starts it.
         if ($handOff !== null) {
-            $summary = sprintf(
-                'Downloaded and verified %s. %s, so it cannot start an installer that needs '
-                . 'administrator rights. %sRun it yourself from %s',
-                $release->version,
-                $handOff,
-                $this->tasksSetupWouldEnd($context),
-                $installerPath,
-            );
-            $reporter->emit('running', 100, $summary, null, 'info');
-            $this->logger->warning($summary, LogCategory::forClass(self::class));
-
-            return Result::successWithObject(new SystemTaskOutcome($summary), $summary)->withCategory(LogCategory::forClass(self::class));
+            return $this->askTheTray($release, $installerPath, $handOff, $reporter, $context);
         }
 
         $stopped = $this->deadline->runLimitFailure();
         if ($stopped !== null) {
             return $stopped;
+        }
+
+        // Read again, because a task that started during the download would still be running
+        // from the program files Setup replaces.
+        $busy = $this->refuseIfOtherTasksAreRunning($context);
+        if ($busy->isFailure()) {
+            $reporter->emit('failed', 100, ReaderMessage::of($busy), null, 'error');
+
+            return $busy;
         }
 
         $reporter->emit('running', 95, 'Verified. Starting the installer - Tabularr will restart.', null, 'info');
@@ -258,16 +241,104 @@ class InstallUpdateSystemTask implements ExecutableTask
     }
 
     /**
+     * Asks the tray icon of the people signed in to Windows to start the checked Setup.
+     *
+     * Each tray checks the file against the signed update feed itself and asks its person at
+     * Windows' administrator prompt, one person at a time. When one of them answers Yes, Setup runs
+     * as it does from a service that may start it, and this run waits for its outcome the same way.
+     * When nobody is signed in with the tray running, nobody answers Yes, or a task is running, the
+     * run succeeds with the checked file and the reason, as a download the person runs themselves,
+     * and the file stays where the sentence says.
+     *
+     * @return Result<TaskOutcome|null>
+     */
+    private function askTheTray(Release $release, string $installerPath, string $handOff, TaskProgressReporter $reporter, TaskExecutionContext $context): Result
+    {
+        $handedOver = function (string $why) use ($release, $handOff, $installerPath, $context, $reporter): Result {
+            $summary = sprintf(
+                'Downloaded and verified %s. %s, so it cannot start an installer that needs administrator rights itself. %s%sRun it yourself from %s',
+                $release->version,
+                $handOff,
+                $why === '' ? '' : $why . ' ',
+                $this->tasksSetupWouldEnd($context),
+                $installerPath,
+            );
+            $reporter->emit('running', 100, $summary, null, 'info');
+            $this->logger->warning($summary, LogCategory::forClass(self::class));
+
+            return Result::successWithObject(new SystemTaskOutcome($summary), $summary)->withCategory(LogCategory::forClass(self::class));
+        };
+
+        // The tray starts Setup as soon as its person answers Yes, so no task may run when it asks.
+        $running = $this->runningTasks->runningLabels($context->getTaskKey())->log($this->resultHandler, __METHOD__);
+        if ($running->isFailure()) {
+            return $handedOver('');
+        }
+        /** @var list<string> $labels */
+        $labels = $running->getValue();
+        if ($labels !== []) {
+            $summary = sprintf(
+                NameMark::fromStars('Downloaded and verified %s. %s still running, so the Tabularr tray icon was not asked to start the installer. '
+                . 'Let %s finish, or stop %s on the *Tasks* page, and choose *Install Update* again. To run the installer yourself instead, it is at %s'),
+                $release->version,
+                $this->runningTasks->describe($labels),
+                count($labels) === 1 ? 'it' : 'them',
+                count($labels) === 1 ? 'it' : 'them',
+                $installerPath,
+            );
+            $reporter->emit('running', 100, $summary, null, 'info');
+            $this->logger->warning($summary, LogCategory::forClass(self::class));
+
+            return Result::successWithObject(new SystemTaskOutcome($summary), $summary)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $asked = $this->installer->askTheTray($release->version, $release->channel, $this->updates->feedUrl(), $installerPath)->log($this->resultHandler, __METHOD__);
+        if ($asked->isFailure()) {
+            return $handedOver(ReaderMessage::of($asked));
+        }
+        $token = Cast::toString($asked->getValue());
+
+        // A person may take minutes to answer, and once one answers Yes, Setup runs whatever this run does.
+        $this->deadline->endRun();
+        $reporter->emit('running', 96, 'Waiting for a person signed in to Windows to allow the installer at the Tabularr tray icon...', null, 'info');
+        $answer = $this->installer->awaitTray($token);
+        if ($answer['started'] === '') {
+            $this->installer->withdrawTrayRequest($token);
+
+            return $handedOver(implode(' ', $answer['lines']));
+        }
+
+        $checked = $this->installer->awaitOutcome(null)->log($this->resultHandler, __METHOD__);
+        if ($checked->isFailure()) {
+            $reporter->emit('failed', 100, ReaderMessage::of($checked), null, 'error');
+
+            return $checked;
+        }
+
+        $summary = sprintf(
+            '%s allowed the installer for %s at the Tabularr tray icon (this installation runs %s). Tabularr restarts on the new version, so reload the page in a moment.',
+            $answer['started'],
+            $release->version,
+            AppVersion::full(),
+        );
+        $reporter->emit('running', 100, $summary, null, 'info');
+        $this->logger->warning($summary, LogCategory::forClass(self::class));
+
+        return Result::successWithObject(new SystemTaskOutcome($summary), $summary)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Asks a Linux package's root updater for the release and waits until it says it checked it.
      *
      * The updater runs as root, reads the signed feed itself, downloads and checks the package,
      * and runs the package manager, which stops this service. It trusts nothing this process
      * hands it but the channel, so nothing is downloaded here. Its `checked` comes before the
-     * package manager runs, which leaves this run the seconds it needs to write its closing state.
+     * package manager runs, which leaves this run the seconds it needs to read the tasks again
+     * and write its closing state.
      *
      * @return Result<TaskOutcome|null>
      */
-    private function askTheRootUpdater(Release $release, TaskProgressReporter $reporter): Result
+    private function askTheRootUpdater(Release $release, TaskProgressReporter $reporter, TaskExecutionContext $context): Result
     {
         $stopped = $this->deadline->runLimitFailure();
         if ($stopped !== null) {
@@ -284,11 +355,22 @@ class InstallUpdateSystemTask implements ExecutableTask
             return $asked;
         }
 
-        $checked = $this->installer->awaitRootUpdate(Cast::toString($asked->getValue()))->log($this->resultHandler, __METHOD__);
+        $token = Cast::toString($asked->getValue());
+        $checked = $this->installer->awaitRootUpdate($token)->log($this->resultHandler, __METHOD__);
         if ($checked->isFailure()) {
             $reporter->emit('failed', 100, ReaderMessage::of($checked), null, 'error');
 
             return $checked;
+        }
+
+        // A task that started while the updater downloaded is read now, in the seconds the updater
+        // waits after its checks, and the updater is asked to stop before the package manager runs.
+        $busy = $this->refuseIfOtherTasksAreRunning($context);
+        if ($busy->isFailure()) {
+            $this->installer->cancelRootUpdate($token)->log($this->resultHandler, __METHOD__);
+            $reporter->emit('failed', 100, ReaderMessage::of($busy), null, 'error');
+
+            return $busy;
         }
 
         $summary = sprintf(

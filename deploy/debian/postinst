@@ -210,6 +210,13 @@ report_moves_behind_the_other_triggers() {
     other_triggers_are_pending && dpkg-trigger --no-await "$LAST_TRIGGER" 2>/dev/null
 }
 
+# The newer package's prerm leaves a copy of the script that puts config.json back in
+# /run/tabularr-put-back for its postrm, which removes it. An unpack that fails skips that
+# postrm, and dpkg then calls this script with abort-upgrade, so the copy goes here too.
+case "$1" in
+configure | abort-upgrade) rm -rf /run/tabularr-put-back ;;
+esac
+
 case "$1" in
 configure) ;;
 triggered)

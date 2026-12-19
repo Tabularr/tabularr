@@ -115,12 +115,44 @@ final class LinuxRootUpdateTest extends TestCase
     /** A finished update and a run that is still going have no refusal to show. */
     public function testOnlyARefusalOrAFailureIsShown(): void
     {
+        self::assertTrue($this->update()->request('beta')->isSuccess());
         foreach (["started\n\n", "checked\n0.3.0.200-beta\n", "installed\n0.3.0.200-beta\n"] as $outcome) {
-            $this->answer($outcome);
+            $this->answer(str_replace("\n\n", "\n", $outcome . $this->token() . "\n"));
             self::assertSame('', $this->update()->lastRefusal());
         }
-        $this->answer("failed\nThe package manager did not install 0.3.0.200-beta.\n");
+        $this->answer("failed\nThe package manager did not install 0.3.0.200-beta.\n" . $this->token() . "\n");
         self::assertSame('The updater did not install the update. The package manager did not install 0.3.0.200-beta.', $this->update()->lastRefusal());
+    }
+
+    /**
+     * Last Update shows only the answer to the request this installation's own Install Update wrote,
+     * so a run that root or a person started outside the card, which carries another token or none,
+     * shows nothing.
+     */
+    public function testLastUpdateShowsOnlyTheAnswerToThisInstallsOwnRequest(): void
+    {
+        $this->answer("refused\nA run root started.\n");
+        self::assertSame('', $this->update()->lastRefusal(), 'No request was written, so no answer is the card\'s own.');
+
+        self::assertTrue($this->update()->request('beta')->isSuccess());
+        $this->answer("refused\nA run root started.\n");
+        self::assertSame('', $this->update()->lastRefusal(), 'An answer without a token is not the card\'s.');
+        $this->answer("refused\nAnother request's answer.\n" . str_repeat('9', 32) . "\n");
+        self::assertSame('', $this->update()->lastRefusal(), 'An answer with another token is not the card\'s.');
+
+        $this->answer("refused\nThe card's own answer.\n" . $this->token() . "\n");
+        self::assertSame('The updater did not install the update. The card\'s own answer.', $this->update()->lastRefusal());
+    }
+
+    /** A stop names the request's token, so the updater stops only the update it was asked for. */
+    public function testAStopNamesTheRequestsToken(): void
+    {
+        $update = $this->update();
+        $token = (string) $update->request('beta')->getValue();
+
+        self::assertTrue($update->cancel($token)->isSuccess());
+
+        self::assertSame($token . "\n", file_get_contents($this->root . '/run-tabularr/update-stop'));
     }
 
     private function update(bool $linux = true): LinuxRootUpdate
@@ -131,6 +163,7 @@ final class LinuxRootUpdateTest extends TestCase
             $this->root . '/tabularr-update.path',
             $linux,
             startWaitSeconds: 0,
+            ownRequest: $this->root . '/own-request',
         );
     }
 

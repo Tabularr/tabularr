@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Updates;
 
+use App\Config\AppDataRoot;
 use App\Core\AppVersion;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
@@ -24,13 +25,22 @@ use App\Core\Utils\NameMark;
  * The request names the channel and a random token. The updater writes how far it came into
  * {@see OUTCOMES}, a folder only root can write, under the installed version's name, and carries the
  * token back, so an answer to an earlier request is never read as this one's. `checked` means the
- * release passed every check and the package manager runs next, which stops this service.
+ * release passed every check and the package manager runs next, which stops this service. Until
+ * then the app may still ask the updater to stop, with {@see cancel()}, which writes the token into
+ * {@see STOP} beside the request.
+ *
+ * The token of the last request is kept in the data root, so Last Update on the Updates card shows
+ * only the answer to this installation's own Install Update, and never a run that root or a person
+ * started outside the card.
  *
  * docs/PACKAGING.md "Updates" and docs/SECURITY.md "The root updater" describe both halves.
  */
 final readonly class LinuxRootUpdate
 {
     public const string REQUEST = '/run/tabularr/update-request';
+
+    /** The name of the file beside {@see REQUEST} that asks the updater to stop before it installs. */
+    public const string STOP = 'update-stop';
 
     public const string OUTCOMES = '/run/tabularr-update';
 
@@ -47,6 +57,7 @@ final readonly class LinuxRootUpdate
 
     /**
      * @param bool|null $linux Whether this is Linux, or null to ask this host.
+     * @param string|null $ownRequest The file that keeps the token of this installation's last request, or null for the one under the data root.
      */
     public function __construct(
         private string $request = self::REQUEST,
@@ -54,6 +65,7 @@ final readonly class LinuxRootUpdate
         private string $watch = self::WATCH,
         private ?bool $linux = null,
         private int $startWaitSeconds = self::START_WAIT_SECONDS,
+        private ?string $ownRequest = null,
     ) {}
 
     /** Whether this is a Linux package with the root updater's watch installed. */
@@ -72,6 +84,7 @@ final readonly class LinuxRootUpdate
         $folder = dirname($this->request);
         $token = bin2hex(random_bytes(16));
         $written = is_dir($folder)
+            && $this->remember($token)
             && @file_put_contents($this->request . '.new', $channel . "\n" . $token . "\n") !== false
             && @rename($this->request . '.new', $this->request);
         if (!$written) {
@@ -126,14 +139,59 @@ final readonly class LinuxRootUpdate
             ->withCategory(LogCategory::forClass(self::class));
     }
 
-    /** Why the last update the updater ran for this version did not install, or ''. */
+    /**
+     * Asks the updater to stop before it installs the release of the request with this token,
+     * which it reads in the seconds after it says `checked`.
+     *
+     * @return Result<null>
+     */
+    public function cancel(#[\SensitiveParameter] string $token): Result
+    {
+        $stop = dirname($this->request) . '/' . self::STOP;
+        $written = @file_put_contents($stop . '.new', $token . "\n") !== false && @rename($stop . '.new', $stop);
+
+        return $written
+            ? Result::success('Asked the updater to stop before it installs.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
+            : Result::fileSystemFailure('Tabularr could not ask its updater to stop, in ' . LogText::path($stop) . '.', LogLevel::Warning)
+                ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Why the last update this installation's own Install Update asked for did not install, or ''.
+     * An answer that carries no token or another one is a run the card did not start.
+     */
     public function lastRefusal(): string
     {
         $outcome = $this->outcome();
+        $own = $this->ownToken();
 
-        return $outcome !== null && in_array($outcome['state'], ['refused', 'failed'], true)
+        return $outcome !== null && $own !== '' && hash_equals($own, $outcome['token']) && in_array($outcome['state'], ['refused', 'failed'], true)
             ? 'The updater did not install the update. ' . $outcome['detail']
             : '';
+    }
+
+    /** Keeps the request's token, so {@see lastRefusal()} knows the answer to it. */
+    private function remember(#[\SensitiveParameter] string $token): bool
+    {
+        $file = $this->ownRequestFile();
+        $folder = dirname($file);
+
+        return (is_dir($folder) || @mkdir($folder, 0o750, true) || is_dir($folder))
+            && @file_put_contents($file . '.new', $token . "\n") !== false
+            && @rename($file . '.new', $file);
+    }
+
+    private function ownToken(): string
+    {
+        $file = $this->ownRequestFile();
+        $text = is_file($file) ? @file_get_contents($file, length: 64) : false;
+
+        return $text === false ? '' : trim($text);
+    }
+
+    private function ownRequestFile(): string
+    {
+        return $this->ownRequest ?? AppDataRoot::runtimeDir() . DIRECTORY_SEPARATOR . 'updates' . DIRECTORY_SEPARATOR . 'root-update-request';
     }
 
     /** @return array{state: string, detail: string, token: string}|null */

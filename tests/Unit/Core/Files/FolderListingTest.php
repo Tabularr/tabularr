@@ -73,6 +73,12 @@ final class FolderListingTest extends TestCase
         self::assertFalse(@FolderListing::scan($folder . '/missing'));
     }
 
+    /** No folder at all cannot be listed, as a missing one cannot, rather than stopping the request with an error. */
+    public function testAnEmptyFolderPathCannotBeListed(): void
+    {
+        self::assertFalse(@FolderListing::scan(''));
+    }
+
     /**
      * Every listing in the app goes through {@see FolderListing}, so no caller meets the empty
      * name. A directory iterator skips it already.
