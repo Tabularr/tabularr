@@ -18596,14 +18596,45 @@
                 "mutates_files": true,
                 "stages_output": false,
                 "reversible": false,
-                "leaves_disc_trees_whole": false,
+                "leaves_disc_trees_whole": true,
                 "resolves_sidecars": false,
                 "accepts_outside_library_paths": false,
                 "result_profile": "mutation"
             },
             "needs": {
                 "required_tools": [],
-                "tools_for": [],
+                "tools_for": [
+                    {
+                        "files": "An MKV",
+                        "tools": [
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            },
+                            {
+                                "name": "mkvmerge",
+                                "setting": "tools.mkvmerge_path"
+                            },
+                            {
+                                "name": "mkvpropedit",
+                                "setting": "tools.mkvpropedit_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "Any other file",
+                        "tools": [
+                            {
+                                "name": "FFprobe",
+                                "setting": "tools.ffprobe_path"
+                            },
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            }
+                        ]
+                    }
+                ],
                 "file_types": [
                     "mkv",
                     "mp4",
@@ -18618,13 +18649,15 @@
             "requires_one_of": [],
             "skips": [
                 "not-found",
+                "disc-tree",
                 "hidden",
                 "staged-by-other-task",
                 "outside-library",
                 "protected",
                 "read-only",
                 "gone",
-                "run-time-limit"
+                "run-time-limit",
+                "tool"
             ],
             "own_skips": [
                 {

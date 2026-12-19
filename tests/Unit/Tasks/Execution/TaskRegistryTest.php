@@ -486,6 +486,7 @@ final class TaskRegistryTest extends TestCase
         CopyFiles::class                 => 'copied',
         DeleteTitle::class               => 'deleted',
         EditSubtitleFiles::class         => 'edited',
+        \App\Tasks\User\Subtitles\EditSubtitleTracksInStagedFiles::class => 'edited',
         EditTracks::class                => 'edited',
         EmbedSubtitles::class            => 'embedded',
         AddAc3TrackFromDtsOrTrueHd::class => 'edited',

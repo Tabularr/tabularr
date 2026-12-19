@@ -33,13 +33,13 @@ The task monitor's line says "Wrote 6 cues as they were edited into 1 subtitle t
 
 ### Undo
 
-The video in your library is not touched, so there is nothing to undo there. *Accept* in *Staged Files* places the edited copy as it would have placed the copy the run made, and *Reject* deletes it and leaves your video as it was.
+The video in your library is not touched, so there is nothing to undo there, and the task sends nothing to [the trash](/manual/tasks/trash) and records no version in [File History](/manual/tasks/file-history). *Accept* in *Staged Files* places the edited copy as it would have placed the copy the run made, and *Reject* deletes it and leaves your video as it was.
 
 ## What it needs
 
 <!-- task:needs c0729c4a -->
 
-It needs FFmpeg to read the tracks out of the copy, and MKVToolNix to write a new MKV copy. It needs the cues of the *Edit* step of *Edit Subtitles*, so it runs only from there.
+It needs FFmpeg to read the tracks out of the copy, and MKVToolNix to write a new MKV copy. FFmpeg writes an MP4 copy, and an MKV copy that MKVToolNix cannot read whole. It needs the cues of the *Edit* step of *Edit Subtitles*, so it runs only from there.
 
 ## Options
 

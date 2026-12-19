@@ -12,6 +12,7 @@ use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
+use App\Core\Process\ExternalTool;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
@@ -43,6 +44,7 @@ use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
+use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Plans\StagedTrackEdit;
 use App\Tasks\Plans\StagedTrackEditEntry;
 use App\Tasks\Plans\StagedTrackEditPlan;
@@ -72,16 +74,21 @@ use App\Tasks\SubtitleApply\SkipsFilesOffThePlan;
     schedulable          : Schedulable::NeedsAPlan,
     description          : 'Subtitle tracks of copies that wait in Staged Files are written with the cues edited in Edit Subtitles, and the videos in the library stay as they are.',
     changeVerb           : 'edited',
-    icon                 : 'fa-pen',
+    icon                 : 'fa-pen-to-square',
     category             : 'subtitles',
     defaults             : ['include_extensions' => ['mkv', 'mp4', 'm4v', 'mov'], 'skip_processed' => false],
     mutatesFiles         : true,
+    leavesDiscTreesWhole : true,
     planClass            : StagedTrackEditPlan::class,
     requiresPlan         : true,
     // The plan is the input, so the file filters mean nothing here, and a copy that waits in
     // Staged Files is no file a media manager, a media server, or a player knows.
     sharedOptions        : false,
     acceptedSharedOptions: [],
+    toolsFor             : [
+        ToolFiles::MKV        => [ExternalTool::Ffmpeg, ExternalTool::MkvMerge, ExternalTool::MkvPropEdit],
+        ToolFiles::OTHER_FILE => [ExternalTool::Ffprobe, ExternalTool::Ffmpeg],
+    ],
 )]
 class EditSubtitleTracksInStagedFiles extends AbstractBatchProcessor implements ClosingNoteInterface, ProvidesOwnFilesInterface, RunStartProcessorInterface, TakesFilesOutsideLibrariesInterface
 {
