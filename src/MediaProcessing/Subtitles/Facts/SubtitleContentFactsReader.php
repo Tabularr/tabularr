@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Subtitles\Facts;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\ListWords;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageDetection;
+use App\MediaProcessing\Subtitles\Analysis\Language\LanguageEvidence;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagChecker;
 use App\MediaProcessing\Subtitles\Analysis\Language\TextLanguageDetector;
 use App\MediaProcessing\Subtitles\Cleaning\CleanPreview;
@@ -116,7 +117,8 @@ final readonly class SubtitleContentFactsReader
     /**
      * What the checks of Fix Subtitles find, as {@see SubtitleFixChecks} counts them. A text the
      * detector reads surely is repaired by its own language, so its findings hold for every name.
-     * Any other text is repaired by the language its file's name claims, so it is counted once for
+     * A text with nothing to read is counted once, because no name gives it repairs. Any other
+     * text is repaired by the language its file's name claims, so it is counted once for
      * each language that has a list of repairs and once for a name that claims none, and each
      * finding holds for the names it was counted for, with a finding the same for every name kept
      * once for all of them.
@@ -129,6 +131,10 @@ final readonly class SubtitleContentFactsReader
     {
         if ($language->isReliable()) {
             return $this->fixChecks->findings($text, $extension, $corrected, $removed, $language->language);
+        }
+        // A text with nothing to read gets no repairs of a language under any name.
+        if ($language->evidence === LanguageEvidence::Blank) {
+            return $this->fixChecks->findings($text, $extension, $corrected, $removed);
         }
         /** @var array<string, array<string, SubtitleContentFinding>> $byCheck each check's finding for each name it was found for */
         $byCheck = [];

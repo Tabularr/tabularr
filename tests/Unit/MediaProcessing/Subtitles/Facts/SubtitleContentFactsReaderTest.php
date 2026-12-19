@@ -6,6 +6,7 @@ namespace Tests\Unit\MediaProcessing\Subtitles\Facts;
 
 use App\Config\Config;
 use App\Core\Utils\DisplayUtils;
+use App\MediaProcessing\Subtitles\Analysis\Language\LanguageEvidence;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFactsReader;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFinding;
@@ -247,6 +248,33 @@ Subtitling: Example Media Group
         self::assertSame(1, $facts->forName('eng')->finding(SubtitleContentCheck::TextErrors)?->count);
         self::assertNull($facts->forName('fra')->finding(SubtitleContentCheck::TextErrors));
         self::assertNull($facts->forName('')->finding(SubtitleContentCheck::TextErrors));
+    }
+
+    /**
+     * A subtitle with no visible text gets no repairs of a language under any name, so its checks
+     * run once, and the cleaner's sentence that it is empty is logged once, not once for each name.
+     */
+    public function testASubtitleWithNoVisibleTextIsCheckedOnce(): void
+    {
+        $config = self::createStub(Config::class);
+        $config->method('getAppDir')->willReturn(dirname(__DIR__, 5));
+        [$preview] = SubtitleCleanerFactory::pipeline($config, self::createStub(DisplayUtils::class));
+        $checks = new class ((new FixPreviewFactory($config, self::createStub(DisplayUtils::class)))->preview) extends SubtitleFixChecks {
+            public int $calls = 0;
+
+            public function findings(string $text, string $extension, array $corrected = [], array $removed = [], ?string $language = null): array
+            {
+                $this->calls++;
+
+                return parent::findings($text, $extension, $corrected, $removed, $language);
+            }
+        };
+        $reader = new SubtitleContentFactsReader(CueListLoaderFactory::real(), $preview, TextLanguageDetectorFactory::real(), $checks, new SubtitleFactsRules($config));
+
+        $facts = $reader->read("1\n00:00:01,000 --> 00:00:02,000\n<i></i>\n\n2\n00:00:03,000 --> 00:00:04,000\n{\\an8}\n\n", 'srt');
+
+        self::assertSame(LanguageEvidence::Blank, $facts->language?->evidence);
+        self::assertSame(1, $checks->calls);
     }
 
     /**
