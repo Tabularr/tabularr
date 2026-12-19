@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Site;
 
+use App\Core\Utils\NameMark;
 use App\Web\About\ProjectCredits;
 use PHPUnit\Framework\TestCase;
 use Site\Content\Credits;
@@ -83,7 +84,7 @@ final class SiteCreditsTest extends TestCase
         self::assertStringContainsString('id="inspired"', $html);
         foreach ([...ProjectCredits::thanks(), ...ProjectCredits::inspiredBy()] as $credit) {
             self::assertStringContainsString('>' . $credit->name . '</a>', $html);
-            self::assertStringContainsString($credit->role, $html);
+            self::assertStringContainsString(NameMark::plain($credit->role), $html);
             self::assertStringContainsString('<span class="credit-license">' . $credit->license . '</span>', $html);
         }
     }
@@ -98,7 +99,7 @@ final class SiteCreditsTest extends TestCase
     {
         $subcleaner = array_values(array_filter(ProjectCredits::inspiredBy(), static fn($credit): bool => $credit->name === 'subcleaner'));
         self::assertCount(1, $subcleaner);
-        self::assertSame('Removes ads from subtitle files, written in Python by KBlixt. Clean Subtitle Files began as a PHP port of its scoring and its English regex profile.', $subcleaner[0]->role);
+        self::assertSame(NameMark::fromStars('Removes ads from subtitle files, written in Python by KBlixt. *Clean Subtitle Files* began as a PHP port of its scoring and its English regex profile.'), $subcleaner[0]->role);
 
         $root = dirname(self::SITE);
         foreach (['site/content/credits.json', 'deploy/notices/components.json', 'THIRD-PARTY-NOTICES.txt'] as $file) {

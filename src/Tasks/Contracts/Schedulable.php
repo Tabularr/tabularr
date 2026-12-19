@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Contracts;
 
 use App\Core\ScriptTaskApi;
+use App\Core\Utils\NameMark;
 
 /**
  * Whether a person's own schedule may run a task, and why not when it may not.
@@ -57,7 +58,7 @@ enum Schedulable: string
             self::OneOffAction => 'it is an action a person starts once, when it is needed, such as installing an update or exporting a support file',
             self::RepairAfterAChange => 'it repairs the library after a change, such as a moved media folder, and has nothing to do until a person makes one',
             self::StartedByTabularr => 'Tabularr starts it by itself whenever there is work for it',
-            self::NeedsItsDialog => 'it needs choices that only its own dialog or page gives, such as the copies picked on the Trash page or the columns of a table',
+            self::NeedsItsDialog => NameMark::fromStars('it needs choices that only its own dialog or page gives, such as the copies picked on the *Trash* page or the columns of a table'),
         };
     }
 

@@ -11,6 +11,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\MetadataChoices\MetadataChoicePart;
 use App\Library\MetadataChoices\MetadataChoicePatch;
@@ -33,7 +34,7 @@ use App\Web\ValueCatalogs\ProviderLocaleCatalog;
 final class MetadataChoicesController
 {
     /** What the dialog answers an episode order posted for one title. */
-    public const string ONE_ORDER_REFUSED = 'The episode order of one series is changed on its card under Episode Matching on the Metadata Matches page.';
+    public const string ONE_ORDER_REFUSED = 'The episode order of one series is changed on its card under Episode Matching on the ' . NameMark::OPEN . 'Metadata Matches' . NameMark::CLOSE . ' page.';
 
     public function __construct(
         private readonly MetadataChoiceEditor $editor,
@@ -51,7 +52,7 @@ final class MetadataChoicesController
     {
         $dialog = $this->editor->dialog(self::titleIds($request->getStringQuery('title_ids')))->log($this->resultHandler, __METHOD__);
         if ($dialog->isFailure()) {
-            $this->logger->notice('Metadata Choices was not opened: ' . $dialog->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->notice(NameMark::fromStars('*Metadata Choices* was not opened: ') . $dialog->getMessage(), LogCategory::forClass(self::class));
         }
 
         return $dialog->isFailure() ? $this->error($dialog) : Response::html($this->viewRenderer->render('partials/ctx-dialog-metadata-choices.php', [

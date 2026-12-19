@@ -626,7 +626,7 @@ final class TitleTagSyncControllerTest extends TestCase
         $toOff = $this->controller->setMode($this->post('/ui/tags/sync/1/mode', 1, ['mode' => 'off']));
 
         self::assertArrayNotHasKey('HX-Retarget', $toAutomatic->getHeaders());
-        self::assertMatchesRegularExpression('/data-connection-id="1">.*?Choose Off, Review, or Automatic\./s', $unknown->getBody());
+        self::assertMatchesRegularExpression('/data-connection-id="1">.*?Choose <span class="option-name">Off<\/span>, <span class="option-name">Review<\/span>, or <span class="option-name">Automatic<\/span>\./s', $unknown->getBody());
         self::assertSame('{"ttag-sync-changed":null}', $toOff->getHeaders()['HX-Trigger'] ?? null);
         self::assertSame(TagSyncMode::Off, $this->mode(1));
         self::assertCount(2, $this->published, 'each saved mode tells the other tabs, and the refused one does not');

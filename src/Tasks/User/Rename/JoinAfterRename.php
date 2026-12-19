@@ -7,6 +7,7 @@ namespace App\Tasks\User\Rename;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskToolPreflight;
@@ -35,7 +36,7 @@ class JoinAfterRename
     {
         $definition = $this->taskRegistry->get($this->taskRegistry->keyFor(JoinVideoParts::class));
 
-        return $definition === null ? 'Join Video Parts is not available.' : $this->tools->refusal($definition);
+        return $definition === null ? NameMark::fromStars('*Join Video Parts* is not available.') : $this->tools->refusal($definition);
     }
 
     /**

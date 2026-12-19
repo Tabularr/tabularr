@@ -14,6 +14,7 @@ use App\Core\Database\SqliteIntegrityCheck;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\SearchIndexCompactor;
 use App\MediaProcessing\Metadata\Cache\MkvMergeMetadataCache;
@@ -74,7 +75,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess());
         self::assertSame([
             ['running', 2, 'Checking database integrity.'],
-            ['running', 5, 'Starting Optimize Databases (prune + vacuum).'],
+            ['running', 5, NameMark::fromStars('Starting *Optimize Databases* (prune + vacuum).')],
             ['running', 12, 'Optimized mkvmerge metadata cache.'],
             ['running', 25, 'Optimized Task run history.'],
             ['running', 38, 'Deleted unlinked provider lookup rows.'],
@@ -85,7 +86,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
         ], $events);
         $outcome = $result->getValue();
         self::assertInstanceOf(\App\Tasks\Execution\Models\SystemTaskOutcome::class, $outcome);
-        self::assertSame('Optimize Databases also deleted old cached rows, made the search indexes smaller, and refreshed the statistics that keep lists fast. 2 databases compacted.', $outcome->terminalMessage());
+        self::assertSame(NameMark::fromStars('*Optimize Databases* also deleted old cached rows, made the search indexes smaller, and refreshed the statistics that keep lists fast. 2 databases compacted.'), $outcome->terminalMessage());
     }
 
     public function testAFailedLookupSweepIsNamedAndTheVacuumsStillRun(): void
@@ -99,7 +100,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
         SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isRuntimeFailure());
-        self::assertSame('Optimize Databases completed with failures: Provider lookup rows.', $result->getMessage());
+        self::assertSame(NameMark::fromStars('*Optimize Databases* completed with failures: Provider lookup rows.'), $result->getMessage());
     }
 
     public function testAFailedStepDoesNotStrandTheLaterStepsOrHideTheTerminalFailure(): void
@@ -116,7 +117,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
         });
         $result = $this->createTask()->execute($this->createContext(), $reporter);
         SystemTaskLines::assertLeavesTheCountToTheBar($result);
-        $message = 'Optimize Databases completed with failures: mkvmerge metadata cache.';
+        $message = NameMark::fromStars('*Optimize Databases* completed with failures: mkvmerge metadata cache.');
 
         self::assertTrue($result->isRuntimeFailure());
         self::assertSame($message, $result->getMessage());
@@ -309,7 +310,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
         $this->mainConnection->close();
 
         self::assertTrue($result->isDatabaseFailure());
-        self::assertStringStartsWith('Optimize Databases stopped before changing anything, because damaged-runtime.db is damaged. SQLite said: ', $result->getMessage());
+        self::assertStringStartsWith(NameMark::fromStars('*Optimize Databases* stopped before changing anything, because damaged-runtime.db is damaged. SQLite said: '), $result->getMessage());
         self::assertStringEndsWith(' ' . DatabaseDamageHealthCheck::RUNTIME_REPAIR, $result->getMessage());
         self::assertStringNotContainsString('Restore a recent backup', $result->getMessage());
         self::assertSame(['failed', $result->getMessage()], end($events));
@@ -356,7 +357,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
         $names = implode(' and ', array_merge($mainIsDamaged ? ['leaf-tabularr.db'] : [], $runtimeIsDamaged ? ['leaf-runtime.db'] : []));
         $verb = $mainIsDamaged && $runtimeIsDamaged ? ' are' : ' is';
         self::assertTrue($result->isDatabaseFailure(), $result->getMessage());
-        self::assertStringStartsWith('Optimize Databases stopped before changing anything, because ' . $names . $verb . ' damaged. SQLite said: database disk image is malformed', $result->getMessage());
+        self::assertStringStartsWith(NameMark::fromStars('*Optimize Databases* stopped before changing anything, because ') . $names . $verb . ' damaged. SQLite said: database disk image is malformed', $result->getMessage());
         self::assertSame($mainIsDamaged, str_contains($result->getMessage(), 'Restore a recent backup'));
         self::assertSame($runtimeIsDamaged, str_ends_with($result->getMessage(), ' ' . DatabaseDamageHealthCheck::RUNTIME_REPAIR));
         self::assertSame(
@@ -388,7 +389,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
         $this->mainConnection->close();
 
         self::assertTrue($result->isDatabaseFailure(), $result->getMessage());
-        self::assertStringStartsWith('Optimize Databases stopped before changing anything, because leaf-runtime.db is damaged. SQLite said: database disk image is malformed', $result->getMessage());
+        self::assertStringStartsWith(NameMark::fromStars('*Optimize Databases* stopped before changing anything, because leaf-runtime.db is damaged. SQLite said: database disk image is malformed'), $result->getMessage());
         self::assertStringContainsString('. Tabularr also could not check held-tabularr.db, and the log says why. ', $result->getMessage());
         self::assertSame([$mainPath, $runtimePath], DatabaseDamageMarker::in($this->runtimeDir)->read()['databases'] ?? null);
     }
@@ -413,7 +414,7 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
         $this->mainConnection->close();
 
         self::assertTrue($result->isDatabaseFailure(), $result->getMessage());
-        self::assertSame('Optimize Databases stopped before changing anything, because Tabularr could not check held-tabularr.db, and the log says why.', $result->getMessage());
+        self::assertSame(NameMark::fromStars('*Optimize Databases* stopped before changing anything, because Tabularr could not check held-tabularr.db, and the log says why.'), $result->getMessage());
         self::assertSame([$mainPath, $runtimePath], DatabaseDamageMarker::in($this->runtimeDir)->read()['databases'] ?? null);
     }
 

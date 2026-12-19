@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Confirm;
 
+use App\Core\Utils\NameMark;
+
 /**
  * What restoring a backup replaces, as its dialog lists it. The database is swapped whole, and
  * `config.<key>` names a key of config.json that the backup's copy replaces.
@@ -19,7 +21,7 @@ enum RestoredBackup implements Consequence
     public const string DETAIL = 'No library file is touched, and folders, ports, and sign-in rules stay as they are now.'
         . ' The permissions of each connection stay as they are now too, and are off for a connection that comes back or moves to another address.'
         . ' Tasks that waited in the backup come back canceled, and a restore does not start while a task runs.'
-        . ' A backup of the current state is made first unless Backup Before Restore is off.';
+        . ' A backup of the current state is made first unless ' . NameMark::OPEN . 'Backup Before Restore' . NameMark::CLOSE . ' is off.';
 
     public function text(): string
     {

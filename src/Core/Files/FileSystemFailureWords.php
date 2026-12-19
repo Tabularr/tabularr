@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Files;
 
+use App\Core\Utils\NameMark;
+
 /**
  * A failure that {@see FileTransfer} or {@see \App\Core\Utils\DirectoryMaker} wrote, in the plain
  * words its Events row shows.
@@ -133,7 +135,7 @@ final class FileSystemFailureWords
         }
         $staging = '/^The staging name (?<a>.+?) stayed after the copy took the name (?<b>' . $abs . '.+?) ' . $why . '\. It is a second name of that file, and Clean Up Tabularr Data removes it\.$/su';
         if (preg_match($staging, $body, $match) === 1) {
-            return 'The file ' . $match['b'] . ' also has the name ' . $match['a'] . ', which Clean Up Tabularr Data removes.';
+            return 'The file ' . $match['b'] . ' also has the name ' . $match['a'] . NameMark::fromStars(', which *Clean Up Tabularr Data* removes.');
         }
 
         return self::ownWords($body);

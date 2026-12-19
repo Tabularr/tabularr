@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\MediaServer\Support;
 
 use App\Config\Model\PathMapper;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\MediaServer\Support\MediaServerOverlapDiagnostic;
 use PHPUnit\Framework\TestCase;
@@ -71,7 +72,7 @@ final class MediaServerOverlapDiagnosticTest extends TestCase
             [],
         );
 
-        self::assertStringContainsString('no library path has this connection checked under Media Servers', $message);
+        self::assertStringContainsString(NameMark::fromStars('no library path has this connection checked under *Media Servers*'), $message);
         self::assertStringContainsString(SettingsPath::Libraries->value, $message);
     }
 

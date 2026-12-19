@@ -106,14 +106,14 @@ class SyncEmbeddedSubtitles extends AbstractBatchProcessor
 
     private const string CATEGORY = self::class;
 
-    #[SkipReason(when: 'The *Subtitle Time Offset* is 0 and the *Subtitle Speed Change* is No Change, so every cue would stay where it is.')]
+    #[SkipReason(when: 'The *Subtitle Time Offset* is 0 and the *Subtitle Speed Change* is *No Change*, so every cue would stay where it is.')]
     private const string NO_CHANGE = 'No timing change';
 
     #[SkipReason(when: 'The video holds no subtitle track, as mkvmerge reads a Matroska file or ffprobe reads any other container.')]
     private const string NO_SUBTITLE_TRACK = 'No subtitle track';
 
-    #[SkipReason(when: 'No SRT track of the video passes the *Tracks* options, or a run from Edit Subtitles planned none. The details list why each track was left out.')]
-    private const string NO_TRACK_MATCHES = 'No subtitle track matches the Tracks options';
+    #[SkipReason(when: 'No SRT track of the video passes the *Tracks* options, or a run from *Edit Subtitles* planned none. The details list why each track was left out.')]
+    private const string NO_TRACK_MATCHES = 'No subtitle track matches the *Tracks* options';
 
     #[SkipReason(when: 'None of the selected tracks is an SRT track the task can extract, such as a video whose only subtitles are ASS or PGS.')]
     private const string NO_SRT_TRACK = 'No SRT subtitle track';
@@ -124,7 +124,7 @@ class SyncEmbeddedSubtitles extends AbstractBatchProcessor
     #[SkipReason(when: 'The *Sync Method* is Against the Audio, no selected track changed, and the audio could not line up at least one of them, because it does not line the track up clearly, the track has too few spoken lines, or the read of the audio was stopped. Nobody knows whether that track is in sync. The details list each track with its reason.', blocked: true)]
     private const string NOT_SYNCED_TO_SPEECH = 'No track synced to the audio';
 
-    #[SkipReason(when: 'The *Sync Method* is Against the Audio, and the audio found every selected track that holds cues already in sync. The details list each track.')]
+    #[SkipReason(when: 'The *Sync Method* is *Against the Audio*, and the audio found every selected track that holds cues already in sync. The details list each track.')]
     private const string IN_SYNC_WITH_SPEECH = 'Every track is already in sync with the audio';
 
     public function __construct(

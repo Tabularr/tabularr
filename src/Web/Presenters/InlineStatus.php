@@ -19,7 +19,7 @@ final readonly class InlineStatus
      * One status line. An empty message draws an empty line, which takes no room until a
      * script fills it. An attribute whose value is `true` is written bare.
      *
-     * @param string                     $message    The message, as text.
+     * @param string                     $message    The message, as text, whose marked names are drawn as names.
      * @param StatusTone                 $tone       The color and the icon the line leads with.
      * @param bool                       $small      The caption size.
      * @param bool                       $fade       Fade the line once it has been read.
@@ -62,7 +62,7 @@ final readonly class InlineStatus
 
         return $html . '>'
             . ($icon === null ? '' : $icon->html('inline-status__icon'))
-            . '<span class="inline-status__text">' . ViewEscape::escape($message) . '</span></' . ViewEscape::escape($tag) . '>';
+            . '<span class="inline-status__text">' . OptionName::marked($message) . '</span></' . ViewEscape::escape($tag) . '>';
     }
 
     /**

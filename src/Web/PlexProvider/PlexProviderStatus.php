@@ -9,6 +9,7 @@ use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\MediaServer\ProviderSetup\ProviderRequestLog;
 use App\MediaServer\ProviderSetup\ProviderRequestOutcome;
 use App\Web\Presenters\StatusTone;
@@ -42,7 +43,7 @@ final readonly class PlexProviderStatus
             $listing = array_find($listings, static fn(array $listing): bool => $listing['machine'] === $server['machine']);
             $name = self::name($server, $listing['connection'] ?? null);
             if ($server['former'] > $server['asked']) {
-                $lines[] = new PlexProviderStatusLine(StatusTone::Warning, $name . ' still asks the old address. Add the new one with Add to Plex.', steps: true);
+                $lines[] = new PlexProviderStatusLine(StatusTone::Warning, $name . NameMark::fromStars(' still asks the old address. Add the new one with *Add to Plex*.'), steps: true);
             } elseif (($listing['lists'] ?? false) && $server['asked'] < $quietBefore) {
                 $lines[] = new PlexProviderStatusLine(
                     StatusTone::Warning,
@@ -63,12 +64,12 @@ final readonly class PlexProviderStatus
             if ($listing['lists']) {
                 $lines[] = new PlexProviderStatusLine(StatusTone::Warning, $name . ' lists the provider and has not asked yet. Check that it reaches this address.');
             } elseif ($listing['former']) {
-                $lines[] = new PlexProviderStatusLine(StatusTone::Warning, $name . ' has the old address and keeps asking it. Add the new one with Add to Plex.', steps: true);
+                $lines[] = new PlexProviderStatusLine(StatusTone::Warning, $name . NameMark::fromStars(' has the old address and keeps asking it. Add the new one with *Add to Plex*.'), steps: true);
             }
         }
 
         if ($lines === []) {
-            return [new PlexProviderStatusLine(StatusTone::Neutral, 'Plex has not asked yet. Add the address with Add to Plex, or add it in Plex yourself with the steps of Add It Manually.', steps: true)];
+            return [new PlexProviderStatusLine(StatusTone::Neutral, NameMark::fromStars('Plex has not asked yet. Add the address with *Add to Plex*, or add it in Plex yourself with the steps of *Add It Manually*.'), steps: true)];
         }
         if (array_any($servers, static fn(array $server): bool => $server['asked'] > 0)) {
             array_unshift($lines, new PlexProviderStatusLine(StatusTone::Neutral, 'Tabularr has answered ' . CountFormatter::withNoun($seasons, 'season', 'seasons') . ' since this address was made.'));
@@ -95,7 +96,7 @@ final readonly class PlexProviderStatus
         }, $withoutKey);
         $before = $fetchedBefore->isSuccess() ? $fetchedBefore->getValue() : 0;
         if ($before > 0) {
-            $lines[] = ['text' => CountFormatter::withNoun($before, 'series', 'series') . ' fetched from TVDB before its connection had your API key. Get Latest from TVDB fetches them with it.', 'connection' => '', 'type' => ''];
+            $lines[] = ['text' => CountFormatter::withNoun($before, 'series', 'series') . NameMark::fromStars(' fetched from TVDB before its connection had your API key. *Get Latest from TVDB* fetches them with it.'), 'connection' => '', 'type' => ''];
         }
 
         return $lines;

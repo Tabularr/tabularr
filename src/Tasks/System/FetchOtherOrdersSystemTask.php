@@ -13,6 +13,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch;
@@ -76,7 +77,7 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
     {
         return $this->fetch->available()
             ? Result::success('Input validated.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
-            : Result::invalidArgumentFailure('Neither TMDB nor TVDB is connected, so there are no orders to fetch. Add one under ' . SettingsPath::Connections->value . '.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            : Result::invalidArgumentFailure('Neither TMDB nor TVDB is connected, so there are no orders to fetch. Add one under ' . NameMark::of(SettingsPath::Connections->value) . '.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
     }
 
     /** @return Result<TaskOutcome|null> */
@@ -204,7 +205,7 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
 
         return $owing . ($byItself
             ? ', so Tabularr asks for ' . $their . ' episode orders again by itself after a wait.'
-            : ', so a later run of Fetch Other Orders asks for ' . $their . ' episode orders again.');
+            : NameMark::fromStars(', so a later run of *Fetch Other Orders* asks for ') . $their . ' episode orders again.');
     }
 
     /**

@@ -7,6 +7,7 @@ namespace Tests\Unit\Tasks\User\Metadata;
 use App\Config\Config;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\TitleAudioFiles;
 use App\MediaProcessing\Loudness\LoudnessMeter;
@@ -169,7 +170,7 @@ final class WriteReplayGainTagsTest extends TestCase
 
         $outcome = $this->runTask('01.flac', ['album_gain' => false], ['finished_output' => 'wait-when-unsure']);
 
-        self::assertSame('Finished Output is Wait When Unsure, and FFmpeg reported 3 errors while it decoded the file, so its measured loudness may be off, so the tagged file waits in Staged Files.', $outcome->reviewReason);
+        self::assertSame(NameMark::fromStars('*Finished Output* is *Wait When Unsure*, and FFmpeg reported 3 errors while it decoded the file, so its measured loudness may be off, so the tagged file waits in *Staged Files*.'), $outcome->reviewReason);
     }
 
     public function testAnAlbumFileThatCannotBeMeasuredIsLeftOutAndHoldsTheOthers(): void
@@ -179,7 +180,7 @@ final class WriteReplayGainTagsTest extends TestCase
         $outcome = $this->runTask('01.flac', [], ['finished_output' => 'wait-when-unsure']);
 
         self::assertContains('REPLAYGAIN_ALBUM_GAIN=-6.00 dB', $this->comments('01.flac'));
-        self::assertSame('Finished Output is Wait When Unsure, and the album gain leaves out 02.flac, which could not be measured, so the tagged file waits in Staged Files.', $outcome->reviewReason);
+        self::assertSame(NameMark::fromStars('*Finished Output* is *Wait When Unsure*, and the album gain leaves out 02.flac, which could not be measured, so the tagged file waits in *Staged Files*.'), $outcome->reviewReason);
     }
 
     public function testUnderInstallNothingIsHeld(): void

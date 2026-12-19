@@ -48,6 +48,27 @@ final class TaskEventSentenceTest extends TestCase
     }
 
     /**
+     * A blocked file is never told as a clean result: a run whose every file was blocked says that
+     * nothing was checked, and a run that checked some files and blocked others names both, beside
+     * the changes, the failures, or a dry run's count.
+     */
+    public function testBlockedFilesAreNamedAndNeverCountedAsChecked(): void
+    {
+        $definition = $this->definition();
+        $cases = [
+            "'Add Release Group Tags' finished: nothing was checked, and 3 files were blocked." => new TaskRunSummary(total: 3, evaluated: 0, failed: 0, skipped: 3, changed: 0, blockedSkipped: 3),
+            "'Add Release Group Tags' finished: 1 file was checked, and 2 files were blocked; no changes were needed." => new TaskRunSummary(total: 3, evaluated: 2, failed: 0, skipped: 1, changed: 0, blockedSkipped: 1, blockedChecked: 1),
+            "'Add Release Group Tags' finished: 1 of 2 files tagged. 1 file was blocked." => new TaskRunSummary(total: 3, evaluated: 3, failed: 0, skipped: 0, changed: 1, blockedChecked: 1),
+            "'Add Release Group Tags' finished with 1 file failed; 1 of 2 files tagged. 2 files were blocked." => new TaskRunSummary(total: 4, evaluated: 1, failed: 1, skipped: 2, changed: 1, blockedSkipped: 2),
+            "Dry run of 'Add Release Group Tags' finished: 2 files would be tagged. 1 file was blocked." => new TaskRunSummary(total: 3, evaluated: 2, failed: 0, skipped: 1, changed: 0, wouldChange: 2, blockedSkipped: 1),
+        ];
+
+        foreach ($cases as $sentence => $summary) {
+            self::assertSame($sentence, TaskEventSentence::forSummary($summary, $definition));
+        }
+    }
+
+    /**
      * An Events row of a run that processed nothing says why, as the run's own line does,
      * rather than "0 files were checked; nothing was changed.", which reads as a filter that
      * matched nothing.

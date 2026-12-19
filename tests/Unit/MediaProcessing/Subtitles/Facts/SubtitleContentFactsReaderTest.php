@@ -6,6 +6,7 @@ namespace Tests\Unit\MediaProcessing\Subtitles\Facts;
 
 use App\Config\Config;
 use App\Core\Utils\DisplayUtils;
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageEvidence;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFactsReader;
@@ -79,7 +80,7 @@ A normal dialogue line.
         self::assertSame(1, $facts->finding(SubtitleContentCheck::Credits)?->count);
         self::assertSame([], $facts->fixFindings());
         self::assertSame(
-            'The cleaner found no advertisements. The subtitle credits the people or the company that made it in 1 cue, such as "Subtitling: Example Media Group", which Clean in Edit Subtitles removes and Fix keeps unless Remove Subtitle Credits is on.',
+            NameMark::fromStars('The cleaner found no advertisements. The subtitle credits the people or the company that made it in 1 cue, such as "Subtitling: Example Media Group", which Clean in Edit Subtitles removes and Fix keeps unless *Remove Subtitle Credits* is on.'),
             $facts->cleanSentence(),
         );
     }
@@ -98,13 +99,13 @@ Subtitling: Example Media Group
         self::assertSame(2, $facts->cleanRemovals);
         self::assertSame(
             'The cleaner would remove 2 cues as advertisements, such as "www.opensubtitles.org". Clean in Edit Subtitles removes them. '
-            . 'The subtitle credits the people or the company that made it in 1 cue, such as "Subtitling: Example Media Group", which Clean in Edit Subtitles removes and Fix keeps unless Remove Subtitle Credits is on.',
+            . NameMark::fromStars('The subtitle credits the people or the company that made it in 1 cue, such as "Subtitling: Example Media Group", which Clean in Edit Subtitles removes and Fix keeps unless *Remove Subtitle Credits* is on.'),
             $facts->cleanSentence(),
         );
         // The strip of Edit Subtitles says the same without naming the dialog the person is in.
         self::assertSame(
             'The cleaner would remove 2 cues as advertisements, such as "www.opensubtitles.org". Clean removes them. '
-            . 'The subtitle credits the people or the company that made it in 1 cue, such as "Subtitling: Example Media Group", which Clean removes and Fix keeps unless Remove Subtitle Credits is on.',
+            . NameMark::fromStars('The subtitle credits the people or the company that made it in 1 cue, such as "Subtitling: Example Media Group", which Clean removes and Fix keeps unless *Remove Subtitle Credits* is on.'),
             $facts->cleanSentence(inEditSubtitles: true),
         );
     }

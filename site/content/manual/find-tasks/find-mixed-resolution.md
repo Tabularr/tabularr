@@ -56,7 +56,7 @@ It reads file names only, so a file needs no scan of its media information first
 
 When the option is off, an episode with no resolution in its name counts as one more resolution, Unknown. A season of 1080p episodes with one unnamed file is then mixed, and the unnamed file is marked *Different*.
 
-When the option is on, such a file is left out of the comparison and listed as *Skipped*, with the line "No resolution in the filename, so Ignore Unknown Resolutions leaves the file out of the comparison". The season is compared on the resolutions its names do give, whether it turns out mixed or uniform.
+When the option is on, such a file is left out of the comparison and listed as *Skipped*, with the line "No resolution in the filename, so *Ignore Unknown Resolutions* leaves the file out of the comparison". The season is compared on the resolutions its names do give, whether it turns out mixed or uniform.
 
 A season in which no file name gives a resolution has nothing to compare, so it reads the same with the option on or off: each file is listed as *Not a match*, with the line "The season's episodes have no resolution in their filenames".
 
@@ -117,7 +117,7 @@ A season whose episodes all read 1080p, apart from one unnamed file, with *Ignor
 | File | Result | Its line in the task monitor |
 |---|---|---|
 | `Show (2019) - S04E01 - Bloom [WEBDL-1080p].mkv` | *Not a match* | The season's known resolutions are all 1080p |
-| `Show (2019) - S04E02.mkv` | *Skipped* | No resolution in the filename, so Ignore Unknown Resolutions leaves the file out of the comparison |
+| `Show (2019) - S04E02.mkv` | *Skipped* | No resolution in the filename, so *Ignore Unknown Resolutions* leaves the file out of the comparison |
 
 A season of 1080p episodes with one DVD episode is mixed, with *Ignore Unknown Resolutions* on or off.
 

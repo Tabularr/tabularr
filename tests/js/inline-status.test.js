@@ -14,6 +14,12 @@ describe("inlineStatusHtml()", () => {
             .toBe('<div class="inline-status"><span class="inline-status__text">Testing connection…</span></div>');
     });
 
+    it("draws a name the message marks as a name and escapes the rest", () => {
+        expect(inlineStatusHtml("Open <it> on the \u2061Metadata Matches\u2062 page."))
+            .toBe('<div class="inline-status"><span class="inline-status__text">Open &lt;it&gt; on the '
+                + '<span class="option-name">Metadata Matches</span> page.</span></div>');
+    });
+
     it("leads a toned line with its icon and carries each modifier", () => {
         expect(inlineStatusHtml("Saved.", {tone: "success", small: true, fade: true, extra: "hook", role: "status"}))
             .toBe('<div class="inline-status inline-status--sm inline-status--success inline-status--fade hook" role="status">'

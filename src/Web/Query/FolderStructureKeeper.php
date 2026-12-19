@@ -17,6 +17,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Web\Models\MediaQueryState;
@@ -284,7 +285,7 @@ class FolderStructureKeeper
             )->log($this->resultHandler, __METHOD__)->isSuccess(),
         );
         if (!$added) {
-            return Result::databaseFailure('The folders of the Folder view could not be kept.')->withCategory(LogCategory::forClass(self::class));
+            return Result::databaseFailure(NameMark::fromStars('The folders of the *Folder* view could not be kept.'))->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::successWithArray($next, '', LogLevel::Debug);

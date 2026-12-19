@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Core\Utils\Cast;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\SettingsDefaultHint;
 use App\Web\Presenters\ViewEscape;
 
@@ -32,7 +33,7 @@ use App\Web\Presenters\ViewEscape;
             <div class="settings-row" data-advanced>
                 <div class="settings-row-key">
                     <strong><?= ViewEscape::escape($tool['label']) ?></strong>
-                    <span class="settings-row-desc"><?= ViewEscape::escape($tool['desc']) ?></span>
+                    <span class="settings-row-desc"><?= OptionName::marked($tool['desc']) ?></span>
                 </div>
                 <div class="settings-row-value">
                     <div class="dir-status-wrap">

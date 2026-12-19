@@ -13,6 +13,7 @@ use App\Core\Cache\CacheVersionRepository;
 use App\Core\Models\Result;
 use App\Core\RowReference;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\ValueCatalog;
 use App\MediaTable\Presets\PresetSelectionSettings;
 use App\MediaTable\Presets\UiPreset;
@@ -131,7 +132,7 @@ final class SettingsBundleNamedRowsTest extends ControllerDatabaseTest
         self::assertSame([], $this->tagRuleValues('From TV'));
         self::assertStringContainsString('The rule "From TV" was left out. Rule 1 names the library “TV”, which is not here.', Cast::toString($summary['tags']));
         foreach ([
-            'Default Library keeps this installation\'s value. The file names the library “Movies”, which is not here, and the library “TV”, which is not here.',
+            NameMark::fromStars('*Default Library* keeps this installation\'s value. The file names the library “Movies”, which is not here, and the library “TV”, which is not here.'),
             'Task preset "Scan TV" was left out. Its Libraries to Cover option names the library “TV”, which is not here.',
             'Task preset "Stats" was left out. Its Library to Measure option names the library “Movies”, which is not here.',
             'Task preset "Tags" was left out. Its Connections to Sync option names the connection “Sonarr”, which is not here.',
@@ -164,7 +165,7 @@ final class SettingsBundleNamedRowsTest extends ControllerDatabaseTest
         self::assertSame(['library_ids' => ['3'], 'run_all' => false], self::sorted($this->schedule('Own options')->options));
         self::assertSame('3', $this->defaultLibrary());
         self::assertContains('Schedule "Own options" was changed. Its Libraries to Cover option came without the library “Movies”, which is not here.', $summary['skipped']);
-        self::assertContains('Default Library came without the library “Movies”, which is not here.', $summary['skipped']);
+        self::assertContains(NameMark::fromStars('*Default Library* came without the library “Movies”, which is not here.'), $summary['skipped']);
     }
 
     /** A script declares its options as a built-in task does, and its declaration is stored as JSON. */
@@ -352,7 +353,7 @@ final class SettingsBundleNamedRowsTest extends ControllerDatabaseTest
         $byNumber = 'names a library by a number that means something only on the installation that wrote the file.';
         self::assertSame('3', $this->defaultLibrary());
         self::assertSame([[], [], [], []], [$this->optionsByPreset(), $this->schedules(), $this->filterValues('One'), $this->tagRuleValues('Old')]);
-        self::assertContains("Default Library keeps this installation's value, because the file does not name the libraries.", $summary['skipped']);
+        self::assertContains(NameMark::fromStars("*Default Library* keeps this installation's value, because the file does not name the libraries."), $summary['skipped']);
         self::assertContains('Task preset "Scan" was left out. Its Libraries to Cover option ' . $byNumber, $summary['skipped']);
         self::assertContains('Schedule "Scan" was skipped. Its Libraries to Cover option ' . $byNumber, $summary['skipped']);
         self::assertContains('Filter preset “One” was left out. Rule 1 ' . $byNumber, $summary['skipped']);

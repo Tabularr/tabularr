@@ -12,6 +12,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteConnectionFactory;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Extensions\ExtensionGroupUsageFinder;
 use App\Library\TitleTags\TitleTagRuleRepository;
@@ -64,7 +65,7 @@ final class ExtensionGroupUsageFinderTest extends TestCase
     {
         $this->settingAnswers(['library.exclude.ignore_extensions' => '@subtitle, nfo']);
 
-        self::assertSame(['Exclude Extensions under Indexing Scope'], $this->finder->describeUsage('subtitle'));
+        self::assertSame([NameMark::fromStars('*Exclude Extensions* under *Indexing Scope*')], $this->finder->describeUsage('subtitle'));
     }
 
     public function testFindsEveryFieldThatReferencesTheGroup(): void
@@ -77,7 +78,7 @@ final class ExtensionGroupUsageFinderTest extends TestCase
         ]);
 
         self::assertSame(
-            ['Exclude Extensions under Indexing Scope', 'Exclude Extensions under Metadata Enrichment', 'Only These Extensions under Metadata Enrichment'],
+            [NameMark::fromStars('*Exclude Extensions* under *Indexing Scope*'), NameMark::fromStars('*Exclude Extensions* under *Metadata Enrichment*'), NameMark::fromStars('*Only These Extensions* under *Metadata Enrichment*')],
             $this->finder->describeUsage('video'),
         );
     }
@@ -86,7 +87,7 @@ final class ExtensionGroupUsageFinderTest extends TestCase
     {
         $this->settingAnswers(['library.exclude.ignore_extensions' => '@Video, @videotape']);
 
-        self::assertSame(['Exclude Extensions under Indexing Scope'], $this->finder->describeUsage('video'));
+        self::assertSame([NameMark::fromStars('*Exclude Extensions* under *Indexing Scope*')], $this->finder->describeUsage('video'));
     }
 
     public function testAnEmptyGroupNameFindsNothing(): void

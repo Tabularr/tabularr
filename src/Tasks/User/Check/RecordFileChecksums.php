@@ -9,6 +9,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Library\Checksums\FileChecksum;
 use App\Library\Checksums\FileChecksumReader;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -41,7 +42,7 @@ use App\Tasks\Execution\Models\TaskResultProfile;
     writesFiles  : false,
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
-    description  : 'Reads every byte of each file and records its checksum with its size and modified time, so Check Files Against Checksums can later find a file whose bytes changed when nothing should have changed them.',
+    description  : 'Reads every byte of each file and records its checksum with its size and modified time, so ' . NameMark::OPEN . 'Check Files Against Checksums' . NameMark::CLOSE . ' can later find a file whose bytes changed when nothing should have changed them.',
     icon         : 'fa-fingerprint',
     category     : 'check',
     defaults     : [
@@ -125,7 +126,7 @@ final class RecordFileChecksums extends AbstractChecksumTask
             ->withDetail(FileReportDetail::text(sprintf('XXH128 %s, %s', $reading->checksum, (new ByteFormatter())->format($reading->fileSize))));
         if ($recorded instanceof FileChecksum) {
             $report = $report->withDetail(FileReportDetail::text($recorded->describes($reading->fileSize, $reading->fileMtime)
-                ? sprintf('Record Unchanged Files Again is on, and it replaced the checksum recorded on %s, XXH128 %s.', $this->when($recorded->recordedAt), $recorded->checksum)
+                ? sprintf(NameMark::fromStars('*Record Unchanged Files Again* is on, and it replaced the checksum recorded on %s, XXH128 %s.'), $this->when($recorded->recordedAt), $recorded->checksum)
                 : 'The size or modified time changed since the checksum recorded on ' . $this->when($recorded->recordedAt) . '.'));
         }
 

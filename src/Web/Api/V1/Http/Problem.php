@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Api\V1\Http;
 
+use App\Core\Utils\NameMark;
+
 /**
  * A v1 error as a value, answered as RFC 9457 problem details by {@see V1Responder::problem()}.
  *
@@ -42,7 +44,7 @@ final readonly class Problem
             'title'     => $this->code->title(),
             'status'    => $this->status(),
             'code'      => $this->code->value,
-            'detail'    => $this->detail,
+            'detail'    => NameMark::plain($this->detail),
             'requestId' => $requestId,
         ];
         if ($this->errors !== []) {

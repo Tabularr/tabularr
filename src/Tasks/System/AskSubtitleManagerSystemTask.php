@@ -11,6 +11,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestRunner;
 use App\Tasks\Contracts\ReadsConnections;
@@ -76,7 +77,7 @@ final readonly class AskSubtitleManagerSystemTask implements ExecutableTask
             return $applied;
         }
         if ($this->requestIds() === []) {
-            return Result::invalidArgumentFailure('Ask the Subtitle Manager runs from Delete and Blacklist or Ask Bazarr to Sync on the New Subtitles page, which name the subtitles.', LogLevel::Warning)
+            return Result::invalidArgumentFailure(NameMark::fromStars('*Ask the Subtitle Manager* runs from *Delete and Blacklist* or *Ask Bazarr to Sync* on the *New Subtitles* page, which name the subtitles.'), LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -92,7 +93,7 @@ final readonly class AskSubtitleManagerSystemTask implements ExecutableTask
             return $applied;
         }
         if ($this->runOptions->isDryRun()) {
-            return Result::dryRunNoOp('Ask the Subtitle Manager sends nothing during a dry run.');
+            return Result::dryRunNoOp(NameMark::fromStars('*Ask the Subtitle Manager* sends nothing during a dry run.'));
         }
         $ids = $this->requestIds();
         $reporter->emit('running', 1, 'Sending ' . CountFormatter::withNoun(count($ids), 'request', 'requests') . ' to the subtitle manager');
@@ -143,7 +144,7 @@ final readonly class AskSubtitleManagerSystemTask implements ExecutableTask
             $sentences[] = 'The subtitle manager declined ' . ($declined === 1 ? 'one of them.' : CountFormatter::format($declined) . ' of them.');
         }
         if ($failed + $declined > 0) {
-            $sentences[] = 'The New Subtitles page says why on ' . ($failed + $declined === 1 ? 'its row.' : 'each row.');
+            $sentences[] = NameMark::fromStars('The *New Subtitles* page says why on ') . ($failed + $declined === 1 ? 'its row.' : 'each row.');
         }
 
         return implode(' ', $sentences);
@@ -169,7 +170,7 @@ final readonly class AskSubtitleManagerSystemTask implements ExecutableTask
             $sentences[] = 'The subtitle manager declined ' . CountFormatter::withNoun($declined, 'request', 'requests') . '.';
         }
         if ($failed + $declined > 0) {
-            $sentences[] = 'The New Subtitles page says why on ' . ($failed + $declined === 1 ? 'its row.' : 'each row.');
+            $sentences[] = NameMark::fromStars('The *New Subtitles* page says why on ') . ($failed + $declined === 1 ? 'its row.' : 'each row.');
         }
 
         return implode(' ', $sentences);

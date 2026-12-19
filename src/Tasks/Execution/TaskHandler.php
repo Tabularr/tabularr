@@ -20,6 +20,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\DisplayUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
@@ -329,7 +330,7 @@ class TaskHandler
         }
         if ($isEditTracks && $presetIds === [] && $rawPlan === []) {
             return Result::invalidArgumentFailure(
-                'Edit Tracks requires at least one preset when no explicit plan is supplied.',
+                NameMark::fromStars('*Edit Tracks* requires at least one preset when no explicit plan is supplied.'),
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }
@@ -432,7 +433,7 @@ class TaskHandler
         $compileSummary = '';
         if ($isEditTracks && $presets !== [] && $rawPlan === []) {
             if ($this->trackEditLaunchPlanner === null) {
-                return Result::logicFailure('Edit Tracks launch planner is unavailable.')->withCategory(LogCategory::forClass(self::class));
+                return Result::logicFailure(NameMark::fromStars('*Edit Tracks* launch planner is unavailable.'))->withCategory(LogCategory::forClass(self::class));
             }
             $launchFileIds = [];
             if (isset($input['media_file_ids']) && is_array($input['media_file_ids'])) {
@@ -775,6 +776,10 @@ class TaskHandler
         $replacedStaged = TaskJob::replacedStagedIdsOf($input);
         if ($replacedStaged !== [] && $definition->stagesOutput()) {
             $jobOptions[TaskJob::REPLACES_STAGED_OPTION] = $replacedStaged;
+        }
+        // Run Again's mark on the retry it starts, engine plumbing as well, which only a retry carries.
+        if (Cast::toBool($input[TaskJob::RUN_AGAIN_OPTION] ?? false) && Cast::toInt($input['retry_of_job_id'] ?? 0) > 0) {
+            $jobOptions[TaskJob::RUN_AGAIN_OPTION] = true;
         }
         // The dry run whose found files a real run takes, engine plumbing as well, which the run
         // reads from that run's rows a page at a time.

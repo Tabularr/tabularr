@@ -7,6 +7,7 @@ namespace Tests\Unit\Tasks\System;
 use App\Config\Cli\RunOptions;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Extensions\ExtensionGroupService;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleFilter;
@@ -51,8 +52,8 @@ final class MarkNewSubtitlesCheckedSystemTaskTest extends TestCase
 
     public function testTheClosingLineUsesTheWordsOfThePagesOwnLine(): void
     {
-        self::assertSame('1 subtitle is marked as checked, and New Subtitles lists it on Checked.', MarkNewSubtitlesCheckedSystemTask::outcomeSentence(1));
-        self::assertSame('335,000 subtitles are marked as checked, and New Subtitles lists them on Checked.', MarkNewSubtitlesCheckedSystemTask::outcomeSentence(335000));
+        self::assertSame(NameMark::fromStars('1 subtitle is marked as checked, and *New Subtitles* lists it on *Checked*.'), MarkNewSubtitlesCheckedSystemTask::outcomeSentence(1));
+        self::assertSame(NameMark::fromStars('335,000 subtitles are marked as checked, and *New Subtitles* lists them on *Checked*.'), MarkNewSubtitlesCheckedSystemTask::outcomeSentence(335000));
     }
 
     /** A finished run's line says nothing the bar's "120 subtitles marked" says. */

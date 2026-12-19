@@ -18,6 +18,7 @@ use App\Connections\Servarr\Updates\ServarrFileRenameProcessor;
 use App\Connections\Servarr\Updates\ServarrProcessor;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\FileUseCause;
@@ -859,7 +860,7 @@ final class AskConnectionsToRescanTest extends TestCase
         self::assertNull(AskConnectionsToRescan::optionRefusal([]));
         self::assertNull(AskConnectionsToRescan::optionRefusal(['ask_media_servers' => false]));
         self::assertSame(
-            'Turn on Ask Media Managers or Ask Media Servers.',
+            NameMark::fromStars('Turn on *Ask Media Managers* or *Ask Media Servers*.'),
             AskConnectionsToRescan::optionRefusal(['ask_media_managers' => '0', 'ask_media_servers' => false]),
         );
     }

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use App\Core\AppVersion;
+use App\Core\Utils\NameMark;
 use App\Web\About\ProjectCredits;
 use DOMDocument;
+use DOMElement;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
@@ -33,7 +35,12 @@ final class SettingsAboutViewTest extends TestCase
                 $row = '(//section[@id="' . $section . '"]//div[@class="settings-row"])[' . ($i + 1) . ']';
                 self::assertSame($credit->name, $this->text($xpath, $row . '//strong/a[@href="' . $credit->url . '"]'));
                 self::assertSame('_blank', $this->text($xpath, $row . '//strong/a/@target'));
-                self::assertSame($credit->role, $this->text($xpath, $row . '//span[@class="settings-row-desc"]'));
+                self::assertSame(NameMark::plain($credit->role), $this->text($xpath, $row . '//span[@class="settings-row-desc"]'));
+                self::assertSame(
+                    array_values(array_map(static fn(array $part): string => $part[0], array_filter(NameMark::parts($credit->role), static fn(array $part): bool => $part[1]))),
+                    $this->texts($xpath, $row . '//span[@class="settings-row-desc"]/span[@class="option-name"]'),
+                    'A name the role marks is drawn as a name.',
+                );
                 self::assertSame($credit->license, $this->text($xpath, $row . '//div[@class="settings-row-value"]'));
             }
         }
@@ -144,6 +151,19 @@ final class SettingsAboutViewTest extends TestCase
         self::assertNotFalse($nodes);
 
         return $nodes->length;
+    }
+
+    /** @return list<string> The text of each node the expression finds. */
+    private function texts(DOMXPath $xpath, string $expression): array
+    {
+        $texts = [];
+        foreach ($xpath->query($expression) ?: [] as $node) {
+            if ($node instanceof DOMElement) {
+                $texts[] = trim($node->textContent);
+            }
+        }
+
+        return $texts;
     }
 
     private function text(DOMXPath $xpath, string $expression): string

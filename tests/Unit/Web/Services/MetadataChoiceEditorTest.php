@@ -17,6 +17,7 @@ use App\Core\Cache\CachePaths;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\ImageCache\ArtworkCacheStore;
@@ -151,7 +152,8 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         self::assertSame('The title uses the name it was released under in its own country, instead of the name in the chosen language.', $shown->fields[3]['description']);
         self::assertSame(['', 'servarr', 'themoviedb'], array_column($shown->fields[0]['options'], 'value'), 'Only the connected sources that hold series.');
         self::assertSame(['Use Default', 'Sonarr', 'TMDB'], array_column($shown->fields[0]['options'], 'label'));
-        self::assertSame('The title uses the default, which is <span class="option-name">Sonarr</span>, from Metadata Priority.', $shown->fields[0]['line'], 'The default stands out, so a person sees it without reading the sentence.');
+        self::assertSame('The title uses the default, which is <span class="option-name">Sonarr</span>, from <span class="option-name">Metadata Priority</span>.', $shown->fields[0]['line'], 'The default stands out, so a person sees it without reading the sentence.');
+        self::assertSame([], array_values(array_filter(array_column($shown->fields, 'line'), static fn(string $line): bool => preg_match('/[\x{2061}\x{2062}]/u', $line) === 1)), 'A line is markup, which holds a name in its span and never a mark character.');
         self::assertSame('The title uses the default, which is <span class="option-name">English (United States)</span>.', $shown->fields[1]['line'], 'Where a default comes from is said once, at the bottom of the dialog.');
         self::assertSame(['Nothing yet.'], $shown->changes->lines);
     }
@@ -172,7 +174,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
             'The title becomes Show on TMDB. Now it is Show.',
             '2 episode titles come from TMDB in place of Sonarr.',
             "TMDB has no title for 1 episode, so Sonarr's stays.",
-            'Rename Files, Rename Title Folders to Match Media Manager, and templates use the new title from their next run.',
+            NameMark::fromStars('*Rename Files*, *Rename Title Folders to Match Media Manager*, and templates use the new title from their next run.'),
         ], $this->said([1], new MetadataChoicePatch([MetadataChoicePart::FirstSource], MetadataSource::from('themoviedb'))));
         self::assertSame(['The title stays Alone.', 'TMDB has no match for it, so nothing changes until it has one.'], $this->said([3], new MetadataChoicePatch([MetadataChoicePart::FirstSource], MetadataSource::from('themoviedb'))));
         self::assertSame([], $this->tmdb->fetched, 'A first source is said from what is stored.');
@@ -186,7 +188,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         self::assertSame([
             'The title becomes El faro. Now it is Film.',
             'Saving asks TMDB for the movie again, 1 request.',
-            'Rename Files, Rename Title Folders to Match Media Manager, and templates use the new title from their next run.',
+            NameMark::fromStars('*Rename Files*, *Rename Title Folders to Match Media Manager*, and templates use the new title from their next run.'),
         ], $this->said([2], $patch));
         self::assertSame(['movie:20'], $this->tmdb->fetched);
 
@@ -195,7 +197,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
             'TMDB did not answer, so the title is known after the save. Now it is Show.',
             'The episode titles and summaries are known after the save.',
             'Saving asks TMDB for the series again, 2 requests.',
-            'Rename Files, Rename Title Folders to Match Media Manager, and templates use the new title from their next run.',
+            NameMark::fromStars('*Rename Files*, *Rename Title Folders to Match Media Manager*, and templates use the new title from their next run.'),
         ], $this->said([1], $patch));
         self::assertSame(
             ['The title stays Alone.', 'No metadata provider has a match for it, so the language and the country change nothing until one has.'],
@@ -226,7 +228,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         $patch = new MetadataChoicePatch([MetadataChoicePart::FirstSource, MetadataChoicePart::Language], MetadataSource::from('themoviedb'), 'ja');
         $changes = $this->editor()->changes([1, 2, 3, 4], $patch)->getValue();
         self::assertSame(['2 titles ask TMDB again, about 3 requests and less than a minute.', '3 titles get TMDB as their first source.'], array_map(strip_tags(...), $changes->lines));
-        self::assertSame(['TMDB has nothing for 1 title, so it keeps its values until it does.', 'The titles are known after the save. Rename Files, Rename Title Folders to Match Media Manager, and templates use them from their next run.'], $changes->warnings);
+        self::assertSame(['TMDB has nothing for 1 title, so it keeps its values until it does.', NameMark::fromStars('The titles are known after the save. *Rename Files*, *Rename Title Folders to Match Media Manager*, and templates use them from their next run.')], $changes->warnings);
         self::assertSame('Changes 2 titles. 1 already has it. 1 cannot take it.', $changes->fieldLines['first_source']);
         self::assertSame('Changes 3 titles. 1 cannot take it.', $changes->fieldLines['language']);
         self::assertSame([], $this->tmdb->fetched, 'A selection asks no provider before the save.');
@@ -319,7 +321,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         self::assertSame([
             'The title becomes Film. Now it is El faro.',
             'Saving asks TMDB for the movie again, 1 request.',
-            'Rename Files, Rename Title Folders to Match Media Manager, and templates use the new title from their next run.',
+            NameMark::fromStars('*Rename Files*, *Rename Title Folders to Match Media Manager*, and templates use the new title from their next run.'),
         ], $this->said([2], new MetadataChoicePatch([MetadataChoicePart::Language])));
         self::assertSame([], $this->tmdb->fetched);
     }
@@ -405,7 +407,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         self::assertSame('TMDB Aired', $shown['name']);
         self::assertMatchesRegularExpression('~^(matches [A-Za-z ]+)?$~', $shown['from']);
         self::assertSame(['/metadata-matches/episodes?view=orders&group=needs&q=tmdb-10', ''], [$shown['url'], $shown['why']]);
-        self::assertStringStartsWith('Opens Episode: No Match (No Perfect Match) on the Metadata Matches page, with this series found by its TMDB ID', $shown['tooltip']);
+        self::assertStringStartsWith(NameMark::fromStars('Opens Episode: No Match (No Perfect Match) on the *Metadata Matches* page, with this series found by its TMDB ID'), $shown['tooltip']);
 
         // OWNER-ORDER-TAG-FROM-SONARR: Sonarr's series type names only the kind of order its files are in.
         $this->exec("UPDATE mediamanager_titles SET episode_order = 'official' WHERE media_title_id = 1");
@@ -552,13 +554,13 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
 
         self::assertSame([
             'The title becomes Le Phare. Now it is Film.',
-            'Rename Files, Rename Title Folders to Match Media Manager, and templates use the new title from their next run.',
+            NameMark::fromStars('*Rename Files*, *Rename Title Folders to Match Media Manager*, and templates use the new title from their next run.'),
         ], $this->said([2], $yes));
         self::assertSame(['The title stays Alone.', 'No source has an original title for it, so it keeps its usual one.'], $this->said([3], $yes));
         self::assertSame([
             '3 titles are the ones they were released under.',
             'No source has an original title for 2 titles, so those keep their usual one.',
-            'The titles are known after the save. Rename Files, Rename Title Folders to Match Media Manager, and templates use them from their next run.',
+            NameMark::fromStars('The titles are known after the save. *Rename Files*, *Rename Title Folders to Match Media Manager*, and templates use them from their next run.'),
         ], $this->said([1, 2, 3, 4], $yes));
         self::assertSame('Changes 3 titles. 1 cannot take it.', $this->editor()->changes([1, 2, 3, 4], $yes)->getValue()->fieldLines['original_title']);
 
@@ -617,7 +619,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
 
         $saved = $chosen->choose(1, 'themoviedb', 'absolute:a1')->getValue();
         self::assertTrue($saved->noticeIsError);
-        self::assertSame('Saved, but TMDB could not be asked again. This server runs no jobs. The next Get Recent Changes from Metadata Providers asks it. TMDB is now the series\' first source.', $saved->notice);
+        self::assertSame(NameMark::fromStars('Saved, but TMDB could not be asked again. This server runs no jobs. The next *Get Recent Changes from Metadata Providers* asks it. TMDB is now the series\' first source.'), $saved->notice);
         self::assertSame([['media_title_id' => 1, 'service' => 'themoviedb', 'episode_order_group' => 'a1']], $this->chosenOrders());
     }
 

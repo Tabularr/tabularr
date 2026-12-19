@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\Scripts;
 
 use App\Core\Health\HealthSeverity;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Tasks\Scripts\ScriptTaskHealthCheck;
 use App\Tasks\Scripts\ScriptTaskProbeAnswer;
@@ -65,7 +66,7 @@ final class ScriptTaskHealthCheckTest extends TestCase
         self::assertCount(1, $issues);
         self::assertSame(ScriptTaskHealthCheck::KEY_FAILED, $issues[0]->key);
         self::assertSame('3 script tasks failed', $issues[0]->title);
-        self::assertSame('Broken.php, Fatal.php, and Slow.php cannot run. ' . SettingsPath::ScriptTasks->value . ' shows why.', $issues[0]->message);
+        self::assertSame('Broken.php, Fatal.php, and Slow.php cannot run. ' . NameMark::of(SettingsPath::ScriptTasks->value) . ' shows why.', $issues[0]->message);
     }
 
     public function testAFailedFileThatPassesClearsItsWarning(): void

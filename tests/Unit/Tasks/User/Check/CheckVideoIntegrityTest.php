@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\HardwareDecoding;
 use App\MediaProcessing\Pipeline\Models\IntegrityCheckOptions;
@@ -261,7 +262,7 @@ final class CheckVideoIntegrityTest extends TestCase
             return;
         }
         self::assertSame('No integrity errors found', $outcome->report->summary);
-        self::assertSame([['kind' => 'text', 'text' => '2 lines matched Ignored FFmpeg Errors.']], array_map(static fn($detail): array => $detail->toArray(), $outcome->report->details));
+        self::assertSame([['kind' => 'text', 'text' => NameMark::fromStars('2 lines matched *Ignored FFmpeg Errors*.')]], array_map(static fn($detail): array => $detail->toArray(), $outcome->report->details));
     }
 
     public function testACleanFileWithNoIgnoredLinesHasNoDetail(): void

@@ -9,6 +9,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\Events\FileScanningEvent;
 use App\Realtime\Mercure\Events\FileStatusEvent;
@@ -242,14 +243,14 @@ class MercureRowUpdatePublisher implements RowUpdatePublisher
     {
         if ($this->suppressedRowMutations > 0) {
             $this->logger->debug(sprintf(
-                'Suppressed %d row mutation(s) (no Media Table).',
+                NameMark::fromStars('Suppressed %d row mutation(s) (no *Media Table*).'),
                 $this->suppressedRowMutations,
             ), LogCategory::forClass(self::class));
             $this->suppressedRowMutations = 0;
         }
         if ($this->suppressedScanningBadges > 0) {
             $this->logger->debug(sprintf(
-                'Suppressed %d scanning badge(s) (no Media Table).',
+                NameMark::fromStars('Suppressed %d scanning badge(s) (no *Media Table*).'),
                 $this->suppressedScanningBadges,
             ), LogCategory::forClass(self::class));
             $this->suppressedScanningBadges = 0;

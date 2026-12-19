@@ -44,6 +44,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\JsonEquality;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Merge\MetadataSourcePrecedence;
@@ -355,14 +356,14 @@ class SettingsBundleService
             'items'      => [
                 ['id' => 'folders', 'label' => 'Folders and tool paths', 'detail' => 'Backup, log, trash, temporary, and transcode folders, and tool paths.'],
                 ['id' => 'server', 'label' => 'Server settings', 'detail' => 'Port, workers, threads, and memory and time limits.'],
-                ['id' => 'rules', 'label' => 'Sign-in and network rules', 'detail' => 'The rules under ' . SettingsPath::Security->value . '.'],
+                ['id' => 'rules', 'label' => 'Sign-in and network rules', 'detail' => 'The rules under ' . NameMark::OPEN . SettingsPath::Security->value . NameMark::CLOSE . '.'],
             ],
         ],
         [
             'carried_by' => null,
             'heading'    => 'Every installation keeps its own',
             'items'      => [
-                ['id' => 'hub', 'label' => 'Hub keys, data folders, and host names', 'detail' => 'The Mercure hub address and keys, the database and data folders, Reachable From, Allowed Host Names, and the Tabularr Metadata Provider.'],
+                ['id' => 'hub', 'label' => 'Hub keys, data folders, and host names', 'detail' => 'The Mercure hub address and keys, the database and data folders, ' . NameMark::OPEN . 'Reachable From' . NameMark::CLOSE . ', ' . NameMark::OPEN . 'Allowed Host Names' . NameMark::CLOSE . ', and the ' . NameMark::OPEN . 'Tabularr Metadata Provider' . NameMark::CLOSE . '.'],
                 ['id' => 'hand-edited', 'label' => 'Hand-edited settings', 'detail' => 'Settings changed only in config.json, such as Development Mode.'],
                 ['id' => 'run-state', 'label' => 'Run state', 'detail' => 'Migration and repair markers, and run history.'],
                 ['id' => 'library', 'label' => 'Library', 'detail' => 'The records of files, titles, MediaInfo, work folders, and task runs. A backup copies them, and nothing copies the media files.'],
@@ -1960,7 +1961,7 @@ class SettingsBundleService
         // A file whose every row was held back carries plenty, and its notes say why none landed.
         return Cast::toTrimmedNonEmptyStringList($summary['skipped'] ?? null) === []
             ? 'Nothing was imported, because the file carries nothing Tabularr reads.'
-            : 'Nothing was imported. Import Notes says why.';
+            : NameMark::fromStars('Nothing was imported. *Import Notes* says why.');
     }
 
     /**
@@ -2540,7 +2541,7 @@ class SettingsBundleService
         }
 
         if ($unresolved !== []) {
-            $skipped[] = 'The Media Table opens on its default presets, because these last-used presets are not here: '
+            $skipped[] = NameMark::fromStars('The *Media Table* opens on its default presets, because these last-used presets are not here: ')
                 . implode(', ', array_unique($unresolved)) . '.';
         }
         if ($leftOut !== []) {

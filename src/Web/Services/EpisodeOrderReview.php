@@ -18,6 +18,7 @@ use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\EpisodeCode;
 use App\Core\Utils\Json;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
@@ -292,7 +293,7 @@ class EpisodeOrderReview
         }
         $count = count($total->getValue());
         if ($limit === 0 || $listed->getValue() === []) {
-            return Result::successWithArray(['rows' => [], 'total' => $count], 'Media Server: No Match counted.', LogLevel::Debug);
+            return Result::successWithArray(['rows' => [], 'total' => $count], NameMark::fromStars('*Media Server*: No *Match* counted.'), LogLevel::Debug);
         }
         $tmdb = $this->service(ExternalIdScheme::Tmdb);
         $read = $this->review->rowsOf($listed->getValue(), $tmdb, $this->service(ExternalIdScheme::Tvdb), $this->orderListServers());
@@ -303,7 +304,7 @@ class EpisodeOrderReview
 
         return $rows->isFailure()
             ? $rows
-            : Result::successWithArray(['rows' => $rows->getValue(), 'total' => $count], 'Media Server: No Match page read.', LogLevel::Debug);
+            : Result::successWithArray(['rows' => $rows->getValue(), 'total' => $count], NameMark::fromStars('*Media Server*: No *Match* page read.'), LogLevel::Debug);
     }
 
     /**
@@ -727,7 +728,7 @@ class EpisodeOrderReview
         $done = $this->review->setHidden($titleId, $service !== '' ? $service : $this->service(ExternalIdScheme::Tvdb), $hidden);
 
         return $done->isFailure() ? $done : Result::successWithString(
-            $hidden ? 'Hidden. It stays under Hidden until you unhide it.' : 'Unhidden. It is back in its group.',
+            $hidden ? NameMark::fromStars('Hidden. It stays under *Hidden* until you unhide it.') : 'Unhidden. It is back in its group.',
             'Episode orders visibility changed.',
             LogLevel::Info,
         )->withCategory(LogCategory::forClass(self::class));
@@ -1171,7 +1172,7 @@ class EpisodeOrderReview
     {
         $library = RowCast::string($row['library_episode_order'] ?? null);
         if ($library === ShowOrder::LIBRARY_ALTERNATE) {
-            return 'the library\'s default, Alternate, which is TVDB Aired';
+            return NameMark::fromStars('the library\'s default, Alternate, which is *TVDB Aired*');
         }
         $name = ShowOrder::libraryOrderName($library, RowCast::nullableString($row['remote_episode_orders_json'] ?? null));
 

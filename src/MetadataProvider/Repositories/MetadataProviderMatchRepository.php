@@ -21,6 +21,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\RowCast;
 use App\MetadataProvider\Matching\MatchCandidate;
 use App\MetadataProvider\Matching\MatchCandidateFacts;
@@ -386,7 +387,7 @@ class MetadataProviderMatchRepository
             ];
         }
 
-        return Result::successWithArray($out, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($out, NameMark::fromStars('*Metadata Matches* read.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

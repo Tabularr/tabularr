@@ -15,6 +15,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\MediaInfo\Services\MediaInfoService;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
@@ -53,7 +54,7 @@ class RereadMediaInfoSystemTask implements ExecutableTask
 
         if ($targetPaths === []) {
             return Result::invalidArgumentFailure(
-                'This task needs a path. Add one under Target Paths.',
+                NameMark::fromStars('This task needs a path. Add one under *Target Paths*.'),
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }

@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\User\Check;
 
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Library\Cleanup\TrashPathProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Subtitles\Embedding\BlankSubtitleFormat;
@@ -566,7 +567,7 @@ final class CheckSubtitleLanguagesTest extends TestCase
 
         self::assertNotNull($outcome);
         self::assertSame(ItemResolution::Skipped, $outcome->resolution);
-        self::assertSame('The check leaves out the subtitle, because its language or format is not in Tagged Languages to Check or Subtitle Formats to Check', $outcome->report?->summary);
+        self::assertSame(NameMark::fromStars('The check leaves out the subtitle, because its language or format is not in *Tagged Languages to Check* or *Subtitle Formats to Check*'), $outcome->report?->summary);
     }
 
     public function testAVideoWhoseSubtitlesAreAllLeftOutSaysSoForEach(): void
@@ -577,7 +578,7 @@ final class CheckSubtitleLanguagesTest extends TestCase
         $outcome = $this->runOne($this->task(['backup_to_trash' => false], [$this->track(2, 'fre', self::spanish()), $this->track(3, 'eng', self::english(), 'sup')]), $video);
 
         self::assertNotNull($outcome);
-        self::assertSame("The check leaves out every subtitle, because each one's language or format is not in Tagged Languages to Check or Subtitle Formats to Check", $outcome->report?->summary);
+        self::assertSame(NameMark::fromStars("The check leaves out every subtitle, because each one's language or format is not in *Tagged Languages to Check* or *Subtitle Formats to Check*"), $outcome->report?->summary);
     }
 
     /** A clean answer that left subtitles out says how many, so "every subtitle" is not read as all of the file's. */
@@ -592,7 +593,7 @@ final class CheckSubtitleLanguagesTest extends TestCase
         self::assertFalse($outcome->matched);
         self::assertSame("The subtitle's text matches its English tag", $outcome->report?->summary);
         self::assertSame(
-            ['The check left out 2 subtitles, because their language or format is not in Tagged Languages to Check or Subtitle Formats to Check'],
+            ['The check left out 2 subtitles, because their language or format is not in ' . NameMark::of('Tagged Languages to Check') . ' or ' . NameMark::of('Subtitle Formats to Check')],
             array_map(static fn(FileReportDetail $detail): string => $detail->text, $outcome->report->details),
         );
     }
@@ -604,7 +605,7 @@ final class CheckSubtitleLanguagesTest extends TestCase
         $outcome = $this->runOne($this->task(['backup_to_trash' => false]), $subtitle);
 
         self::assertNotNull($outcome);
-        self::assertSame('The check leaves out the subtitle, because its language or format is not in Tagged Languages to Check or Subtitle Formats to Check', $outcome->report?->summary);
+        self::assertSame(NameMark::fromStars('The check leaves out the subtitle, because its language or format is not in *Tagged Languages to Check* or *Subtitle Formats to Check*'), $outcome->report?->summary);
     }
 
     /** @return iterable<string, array{string, string}> */

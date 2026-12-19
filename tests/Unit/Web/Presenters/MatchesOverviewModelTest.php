@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Presenters;
 
+use App\Core\Utils\NameMark;
 use App\Web\Presenters\CompareFigures;
 use App\Web\Presenters\CompareSide;
 use App\Web\Presenters\EpisodeOrderGroup;
@@ -149,7 +150,7 @@ final class MatchesOverviewModelTest extends TestCase
             ['133 series have an order with every episode at the same episode number that Tabularr does not number them by yet.', 'wait'],
             ['318 series have some episodes at another episode number in every order of TMDB and TVDB.', 'wait'],
             ['10,273 series have every episode at the same episode number in the order Tabularr numbers them by.', ''],
-            ['23 series wait for their match under Title Matching.', ''],
+            [NameMark::fromStars('23 series wait for their match under *Title Matching*.'), ''],
             ['1 series has no episodes yet on the provider it is matched on.', ''],
         ], self::lines($model->step(MatchesArea::Episodes)));
         self::assertSame('10,273 of 10,748 series have every episode at the same episode number in Tabularr.', $model->step(MatchesArea::Episodes)->progressText);

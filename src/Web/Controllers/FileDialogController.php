@@ -19,6 +19,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
@@ -113,7 +114,7 @@ final class FileDialogController
         $expectedHash = $request->getStringQuery('selection_hash', '');
         if ($request->getStringQuery('folder_path', '') !== '' && $expectedHash !== ''
             && !hash_equals($expectedHash, SelectionHash::ofIds($fileIds))) {
-            return Response::html(InlineStatus::error('Open Bulk Rename again because the folder changed while the dialog was loading.'));
+            return Response::html(InlineStatus::error(NameMark::fromStars('Open *Bulk Rename* again because the folder changed while the dialog was loading.')));
         }
         if (empty($fileIds)) {
             return Response::html(InlineStatus::error('No files selected.'));

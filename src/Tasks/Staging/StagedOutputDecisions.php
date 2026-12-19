@@ -18,6 +18,7 @@ use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashPathProvider;
@@ -231,7 +232,7 @@ class StagedOutputDecisions
 
         if ($failures !== []) {
             return Result::fileSystemFailure(sprintf(
-                'Rejected %s of %s. The rest stay in Staged Files: %s',
+                NameMark::fromStars('Rejected %s of %s. The rest stay in *Staged Files*: %s'),
                 CountFormatter::format($rejected),
                 CountFormatter::format($rejected + count($failures)),
                 implode(' ', $failures),

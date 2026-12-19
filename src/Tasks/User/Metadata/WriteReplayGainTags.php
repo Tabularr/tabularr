@@ -81,7 +81,7 @@ final class WriteReplayGainTags extends AbstractMusicTagTask
 {
     use SkipsAudioFfmpegCannotDecode;
 
-    #[SkipReason(when: 'Existing ReplayGain Tags is Skip, and the file already has a track gain, and an album gain when Write Album Gain is on.')]
+    #[SkipReason(when: '*Existing ReplayGain Tags* is *Skip*, and the file already has a track gain, and an album gain when *Write Album Gain* is on.')]
     private const string ALREADY_TAGGED = 'The file already has ReplayGain tags';
 
     #[SkipReason(when: 'FFmpeg found no sound louder than -70 LUFS in the file, or the file is shorter than the 0.4 seconds one measurement takes.')]

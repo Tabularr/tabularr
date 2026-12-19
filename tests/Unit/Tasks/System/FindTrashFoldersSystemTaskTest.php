@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\System;
 
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashVolumeRecorder;
 use App\Library\Files\TrashLedgerCopies;
@@ -45,8 +46,8 @@ final class FindTrashFoldersSystemTaskTest extends TestCase
         yield 'nothing owed' => [0, 0, ''];
         yield 'one recorded' => [1, 0, 'Tabularr knows the drive of each one in the trash now.'];
         yield 'three recorded' => [3, 0, 'Tabularr knows the drive of each one in the trash now.'];
-        yield 'one waiting' => [0, 1, '1 more waits for a trash folder that did not answer, and Clean Up Tabularr Data records it once it does.'];
-        yield 'both' => [2, 4, '4 more wait for a trash folder that did not answer, and Clean Up Tabularr Data records them once it does.'];
+        yield 'one waiting' => [0, 1, NameMark::fromStars('1 more waits for a trash folder that did not answer, and *Clean Up Tabularr Data* records it once it does.')];
+        yield 'both' => [2, 4, NameMark::fromStars('4 more wait for a trash folder that did not answer, and *Clean Up Tabularr Data* records them once it does.')];
     }
 
     /** A copy whose folder was silent is named, so a start on a silent share never reads as done. */

@@ -11,6 +11,7 @@ use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\TitleTags\State\TitleTagChange;
 use App\Library\TitleTags\State\TitleTagSource;
@@ -111,11 +112,11 @@ final class TitleTagStripTest extends TestCase
 
         self::assertSame([
             'The tag “Dont Auto Search” was removed by you in Tabularr.',
-            'The tag “Dont Auto Search” was added by you in the Lab Plex section of Edit Title Tags.',
+            NameMark::fromStars('The tag “Dont Auto Search” was added by you in the Lab Plex section of *Edit Title Tags*.'),
             'The tag “Dont Auto Search” was removed by a change in Lab Plex.',
             'The tag “Dont Auto Search” was removed by a change in a connection that was deleted since.',
-            'The tag “Dont Auto Search” was added by the Auto Tagging rule “Anime”.',
-            'The tag “Dont Auto Search” was removed by an Auto Tagging rule that was deleted since.',
+            NameMark::fromStars('The tag “Dont Auto Search” was added by the *Auto Tagging* rule “Anime”.'),
+            NameMark::fromStars('The tag “Dont Auto Search” was removed by an *Auto Tagging* rule that was deleted since.'),
             'The tag “Dont Auto Search” was added by Tabularr when it merged two tags or two titles.',
             'The tag “Dont Auto Search” was added by a change in Lab Plex. Another change removed it between the same two syncs, and an addition wins.',
             'The tag “Dont Auto Search” was removed by you in Tabularr. Another change added it between the same two syncs, and an addition wins, so the tag stayed.',

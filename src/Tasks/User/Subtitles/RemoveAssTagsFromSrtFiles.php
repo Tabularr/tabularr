@@ -13,6 +13,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
@@ -55,7 +56,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     triggerable : Triggerable::Yes,
     stagesOutput: true,
     stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
-        'reason' => 'Its rule for each tag is fixed, and Edit Subtitles has no step that shows the tags it removed, so the output holds no choice a person could correct there.',
+        'reason' => 'Its rule for each tag is fixed, and ' . NameMark::OPEN . 'Edit Subtitles' . NameMark::CLOSE . ' has no step that shows the tags it removed, so the output holds no choice a person could correct there.',
     ]),
     description: 'ASS tags in SRT files are translated to SRT formatting or removed, except the position tags and the tags the options keep. Overlapping positioned cues become one cue.',
     icon: 'fa-eraser',

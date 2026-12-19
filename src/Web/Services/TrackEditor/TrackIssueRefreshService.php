@@ -7,6 +7,7 @@ namespace App\Web\Services\TrackEditor;
 use App\Config\SettingsRegistry;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
@@ -60,13 +61,13 @@ final class TrackIssueRefreshService
             $file = $read->getValue();
             if (isset($seen[$entry->mediaFileId]) || $file === null || $file->deletedAt !== null
                 || !PathNormalizer::equalsOnDisk($file->filePath, $entry->path)) {
-                return Result::successWithObject(new TrackIssueReport([new TrackIssue(TrackIssueCode::StaleIdentity, $entry->mediaFileId, [], 'This file changed after Edit Tracks opened. Close it and open it again.', sources: [new TrackIssueSource('track_check')])]));
+                return Result::successWithObject(new TrackIssueReport([new TrackIssue(TrackIssueCode::StaleIdentity, $entry->mediaFileId, [], NameMark::fromStars('This file changed after *Edit Tracks* opened. Close it and open it again.'), sources: [new TrackIssueSource('track_check')])]));
             }
             $seen[$entry->mediaFileId] = true;
             $record = $this->records->findRecordByMediaFileId($entry->mediaFileId)->log($this->resultHandler, __METHOD__);
             $metadata = $record->isSuccess() ? $record->getValue() : null;
             if (!$metadata instanceof MediaInfoRecord) {
-                $issues[] = new TrackIssue(TrackIssueCode::ProjectionUnavailable, $entry->mediaFileId, [], 'The tracks of this file have not been read. Scan it, then open Edit Tracks again.', sources: [new TrackIssueSource('track_check')]);
+                $issues[] = new TrackIssue(TrackIssueCode::ProjectionUnavailable, $entry->mediaFileId, [], NameMark::fromStars('The tracks of this file have not been read. Scan it, then open *Edit Tracks* again.'), sources: [new TrackIssueSource('track_check')]);
                 continue;
             }
             $snapshot = $this->snapshots->fromMediaInfo(
@@ -82,7 +83,7 @@ final class TrackIssueRefreshService
             }
             $projection = TrackOutputProjectionFactory::entry($snapshot->getValue()->asEdited(), $entry)->log($this->resultHandler, __METHOD__);
             if ($projection->isFailure()) {
-                return Result::successWithObject(new TrackIssueReport([new TrackIssue(TrackIssueCode::StaleIdentity, $entry->mediaFileId, [], 'The tracks of this file changed after Edit Tracks opened. Close it and open it again.', sources: [new TrackIssueSource('track_check')])]));
+                return Result::successWithObject(new TrackIssueReport([new TrackIssue(TrackIssueCode::StaleIdentity, $entry->mediaFileId, [], NameMark::fromStars('The tracks of this file changed after *Edit Tracks* opened. Close it and open it again.'), sources: [new TrackIssueSource('track_check')])]));
             }
             $projections[] = $projection->getValue();
         }

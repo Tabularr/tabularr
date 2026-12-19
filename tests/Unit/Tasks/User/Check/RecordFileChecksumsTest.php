@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\User\Check;
 
+use App\Core\Utils\NameMark;
 use App\Tasks\Batch\Results\ItemResolution;
 use App\Tasks\Batch\Results\MetadataChangeKind;
 use App\Tasks\Contracts\Task;
@@ -73,7 +74,7 @@ final class RecordFileChecksumsTest extends ChecksumTaskDatabaseTest
 
         self::assertTrue($outcome->changed);
         self::assertSame(hash_file('xxh128', $path), $this->checksumOf(10)?->checksum);
-        self::assertStringStartsWith('Record Unchanged Files Again is on', $outcome->report?->details[1]->text ?? '');
+        self::assertStringStartsWith(NameMark::fromStars('*Record Unchanged Files Again* is on'), $outcome->report?->details[1]->text ?? '');
     }
 
     public function testARenamedFileKeepsTheChecksumOfItsEarlierName(): void

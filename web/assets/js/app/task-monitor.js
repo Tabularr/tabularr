@@ -1685,7 +1685,7 @@ function handleRetryResponse(event) {
     toast.success(body.data?.reads_detailed_mediainfo === true
         ? "Reading the Detailed MediaInfo of " + countText(files, "file", "files") + " and running the task on them again as task #" + newJobId + "."
         : wholeRun
-            ? "Retrying as task #" + newJobId + "."
+            ? "Running again as task #" + newJobId + "."
             : "Retrying " + countText(files, "file", "files") + " as task #" + newJobId + ".");
     if (newJobId < 1) {
         return;

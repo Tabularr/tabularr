@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Library\Health;
 
 use App\Core\Health\HealthSeverity;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Library\Health\TitleFoldersHoldTitlesHealthCheck;
 use App\Library\Libraries\TitleFolderEvidence;
@@ -28,8 +29,8 @@ final class TitleFoldersHoldTitlesHealthCheckTest extends TestCase
         self::assertSame(HealthSeverity::Warning, $issues[0]->severity);
         self::assertSame('Kids is read as one title', $issues[0]->title);
         self::assertStringContainsString(
-            'Kids in /media/TV holds titles of its own, because Sonarr keeps series in it. Choose Directly Under Folder for it.'
-            . ' To change it, edit the library path on the ' . SettingsPath::Libraries->value . ' page and add the folder under Title Folder Exceptions.',
+            NameMark::fromStars('Kids in /media/TV holds titles of its own, because Sonarr keeps series in it. Choose *Directly Under Folder* for it.')
+            . ' To change it, edit the library path on the ' . NameMark::of(SettingsPath::Libraries->value) . NameMark::fromStars(' page and add the folder under *Title Folder Exceptions*.'),
             $issues[0]->message,
         );
         self::assertSame('/settings/libraries?title_folders=%2Fmedia%2FTV', $issues[0]->actionUrl);
@@ -48,7 +49,7 @@ final class TitleFoldersHoldTitlesHealthCheckTest extends TestCase
 
         self::assertCount(1, $issues);
         self::assertSame('2 folders are each read as one title', $issues[0]->title);
-        self::assertStringContainsString("change the path's Title Folders setting instead", $issues[0]->message);
+        self::assertStringContainsString(NameMark::fromStars('change the path\'s *Title Folders* setting instead'), $issues[0]->message);
         self::assertSame('/settings/libraries', $issues[0]->actionUrl);
     }
 
@@ -77,7 +78,7 @@ final class TitleFoldersHoldTitlesHealthCheckTest extends TestCase
 
         self::assertSame('Lossless reads its titles at the wrong depth', $issue->title);
         self::assertStringStartsWith('Tabularr reads the titles in each folder below at the wrong depth, so their files are grouped under the wrong titles. ', $issue->message);
-        self::assertStringContainsString('Lossless in /media/Music holds titles of its own, because Lidarr keeps artists in it. Choose One Folder Down for it.', $issue->message);
+        self::assertStringContainsString(NameMark::fromStars('Lossless in /media/Music holds titles of its own, because Lidarr keeps artists in it. Choose *One Folder Down* for it.'), $issue->message);
     }
 
     /** One folder read as one title among others read below themselves takes the wording that fits them all. */

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Presenters;
 
 use App\Core\Utils\DateFormatter;
+use App\Core\Utils\NameMark;
 use App\Scheduling\Models\Schedule;
 use App\Scheduling\Models\ScheduleCadence;
 use App\Web\Presenters\ScheduleRunNotes;
@@ -40,7 +41,7 @@ final class ScheduleRunNotesTest extends TestCase
     {
         $notes = $this->notes([$this->schedule(1, 'database-optimize', '2026-11-30 08:30:00', 'weeks', '1', '00:30')], false);
 
-        self::assertStringEndsWith('It waits for its next regular run, because Run Missed Schedules After Startup is off.', $notes[1] ?? '');
+        self::assertStringEndsWith(NameMark::fromStars('It waits for its next regular run, because *Run Missed Schedules After Startup* is off.'), $notes[1] ?? '');
     }
 
     /** The expediter set Optimize Databases to Wednesday at 00:30, which is not a Monday. */
@@ -70,7 +71,7 @@ final class ScheduleRunNotesTest extends TestCase
         ], true);
 
         self::assertSame(
-            'Skipped on Monday, February 1, 2027 at 03:00, because Deep Scan & Update runs on Monday, February 1, 2027 at 05:00 and reads everything it would.',
+            NameMark::fromStars('Skipped on Monday, February 1, 2027 at 03:00, because *Deep Scan & Update* runs on Monday, February 1, 2027 at 05:00 and reads everything it would.'),
             $notes[1] ?? null,
         );
         self::assertArrayNotHasKey(2, $notes);

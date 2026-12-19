@@ -8,6 +8,7 @@ use App\Config\AppSettingsRepository;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 
 /**
@@ -97,7 +98,7 @@ final readonly class SubtitleViewState
         return match ($field) {
             'language' => $this->settings->upsertRaw(self::LANGUAGE_KEY, self::language($value))->log($this->resultHandler, __METHOD__),
             'columns' => $this->settings->upsertRaw(self::COLUMNS_KEY, implode(',', self::columns($value)))->log($this->resultHandler, __METHOD__),
-            default => Result::invalidArgumentFailure('Edit Subtitles remembers no field named ' . $field . '.')->withCategory(LogCategory::forClass(self::class)),
+            default => Result::invalidArgumentFailure(NameMark::fromStars('*Edit Subtitles* remembers no field named ') . $field . '.')->withCategory(LogCategory::forClass(self::class)),
         };
     }
 

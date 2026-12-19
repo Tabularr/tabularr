@@ -8,6 +8,7 @@ use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoRecord;
@@ -361,7 +362,7 @@ final class AddAudioTrackTasksTest extends TestCase
             self::audio(2, 'fr', 'AC-3', 6),
         ]));
         self::assertNotNull($guessed->reviewReason);
-        self::assertStringContainsString('no audio track is marked Default', $guessed->reviewReason);
+        self::assertStringContainsString(NameMark::fromStars('no audio track is marked *Default*'), $guessed->reviewReason);
 
         $sure = self::outcome($this->process(AddStereoAacTrack::class, [
             self::audio(1, 'en', 'DTS', 6, default: true),

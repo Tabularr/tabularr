@@ -98,7 +98,7 @@ final class StagedOutputNoteTest extends TestCase
     public function testTheSentenceNamesThePageAndTheOption(): void
     {
         self::assertSame(
-            'Each new video waits in <span class="option-name">Staged Files</span>, because <span class="option-name">Finished Output</span> is Always Wait.',
+            'Each new video waits in <span class="option-name">Staged Files</span>, because <span class="option-name">Finished Output</span> is <span class="option-name">Always Wait</span>.',
             (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/_staged-output-note.php', ['stagedNoun' => 'video']),
         );
     }

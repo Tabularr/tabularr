@@ -18,6 +18,7 @@ use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaWriteTransaction;
@@ -953,7 +954,7 @@ class LidarrArtistResolver
                 }
             }
             $this->logger->verbose(sprintf(
-                'Probe cap (%d) reached with candidates left; the next Scan & Update resumes where this one stopped.',
+                NameMark::fromStars('Probe cap (%d) reached with candidates left; the next *Scan & Update* resumes where this one stopped.'),
                 SettingsRegistry::MEDIAMANAGER_ARTIST_FOLDER_PROBE_MAX,
             ), LogCategory::forClass(self::class));
         }

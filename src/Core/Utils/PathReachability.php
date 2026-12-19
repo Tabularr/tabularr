@@ -424,10 +424,10 @@ final class PathReachability
     {
         $silence = sprintf('No answer from this folder after %d s, so it could not be checked.', (int) $patienceSeconds);
         if (self::mayWaitOnPrivacyPrompt($path, $platform)) {
-            return $silence . ' ' . self::promptSentence() . ' Choose Allow there, then Check Again. ' . self::SHARE_DOWN_TOO;
+            return $silence . ' ' . self::promptSentence() . NameMark::fromStars(' Choose Allow there, then *Check Again*. ') . self::SHARE_DOWN_TOO;
         }
 
-        return $silence . ' Its share may be asleep or not answering. Check Again once it is up.';
+        return $silence . NameMark::fromStars(' Its share may be asleep or not answering. *Check Again* once it is up.');
     }
 
     /**
@@ -740,7 +740,7 @@ final class PathReachability
         if ($shape === InstallShape::Service) {
             return $lead . ', and ' . AppVersion::NAME . ' runs here as a Windows service, outside your sign-in. '
                 . 'Point the library at the share itself instead, in UNC form: \\\\server\\share\\folder, '
-                . 'or run Setup again and choose ' . self::ACCOUNT_CHOICE . '.';
+                . 'or run Setup again and choose ' . NameMark::of(self::ACCOUNT_CHOICE) . '.';
         }
 
         return $lead . ', so a mapped network drive is invisible to a Windows service. Point the library at '
@@ -768,7 +768,7 @@ final class PathReachability
         $message = 'Drive ' . $drive . ' is ' . $share . ' on this machine, but ' . AppVersion::NAME . ' cannot '
             . 'open that share either. ' . self::shareAccountAdvice($shape);
         if ($shape === InstallShape::Service) {
-            $message .= ' Or run Setup again and choose ' . self::ACCOUNT_CHOICE . ', which opens the share as you.';
+            $message .= ' Or run Setup again and choose ' . NameMark::of(self::ACCOUNT_CHOICE) . ', which opens the share as you.';
         }
 
         return $message;

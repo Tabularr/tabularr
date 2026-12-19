@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\TrackEdit;
 
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Library\Exclusions\ExtensionListParser;
 use App\Library\Extensions\ExtensionGroups;
 use App\Library\Rename\SidecarFiles;
@@ -52,7 +53,7 @@ final readonly class TrackEditConversion
     }
 
     /** Why a video whose format mkvmerge cannot read is not edited, with the format's name in the hole. */
-    public const string CANNOT_CONVERT = 'Edit Tracks cannot edit the tracks of a video in the {container} format, because it cannot be converted to MKV';
+    public const string CANNOT_CONVERT = NameMark::OPEN . 'Edit Tracks' . NameMark::CLOSE . ' cannot edit the tracks of a video in the {container} format, because it cannot be converted to MKV';
 
     /** Whether the file is a video in a format that no conversion to MKV reads, such as a WMV. */
     public static function isUnreadableVideo(string $path): bool

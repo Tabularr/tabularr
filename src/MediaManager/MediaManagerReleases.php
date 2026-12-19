@@ -6,6 +6,7 @@ namespace App\MediaManager;
 
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Library\Release\ReleaseFacts;
 use App\MediaManager\Models\MediaManagerReleaseChange;
 use App\MediaManager\Models\MediaManagerReleaseSelection;
@@ -21,7 +22,7 @@ use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 final readonly class MediaManagerReleases
 {
     /** The reason a file no release editor serves is unavailable, as Release Info words it. */
-    public const string NO_MATCH = 'No Sonarr or Radarr file match. Run Scan & Update to refresh file matches.';
+    public const string NO_MATCH = 'No Sonarr or Radarr file match. Run ' . NameMark::OPEN . 'Scan & Update' . NameMark::CLOSE . ' to refresh file matches.';
 
     public function __construct(
         private MediaManagerReleaseEditors      $editors,

@@ -12,6 +12,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\ResultSubtype;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\TitleTags\Remote\RemoteTagGatewayRegistry;
 use App\Library\TitleTags\Sync\TagSyncChoices;
@@ -305,7 +306,7 @@ final class TitleTagSyncController
                 sprintf('tag sync mode refused connection=%d mode="%s"', $connectionId, $request->getStringInput('mode')),
                 LogCategory::forClass(self::class),
             );
-            return Response::html($this->appsIsland->html([$connectionId => 'Choose Off, Review, or Automatic.']));
+            return Response::html($this->appsIsland->html([$connectionId => NameMark::fromStars('Choose *Off*, *Review*, or *Automatic*.')]));
         }
         $connection = $this->settingsService->connection($connectionId)->log($this->resultHandler, __METHOD__);
         if ($connection->isFailure()) {

@@ -14,6 +14,7 @@ use App\Core\Health\HealthSeverity;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -63,7 +64,7 @@ final readonly class SeriesFilesAtTitleDepthHealthCheck implements HealthCheck, 
     {
         $findings = $this->findings($unread);
         $notChecked = $unread
-            ? [HealthIssue::notChecked(self::KEY, 'Could not check where the Series paths keep their episode files', 'the files in its database', 'a Series path holds episode files where its series folders belong')]
+            ? [HealthIssue::notChecked(self::KEY, NameMark::fromStars('Could not check where the *Series* paths keep their episode files'), 'the files in its database', NameMark::fromStars('a *Series* path holds episode files where its series folders belong'))]
             : [];
         if ($findings === []) {
             return $notChecked;
@@ -167,10 +168,10 @@ final readonly class SeriesFilesAtTitleDepthHealthCheck implements HealthCheck, 
             $sentences[] = sprintf('%s more %s the same.', CountFormatter::format($more), $more === 1 ? 'path holds' : 'paths hold');
         }
 
-        return 'Tabularr makes a title of each folder where a Series path keeps its series, so an episode file that sits there'
+        return NameMark::fromStars('Tabularr makes a title of each folder where a *Series* path keeps its series, so an episode file that sits there')
             . ' instead of inside a series folder becomes a title of its own, with no series and no episodes. '
             . implode(' ', $sentences)
             . ' Move each file into a folder named for its series. When the path keeps its series at another depth,'
-            . ' edit the library path on the ' . SettingsPath::Libraries->value . ' page and choose that depth for its Series Folders.';
+            . ' edit the library path on the ' . NameMark::of(SettingsPath::Libraries->value) . ' page and choose that depth for its ' . NameMark::of('Series Folders') . '.';
     }
 }

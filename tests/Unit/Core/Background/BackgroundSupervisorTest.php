@@ -16,6 +16,7 @@ use App\Core\Process\LeaseRole;
 use App\Core\Process\ProcessLeaseRepository;
 use App\Core\Process\ProcessLeaseStatus;
 use App\Core\Process\ServerProcess;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
@@ -663,7 +664,7 @@ final class BackgroundSupervisorTest extends TestCase
         self::assertTrue($supervisor->ensureRunning()->isSuccess());
         self::assertTrue($supervisor->ensureRunning(true)->isSuccess());
         self::assertSame(
-            ['The background runner, pid 4242, has not checked in for 10 minutes, but it still runs, so no second runner starts. A runner cannot check in while Optimize Databases holds the database.'],
+            [NameMark::fromStars('The background runner, pid 4242, has not checked in for 10 minutes, but it still runs, so no second runner starts. A runner cannot check in while *Optimize Databases* holds the database.')],
             $logger->messagesAt(LogLevel::Info),
             'The wait is said once.',
         );

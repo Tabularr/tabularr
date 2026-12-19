@@ -89,7 +89,7 @@
       "itemOutcomes": [
         {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "1080p, one of 2 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}},
         {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "720p, one of 2 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}},
-        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No resolution in the filename, so Ignore Unknown Resolutions leaves the file out of the comparison", "details": []}}
+        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No resolution in the filename, so *Ignore Unknown Resolutions* leaves the file out of the comparison", "details": []}}
       ],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
@@ -111,7 +111,7 @@
       "batchOutcomes": [
         {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "1080p, one of 2 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}},
         {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "720p, one of 2 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}},
-        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No resolution in the filename, so Ignore Unknown Resolutions leaves the file out of the comparison", "details": []}}
+        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No resolution in the filename, so *Ignore Unknown Resolutions* leaves the file out of the comparison", "details": []}}
       ],
       "itemOutcomes": [],
       "logs": [
@@ -182,11 +182,11 @@
       "rows": [],
       "batchOutcomes": [
         {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's known resolutions are all 1080p", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}], "tone": "fact"}]}},
-        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No resolution in the filename, so Ignore Unknown Resolutions leaves the file out of the comparison", "details": []}}
+        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No resolution in the filename, so *Ignore Unknown Resolutions* leaves the file out of the comparison", "details": []}}
       ],
       "itemOutcomes": [
         {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's known resolutions are all 1080p", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}], "tone": "fact"}]}},
-        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No resolution in the filename, so Ignore Unknown Resolutions leaves the file out of the comparison", "details": []}}
+        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No resolution in the filename, so *Ignore Unknown Resolutions* leaves the file out of the comparison", "details": []}}
       ],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
@@ -200,7 +200,7 @@
       "rows": [],
       "batchOutcomes": [
         {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's known resolutions are all 1080p", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}], "tone": "fact"}]}},
-        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No resolution in the filename, so Ignore Unknown Resolutions leaves the file out of the comparison", "details": []}}
+        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No resolution in the filename, so *Ignore Unknown Resolutions* leaves the file out of the comparison", "details": []}}
       ],
       "itemOutcomes": [],
       "logs": []

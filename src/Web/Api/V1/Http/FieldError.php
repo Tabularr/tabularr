@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Api\V1\Http;
 
+use App\Core\Utils\NameMark;
+
 /**
  * One invalid field in a v1 request. `field` is a JSON Pointer into the body, such as
  * `/targetPaths`, or the name of a query parameter, such as `limit`.
@@ -28,6 +30,6 @@ final readonly class FieldError
     /** @return array{field: string, code: string, message: string} */
     public function toArray(): array
     {
-        return ['field' => $this->field, 'code' => $this->code, 'message' => $this->message];
+        return ['field' => $this->field, 'code' => $this->code, 'message' => NameMark::plain($this->message)];
     }
 }

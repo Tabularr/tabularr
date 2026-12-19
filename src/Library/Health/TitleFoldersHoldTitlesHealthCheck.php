@@ -9,6 +9,7 @@ use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\SettingsPath;
 use App\Library\Libraries\TitleFolderEvidence;
@@ -109,7 +110,7 @@ final readonly class TitleFoldersHoldTitlesHealthCheck implements HealthCheck
                 $finding->folder,
                 PathNormalizer::forDisplay($finding->libraryPath),
                 $finding->reason(),
-                TitleFolderException::DEPTH_LABELS[$finding->titleDepth] ?? '',
+                NameMark::of(TitleFolderException::DEPTH_LABELS[$finding->titleDepth] ?? ''),
             );
         }
         if (count($findings) > self::MAX_LISTED) {
@@ -117,9 +118,9 @@ final readonly class TitleFoldersHoldTitlesHealthCheck implements HealthCheck
         }
 
         $fix = count($findings) === 1
-            ? ' To change it, edit the library path on the ' . SettingsPath::Libraries->value . ' page and add the folder under Title Folder Exceptions.'
-            : ' To change them, edit each library path on the ' . SettingsPath::Libraries->value . ' page and add each folder under Title Folder Exceptions.'
-                . ' When every folder of a path reads this way, change the path\'s Title Folders setting instead.';
+            ? ' To change it, edit the library path on the ' . NameMark::of(SettingsPath::Libraries->value) . NameMark::fromStars(' page and add the folder under *Title Folder Exceptions*.')
+            : ' To change them, edit each library path on the ' . NameMark::of(SettingsPath::Libraries->value) . NameMark::fromStars(' page and add each folder under *Title Folder Exceptions*.')
+                . NameMark::fromStars(' When every folder of a path reads this way, change the path\'s *Title Folders* setting instead.');
 
         $lead = $oneTitleEach
             ? 'Tabularr reads each folder below as one title, so the titles inside it merge into one. '

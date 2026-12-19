@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\TrackEdit\Compiler;
 
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Tasks\TrackEdit\Compiler\TrackCompilationNoteCode;
 use App\Tasks\TrackEdit\Compiler\TrackCompilationPreview;
 use App\Tasks\TrackEdit\Compiler\TrackCompilationWarning;
@@ -267,7 +268,7 @@ final class TrackRecipeV2CompilerTest extends TestCase
         self::assertSame([TrackCompilationNoteCode::NoneMatchedKeptAll], $this->noteCodes($preview));
         self::assertSame(StreamKind::Audio, $preview->notes[0]->kind);
         self::assertSame(
-            'No audio track matches Tracks to Keep, so every audio track is kept. The other settings still apply.',
+            NameMark::fromStars('No audio track matches *Tracks to Keep*, so every audio track is kept. The other settings still apply.'),
             $preview->notes[0]->message,
         );
         self::assertSame(TrackFlagEdit::Off, $this->track($preview, 2)->flags['default']);
@@ -285,7 +286,7 @@ final class TrackRecipeV2CompilerTest extends TestCase
         self::assertSame('custom:' . self::RULE_ONE, $preview->provenance['2.disposition']);
         self::assertSame([TrackCompilationNoteCode::NoneMatchedKeptAll], $this->noteCodes($preview));
         self::assertSame(
-            'No audio track matches Tracks to Keep, so every audio track a custom rule does not remove is kept. The other settings still apply.',
+            NameMark::fromStars('No audio track matches *Tracks to Keep*, so every audio track a custom rule does not remove is kept. The other settings still apply.'),
             $preview->notes[0]->message,
         );
     }
@@ -298,7 +299,7 @@ final class TrackRecipeV2CompilerTest extends TestCase
         ]]);
 
         self::assertTrue($preview->skipped);
-        self::assertSame('No audio track matches Tracks to Keep, so the file is skipped.', $preview->skipReason);
+        self::assertSame(NameMark::fromStars('No audio track matches *Tracks to Keep*, so the file is skipped.'), $preview->skipReason);
         self::assertSame([TrackCompilationNoteCode::FileSkipped], $this->noteCodes($preview));
         self::assertSame([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], $this->keptOrders($preview));
         self::assertSame([], $preview->provenance);
@@ -334,7 +335,7 @@ final class TrackRecipeV2CompilerTest extends TestCase
         self::assertSame([1], $this->defaultOrders($preview, StreamKind::Audio));
         self::assertSame([TrackCompilationNoteCode::NoneMatchedKeptAll], $this->noteCodes($preview));
         self::assertSame(
-            'No audio track but commentary matches Tracks to Keep, so every audio track is kept. The other settings still apply.',
+            NameMark::fromStars('No audio track but commentary matches *Tracks to Keep*, so every audio track is kept. The other settings still apply.'),
             $preview->notes[0]->message,
         );
 
@@ -373,7 +374,7 @@ final class TrackRecipeV2CompilerTest extends TestCase
         $preview = $this->compile(['version' => 2, 'audio' => ['keep' => ['mode' => 'only', 'languages' => ['en'], 'if_none_match' => 'skip_file']]], $this->snapshot($tracks));
 
         self::assertTrue($preview->skipped);
-        self::assertSame('No audio track but commentary matches Tracks to Keep, so the file is skipped.', $preview->skipReason);
+        self::assertSame(NameMark::fromStars('No audio track but commentary matches *Tracks to Keep*, so the file is skipped.'), $preview->skipReason);
     }
 
     /** Remove Them takes no track the list keeps, so a commentary in a listed language stays. */
@@ -399,7 +400,7 @@ final class TrackRecipeV2CompilerTest extends TestCase
         // With no subtitle in a listed language, commentary goes with the rest.
         $none = $this->compile(['version' => 2, 'text' => ['keep' => ['languages' => ['fr']] + $keep]], $this->snapshot($tracks));
         self::assertSame([], $this->keptOrders($none, StreamKind::Text));
-        self::assertSame('No subtitle track matches Tracks to Keep, so every subtitle track is removed.', $none->notes[0]->message);
+        self::assertSame(NameMark::fromStars('No subtitle track matches *Tracks to Keep*, so every subtitle track is removed.'), $none->notes[0]->message);
     }
 
     /** A setting that removes nothing leaves a file of commentary alone, whatever If None Match says. */
@@ -604,7 +605,7 @@ final class TrackRecipeV2CompilerTest extends TestCase
         self::assertSame('English', $this->track($preview, 1)->title, 'The other settings still apply.');
         self::assertSame([TrackCompilationNoteCode::OriginalLanguageUnknown], $this->noteCodes($preview));
         self::assertSame(StreamKind::Audio, $preview->notes[0]->kind);
-        self::assertSame('The title has no original language on record, so Tracks to Keep leaves every audio track as it is.', $preview->notes[0]->message);
+        self::assertSame(NameMark::fromStars('The title has no original language on record, so *Tracks to Keep* leaves every audio track as it is.'), $preview->notes[0]->message);
     }
 
     /** Only the type whose list names Original Language is left. */
@@ -1462,7 +1463,7 @@ final class TrackRecipeV2CompilerTest extends TestCase
         ], container: 'mp4');
         $preview = $this->compile(['version' => 2, 'audio' => ['default' => ['mode' => 'none']]], $snapshot);
         self::assertTrue($preview->skipped);
-        self::assertSame('An MP4 cannot hold this edit, because it needs a Default audio track. Turn on Convert Unsupported Videos to MKV to edit it.', $preview->skipReason);
+        self::assertSame(NameMark::fromStars('An MP4 cannot hold this edit, because it needs a *Default* audio track. Turn on *Convert Unsupported Videos to MKV* to edit it.'), $preview->skipReason);
         self::assertNull($preview->keptTracks()[1]->flags['default']->value());
     }
 
@@ -1553,7 +1554,7 @@ final class TrackRecipeV2CompilerTest extends TestCase
         self::assertSame([1, 2, 3, 4], $this->keptOrders($preview, StreamKind::Audio));
         self::assertSame([5, 6, 7, 8, 9], $this->keptOrders($preview, StreamKind::Text));
         self::assertSame([TrackCompilationNoteCode::KeepListEmpty, TrackCompilationNoteCode::KeepListEmpty], $this->noteCodes($preview));
-        self::assertSame('Tracks to Keep lists no language, so every audio track is kept.', $preview->notes[0]->message);
+        self::assertSame(NameMark::fromStars('*Tracks to Keep* lists no language, so every audio track is kept.'), $preview->notes[0]->message);
     }
 
     public function testAnEmptyListWithKeepForcedKeepsTheForcedSubtitlesAlone(): void

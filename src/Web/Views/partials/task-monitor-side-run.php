@@ -58,7 +58,7 @@ $taskPage = LearnMore::html(HelpTopic::task($job->taskKey), $helpTopics ?? null)
             <dd><?= ViewEscape::escape($scanSources) ?></dd>
         <?php endif; ?>
         <?php if ($job->retryOfJobId !== null): ?>
-            <dt>Retry of</dt>
+            <dt><?= $job->ranAgain() ? 'Run again from' : 'Retry of' ?></dt>
             <dd><button class="btn btn--link" type="button" data-tooltip="Open run #<?= (int) $job->retryOfJobId ?>"
                         data-action="task-monitor.open-task" data-job-id="<?= (int) $job->retryOfJobId ?>">#<?= (int) $job->retryOfJobId ?></button></dd>
         <?php endif; ?>

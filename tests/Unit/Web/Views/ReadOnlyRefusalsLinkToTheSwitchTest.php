@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Views;
 
+use App\Core\Utils\NameMark;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
@@ -45,7 +46,7 @@ final class ReadOnlyRefusalsLinkToTheSwitchTest extends TestCase
         self::assertStringContainsString(self::LINK, $readOnly);
 
         $writable = $this->render($view, $data, false);
-        self::assertStringNotContainsString('Library Access is read only', $writable);
+        self::assertStringNotContainsString(NameMark::fromStars('*Library Access* is read only'), $writable);
         self::assertStringNotContainsString(self::LINK, $writable);
     }
 

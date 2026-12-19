@@ -7,6 +7,7 @@ namespace App\Library\RecentChanges;
 use App\Connections\Registry\ConnectionsNotRead;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 
 /**
@@ -31,8 +32,8 @@ final class RecentChangesOutcome
      * What the run does about connections it could not read while the schedule of the task is off, when no
      * run comes after it and the next Library Scan reads their changes.
      */
-    public const string NOT_READ_BY_SCAN_ONE = 'the next Library Scan reads it again';
-    public const string NOT_READ_BY_SCAN_MANY = 'the next Library Scan reads them again';
+    public const string NOT_READ_BY_SCAN_ONE = 'the next ' . NameMark::OPEN . 'Library Scan' . NameMark::CLOSE . ' reads it again';
+    public const string NOT_READ_BY_SCAN_MANY = 'the next ' . NameMark::OPEN . 'Library Scan' . NameMark::CLOSE . ' reads them again';
 
     /** Whether every connection the run could not read is owed a read, see {@see \App\Library\RecentChanges\OwedRecentChangesReads}. */
     public bool $notReadOwed = false;
@@ -206,7 +207,7 @@ final class RecentChangesOutcome
         }
         array_push($parts, ...array_values($this->librariesRead), ...array_values($this->failed), ...array_values($this->partial));
         if ($this->paused !== []) {
-            $parts[] = sprintf("Paused until you clear or keep the earlier server's data in " . SettingsPath::Connections->value . ": %s.", implode(', ', $this->paused));
+            $parts[] = sprintf("Paused until you clear or keep the earlier server's data in " . NameMark::of(SettingsPath::Connections->value) . ": %s.", implode(', ', $this->paused));
         }
 
         if ($this->stopped) {

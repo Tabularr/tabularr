@@ -8,6 +8,7 @@ use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashPathProvider;
 use App\MediaInfo\Models\MediaInfoAudio;
@@ -285,7 +286,7 @@ final class FixAudioDelayOptionsTest extends TestCase
         foreach (['dca', 'truehd'] as $encoder) {
             $result = $this->process([], 0.5, $encoder);
             self::assertTrue(($result->isSuccess() && !$result->getValue()->hasEffect()), $encoder . ' must be skipped');
-            self::assertStringContainsString('Audio Encoders to Skip lists its encoder', $result->getMessage(), $encoder . ' must be skipped');
+            self::assertStringContainsString(NameMark::fromStars('*Audio Encoders to Skip* lists its encoder'), $result->getMessage(), $encoder . ' must be skipped');
         }
 
         $this->assertWouldFix($this->process([], 0.5, 'aac'), 'aac must not be skipped');
@@ -301,7 +302,7 @@ final class FixAudioDelayOptionsTest extends TestCase
 
         $result = $this->process(['skip_encoders' => ['aac']], 0.5, 'aac');
         self::assertTrue(($result->isSuccess() && !$result->getValue()->hasEffect()));
-        self::assertStringContainsString('Audio Encoders to Skip lists its encoder', $result->getMessage());
+        self::assertStringContainsString(NameMark::fromStars('*Audio Encoders to Skip* lists its encoder'), $result->getMessage());
     }
 
     /**
@@ -314,7 +315,7 @@ final class FixAudioDelayOptionsTest extends TestCase
         $result = $this->process(['skip_encoders' => ['DCA', 'TrueHD']], 0.5, 'truehd');
 
         self::assertTrue(($result->isSuccess() && !$result->getValue()->hasEffect()));
-        self::assertStringContainsString('Audio Encoders to Skip lists its encoder', $result->getMessage());
+        self::assertStringContainsString(NameMark::fromStars('*Audio Encoders to Skip* lists its encoder'), $result->getMessage());
     }
 
     /** An empty list is not "skip nothing". Clearing the box falls back to the default. */
@@ -323,7 +324,7 @@ final class FixAudioDelayOptionsTest extends TestCase
         $result = $this->process(['skip_encoders' => []], 0.5, 'dca');
 
         self::assertTrue(($result->isSuccess() && !$result->getValue()->hasEffect()));
-        self::assertStringContainsString('Audio Encoders to Skip lists its encoder', $result->getMessage());
+        self::assertStringContainsString(NameMark::fromStars('*Audio Encoders to Skip* lists its encoder'), $result->getMessage());
     }
 
     // duration_tolerance_seconds

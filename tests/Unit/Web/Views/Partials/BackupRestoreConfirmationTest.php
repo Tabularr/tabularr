@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Views\Partials;
 
 use App\Backup\SystemBackup;
 use App\Config\SettingsRegistry;
+use App\Core\Utils\NameMark;
 use App\Web\Confirm\ConfirmLines;
 use App\Web\Confirm\RestoredBackup;
 use App\Web\Templating\ViewRenderer;
@@ -51,7 +52,7 @@ final class BackupRestoreConfirmationTest extends TestCase
             'This puts Tabularr back to tabularr_2026-09-28 & more.db.gz. Everything changed since then is lost.',
             $button->getAttribute('hx-confirm'),
         );
-        self::assertSame(RestoredBackup::DETAIL, $button->getAttribute('data-confirm-detail'));
+        self::assertSame(NameMark::plain(RestoredBackup::DETAIL), $button->getAttribute('data-confirm-detail'), 'An attribute holds the words alone.');
         self::assertSame(ConfirmLines::of(RestoredBackup::cases()), json_decode($button->getAttribute('data-confirm-list'), true, 8, JSON_THROW_ON_ERROR));
         self::assertSame('Restore', $button->getAttribute('data-confirm-ok'));
     }
@@ -64,7 +65,7 @@ final class BackupRestoreConfirmationTest extends TestCase
             'This puts Tabularr back to the newest finished backup in the list. Everything changed since then is lost.',
             $button->getAttribute('hx-confirm'),
         );
-        self::assertSame(RestoredBackup::DETAIL, $button->getAttribute('data-confirm-detail'));
+        self::assertSame(NameMark::plain(RestoredBackup::DETAIL), $button->getAttribute('data-confirm-detail'), 'An attribute holds the words alone.');
         self::assertSame(ConfirmLines::of(RestoredBackup::cases()), json_decode($button->getAttribute('data-confirm-list'), true, 8, JSON_THROW_ON_ERROR));
         self::assertSame('Restore', $button->getAttribute('data-confirm-ok'));
     }

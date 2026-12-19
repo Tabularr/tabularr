@@ -51,6 +51,7 @@ use App\Core\Models\ResultSubtype;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\Cast;
 use App\Core\Utils\GzipFile;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
@@ -890,7 +891,7 @@ final class BackupServiceTest extends TestCase
         self::assertTrue($result->isFailure());
         self::assertStringContainsString(PathNormalizer::forDisplay($this->backupDir), $result->getMessage());
         self::assertStringContainsString('Permission denied', $result->getMessage());
-        self::assertStringContainsString(SettingsPath::Backups->value, $result->getMessage());
+        self::assertStringContainsString(NameMark::of(SettingsPath::Backups->value), $result->getMessage());
         self::assertSame(
             [],
             glob($this->backupDir . '/*.db') ?: [],
@@ -3995,7 +3996,7 @@ final class BackupServiceTest extends TestCase
         self::assertSame(
             'The backup before the restore failed, so nothing was restored. The backup folder cannot be written: '
             . PathNormalizer::forDisplay($this->backupDir) . ': Disk full. No backup can be created until that is fixed. Check ownership and permissions on it, or set a '
-            . 'different backup folder in ' . SettingsPath::Backups->value . '. To restore without that backup, turn off Backup Before Restore in ' . SettingsPath::Backups->value . '.',
+            . 'different backup folder in ' . NameMark::of(SettingsPath::Backups->value) . NameMark::fromStars('. To restore without that backup, turn off *Backup Before Restore* in ') . NameMark::of(SettingsPath::Backups->value) . '.',
             $result->getMessage(),
         );
     }

@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Subtitles\Facts;
 
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 
 /**
@@ -78,7 +79,7 @@ final class SubtitleTimingFit
             return new SubtitleTimingReading(
                 SubtitleTimingKind::EndsAfterVideo,
                 'Speed ' . $speed->label(),
-                $sentence . ', as a subtitle timed for ' . $from . ' frames per second does on a video of ' . $to . ' frames per second. The speed ' . $speed->label() . ' in Basic Sync changes that.',
+                $sentence . ', as a subtitle timed for ' . $from . ' frames per second does on a video of ' . $to . ' frames per second. The speed ' . $speed->label() . NameMark::fromStars(' in *Basic Sync* changes that.'),
                 $speed,
             );
         }

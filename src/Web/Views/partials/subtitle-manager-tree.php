@@ -135,7 +135,7 @@ $multiple = count($tree->videos) > 1;
                 <div class="sm-unmatched-row<?= $file['opened'] ? ' is-opened' : '' ?>">
                     <?= FileIcon::forFile($file['fileName']) ?>
                     <span class="sm-unmatched-name"><?= ViewEscape::name($file['fileName']) ?></span>
-                    <span class="sm-muted"><?= ViewEscape::escape($file['reason']) ?></span>
+                    <span class="sm-muted"><?= OptionName::marked($file['reason']) ?></span>
                 </div>
             <?php endforeach; ?>
         </div>

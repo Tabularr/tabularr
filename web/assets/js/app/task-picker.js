@@ -3,7 +3,7 @@ import {dom, taskKey as roleKey} from "app/dom";
 import {csrfToken} from "app/csrf";
 import {countText, formatCount} from "app/count-formatter";
 import {registerActions} from "app/actions";
-import {escapeHtml, extractErrorMessage, isMediaTablePage, liveUpdateLog, markedHtml, nameHtml, optionNameHtml, pathHtml, settingsLinkHtml, settingsPath} from "app/core";
+import {escapeHtml, extractErrorMessage, isMediaTablePage, liveUpdateLog, markedHtml, nameHtml, optionNameHtml, pathHtml, plainText, settingsLinkHtml, settingsPath} from "app/core";
 import {badgeHtml} from "app/badge";
 import {calloutHtml} from "app/callout";
 import {confirmDialog} from "app/confirm";
@@ -1311,11 +1311,7 @@ function renderTaskTiles(filter = "") {
 
     const filtered = q === ""
         ? eligible
-        : eligible.filter((/** @type {Record<string, unknown>} */ d) => {
-            return String(d.label || "").toLowerCase().includes(q)
-                || String(d.description || "").toLowerCase().includes(q)
-                || String(d.category || "").toLowerCase().includes(q);
-        });
+        : eligible.filter((/** @type {Record<string, unknown>} */ d) => taskMatchesSearch(d, q));
 
     if (filtered.length === 0) {
         container.innerHTML = emptyLineHtml("No matching tasks.");
@@ -1505,12 +1501,20 @@ function missingNeedsHtml(d) {
         return "";
     }
     // The names the sentence carries are drawn marked, and the Media Tools page, marked or not,
-    // becomes the link to it, which is a name of its own.
+    // becomes the link to it, which is a name of its own. A marked path that goes on past the page,
+    // as to Custom Executable Paths, keeps the rest of its steps as a name after the link.
     const html = markedHtml(sentence);
-    const path = escapeHtml(settingsPath("Media Tools"));
-    const markedPath = optionNameHtml(settingsPath("Media Tools"));
+    const page = escapeHtml(settingsPath("Media Tools"));
+    const markedPage = optionNameHtml(settingsPath("Media Tools"));
+    const markedStart = `<span class="option-name">${page}`;
     const link = settingsLinkHtml("Media Tools", "/settings/tools");
-    return html.includes(markedPath) ? html.replace(markedPath, link) : html.includes(path) ? html.replace(path, link) : html;
+    if (html.includes(markedPage)) {
+        return html.replace(markedPage, link);
+    }
+    if (html.includes(markedStart)) {
+        return html.replace(markedStart, `${link}<span class="option-name">`);
+    }
+    return html.includes(page) ? html.replace(page, link) : html;
 }
 
 /**
@@ -1540,6 +1544,17 @@ function accessNoticeHtml(defs) {
 }
 
 /**
+ * Whether a task's label, description, or category holds the search, a lowercase text, in the
+ * words the reader sees, so a name the description marks is found with the words around it.
+ * @param {Record<string, unknown>} d
+ * @param {string} q
+ * @returns {boolean}
+ */
+function taskMatchesSearch(d, q) {
+    return [d.label, d.description, d.category].some((text) => plainText(String(text || "")).toLowerCase().includes(q));
+}
+
+/**
  * One task tile. A row of the Pinned view also carries the drag handle, and its `refusal`
  * includes the selection the task cannot run on.
  *
@@ -1553,7 +1568,7 @@ function buildTileHtml(d, pinnedSet, options = {}) {
     const icon = String(d.icon || iconGlyph("task-fallback"));
     const id = escapeHtml(String(d.key || ""));
     const label = escapeHtml(String(d.label || d.key));
-    const desc = escapeHtml(String(d.description || ""));
+    const desc = markedHtml(String(d.description || ""));
     const isPinned = pinnedSet.has(String(d.key || ""));
     // A missing connection is stated on the tile itself, because no notice above the tiles
     // says it and the reader needs to know where to add one.
@@ -2641,6 +2656,7 @@ registerActions({
 
 export {
     buildTileHtml,
+    taskMatchesSearch,
     changeSelectedFolders,
     closeTaskPicker,
     connectionRefusal,

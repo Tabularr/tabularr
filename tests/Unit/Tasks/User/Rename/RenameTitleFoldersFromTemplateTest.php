@@ -12,6 +12,7 @@ use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\StringUtils;
@@ -215,7 +216,7 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
 
         $outcome = $batch->getOutcome($file);
         self::assertFalse($outcome?->changed);
-        self::assertSame('Main manages this title, so Rename Title Folders to Match Media Manager renames its folder', $outcome->report?->summary);
+        self::assertSame(NameMark::fromStars('Main manages this title, so *Rename Title Folders to Match Media Manager* renames its folder'), $outcome->report?->summary);
         self::assertDirectoryExists($this->title);
     }
 

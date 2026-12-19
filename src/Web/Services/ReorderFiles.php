@@ -11,6 +11,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\EpisodeCode;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Scanner\MediaPartParser;
@@ -94,7 +95,7 @@ readonly class ReorderFiles
             return $dialog;
         }
 
-        return Result::successWithObject($auto ? $dialog->getValue()->autoMatched() : $dialog->getValue()->withChoices($chosen), 'Reorder Files read.', LogLevel::Debug);
+        return Result::successWithObject($auto ? $dialog->getValue()->autoMatched() : $dialog->getValue()->withChoices($chosen), NameMark::fromStars('*Reorder Files* read.'), LogLevel::Debug);
     }
 
     /**
@@ -238,7 +239,7 @@ readonly class ReorderFiles
         if ($launched->isFailure()) {
             return $launched;
         }
-        $sentence = 'Rename Files in Media Manager is queued for ' . CountFormatter::withNoun(count($fileIds), 'file', 'files') . ': Sonarr moves '
+        $sentence = NameMark::fromStars('*Rename Files in Media Manager* is queued for ') . CountFormatter::withNoun(count($fileIds), 'file', 'files') . ': Sonarr moves '
             . ($dialog->renames === false ? 'them to the episodes you chose, and they keep their names.' : 'them to the episodes you chose, and then renames them.');
 
         return $two === ReorderFilesDialog::JOIN ? $this->thenJoin($joined, $sentence) : Result::successWithObject(new ReorderFilesQueued($sentence), 'Queued.', LogLevel::Debug);
@@ -292,25 +293,25 @@ readonly class ReorderFiles
             return $launched;
         }
         $renamed = array_unique([...array_map(static fn(ReorderFilesFile $file): int => $file->id, $dialog->moving()), ...array_merge([], ...$parts->getValue())]);
-        $sentence = 'Rename Files to Episode Order is queued for this series, and it renames ' . CountFormatter::withNoun(count($renamed), 'file', 'files') . ' to the episodes you chose'
+        $sentence = NameMark::fromStars('*Rename Files to Episode Order* is queued for this series, and it renames ') . CountFormatter::withNoun(count($renamed), 'file', 'files') . ' to the episodes you chose'
             . ($sharing === [] ? '.' : ', with the files chosen for one episode named as its parts.');
         if ($refusal !== null) {
             return Result::successWithObject(new ReorderFilesQueued($sentence . ' ' . self::notJoined($refusal), warns: true), 'Queued without the join.', LogLevel::Debug);
         }
 
-        return Result::successWithObject(new ReorderFilesQueued($sentence . ($join ? ' Once it has named them, it queues Join Video Parts, which joins the parts into one file' . $this->whereJoined() : '')), 'Queued.', LogLevel::Debug);
+        return Result::successWithObject(new ReorderFilesQueued($sentence . ($join ? NameMark::fromStars(' Once it has named them, it queues *Join Video Parts*, which joins the parts into one file') . $this->whereJoined() : '')), 'Queued.', LogLevel::Debug);
     }
 
     /** What a join that was not queued leaves, why, and what to do, after the rename's sentence. */
     private static function notJoined(string $why): string
     {
-        return 'Join Video Parts was not queued, so the parts stay two files, and Plex shows them as one episode. ' . $why . ' Then run Join Video Parts on the first part.';
+        return NameMark::fromStars('*Join Video Parts* was not queued, so the parts stay two files, and Plex shows them as one episode. ') . $why . NameMark::fromStars(' Then run *Join Video Parts* on the first part.');
     }
 
     /** Where the joined file waits, the end of the sentence about the join. */
     private function whereJoined(): string
     {
-        return $this->staged->holdsOutputOf($this->taskRegistry->keyFor(JoinVideoParts::class)) ? ', which then waits on the Staged Files page until you accept it.' : '.';
+        return $this->staged->holdsOutputOf($this->taskRegistry->keyFor(JoinVideoParts::class)) ? NameMark::fromStars(', which then waits on the *Staged Files* page until you accept it.') : '.';
     }
 
     /**
@@ -356,7 +357,7 @@ readonly class ReorderFiles
 
         return $launched->isFailure()
             ? Result::successWithObject(new ReorderFilesQueued($sentence . ' ' . self::notJoined(ReaderMessage::of($launched)), warns: true), 'Queued without the join.', LogLevel::Debug)
-            : Result::successWithObject(new ReorderFilesQueued($sentence . ' Join Video Parts is queued after it and joins the parts into one file' . $this->whereJoined()), 'Queued.', LogLevel::Debug);
+            : Result::successWithObject(new ReorderFilesQueued($sentence . NameMark::fromStars(' *Join Video Parts* is queued after it and joins the parts into one file') . $this->whereJoined()), 'Queued.', LogLevel::Debug);
     }
 
     /**

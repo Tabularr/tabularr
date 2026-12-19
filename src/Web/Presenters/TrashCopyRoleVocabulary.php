@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Utils\NameMark;
 use App\Library\Files\TrashCopyRole;
 use App\Web\Config\Icon;
 
@@ -55,7 +56,7 @@ final class TrashCopyRoleVocabulary
             TrashCopyRole::REJECTED => [
                 'label' => 'Rejected output',
                 'icon' => 'fa-solid fa-file-circle-minus',
-                'explanation' => 'A staged output you rejected in Staged Files.',
+                'explanation' => NameMark::fromStars('A staged output you rejected in *Staged Files*.'),
             ],
             TrashCopyRole::FAILED_OUTPUT => [
                 'label' => 'Failed output',

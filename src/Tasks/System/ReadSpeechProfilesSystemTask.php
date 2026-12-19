@@ -11,6 +11,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Speech\SpeechChecks;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckWords;
@@ -100,7 +101,7 @@ final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
     public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
     {
         if ($this->runOptions->isDryRun()) {
-            return Result::dryRunNoOp('Read Audio for Subtitle Checks reads nothing during a dry run.');
+            return Result::dryRunNoOp(NameMark::fromStars('*Read Audio for Subtitle Checks* reads nothing during a dry run.'));
         }
         if (!$this->checks->asksByItself()) {
             // An ask a setting made before New Subtitles was turned off reads nothing.
@@ -170,7 +171,7 @@ final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
         $sofar = $read === 0 ? 'before reading the audio of any video' : 'after reading the audio of ' . CountFormatter::withNoun($read, 'video', 'videos');
         $notRead = SpeechCheckWords::videosNotRead($refused);
         if ($stopped === 'canceled') {
-            return Result::noOp(trim('Read Audio for Subtitle Checks was canceled ' . $sofar . '. The next run reads the rest. ' . $notRead), LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+            return Result::noOp(trim(NameMark::fromStars('*Read Audio for Subtitle Checks* was canceled ') . $sofar . '. The next run reads the rest. ' . $notRead), LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
         $checks = $checked === 0 ? '' : 'Checked ' . CountFormatter::withNoun($checked, 'subtitle', 'subtitles') . ' against the audio.';
         // The videos whose audio was read are the run's count, which the results bar shows. The

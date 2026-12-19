@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Security;
 
 use App\Config\Config;
+use App\Core\Utils\NameMark;
 use App\Web\Security\AuthPolicyFactory;
 use App\Web\Security\ClientAddress;
 use App\Web\Security\UntrustedProxyHealthCheck;
@@ -42,7 +43,7 @@ final class UntrustedProxyHealthCheckTest extends TestCase
         self::assertSame(UntrustedProxyHealthCheck::KEY, $issues[0]->key);
         self::assertSame('A proxy is not in Trusted Proxies', $issues[0]->title);
         self::assertStringStartsWith('Requests from 172.18.0.5 carry a forwarded client address', $issues[0]->message);
-        self::assertStringEndsWith('If a reverse proxy runs at 172.18.0.5, add it to Trusted Proxies.', $issues[0]->message);
+        self::assertStringEndsWith(NameMark::fromStars('If a reverse proxy runs at 172.18.0.5, add it to *Trusted Proxies*.'), $issues[0]->message);
         self::assertSame('/settings/security#network', $issues[0]->actionUrl);
     }
 

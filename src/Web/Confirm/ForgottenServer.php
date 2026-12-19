@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Confirm;
 
+use App\Core\Utils\NameMark;
+
 /**
  * What Forget Earlier Server deletes from the database for one server a media server connection
  * reached before, as its dialog lists it. The watch history saves and the write log are files, which
@@ -18,9 +20,9 @@ enum ForgottenServer implements Consequence
     public function text(): string
     {
         return match ($this) {
-            self::Locks => 'The record of the fields Tabularr locked there, which Undo Lock and Unlock read',
-            self::OrderChanges => 'The record of the episode orders Tabularr set there, which Undo reads',
-            self::Cursor => 'Where Get Recent Changes from Managers and Servers last read that server',
+            self::Locks => NameMark::fromStars('The record of the fields Tabularr locked there, which *Undo Lock* and *Unlock* read'),
+            self::OrderChanges => NameMark::fromStars('The record of the episode orders Tabularr set there, which *Undo* reads'),
+            self::Cursor => NameMark::fromStars('Where *Get Recent Changes from Managers and Servers* last read that server'),
         };
     }
 

@@ -477,6 +477,7 @@ final class MigrationGateTest extends TestCase
 
         $refused = $this->gate()->blockingResponse($post([]), 'test-nonce', static fn(): bool => false);
         self::assertSame(403, $refused?->getStatusCode());
+        self::assertSame('Try Again is for a browser that may read why the update stopped.', $refused->getBody(), 'The answer has no stylesheet, so it holds the words alone.');
         $crossSite = $this->gate()->blockingResponse($post(['Origin' => 'https://elsewhere.example', 'Sec-Fetch-Site' => 'cross-site']), 'test-nonce', static fn(): bool => true);
         self::assertSame(403, $crossSite?->getStatusCode());
         self::assertSame(MigrationStatus::Stopped, $state->read()->status, 'A refused Try Again changes nothing.');

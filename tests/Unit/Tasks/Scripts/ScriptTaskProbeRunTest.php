@@ -7,6 +7,7 @@ namespace Tests\Unit\Tasks\Scripts;
 use App\Core\DataFolder\HandFilledFolder;
 use App\Core\Models\Result;
 use App\Core\Process\CommandRunner;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Core\Utils\SystemMonotonicClock;
@@ -35,7 +36,7 @@ final class ScriptTaskProbeRunTest extends TestCase
     use UsesScriptTaskDatabase;
 
     private const string FILE = 'FindSampleFiles.php';
-    private const string REFUSAL = 'Find Sample Files is a script task that is switched off. Switch it on in ' . SettingsPath::ScriptTasks->value . '.';
+    private const string REFUSAL = 'Find Sample Files is a script task that is switched off. Switch it on in ' . NameMark::OPEN . SettingsPath::ScriptTasks->value . NameMark::CLOSE . '.';
 
     private string $folder;
     private string $runtimeDir;

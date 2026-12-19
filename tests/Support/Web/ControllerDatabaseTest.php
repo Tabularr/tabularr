@@ -201,7 +201,9 @@ abstract class ControllerDatabaseTest extends TestCase
         $text = html_entity_decode(strip_tags($withoutScripts), ENT_QUOTES | ENT_HTML5, 'UTF-8');
         self::assertSame([$status, 'text/html; charset=UTF-8', array_fill(0, count($contains), true), array_fill(0, count($absent), false), array_fill(0, count($visible), true)], [
             $response->getStatusCode(), $response->getHeaders()['Content-Type'] ?? null,
-            array_map(static fn(string $text): bool => str_contains($response->getBody(), $text), $contains),
+            // A text is found in the markup or in the words a person reads, so a name the page draws in
+            // its own span leaves the sentence around it whole.
+            array_map(static fn(string $words): bool => str_contains($response->getBody(), $words) || str_contains($text, $words), $contains),
             array_map(static fn(string $text): bool => str_contains($response->getBody(), $text), $absent),
             array_map(static fn(string $value): bool => str_contains($text, $value), $visible),
         ], $response->getBody());

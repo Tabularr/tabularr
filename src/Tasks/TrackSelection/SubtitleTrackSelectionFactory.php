@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\TrackSelection;
 
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\PlannedTracks;
 use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
@@ -49,7 +50,7 @@ final class SubtitleTrackSelectionFactory
                 : new TrackSelectionMatch(
                     $planned->includes($track),
                     $planned->includes($track) ? 'Per-file plan' : 'Outside per-file plan',
-                    'the plan Edit Subtitles made for this video ' . ($planned->includes($track) ? 'includes it' : 'leaves it out'),
+                    NameMark::fromStars('the plan *Edit Subtitles* made for this video ') . ($planned->includes($track) ? 'includes it' : 'leaves it out'),
                 );
             if ($match->selected) {
                 $selected[] = $track;

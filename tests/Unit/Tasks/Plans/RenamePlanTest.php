@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\Plans;
 
 use App\Config\Model\MediaKind;
+use App\Core\Utils\NameMark;
 use App\Library\Rename\FilenameTemplateEngine;
 use App\Library\Rename\TemplateContext;
 use App\Tasks\Plans\RenameEntry;
@@ -361,10 +362,10 @@ final class RenamePlanTest extends TestCase
         self::assertInstanceOf(RenamePlan::class, $plain);
         self::assertTrue($plain->edits->isEmpty());
         self::assertTrue($with->isFailure());
-        self::assertSame('Direct edits apply only in Edit mode.', $with->getMessage());
+        self::assertSame(NameMark::fromStars('Direct edits apply only in *Edit* mode.'), $with->getMessage());
         $null = RenamePlan::fromArray([...$fields, 'version' => 1, 'entries' => [$entry], 'edits' => null]);
         self::assertTrue($null->isFailure());
-        self::assertSame('Direct edits apply only in Edit mode.', $null->getMessage());
+        self::assertSame(NameMark::fromStars('Direct edits apply only in *Edit* mode.'), $null->getMessage());
     }
 
     public function testInvalidEditsRefuseThePlan(): void

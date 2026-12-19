@@ -16,6 +16,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Artwork\CachedTitleArtwork;
@@ -312,7 +313,7 @@ readonly class LibraryPathMetadata
                 $warnings[] = MetadataChoicePreview::lacking($source, $without, $after->kind());
             }
         } elseif ($plan->firstMoved !== []) {
-            $lines[] = self::bold(CountFormatter::withNoun(count($plan->firstMoved), 'title', 'titles')) . (count($plan->firstMoved) === 1 ? ' follows' : ' follow') . ' Metadata Priority again.';
+            $lines[] = self::bold(CountFormatter::withNoun(count($plan->firstMoved), 'title', 'titles')) . (count($plan->firstMoved) === 1 ? ' follows' : ' follow') . NameMark::fromStars(' *Metadata Priority* again.');
         }
         if ($plan->originalTitle !== []) {
             $without = $this->rows->countWithoutOriginalTitle($plan->originalTitle);
@@ -333,7 +334,7 @@ readonly class LibraryPathMetadata
         }
         if ($plan->changed !== [] || $plan->due !== []) {
             $warnings[] = ($plan->due === [] ? 'Titles change in the background after the save. ' : 'Titles change as the answers arrive. ')
-                . 'Rename Files, Rename Title Folders to Match Media Manager, and templates use them from their next run.';
+                . NameMark::fromStars('*Rename Files*, *Rename Title Folders to Match Media Manager*, and templates use them from their next run.');
         }
         if ($after->readsNfo() && $before?->readsNfo() !== true && $before !== null) {
             $lines[] = 'The next scan reads the NFO files under this path for the first time.';
@@ -376,7 +377,7 @@ readonly class LibraryPathMetadata
             if ($asked->isSuccess()) {
                 $queued[] = $service;
             } else {
-                $problems[] = MetadataSourceName::of($service, null) . ' could not be asked again. ' . ReaderMessage::of($asked) . ' The next Get Recent Changes from Metadata Providers asks it.';
+                $problems[] = MetadataSourceName::of($service, null) . ' could not be asked again. ' . ReaderMessage::of($asked) . NameMark::fromStars(' The next *Get Recent Changes from Metadata Providers* asks it.');
             }
         }
         $names = ListWords::joined(array_map(static fn(string $service): string => MetadataSourceName::of($service, null), $queued));

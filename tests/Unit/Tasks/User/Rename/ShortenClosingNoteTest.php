@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\User\Rename;
 
+use App\Core\Utils\NameMark;
 use App\Tasks\User\Rename\ShortenClosingNote;
 use App\Tasks\User\Rename\TitleFolderPlan;
 use PHPUnit\Framework\TestCase;
@@ -28,7 +29,7 @@ final class ShortenClosingNoteTest extends TestCase
         $note = ShortenClosingNote::of(false, 400, $folders, []);
 
         self::assertSame(
-            '400 files failed, because their names could not be shortened enough. Shorten the names of 213 folders, such as "Show Needing the Most" by at least 70 characters, "Show 049" by at least 49 characters, and "Show 099" by at least 49 characters; Run Info lists each one.',
+            NameMark::fromStars('400 files failed, because their names could not be shortened enough. Shorten the names of 213 folders, such as "Show Needing the Most" by at least 70 characters, "Show 049" by at least 49 characters, and "Show 099" by at least 49 characters; *Run Info* lists each one.'),
             $note,
         );
     }
@@ -62,7 +63,7 @@ final class ShortenClosingNoteTest extends TestCase
         }
 
         self::assertSame(
-            '40 files would fail, because their names cannot be shortened enough. A shorter name does not make enough room on its own for 40 folders, such as "Show 40", "Show 39", and "Show 38", because their file names are too long even with the fewest characters kept; Run Info lists each one.',
+            NameMark::fromStars('40 files would fail, because their names cannot be shortened enough. A shorter name does not make enough room on its own for 40 folders, such as "Show 40", "Show 39", and "Show 38", because their file names are too long even with the fewest characters kept; *Run Info* lists each one.'),
             ShortenClosingNote::of(true, 40, $folders, []),
         );
     }
@@ -78,7 +79,7 @@ final class ShortenClosingNoteTest extends TestCase
         }
 
         self::assertSame(
-            '200 title folders were renamed through Sonarr, such as "Title 7", "Title 1", and "Title 2", which let 407 files of this run fit; Run Info lists each one.',
+            NameMark::fromStars('200 title folders were renamed through Sonarr, such as "Title 7", "Title 1", and "Title 2", which let 407 files of this run fit; *Run Info* lists each one.'),
             ShortenClosingNote::of(false, 0, [], $plans),
         );
     }
@@ -93,7 +94,7 @@ final class ShortenClosingNoteTest extends TestCase
         $plans[] = TitleFolderPlan::kept('/media/Series/Protected', 'a safety policy protects a file in it');
 
         self::assertSame(
-            '150 title folders keep their names, such as "Title 1", "Title 2", and "Title 3", each because no Sonarr or Radarr holds its title. 1 more title folder keeps its name for another reason. Run Info lists each one.',
+            NameMark::fromStars('150 title folders keep their names, such as "Title 1", "Title 2", and "Title 3", each because no Sonarr or Radarr holds its title. 1 more title folder keeps its name for another reason. *Run Info* lists each one.'),
             ShortenClosingNote::of(false, 0, [], $plans),
         );
     }

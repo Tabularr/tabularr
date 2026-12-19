@@ -10,6 +10,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\AfterStartupLauncher;
 use App\Tasks\Execution\TaskRegistry;
@@ -61,7 +62,7 @@ final class CompressUpdateBackupsLauncher
             return $launched;
         }
 
-        return Result::successWithBool(true, 'Compress Update Backups queued after the update, to start once the startup wait ends.', LogLevel::Info)
+        return Result::successWithBool(true, NameMark::fromStars('*Compress Update Backups* queued after the update, to start once the startup wait ends.'), LogLevel::Info)
             ->withCategory(LogCategory::forClass(self::class));
     }
 }

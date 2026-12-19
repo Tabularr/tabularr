@@ -8,6 +8,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
@@ -145,9 +146,9 @@ final class PurgeScannedDataLauncher
         }
         $jobId = Cast::toInt(Cast::toStringKeyedArray($launched->getValue())['job_id'] ?? 0);
         if ($jobId < 1) {
-            return Result::runtimeFailure('Purge Scanned Data could not be queued.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            return Result::runtimeFailure(NameMark::fromStars('*Purge Scanned Data* could not be queued.'), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::successWithInt($jobId, 'Purge Scanned Data queued.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithInt($jobId, NameMark::fromStars('*Purge Scanned Data* queued.'), LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
     }
 }

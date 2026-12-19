@@ -11,6 +11,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Platform\HostPlatform;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\RowCast;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\TitleTagPolicyService;
@@ -424,7 +425,7 @@ final class TitleTagPolicyServiceTest extends TestCase
         self::assertTrue($verdict->isFailure());
         self::assertSame(
             'Movie.mkv belongs to a title the safety policy "Keep it" protects, so it cannot be replaced. '
-            . 'Choose Keep Both Files to upload it under a new name.',
+            . NameMark::fromStars('Choose *Keep Both Files* to upload it under a new name.'),
             $verdict->getMessage(),
         );
     }

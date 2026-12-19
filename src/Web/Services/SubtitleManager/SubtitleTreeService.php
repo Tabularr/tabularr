@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Logging\LogChannel;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileEventRepository;
 use App\Library\Files\MediaFileScopeRepository;
@@ -30,7 +31,7 @@ use App\MediaProcessing\Subtitles\Inventory\VideoSubtitles;
  */
 final readonly class SubtitleTreeService
 {
-    public const string FOLDER_OUT_OF_SCOPE = 'Edit Subtitles opens on a title folder or a folder inside one.';
+    public const string FOLDER_OUT_OF_SCOPE = NameMark::OPEN . 'Edit Subtitles' . NameMark::CLOSE . ' opens on a title folder or a folder inside one.';
 
     /** The most replacements followed from one file id, which bounds a chain that loops. */
     private const int MAX_REPLACEMENT_HOPS = 16;

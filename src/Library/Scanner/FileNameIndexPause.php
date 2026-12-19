@@ -15,6 +15,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Library\Files\MediaWriteTransaction;
 
 /**
@@ -167,7 +168,7 @@ class FileNameIndexPause
         }
 
         return Result::successWithBool(true, sprintf(
-            'The index of the file names was built in %s s, and the search of the Media Table reads it again.',
+            NameMark::fromStars('The index of the file names was built in %s s, and the search of the *Media Table* reads it again.'),
             number_format($this->clock->now() - $began, 1),
         ), LogLevel::Info)->withCategory($category);
     }

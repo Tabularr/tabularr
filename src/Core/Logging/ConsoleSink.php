@@ -6,11 +6,13 @@ namespace App\Core\Logging;
 
 use App\Config\Cli\RunOptions;
 use App\Core\Models\LogLevel;
+use App\Core\Utils\NameMark;
 
 /**
  * The console sink, writing to stdout.
  *
- * It owns everything that touches `echo`: the `[LEVEL]` padding, computed from the longest
+ * It owns everything that touches `echo`: the words of each line, with the marks around the
+ * names a message carries left out because a terminal shows no mark, the `[LEVEL]` padding, computed from the longest
  * level name, the blank-line and indent behavior of isFormatting(), the raw echo channel,
  * and the in-place progress counter's open state. Any write clears an open progress counter
  * first, so a caller does not have to close it.
@@ -50,17 +52,18 @@ final class ConsoleSink implements LogSink
             return;
         }
 
+        $message = NameMark::plain($record->message);
         if ($record->level === LogLevel::Echo) {
-            echo $record->message . PHP_EOL;
+            echo $message . PHP_EOL;
             return;
         }
 
         if ($this->runOptions->isFormatting()) {
             $pad = str_repeat(' ', max(0, $this->padWidth - strlen($record->levelName())));
-            echo $pad . '[' . $record->levelName() . '] ' . $record->message . PHP_EOL;
+            echo $pad . '[' . $record->levelName() . '] ' . $message . PHP_EOL;
             return;
         }
-        echo $record->message . PHP_EOL;
+        echo $message . PHP_EOL;
     }
 
     /** A raw stdout line on the echo channel, with no level tag and no timestamp, under locked decision 5. */
@@ -70,7 +73,7 @@ final class ConsoleSink implements LogSink
         if (!$this->enabled) {
             return;
         }
-        echo $message . PHP_EOL;
+        echo NameMark::plain($message) . PHP_EOL;
     }
 
     /** Whether pretty-printing is on, which drives the padding, blank lines and indent. */

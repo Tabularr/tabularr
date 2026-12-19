@@ -8,6 +8,7 @@ use App\Core\Health\HealthAction;
 use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 
 /**
@@ -43,13 +44,13 @@ final readonly class WaitingRestoreHealthCheck implements HealthCheck
                 message : ($name !== '' ? $name : 'A backup') . ' replaces the database the next time Tabularr starts. '
                     . ($this->restore->backsUpFirst()
                         ? 'Tabularr backs up the current database first, with everything done until then.'
-                        : 'Everything done until then is lost, because Backup Before Restore is off.'),
+                        : NameMark::fromStars('Everything done until then is lost, because *Backup Before Restore* is off.')),
                 button  : new HealthAction(
                     self::CANCEL_URL,
                     'Cancel Restore',
                     ['restore' => $parkedId],
                     'Cancel the waiting restore?',
-                    'The current database stays, and the backup stays in ' . SettingsPath::Backups->value . '.',
+                    'The current database stays, and the backup stays in ' . NameMark::of(SettingsPath::Backups->value) . '.',
                     'Keep Waiting',
                 ),
             ),

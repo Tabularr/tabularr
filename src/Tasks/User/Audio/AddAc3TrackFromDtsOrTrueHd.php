@@ -6,6 +6,7 @@ namespace App\Tasks\User\Audio;
 
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Pipeline\Models\AddedAudioTrack;
 use App\Tasks\AudioTracks\AbstractAddAudioTrackTask;
@@ -76,7 +77,7 @@ use App\Tasks\TrackEdit\TrackSnapshot;
             'key'         => 'make_default',
             'type'        => 'checkbox',
             'label'       => 'Use as Default Track',
-            'description' => 'The new track becomes the file\'s Default audio track, so a player that picks the Default track plays it.',
+            'description' => 'The new track becomes the file\'s ' . NameMark::OPEN . 'Default' . NameMark::CLOSE . ' audio track, so a player that picks the ' . NameMark::OPEN . 'Default' . NameMark::CLOSE . ' track plays it.',
             'folded'      => true,
         ],
     ],

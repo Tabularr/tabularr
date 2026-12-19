@@ -9,6 +9,7 @@ use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashPathProvider;
 use App\Library\Identity\JoinableStack;
@@ -113,7 +114,7 @@ final class JoinVideoPartsTest extends TestCase
         $partOne = $outcome->stagedFiles[2] ?? null;
         self::assertSame([StagedFileRole::ReplacedPart, $this->path('Movie (1999) - cd1.avi'), '/trash/Movie (1999) - cd1.avi'], [$partOne?->role, $partOne?->tempPath, $partOne?->finalPath]);
         self::assertSame([filesize($this->path('Movie (1999) - cd1.avi')), filemtime($this->path('Movie (1999) - cd1.avi'))], [$partOne?->sourceSize, $partOne?->sourceMtime]);
-        self::assertSame('Joined 2 parts into Movie (1999).mkv, waiting in Staged Files', $outcome->report?->summary);
+        self::assertSame(NameMark::fromStars('Joined 2 parts into Movie (1999).mkv, waiting in *Staged Files*'), $outcome->report?->summary);
         self::assertSame(
             [['text' => 'Movie (1999) - cd1.avi', 'title' => 'Starts at 0:00, 0:10 long'], ['text' => 'Movie (1999) - cd2.avi', 'title' => 'Starts at 0:10, 0:08 long']],
             $outcome->report->details[0]->items,
@@ -144,7 +145,7 @@ final class JoinVideoPartsTest extends TestCase
         self::assertTrue($outcome->isStaged());
         self::assertSame([], $this->installs);
         self::assertSame(
-            'Finished Output is Wait When Unsure, and Movie (1999) - cd2.avi may be a sample or an extra, because it is 0:02 long, a fifth of the longest part or less, so the joined file waits in Staged Files.',
+            NameMark::fromStars('*Finished Output* is *Wait When Unsure*, and Movie (1999) - cd2.avi may be a sample or an extra, because it is 0:02 long, a fifth of the longest part or less, so the joined file waits in *Staged Files*.'),
             $outcome->reviewReason,
         );
     }
@@ -234,7 +235,7 @@ final class JoinVideoPartsTest extends TestCase
         [$subtitle, $joined] = $outcome->stagedFiles;
         self::assertSame([$this->folder . '/.tmp/trimmed.mkv', 16.05], [$joined->tempPath, $joined->lengthSeconds]);
         self::assertSame("1\n00:00:01,000 --> 00:00:02,000\nOne\n\n2\n00:00:09,026 --> 00:00:10,026\nTwo\n", file_get_contents($subtitle->tempPath));
-        self::assertContains('Trim at the Joins cut out 0:05 to 0:07 of the parts joined whole.', array_column($outcome->report->details ?? [], 'text'));
+        self::assertContains(NameMark::of('Trim at the Joins') . ' cut out 0:05 to 0:07 of the parts joined whole.', array_column($outcome->report->details ?? [], 'text'));
         $timeline = $outcome->report?->adjustmentOf('timeline') ?? [];
         self::assertSame([16.05, [8.026], [[0.0, 5.0], [7.0, 18.05]], [[5000, 7000]]], [$timeline['duration'] ?? null, $timeline['joins'] ?? null, $timeline['kept'] ?? null, $timeline['trims'] ?? null]);
     }
@@ -284,7 +285,7 @@ final class JoinVideoPartsTest extends TestCase
 
         self::assertSame(1 - $refused, $this->joins);
         self::assertSame(
-            $refused === 1 ? 'Movie (1999) - cd2.en.srt would start more than ten hours in, so the parts are not joined' : 'Joined 2 parts into Movie (1999).mkv, waiting in Staged Files',
+            $refused === 1 ? 'Movie (1999) - cd2.en.srt would start more than ten hours in, so the parts are not joined' : NameMark::fromStars('Joined 2 parts into Movie (1999).mkv, waiting in *Staged Files*'),
             $outcome->report?->summary,
         );
     }
@@ -505,7 +506,7 @@ final class JoinVideoPartsTest extends TestCase
         $details = self::outcomeOf($this->task(dryRun: true)->processItem($this->item('Movie (1999) - cd1.avi', autoAccept: true)))->report->details ?? [];
 
         self::assertContains(
-            'Would wait in Staged Files. Audio track 1 is Undetermined in part 1 and Japanese in part 2.',
+            'Would wait in ' . NameMark::of('Staged Files') . '. Audio track 1 is Undetermined in part 1 and Japanese in part 2.',
             array_map(static fn(FileReportDetail $detail): string => $detail->text, $details),
         );
     }

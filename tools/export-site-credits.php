@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../vendor/autoload.php';
 
+use App\Core\Utils\NameMark;
 use App\Web\About\ProjectCredit;
 use App\Web\About\ProjectCredits;
 
@@ -40,7 +41,9 @@ function site_credit_rows(array $credits): array
 {
     $rows = [];
     foreach ($credits as $credit) {
-        $rows[] = $credit->toArray();
+        // The site and the README read a credit as plain text, so a name the app marks in a role
+        // is written as its words alone.
+        $rows[] = array_replace($credit->toArray(), ['role' => NameMark::plain($credit->role)]);
     }
 
     return $rows;
@@ -66,7 +69,7 @@ function site_credits_readme_table(array $credits): string
     $cell = static fn(string $text): string => str_replace('|', '\|', $text);
     $table = "| Project | What it does for Tabularr | License |\n|---|---|---|\n";
     foreach ($credits as $credit) {
-        $table .= '| [' . $cell($credit->name) . '](' . $credit->url . ') | ' . $cell($credit->role) . ' | ' . $cell($credit->license) . " |\n";
+        $table .= '| [' . $cell($credit->name) . '](' . $credit->url . ') | ' . $cell(NameMark::plain($credit->role)) . ' | ' . $cell($credit->license) . " |\n";
     }
 
     return $table;

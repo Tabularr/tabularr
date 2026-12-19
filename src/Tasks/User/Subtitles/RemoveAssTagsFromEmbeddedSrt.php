@@ -14,6 +14,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -56,7 +57,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
     triggerable : Triggerable::Yes,
     stagesOutput: true,
     stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
-        'reason' => 'Its rule for each tag is fixed, and Edit Subtitles has no step that shows the tags it removed, so the output holds no choice a person could correct there.',
+        'reason' => 'Its rule for each tag is fixed, and ' . NameMark::OPEN . 'Edit Subtitles' . NameMark::CLOSE . ' has no step that shows the tags it removed, so the output holds no choice a person could correct there.',
     ]),
     description: 'ASS tags in embedded SRT tracks are translated to SRT formatting or removed. Overlapping positioned cues become one cue.',
     icon: 'fa-text-slash',
@@ -83,8 +84,8 @@ class RemoveAssTagsFromEmbeddedSrt extends AbstractBatchProcessor
     #[SkipReason(when: 'The video holds no subtitle track, as mkvmerge reads a Matroska file or ffprobe reads any other container.')]
     private const string NO_SUBTITLE_TRACK = 'No subtitle track';
 
-    #[SkipReason(when: 'No SRT track of the video passes the *Tracks* options, or a run from Edit Subtitles planned none. The details list why each track was left out.')]
-    private const string NO_TRACK_MATCHES = 'No subtitle track matches the Tracks options';
+    #[SkipReason(when: 'No SRT track of the video passes the *Tracks* options, or a run from *Edit Subtitles* planned none. The details list why each track was left out.')]
+    private const string NO_TRACK_MATCHES = 'No subtitle track matches the *Tracks* options';
 
     #[SkipReason(when: 'None of the selected tracks is an SRT track the task can extract, such as a video whose only subtitles are ASS or PGS.')]
     private const string NO_SRT_TRACK = 'No SRT subtitle track';

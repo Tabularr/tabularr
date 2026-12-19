@@ -12,6 +12,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaManager\MediaManagerNoItemReason;
@@ -147,7 +148,7 @@ class ServarrTitleResolver
     private function refusal(ServarrContext $context, string $titlePath, bool $invalidArgument = false): Result
     {
         $message = $context->getConnectionName() . ' has not matched "' . $titlePath . '" yet. '
-            . 'Scan & Update matches it by path, and a path mapping decides whether it can.';
+            . NameMark::fromStars('*Scan & Update* matches it by path, and a path mapping decides whether it can.');
         return $invalidArgument
             ? Result::invalidArgumentFailure($message, LogLevel::Info)
             : Result::noOp($message, LogLevel::Info)->withFailureReason(MediaManagerNoItemReason::NotMatched);

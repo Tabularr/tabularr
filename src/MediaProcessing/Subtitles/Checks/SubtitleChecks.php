@@ -11,6 +11,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SubtitleLanguageFromName;
@@ -395,7 +396,7 @@ class SubtitleChecks
     public function subtitleArrived(int $mediaFileId, NewSubtitleSource $source, ?int $earlierFileId = null): Result
     {
         if (!$this->isListing()) {
-            return self::arrival(SubtitleArrivalKind::Ignored, null, 'New subtitles are not listed while List New Subtitles is off.');
+            return self::arrival(SubtitleArrivalKind::Ignored, null, NameMark::fromStars('New subtitles are not listed while *List New Subtitles* is off.'));
         }
         $file = $this->subtitleFile($mediaFileId);
         if ($file->isFailure()) {
@@ -431,7 +432,7 @@ class SubtitleChecks
             return $this->follow($earlier, $subtitle, $hash, $source);
         }
         if (!$this->settings()->listsLanguage($this->languageOf($subtitle))) {
-            return self::arrival(SubtitleArrivalKind::LeftOut, null, 'Languages to List and List Subtitles with No Language leave the subtitle\'s language off the page.');
+            return self::arrival(SubtitleArrivalKind::LeftOut, null, NameMark::fromStars('*Languages to List* and *List Subtitles with No Language* leave the subtitle\'s language off the page.'));
         }
 
         $withEdge = $this->withEdgeHash($subtitle);
@@ -489,7 +490,7 @@ class SubtitleChecks
         ?string $language = null,
     ): Result {
         if (!$this->isListing()) {
-            return self::arrival(SubtitleArrivalKind::Ignored, null, 'New subtitles are not listed while List New Subtitles is off.');
+            return self::arrival(SubtitleArrivalKind::Ignored, null, NameMark::fromStars('New subtitles are not listed while *List New Subtitles* is off.'));
         }
         $language = self::trackLanguage($language);
         if (!$this->settings()->listsLanguage($language)) {
@@ -908,7 +909,7 @@ class SubtitleChecks
     public function subtitleCut(int $fromFileId, int $partFileId): Result
     {
         if (!$this->isListing()) {
-            return self::arrival(SubtitleArrivalKind::Ignored, null, 'New subtitles are not listed while List New Subtitles is off.');
+            return self::arrival(SubtitleArrivalKind::Ignored, null, NameMark::fromStars('New subtitles are not listed while *List New Subtitles* is off.'));
         }
         $file = $this->subtitleFile($partFileId);
         if ($file->isFailure()) {
@@ -938,7 +939,7 @@ class SubtitleChecks
         if ($earlier === null) {
             return $this->settings()->listsLanguage($this->languageOf($subtitle))
                 ? $this->list($subtitle, $hash, NewSubtitleSource::Task, NewSubtitleReason::New)
-                : self::arrival(SubtitleArrivalKind::LeftOut, null, 'Languages to List and List Subtitles with No Language leave the subtitle\'s language off the page.');
+                : self::arrival(SubtitleArrivalKind::LeftOut, null, NameMark::fromStars('*Languages to List* and *List Subtitles with No Language* leave the subtitle\'s language off the page.'));
         }
         $part = NewSubtitleRow::of($earlier)->at($subtitle->mediaItemId, $subtitle->id, $hash)
             ->inLanguage($this->languageOf($subtitle))

@@ -7,6 +7,7 @@ use App\Web\Config\Icon;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\Logo;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -23,7 +24,7 @@ $loopbackApps = [];
     $logo = Logo::html($result['logo'], class: 'kind-picker-logo');
     $name = ViewEscape::escape($result['name']);
     $address = ViewEscape::escape($result['address']);
-    $detail = $result['detail'] === '' ? '' : ' <span class="setup-checks__detail">' . ViewEscape::escape($result['detail']) . '</span>';
+    $detail = $result['detail'] === '' ? '' : ' <span class="setup-checks__detail">' . OptionName::marked($result['detail']) . '</span>';
     $host = strtolower((string) parse_url($result['address'], PHP_URL_HOST));
     $loopback = $host === 'localhost' || (IpRange::normalize(trim($host, '[]')) !== null && IpRange::isLoopbackAddress(trim($host, '[]')));
     ?>
@@ -35,9 +36,9 @@ $loopbackApps = [];
     <?php elseif ($result['reach'] === 'refused'): ?>
         <span class="setup-checks__bad"><?= Icon::StatusFailed->html() ?> <?= $logo ?> <span><?= $name ?> reached a server at <?= $address ?> that did not answer as Tabularr.<?= $detail ?></span></span>
     <?php elseif ($result['reach'] === 'unasked'): ?>
-        <span class="setup-checks__bad"><?= Icon::StatusFailed->html() ?> <?= $logo ?> <span><?= ViewEscape::escape($result['detail']) ?></span></span>
+        <span class="setup-checks__bad"><?= Icon::StatusFailed->html() ?> <?= $logo ?> <span><?= OptionName::marked($result['detail']) ?></span></span>
     <?php else: ?>
-        <span class="setup-checks__bad"><?= Icon::StatusFailed->html() ?> <?= $logo ?> <span><?= $name ?>: <?= ViewEscape::escape($result['detail']) ?></span></span>
+        <span class="setup-checks__bad"><?= Icon::StatusFailed->html() ?> <?= $logo ?> <span><?= $name ?>: <?= OptionName::marked($result['detail']) ?></span></span>
     <?php endif; ?>
 <?php endforeach; ?>
 <?php if ($loopbackApps !== []): ?>

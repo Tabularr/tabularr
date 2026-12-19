@@ -6,7 +6,7 @@ namespace App\Web\Presenters;
 
 use App\Web\Config\Icon;
 
-/** A {@see Callout} with its tone's icon and an escaped text message. */
+/** A {@see Callout} with its tone's icon and an escaped text message, which draws the names it marks. */
 final class StatusCallout
 {
     /**
@@ -30,7 +30,7 @@ final class StatusCallout
         };
 
         return Callout::html(
-            ViewEscape::escape($message),
+            OptionName::marked($message),
             $calloutTone,
             $icon,
             small: $small,

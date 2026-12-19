@@ -8,6 +8,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\TitleTags\TagSets\TagSetFile;
 use App\MediaTable\OnlinePresets\OnlinePresetProblem;
@@ -61,7 +62,7 @@ final readonly class PresetBrowserController
         if ($origin !== 'included') {
             $this->logger->notice('Preset details were asked for from origin ' . $origin . '.', LogCategory::forClass(self::class));
 
-            return Response::json(['ok' => false, 'error' => 'Choose Included or Online.'], 400);
+            return Response::json(['ok' => false, 'error' => NameMark::fromStars('Choose *Included* or *Online*.')], 400);
         }
         $details = $this->browser->includedDetails($type, $id)->asAnswer()->log($this->resultHandler, __METHOD__);
 

@@ -13,6 +13,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\RowCast;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 
@@ -98,7 +99,7 @@ class SubtitleManagerRequestRepository
               WHERE r.id IN (SELECT max(id) FROM runtime.media_subtitle_requests
                               WHERE new_subtitle_id IN (SELECT value FROM json_each(:rows)) GROUP BY new_subtitle_id)',
             [':rows' => [$list, SQLITE3_TEXT]],
-            'Read the newest request of New Subtitles rows',
+            NameMark::fromStars('Read the newest request of *New Subtitles* rows'),
             self::category(),
         );
         if ($rows->isFailure()) {

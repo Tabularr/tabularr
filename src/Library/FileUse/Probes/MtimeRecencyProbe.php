@@ -11,6 +11,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Library\FileUse\CompletenessVerdict;
@@ -173,7 +174,7 @@ final class MtimeRecencyProbe implements FileUseProbe
         if ($age < SettingsRegistry::FILE_USE_HOT_WINDOW_SECONDS) {
             if ($this->writerHandoverRegistry->isPlannedFile($path)) {
                 $this->logger->debug(sprintf(
-                    'Edit Subtitles read %s, modified %d s ago, so its task compares it with that read in place of the wait.',
+                    NameMark::fromStars('*Edit Subtitles* read %s, modified %d s ago, so its task compares it with that read in place of the wait.'),
                     LogText::path($path),
                     $age,
                 ), LogCategory::forClass(self::class));

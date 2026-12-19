@@ -15,6 +15,7 @@ use App\Core\Logging\LogText;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\FolderRoots;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\LibraryPathCache;
@@ -1032,7 +1033,7 @@ class MediaServerOwedReads
             $row = $group['row'];
             $one = $group['count'] === 1;
             $this->logger->notice(sprintf(
-                '%s scanned the library holding "%s" %d times and did not list %s changed %s. Scan & Update reads %s.',
+                NameMark::fromStars('%s scanned the library holding "%s" %d times and did not list %s changed %s. *Scan & Update* reads %s.'),
                 LogText::name($services[$row['connection_id']]['label'] ?? 'A media server'),
                 LogText::path($row['title_path']),
                 SettingsRegistry::MEDIASERVER_OWED_READ_LIBRARY_SCANS,
@@ -1138,7 +1139,7 @@ class MediaServerOwedReads
                 $one ? 'file' : 'files',
                 $row['title_path'],
                 $row['reads'] + 1,
-                $waits ? 'The next scans of its library are read for ' . ($one ? 'it' : 'them') . '.' : 'Scan & Update reads ' . ($one ? 'it' : 'them') . '.',
+                $waits ? 'The next scans of its library are read for ' . ($one ? 'it' : 'them') . '.' : NameMark::fromStars('*Scan & Update* reads ') . ($one ? 'it' : 'them') . '.',
             );
             if ($waits) {
                 $this->logger->verbose($message, LogCategory::forClass(self::class));
@@ -1205,7 +1206,7 @@ class MediaServerOwedReads
             $row = $group['row'];
             $one = $group['count'] === 1;
             $this->logger->notice(sprintf(
-                '%s gave no answer for %s changed %s of "%s" in %d days, so the wait ended. Scan & Update reads %s.',
+                NameMark::fromStars('%s gave no answer for %s changed %s of "%s" in %d days, so the wait ended. *Scan & Update* reads %s.'),
                 LogText::name($services[$row['connection_id']]['label'] ?? 'A media server'),
                 CountFormatter::format($group['count']),
                 $one ? 'file' : 'files',

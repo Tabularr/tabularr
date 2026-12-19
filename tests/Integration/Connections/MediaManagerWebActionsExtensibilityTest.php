@@ -35,6 +35,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Kernel\Definitions\ConnectionsDefinitions;
 use App\Kernel\Definitions\MediaManagerDefinitions;
@@ -126,7 +127,7 @@ final class MediaManagerWebActionsExtensibilityTest extends TestCase
             $loaded = $service->load(self::PATHS);
             self::assertTrue($loaded->isSuccess());
             $remote = $loaded->getValue()->remote;
-            $lidarrAnswer = 'No Sonarr or Radarr file match. Run Scan & Update to refresh file matches.';
+            $lidarrAnswer = NameMark::fromStars('No Sonarr or Radarr file match. Run *Scan & Update* to refresh file matches.');
             self::assertSame($lidarrAnswer, $remote->unavailable[self::LIDARR_FILE]);
             if (!$withPort) {
                 self::assertSame([], $remote->targets);

@@ -387,7 +387,7 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
         $outcome = $this->runOn('Movie.mkv', [$this->track(2, 'und', self::spanish())], ['languages' => ['en']]);
 
         self::assertTrue($outcome->isSkipped());
-        self::assertSame('No undetermined subtitle track reads as a language in Languages to Set', $outcome->report?->summary);
+        self::assertSame(NameMark::fromStars('No undetermined subtitle track reads as a language in *Languages to Set*'), $outcome->report?->summary);
         self::assertSame([], $this->mkvLanguages);
     }
 

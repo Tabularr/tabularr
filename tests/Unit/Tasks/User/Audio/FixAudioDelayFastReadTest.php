@@ -8,6 +8,7 @@ use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashPathProvider;
 use App\MediaInfo\MediaInfoParseSpeed;
@@ -142,7 +143,7 @@ final class FixAudioDelayFastReadTest extends TestCase
         $result = $this->process(self::source(0.5), self::stored(MediaInfoParseSpeed::Fast, null, null), null);
 
         self::assertTrue($result->isFailure());
-        self::assertSame('Could not read the Detailed MediaInfo', $result->getMessage());
+        self::assertSame(NameMark::fromStars('Could not read the *Detailed MediaInfo*'), $result->getMessage());
     }
 
     public function testAFileReadInDetailIsNotReadAgain(): void

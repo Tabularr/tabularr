@@ -8,6 +8,7 @@ use App\Config\Cli\TaskOptionArgParser;
 use App\Config\Config;
 use App\Config\Loading\ConfigSettingsHydrator;
 use App\Core\Models\LogLevel;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Services\WorkFolderService;
 use App\Realtime\Mercure\MercureSettings;
@@ -42,7 +43,7 @@ final class CliTaskOptionRequirementsTest extends TestCase
         yield 'audio defaults' => [['--run', 'remove-audio-tracks'], 'Remove Audio Tracks cannot run until one of its options is set.'];
         yield 'subtitles defaults' => [['--run', 'remove-subtitle-tracks'], 'Remove Subtitle Tracks cannot run until one of its options is set.'];
         yield 'keep forced alone' => [['--run', 'remove-subtitle-tracks', '--option', 'keep_forced=true'], 'Remove Subtitle Tracks cannot run until one of its options is set.'];
-        yield 'channel bounds' => [['--run', 'remove-audio-tracks', '--option', 'min_channels=8', '--option', 'max_channels=6'], 'Maximum Channels to Keep cannot be less than Minimum Channels to Keep'];
+        yield 'channel bounds' => [['--run', 'remove-audio-tracks', '--option', 'min_channels=8', '--option', 'max_channels=6'], NameMark::fromStars(NameMark::fromStars('*Maximum Channels to Keep* cannot be less than *Minimum Channels to Keep* '))];
         yield 'blank list' => [['--run', 'remove-audio-tracks', '--option', 'languages_to_remove=[" "]'], 'cannot run until one of its options is set.'];
     }
 

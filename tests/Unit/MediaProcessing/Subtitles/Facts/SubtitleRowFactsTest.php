@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Facts;
 
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFacts;
 use App\MediaProcessing\Subtitles\Facts\SubtitleLineCounts;
@@ -47,7 +48,7 @@ final class SubtitleRowFactsTest extends TestCase
             SubtitleTimingKind::EndsAfterVideo->value, 'Ends 41 min late', 'The last cue ends 41 minutes after the video ends.', true, false, null];
         yield 'frame rate' => [self::facts(1_000, 43 * self::MINUTE + 30_000), 42 * self::MINUTE, 25.0,
             SubtitleTimingKind::EndsAfterVideo->value, 'Speed 23.976 to 25',
-            'The last cue ends 1 minute 30 seconds after the video ends, as a subtitle timed for 23.976 frames per second does on a video of 25 frames per second. The speed 23.976 to 25 in Basic Sync changes that.',
+            NameMark::fromStars('The last cue ends 1 minute 30 seconds after the video ends, as a subtitle timed for 23.976 frames per second does on a video of 25 frames per second. The speed 23.976 to 25 in *Basic Sync* changes that.'),
             true, false, '23.976_25'];
         yield 'starts after' => [self::facts(24 * self::MINUTE, 50 * self::MINUTE), 22 * self::MINUTE, 23.976,
             SubtitleTimingKind::StartsAfterVideo->value, 'Starts after video', 'The first cue starts 2 minutes after the video ends.', true, false, null];

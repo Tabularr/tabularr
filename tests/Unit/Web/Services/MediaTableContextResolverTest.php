@@ -9,6 +9,7 @@ use App\Core\Cache\VersionedCache;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Extensions\ExtensionGroupService;
 use App\Library\Libraries\LibraryRepository;
@@ -400,7 +401,7 @@ final class MediaTableContextResolverTest extends TestCase
             self::assertSame(MediaColumnReferenceCatalog::defaultColumnKeys(), $this->visibleKeys($ctx), $case);
             self::assertSame(
                 'The column preset "Wide" could not be read, so the table shows the default columns. Choose another'
-                . ' preset in the Columns menu, or choose the columns you want and save them as "Wide" again.',
+                . NameMark::fromStars(' preset in the *Columns* menu, or choose the columns you want and save them as "Wide" again.'),
                 $ctx['column_preset_notice'] ?? null,
                 $case,
             );

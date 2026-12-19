@@ -21,6 +21,7 @@ use App\Core\Database\SqliteConnectionFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Kernel\Definitions;
@@ -206,7 +207,7 @@ final class LibrariesAndConnectionsStartTest extends TestCase
         self::assertSame(['plex', 'plex-jellyfin', 'radarr', 'sonarr'], $this->sortedKeys($this->readJson($this->copyPath())['connections'] ?? null));
         self::assertNotNull($this->logger);
         self::assertSame(
-            ['An earlier version of Tabularr stopped using Sonarr and Plex without showing them, so Tabularr brought them back, turned off and with their data, and Settings lists Plex as Plex (Jellyfin). Turn them on or delete them in Settings, on the Connections page.'],
+            [NameMark::fromStars('An earlier version of Tabularr stopped using Sonarr and Plex without showing them, so Tabularr brought them back, turned off and with their data, and *Settings* lists Plex as Plex (Jellyfin). Turn them on or delete them in *Settings*, on the *Connections* page.')],
             array_values(array_filter($this->logger->messagesAt(LogLevel::Warning), static fn(string $message): bool => str_starts_with($message, 'An earlier version'))),
         );
     }

@@ -10,6 +10,7 @@ use App\MediaServer\EpisodeOrders\PlannedEpisode;
 use App\MediaServer\EpisodeOrders\ServerEpisode;
 use App\MediaServer\EpisodeOrders\ServerShow;
 use App\Web\Presenters\EpisodeServerShows;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\OrderPreview;
 use App\Web\Presenters\ServerShowsWrongRow;
 use PHPUnit\Framework\TestCase;
@@ -116,7 +117,7 @@ final class ServerShowsWrongRowTest extends TestCase
         $html = self::dialog($preview);
         self::assertStringContainsString('<thead><tr><th>File</th><th>Title in Filename</th><th>Sonarr</th><th>Plex</th><th>Shown in Plex as</th></tr></thead>', $html);
         self::assertStringNotContainsString(' or ', strip_tags((string) preg_replace('~<div class="callout.*~s', '', $html)), 'No cell joins names with or.');
-        self::assertStringContainsString(ServerShowsWrongRow::OUT_OF_DATE, $html);
+        self::assertStringContainsString(OptionName::marked(ServerShowsWrongRow::OUT_OF_DATE), $html);
         self::assertStringNotContainsString('cannot tell', $html, 'Sonarr has the file on its episode, so Tabularr knows which one the file holds.');
         self::assertStringContainsString('hx-get="/partials/title/1/rename-in-sonarr" hx-target="#task-log-modal-anchor" hx-swap="innerHTML"', $html);
         self::assertStringNotContainsString('data-server-shows-to-check', $html, 'A file Sonarr names otherwise is renamed first, so no sentence sends it to Choose Episodes.');
@@ -161,8 +162,8 @@ final class ServerShowsWrongRowTest extends TestCase
         $episode = new ServerEpisode('e1', 1, 2, 'plex://episode/2', 'Destination', ids: ['tvdb' => ['2']], paths: ['/tv/Goedam/Goedam.S01E02.Bluray-1080p.mkv']);
         $held = static fn(bool $numberedOther): HeldEpisode => new HeldEpisode('Special Guest', ['Special Guest'], [], ['tvdb' => ['3']], 1, provedIds: ['tvdb' => ['3']], sonarrName: 'Special Guest', entryId: 1020, managed: true, numberedOther: $numberedOther);
 
-        self::assertStringContainsString(ServerShowsWrongRow::OUT_OF_DATE, self::dialog(self::preview($episode, $held(true))));
-        self::assertStringNotContainsString(ServerShowsWrongRow::OUT_OF_DATE, self::dialog(self::preview($episode, $held(false))));
+        self::assertStringContainsString(OptionName::marked(ServerShowsWrongRow::OUT_OF_DATE), self::dialog(self::preview($episode, $held(true))));
+        self::assertStringNotContainsString(OptionName::marked(ServerShowsWrongRow::OUT_OF_DATE), self::dialog(self::preview($episode, $held(false))));
     }
 
     /**

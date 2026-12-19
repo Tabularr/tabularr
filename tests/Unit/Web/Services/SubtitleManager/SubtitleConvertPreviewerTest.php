@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Services\SubtitleManager;
 
 use App\Config\Config;
 use App\Core\Utils\DisplayUtils;
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaningOptions;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextTrack;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextTrackKind;
@@ -123,7 +124,7 @@ final class SubtitleConvertPreviewerTest extends TestCase
         $converted = $this->preview($this->embeddedKey('777'), ['convert_styled' => true]);
 
         self::assertSame(SubtitlePreviewState::Failed, $refused->state);
-        self::assertSame('The track uses ASS effects SRT has no form for. Convert Styled ASS Tracks is off.', $refused->reason);
+        self::assertSame(NameMark::fromStars('The track uses ASS effects SRT has no form for. *Convert Styled ASS Tracks* is off.'), $refused->reason);
         self::assertSame(SubtitlePreviewState::Ready, $converted->state);
         self::assertSame("1\n00:00:01,000 --> 00:00:03,000\nHarbor sign\n", str_replace("\r\n", "\n", $converted->afterText()));
     }

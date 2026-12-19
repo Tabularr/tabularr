@@ -8,6 +8,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Library\Cleanup\TrashVolumeRecorder;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
@@ -62,7 +63,7 @@ final class FindTrashFoldersSystemTask implements ExecutableTask
         }
 
         return sprintf(
-            '%s more %s for a trash folder that did not answer, and Clean Up Tabularr Data records %s once it does.',
+            NameMark::fromStars('%s more %s for a trash folder that did not answer, and *Clean Up Tabularr Data* records %s once it does.'),
             CountFormatter::format($waiting),
             $waiting === 1 ? 'waits' : 'wait',
             $waiting === 1 ? 'it' : 'them',

@@ -23,6 +23,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\RowCast;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\Identity\MediaItemKind;
@@ -151,7 +152,7 @@ class EpisodeOrderReviewRepository
                 $groups[$titleId] = MediaServerOrderAnswer::group($fact['fitting'], $fact['servers'], $fact['tmdbGroups'], $orderListServers);
             }
 
-            return Result::successWithArray($groups, 'Media Server: No Match split.', LogLevel::Debug);
+            return Result::successWithArray($groups, NameMark::fromStars('*Media Server*: No *Match* split.'), LogLevel::Debug);
         });
         if ($read->isFailure()) {
             return $read;
@@ -161,7 +162,7 @@ class EpisodeOrderReviewRepository
             $groups[(int) $titleId] = RowCast::string($group);
         }
 
-        return Result::successWithArray($groups, 'Media Server: No Match split read.', LogLevel::Debug);
+        return Result::successWithArray($groups, NameMark::fromStars('*Media Server*: No *Match* split read.'), LogLevel::Debug);
     }
 
     /**
@@ -829,7 +830,7 @@ class EpisodeOrderReviewRepository
         $runs = $this->runner->fetchAll(
             'SELECT status, options_json, error_message FROM jobs WHERE task_key = :task_key ORDER BY id DESC LIMIT :limit',
             [':task_key' => [$taskKey, SQLITE3_TEXT], ':limit' => [self::ORDER_RUNS_READ, SQLITE3_INTEGER]],
-            'the newest runs of Set Episode Order in Media Servers',
+            NameMark::fromStars('the newest runs of *Set Episode Order in Media Servers*'),
             LogCategory::forClass(self::class),
         );
         if ($runs->isFailure()) {
@@ -853,7 +854,7 @@ class EpisodeOrderReviewRepository
             }
         }
 
-        return Result::successWithArray($out, 'Runs of Set Episode Order in Media Servers read.', LogLevel::Debug);
+        return Result::successWithArray($out, NameMark::fromStars('Runs of *Set Episode Order in Media Servers* read.'), LogLevel::Debug);
     }
 
     /**

@@ -135,7 +135,7 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
     {
         self::assertSame(
             'Tesseract can misread a cue of an image-based subtitle, so the SRT file waits for you to check it in Edit Subtitles.',
-            ConvertEmbeddedPictureSubtitlesToSrtFiles::WAITS,
+            NameMark::plain(ConvertEmbeddedPictureSubtitlesToSrtFiles::WAITS),
         );
     }
 

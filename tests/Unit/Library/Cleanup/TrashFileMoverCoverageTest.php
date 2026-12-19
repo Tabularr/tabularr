@@ -19,6 +19,7 @@ use App\Core\Process\RuntimeProcessContext;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\DirectoryMaker;
 use App\Core\Utils\MountMapResolver;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -236,7 +237,7 @@ final class TrashFileMoverCoverageTest extends TestCase
             ->refusalFor($this->root . '/library/Artist/Album/01 - Track.mp3');
 
         self::assertSame(
-            'Trash only handles files in Movie, Series, and Music libraries, and this file is in a work folder: '
+            NameMark::fromStars('Trash only handles files in *Movie*, *Series*, and *Music* libraries, and this file is in a work folder: ')
             . $this->root . '/library/Artist/Album/01 - Track.mp3',
             $refusal,
         );
@@ -249,7 +250,7 @@ final class TrashFileMoverCoverageTest extends TestCase
 
         self::assertSame(
             'No configured library path covers this file, so it has no media type and trash cannot place it. '
-            . 'Add the folder under ' . SettingsPath::Libraries->value . ': ' . $this->root . '/outside/Artist/Album/01 - Track.mp3',
+            . 'Add the folder under ' . NameMark::of(SettingsPath::Libraries->value) . ': ' . $this->root . '/outside/Artist/Album/01 - Track.mp3',
             $refusal,
         );
     }

@@ -11,6 +11,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -58,7 +59,7 @@ use App\Tasks\Execution\TaskRunOptions;
     label        : 'Move to Trash',
     writesFiles  : true,
     schedulable  : Schedulable::RemovesPickedFiles,
-    description  : 'Files are moved to the trash folder inside their library, or to the Trash Folder set on the ' . SettingsPath::Trash->value . ' page.',
+    description  : 'Files are moved to the trash folder inside their library, or to the ' . NameMark::OPEN . 'Trash Folder' . NameMark::CLOSE . ' set on the ' . NameMark::OPEN . SettingsPath::Trash->value . NameMark::CLOSE . ' page.',
     changeVerb   : 'trashed',
     icon         : 'fa-trash',
     category     : 'manage',
@@ -79,7 +80,7 @@ use App\Tasks\Execution\TaskRunOptions;
     removesFiles : true,
     showInTaskPicker: false,
     notice: [
-        'message' => 'The title stays in its media manager, which may download the files again unless Unmonitor in Media Manager is on.',
+        'message' => 'The title stays in its media manager, which may download the files again unless ' . NameMark::OPEN . 'Unmonitor in Media Manager' . NameMark::CLOSE . ' is on.',
         'type' => 'warning',
     ],
 )]

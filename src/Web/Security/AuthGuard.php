@@ -10,6 +10,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Web\Http\Request;
@@ -88,7 +89,7 @@ class AuthGuard
             $this->logger->error(
                 'Authentication is enabled but no account exists, so every request is refused. '
                 . 'Set security_authentication_method to "none" in config.json, restart Tabularr, '
-                . 'then set a username and password in ' . SettingsPath::Security->value . '.',
+                . 'then set a username and password in ' . NameMark::of(SettingsPath::Security->value) . '.',
                 LogCategory::forClass(self::class),
             );
 

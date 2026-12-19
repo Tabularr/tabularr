@@ -7,6 +7,7 @@ namespace Tests\Unit\Core\Files;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Files\NfoWriteGate;
+use App\Core\Utils\NameMark;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -50,7 +51,7 @@ final class NfoWriteGateTest extends TestCase
     {
         $refusal = NfoWriteGate::refusal($this->config(false), '/media/movie.nfo');
         self::assertNotNull($refusal);
-        self::assertSame("Tabularr did not change the NFO file, because Allow Tabularr to Write NFO Files is off in the NFO Files section of the Settings\u{00A0}→\u{00A0}Scanning page.\n/media/movie.nfo", $refusal->getMessage());
+        self::assertSame(NameMark::fromStars("Tabularr did not change the NFO file, because *Allow Tabularr to Write NFO Files* is off in the *NFO Files* section of the *Settings\u{00A0}→\u{00A0}Scanning* page.") . "\n/media/movie.nfo", $refusal->getMessage());
         self::assertNull(NfoWriteGate::refusal($this->config(false), '/media/movie.mkv'));
         self::assertNull(NfoWriteGate::refusal($this->config(true), '/media/movie.nfo'));
     }
@@ -58,7 +59,7 @@ final class NfoWriteGateTest extends TestCase
     public function testATaskIsRefusedByNameWithTheSettingAndItsPage(): void
     {
         self::assertSame(
-            "Write NFO Files cannot run, because Allow Tabularr to Write NFO Files is off in the NFO Files section of the Settings\u{00A0}→\u{00A0}Scanning page.",
+            NameMark::fromStars("*Write NFO Files* cannot run, because *Allow Tabularr to Write NFO Files* is off in the *NFO Files* section of the *Settings\u{00A0}→\u{00A0}Scanning* page."),
             NfoWriteGate::taskRefusal('Write NFO Files'),
         );
     }

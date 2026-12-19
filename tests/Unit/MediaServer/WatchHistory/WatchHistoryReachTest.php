@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\MediaServer\WatchHistory;
 
 use App\Connections\Registry\Connection;
+use App\Core\Utils\NameMark;
 use App\MediaServer\WatchHistory\MediaServerWatchHistories;
 use App\MediaServer\WatchHistory\MediaServerWatchHistory;
 use App\MediaServer\WatchHistory\WatchHistoryReach;
@@ -22,21 +23,21 @@ final class WatchHistoryReachTest extends TestCase
         $reach = $this->reach([new Connection('sonarr-1', 'Sonarr', 'sonarr', true, 'sonarr.local', 8989, false, '', 'key', '')]);
 
         self::assertSame([], $reach->usable());
-        self::assertSame("Add Plex, Jellyfin, or Emby on the Settings\u{00A0}→\u{00A0}Connections page first.", $reach->unavailableReason());
+        self::assertSame(NameMark::fromStars("Add Plex, Jellyfin, or Emby on the *Settings\u{00A0}→\u{00A0}Connections* page first."), $reach->unavailableReason());
     }
 
     public function testAServerThatIsOffIsNamedSoItIsTurnedOnRatherThanAddedAgain(): void
     {
         $reach = $this->reach([$this->server('Plex', 'plex', enabled: false)]);
 
-        self::assertSame("Turn on Plex on the Settings\u{00A0}→\u{00A0}Connections page first.", $reach->unavailableReason());
+        self::assertSame(NameMark::fromStars("Turn on Plex on the *Settings\u{00A0}→\u{00A0}Connections* page first."), $reach->unavailableReason());
     }
 
     public function testAServerWithNoAddressIsNamedSoItIsFinished(): void
     {
         $reach = $this->reach([$this->server('Jellyfin', 'jellyfin', address: '')]);
 
-        self::assertSame("Give Jellyfin its address and API key on the Settings\u{00A0}→\u{00A0}Connections page first.", $reach->unavailableReason());
+        self::assertSame(NameMark::fromStars("Give Jellyfin its address and API key on the *Settings\u{00A0}→\u{00A0}Connections* page first."), $reach->unavailableReason());
     }
 
     public function testOneServerThatCanBeAskedIsEnough(): void

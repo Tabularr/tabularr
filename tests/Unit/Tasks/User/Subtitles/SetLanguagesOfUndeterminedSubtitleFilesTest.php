@@ -9,6 +9,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagChecker;
@@ -93,7 +94,7 @@ final class SetLanguagesOfUndeterminedSubtitleFilesTest extends TestCase
 
         self::assertTrue($outcome->isSkipped());
         self::assertSame('Tabularr is not sure which language the text is in, because there is too little text to tell', $outcome->report?->summary);
-        self::assertContains('To choose its language, select the file and open Edit Subtitles.', self::lines($outcome));
+        self::assertContains('To choose its language, select the file and open ' . NameMark::of('Edit Subtitles') . '.', self::lines($outcome));
         self::assertFileExists($source);
         self::assertSame(['Show - S01E05.srt'], self::names($this->dir));
     }
@@ -105,7 +106,7 @@ final class SetLanguagesOfUndeterminedSubtitleFilesTest extends TestCase
         $outcome = self::outcome($this->task(['languages' => ['en']])->processItem(new TaskRunFile($source)));
 
         self::assertTrue($outcome->isSkipped());
-        self::assertSame('The text reads as Spanish, which is not in Languages to Set', $outcome->report?->summary);
+        self::assertSame(NameMark::fromStars('The text reads as Spanish, which is not in *Languages to Set*'), $outcome->report?->summary);
         self::assertFileExists($source);
     }
 

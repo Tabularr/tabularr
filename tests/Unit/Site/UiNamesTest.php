@@ -34,6 +34,25 @@ final class UiNamesTest extends TestCase
     }
 
     /**
+     * A text the app writes with a name between asterisks, which `NameMark::fromStars()` marks,
+     * reads as the same words without them, so a page may quote the whole text as the app shows it.
+     */
+    public function testATextWithAStarredNameIsReadWithoutTheStars(): void
+    {
+        $repository = $this->createTemporaryDirectory('ui-names');
+        mkdir($repository . '/src');
+        mkdir($repository . '/web/assets/js/app', 0o777, true);
+        file_put_contents($repository . '/src/Reason.php', <<<'PHP'
+            <?php
+            const NO_TRACK = 'No subtitle track matches the *Tracks* options';
+            PHP);
+
+        $names = UiNames::fromRepository($repository, new AppNames([]));
+
+        self::assertTrue($names->has('No subtitle track matches the Tracks options'));
+    }
+
+    /**
      * A button that shows an icon alone is named by an attribute, and when PHP prints into the same
      * tag, the source reader sees the attribute only inside a cut tag and finds no name there. The
      * names file lists such a button and a menu item from the views, so a page may mark both.

@@ -85,6 +85,15 @@ describe('confirmAsk — dialog width', () => {
         await long;
     });
 
+    it('draws a name a line of the list marks as a name, and no mark as a character', async () => {
+        const result = confirmAsk({message: 'Delete these runs?', list: ['The runs, from the \u2061Tasks\u2062 page and every report of past runs']});
+        const item = document.querySelector('.confirm-dialog__list li');
+        expect([...item.querySelectorAll('.option-name')].map((span) => span.textContent)).toEqual(['Tasks']);
+        expect(item.textContent).toBe('The runs, from the Tasks page and every report of past runs');
+        cancelBtn().click();
+        await result;
+    });
+
     it('respects an explicit narrow width', async () => {
         const result = confirmAsk({message: 'Delete these file records?', list: ['One', 'Two', 'Three'], size: 'sm'});
         expect(document.querySelector('.confirm-dialog')).not.toBeNull();

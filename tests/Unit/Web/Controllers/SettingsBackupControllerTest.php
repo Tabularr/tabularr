@@ -21,6 +21,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Realtime\Mercure\MercureEvent;
@@ -646,8 +647,8 @@ final class SettingsBackupControllerTest extends TestCase
         $library = $this->controller->supportExportDownloadTicket($this->supportRouted('POST', 'support-export_0.1.0_20261205_101500.db.gz'));
 
         self::assertSame(404, $logs->getStatusCode());
-        self::assertStringContainsString('That support file is gone from the support folder. Choose Create Log Export in the Support section of the Logs page in Settings to write a new one.', $logs->getBody());
-        self::assertStringContainsString('That support file is gone from the support folder. Choose Create Export in the Support section of the Logs page in Settings to write a new one.', $library->getBody());
+        self::assertStringContainsString(NameMark::fromStars('That support file is gone from the support folder. Choose Create Log Export in the *Support* section of the *Logs* page in *Settings* to write a new one.'), $logs->getBody());
+        self::assertStringContainsString(NameMark::fromStars('That support file is gone from the support folder. Choose Create Export in the *Support* section of the *Logs* page in *Settings* to write a new one.'), $library->getBody());
     }
 
     /** The jobs the support listing asks whether the newest run of an export failed. */
@@ -1139,7 +1140,7 @@ final class SettingsBackupControllerTest extends TestCase
             'staged, and it lands on the next start' => [
                 ['deferred' => true, 'restarting' => false],
                 true,
-                'applied the next time Tabularr starts, and until then the Cancel Restore button on the ' . SettingsPath::Status->value . ' page cancels it',
+                'applied the next time Tabularr starts, and until then the Cancel Restore button on the ' . NameMark::of(SettingsPath::Status->value) . ' page cancels it',
                 null,
             ],
             'applied now' => [
@@ -1400,7 +1401,7 @@ final class SettingsBackupControllerTest extends TestCase
             ['backupCreatePartial', TaskKeys::of(BackUpDatabaseSystemTask::class), 'backup-actions-status', 'backup', 'The backup'],
             ['supportExportPartial', TaskKeys::of(CreateSupportExportSystemTask::class), 'support-export-status', 'support-export', 'The support export'],
             ['supportLogsExportPartial', TaskKeys::of(SupportLogsExportSystemTask::class), 'support-logs-export-status', 'support-logs-export', 'The support log export'],
-            ['databaseOptimizePartial', TaskKeys::of(DatabaseOptimizeSystemTask::class), 'maintenance-actions-status', 'optimize', 'Optimize Databases'],
+            ['databaseOptimizePartial', TaskKeys::of(DatabaseOptimizeSystemTask::class), 'maintenance-actions-status', 'optimize', NameMark::of('Optimize Databases')],
         ] as $action) {
             foreach (['failed', 'queued', 'starting'] as $state) {
                 $rows[$action[0] . ':' . $state] = [...$action, $state === 'failed', $state];

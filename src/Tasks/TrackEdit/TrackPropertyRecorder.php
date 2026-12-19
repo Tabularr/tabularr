@@ -10,6 +10,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -80,7 +81,7 @@ class TrackPropertyRecorder
         $after = $this->read($path, $before);
         $stat = $this->fileStat($path);
         if ($after->isFailure() || $stat === null) {
-            $this->logger->warning('The tracks were edited, but File History cannot write them back: ' . LogText::path($path), LogCategory::forClass(self::class));
+            $this->logger->warning(NameMark::fromStars('The tracks were edited, but *File History* cannot write them back: ') . LogText::path($path), LogCategory::forClass(self::class));
             return;
         }
 

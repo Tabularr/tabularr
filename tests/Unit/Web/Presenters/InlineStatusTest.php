@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Presenters;
 
+use App\Core\Utils\NameMark;
 use App\Web\Config\Icon;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\StatusTone;
@@ -22,6 +23,15 @@ final class InlineStatusTest extends TestCase
         self::assertSame(
             '<div class="inline-status"><span class="inline-status__text">Testing connection…</span></div>',
             InlineStatus::html('Testing connection…'),
+        );
+    }
+
+    /** A name the message marks is drawn as a name, and the rest of the message is escaped. */
+    public function testANameTheMessageMarksIsDrawnAsAName(): void
+    {
+        self::assertSame(
+            '<div class="inline-status"><span class="inline-status__text">Open &lt;it&gt; on the <span class="option-name">Metadata Matches</span> page.</span></div>',
+            InlineStatus::html(NameMark::fromStars('Open <it> on the *Metadata Matches* page.')),
         );
     }
 

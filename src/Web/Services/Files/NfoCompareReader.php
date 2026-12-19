@@ -9,6 +9,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\NameMark;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\Nfo\Scan\NfoRole;
 use App\Nfo\Writing\NfoFillRefusal;
@@ -54,7 +55,7 @@ class NfoCompareReader
         }
         $run = $job->getValue();
         if (!$run instanceof TaskJob || $run->taskKey !== $this->taskRegistry->keyFor(WriteNfoFiles::class) || !$run->isDryRun()) {
-            return self::refused('Only a dry run of Write NFO Files can be compared');
+            return self::refused(NameMark::fromStars('Only a dry run of *Write NFO Files* can be compared'));
         }
         $options = $this->optionsOf($run);
         $target = $this->target($path, $options->movieNfo);
@@ -81,8 +82,8 @@ class NfoCompareReader
                 NfoPlanKind::Locked   => 'The NFO file is locked, so no run writes it',
                 NfoPlanKind::NotAFile => 'Something else is where the NFO file would be',
                 NfoPlanKind::Unfillable => $plan->refusal === NfoFillRefusal::NotWhole
-                    ? 'The NFO file cannot be read whole, so Fill Missing Tags leaves it as it is'
-                    : 'The NFO file\'s encoding cannot hold the tags, so Fill Missing Tags leaves it as it is',
+                    ? NameMark::fromStars('The NFO file cannot be read whole, so *Fill Missing Tags* leaves it as it is')
+                    : NameMark::fromStars('The NFO file\'s encoding cannot hold the tags, so *Fill Missing Tags* leaves it as it is'),
                 default               => 'Nothing names it, so no NFO file would be written',
             });
         }

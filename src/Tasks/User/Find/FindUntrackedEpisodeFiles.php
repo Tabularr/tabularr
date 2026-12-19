@@ -99,7 +99,7 @@ class FindUntrackedEpisodeFiles extends AbstractBatchProcessor
     private const string NOT_SERIES = 'This task checks episode files only';
 
     #[SkipReason(when: 'The file\'s extension is not in *Extensions to Compare*, so a subtitle or an image is never reported.')]
-    private const string OUTSIDE_EXTENSIONS = 'The file is outside Extensions to Compare';
+    private const string OUTSIDE_EXTENSIONS = 'The file is outside *Extensions to Compare*';
 
     #[SkipReason(when: 'Sonarr lists the file as the episode\'s file.')]
     private const string TRACKED = '{manager} tracks this file';

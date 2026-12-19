@@ -12,6 +12,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashEmptier;
 use App\Library\Files\TrashLedgerSource;
@@ -52,11 +53,11 @@ final class TrashEmptySystemTask implements ExecutableTask
             return $applied;
         }
         if (TrashLedgerSource::tryFrom($this->option('trash_source', SettingsRegistry::SYSTEM_TRASH_EMPTY_SOURCE)) === null) {
-            return Result::invalidArgumentFailure('Empty Trash names an unknown source.', LogLevel::Error);
+            return Result::invalidArgumentFailure(NameMark::fromStars('*Empty Trash* names an unknown source.'), LogLevel::Error);
         }
 
         return $this->selection() === false
-            ? Result::invalidArgumentFailure('Empty Trash needs its selected rows as a JSON list of row keys.', LogLevel::Error)
+            ? Result::invalidArgumentFailure(NameMark::fromStars('*Empty Trash* needs its selected rows as a JSON list of row keys.'), LogLevel::Error)
             : Result::success();
     }
 
@@ -70,7 +71,7 @@ final class TrashEmptySystemTask implements ExecutableTask
         }
         $selection = $this->selection();
         if ($selection === false) {
-            return Result::invalidArgumentFailure('Empty Trash needs its selected rows as a JSON list of row keys.', LogLevel::Error);
+            return Result::invalidArgumentFailure(NameMark::fromStars('*Empty Trash* needs its selected rows as a JSON list of row keys.'), LogLevel::Error);
         }
 
         $emptied = $this->emptier->empty(
@@ -90,7 +91,7 @@ final class TrashEmptySystemTask implements ExecutableTask
         if ($counts['deleted'] > 0) {
             $measured = $this->launcher->measure();
             if ($measured->isFailureOrNoOp()) {
-                $this->logger->warning('The folder measurement after Empty Trash could not be queued: ' . $measured->getMessage(), LogCategory::forClass(self::class));
+                $this->logger->warning(NameMark::fromStars('The folder measurement after *Empty Trash* could not be queued: ') . $measured->getMessage(), LogCategory::forClass(self::class));
             }
         }
 

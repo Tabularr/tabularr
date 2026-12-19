@@ -8,6 +8,7 @@ use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\ScriptTaskApi;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 
 /**
  * The check that deferred a file, independently of the program that may own it.
@@ -47,7 +48,7 @@ enum FileUseCause: string
             self::IncompleteTail => 'with an incomplete media tail',
             self::RecentModification => 'recently modified',
             self::HardLink => 'hard-linked',
-            self::DetailedMediaInfo => 'waiting for Detailed MediaInfo',
+            self::DetailedMediaInfo => NameMark::fromStars('waiting for *Detailed MediaInfo*'),
             self::StatisticsWriter => 'waiting for Tabularr to read which program wrote their statistics tags',
             self::Other => 'reported in use',
         };

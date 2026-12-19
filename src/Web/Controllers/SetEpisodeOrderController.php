@@ -16,6 +16,7 @@ use App\Core\Utils\CsvWriter;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\EpisodeOrders\OrderServer;
 use App\MediaServer\EpisodeOrders\OrderTarget;
@@ -185,7 +186,7 @@ final class SetEpisodeOrderController
     {
         $titleId = $request->getRouteId();
         if ($titleId === null) {
-            $this->logger->notice('Set Episode Order fetched no orders: the request named no series.', LogCategory::forClass(self::class));
+            $this->logger->notice(NameMark::fromStars('*Set Episode Order* fetched no orders: the request named no series.'), LogCategory::forClass(self::class));
 
             return ApiResponder::error('That series is no longer in the library.', 422, 'invalid_argument');
         }
@@ -433,7 +434,7 @@ final class SetEpisodeOrderController
     {
         $connection = $this->preview->connection($request->getStringInput('connection'));
         if ($connection === null) {
-            $this->logger->notice('The series of Set Episode Order were not checked: the connection is gone.', LogCategory::forClass(self::class));
+            $this->logger->notice(NameMark::fromStars('The series of *Set Episode Order* were not checked: the connection is gone.'), LogCategory::forClass(self::class));
 
             return ApiResponder::error('That media server is no longer connected.', 422, 'invalid_argument');
         }
@@ -467,7 +468,7 @@ final class SetEpisodeOrderController
         $connection = $this->preview->connection($request->getStringInput('connection'));
         $titleIds = self::titles($request);
         if ($titleIds === [] || $connection === null) {
-            $this->logger->notice('Set Episode Order did not look for new orders: the series or the connection is gone.', LogCategory::forClass(self::class));
+            $this->logger->notice(NameMark::fromStars('*Set Episode Order* did not look for new orders: the series or the connection is gone.'), LogCategory::forClass(self::class));
 
             return ApiResponder::error('That series is no longer on the media server.', 422, 'invalid_argument');
         }
@@ -481,7 +482,7 @@ final class SetEpisodeOrderController
             ],
         ])->log($this->resultHandler, __METHOD__);
         if ($launched->isFailure()) {
-            $this->logger->notice('Look for New Orders was not started: ' . $launched->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->notice(NameMark::fromStars('*Look for New Orders* was not started: ') . $launched->getMessage(), LogCategory::forClass(self::class));
 
             return ApiResponder::error(ReaderMessage::of($launched), 422, 'invalid_argument');
         }
@@ -589,7 +590,7 @@ final class SetEpisodeOrderController
             $request->getBoolInput('dry_run'),
         );
         if ($launched->isFailure()) {
-            $this->logger->notice('Set Episode Order in Media Servers was not started: ' . $launched->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->notice(NameMark::fromStars('*Set Episode Order in Media Servers* was not started: ') . $launched->getMessage(), LogCategory::forClass(self::class));
 
             return ApiResponder::error(ReaderMessage::of($launched), 422, 'invalid_argument');
         }

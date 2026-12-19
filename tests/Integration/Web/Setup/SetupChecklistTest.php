@@ -15,6 +15,7 @@ use App\Core\Cache\VersionedCache;
 use App\Core\Lifecycle\InstallShape;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Watch\WatcherCapability;
 use App\Scheduling\ScheduleSeeder;
@@ -168,7 +169,7 @@ final class SetupChecklistTest extends SettingsControllerFixture
         self::assertLine($lines['Trash Folder'], SetupMark::Warn, 'Not set', 'Trashed files go to a hidden .trash folder in each library folder');
         self::assertSame(SettingsDestination::Trash, $lines['Trash Folder']->destination);
         self::assertSame('Off', $lines['Library Scan']->value, 'No schedule was seeded, so the scan reads as off.');
-        self::assertSame('Folder watching on 1 of 2 folders, Get Recent Changes from Managers and Servers off', $lines['Library Scan']->detail);
+        self::assertSame(NameMark::fromStars('Folder watching on 1 of 2 folders, *Get Recent Changes from Managers and Servers* off'), $lines['Library Scan']->detail);
         self::assertSame('Every backup kept', $lines['Backups and Updates']->detail);
     }
 

@@ -714,7 +714,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                                 <?= $rowPresenter->catchUpBadge($job) ?>
                                 <?= $rowPresenter->reviewedBadge($job, $dateFormatter, $runLinks) ?>
                                 <?php if ($job->retryOfJobId !== null): ?>
-                                    <span class="td-row-link">Retry of <?= $rowPresenter->runLink($job->retryOfJobId) ?></span>
+                                    <span class="td-row-link"><?= $job->ranAgain() ? 'Run again from' : 'Retry of' ?> <?= $rowPresenter->runLink($job->retryOfJobId) ?></span>
                                 <?php endif; ?>
                                 <?php if ($job->realRunOfJobId !== null): ?>
                                     <span class="td-row-link">Real run of <?= $rowPresenter->runLink($job->realRunOfJobId) ?></span>

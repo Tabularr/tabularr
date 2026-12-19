@@ -21,6 +21,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Libraries\FolderGroupCountCacheRepository;
@@ -698,7 +699,7 @@ class MediaTableRepository
         }
         $total = $state->knownTotalRows ?? $block['total_files'];
         $this->logger->debug(sprintf(
-            'Table generated from the kept Flat view order in %.2fms (fetched_rows=%d total_rows=%s page=%d sort=%s dir=%s).',
+            NameMark::fromStars('Table generated from the kept *Flat* view order in %.2fms (fetched_rows=%d total_rows=%s page=%d sort=%s dir=%s).'),
             ($this->monotonicClock->now() - $startedAt) * 1000,
             count($rows->getValue()['rows']),
             CountFormatter::format($total),

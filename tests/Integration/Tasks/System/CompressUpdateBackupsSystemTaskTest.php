@@ -14,6 +14,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\GzipFile;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\AfterStartupLauncher;
 use App\Tasks\Execution\Context\TaskExecutionContext;
@@ -102,7 +103,7 @@ final class CompressUpdateBackupsSystemTaskTest extends TestCase
 
         $outcome = $this->runTask();
 
-        self::assertSame('Compress Update Backups compressed nothing, because Compress Backups is off on the Settings → Backups page.', $outcome->message);
+        self::assertSame(NameMark::fromStars('*Compress Update Backups* compressed nothing, because *Compress Backups* is off on the *Settings → Backups* page.'), $outcome->message);
         self::assertFileExists($copy);
         self::assertFileDoesNotExist($copy . GzipFile::SUFFIX);
     }

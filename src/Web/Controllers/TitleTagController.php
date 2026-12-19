@@ -16,6 +16,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ImportLimit;
 use App\Core\Utils\Json;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\TitleTags\Models\AppTagChange;
 use App\Library\TitleTags\Models\RuleTagSend;
@@ -214,7 +215,7 @@ final class TitleTagController
         }
 
         return $this->pane->answer($request, $request->getBoolInput('enabled', true)
-            ? 'Rule saved. The next Sync Title Tags run applies it, and Run Now applies it at once.' . $sendNote
+            ? NameMark::fromStars('Rule saved. The next *Sync Title Tags* run applies it, and *Run Now* applies it at once.') . $sendNote
             : 'Rule saved. It is off, so nothing runs it.');
     }
 
@@ -629,8 +630,8 @@ final class TitleTagController
         if ($rules !== []) {
             $sentences[] = sprintf(
                 count($rules) === 1
-                    ? 'The rule %s arrived turned off, because a file starts no work by itself. Check it on the Auto Tagging page of %s, and turn it on there.'
-                    : 'The rules %s arrived turned off, because a file starts no work by itself. Check each one on the Auto Tagging page of %s, and turn it on there.',
+                    ? NameMark::fromStars('The rule %s arrived turned off, because a file starts no work by itself. Check it on the *Auto Tagging* page of %s, and turn it on there.')
+                    : NameMark::fromStars('The rules %s arrived turned off, because a file starts no work by itself. Check each one on the *Auto Tagging* page of %s, and turn it on there.'),
                 ListWords::joined($rules),
                 AppLink::text(SettingsDestination::Tags),
             );

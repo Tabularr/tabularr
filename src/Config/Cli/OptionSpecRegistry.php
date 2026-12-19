@@ -6,6 +6,7 @@ namespace App\Config\Cli;
 
 use App\Config\CliOptions;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 
 /**
@@ -303,7 +304,7 @@ final class OptionSpecRegistry
                 OptionSpec::TYPE_BOOL,
                 $bool(static fn(CliOptions $o, bool $v) => $o->setCheckFileUse($v)),
                 '<bool>',
-                'Skip files another program is writing, encoding, or playing (the checks in ' . SettingsPath::Tasks->value . ')',
+                'Skip files another program is writing, encoding, or playing (the checks in ' . NameMark::of(SettingsPath::Tasks->value) . ')',
             ),
             new OptionSpec(
                 'update-version-tag',

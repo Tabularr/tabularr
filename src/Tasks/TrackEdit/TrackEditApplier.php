@@ -10,6 +10,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Display\ServiceKind;
 use App\MediaInfo\Models\MediaInfoRecord;
@@ -87,7 +88,7 @@ final class TrackEditApplier
     {
         $container = strtolower($item->getExtension());
         if (!VideoContainers::has(VideoContainers::EDIT_TRACKS, $container)) {
-            return Result::successWithObject(TrackEditDisposition::Skipped, 'Edit Tracks cannot write the tracks of a file in the "' . $container . '" container.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+            return Result::successWithObject(TrackEditDisposition::Skipped, NameMark::fromStars('*Edit Tracks* cannot write the tracks of a file in the "') . $container . '" container.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
         $safety = $this->validateSourceInventory($item, $entry, $record)->log($this->resultHandler, __METHOD__);
         if ($safety->isFailure()) {
@@ -104,7 +105,7 @@ final class TrackEditApplier
         $this->logger->debug('mode=' . $mode . ' for ' . LogText::path($item->getRealPath()), LogCategory::forClass(self::class));
 
         return match ($mode) {
-            self::MODE_SKIP => Result::successWithObject(TrackEditDisposition::Skipped, 'Edit Tracks cannot write the tracks of a file in the "' . $container . '" container.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class)),
+            self::MODE_SKIP => Result::successWithObject(TrackEditDisposition::Skipped, NameMark::fromStars('*Edit Tracks* cannot write the tracks of a file in the "') . $container . '" container.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class)),
             self::MODE_NOCHANGE => Result::successWithObject(TrackEditDisposition::Completed, 'The file already conforms, so there is nothing to do.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class)),
             self::MODE_PROPS => $this->applyMkvProps($item, $entry, $record, $dryRun),
             self::MODE_REMUX => $this->applyMkvRemux($item, $entry, $record, $dryRun),

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Fixing;
 
+use App\Core\Utils\NameMark;
+
 /**
  * Why a fix changed a cue, one case per step of the fix that can change one.
  *
@@ -121,7 +123,7 @@ enum FixReason: string
     public function sentence(): string
     {
         return $this->label() . ' ' . match ($this) {
-            self::Cleaned => 'corrected the text of the cue or removed it, as Clean Subtitle Files does',
+            self::Cleaned => NameMark::fromStars('corrected the text of the cue or removed it, as *Clean Subtitle Files* does'),
             self::Unparsed => 'left out a cue the fixer could not read',
             self::TextNormalized => 'repaired a mistake in the text of the cue',
             self::TextRestyled => 'rewrote the punctuation, the capitals, or the spaces of the cue',

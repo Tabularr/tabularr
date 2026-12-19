@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration\Web\Controllers;
 
 use App\Core\Files\UnreachableRootGuard;
+use App\Core\Utils\NameMark;
 use App\Web\Controllers\MediaTableController;
 use App\Web\Http\Request;
 use App\Web\Models\MediaQueryState;
@@ -108,7 +109,7 @@ final class MediaFolderOutlineDatabaseTest extends ControllerDatabaseTest
             $this->assertJsonResponse(
                 $this->service(MediaTableController::class)->folderOutline($this->request($query)),
                 422,
-                ['ok' => false, 'error' => 'Only Folder View lists its folders.'],
+                ['ok' => false, 'error' => NameMark::fromStars('Only *Folder View* lists its folders.')],
             );
         }
     }

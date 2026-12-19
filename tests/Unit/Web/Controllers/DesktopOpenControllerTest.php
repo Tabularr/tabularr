@@ -12,6 +12,7 @@ use App\Core\Platform\HostPlatform;
 use App\Core\Process\CommandLine;
 use App\Core\Process\DesktopOpenAction;
 use App\Core\Process\DesktopOpener;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Web\Controllers\DesktopOpenController;
 use App\Web\Http\Request;
@@ -89,7 +90,7 @@ final class DesktopOpenControllerTest extends TestCase
         self::assertStringContainsString('machine Tabularr runs on', $response->getBody());
         self::assertSame([], $this->spawner->argvs());
         self::assertSame(
-            ['Refused a desktop open from 127.0.0.1: relayed by a proxy outside Trusted Proxies.'],
+            [NameMark::fromStars('Refused a desktop open from 127.0.0.1: relayed by a proxy outside *Trusted Proxies*.')],
             $this->logger->messagesAt(LogLevel::Warning),
         );
     }

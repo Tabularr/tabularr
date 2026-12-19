@@ -10,6 +10,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\LibraryRepository;
 use App\Library\TitleTags\TitleTagRepository;
@@ -461,7 +462,7 @@ class MediaTableContextResolver
     {
         return sprintf(
             'The column preset "%s" could not be read, so the table shows the default columns. Choose another'
-            . ' preset in the Columns menu, or choose the columns you want and save them as "%s" again.',
+            . NameMark::fromStars(' preset in the *Columns* menu, or choose the columns you want and save them as "%s" again.'),
             $presetName,
             $presetName,
         );
@@ -506,7 +507,7 @@ class MediaTableContextResolver
         WorkFolderScope::apply($state, $idsResult->getValue());
 
         /** @var Result<null> */
-        return Result::success('Work folder scope applied.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::success(NameMark::fromStars('*Work folder* scope applied.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

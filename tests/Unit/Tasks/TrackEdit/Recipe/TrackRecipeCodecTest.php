@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\TrackEdit\Recipe;
 
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Tasks\TrackEdit\Recipe\TrackRecipeCodec;
 use App\Tasks\TrackEdit\Recipe\V2\TrackCustomRuleParser;
 use App\Tasks\TrackEdit\Recipe\V2\TrackRecipeV2Factory;
@@ -89,7 +90,7 @@ final class TrackRecipeCodecTest extends TestCase
             $this->parser(),
         );
         self::assertTrue($result->isInvalidArgumentFailure());
-        self::assertSame('Unknown Edit Tracks option: bogus', $result->getMessage());
+        self::assertSame(NameMark::fromStars('Unknown *Edit Tracks* option: bogus'), $result->getMessage());
     }
 
     public function testNegativeTimeoutIsRejected(): void

@@ -578,8 +578,8 @@ async function bulkDelete() {
 }
 
 /**
- * The toast for a whole-task retry that started: the new run's number, and whether it waits
- * in the queue or joined a run already queued with the same work.
+ * The toast for a Run Again that started the whole task again: the new run's number, and whether
+ * it waits in the queue or joined a run already queued with the same work.
  *
  * @param {{job_id?: number, status?: string, deduplicated?: boolean}} data  the launch payload
  * @returns {string}
@@ -587,13 +587,13 @@ async function bulkDelete() {
 function retriedMessage(data) {
     const jobId = Number(data?.job_id || 0);
     if (data?.deduplicated === true) {
-        return "The retry joined task #" + jobId + ", which was already queued.";
+        return "Running again in task #" + jobId + ", which was already queued.";
     }
     if (data?.status === "queued") {
-        return "The retry is queued as task #" + jobId + ".";
+        return "Running again as task #" + jobId + ", which waits in the queue.";
     }
 
-    return "Retrying as task #" + jobId + ".";
+    return "Running again as task #" + jobId + ".";
 }
 
 /**

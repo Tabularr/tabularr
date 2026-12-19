@@ -15,6 +15,7 @@ use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
@@ -53,7 +54,7 @@ use DI\NotFoundException;
     stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
         'reason' => 'It rebuilds the container and copies every track as it is, so the output holds no choice a person could correct.',
     ]),
-    description  : 'Videos whose audio or video track MediaInfo cannot see are reported, and remuxed when Rebuild Unreadable Containers is on.',
+    description  : 'Videos whose audio or video track MediaInfo cannot see are reported, and remuxed when ' . NameMark::OPEN . 'Rebuild Unreadable Containers' . NameMark::CLOSE . ' is on.',
     icon         : 'fa-bandage',
     category     : 'fix',
     defaults     : [
@@ -97,8 +98,8 @@ class RepairUnreadableContainers extends AbstractBatchProcessor implements HasRe
     #[SkipReason(when: 'MediaInfo sees at least one audio track and one video track in the file.')]
     private const string HAS_AUDIO_AND_VIDEO = 'The file has audio and video tracks';
 
-    #[SkipReason(when: 'MediaInfo sees no audio track or no video track, and Rebuild Unreadable Containers is off, so the task only reports it.', blocked: true)]
-    private const string REBUILD_OFF = 'The file is missing an audio or video track. Rebuild Unreadable Containers is off';
+    #[SkipReason(when: 'MediaInfo sees no audio track or no video track, and *Rebuild Unreadable Containers* is off, so the task only reports it.', blocked: true)]
+    private const string REBUILD_OFF = 'The file is missing an audio or video track. *Rebuild Unreadable Containers* is off';
 
     public function __construct(
         Config            $config,

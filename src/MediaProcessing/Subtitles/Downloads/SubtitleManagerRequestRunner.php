@@ -22,6 +22,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\DeleteReason;
 use App\Library\Files\MediaFileLifecycleRepository;
@@ -201,14 +202,14 @@ class SubtitleManagerRequestRunner
         // The other subtitle now at the name is the row's next content, which the hook Bazarr
         // calls for it, or the next scan, records, so the row is not marked gone.
         if ($this->fileExists($path)) {
-            return [SubtitleManagerRequestState::Done, SubtitleRequestSentence::same($connection->name . ' deleted the subtitle, keeps it from being downloaded again, and saved another one at its name, which New Subtitles lists in its place.'), null, null, false, false];
+            return [SubtitleManagerRequestState::Done, SubtitleRequestSentence::same($connection->name . NameMark::fromStars(' deleted the subtitle, keeps it from being downloaded again, and saved another one at its name, which *New Subtitles* lists in its place.')), null, null, false, false];
         }
         $gone = $this->lifecycle->softDeleteFile($request->mediaFileId, DbClock::now(), DeleteReason::MISSING)->log($this->resultHandler, __METHOD__);
         if ($gone->isFailure()) {
             $this->logger->warning('Tabularr could not record that ' . LogText::name($connection->name) . ' deleted ' . LogText::path($path) . ', so the next scan records it.', LogCategory::forClass(self::class));
         }
 
-        return [SubtitleManagerRequestState::Done, SubtitleRequestSentence::same($connection->name . ' deleted the subtitle, keeps it from being downloaded again, and searches for another one, which New Subtitles lists when ' . $connection->name . ' downloads it.'), null, null, false, false];
+        return [SubtitleManagerRequestState::Done, SubtitleRequestSentence::same($connection->name . NameMark::fromStars(' deleted the subtitle, keeps it from being downloaded again, and searches for another one, which *New Subtitles* lists when ') . $connection->name . ' downloads it.'), null, null, false, false];
     }
 
     /**
@@ -333,7 +334,7 @@ class SubtitleManagerRequestRunner
         if ($notRead->wasLeftOut($connection->name) || !$notRead->has($connection->name) && $this->reach->heldUnavailable($connection, $notRead)) {
             $since = rtrim($notRead->briefly($connection->name), '.');
             $because = ' was not sent, because ' . ($since !== '' ? $since : $connection->name . ' is unavailable')
-                . '. Check ' . $connection->name . ' on the Connections page of Settings, and try again once it is available.';
+                . '. Check ' . $connection->name . NameMark::fromStars(' on the *Connections* page of *Settings*, and try again once it is available.');
 
             return SubtitleRequestSentence::named('The request' . $because, $name, 'The request about ' . $name . $because);
         }

@@ -13,6 +13,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\TaskPresetRepository;
 use App\Tasks\Execution\TaskRegistry;
@@ -90,7 +91,7 @@ final class TriggerRepositoryTest extends TestCase
     public function testATriggerOfAPresetThatRemovesByPositionAloneIsRefused(): void
     {
         $task = TaskKeys::of(\App\Tasks\User\Audio\RemoveAudioTracks::class);
-        $sentence = 'Remove Audio Tracks cannot be started by a trigger with Audio Positions to Remove as its only rule, because another app calls a trigger again for the same video, and each call removes the audio track that moved into that position.';
+        $sentence = NameMark::fromStars('*Remove Audio Tracks* cannot be started by a trigger with *Audio Positions to Remove* as its only rule, because another app calls a trigger again for the same video, and each call removes the audio track that moved into that position.');
         $preset = self::assertSucceeded($this->presets->createPreset('Second track', $task, '', ['track_positions' => ['2']]));
 
         $refused = $this->triggers->create('On import', 'sonarr', $task, [$preset], null, true);

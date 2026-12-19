@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Lifecycle;
 
 use App\Config\AppDataRoot;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 
 /**
@@ -207,10 +208,10 @@ enum ContainerData: string
                 . ' and Docker Desktop deletes the volume without a name with it.';
         }
         if ($this === self::Memory) {
-            return 'This container keeps the data only while it runs, so make a backup under ' . SettingsPath::Backups->value . ' first, so that the copy holds one,'
+            return 'This container keeps the data only while it runs, so make a backup under ' . NameMark::of(SettingsPath::Backups->value) . ' first, so that the copy holds one,'
                 . ' and copy the data out with the commands below before anything stops the container. They put the line "' . self::movedLine() . '" in place of what mounts '
                 . $root . ' ' . self::lineGoes() . (self::isDockerDesktop() ? ', copy the data into the new volume,' : '') . ' and start the container again.'
-                . ' The copy is taken while Tabularr runs, so if the new container reports a damaged database, restore that backup under ' . SettingsPath::Backups->value . '.';
+                . ' The copy is taken while Tabularr runs, so if the new container reports a damaged database, restore that backup under ' . NameMark::of(SettingsPath::Backups->value) . '.';
         }
 
         return 'Copy the data out before you change anything else, then add the line "' . self::movedLine() . '" '

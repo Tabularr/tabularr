@@ -15,6 +15,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 
 /**
  * Backs up the outgoing database at a start, just before a waiting restore lands over it.
@@ -90,7 +91,7 @@ final readonly class LandingBackup
             return $this->inUse();
         }
         if (!$this->copies->isOn($db, 'backups.auto_backup_before_restore')) {
-            return $this->outcome(OutgoingBackup::notNeeded(), 'Backup Before Restore is off.');
+            return $this->outcome(OutgoingBackup::notNeeded(), NameMark::fromStars('*Backup Before Restore* is off.'));
         }
 
         // A backup that was stopped while it copied left its half copy, which goes before this

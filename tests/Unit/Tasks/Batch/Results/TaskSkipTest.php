@@ -139,6 +139,21 @@ final class TaskSkipTest extends TestCase
     }
 
     /**
+     * A note may stand for several parts, such as every track left for one cause, and the task then
+     * gives the number of parts as `count`, so the general reason counts the parts rather than the notes.
+     */
+    public function testACountTheTaskGivesCountsThePartsOfNotesThatStandForSeveral(): void
+    {
+        $report = TaskSkip::fromNotes('{count} subtitles were left as they were, for {reasons} different reasons', [
+            new SkipNote(TaskSkip::of('{count} subtitles are empty', count: 2), 'Empty: Track 2, Track 3'),
+            new SkipNote(TaskSkip::of('1 subtitle is already clean'), 'Already clean: Track 4'),
+        ], count: 3)->report();
+
+        self::assertSame('3 subtitles were left as they were, for 2 different reasons', $report->summary);
+        self::assertSame(['Empty: Track 2, Track 3', 'Already clean: Track 4'], self::texts($report->details));
+    }
+
+    /**
      * @param list<FileReportDetail> $details
      * @return list<string>
      */

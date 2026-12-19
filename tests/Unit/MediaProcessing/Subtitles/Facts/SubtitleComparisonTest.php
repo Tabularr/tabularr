@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Facts;
 
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonStatus;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
@@ -29,13 +30,13 @@ final class SubtitleComparisonTest extends TestCase
         yield 'late' => [
             self::found(-1400, SubtitleSpeed::None),
             'Runs 1.4 s late',
-            'This subtitle is about 1.4 seconds late against the English subtitle inside the video. Moved 1.4 seconds earlier, 412 of its 450 spoken lines start within half a second of the same line there. Basic Sync opens with that offset filled in, so you can watch it on the video before you apply it.',
+            NameMark::fromStars('This subtitle is about 1.4 seconds late against the English subtitle inside the video. Moved 1.4 seconds earlier, 412 of its 450 spoken lines start within half a second of the same line there. *Basic Sync* opens with that offset filled in, so you can watch it on the video before you apply it.'),
             true, false, false,
         ];
         yield 'early, paired by timing' => [
             self::found(2000, SubtitleSpeed::None, SubtitleTimingMethod::Timing),
             'Runs 2 s early',
-            'This subtitle is about 2 seconds early against the English subtitle inside the video. Moved 2 seconds later, 412 of its 450 spoken lines start within half a second of a line there. Basic Sync opens with that offset filled in, so you can watch it on the video before you apply it.',
+            NameMark::fromStars('This subtitle is about 2 seconds early against the English subtitle inside the video. Moved 2 seconds later, 412 of its 450 spoken lines start within half a second of a line there. *Basic Sync* opens with that offset filled in, so you can watch it on the video before you apply it.'),
             true, false, false,
         ];
         yield 'lines up' => [
@@ -53,13 +54,13 @@ final class SubtitleComparisonTest extends TestCase
         yield 'another speed' => [
             self::found(-1400, SubtitleSpeed::PalToFilm),
             'Speed 25 to 23.976',
-            'This subtitle runs at another speed than the English subtitle inside the video. With the speed changed from 25 to 23.976 frames per second and the lines moved 1.4 seconds earlier, 412 of its 450 spoken lines start within half a second of the same line there. Basic Sync opens with that speed and offset filled in, so you can watch it on the video before you apply it.',
+            NameMark::fromStars('This subtitle runs at another speed than the English subtitle inside the video. With the speed changed from 25 to 23.976 frames per second and the lines moved 1.4 seconds earlier, 412 of its 450 spoken lines start within half a second of the same line there. *Basic Sync* opens with that speed and offset filled in, so you can watch it on the video before you apply it.'),
             true, false, false,
         ];
         yield 'another speed alone' => [
             self::found(100, SubtitleSpeed::FilmToPal),
             'Speed 23.976 to 25',
-            'This subtitle runs at another speed than the English subtitle inside the video. With the speed changed from 23.976 to 25 frames per second, 412 of its 450 spoken lines start within half a second of the same line there. Basic Sync opens with that speed filled in, so you can watch it on the video before you apply it.',
+            NameMark::fromStars('This subtitle runs at another speed than the English subtitle inside the video. With the speed changed from 23.976 to 25 frames per second, 412 of its 450 spoken lines start within half a second of the same line there. *Basic Sync* opens with that speed filled in, so you can watch it on the video before you apply it.'),
             true, false, false,
         ];
         yield 'unsure' => [

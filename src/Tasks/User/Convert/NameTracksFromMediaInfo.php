@@ -14,6 +14,7 @@ use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\DetailedMediaInfoField;
 use App\MediaInfo\DetailedMediaInfoNeed;
@@ -112,7 +113,7 @@ use App\Tasks\TrackEdit\TrackSnapshotService;
             'key'         => 'tracks_to_name',
             'type'        => 'select',
             'label'       => 'Tracks to Title',
-            'description' => 'Every Track replaces each title, which loses words MediaInfo cannot read, such as the names in a commentary title. Tracks with No Title leaves every title a track already has.',
+            'description' => NameMark::OPEN . 'Every Track' . NameMark::CLOSE . ' replaces each title, which loses words MediaInfo cannot read, such as the names in a commentary title. ' . NameMark::OPEN . 'Tracks with No Title' . NameMark::CLOSE . ' leaves every title a track already has.',
             'options'     => [
                 ['value' => self::TRACKS_EVERY, 'label' => 'Every Track'],
                 ['value' => self::TRACKS_UNTITLED, 'label' => 'Tracks with No Title'],
@@ -153,7 +154,7 @@ class NameTracksFromMediaInfo extends AbstractBatchProcessor implements UsesDeta
 
     private const string CATEGORY = self::class;
 
-    #[SkipReason(when: 'Each track the templates title already has the title its template gives, or *Tracks to Title* is Tracks with No Title and each such track has a title.')]
+    #[SkipReason(when: 'Each track the templates title already has the title its template gives, or *Tracks to Title* is *Tracks with No Title* and each such track has a title.')]
     private const string ALREADY_NAMED = 'Every track already has its title';
 
     public function __construct(
@@ -191,7 +192,7 @@ class NameTracksFromMediaInfo extends AbstractBatchProcessor implements UsesDeta
     #[\Override]
     public static function detailedMediaInfoLabelTitle(): string
     {
-        return "Waits for a file's Detailed MediaInfo before it titles the audio tracks with their format, because a fast read can give DTS for a DTS-HD Master Audio track and TrueHD for a TrueHD track with Atmos.";
+        return NameMark::fromStars("Waits for a file's *Detailed MediaInfo* before it titles the audio tracks with their format, because a fast read can give DTS for a DTS-HD Master Audio track and TrueHD for a TrueHD track with Atmos.");
     }
 
     #[\Override]

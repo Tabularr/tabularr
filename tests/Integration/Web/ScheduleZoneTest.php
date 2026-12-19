@@ -173,7 +173,8 @@ final class ScheduleZoneTest extends SettingsControllerFixture
         $response = $this->service(SettingsSaveController::class)->saveGeneralPage($this->post('/settings/general/save', ['general.timezone' => 'America/New_York']));
 
         self::assertStringContainsString('inline-status--error', $response->getBody());
-        self::assertStringContainsString('The Timezone was saved, and not every schedule moved to it. Not moved to it: ' . $this->schedule('database-backup')->scheduleName . '.', $response->getBody());
+        self::assertStringContainsString('The <span class="option-name">Timezone</span> was saved', $response->getBody());
+        self::assertStringContainsString('The Timezone was saved, and not every schedule moved to it. Not moved to it: ' . $this->schedule('database-backup')->scheduleName . '.', html_entity_decode(strip_tags($response->getBody()), ENT_QUOTES));
         self::assertSame('2099-01-01 00:00:00', $this->schedule('database-backup')->nextDueAt);
         self::assertSame('02:00', $this->localDueTime('library-scan', 'America/New_York'));
     }

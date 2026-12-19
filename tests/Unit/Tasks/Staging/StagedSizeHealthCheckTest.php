@@ -9,6 +9,7 @@ use App\Core\Health\HealthSeverity;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Staging\StagedOutputRepository;
 use App\Tasks\Staging\StagedSizeHealthCheck;
@@ -29,7 +30,7 @@ final class StagedSizeHealthCheckTest extends TestCase
 
         self::assertCount(1, $issues);
         self::assertSame(HealthSeverity::Warning, $issues[0]->severity);
-        self::assertSame('Staged files use 212 GB. Accept or reject some in Staged Files.', $issues[0]->message);
+        self::assertSame(NameMark::fromStars('Staged files use 212 GB. Accept or reject some in *Staged Files*.'), $issues[0]->message);
         self::assertSame('/staged', $issues[0]->actionUrl);
     }
 

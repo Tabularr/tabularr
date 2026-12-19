@@ -7,6 +7,7 @@ namespace Tests\Unit\Web\Services\TrackEditor;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Models\MediaFile;
@@ -120,7 +121,7 @@ final class TrackPresetResultServiceTest extends TestCase
     {
         $this->file('D:/media/a.flac');
 
-        self::assertSame('Edit Tracks changes MKV, MP4, and M4V files only.', $this->service()->result(['version' => 2], 5)->getMessage());
+        self::assertSame(NameMark::fromStars('*Edit Tracks* changes MKV, MP4, and M4V files only.'), $this->service()->result(['version' => 2], 5)->getMessage());
     }
 
     public function testAFileWithNoMediaInfoIsReported(): void

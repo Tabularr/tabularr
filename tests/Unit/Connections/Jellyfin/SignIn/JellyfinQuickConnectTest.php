@@ -12,6 +12,7 @@ use App\Connections\Registry\SignIn\SignInAddress;
 use App\Connections\Registry\SignIn\SignInRequest;
 use App\Core\Http\HttpClient;
 use App\Core\Models\ResultSubtype;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Http\ConnectionHttpFixture as Fixture;
@@ -167,7 +168,7 @@ final class JellyfinQuickConnectTest extends TestCase
 
         $result = $this->quickConnect($fixture)->finish(self::request(), ['secret' => 's3cret']);
 
-        self::assertSame([false, 'The Quick Connect code expired. Use Quick Connect again.'], [$result->isSuccess(), $result->getMessage()]);
+        self::assertSame([false, NameMark::fromStars('The Quick Connect code expired. *Use Quick Connect* again.')], [$result->isSuccess(), $result->getMessage()]);
     }
 
     public function testTheSignInNamesItselfAsTheDialogShowsIt(): void

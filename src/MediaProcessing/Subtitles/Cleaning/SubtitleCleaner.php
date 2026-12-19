@@ -15,6 +15,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DisplayUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SubtitleLanguageFromName;
 use App\MediaProcessing\Subtitles\Formatting\SubtitleFormatter;
@@ -309,7 +310,7 @@ class SubtitleCleaner
         return Result::noOp(
             $this->trackLabel($subtitleFile) . ': skipped, this subtitle is '
             . ($language ?? 'undetermined')
-            . ' and its language is outside Subtitle Languages to Clean.',
+            . NameMark::fromStars(' and its language is outside *Subtitle Languages to Clean*.'),
             LogLevel::Verbose,
         );
     }

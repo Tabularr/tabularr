@@ -10,6 +10,7 @@ use App\Core\Files\WritePolicy;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Identity\MediaIdentityRepository;
 use App\MediaManager\MediaManagerTitleEditors;
@@ -172,10 +173,10 @@ final class TitleActionControllerEditTitleTest extends TestCase
 
         $body = $this->controller()->editDialogPartial($this->dialogRequest(self::TITLE, self::SONARR))->getBody();
 
-        $refused = ' disabled data-tooltip="' . htmlspecialchars(WritePolicy::GLOBAL_READ_ONLY_MESSAGE, ENT_QUOTES) . '"';
+        $refused = ' disabled data-tooltip="' . htmlspecialchars(NameMark::plain(WritePolicy::GLOBAL_READ_ONLY_MESSAGE), ENT_QUOTES) . '"';
         self::assertStringContainsString('data-title-edit-move' . $refused, $body);
         self::assertStringContainsString('data-title-edit-delete' . $refused, $body);
-        self::assertStringContainsString('Library Access is read only, so Move Title and Delete Title are off.', $body);
+        self::assertStringContainsString('<span class="option-name">Library Access</span> is read only, so Move Title and Delete Title are off.', $body);
         self::assertStringContainsString('href="/settings/general?setting=library_read_only#safety"', $body);
     }
 

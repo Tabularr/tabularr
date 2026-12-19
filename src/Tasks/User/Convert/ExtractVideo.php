@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\User\Convert;
 
 use App\Core\Process\ExternalTool;
+use App\Core\Utils\NameMark;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
@@ -36,7 +37,7 @@ use App\Tasks\Extraction\AbstractTrackExtractionTask;
         'overwrite_existing' => self::DEFAULT_OVERWRITE_EXISTING,
     ],
     optionsSchema: [
-        [...self::DESTINATION_FIELD, 'description' => 'The extracted file is written to this folder, which must be outside every library. Leave blank to write it beside the video with a leading dot.', 'warning' => 'A file with a leading dot is left out of the Media Table and of scans, and a blank folder needs Skip Hidden Paths on.'],
+        [...self::DESTINATION_FIELD, 'description' => 'The extracted file is written to this folder, which must be outside every library. Leave blank to write it beside the video with a leading dot.', 'warning' => 'A file with a leading dot is left out of the ' . NameMark::OPEN . 'Media Table' . NameMark::CLOSE . ' and of scans, and a blank folder needs ' . NameMark::OPEN . 'Skip Hidden Paths' . NameMark::CLOSE . ' on.'],
         ['key' => 'chapters', 'type' => 'checkbox', 'label' => 'Keep Chapters', 'description' => "The video file keeps the source's chapters."],
         self::OVERWRITE_FIELD,
     ],

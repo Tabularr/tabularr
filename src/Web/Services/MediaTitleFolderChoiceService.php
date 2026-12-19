@@ -10,6 +10,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoiceRepository;
 use App\Tasks\Execution\TaskRegistry;
@@ -122,7 +123,7 @@ final readonly class MediaTitleFolderChoiceService
     {
         $job = $this->jobs->getById($jobId)->log($this->resultHandler, __METHOD__);
         if ($job->isFailure() || $job->getValue()->taskKey !== $this->tasks->keyFor(TitleFolderReport::class)) {
-            return Result::invalidArgumentFailure('The rows are not from a Find Renamed Title Folders', LogLevel::Notice);
+            return Result::invalidArgumentFailure(NameMark::fromStars('The rows are not from a *Find Renamed Title Folders*'), LogLevel::Notice);
         }
 
         return null;

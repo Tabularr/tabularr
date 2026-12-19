@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\Scripts;
 
 use App\Core\Models\LogLevel;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\Models\TaskOrigin;
@@ -72,7 +73,7 @@ final class ScriptTaskCatalogTest extends TestCase
         self::assertTrue($this->scripts->switchOff('FindSampleFiles.php')->isSuccess());
         $otherWorker->beginRequest();
         self::assertNull($registry->get('5d117bce'));
-        self::assertSame('Find Sample Files is a script task that is switched off. Switch it on in ' . SettingsPath::ScriptTasks->value . '.', $registry->scriptLaunchRefusal('5d117bce'));
+        self::assertSame('Find Sample Files is a script task that is switched off. Switch it on in ' . NameMark::of(SettingsPath::ScriptTasks->value) . '.', $registry->scriptLaunchRefusal('5d117bce'));
     }
 
     public function testTheRegistryServesTheApprovedDeclarationAndNotALaterProbe(): void

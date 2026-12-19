@@ -6,6 +6,7 @@ namespace App\Tasks\System;
 
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\TrashLedgerCopies;
 use App\Tasks\Execution\TaskHandler;
@@ -43,6 +44,6 @@ final class FindTrashFoldersLauncher
             return $launched;
         }
 
-        return Result::successWithBool(true, 'Record Trash Drives queued after the upgrade.', LogLevel::Info);
+        return Result::successWithBool(true, NameMark::fromStars('*Record Trash Drives* queued after the upgrade.'), LogLevel::Info);
     }
 }

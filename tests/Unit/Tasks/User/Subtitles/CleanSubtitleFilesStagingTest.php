@@ -11,6 +11,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SubtitleLanguageFromName;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
@@ -95,7 +96,7 @@ final class CleanSubtitleFilesStagingTest extends TestCase
 
         self::assertTrue($outcome->isStaged());
         self::assertSame(
-            'Finished Output is Wait When Unsure, and the cleaner removed the cue at 0:01, "Subtitles by someone", whose score is exactly the Removal Score Threshold of 3 points, so the cleaned subtitle waits in Staged Files.',
+            NameMark::fromStars('*Finished Output* is *Wait When Unsure*, and the cleaner removed the cue at 0:01, "Subtitles by someone", whose score is exactly the Removal Score Threshold of 3 points, so the cleaned subtitle waits in *Staged Files*.'),
             $outcome->reviewReason,
         );
     }

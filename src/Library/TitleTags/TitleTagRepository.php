@@ -19,6 +19,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\StoredJsonProblem;
 use App\Library\TitleTags\Models\TitleTag;
@@ -373,7 +374,7 @@ final class TitleTagRepository
             $changed += $saved->getValue();
         }
 
-        return Result::successWithInt($changed, 'Media Panel visibility saved.', $changed === 0 ? LogLevel::Debug : LogLevel::Info);
+        return Result::successWithInt($changed, NameMark::fromStars('*Media Panel* visibility saved.'), $changed === 0 ? LogLevel::Debug : LogLevel::Info);
     }
 
     /** Whether a normalized label belongs to no other tag.

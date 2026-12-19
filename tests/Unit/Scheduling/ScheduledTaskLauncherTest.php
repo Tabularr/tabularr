@@ -7,6 +7,7 @@ namespace Tests\Unit\Scheduling;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\LibraryRepository;
 use App\Scheduling\Models\Schedule;
@@ -536,7 +537,7 @@ final class ScheduledTaskLauncherTest extends TestCase
         ));
 
         self::assertTrue($result->isFailure());
-        self::assertSame('Extract Subtitles cannot run on a schedule with Replace Existing Output Files on, because each run extracts every subtitle again and moves the last copy to the trash.', $result->getMessage());
+        self::assertSame(NameMark::fromStars('*Extract Subtitles* cannot run on a schedule with *Replace Existing Output Files* on, because each run extracts every subtitle again and moves the last copy to the trash.'), $result->getMessage());
     }
 
     /** Run Now shows the refusal to whoever pressed it, so that one is a notice. */

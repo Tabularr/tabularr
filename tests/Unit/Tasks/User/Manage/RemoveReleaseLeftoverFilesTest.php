@@ -13,6 +13,7 @@ use App\Core\Models\Result;
 use App\Core\Process\RuntimeProcessContext;
 use App\Core\Utils\DirectoryMaker;
 use App\Core\Utils\MountMapResolver;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\UniquePathBuilder;
 use App\Library\Cleanup\TrashFileMover;
@@ -184,7 +185,7 @@ final class RemoveReleaseLeftoverFilesTest extends TestCase
         $episode = $this->file('/movies/Heat (1995)/Heat (1995) - The Sample.mkv');
 
         $kept = $this->runOn($episode, facts: ['seconds' => 1200.0, 'listed' => false]);
-        self::assertSame('The video is longer than Longest Sample', $kept->report?->summary);
+        self::assertSame(NameMark::fromStars('The video is longer than *Longest Sample*'), $kept->report?->summary);
         self::assertFileExists($episode);
 
         $moved = $this->runOn($episode, facts: ['seconds' => 1200.0, 'listed' => false], options: [RemoveReleaseLeftoverFiles::OPTION_LONGEST_SAMPLE => 30]);

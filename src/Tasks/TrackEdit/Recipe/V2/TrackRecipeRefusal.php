@@ -7,6 +7,7 @@ namespace App\Tasks\TrackEdit\Recipe\V2;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 
 /**
  * Why a parser refuses a recipe, in the words of the Tracks Preset Builder.
@@ -33,7 +34,7 @@ final class TrackRecipeRefusal
         'file_original_language' => 'Original Language',
     ];
 
-    private const string UNREADABLE = 'holds a value this version cannot read. Set it again in the Tracks Preset Builder.';
+    private const string UNREADABLE = 'holds a value this version cannot read. Set it again in the ' . NameMark::OPEN . 'Tracks Preset Builder' . NameMark::CLOSE . '.';
 
     /** The leading path of a parser's message, as `audio.order.rules[0].by`. */
     private const string PATH = '/^[a-z_]+(?:\[\d+\]|\.[a-z_]+)*/';

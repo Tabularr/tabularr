@@ -10,6 +10,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\MediaInfo\Database\MediaInfoRepository;
@@ -80,7 +81,7 @@ final class TrackEditPreviewService
                 ->log($this->resultHandler, __METHOD__);
             $record = $recordResult->isSuccess() ? $recordResult->getValue() : null;
             if (!$record instanceof MediaInfoRecord) {
-                $skipped[] = ['media_file_id' => $fileId, 'reason' => 'The tracks of this file have not been read. Scan it, then open Edit Tracks again.'];
+                $skipped[] = ['media_file_id' => $fileId, 'reason' => NameMark::fromStars('The tracks of this file have not been read. Scan it, then open *Edit Tracks* again.')];
                 continue;
             }
             $container = strtolower((string) pathinfo($file->filePath, PATHINFO_EXTENSION));

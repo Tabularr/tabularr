@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Web\Config\Icon;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Setup\SetupLine;
 use App\Web\Setup\SetupMark;
@@ -22,7 +23,7 @@ use App\Web\Setup\SetupMark;
                 SetupMark::Todo => '',
             } ?></span>
             <span class="setup-check__name"><?= ViewEscape::name($line->name) ?></span>
-            <span class="setup-check__state"><?= ViewEscape::escape($line->value) ?><?php if ($line->detail !== ''): ?><small><?= ViewEscape::escape($line->detail) ?></small><?php endif; ?></span>
+            <span class="setup-check__state"><?= ViewEscape::escape($line->value) ?><?php if ($line->detail !== ''): ?><small><?= OptionName::marked($line->detail) ?></small><?php endif; ?></span>
             <a class="btn btn--ghost btn--sm" href="<?= ViewEscape::escape($line->destinationUrl()) ?>"><?= ViewEscape::escape($line->destinationLabel()) ?> <?= Icon::Forward->html() ?></a>
         </li>
     <?php endforeach; ?>

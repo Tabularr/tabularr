@@ -9,6 +9,7 @@ use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
 use App\Core\Lifecycle\ContainerRuntime;
+use App\Core\Utils\NameMark;
 
 /**
  * Says that this install cannot tell its visitors apart, so Local Network Only refuses no one.
@@ -49,7 +50,7 @@ final readonly class RelayedVisitorsHealthCheck implements HealthCheck
                     key        : self::KEY,
                     severity   : HealthSeverity::Warning,
                     title      : 'Anyone who reaches Tabularr can use it',
-                    message    : $relay . ' gives every visitor the same address, so Tabularr cannot tell them apart and Local Network Only refuses none of them. '
+                    message    : $relay . NameMark::fromStars(' gives every visitor the same address, so Tabularr cannot tell them apart and *Local Network Only* refuses none of them. ')
                         . ($isDockerDesktop
                             ? 'Publish the port on 127.0.0.1 so only this computer reaches Tabularr, or set a password, which is what protects it here.'
                             : 'Set a password, which is what protects Tabularr here.'),
@@ -69,7 +70,7 @@ final readonly class RelayedVisitorsHealthCheck implements HealthCheck
                 key        : self::LOCAL_ONLY_KEY,
                 severity   : HealthSeverity::Warning,
                 title      : 'Local Network Only refuses no visitor here',
-                message    : 'Docker Desktop gives every visitor the same address, so Local Network Only refuses none of them, and anyone who reaches the port gets the sign-in page. '
+                message    : NameMark::fromStars('Docker Desktop gives every visitor the same address, so *Local Network Only* refuses none of them, and anyone who reaches the port gets the sign-in page. ')
                     . 'The password protects Tabularr. To keep other computers away, publish the port on 127.0.0.1, and never forward it from your router.',
                 actionUrl  : '/settings/security#security-access-policy',
                 actionLabel: 'Open Security Settings',

@@ -57,7 +57,7 @@ final class MetadataLockControllerTest extends TestCase
     {
         $body = $this->controller([self::locks()])->unlock($this->request('plex'))->getBody();
 
-        self::assertStringContainsString('Unlock Titles and Summaries in Media Servers is queued for this series or movie.', $body);
+        self::assertStringContainsString('<span class="option-name">Unlock Titles and Summaries in Media Servers</span> is queued for this series or movie.', $body);
         self::assertSame([['task_key' => (new TaskRegistry())->keyFor(UnlockMetadataInPlex::class), 'target_paths' => ['/tv/Some Show'], 'trigger_source' => 'manual']], $this->launched);
     }
 

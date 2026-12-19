@@ -14,6 +14,7 @@ use App\Core\Models\Result;
 use App\Core\Progress\SimpleStageReporter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\TitleTags\State\TitleTagSender;
 use App\Library\TitleTags\State\TitleTagSends;
@@ -350,7 +351,7 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
 
         return Result::successWithObject(
             new SystemTaskOutcome(
-                message: !$dryRun && $titleCount === 0 && $ruleFailures === [] ? 'No Auto Tagging rule changed a title.' : self::closingSentence([], $dryRun, $ruleCount, $titleCount, 0, 0, $ruleFailures),
+                message: !$dryRun && $titleCount === 0 && $ruleFailures === [] ? NameMark::fromStars('No *Auto Tagging* rule changed a title.') : self::closingSentence([], $dryRun, $ruleCount, $titleCount, 0, 0, $ruleFailures),
                 notable: $ruleCount + count($ruleFailures) > 0,
                 withErrors: $ruleFailures !== [],
             ),
@@ -381,7 +382,7 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
         if ($ruleCount > 0) {
             $details[] = sprintf(
                 '%s reconciled across %s.',
-                CountFormatter::withNoun($ruleCount, 'Auto Tagging rule', 'Auto Tagging rules'),
+                CountFormatter::withNoun($ruleCount, NameMark::fromStars('*Auto Tagging* rule'), NameMark::fromStars('*Auto Tagging* rules')),
                 CountFormatter::withNoun($titleCount, 'title', 'titles'),
             );
         }

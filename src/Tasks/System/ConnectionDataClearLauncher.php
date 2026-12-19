@@ -9,6 +9,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
@@ -71,7 +72,7 @@ class ConnectionDataClearLauncher
     /** @return Result<bool> */
     private static function answer(bool $launched): Result
     {
-        return Result::successWithBool($launched, $launched ? 'Clear Connection Data launched.' : 'No run of Clear Connection Data is needed.', LogLevel::Debug)
+        return Result::successWithBool($launched, $launched ? NameMark::fromStars('*Clear Connection Data* launched.') : NameMark::fromStars('No run of *Clear Connection Data* is needed.'), LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 }

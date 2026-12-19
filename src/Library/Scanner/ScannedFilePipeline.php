@@ -24,6 +24,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\PathReachability;
 use App\Core\Utils\ResultHandler;
@@ -2073,7 +2074,7 @@ class ScannedFilePipeline
             . ' as this machine sees it. If the files really are gone, %s',
             ($assessment->tripsAlone() ? $assessment->alone() : $assessment)->describe(),
             $assessment->tripsAlone()
-                ? 'raise Bulk Delete Guard in ' . SettingsPath::Scanning->value . ' and scan again.'
+                ? NameMark::fromStars('raise *Bulk Delete Guard* in ') . NameMark::of(SettingsPath::Scanning->value) . ' and scan again.'
                 : 'scan the libraries yourself to confirm it.',
         ), LogChannel::LIBRARY_SCAN);
         $this->refuseMissingReconcile(
@@ -2173,7 +2174,7 @@ class ScannedFilePipeline
             ),
         );
         if ($inserted === null) {
-            $this->logger->error('New file insert transaction failed: ' . LogText::path($scanned->filePath), LogChannel::LIBRARY_SCAN);
+            $this->logger->error(NameMark::fromStars('*New file* insert transaction failed: ') . LogText::path($scanned->filePath), LogChannel::LIBRARY_SCAN);
             return;
         }
 
@@ -2204,7 +2205,7 @@ class ScannedFilePipeline
             $state->noteChangedTitlePath($scanned->titlePath, ScanPhase::changedFileCategory($scanned->fileExtension));
         }
 
-        $this->logger->info('New file added: ' . LogText::path($scanned->filePath), LogChannel::LIBRARY_SCAN);
+        $this->logger->info(NameMark::fromStars('*New file* added: ') . LogText::path($scanned->filePath), LogChannel::LIBRARY_SCAN);
         $state->incrementNewFiles();
     }
 

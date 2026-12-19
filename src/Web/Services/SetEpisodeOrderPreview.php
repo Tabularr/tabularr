@@ -15,6 +15,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\EpisodeGuard\HeldEpisodesRead;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
@@ -448,7 +449,7 @@ class SetEpisodeOrderPreview
             return null;
         }
         $this->logger->debug(sprintf(
-            'Set Episode Order in Media Servers read %s in %d ms%s: the series %d ms, its episodes %d ms, the order %d ms for %d seasons, the rest of the plan %d ms.',
+            NameMark::fromStars('*Set Episode Order in Media Servers* read %s in %d ms%s: the series %d ms, its episodes %d ms, the order %d ms for %d seasons, the rest of the plan %d ms.'),
             LogText::name($target->name),
             ($this->clock->now() - $started) * 1000,
             $orders->isKept() ? ', from its kept read' : '',

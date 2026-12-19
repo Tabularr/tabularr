@@ -9,6 +9,7 @@ use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Process\CommandRunner;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashPathProvider;
 use App\MediaInfo\Models\MediaInfoGeneral;
@@ -297,7 +298,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
     /** @return iterable<string, array{bool, string}> */
     public static function weakerSignTexts(): iterable
     {
-        yield 'Allow Unconfirmed Cuts off' => [false, 'Turn on Allow Unconfirmed Cuts to cut it at the nearly black screen at 30:50, or set the cuts yourself with Choose Where to Cut.'];
+        yield 'Allow Unconfirmed Cuts off' => [false, NameMark::fromStars('Turn on *Allow Unconfirmed Cuts* to cut it at the nearly black screen at 30:50, or set the cuts yourself with *Choose Where to Cut*.')];
         yield 'Allow Unconfirmed Cuts on' => [true, 'No black screen or chapter mark near 30:00, so the cut is at the nearly black screen at 30:50.'];
     }
 
@@ -330,7 +331,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
 
         self::assertNotNull($outcome->report);
         self::assertContains(
-            'Turn on Allow Unconfirmed Cuts to cut it at the even share of the runtime at 20:00 and the nearly black screen at 40:50, or set the cuts yourself with Choose Where to Cut.',
+            NameMark::fromStars('Turn on *Allow Unconfirmed Cuts* to cut it at the even share of the runtime at 20:00 and the nearly black screen at 40:50, or set the cuts yourself with *Choose Where to Cut*.'),
             array_map(static fn($detail) => $detail->text, $outcome->report->details),
         );
     }
@@ -351,7 +352,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
         self::assertTrue($outcome->isSkipped());
         self::assertNotNull($outcome->report);
         self::assertSame(
-            ['Turn on Allow Unconfirmed Cuts to cut it at the exact half, or set the cuts yourself with Choose Where to Cut.', 'The search for nearly black screens and scene changes during a silence failed, so the cuts were looked for without it.'],
+            [NameMark::fromStars('Turn on *Allow Unconfirmed Cuts* to cut it at the exact half, or set the cuts yourself with *Choose Where to Cut*.'), 'The search for nearly black screens and scene changes during a silence failed, so the cuts were looked for without it.'],
             array_map(static fn($detail) => $detail->text, $outcome->report->details),
         );
     }
@@ -423,7 +424,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
         self::assertTrue($outcome->isSkipped());
         self::assertFalse($outcome->wouldChange);
         self::assertSame('No black screen or chapter mark near 30:00, so the file is not split', $outcome->report?->summary);
-        self::assertSame('Turn on Allow Unconfirmed Cuts to cut it at the exact half, or set the cuts yourself with Choose Where to Cut.', $outcome->report->details[0]->text);
+        self::assertSame(NameMark::fromStars('Turn on *Allow Unconfirmed Cuts* to cut it at the exact half, or set the cuts yourself with *Choose Where to Cut*.'), $outcome->report->details[0]->text);
     }
 
     /**

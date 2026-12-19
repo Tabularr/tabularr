@@ -11,6 +11,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\DisplayUtils;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\FileUseCause;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
@@ -170,7 +171,7 @@ final class CleanSubtitleFilesPlanTest extends TestCase
 
         $result = $this->task(SubtitleFilePlanAdmissionFactory::forPlan($plan))->processItem(new TaskRunFile($path));
 
-        self::assertSkippedWith($result, 'Show - S01E01.en.srt changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again');
+        self::assertSkippedWith($result, NameMark::fromStars('Show - S01E01.en.srt changed after *Edit Subtitles* read it, so it was left as it is. Open it in *Edit Subtitles* again'));
         self::assertSame($edited, file_get_contents($path));
     }
 

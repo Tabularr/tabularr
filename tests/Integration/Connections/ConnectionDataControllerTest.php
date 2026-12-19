@@ -10,6 +10,7 @@ use App\Connections\Registry\ConnectionDataClearReason;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRepository;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\TitleTags\Sync\TagSyncScheduleStore;
 use App\Tasks\System\ConnectionDataClearLauncher;
@@ -72,7 +73,7 @@ final class ConnectionDataControllerTest extends TestCase
     {
         $body = $this->answer($this->controller()->clear($this->post('plex_a')), 200);
 
-        self::assertSame(['ok' => true, 'message' => 'Clear Connection Data is queued for Plex A.'], $body);
+        self::assertSame(['ok' => true, 'message' => NameMark::fromStars('*Clear Connection Data* is queued for Plex A.')], $body);
         self::assertSame(1, $this->launches);
         self::assertSame([[1, ConnectionDataClearReason::Cleared]], array_map(static fn(ConnectionDataClear $clear): array => [$clear->connectionId, $clear->reason], $this->owedClears($this->library, $this->logger)));
         $states = (new ConnectionDataStates($this->clearRepository($this->library, $this->logger), $this->repository(), new ResultHandler($this->logger)))->states();

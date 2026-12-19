@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Controllers;
 
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\History\JobSettingsRepository;
@@ -230,7 +231,7 @@ final class StagedFilesControllerTest extends TestCase
             $response,
             500,
             'staged_reject_failed',
-            'Rejected 0 of 1. The rest stay in Staged Files: source.mkv: The staged output is outside the output temp folder: ' . PathNormalizer::forDisplay($outside),
+            NameMark::fromStars('Rejected 0 of 1. The rest stay in *Staged Files*: source.mkv: The staged output is outside the output temp folder: ') . PathNormalizer::forDisplay($outside),
         );
         self::assertSame(['keep', 'original'], [file_get_contents($outside), file_get_contents($row->sourcePath)]);
     }

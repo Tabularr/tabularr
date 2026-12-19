@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\TrackEdit;
 
+use App\Core\Utils\NameMark;
 use App\Tasks\TrackEdit\TrackEditLaunchCompilation;
 use PHPUnit\Framework\TestCase;
 
@@ -36,12 +37,12 @@ final class TrackEditLaunchCompilationTest extends TestCase
         $plan = ['version' => 2, 'entries' => []];
 
         self::assertSame(
-            'Tracks to Keep leaves 1 file as it is, because its title has no original language on record.',
+            NameMark::fromStars('*Tracks to Keep* leaves 1 file as it is, because its title has no original language on record.'),
             (new TrackEditLaunchCompilation($plan, [], [$left(1), $left(1)]))->summary(),
             'A file whose audio and subtitles are both left is one file.',
         );
         self::assertSame(
-            '1 file is skipped by its presets. Tracks to Keep leaves 2 files as they are, because their titles have no original language on record.',
+            NameMark::fromStars('1 file is skipped by its presets. *Tracks to Keep* leaves 2 files as they are, because their titles have no original language on record.'),
             (new TrackEditLaunchCompilation($plan, [$left(3)], [$left(1), $left(2)]))->summary(),
         );
     }

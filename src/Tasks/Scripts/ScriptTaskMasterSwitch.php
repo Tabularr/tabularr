@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Scripts;
 
 use App\Config\Config;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 
 /**
@@ -19,13 +20,13 @@ use App\Core\Utils\SettingsPath;
 class ScriptTaskMasterSwitch
 {
     /** The refusal of a script task while the switch is off, with its label for the placeholder. */
-    public const string OFF = '%s is a script task, and script tasks are off. ' . SettingsPath::ScriptTasks->value . ' says how to turn them on.';
+    public const string OFF = '%s is a script task, and script tasks are off. ' . NameMark::OPEN . SettingsPath::ScriptTasks->value . NameMark::CLOSE . ' says how to turn them on.';
 
     /** The refusal of a request that needs script tasks while the switch is off. */
-    public const string OFF_REQUEST = 'Script tasks are off. ' . SettingsPath::ScriptTasks->value . ' says how to turn them on.';
+    public const string OFF_REQUEST = 'Script tasks are off. ' . NameMark::OPEN . SettingsPath::ScriptTasks->value . NameMark::CLOSE . ' says how to turn them on.';
 
     /** The refusal of an upload of a program while the switch is off, with the file name for the placeholder. */
-    public const string OFF_PROGRAM_UPLOAD = '%s is a program, and programs are not uploaded while script tasks are off. ' . SettingsPath::ScriptTasks->value . ' says how to turn them on.';
+    public const string OFF_PROGRAM_UPLOAD = '%s is a program, and programs are not uploaded while script tasks are off. ' . NameMark::OPEN . SettingsPath::ScriptTasks->value . NameMark::CLOSE . ' says how to turn them on.';
 
     public function __construct(private readonly Config $config) {}
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Confirm;
 
+use App\Core\Utils\NameMark;
+
 /** What deleting a library or a library path takes, as its dialog lists it. */
 enum RemovedLibraryData implements Consequence
 {
@@ -17,7 +19,7 @@ enum RemovedLibraryData implements Consequence
     {
         return match ($this) {
             self::Settings => 'Its settings, such as its media manager and media servers',
-            self::TableRows => 'Its files from the Media Table',
+            self::TableRows => NameMark::fromStars('Its files from the *Media Table*'),
             self::MediaInfo => 'The MediaInfo data of those files',
             self::ReleaseDetails => 'Their release details, except the ones you edited',
             self::AppData => 'What media managers and media servers reported about those files',

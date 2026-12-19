@@ -890,7 +890,7 @@ final class SecurityControllerTest extends TestCase
         $response = $this->controller()->save($this->saveRequest(['allowed_networks' => $allowed]));
 
         self::assertStringContainsString(
-            'Not saved, because ' . $named . ' covers every address. To allow every network, set a password and set Network Access to Anywhere.',
+            'Not saved, because ' . $named . ' covers every address. To allow every network, set a password and set <span class="option-name">Network Access</span> to <span class="option-name">Anywhere</span>.',
             $response->getBody(),
         );
         self::assertArrayNotHasKey('security_allowed_networks', $this->storedGlobalConfig());
@@ -986,7 +986,7 @@ final class SecurityControllerTest extends TestCase
             'network_access'        => 'anywhere',
         ]));
 
-        self::assertStringContainsString('Saved. Network access is Local Network Only, because remote access needs a password.', $response->getBody());
+        self::assertStringContainsString('Saved. Network access is <span class="option-name">Local Network Only</span>, because remote access needs a password.', $response->getBody());
         $stored = $this->storedGlobalConfig();
         self::assertSame('none', $stored['security_authentication_method']);
         self::assertSame('local_only', $stored['security_network_access']);
@@ -1004,7 +1004,7 @@ final class SecurityControllerTest extends TestCase
             'network_access'        => 'local_only',
         ]));
 
-        self::assertStringContainsString('Saved. Network access is Local Network Only, because remote access needs a password.', $response->getBody());
+        self::assertStringContainsString('Saved. Network access is <span class="option-name">Local Network Only</span>, because remote access needs a password.', $response->getBody());
     }
 
     /** A stored Anywhere that never had a password served nobody remote, so leaving it closes nothing. */
@@ -1031,7 +1031,7 @@ final class SecurityControllerTest extends TestCase
      */
     public static function selfRefusingSaves(): array
     {
-        $outside = 'Not saved, because Local Network Only would refuse this device.';
+        $outside = 'Not saved, because <span class="option-name">Local Network Only</span> would refuse this device.';
         $needsPassword = 'Not saved, because this device is outside the local network and reaching Tabularr from there needs a password.';
 
         return [

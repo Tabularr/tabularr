@@ -15,7 +15,7 @@
 import {guardField, installFillGuard} from "app/fill-guard";
 import {requestJson} from "app/json-request";
 import {setCalloutText} from "app/callout";
-import {extractErrorMessage, isolate, pathHtml, setParts} from "app/core";
+import {extractErrorMessage, isolate, markedHtml, pathHtml, setParts} from "app/core";
 import {countNoun, countText, formatCount} from "app/count-formatter";
 import {joinedList} from "app/list-words";
 import {closeModal, openModal, setModalMessageEl as setModalMessage, settleModalFormRequest, showFolderState, wireModalBackdropClose} from "app/settings-editor-core";
@@ -549,7 +549,7 @@ function refreshFolderWatchWarning() {
     const choice = getCombobox("connection-scan-requests")?.getValue() || "off";
     const text = field && !field.disabled
         ? (warnings[choice] || {})[select.dataset.watchesFolders || "unknown"] || "" : "";
-    warning.textContent = text;
+    warning.innerHTML = markedHtml(text);
     warning.hidden = !text;
 }
 

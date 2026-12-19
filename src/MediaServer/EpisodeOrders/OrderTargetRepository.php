@@ -19,6 +19,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\TitleYear;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderRepository;
@@ -279,7 +280,7 @@ class OrderTargetRepository
         // of this sentence while one is owed, so only turning a provider on can bring the list.
         $off = array_values(array_filter($schemes, fn(ExternalIdScheme $scheme): bool => $this->serviceOf($scheme) === '' || $this->availability->usableConnections($this->serviceOf($scheme)) === []));
         $action = count($off) === count($schemes)
-            ? ' Turn on ' . implode(' or ', array_map(static fn(ExternalIdScheme $scheme): string => $scheme === ExternalIdScheme::Tmdb ? 'TMDB' : 'TVDB', $off)) . ' on the Connections page of Settings, so Tabularr can fetch the list.'
+            ? ' Turn on ' . implode(' or ', array_map(static fn(ExternalIdScheme $scheme): string => $scheme === ExternalIdScheme::Tmdb ? 'TMDB' : 'TVDB', $off)) . NameMark::fromStars(' on the *Connections* page of *Settings*, so Tabularr can fetch the list.')
             : ' Choose another order.';
 
         return Result::dependencyFailure(

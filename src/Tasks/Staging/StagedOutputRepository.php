@@ -18,6 +18,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
@@ -572,7 +573,7 @@ class StagedOutputRepository implements HeldOutputTemps
             )
             && $this->db->createCollation(NaturalCollation::NAME, NaturalCollation::compare(...));
         if (!$registered) {
-            return Result::databaseFailure('The functions that read the Staged Files page could not be registered.')
+            return Result::databaseFailure(NameMark::fromStars('The functions that read the *Staged Files* page could not be registered.'))
                 ->withCategory(LogCategory::forClass(self::CATEGORY));
         }
         $this->functionsRegistered = true;

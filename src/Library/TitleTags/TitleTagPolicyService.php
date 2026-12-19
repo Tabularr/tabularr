@@ -18,6 +18,7 @@ use App\Core\Platform\HostPlatform;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\StoredJsonProblem;
@@ -326,7 +327,7 @@ final class TitleTagPolicyService
 
         return Result::invalidArgumentFailure(sprintf(
             '%s belongs to a title the safety policy "%s" protects, so it cannot be replaced. '
-            . 'Choose Keep Both Files to upload it under a new name.',
+            . NameMark::fromStars('Choose *Keep Both Files* to upload it under a new name.'),
             LogText::name($named->targetName()),
             LogText::name($named->protection->policyName),
         ));

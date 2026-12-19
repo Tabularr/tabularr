@@ -18,6 +18,7 @@ use App\Core\Process\SessionMembers;
 use App\Core\Process\WindowsProcessTree;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ProcessUtils;
 use App\Core\Utils\ResultHandler;
@@ -151,6 +152,7 @@ class TaskLifecycleService
             'options'         => $this->sameFileSource($job, $origin, $this->wholeRunRetryOptions($job)),
             'plan'            => $plan->getValue(),
             'retry_of_job_id' => $jobId,
+            TaskJob::RUN_AGAIN_OPTION => true,
         ] + ($job->foundByDryRun() > 0 ? [
             TaskJob::FOUND_BY_DRY_RUN_OPTION => $job->foundByDryRun(),
             'target_summary' => $job->targetSummary,
@@ -310,7 +312,7 @@ class TaskLifecycleService
     private function foundFilesInput(TaskJob $job): Result
     {
         if ($this->foundFiles === null) {
-            return Result::commandFailure('Run for Real on the files a dry run found is not available.')->withCategory(LogCategory::forClass(self::class));
+            return Result::commandFailure(NameMark::fromStars('*Run for Real* on the files a dry run found is not available.'))->withCategory(LogCategory::forClass(self::class));
         }
         $planClass = $this->taskRegistry->get($job->taskKey)?->getPlanClass();
         if ($planClass === null || !is_a($planClass, PlanInterface::class, true) || $job->plan === []) {
@@ -540,7 +542,7 @@ class TaskLifecycleService
         $paths = $pathsResult->getValue();
         if ($paths === []) {
             return Result::noOp($kind === 'detailed'
-                ? 'Task #' . $jobId . ' has no files that wait for their Detailed MediaInfo.'
+                ? 'Task #' . $jobId . NameMark::fromStars(' has no files that wait for their *Detailed MediaInfo*.')
                 : 'Task #' . $jobId . ' has no ' . $kind . ' files to retry.')->withCategory(LogCategory::forClass(self::class));
         }
         $origin = $kind === 'detailed' ? self::READ_DETAILED_AND_RETRY : self::PERSON;
@@ -579,7 +581,7 @@ class TaskLifecycleService
         $payload['target_paths'] = $paths;
 
         return Result::successWithArray($payload, $kind === 'detailed'
-            ? 'Reading the Detailed MediaInfo of ' . count($paths) . ' files of task #' . $jobId . ' and running the task on them again.'
+            ? NameMark::fromStars('Reading the *Detailed MediaInfo* of ') . count($paths) . ' files of task #' . $jobId . ' and running the task on them again.'
             : 'Retrying ' . count($paths) . ' ' . $kind . ' files of task #' . $jobId . '.')
             ->withCategory(LogCategory::forClass(self::class));
     }
@@ -721,7 +723,7 @@ class TaskLifecycleService
         if ($missing !== []) {
             return Result::invalidArgumentFailure(
                 $this->isEditTracks($job)
-                    ? 'Requested files no longer match the saved track-edit plan. Open Edit Tracks to create a new plan.'
+                    ? NameMark::fromStars('Requested files no longer match the saved track-edit plan. Open *Edit Tracks* to create a new plan.')
                     : 'The files no longer match the plan of task #' . $job->id . ', so they cannot be retried.',
                 LogLevel::Notice,
             )->withCategory(LogCategory::forClass(self::class));
@@ -748,7 +750,7 @@ class TaskLifecycleService
         }
         $recipes = $job->taskOptions()['track_recipes'] ?? null;
         if ($this->trackEditLaunchPlanner === null || !is_array($recipes) || $recipes === []) {
-            return Result::invalidArgumentFailure('Tabularr planned these files before their Detailed MediaInfo was read, so run Edit Tracks on them again.', LogLevel::Notice)
+            return Result::invalidArgumentFailure(NameMark::fromStars('Tabularr planned these files before their *Detailed MediaInfo* was read, so run *Edit Tracks* on them again.'), LogLevel::Notice)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $presets = [];
@@ -864,7 +866,7 @@ class TaskLifecycleService
             $this->forgetLaneStatesOfEndedScans();
         } elseif ($presence === ProcessPresence::Unconfirmed) {
             $this->logger->notice(sprintf(
-                'Did not stop process %d for task run #%d, because Tabularr could not confirm that it is the task\'s worker. The run stops when its worker sees the cancellation, or when Cancel is pressed again.',
+                NameMark::fromStars('Did not stop process %d for task run #%d, because Tabularr could not confirm that it is the task\'s worker. The run stops when its worker sees the cancellation, or when *Cancel* is pressed again.'),
                 $workerPid,
                 $jobId,
             ), LogCategory::forClass(self::class));

@@ -11,6 +11,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MetadataProvider\Calibration\CalibrationLevel;
 use App\MetadataProvider\Calibration\CalibrationOptions;
@@ -50,7 +51,7 @@ class MatcherCalibrationSystemTask implements ExecutableTask
     public function validate(TaskExecutionContext $context): Result
     {
         if (!$this->config->fileSettingBool('development_mode')) {
-            return Result::invalidArgumentFailure('Matcher Calibration runs only with development_mode on.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure(NameMark::fromStars('*Matcher Calibration* runs only with development_mode on.'), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
         $rescore = self::rescoreRun($context);
         $refusal = $rescore > 0 ? '' : self::options($context)->refusal();

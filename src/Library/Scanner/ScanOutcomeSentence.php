@@ -7,6 +7,7 @@ namespace App\Library\Scanner;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathReachability;
 use App\Core\Utils\SettingsPath;
 use App\Library\Models\EnrichmentOutcome;
@@ -263,7 +264,7 @@ final class ScanOutcomeSentence
      */
     private static function endedEarly(EnrichmentOutcome $outcome, string $what): string
     {
-        return ', because ' . $outcome->endedBy?->reason($outcome->phase->shortLabel()) . ', so the next Deep Scan & Update checks ' . $what;
+        return ', because ' . $outcome->endedBy?->reason($outcome->phase->shortLabel()) . NameMark::fromStars(', so the next *Deep Scan & Update* checks ') . $what;
     }
 
     /**
@@ -385,7 +386,7 @@ final class ScanOutcomeSentence
 
         return implode(', and ', $causes) . '. Nothing was removed, because '
             . ($moved > 0 ? 'a title and its episode numbering outlive the files that arrive and leave' : 'a title outlives the files that leave it')
-            . '. Remove Empty Titles in ' . SettingsPath::Database->value . ' lists them before it removes anything.';
+            . NameMark::fromStars('. *Remove Empty Titles* in ') . NameMark::of(SettingsPath::Database->value) . ' lists them before it removes anything.';
     }
 
     /**
@@ -447,7 +448,7 @@ final class ScanOutcomeSentence
             . ' because that is more of the library than one unattended pass may remove.'
             . ' Nothing was marked and nothing was deleted. Check that every library path is'
             . ' mounted and spelled as this machine sees it. If the files really are gone,'
-            . ' raise Bulk Delete Guard in ' . SettingsPath::Scanning->value . ' and scan again.',
+            . NameMark::fromStars(' raise *Bulk Delete Guard* in ') . NameMark::of(SettingsPath::Scanning->value) . ' and scan again.',
             CountFormatter::format($refused),
             CountFormatter::format($liveTotal),
             $refused * 100 / $liveTotal,
@@ -730,7 +731,7 @@ final class ScanOutcomeSentence
         }
 
         return sprintf(
-            '%s not indexed: no configured library path owns %s. Check the paths in ' . SettingsPath::Libraries->value . ' against'
+            '%s not indexed: no configured library path owns %s. Check the paths in ' . NameMark::of(SettingsPath::Libraries->value) . ' against'
             . ' where the files are.',
             CountFormatter::withNoun($unownedFiles, 'file was', 'files were'),
             $unownedFiles === 1 ? 'it' : 'them',

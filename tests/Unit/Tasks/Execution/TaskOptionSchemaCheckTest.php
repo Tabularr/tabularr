@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\Execution;
 
 use App\Core\RowReference;
+use App\Core\Utils\NameMark;
 use App\Core\ValueCatalog;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Execution\Models\TaskDefinition;
@@ -110,11 +111,11 @@ final class TaskOptionSchemaCheckTest extends TestCase
         ];
         yield 'a skipped field that is required' => [
             self::definition(['scope' => 'a'], [['key' => 'scope', 'type' => 'text', 'label' => 'Scope', 'showInTaskPicker' => false, 'required' => true]]),
-            'scope: is required but the Run Task panel skips it',
+            NameMark::fromStars('scope: is required but the *Run Task* panel skips it'),
         ];
         yield 'a skipped master field without a default' => [
             self::definition([], [['key' => 'include_extensions', 'type' => 'tag-input', 'label' => 'Extensions', 'suggest' => ValueCatalog::Extension, 'showInTaskPicker' => false]], hidden: ['include_extensions']),
-            'include_extensions: the Run Task panel skips it, so it needs a default',
+            NameMark::fromStars('include_extensions: the *Run Task* panel skips it, so it needs a default'),
         ];
         yield 'a description that names an option key' => [
             self::definition(['max_size_mb' => 1], [['key' => 'max_size_mb', 'type' => 'number', 'label' => 'Size Limit', 'description' => 'Set max_size_mb to a size.']]),

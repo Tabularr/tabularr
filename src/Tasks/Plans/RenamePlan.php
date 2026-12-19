@@ -11,6 +11,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Rename\FilenameTemplateEngine;
 use App\Library\Rename\RenameEditList;
@@ -121,7 +122,7 @@ final readonly class RenamePlan implements PlanInterface
         }
 
         if ($mode !== self::MODE_EDIT && array_key_exists('edits', $raw)) {
-            return Result::invalidArgumentFailure('Direct edits apply only in Edit mode.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure(NameMark::fromStars('Direct edits apply only in *Edit* mode.'), LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
         }
         if ($mode === self::MODE_EDIT && (array_key_exists('rules', $raw) || array_key_exists('template', $raw))) {
             return Result::invalidArgumentFailure('Edit mode does not accept rules or a template.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));

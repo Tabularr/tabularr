@@ -94,9 +94,6 @@
     "tests/Unit/Web/Services/WebUrlIdentityProbeTest.php": {
         "Authorization: MediaBrowser": "Jellyfin and Emby name their own auth scheme MediaBrowser."
     },
-    "tests/Unit/Web/Views/data/ui-names-not-yet-marked.php": {
-        "(?:Plex|Emby|MediaBrowser)-Token": "The list of texts not yet marked quotes UrlRedactor's pattern word for word, which names the token header Jellyfin and Emby read."
-    },
     "tests/Unit/Web/WebKernelTest.php": {
         "rename media_library.db to tabularr.db": "The startup refusal names the old database file it asks the user to rename."
     }

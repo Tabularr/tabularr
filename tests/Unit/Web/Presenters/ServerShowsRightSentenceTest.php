@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Presenters;
 
 use App\Core\Utils\DateFormatter;
+use App\Core\Utils\NameMark;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderLine;
@@ -31,7 +32,7 @@ final class ServerShowsRightSentenceTest extends TestCase
     {
         self::assertSame('Write .plexmatch Files writes a .plexmatch file that tells Plex the episode of each of these files.', ServerShowsRightSentence::of(self::row([self::tabularr(1), self::plex(1, [1])]), 'plex_main', new DateFormatter()));
         self::assertSame(
-            'Rename Files to Episode Order renames these files to the episode numbers of the order Tabularr uses, so Plex shows them right. If Plex matched the series to the wrong show, choose Fix Match on the series in Plex.',
+            NameMark::fromStars('*Rename Files to Episode Order* renames these files to the episode numbers of the order Tabularr uses, so Plex shows them right. If Plex matched the series to the wrong show, choose Fix Match on the series in Plex.'),
             ServerShowsRightSentence::of(self::row([self::tabularr(1), self::plex(1, [1], readsNfo: true)]), 'plex_main', new DateFormatter()),
             'A library that reads NFO files gets no hints, and the rename puts the files right.',
         );
@@ -55,7 +56,7 @@ final class ServerShowsRightSentenceTest extends TestCase
             self::assertSame('Setting TMDB DVD in ' . $type . ' shows these files as the right episode.', $listed, $type);
 
             $none = ServerShowsRightSentence::of(self::row([self::tabularr(1), self::display($type, 1, [1], [1 => 'library'])]), 'display_1', new DateFormatter());
-            self::assertSame('Rename Files to Episode Order renames these files to the episode numbers of the order Tabularr uses, so ' . $type . ' shows them right.', $none, $type);
+            self::assertSame(NameMark::fromStars('*Rename Files to Episode Order* renames these files to the episode numbers of the order Tabularr uses, so ') . $type . ' shows them right.', $none, $type);
 
             $shownRight = ServerShowsRightSentence::of(self::row([self::tabularr(0), self::display($type, 0, [0, 1], [0 => 'library', 1 => 'order:aired'])]), 'display_1', new DateFormatter());
             self::assertSame("Refresh the series' metadata in " . $type . ', and choose to replace all of it.', $shownRight, 'Where the order shown has every file at its number, the server reads its episodes again.');
@@ -72,7 +73,7 @@ final class ServerShowsRightSentenceTest extends TestCase
         $of = static fn(EpisodeOrderUser $plex): string => ServerShowsRightSentence::of(self::row([self::tabularr(1), $plex]), 'plex_main', new DateFormatter(), byAirDate: true);
 
         self::assertSame('Write .plexmatch Files writes a .plexmatch file that tells Plex the episode of each of these files.', $of(self::plex(1, [0, 1])));
-        self::assertSame('Rename Files to Episode Order renames these files to the episode numbers of the order Tabularr uses, so Plex shows them right.', $of(self::plex(1, [0, 1], readsNfo: true)));
+        self::assertSame(NameMark::fromStars('*Rename Files to Episode Order* renames these files to the episode numbers of the order Tabularr uses, so Plex shows them right.'), $of(self::plex(1, [0, 1], readsNfo: true)));
     }
 
     /** A server the row lacks gets no sentence. */

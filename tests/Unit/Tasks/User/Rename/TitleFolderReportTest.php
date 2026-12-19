@@ -17,6 +17,7 @@ use App\Core\Logging\LogThreshold;
 use App\Core\Logging\TaskLogCapture;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\MediaTypeClassifier;
 use App\Library\Paths\TitlePathResolver;
@@ -321,7 +322,7 @@ final class TitleFolderReportTest extends TestCase
 
         [$batch, $first] = $this->batch();
         $this->task()->processBatch($batch);
-        self::assertSame('Shorten Long Paths for Windows shortened the folder name, which is kept on purpose', $batch->getOutcome($first)?->report?->summary);
+        self::assertSame(NameMark::fromStars('*Shorten Long Paths for Windows* shortened the folder name, which is kept on purpose'), $batch->getOutcome($first)?->report?->summary);
 
         [$batch, $first] = $this->batch();
         $this->task(includeKept: true)->processBatch($batch);

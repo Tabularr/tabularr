@@ -8,6 +8,7 @@ use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Analysis\AssStyling;
 use App\MediaProcessing\Subtitles\Analysis\StyledAssCheck;
@@ -68,7 +69,7 @@ final readonly class SubtitleConvertPreviewer
                 return SubtitleConvertPreview::failed($styling->description(), $read->fingerprint);
             }
             if ($styling !== null && $styling->isStyled()) {
-                return SubtitleConvertPreview::failed($styling->description() . ' ' . ConvertAssToSrt::STYLED_OPTION_LABEL . ' is off.', $read->fingerprint);
+                return SubtitleConvertPreview::failed($styling->description() . ' ' . NameMark::of(ConvertAssToSrt::STYLED_OPTION_LABEL) . ' is off.', $read->fingerprint);
             }
         }
 
@@ -76,7 +77,7 @@ final readonly class SubtitleConvertPreviewer
             ->fromText($read->text, $name, $target, $values)
             ->log($this->resultHandler, __METHOD__);
         if ($converted->isFailure()) {
-            $this->logger->notice('Edit Subtitles could not preview Convert on ' . $source->key() . ': ' . $converted->getMessage(), LogChannel::SUBTITLE_MANAGER);
+            $this->logger->notice(NameMark::fromStars('*Edit Subtitles* could not preview Convert on ') . $source->key() . ': ' . $converted->getMessage(), LogChannel::SUBTITLE_MANAGER);
 
             return SubtitleConvertPreview::failed(ReaderMessage::of($converted), $read->fingerprint);
         }
@@ -87,7 +88,7 @@ final readonly class SubtitleConvertPreviewer
                 ->fromText($converted->getValue()['afterText'], SubtitleApplyGates::extractedTrackName($source, 'srt'), SubtitleCleaningOptions::fromValues($values, false), [])
                 ->log($this->resultHandler, __METHOD__);
             if ($clean->isFailure()) {
-                $this->logger->notice('Edit Subtitles could not preview the clean after Convert on ' . $source->key() . ': ' . $clean->getMessage(), LogChannel::SUBTITLE_MANAGER);
+                $this->logger->notice(NameMark::fromStars('*Edit Subtitles* could not preview the clean after Convert on ') . $source->key() . ': ' . $clean->getMessage(), LogChannel::SUBTITLE_MANAGER);
 
                 return SubtitleConvertPreview::failed(ReaderMessage::of($clean), $read->fingerprint);
             }

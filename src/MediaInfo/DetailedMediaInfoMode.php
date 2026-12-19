@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaInfo;
 
+use App\Core\Utils\NameMark;
+
 /**
  * When Tabularr reads a file's Detailed MediaInfo, the stored values of `scan.detailed_mediainfo`.
  *
@@ -90,9 +92,9 @@ enum DetailedMediaInfoMode: string
     public function description(): string
     {
         return match ($this) {
-            self::Automatic => 'When a scan finds up to ' . self::AUTOMATIC_DETAILED_FILES . ' new files, it reads the Detailed MediaInfo of each one right away. When it finds more, it reads them fast so they appear sooner, and Tabularr reads the Detailed MediaInfo in the background, newest files first.',
+            self::Automatic => 'When a scan finds up to ' . self::AUTOMATIC_DETAILED_FILES . NameMark::fromStars(' new files, it reads the *Detailed MediaInfo* of each one right away. When it finds more, it reads them fast so they appear sooner, and Tabularr reads the *Detailed MediaInfo* in the background, newest files first.'),
             self::Never => 'A scan reads each file fast and nothing reads it again, so some audio and video details of a file can stay empty or wrong, and a task that needs them leaves that file out.',
-            self::DuringTheScan => 'A scan reads the Detailed MediaInfo of each file itself, which can make the scan ' . self::SLOWDOWN . ' on a single spinning drive, most of all on files with many subtitle tracks.',
+            self::DuringTheScan => NameMark::fromStars('A scan reads the *Detailed MediaInfo* of each file itself, which can make the scan ') . self::SLOWDOWN . ' on a single spinning drive, most of all on files with many subtitle tracks.',
         };
     }
 }

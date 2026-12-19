@@ -9,6 +9,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\StillImageFormat;
 use App\MediaProcessing\Extraction\ExtractionTrack;
@@ -77,10 +78,10 @@ final class TrackExtractionSelection
             return new TrackSelectionMatch(false, 'Extract Commentary Tracks is off', 'it is ' . $role . ', and Extract Commentary Tracks is off');
         }
         if ($languages !== [] && !$this->languages->matches($track->rawLanguage, $languages)) {
-            return new TrackSelectionMatch(false, 'Outside Track Languages to Extract: ' . implode(', ', $languages), $language . 'not in Track Languages to Extract');
+            return new TrackSelectionMatch(false, NameMark::fromStars('Outside *Track Languages to Extract*: ') . implode(', ', $languages), $language . 'not in Track Languages to Extract');
         }
         if ($codecs !== [] && !AudioCodecMatcher::matches($track, $codecs)) {
-            return new TrackSelectionMatch(false, 'Outside Audio Codecs to Extract: ' . implode(', ', $codecs), $codec . 'not in Audio Codecs to Extract');
+            return new TrackSelectionMatch(false, NameMark::fromStars('Outside *Audio Codecs to Extract*: ') . implode(', ', $codecs), $codec . 'not in Audio Codecs to Extract');
         }
         $match = $this->selector->match($track, $kindCount, $rule);
         $because = array_values(array_filter([
@@ -92,8 +93,8 @@ final class TrackExtractionSelection
         return new TrackSelectionMatch(
             $match->selected,
             $match->reason
-            . ($languages === [] ? '' : '; Track Languages to Extract: ' . implode(', ', $languages))
-            . ($codecs === [] ? '' : '; Audio Codecs to Extract: ' . implode(', ', $codecs)),
+            . ($languages === [] ? '' : NameMark::fromStars('; *Track Languages to Extract*: ') . implode(', ', $languages))
+            . ($codecs === [] ? '' : NameMark::fromStars('; *Audio Codecs to Extract*: ') . implode(', ', $codecs)),
             !$match->selected ? $match->because : ($because === [] ? TrackSelector::NOTHING_LEAVES_IT_OUT : ListWords::joined($because)),
         );
     }

@@ -22,6 +22,7 @@ use App\Core\Process\CommandRunner;
 use App\Core\Process\PhpCliCommand;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Library\Exclusions\ScanExclusionPolicyFactory;
@@ -371,7 +372,7 @@ final class MediaInfoServiceDetailedReadsTest extends TestCase
         $ran = $this->readWith($this->service(2, false, pool: $pool));
 
         self::assertTrue($ran->isFailure());
-        self::assertStringContainsString('MediaInfo could not be started, so no Detailed MediaInfo was read', $ran->getMessage());
+        self::assertStringContainsString(NameMark::fromStars('MediaInfo could not be started, so no *Detailed MediaInfo* was read'), $ran->getMessage());
         self::assertStringContainsString($reason, $ran->getMessage());
     }
 

@@ -9,6 +9,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Libraries\LibraryRepository;
@@ -593,7 +594,7 @@ final class TasksControllerAdminTest extends TestCase
             ->willReturn($action === 'createPreset' ? Result::successWithInt(7) : Result::success());
         $logger = self::createMock(LoggerInterface::class);
         if (!$allowed) {
-            $logger->expects(self::once())->method('notice')->with(self::stringContains('Set Language requires exactly one Language to Set.'), self::anything());
+            $logger->expects(self::once())->method('notice')->with(self::stringContains(NameMark::fromStars('*Set Language* requires exactly one *Language to Set*.')), self::anything());
         }
         $logger->expects(self::never())->method('warning');
 
@@ -605,7 +606,7 @@ final class TasksControllerAdminTest extends TestCase
         self::assertSame($allowed ? 200 : 400, $response->getStatusCode());
         self::assertSame($allowed, $this->body($response)['ok']);
         if (!$allowed) {
-            self::assertSame('Set Language requires exactly one Language to Set.', $this->body($response)['error']);
+            self::assertSame(NameMark::fromStars('*Set Language* requires exactly one *Language to Set*.'), $this->body($response)['error']);
         }
     }
 
@@ -722,7 +723,7 @@ final class TasksControllerAdminTest extends TestCase
         $response = $this->controller()->duplicatePreset($this->post(['preset_id' => '7']));
 
         self::assertSame(400, $response->getStatusCode());
-        self::assertSame('An Edit Tracks preset is duplicated from its recipe builder.', $this->body($response)['error']);
+        self::assertSame(NameMark::fromStars('An *Edit Tracks* preset is duplicated from its recipe builder.'), $this->body($response)['error']);
     }
 
     public function testDuplicateReportsAnUnknownPreset(): void

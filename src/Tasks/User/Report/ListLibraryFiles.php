@@ -13,6 +13,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\History\FileRemoval;
 use App\Library\History\FileRemovalWording;
@@ -67,7 +68,7 @@ use App\Tasks\User\Manage\AddToMediaManager;
             'key'         => self::OPTION_LISTING,
             'type'        => 'select',
             'label'       => 'Files to List',
-            'description' => 'Which files the list holds. Current and Removed marks each file Current or Removed.',
+            'description' => 'Which files the list holds. ' . NameMark::OPEN . 'Current and Removed' . NameMark::CLOSE . ' marks each file Current or ' . NameMark::OPEN . 'Removed' . NameMark::CLOSE . '.',
             'options'     => [
                 ['value' => self::FILES_CURRENT, 'label' => 'Current Files'],
                 ['value' => self::FILES_REMOVED, 'label' => 'Removed Files'],
