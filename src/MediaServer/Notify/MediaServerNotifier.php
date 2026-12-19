@@ -709,7 +709,9 @@ class MediaServerNotifier
         // title's folder per run, and of the library's own folder for a file directly in it, under
         // the same cap. It goes as a deletion, the shape Tabularr's own deletions take, so a server
         // that reads a folder as gone takes its items away, and a title the ledger or a move names
-        // already is asked for once.
+        // already is asked for once. A title the ledger names whose folder went with its files is
+        // asked for as this deletion in place of the ledger's own entry, because a server such as
+        // Plex asks for a changed folder that is gone nowhere, taking it as one somebody moved.
         $gone = [];
         $goneFilesOf = [];
         foreach ($goneFiles as $file) {
@@ -719,9 +721,10 @@ class MediaServerNotifier
             }
             $title = $this->titleFolderOf(PathNormalizer::normalize(dirname($file)));
             $key = PathNormalizer::onDiskKey($title);
-            if (isset($created[$key]) || isset($deleted[$key])) {
+            if (isset($deleted[$key]) || (isset($created[$key]) && !$created[$key]['gone'])) {
                 continue;
             }
+            unset($created[$key]);
             $gone[$key] ??= ['sourcePath' => $title, 'directory' => $title, 'type' => MediaServerUpdateType::Deleted];
             $goneFilesOf[$key][] = $file;
             if (in_array(FileTypeService::getCategory(pathinfo($file, PATHINFO_EXTENSION)), [FileTypeService::CATEGORY_TEXT, FileTypeService::CATEGORY_IMAGE], true)) {

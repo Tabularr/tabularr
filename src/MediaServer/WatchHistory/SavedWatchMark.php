@@ -22,6 +22,7 @@ final readonly class SavedWatchMark
      * @param string $seriesId The server's id of the series a save of titles read it from, '' in a save of everything.
      * @param string $stateKey What the server kept the item's state under, which names its episode in every library of
      *                         a server that shares one state between them, '' in a save made before it was kept.
+     * @param string $libraryId The server's id of the library the item was read from, '' in a save made before it was kept.
      */
     public function __construct(
         public string $accountId,
@@ -36,6 +37,7 @@ final readonly class SavedWatchMark
         public WatchState $state,
         public string $seriesId = '',
         public string $stateKey = '',
+        public string $libraryId = '',
     ) {}
 
     /**
@@ -45,7 +47,7 @@ final readonly class SavedWatchMark
      */
     public function renumbered(int $titleId, array $mediaItemIds): self
     {
-        return new self($this->accountId, $this->remoteId, $this->label, $titleId, $this->paths, $this->part, $this->parts, $mediaItemIds, $this->providerIds, $this->state, $this->seriesId, $this->stateKey);
+        return new self($this->accountId, $this->remoteId, $this->label, $titleId, $this->paths, $this->part, $this->parts, $mediaItemIds, $this->providerIds, $this->state, $this->seriesId, $this->stateKey, $this->libraryId);
     }
 
     /** @return array<string, mixed> */
@@ -63,6 +65,7 @@ final readonly class SavedWatchMark
             'state'   => $this->state->toArray(),
             'series'  => $this->seriesId,
             'key'     => $this->stateKey,
+            'lib'     => $this->libraryId,
         ];
     }
 
@@ -90,6 +93,7 @@ final readonly class SavedWatchMark
             WatchState::fromArray($state),
             Cast::toString($row['series'] ?? ''),
             Cast::toString($row['key'] ?? ''),
+            Cast::toString($row['lib'] ?? ''),
         );
     }
 }

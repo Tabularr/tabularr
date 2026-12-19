@@ -87,7 +87,7 @@ final class MediaComparisonRepository
                 AND mf.deleted_at IS NULL
                 AND (:library_id = 0 OR mf.library_id = :library_id)
                 AND (COALESCE(mf.file_extension, '') = '' OR LOWER(mf.file_extension) IN (" . $extensions->sql . "))
-              ORDER BY mv.number IS NULL, mv.number, me.number IS NULL, me.number, mf.filename, mf.id, mei.position",
+              ORDER BY mv.number IS NULL, mv.number, mv.edition, me.number IS NULL, me.number, mf.filename, mf.id, mei.position",
             [':title_id' => [$titleId, SQLITE3_INTEGER], ':library_id' => [max($libraryId, 0), SQLITE3_INTEGER]] + $extensions->bindings,
             'listTitleFiles',
             LogCategory::forClass(self::class),
@@ -270,8 +270,8 @@ final class MediaComparisonRepository
     }
 
     /**
-     * A volume's merged name and summary, or the first media server's in use that has a summary until
-     * a merge has filled it. About one season in five has a summary in the reference library.
+     * A volume's merged name and summary, of the title's own edition, or the first media server's in use
+     * that has a summary until a merge has filled it. About one season in five has a summary in the reference library.
      *
      * @return Result<array{name: string, summary: string}>
      */
@@ -284,7 +284,7 @@ final class MediaComparisonRepository
                LEFT JOIN mediaserver_volumes msv ON msv.id = (SELECT x.id FROM mediaserver_volumes x
                     WHERE x.media_volume_id = mv.id AND x.summary_id IS NOT NULL" . MediaServerWinningRow::inUsePredicate('x') . " ORDER BY x.id LIMIT 1)" . MediaServerWinningRow::inUsePredicate('msv') . "
                JOIN shared_strings s ON s.id = COALESCE(mv.summary_id, msv.summary_id)
-              WHERE mv.media_title_id = :title_id AND mv.number = :volume",
+              WHERE mv.media_title_id = :title_id AND mv.number = :volume AND mv.edition = ''",
             [':title_id' => [$titleId, SQLITE3_INTEGER], ':volume' => [$volume, SQLITE3_INTEGER]],
             'volumeText',
             LogCategory::forClass(self::class),

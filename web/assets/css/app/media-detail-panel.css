@@ -845,13 +845,18 @@
 }
 
 /* The sheet: one pane at a time under the band, on a ground that fades the artwork into the
-   surface so its text keeps full contrast. */
+   surface so its text keeps full contrast. It takes the height the frame gives it under the band,
+   up to the sheet's own height, because the detail view does not clip what it holds and the frame
+   grows to that height while the sheet opens, or stays short while a tab in the background is not
+   drawn, so a pane's rows scroll inside the sheet and never draw over the table under the panel. The
+   sheet clips what it holds, because a pane keeps its padding however short the sheet is. */
 .media-detail__sheet {
     --copy-slot-hover: var(--bg-hover);
     position: relative;
-    flex: none;
+    flex: 0 1 var(--media-panel-sheet, 220px);
     box-sizing: border-box;
-    height: var(--media-panel-sheet, 220px);
+    min-height: 0;
+    overflow: hidden;
     border-radius: 0 0 var(--radius-xl) var(--radius-xl);
     background: var(--media-detail-ground);
     color: var(--text);

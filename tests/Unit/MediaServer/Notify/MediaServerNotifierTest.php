@@ -2826,6 +2826,30 @@ final class MediaServerNotifierTest extends TestCase
         self::assertSame([['7', '/srv/media/TV/Show']], $sent->getArrayCopy());
     }
 
+    /**
+     * A title the scan's ledger names for another reason, such as a read Read Missing MediaInfo left
+     * owed, whose folder went whole with its files is told as the folder its files left, as a title
+     * the ledger does not name is, so Plex is sent one library scan of that folder and stops listing
+     * the title. Never a metadata refresh.
+     */
+    public function testALedgerTitleWhoseFolderWentWithItsFilesIsAskedForAsGone(): void
+    {
+        $root = \App\Core\Utils\PathNormalizer::normalize($this->createTemporaryDirectory('gone-album'));
+        mkdir($root . '/Artist');
+        $plexConnection = new Connection(id: 'plex', name: 'Plex', type: 'plex', enabled: true, address: 'plex', port: 1, ssl: false, baseUrl: '', apiKey: 'token', webUrl: '', pathMappings: [['remote' => '/srv/music', 'local' => $root]], scanRequests: \App\Connections\Registry\ScanRequests::All);
+        [$notifier, $plex] = $this->notifier(
+            [$plexConnection],
+            libraryPath: new LibraryPath($root, 'music', 2, null, false, ['plex']),
+            copies: $this->copies([]),
+        );
+        $sent = $this->plexSections($plex, ['22' => ['/srv/music']]);
+        $album = $root . '/Artist/Album (2001)';
+
+        $notifier->afterScanLedger([$album], 'manual', goneFiles: [$album . '/01 - Song 1.flac', $album . '/02 - Song 2.flac']);
+
+        self::assertSame([['22', '/srv/music/Artist/Album (2001)']], $sent->getArrayCopy());
+    }
+
     /** A file gone from a library's own folder is one library scan of that folder, as a loose file added is. */
     public function testAScanThatFindsALooseFileGoneAsksPlexForTheFolderThatHeldIt(): void
     {

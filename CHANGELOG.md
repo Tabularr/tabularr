@@ -737,6 +737,12 @@ All notable changes to this project are documented here. The format follows
   album showed one song. The file now links each track the sheet lists, in order, the tracks the
   sheet adds take their titles from it, and the cue sheet goes with the file. A cue sheet beside one
   file per track changes nothing. The update links the whole-album files already in the library.
+- **Library — Two releases of an album in one folder each keep their own songs.** When an album
+  folder holds two releases of the album, such as the original and a deluxe edition, two songs with
+  the same disc and track number shared one track, which showed one title for both. The song of the
+  release that holds most of the album keeps the track, and the other song gets a track of its own
+  with its own title, so the Tracklist lists both. Lidarr still reads the album's own release. The
+  update gives each such song its track.
 - **Performance — A filter on an episode field that most files match loads faster in Folder
   view.** A rule such as Episode Number is not empty read every episode link again for each folder
   of the page, in an order that made each read slower as later files of old episodes arrived. It
@@ -1148,6 +1154,10 @@ All notable changes to this project are documented here. The format follows
 - **Deploy — A build newer than every release is no longer called the newest release.** Check for
   Updates and the Updates card say that the running build is newer than the newest release on its
   channel, and name that release.
+- **UI — The rows of a tab under the title band no longer cover the path bar.** While the sheet
+  under the band opened, and for as long as a browser left a tab in the background undrawn, a tab's
+  rows reached past the media panel and drew over the path bar and the files under it. They now
+  scroll inside the sheet at every window size.
 - **Connections — Restore Watch History After Renames puts the marks back where two libraries
   show a series in two episode orders.** Two Plex libraries over one folder that number a series in
   two orders, such as the aired order and the DVD order, show a renamed file as a different episode
@@ -1156,6 +1166,29 @@ All notable changes to this project are documented here. The format follows
   and when both libraries still disagree it puts each mark back on the episode it belongs to in
   every library that shows that episode, and its closing line names the libraries and says how many
   marks each one got back. No metadata refresh is sent.
+- **Connections — Restore Watch History After Renames waits for every library to read the
+  rename.** Where a second library over the same folder was still busy with its library scan, the
+  task put the marks back through the library that had read the rename first, before anything could
+  tell whether the other library shows the series in another episode order, and so could give an
+  episode the marks of the file that held its number before. It now waits until no library lists a
+  file under the name it left, and sends one more library scan of the series' folder where a library
+  still does.
+- **Connections — Restore Watch History After Renames puts back by episode a series that two
+  libraries showed in two episode orders when its history was saved.** When a rename brought both
+  libraries to one order, the task put the marks back file by file, and gave an episode the plays
+  of another, such as Bushwhacked the two plays of The Train Job on Plex. It now goes by each
+  episode's own key there. A history saved by an earlier version goes by the item each mark was
+  read from, and a mark whose item shows another episode now is counted as not found rather than
+  put on that episode.
+- **Connections — Restore Watch History After Renames runs again after Tabularr stopped while it
+  ran.** A run cut off by an update or a restart was taken for a cancel, so the task did not run
+  again and the marks the rename had moved stayed where it left them. Only a cancel a person asked
+  for ends it now.
+- **Connections — A library scan that finds a title's folder gone asks Plex to scan that folder.**
+  When the scan also had another reason to read the title again, as when Read Missing MediaInfo
+  read its files after the scan that found them, Plex was sent nothing for it and kept listing the
+  title. Plex is now sent a library scan of the folder that is gone, as for any other title whose
+  files the scan finds gone.
 - **Tasks — The Find Mixed and Find Abnormal Episode tasks compare each file with its own season
   in every batch mode.** A run of a Find Mixed task in batches of a title or of every file, which
   only `--batch-mode` on the command line sets, compared each file with the files of other
