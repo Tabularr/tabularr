@@ -15,8 +15,9 @@ use App\Core\Models\Result;
 /**
  * Gives an event the handle Convert Embedded Picture Subtitles to SRT Files took when it became
  * Convert Embedded Image-Based Subtitles to SRT Files, because people call these subtitles
- * image-based, so the Events page's source filter finds the events from before the rename beside the
- * new ones. The task keeps its key, so its presets, schedules, and runs need no step, and
+ * image-based, so the Events page shows the events from before the rename under the source the new
+ * ones carry. An event carries the handle as its source only when a process booted with the task's
+ * `TASK_HANDLE` wrote it, because a worker or the command line names itself. The task keeps its key, so its presets, schedules, and runs need no step, and
  * `GeneratedNameSync` gives the new name to what Tabularr named after the old one. An event's
  * message stays as it was written.
  */
