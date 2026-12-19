@@ -64,8 +64,8 @@ final class SetEpisodeOrderSeriesViewTest extends TestCase
         $text = trim((string) preg_replace('~\s+~u', ' ', str_replace("\u{00A0}", ' ', html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5))));
 
         self::assertStringContainsString('Plex lists only TMDB\'s aired order for this series.', $text);
-        self::assertStringContainsString('data-tooltip="Asks Plex to refresh this series, which lists TMDB&#039;s other orders."', $html, 'What Refresh in Plex does is its tooltip.');
-        self::assertStringContainsString('data-tooltip="Fetches the series\' orders from TMDB and TVDB again and asks Plex to refresh the series."', $html);
+        self::assertStringContainsString('data-tooltip="Asks Plex for a metadata refresh of this series, which lists TMDB&#039;s other orders."', $html, 'What Refresh in Plex does is its tooltip.');
+        self::assertStringContainsString('data-tooltip="Fetches the series\' orders from TMDB and TVDB again and asks Plex for a metadata refresh of the series."', $html);
         preg_match_all('~<div class="callout-body">.*?</div>|data-tooltip="[^"]*"~s', $html, $named);
         self::assertStringNotContainsString('The Movie Database', implode("\n", $named[0]));
     }

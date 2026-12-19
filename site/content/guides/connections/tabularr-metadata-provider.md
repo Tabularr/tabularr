@@ -86,7 +86,7 @@ Plex asks Tabularr only about a show that *Plex Series* matched. A show whose fo
 
 An episode's still image is a picture from the episode, which Plex shows on the episode's card. Tabularr gives Plex the address of TMDB's still, and Plex downloads the picture from TMDB itself, the way it does for *Plex Series*, so Plex has to reach TMDB's image server. The still images come from TMDB, which {page:Settings.About} credits. Behind *Plex Series*, Tabularr's still shows only on an episode that *Plex Series* has no still of, such as an episode Plex calls Episode 18.
 
-A picture you chose for an episode in Plex stays through every refresh, because Plex locks a picture you choose. That holds for a picture you uploaded and for one you picked from those Plex offers, whether Tabularr comes behind *Plex Series* or is dragged above it.
+A picture you chose for an episode in Plex stays through every metadata refresh, because Plex locks a picture you choose. That holds for a picture you uploaded and for one you picked from those Plex offers, whether Tabularr comes behind *Plex Series* or is dragged above it.
 
 ## What it never changes
 
@@ -96,7 +96,7 @@ A picture you chose for an episode in Plex stays through every refresh, because 
 - The people Tabularr names are the ones the {page:MediaTable} shows: the cast, the directors, the writers, and the producers of a show or a movie, and the directors and writers of an episode.
 - Watched marks, positions, ratings, and locked fields stay as they are, and so does every collection a show or a movie is in. A show or a movie that *Plex Series* or *Plex Movie* gave no collection goes into the collection Tabularr names, which Plex creates in the library when it has none of that name.
 - Tabularr answers only about a show, a movie, or an episode it is sure of. One it is unsure of, such as a movie found by its name alone, gets nothing, and Plex leaves it as it was.
-- A field you locked in Plex keeps your text through every refresh, even with Tabularr dragged first, such as a summary you wrote for a movie or a title you wrote for an episode.
+- A field you locked in Plex keeps your text through every metadata refresh, even with Tabularr dragged first, such as a summary you wrote for a movie or a title you wrote for an episode.
 
 ## When it is worth turning on
 

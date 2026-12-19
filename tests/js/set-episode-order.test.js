@@ -563,10 +563,10 @@ describe("set-episode-order", () => {
         await settle();
         actions["set-episode-order.new-orders"](document.createElement("button"));
         await settle();
-        followJob.mock.calls.at(-1)[1]({status: "completed_with_errors", message: "Plex did not take the request to refresh the series. Plex did not answer."});
+        followJob.mock.calls.at(-1)[1]({status: "completed_with_errors", message: "Plex did not take the request for a metadata refresh of the show. Plex did not answer."});
         await settle();
         const status = document.querySelector("[data-set-order-status]");
-        expect(status.textContent).toContain("Plex did not take the request to refresh the series. Plex did not answer.");
+        expect(status.textContent).toContain("Plex did not take the request for a metadata refresh of the show. Plex did not answer.");
         expect(posted.filter(({url}) => url.endsWith("/new-orders")).map(({json}) => json)).toEqual([{connection: "plex-1", titles: ["9"]}]);
     });
 
@@ -590,12 +590,12 @@ describe("set-episode-order", () => {
         // The series drawn again push the closing line down, so it is brought back into view once they are read.
         const shown = [];
         status.scrollIntoView = () => shown.push(rowRequests().length - before);
-        followJob.mock.calls.at(-1)[1]({status: "completed", message: "Tabularr fetched the orders of 2 series from TMDB again. Tabularr asked Plex to refresh 2 series."});
+        followJob.mock.calls.at(-1)[1]({status: "completed", message: "The orders came from TMDB. Tabularr asked Plex for a metadata refresh of 2 shows."});
         await settle();
         expect(rowRequests().slice(before).map(seriesOf)).toEqual(["1=best,2=best", "1=best,2=best"]);
         expect(shown.at(-1)).toBe(2);
-        expect(status.textContent).toContain("Tabularr asked Plex to refresh 2 series.");
-        expect(status.textContent).toContain("Tabularr fetched the orders of 2 series from TMDB again.");
+        expect(status.textContent).toContain("Tabularr asked Plex for a metadata refresh of 2 shows.");
+        expect(status.textContent).toContain("The orders came from TMDB.");
     });
 
     it("leaves out an unchecked series and a blocked one", async () => {

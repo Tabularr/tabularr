@@ -55,10 +55,10 @@ While it reads a connection, its line on the {page:Tasks} names that connection 
 12. A file that Plex, Jellyfin, or Emby has not listed can wait for that server to scan the library that holds it. Each run checks whether the server scanned that library since the last check, however the scan was started:
     - by the server's schedule
     - by the server's button that scans every library
-    - by a refresh of that one library
+    - by a library scan of that one library
     - by Sonarr or Radarr asking the server to scan a folder
 
-    A file the server then lists is read. After the server has scanned the library twice without listing the file, Tabularr takes that as the server's answer, stops waiting, and logs that the server did not list the file and that {task:df67aee3} reads it. On Jellyfin and Emby, a refresh of one library or a scan of one folder that finds nothing new leaves no sign Tabularr can read, so it is not counted.
+    A file the server then lists is read. After the server has scanned the library twice without listing the file, Tabularr takes that as the server's answer, stops waiting, and logs that the server did not list the file and that {task:df67aee3} reads it. On Jellyfin and Emby, a library scan of one library or of one folder that finds nothing new leaves no sign Tabularr can read, so it is not counted.
 13. A connection that gives a run or a scan no answer, or that the connection monitor holds unavailable, is owed a read of its changes. The connection monitor asks each connection about every five minutes, and when it next sees that connection answer, this task runs once for that connection alone, also while its schedule is turned off, so a new folder its changes name is queued for a scan as soon as the connection answers. That run reads the connection's changes and the titles they name, and nothing of another connection. Its row on the {page:Tasks} page says why, such as "Reads the recent changes of Plex, which answers again after a read of them failed." No such run starts while another run of this task waits or runs, because that run reads the connection itself.
 
 ### Undo
