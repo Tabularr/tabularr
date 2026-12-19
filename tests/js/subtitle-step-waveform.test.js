@@ -1,7 +1,9 @@
 /**
  * The waveform of the Edit step: the rows its boxes sit on, the times a drag gives a cue, the
  * view's zoom, and the strip in the panel, where Show Waveform reads the sound once, a click on a
- * box selects its row, and a drag is one change on the undo list.
+ * box selects its row, and a drag is one change on the undo list. A first read is asked for in two
+ * steps, the track and then the read, shows how far it got from its own track's progress on the
+ * video's topic, and stops waiting on Stop, Hide Waveform, and a page that is left.
  */
 import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 
@@ -12,8 +14,18 @@ vi.mock('app/subtitle-step-player', () => ({
     useSubtitles: () => {},
 }));
 
+vi.mock('app/mercure-stream', () => ({
+    addMercureTopicsFromUrl: vi.fn(),
+    onMercureEvent: vi.fn(() => vi.fn()),
+    onMercureOpen: vi.fn(() => vi.fn()),
+    removeMercureTopics: vi.fn(),
+}));
+vi.mock('app/csrf', async (original) => ({...(await original()), postFormBeacon: vi.fn(() => true)}));
+
+const {onMercureEvent, addMercureTopicsFromUrl} = await import('app/mercure-stream');
+const {postFormBeacon} = await import('app/csrf');
 const {paintEdit, resetEdit} = await import('app/subtitle-step-edit');
-const {SHORTEST, SPANS, cueRows, clampStart, dragged, levelAt, resetStrip, spanAt} = await import('app/subtitle-step-waveform');
+const {PAGE, SHORTEST, SPANS, cueRows, clampStart, dragged, levelAt, resetStrip, spanAt} = await import('app/subtitle-step-waveform');
 const {beginStep, setFocus} = await import('app/subtitle-step-table');
 const {installActionDelegation} = await import('app/actions');
 
@@ -96,7 +108,7 @@ describe('the strip in the panel', () => {
         beginStep('', []);
     });
 
-    function panel(cues) {
+    function panel(cues, language = 'en') {
         const root = document.createElement('div');
         root.id = 'subtitle-manager';
         root.innerHTML = '<div data-step-action="edit"><div data-step-layout data-video-size="small">'
@@ -106,7 +118,7 @@ describe('the strip in the panel', () => {
             + '<button type="button" data-action="subtitles.edit-set-in"></button><button type="button" data-action="subtitles.edit-set-out"></button>'
             + '<button type="button" data-action="subtitles.edit-delete"></button>'
             + '<button type="button" data-action="subtitles.edit-wave" data-edit-wave-toggle aria-pressed="false"><span data-edit-wave-label>Show Waveform</span></button>'
-            + '<div data-edit-wave data-video-id="42" hidden></div>'
+            + `<div data-edit-wave data-video-id="42" data-language="${language}" data-mercure-url="/.well-known/mercure?topic=%2Fsubtitles%2Fwaveform%2F42" hidden></div>`
             + '<div data-edit-table></div><div data-step-player></div></div></div>';
         root.querySelector('[data-edit-cues]').textContent = JSON.stringify(cues);
         document.body.append(root);
@@ -148,10 +160,24 @@ describe('the strip in the panel', () => {
 
         expect(root.querySelector('[data-edit-wave]').hidden).toBe(false);
         expect(fetched).toHaveBeenCalledTimes(1);
-        expect(fetched.mock.calls[0][0]).toBe('/ui/subtitles/waveform?media_file_id=42');
+        expect(fetched.mock.calls[0][0]).toBe(`/ui/subtitles/waveform?media_file_id=42&language=en&page=${PAGE}`);
         const toggle = root.querySelector('[data-edit-wave-toggle]');
         expect(toggle.getAttribute('aria-pressed')).toBe('true');
         expect(toggle.textContent).toBe('Hide Waveform');
+    });
+
+    it('reads the video again for a subtitle in another language, whose track may be another', async () => {
+        await show(panel(two, 'en'));
+        document.body.replaceChildren();
+        resetEdit();
+        beginStep('', []);
+        const japanese = panel(two, 'ja&x');
+        await vi.waitFor(() => expect(japanese.querySelector('[data-wave-cue]')).not.toBeNull());
+
+        expect(fetched.mock.calls.map((call) => call[0])).toEqual([
+            `/ui/subtitles/waveform?media_file_id=42&language=en&page=${PAGE}`,
+            `/ui/subtitles/waveform?media_file_id=42&language=ja%26x&page=${PAGE}`,
+        ]);
     });
 
     it('draws a box for each cue, the overlapping one on the second row', async () => {
@@ -233,5 +259,126 @@ describe('the strip in the panel', () => {
         click(root.querySelector('[data-action="subtitles.edit-wave"]'));
 
         await vi.waitFor(() => expect(root.querySelector('[data-wave-note]').textContent).toBe('Tabularr could not read the sound of this video.'));
+    });
+
+    it('says in its own words that a video with no audio track has no sound', async () => {
+        fetched.mockImplementation(async () => Response.json({ok: false, error: {code: 'waveform_no_audio', message: 'The video has no audio track, so it has no sound to draw.'}}, {status: 422}));
+        const root = panel(two);
+
+        click(root.querySelector('[data-action="subtitles.edit-wave"]'));
+
+        await vi.waitFor(() => expect(root.querySelector('[data-wave-note]').textContent).toBe('The video has no audio track, so it has no sound to draw.'));
+    });
+
+    describe('a first read', () => {
+        /** @param {string} name @returns {(frame: {data: unknown}) => void} */
+        function handlerOf(name) {
+            const call = vi.mocked(onMercureEvent).mock.calls.findLast((args) => args[0] === name);
+            expect(call).toBeDefined();
+            return /** @type {(frame: {data: unknown}) => void} */ (call?.[1]);
+        }
+
+        /** The server waits for the track first, then holds the read until `release` is called. */
+        function reading() {
+            /** @type {(response: Response) => void} */
+            let answer = () => {};
+            fetched.mockImplementation(async (url, init) => {
+                if (!String(url).includes('read=1')) {
+                    return Response.json({ok: true, data: {audio_stream: 1, read_minutes: 0, total_minutes: null}}, {status: 202});
+                }
+                return new Promise((resolve, reject) => {
+                    answer = resolve;
+                    init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+                });
+            });
+            return {finish: (/** @type {Response} */ response) => answer(response)};
+        }
+
+        beforeEach(() => {
+            vi.mocked(onMercureEvent).mockClear();
+            vi.mocked(postFormBeacon).mockClear();
+        });
+
+        it('asks which track it waits for, then for the read, and says how far its own track has got', async () => {
+            reading();
+            const root = panel(two);
+            click(root.querySelector('[data-action="subtitles.edit-wave"]'));
+            await vi.waitFor(() => expect(fetched).toHaveBeenCalledTimes(2));
+
+            expect(fetched.mock.calls[1][0]).toBe(`/ui/subtitles/waveform?media_file_id=42&language=en&page=${PAGE}&read=1`);
+            expect(vi.mocked(addMercureTopicsFromUrl)).toHaveBeenCalledWith('waveform:42:en', '/.well-known/mercure?topic=%2Fsubtitles%2Fwaveform%2F42');
+            const note = () => root.querySelector('[data-wave-note]');
+            expect(note().textContent).toBe('Tabularr is reading the sound of the video. It has read 0 minutes of the video. Stop');
+
+            const progress = handlerOf('subtitles.waveform.read.progress');
+            progress({data: JSON.stringify({media_file_id: 42, audio_stream: 0, read_minutes: 99, total_minutes: 185})});
+            progress({data: JSON.stringify({media_file_id: 41, audio_stream: 1, read_minutes: 98, total_minutes: 185})});
+            progress({data: JSON.stringify({media_file_id: 42, audio_stream: 1, read_minutes: 12, total_minutes: 185})});
+
+            expect(note().textContent).toBe("Tabularr is reading the sound of the video. It has read 12 of the video's 185 minutes. Stop");
+            expect(note().querySelector('[data-action="subtitles.wave-stop"]')).not.toBeNull();
+        });
+
+        it('draws the sound when the read another tab ran ended', async () => {
+            const read = reading();
+            const root = panel(two);
+            click(root.querySelector('[data-action="subtitles.edit-wave"]'));
+            await vi.waitFor(() => expect(fetched).toHaveBeenCalledTimes(2));
+            read.finish(Response.json({ok: true, data: {audio_stream: 1, read_minutes: 3, total_minutes: 22}}, {status: 202}));
+            await vi.waitFor(() => expect(root.querySelector('[data-wave-note]').textContent).toContain("It has read 3 of the video's 22 minutes."));
+            fetched.mockImplementation(async () => new Response(new Uint8Array(6000).fill(128), {status: 200}));
+
+            handlerOf('subtitles.waveform.read.ended')({data: {media_file_id: 42, audio_stream: 1, read: true}});
+
+            await vi.waitFor(() => expect(root.querySelector('[data-wave-cue]')).not.toBeNull());
+            expect(root.querySelector('[data-wave-note]').hidden).toBe(true);
+        });
+
+        it('says so when the read another tab ran failed', async () => {
+            const read = reading();
+            const root = panel(two);
+            click(root.querySelector('[data-action="subtitles.edit-wave"]'));
+            await vi.waitFor(() => expect(fetched).toHaveBeenCalledTimes(2));
+            read.finish(Response.json({ok: true, data: {audio_stream: 1, read_minutes: 3, total_minutes: 22}}, {status: 202}));
+            await vi.waitFor(() => expect(root.querySelector('[data-wave-note]').textContent).toContain('It has read 3'));
+
+            handlerOf('subtitles.waveform.read.ended')({data: {media_file_id: 42, audio_stream: 1, read: false}});
+
+            expect(root.querySelector('[data-wave-note]').textContent).toBe('Tabularr could not read the sound of this video.');
+        });
+
+        it('stops waiting on Stop, hides the strip, and asks again the next time it is shown', async () => {
+            reading();
+            const root = panel(two);
+            click(root.querySelector('[data-action="subtitles.edit-wave"]'));
+            await vi.waitFor(() => expect(fetched).toHaveBeenCalledTimes(2));
+
+            click(root.querySelector('[data-action="subtitles.wave-stop"]'));
+
+            expect(vi.mocked(postFormBeacon)).toHaveBeenCalledWith('/ui/subtitles/waveform/release', {media_file_id: 42, page: PAGE});
+            expect(root.querySelector('[data-edit-wave]').hidden).toBe(true);
+            expect(root.querySelector('[data-edit-wave-toggle]').textContent).toBe('Show Waveform');
+
+            fetched.mockImplementation(async () => new Response(new Uint8Array(6000).fill(128), {status: 200}));
+            await show(root);
+            expect(fetched).toHaveBeenCalledTimes(3);
+        });
+
+        it('stops waiting when the waveform is hidden or the page is left', async () => {
+            reading();
+            const root = panel(two);
+            click(root.querySelector('[data-action="subtitles.edit-wave"]'));
+            await vi.waitFor(() => expect(fetched).toHaveBeenCalledTimes(2));
+            click(root.querySelector('[data-action="subtitles.edit-wave"]'));
+            expect(vi.mocked(postFormBeacon)).toHaveBeenCalledTimes(1);
+
+            click(root.querySelector('[data-action="subtitles.edit-wave"]'));
+            await vi.waitFor(() => expect(fetched).toHaveBeenCalledTimes(4));
+            window.dispatchEvent(new Event('pagehide'));
+
+            expect(vi.mocked(postFormBeacon)).toHaveBeenCalledTimes(2);
+            window.dispatchEvent(new Event('pagehide'));
+            expect(vi.mocked(postFormBeacon)).toHaveBeenCalledTimes(2);
+        });
     });
 });

@@ -10,6 +10,8 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Editing\SubtitleCueEditor;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventory;
+use App\Realtime\Mercure\MercureSettings;
+use App\Realtime\Mercure\MercureTopics;
 use App\Tasks\SubtitleApply\SubtitleApplyRequest;
 use App\Tasks\SubtitleApply\SubtitleApplyRouting;
 
@@ -24,7 +26,7 @@ use App\Tasks\SubtitleApply\SubtitleApplyRouting;
  *
  * @phpstan-type EditCue array{key: string, start: int, end: int, text: string}
  * @phpstan-type RowResult array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}
- * @phpstan-type EditPanel array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, cues: list<EditCue>}
+ * @phpstan-type EditPanel array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, language: string, mercureUrl: string, cues: list<EditCue>}
  */
 final readonly class SubtitleEditStep
 {
@@ -33,6 +35,7 @@ final readonly class SubtitleEditStep
         private SubtitleCueEditor $cueEditor,
         private ResultHandler $resultHandler,
         private LoggerInterface $logger,
+        private MercureSettings $mercureSettings,
     ) {}
 
     /**
@@ -78,6 +81,10 @@ final readonly class SubtitleEditStep
             'state' => 'empty',
             'reason' => '',
             'videoId' => $video === null ? 0 : $video->videoId,
+            // The waveform draws the video's audio track in this language where it has one.
+            'language' => $source->languageCode ?? '',
+            // A waveform read the strip waits for says how far it got, and when it ended, here.
+            'mercureUrl' => $video === null ? '' : $this->mercureSettings->subscribeUrl([MercureTopics::waveforms($video->videoId)]),
             'cues' => [],
         ];
         if ($source === null || $video === null) {

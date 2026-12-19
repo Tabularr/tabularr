@@ -11,6 +11,7 @@ use App\Core\Process\CommandRunner;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Speech\SpeechAudioTrack;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileReader;
+use App\MediaProcessing\Subtitles\Speech\SpeechProfileRefusal;
 use App\MediaProcessing\Subtitles\Waveform\Waveform;
 use App\MediaProcessing\Subtitles\Waveform\WaveformReader;
 use App\Streaming\SourceProbe;
@@ -20,20 +21,46 @@ use Tests\Support\ToolPaths;
 /**
  * Mirrors: src/MediaProcessing/Subtitles/Waveform/WaveformReader.php
  *
- * The reader draws the track a player starts with, the one marked default or else the first,
- * turns what FFmpeg writes into one byte for each hundredth of a second however FFmpeg splits
+ * The reader draws the track in the subtitle's language where the video has one, else the one
+ * marked default, else the first, turns what FFmpeg writes into one byte for each hundredth of a second however FFmpeg splits
  * it, and says so when a video has no sound to draw or FFmpeg wrote nothing.
  */
 final class WaveformReaderTest extends TestCase
 {
-    public function testTheMainTrackIsTheDefaultOneOrElseTheFirst(): void
+    public function testTheTrackInTheSubtitlesLanguageComesBeforeTheDefaultOne(): void
+    {
+        $japanese = new SpeechAudioTrack(0, 'aac', 2, 'stereo', 'JA', '', isDefault: true);
+        $english = new SpeechAudioTrack(1, 'eac3', 6, '5.1', 'EN', '');
+        $commentary = new SpeechAudioTrack(2, 'aac', 2, 'stereo', 'EN', 'Commentary', isCommentary: true);
+
+        self::assertSame($english, WaveformReader::trackFor([$japanese, $commentary, $english], 'EN'));
+        self::assertSame($english, WaveformReader::trackFor([$japanese, $commentary, $english], 'en'));
+        self::assertSame($japanese, WaveformReader::trackFor([$japanese, $english], 'FR'));
+        self::assertSame($japanese, WaveformReader::trackFor([$japanese, $english], null));
+    }
+
+    public function testWithNoTrackInTheLanguageTheDefaultOneOrElseTheFirstIsDrawn(): void
     {
         $first = new SpeechAudioTrack(0, 'aac', 2, 'stereo', 'EN', '');
         $marked = new SpeechAudioTrack(1, 'eac3', 6, '5.1', 'FR', '', isDefault: true);
 
-        self::assertSame($marked, WaveformReader::mainTrack([$first, $marked]));
-        self::assertSame($first, WaveformReader::mainTrack([$first, new SpeechAudioTrack(1, 'ac3', 2, 'stereo', 'DE', '')]));
-        self::assertNull(WaveformReader::mainTrack([]));
+        self::assertSame($marked, WaveformReader::trackFor([$first, $marked], 'DE'));
+        self::assertSame($first, WaveformReader::trackFor([$first, new SpeechAudioTrack(1, 'ac3', 2, 'stereo', 'DE', '')], null));
+        self::assertNull(WaveformReader::trackFor([], 'EN'));
+    }
+
+    public function testTheTrackOfALanguageIsTheOneTheVideosTracksAnswer(): void
+    {
+        $tracks = [new SpeechAudioTrack(0, 'aac', 2, 'stereo', 'JA', '', isDefault: true), new SpeechAudioTrack(1, 'ac3', 6, '5.1', 'EN', '')];
+
+        $chosen = $this->reader($this->createStub(CommandRunner::class), $tracks)->trackOf('/videos/film.mkv', 'EN');
+
+        self::assertTrue($chosen->isSuccess(), $chosen->getMessage());
+        self::assertSame($tracks[1], $chosen->getValue());
+        $silent = $this->reader($this->createStub(CommandRunner::class), [])->trackOf('/videos/silent.mkv', 'EN');
+        self::assertTrue($silent->isFailure());
+        self::assertSame('The video has no audio track to draw.', $silent->getMessage());
+        self::assertSame(SpeechProfileRefusal::NoAudio, $silent->getFailureReason());
     }
 
     public function testWhatFfmpegWritesBecomesOneByteForEachHundredthOfASecond(): void
@@ -49,23 +76,12 @@ final class WaveformReaderTest extends TestCase
             return Result::success();
         });
 
-        $read = $this->reader($runner, [new SpeechAudioTrack(0, 'aac', 2, 'stereo', 'EN', ''), new SpeechAudioTrack(1, 'ac3', 6, '5.1', 'EN', '', isDefault: true)])
-            ->read('/videos/film.mkv', static fn(): bool => false);
+        $read = $this->reader($runner, [])
+            ->read('/videos/film.mkv', new SpeechAudioTrack(1, 'ac3', 6, '5.1', 'EN', '', isDefault: true), static fn(): bool => false);
 
         self::assertTrue($read->isSuccess(), $read->getMessage());
         self::assertEquals(new Waveform("\xFF\x00\xAA", 1), $read->getValue());
         self::assertSame('0:a:1', $argv[array_search('-map', $argv, true) + 1]);
-    }
-
-    public function testAVideoWithNoAudioTrackHasNoWaveform(): void
-    {
-        $runner = $this->createMock(CommandRunner::class);
-        $runner->expects(self::never())->method('runWatched');
-
-        $read = $this->reader($runner, [])->read('/videos/silent.mkv', static fn(): bool => false);
-
-        self::assertTrue($read->isFailure());
-        self::assertSame('The video has no audio track to draw.', $read->getMessage());
     }
 
     public function testFfmpegThatWritesNothingIsAFailure(): void
@@ -73,7 +89,7 @@ final class WaveformReaderTest extends TestCase
         $runner = $this->createStub(CommandRunner::class);
         $runner->method('runWatched')->willReturn(Result::success());
 
-        $read = $this->reader($runner, [new SpeechAudioTrack(0, 'aac', 2, 'stereo', 'EN', '')])->read('/videos/film.mkv', static fn(): bool => false);
+        $read = $this->reader($runner, [])->read('/videos/film.mkv', new SpeechAudioTrack(0, 'aac', 2, 'stereo', 'EN', ''), static fn(): bool => false);
 
         self::assertTrue($read->isFailure());
     }

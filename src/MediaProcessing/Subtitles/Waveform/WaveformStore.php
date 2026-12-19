@@ -22,7 +22,9 @@ use App\Core\Utils\RowCast;
  * compressed with `gzcompress()`, which takes 50 to 190 KB for each hour of audio.
  *
  * A waveform is given back only for the size and the modified time of the file it was read from,
- * so a replaced or edited file is read again. {@see prune()} drops the waveforms not shown for
+ * so a replaced or edited file is read again, and only for the audio track it was read from, so a
+ * subtitle in another language that draws another track reads that track and keeps it in place
+ * of the first. {@see prune()} drops the waveforms not shown for
  * Audio Reading Retention's days, those of files gone from the library, and, past Most Space for
  * Audio Readings, the least recently shown first, as the speech profiles are kept.
  */
@@ -74,17 +76,18 @@ class WaveformStore
     }
 
     /**
-     * The kept waveform of this media file when it was read from a file of this size and modified
-     * time, or null. A waveform given back counts as shown now.
+     * The kept waveform of this audio track of this media file when it was read from a file of this
+     * size and modified time, or null. A waveform given back counts as shown now.
      *
+     * @param int $audioStream The track's place among the file's audio tracks, from 0.
      * @return Result<Waveform|null>
      */
-    public function find(int $mediaFileId, int $fileSize, int $fileMtime): Result
+    public function find(int $mediaFileId, int $fileSize, int $fileMtime, int $audioStream): Result
     {
         $row = $this->runner->fetchOne(
             'SELECT audio_stream, levels FROM runtime.cache_waveforms
-              WHERE media_file_id = :id AND file_size = :size AND file_mtime = :mtime',
-            [':id' => [$mediaFileId, SQLITE3_INTEGER], ':size' => [$fileSize, SQLITE3_INTEGER], ':mtime' => [$fileMtime, SQLITE3_INTEGER]],
+              WHERE media_file_id = :id AND file_size = :size AND file_mtime = :mtime AND audio_stream = :stream',
+            [':id' => [$mediaFileId, SQLITE3_INTEGER], ':size' => [$fileSize, SQLITE3_INTEGER], ':mtime' => [$fileMtime, SQLITE3_INTEGER], ':stream' => [$audioStream, SQLITE3_INTEGER]],
             'Read the waveform of a video',
             self::category(),
         );
