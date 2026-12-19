@@ -270,8 +270,26 @@ class InstallUpdateSystemTask implements ExecutableTask
         };
 
         // The tray starts Setup as soon as its person answers Yes, so no task may run when it asks.
-        if ($this->refuseIfOtherTasksAreRunning($context)->isFailure()) {
+        $running = $this->runningTasks->runningLabels($context->getTaskKey())->log($this->resultHandler, __METHOD__);
+        if ($running->isFailure()) {
             return $handedOver('');
+        }
+        /** @var list<string> $labels */
+        $labels = $running->getValue();
+        if ($labels !== []) {
+            $summary = sprintf(
+                'Downloaded and verified %s. %s still running, so the Tabularr tray icon was not asked to start the installer. '
+                . 'Let %s finish, or stop %s on the Tasks page, and choose Install Update again. To run the installer yourself instead, it is at %s',
+                $release->version,
+                $this->runningTasks->describe($labels),
+                count($labels) === 1 ? 'it' : 'them',
+                count($labels) === 1 ? 'it' : 'them',
+                $installerPath,
+            );
+            $reporter->emit('running', 100, $summary, null, 'info');
+            $this->logger->warning($summary, LogCategory::forClass(self::class));
+
+            return Result::successWithObject(new SystemTaskOutcome($summary), $summary)->withCategory(LogCategory::forClass(self::class));
         }
 
         $asked = $this->installer->askTheTray($release->version, $release->channel, $this->updates->feedUrl(), $installerPath)->log($this->resultHandler, __METHOD__);

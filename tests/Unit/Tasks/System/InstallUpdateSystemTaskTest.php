@@ -271,7 +271,13 @@ final class InstallUpdateSystemTaskTest extends TestCase
         $outcome = $this->runTask()->getValue();
 
         self::assertInstanceOf(TaskOutcome::class, $outcome);
-        self::assertStringContainsString('is still running. Setup stops Tabularr', $outcome->terminalMessage());
+        self::assertStringEndsWith(
+            ' still running, so the Tabularr tray icon was not asked to start the installer. Let it finish, or stop it on the Tasks page, '
+            . 'and choose Install Update again. To run the installer yourself instead, it is at C:\\staged\\setup.exe',
+            $outcome->terminalMessage(),
+        );
+        self::assertStringStartsWith('Downloaded and verified ', $outcome->terminalMessage());
+        self::assertStringNotContainsString('cannot start an installer', $outcome->terminalMessage());
     }
 
     // A Linux package and the Mac app
@@ -495,11 +501,11 @@ final class InstallUpdateSystemTaskTest extends TestCase
     }
 
     /**
-     * The handed-over file comes with the task that Setup would end.
+     * The downloaded file comes with the task that Setup would end.
      *
-     * Setup stops every Tabularr process before it installs, the task worker included, so a
-     * person who runs it at once loses the scan that is still running. The closing sentence
-     * names that task and the page that shows when it is done.
+     * Setup stops every Tabularr process before it installs, the task worker included, so the tray
+     * is not asked while a scan runs, and the sentence names that scan and says to choose Install
+     * Update again once it is done.
      */
     public function testTheHandOffNamesTheRunningTaskThatSetupWouldEnd(): void
     {
@@ -513,8 +519,8 @@ final class InstallUpdateSystemTaskTest extends TestCase
         self::assertInstanceOf(TaskOutcome::class, $outcome);
         $label = (new TaskRegistry())->get(TaskKeys::scan('scan'))?->getLabel() ?? TaskKeys::scan('scan');
         self::assertStringContainsString(
-            $label . ' is still running. Setup stops Tabularr before it installs anything, which ends every running task, '
-            . 'so wait until the Task Dashboard page shows no running task before you run Setup.',
+            $label . ' is still running, so the Tabularr tray icon was not asked to start the installer. Let it finish, or stop it on the Tasks page, '
+            . 'and choose Install Update again.',
             $outcome->terminalMessage(),
         );
         self::assertStringNotContainsString('half-updated', $outcome->terminalMessage());
