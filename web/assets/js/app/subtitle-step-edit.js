@@ -75,8 +75,9 @@ export const MAX_CPS = 20;
 
 const TINT_SHORT = "Shows for less than 0.833 seconds, the shortest time Netflix's subtitle guide allows.";
 const TINT_LONG = "Shows for more than 7 seconds, the longest time Netflix's subtitle guide allows.";
+const TINT_BACKWARDS = "The cue ends before it starts.";
 const TINT_OVERLAP = "The next cue starts before this cue ends.";
-const TINT_GAP = "The next cue follows in less than 0.083 seconds, two frames of a 24-frame video, the shortest gap Netflix's subtitle guide allows.";
+const TINT_GAP = "The next cue follows in less than 0.083 seconds, two frames of a video at 24 frames a second, the shortest gap Netflix's subtitle guide allows.";
 const TINT_FAST = "Asks the viewer to read more than 20 characters a second, the most Netflix's subtitle guide allows for adults.";
 
 /** The units of a time box from the left, in milliseconds. */
@@ -193,7 +194,7 @@ export function cueMeasure(cue, next) {
         gap,
         cps,
         tints: {
-            duration: duration < MIN_DURATION ? TINT_SHORT : duration > MAX_DURATION ? TINT_LONG : "",
+            duration: duration < 0 ? TINT_BACKWARDS : duration < MIN_DURATION ? TINT_SHORT : duration > MAX_DURATION ? TINT_LONG : "",
             gap: gap === null ? "" : gap < 0 ? TINT_OVERLAP : gap < MIN_GAP ? TINT_GAP : "",
             cps: cps !== null && cps > MAX_CPS ? TINT_FAST : "",
         },
