@@ -585,19 +585,36 @@ final class TabularrRootUpdater
         if ($handle === false) {
             return 'it could not be written to ' . $target;
         }
+        $tooLarge = false;
         $curl = curl_init($url);
         curl_setopt_array($curl, [
             CURLOPT_FILE => $handle, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 5,
             CURLOPT_PROTOCOLS_STR => 'https', CURLOPT_REDIR_PROTOCOLS_STR => 'https',
             CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2, CURLOPT_FAILONERROR => true,
             CURLOPT_CONNECTTIMEOUT => 30, CURLOPT_TIMEOUT => $seconds, CURLOPT_USERAGENT => 'Tabularr-Updater',
-            CURLOPT_NOPROGRESS => false, CURLOPT_XFERINFOFUNCTION => static fn($curl, int $total, int $received): int => $received > $maxBytes ? 1 : 0,
+            CURLOPT_NOPROGRESS => false,
+            CURLOPT_XFERINFOFUNCTION => static function ($curl, int $total, int $received) use ($maxBytes, &$tooLarge): int {
+                $tooLarge = $received > $maxBytes;
+
+                return $tooLarge ? 1 : 0;
+            },
         ]);
         $done = curl_exec($curl);
         $error = curl_error($curl);
         fclose($handle);
 
-        return $done === true ? null : ($error !== '' ? $error : 'the download failed');
+        return match (true) {
+            $done === true => null,
+            $tooLarge      => 'it is larger than the ' . self::megabytes($maxBytes) . ' MB it may be, so the download was stopped',
+            $error !== ''  => $error,
+            default        => 'the download failed',
+        };
+    }
+
+    /** A size in whole megabytes, rounded up, for a sentence. */
+    private static function megabytes(int $bytes): string
+    {
+        return (string) (int) ceil($bytes / 1_048_576);
     }
 
     /**
