@@ -590,6 +590,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — A message about a task, a setting, or a page draws the names it holds as names.** A
+  reason on a run's row and in the Task Monitor, an Events message, a health issue, a callout, a
+  task's description in Run Task and in File History, an option's description, the list of a
+  confirmation, and the purpose of each tool on Settings, Media Tools set the name of a control, an
+  option, a page, or a task apart from the sentence around it, as a page's own text does, such as
+  Settings → Media Tools → Custom Executable Paths after a tool that cannot run. A tooltip, the
+  settings search, a log file, and the command line write the same words plain, and the search of
+  Run Task finds a description by the words a person reads.
 - **UI — The waveform of Edit Subtitles reads the sound in the background, in the subtitle's
   language, and says how far it has got.** The first read of a video's sound runs in a process of
   its own, so every other page of Tabularr answers while a long film is read. It reads the audio
@@ -1188,6 +1196,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Embed Subtitles, Clean Embedded Subtitles, and the conversions of embedded subtitles
+  to SRT name why they left a subtitle.** Convert Embedded ASS to SRT, Convert Embedded VTT to SRT,
+  and Clean Embedded Subtitles named only the first reason when they left a video's tracks for
+  different reasons, and Embed Subtitles said only that no file beside the video could be
+  embedded. Each now names the reason when every track or file was left for the same one, such as
+  a VobSub index with no .sub file beside it, and counts the reasons with a line for each when
+  they differ. A run from an earlier version that Embed Subtitles blocked can still be retried
+  with Retry Blocked.
 - **UI — The New Subtitles page shows the Alerts counts and the other rows of a checked video as
   they are now.** The counts in the Alerts menu were read once with the list, so after a subtitle
   arrived or a row was checked they stayed as they were until a reload, such as Audio Not Checked
