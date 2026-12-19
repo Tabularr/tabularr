@@ -180,12 +180,12 @@ services.msc or with `sc.exe` instead has no password Setup can read, so Setup k
 registration as it is. The install log, `C:\ProgramData\Tabularr\logs\install.log`, says
 which account was kept.
 
-An update from inside the app cannot install while the service runs as an account that is not
-an administrator, because the installer needs administrator rights a service cannot ask for. Setup
-started there exits without installing anything. The app downloads and
-verifies the release, says why it stops there, and names the verified `setup.exe`, which you then
-run yourself as an administrator. NetworkService is such an account, so this is how a new
-service install updates.
+An update from inside the app cannot start the installer itself while the service runs as an
+account that is not an administrator, because the installer needs administrator rights a service
+cannot ask for. The app downloads and verifies the release and asks the Tabularr tray icon of a
+person signed in to Windows to start it, and Windows asks that person to allow it. When nobody
+does, the app says why and names the verified `setup.exe`, which you then run yourself as an
+administrator. NetworkService is such an account, so this is how a new service install updates.
 
 Third, or run the library on the Linux deployment, where the media is mounted normally and
 none of this applies.
@@ -330,12 +330,10 @@ Three consequences follow:
   mappings belong to the unelevated one, which is what `EnableLinkedConnections` exists to
   change. A task set to "run with highest privileges" would stop seeing the `Z:` this shape
   exists to reach, without a word, and only for administrators.
-- It therefore cannot install its own updates. Windows will not let an unelevated process
-  start an installer that requires elevation. The app still checks for releases, downloads
-  them, and verifies the SHA-256. The button says Download rather than Update on this
-  install, and the job finishes by telling you where the verified `setup.exe` is so you can
-  run it yourself. It is a completed job rather than a failed one, and nothing else about
-  updates changes.
+- It therefore cannot start an installer that requires elevation without asking. Install
+  Update downloads the release, verifies the SHA-256, and starts `setup.exe` through Windows'
+  administrator prompt in the account's own session, so the person there allows it, as
+  PACKAGING.md's `WindowsPrompt` route describes.
 - The chosen account is granted access to `%ProgramData%\Tabularr`, because the app runs
   as that account and has to read its own `config.json` and database. That folder holds the
   Mercure signing keys, the auth policy, and the login credential, so this is a real widening
