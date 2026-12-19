@@ -7,7 +7,7 @@ namespace App\MediaProcessing\Subtitles\Analysis\Language;
 /**
  * How a subtitle's language tag compares with the language its text reads as.
  *
- * `Mislabeled` and `Untagged` are the two a report flags. The other three leave the
+ * `Mislabeled` and `Untagged` are the two a report flags. The other four leave the
  * subtitle alone and say why.
  */
 enum LanguageTagVerdict: string
@@ -26,6 +26,9 @@ enum LanguageTagVerdict: string
 
     /** The tag names a language the detector cannot read, so no comparison is made. */
     case Unchecked = 'unchecked';
+
+    /** The subtitle has no visible text, so nothing in it can disagree with its tag. */
+    case Blank = 'blank';
 
     /** Whether a report lists the subtitle. */
     public function isFlagged(): bool

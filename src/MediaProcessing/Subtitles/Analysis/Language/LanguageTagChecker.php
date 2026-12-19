@@ -76,6 +76,19 @@ final readonly class LanguageTagChecker
         return $tag === '' || $tag === self::UNDETERMINED_TAG;
     }
 
+    /**
+     * The verdict for a subtitle's cues against its tag. A subtitle with no visible text is
+     * blank, which the detection is not run on, because nothing in it can disagree with a tag.
+     */
+    public function checkCues(CueList $cues, string $tag): LanguageTagCheck
+    {
+        if ($cues->isBlank()) {
+            return new LanguageTagCheck(LanguageTagVerdict::Blank, $tag);
+        }
+
+        return $this->check(self::cueText($cues), $tag);
+    }
+
     /** The verdict for subtitle text, one line of dialogue per line, against its tag. */
     public function check(string $text, string $tag): LanguageTagCheck
     {

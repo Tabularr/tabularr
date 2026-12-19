@@ -25,10 +25,10 @@ final class TrackMetadataIssueEvaluator
     ) {}
 
     /**
-     * @param list<string> $placeholderKeys
+     * @param list<string> $blankKeys
      * @return list<TrackIssue>
      */
-    public function evaluate(TrackOutputProjection $projection, array $placeholderKeys = []): array
+    public function evaluate(TrackOutputProjection $projection, array $blankKeys = []): array
     {
         $fileId = $projection->source->mediaFileId;
         $tracks = $projection->tracks;
@@ -75,8 +75,8 @@ final class TrackMetadataIssueEvaluator
                     );
                 }
             }
-            if ($track->streamKind === StreamKind::Text && !in_array($ref->identity(), $placeholderKeys, true)) {
-                array_push($issues, ...$this->cueCounts($fileId, $track, $tracks, $placeholderKeys, $labels));
+            if ($track->streamKind === StreamKind::Text && !in_array($ref->identity(), $blankKeys, true)) {
+                array_push($issues, ...$this->cueCounts($fileId, $track, $tracks, $blankKeys, $labels));
             }
         }
         if ($missing !== []) {
@@ -136,7 +136,7 @@ final class TrackMetadataIssueEvaluator
                 new TrackIssueEvidence([], $this->refs(array_values($regularSource))),
             );
         }
-        array_push($issues, ...$this->subtitleLoss($projection, $placeholderKeys, $labels));
+        array_push($issues, ...$this->subtitleLoss($projection, $blankKeys, $labels));
         return TrackIssueCollection::normalize($issues);
     }
 
@@ -177,10 +177,10 @@ final class TrackMetadataIssueEvaluator
 
     /**
      * @param list<TrackSnapshot> $tracks
-     * @param list<string> $placeholderKeys
+     * @param list<string> $blankKeys
      * @return list<TrackIssue>
      */
-    private function cueCounts(int $fileId, TrackSnapshot $subject, array $tracks, array $placeholderKeys, TrackIssueLabels $labels): array
+    private function cueCounts(int $fileId, TrackSnapshot $subject, array $tracks, array $blankKeys, TrackIssueLabels $labels): array
     {
         $language = $this->groups->language($subject);
         $format = strtolower(trim($subject->format));
@@ -190,7 +190,7 @@ final class TrackMetadataIssueEvaluator
         $references = array_values(array_filter($tracks, fn(TrackSnapshot $track): bool => $track !== $subject && $track->flag('enabled') !== TrackFlagState::KnownFalse && $this->full($track)
             && $this->groups->language($track) === $language && strtolower(trim($track->format)) === $format
             && $track->cueCount !== null && $track->cueCount >= TrackIssuePolicy::MIN_REFERENCE_CUES
-            && !in_array(TrackIssueRef::fromSnapshot($track)->identity(), $placeholderKeys, true)));
+            && !in_array(TrackIssueRef::fromSnapshot($track)->identity(), $blankKeys, true)));
         usort($references, static fn(TrackSnapshot $a, TrackSnapshot $b): int => [$b->cueCount, $a->streamOrder] <=> [$a->cueCount, $b->streamOrder]);
         $reference = $references[0] ?? null;
         $referenceCount = $reference?->cueCount;
@@ -239,10 +239,10 @@ final class TrackMetadataIssueEvaluator
     }
 
     /**
-     * @param list<string> $placeholderKeys
+     * @param list<string> $blankKeys
      * @return list<TrackIssue>
      */
-    private function subtitleLoss(TrackOutputProjection $projection, array $placeholderKeys, TrackIssueLabels $labels): array
+    private function subtitleLoss(TrackOutputProjection $projection, array $blankKeys, TrackIssueLabels $labels): array
     {
         $source = [];
         $remaining = [];
@@ -251,13 +251,13 @@ final class TrackMetadataIssueEvaluator
             $key = TrackIssueRef::fromSnapshot($track)->identity();
             $kept[$key] = $track->flag('enabled') !== TrackFlagState::KnownFalse;
             $language = $this->groups->language($track);
-            if ($track->streamKind === StreamKind::Text && $kept[$key] && $language !== null && !in_array($key, $placeholderKeys, true)) {
+            if ($track->streamKind === StreamKind::Text && $kept[$key] && $language !== null && !in_array($key, $blankKeys, true)) {
                 $remaining[$language][] = $track;
             }
         }
         foreach ($projection->source->tracks as $track) {
             $language = $this->groups->language($track);
-            if ($track->streamKind === StreamKind::Text && $language !== null && !in_array(TrackIssueRef::fromSnapshot($track)->identity(), $placeholderKeys, true)) {
+            if ($track->streamKind === StreamKind::Text && $language !== null && !in_array(TrackIssueRef::fromSnapshot($track)->identity(), $blankKeys, true)) {
                 $source[$language][] = $track;
             }
         }
