@@ -282,12 +282,11 @@ final class BatchRunResultsTest extends TestCase
     }
 
     /**
-     * A task that relocates sources keeps its whole list, as Shorten Long Paths for Windows, Move
-     * Files, and Accept Staged Output do, because writing a page at a time made a run of one of
-     * them slower than its whole list and saved a third of its memory. A named file that is gone
-     * but that the task says is elsewhere now, as Accept finds the original of a split its stopped
-     * install sent to the trash, stays an item of the run, listed after the files the run found,
-     * and a gone file the task does not know of is listed as not found after it.
+     * A task that relocates sources, as Shorten Long Paths for Windows, Move Files, and Accept
+     * Staged Output do, works a page at a time and gives the results of its whole list. A named
+     * file that is gone but that the task says is elsewhere now, as Accept finds the original of a
+     * split its stopped install sent to the trash, stays an item of the run, listed after the files
+     * the run found, and a gone file the task does not know of is listed as not found after it.
      */
     #[DataProvider('relocatedRuns')]
     public function testATaskThatRelocatesSourcesGivesTheSameResultsByPage(string $mode): void
@@ -684,11 +683,11 @@ final class BatchRunResultsTest extends TestCase
     }
 
     /**
-     * A task that settles its own library files holds every file it hands over with its library
-     * record, so a working table would hold them a second time and save it nothing, and its run
-     * keeps the whole list even where a run could work a page at a time.
+     * A task that settles its own library files, as List Library File History does, works a page
+     * at a time, as every other run does, because by pages it measured faster than with its whole
+     * list and held less memory, and it gives the same results.
      */
-    public function testATaskThatSettlesItsOwnLibraryFilesKeepsItsWholeList(): void
+    public function testATaskThatSettlesItsOwnLibraryFilesWorksByPages(): void
     {
         RunResultsSettlingTask::$root = $this->shows;
         $options = ['batch_mode' => BatchMode::TITLE];
@@ -696,7 +695,7 @@ final class BatchRunResultsTest extends TestCase
         $this->listOpened = 0;
         $byPage = $this->runOnce(RunResultsSettlingTask::class, SearchMode::FILESYSTEM, $options, true);
 
-        self::assertSame(0, $this->listOpened, 'The run never opened its working table.');
+        self::assertGreaterThan(0, $this->listOpened, 'The run works a page at a time.');
         self::assertSame($whole, $byPage);
         self::assertNotSame([], $whole['rows']);
     }
