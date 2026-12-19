@@ -114,7 +114,7 @@ enum NewSubtitleAlertKind: string
         return match ($this) {
             self::ReadsAsAnotherLanguage => 'Subtitles whose text reads as another language than the one their name or track names.',
             self::AdsFound => 'Subtitles that hold cues the cleaner would remove as advertisements.',
-            self::TextErrors => 'Subtitles that hold a text error, such as a character a wrong encoding broke.',
+            self::TextErrors => 'Subtitles that hold a text error, such as a character a wrong encoding broke or a letter OCR misread.',
             self::LongLines => 'Subtitles that hold a line longer than the wrap length.',
             self::Timing => 'Subtitles whose cues stop early, start after the video, end late, run late against the subtitle track inside the video, or fit another frame rate.',
             self::Speech => 'Subtitles that a check against the audio of the video found out of sync or could not line up.',

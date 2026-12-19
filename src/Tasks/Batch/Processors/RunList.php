@@ -17,6 +17,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
+use App\Tasks\Batch\Models\ListedFilesTable;
 use App\Tasks\Batch\Models\RunTitle;
 use App\Tasks\Batch\Models\RunTitles;
 
@@ -41,8 +42,11 @@ use App\Tasks\Batch\Models\RunTitles;
  *   place of each one's first file.
  * - `temp.run_unit_of`, `temp.run_units`, and `temp.run_ids` hold each file's season or title row,
  *   each such row's key, name, and batch, and each file's library ID, as the run learns them.
+ * - `temp.run_seed` holds the few thousand files the run's list of files takes next, which
+ *   {@see \App\Tasks\Execution\History\JobListedFileRepository::seedFromWorkingTable()} writes
+ *   and reads.
  */
-class RunList implements RunTitles
+class RunList implements RunTitles, ListedFilesTable
 {
     /** Rows one INSERT writes, the size that kept the prototype's listing no slower than develop's. */
     private const int ROWS_PER_INSERT = 500;
@@ -648,14 +652,28 @@ class RunList implements RunTitles
     }
 
     /**
-     * Keeps the library ID of each listed file that has one, by its place in the list.
+     * Finds the library ID of each listed file after place `$afterSeq` up to place `$lastSeq` and
+     * keeps it in `temp.run_ids`. A path that several library rows hold is named by its live row,
+     * and of several live rows, or of several gone ones, by the newest, as the run's list of files
+     * names it when it reads the rows of a path itself.
      *
-     * @param array<int, int> $ids
      * @return Result<null>
      */
-    public function setIds(array $ids): Result
+    #[\Override]
+    public function resolveIds(int $afterSeq, int $lastSeq): Result
     {
-        return $this->insertPairs('run_ids (seq, media_file_id)', array_filter($ids, static fn(int $id): bool => $id > 0));
+        $found = $this->runner->execute(
+            'INSERT OR REPLACE INTO temp.run_ids (seq, media_file_id)
+             SELECT seq, media_file_id FROM (
+                 SELECT l.seq, (SELECT m.id FROM media_files m WHERE m.file_path = l.path ORDER BY m.deleted_at IS NULL DESC, m.id DESC LIMIT 1) AS media_file_id
+                 FROM temp.run_list l WHERE l.seq > :after AND l.seq <= :last
+             ) WHERE media_file_id IS NOT NULL',
+            [':after' => [$afterSeq, SQLITE3_INTEGER], ':last' => [$lastSeq, SQLITE3_INTEGER]],
+            'RunList library IDs',
+            LogCategory::forClass(self::class),
+        );
+
+        return $found->isFailure() ? $found : Result::success();
     }
 
     /**
@@ -823,7 +841,7 @@ class RunList implements RunTitles
     {
         return array_map(
             static fn(string $table): string => 'DROP TABLE IF EXISTS temp.' . $table,
-            ['run_found', 'run_list', 'run_unit_of', 'run_ids', 'run_relabels', 'run_units', 'run_titles', 'run_batches'],
+            ['run_found', 'run_list', 'run_unit_of', 'run_ids', 'run_relabels', 'run_units', 'run_titles', 'run_batches', 'run_seed'],
         );
     }
 

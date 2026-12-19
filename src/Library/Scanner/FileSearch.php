@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Scanner;
 
+use App\Config\Cli\NamedFilePages;
 use App\Config\Cli\RunOptions;
 use App\Config\LibraryPathMatcher;
 use App\Config\LibraryPathSpelling;
@@ -176,9 +177,10 @@ class FileSearch
 
     /**
      * Where a batch run's walk hands each file it accepts, in place of keeping it, or null for a
-     * walk that keeps its files. See {@see searchInto()}.
+     * walk that keeps its files. See {@see searchInto()}. A named file read by pages that the
+     * run's filter refuses is handed on as not accepted, so the run counts it in its scope.
      *
-     * @var (\Closure(string): void)|null
+     * @var (\Closure(string, bool): void)|null
      */
     private ?\Closure $sink = null;
 
@@ -295,6 +297,14 @@ class FileSearch
     {
         $this->callerReportsUnreadable = $callerReportsUnreadable;
         $this->holdsIndexedFiles = $holdsIndexedFiles;
+        // A run that names its files by pages names no other file or folder.
+        $pages = $this->runOptions->getNamedFilePages();
+        if ($pages !== null) {
+            $this->logger->debug('Searching the files the run names by pages.', origin: __METHOD__);
+            $this->walk([], [], $onProgress, $pages);
+
+            return;
+        }
         [$requestedDirectories, $requestedFiles] = $this->resolveConfiguredScope();
         $this->logger->debug(
             'Searching folders: ' . implode(', ', array_map(LogText::path(...), $requestedDirectories)) . '; explicit files: ' . count($requestedFiles),
@@ -324,7 +334,7 @@ class FileSearch
      * apply to the folder. The folders it failed to open are kept for
      * {@see takeUnopenedFolders()}, because a folder whose stat failed can look like a file.
      *
-     * @param \Closure(string): void $onFile
+     * @param \Closure(string, bool): void $onFile Takes each path and whether the run's filter accepts it.
      */
     public function searchInto(\Closure $onFile): void
     {
@@ -440,7 +450,7 @@ class FileSearch
      * @param list<string> $requestedFiles
      * @param (callable(int): void)|null $onProgress See {@see search()}.
      */
-    private function walk(array $requestedDirectories, array $requestedFiles, ?callable $onProgress = null): void
+    private function walk(array $requestedDirectories, array $requestedFiles, ?callable $onProgress = null, ?NamedFilePages $pages = null): void
     {
         $this->files = [];
         $seen = [];
@@ -469,32 +479,20 @@ class FileSearch
 
         // 1. Collect from explicit files.
         foreach ($requestedFiles as $path) {
-            if ($this->insideSilentFolder($path)) {
-                $this->unseenFiles[$path] = $path;
-                continue;
-            }
-            $real = self::canonicalFile($libraries, $path);
-            if ($real === false) {
-                $this->unseenFiles[$path] = $path;
-                if (!file_exists(WindowsLongPath::forPhp($path)) && !is_link(WindowsLongPath::forPhp($path))) {
-                    $this->missingFiles[$path] = $path;
+            $this->collectNamedFile($path, $libraries, $filter, $seen, $onProgress, paged: false);
+        }
+        // The named files a run reads a page at a time. A walk that hands its files on keeps no
+        // map of them, because such a run names no folder that could hold one again, and the
+        // run's working table drops a file named twice. A folder among them is walked after them.
+        $pagedFolders = [];
+        foreach ($pages?->each() ?? [] as $page) {
+            foreach ($page as $path) {
+                if ($this->collectNamedFile($path, $libraries, $filter, $seen, $onProgress, paged: true)) {
+                    $pagedFolders[] = $path;
                 }
-                continue;
-            }
-            if (isset($seen[$real])) {
-                continue;
-            }
-
-            $seen[$real] = true;
-            $this->scopeFileCount++;
-            $this->tickWalkProgress($onProgress);
-            if ($this->nfoPaths?->notes($real) === true) {
-                $this->noteNfo($real, WindowsLongPath::forPhp($real), is_link(WindowsLongPath::forPhp($real)));
-            }
-            if ($filter->accepts($real)) {
-                $this->keep($real);
             }
         }
+        $requestedDirectories = [...$requestedDirectories, ...$pagedFolders];
 
         // 2. Collect from directories.
         //
@@ -534,6 +532,57 @@ class FileSearch
         if ($this->totalFiles === 0) {
             $this->logger->debug('No files matched the criteria.');
         }
+    }
+
+    /**
+     * Takes one named file into the walk: counted in the run's scope, and kept or handed on when
+     * the run's filter accepts it, or listed as not seen, and as missing when nothing is at its
+     * path. A name read by pages in a walk that hands its files on leaves `$seen` alone and is
+     * handed on as not accepted when the filter refuses it.
+     *
+     * @param list<Library> $libraries
+     * @param array<string, true> $seen
+     * @param (callable(int): void)|null $onProgress
+     * @return bool Whether the name is a folder, which a run that names its files by pages walks after them.
+     */
+    private function collectNamedFile(string $path, array $libraries, FileFilter $filter, array &$seen, ?callable $onProgress, bool $paged): bool
+    {
+        $keepsNoMap = $paged && $this->sink !== null;
+        if ($this->insideSilentFolder($path)) {
+            $this->unseenFiles[$path] = $path;
+
+            return false;
+        }
+        $real = self::canonicalFile($libraries, $path);
+        if ($real === false) {
+            if ($paged && is_dir(WindowsLongPath::forPhp($path))) {
+                return true;
+            }
+            $this->unseenFiles[$path] = $path;
+            if (!file_exists(WindowsLongPath::forPhp($path)) && !is_link(WindowsLongPath::forPhp($path))) {
+                $this->missingFiles[$path] = $path;
+            }
+
+            return false;
+        }
+        if (!$keepsNoMap) {
+            if (isset($seen[$real])) {
+                return false;
+            }
+            $seen[$real] = true;
+        }
+        $this->scopeFileCount++;
+        $this->tickWalkProgress($onProgress);
+        if ($this->nfoPaths?->notes($real) === true) {
+            $this->noteNfo($real, WindowsLongPath::forPhp($real), is_link(WindowsLongPath::forPhp($real)));
+        }
+        if ($filter->accepts($real)) {
+            $this->keep($real);
+        } elseif ($keepsNoMap && $this->sink !== null) {
+            ($this->sink)($real, false);
+        }
+
+        return false;
     }
 
     /**
@@ -1530,7 +1579,7 @@ class FileSearch
             return;
         }
         $this->totalFiles++;
-        ($this->sink)($path);
+        ($this->sink)($path, true);
     }
 
     /** Whether `$path` is a silent folder or inside one, decided from the strings alone. */
