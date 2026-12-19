@@ -187,7 +187,7 @@ final class TabularrRootUpdater
         if (!@rename($this->paths['request'], $taken)) {
             return [true, '', ''];
         }
-        $text = self::readSmall($taken, self::REQUEST_BYTES);
+        $text = self::readSmall($taken, self::REQUEST_BYTES, oneName: true);
         self::remove($taken);
         if ($text === null) {
             return [false, '', ''];
@@ -211,25 +211,34 @@ final class TabularrRootUpdater
         if (!@rename($this->paths['stop'], $taken)) {
             return '';
         }
-        $text = self::readSmall($taken, self::REQUEST_BYTES);
+        $text = self::readSmall($taken, self::REQUEST_BYTES, oneName: true);
         self::remove($taken);
 
         return trim((string) $text);
     }
 
     /**
-     * The contents of a plain file of at most `$limit` bytes, or null for anything else. The file is
-     * opened before it is looked at, and what is read is what was looked at, so a file swapped or
-     * grown after the look is never read past the limit.
+     * The contents of a plain file of at most `$limit` bytes, or null for anything else. A link is
+     * never followed: the path is looked at without following it, and the file opened must be the
+     * one looked at, so a path swapped for a link between the two is not read. What is read is what
+     * was opened, so a file grown after the look is never read past the limit. With `$oneName`, a
+     * file that has a second name elsewhere is not read either, because the service account could
+     * have given a file of someone else that name.
      */
-    private static function readSmall(string $path, int $limit): ?string
+    private static function readSmall(string $path, int $limit, bool $oneName = false): ?string
     {
+        $looked = @lstat($path);
+        if (!is_array($looked) || ($looked['mode'] & 0o170000) !== 0o100000) {
+            return null;
+        }
         $handle = @fopen($path, 'rb');
         if ($handle === false) {
             return null;
         }
         $info = @fstat($handle);
-        $text = is_array($info) && ($info['mode'] & 0o170000) === 0o100000 && $info['size'] <= $limit ? @fread($handle, $limit + 1) : false;
+        $same = is_array($info) && $info['dev'] === $looked['dev'] && $info['ino'] === $looked['ino']
+            && ($info['mode'] & 0o170000) === 0o100000 && (!$oneName || $info['nlink'] === 1);
+        $text = $same && $info['size'] <= $limit ? @fread($handle, $limit + 1) : false;
         fclose($handle);
 
         return is_string($text) && strlen($text) <= $limit ? $text : null;
@@ -367,8 +376,7 @@ final class TabularrRootUpdater
     {
         // The service account owns the data root, so the file is read only within its limit, as
         // whatever it is when it is opened, and never through a link.
-        $file = $this->paths['data'] . '/config.json';
-        $text = is_link($file) ? null : self::readSmall($file, 4_194_304);
+        $text = self::readSmall($this->paths['data'] . '/config.json', 4_194_304);
         $config = $text === null ? null : json_decode($text, true, 64);
         $global = is_array($config) && is_array($config['global_config'] ?? null) ? $config['global_config'] : [];
         $address = trim(is_string($global['updates.feed_url'] ?? null) ? $global['updates.feed_url'] : '');

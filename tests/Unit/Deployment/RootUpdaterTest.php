@@ -280,6 +280,29 @@ final class RootUpdaterTest extends TestCase
     }
 
     /**
+     * A request that is a link, or a second name of another file, is refused without reading what
+     * it leads to, so a short file only root may read never reaches an outcome the app reads.
+     */
+    public function testARequestThatLeadsToAnotherFileIsRefusedUnread(): void
+    {
+        $elsewhere = $this->root . '/elsewhere.txt';
+        file_put_contents($elsewhere, "beta\n" . str_repeat('d4', 16) . "\n");
+        if (!@symlink($elsewhere, $this->root . '/request/update-request')) {
+            self::markTestSkipped('This system does not let the test make a link.');
+        }
+
+        self::assertSame(0, $this->updater()->run());
+        self::assertSame([], $this->installs());
+        self::assertSame("refused\nThe update request is not one Tabularr writes, so nothing was installed.\n", $this->outcome());
+
+        self::assertTrue(link($elsewhere, $this->root . '/request/update-request'));
+        $this->updater()->run();
+        self::assertSame([], $this->installs(), 'A second name of another file is refused too.');
+        self::assertStringNotContainsString(str_repeat('d4', 16), $this->outcome());
+        self::assertFileExists($elsewhere, 'What the request led to is left alone.');
+    }
+
+    /**
      * The app reads its tasks again once the updater says it checked the release, because one may
      * have started during the download, and a stop it writes with the request's token in the time
      * the updater waits keeps the package manager from running. A stop with another token is no stop.
