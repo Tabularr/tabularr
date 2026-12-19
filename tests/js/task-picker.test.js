@@ -380,6 +380,22 @@ describe('the Pinned view', () => {
     });
 
     /**
+     * A tool whose path is set wrong is named with the step that sets it, whose path starts at the
+     * Media Tools page: the page is its link and the rest of the path is a name.
+     */
+    it('links the Media Tools page of a marked path and draws the rest of the path as a name', () => {
+        window.appState.taskDefinitions = [...defs, {key: 'mkv', label: 'Clean', category: 'convert', task_picker_eligible: true, supports_multi_select: true,
+            tool_refusal: 'mkvmerge cannot run', tool_fix: 'Set its location under \u2061Settings\u00a0→\u00a0Media\u00a0Tools →\u00a0Custom\u00a0Executable\u00a0Paths\u2062.'}];
+        setPickerCategory('all');
+
+        const refusal = document.querySelector('.task-picker-tile[data-task-key="mkv"] .task-picker-tile-refusal');
+        expect(refusal?.textContent).toBe('mkvmerge cannot run. Set its location under Settings\u00a0→\u00a0Media\u00a0Tools →\u00a0Custom\u00a0Executable\u00a0Paths.');
+        expect(refusal?.querySelector('a')?.getAttribute('href')).toBe('/settings/tools');
+        expect(refusal?.querySelector('a')?.closest('.option-name')).toBeNull();
+        expect([...(refusal?.querySelectorAll('.option-name') ?? [])].map((name) => name.textContent)).toEqual([' →\u00a0Custom\u00a0Executable\u00a0Paths']);
+    });
+
+    /**
      * A model the task needs that is not installed is named on the tile with the button that installs
      * it, while the task stays launchable, because a run may hold no file that needs the model.
      */

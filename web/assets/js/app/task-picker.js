@@ -1499,12 +1499,20 @@ function missingNeedsHtml(d) {
         return "";
     }
     // The names the sentence carries are drawn marked, and the Media Tools page, marked or not,
-    // becomes the link to it, which is a name of its own.
+    // becomes the link to it, which is a name of its own. A marked path that goes on past the page,
+    // as to Custom Executable Paths, keeps the rest of its steps as a name after the link.
     const html = markedHtml(sentence);
     const path = escapeHtml(settingsPath("Media Tools"));
     const markedPath = optionNameHtml(settingsPath("Media Tools"));
+    const markedStart = `<span class="option-name">${path}`;
     const link = settingsLinkHtml("Media Tools", "/settings/tools");
-    return html.includes(markedPath) ? html.replace(markedPath, link) : html.includes(path) ? html.replace(path, link) : html;
+    if (html.includes(markedPath)) {
+        return html.replace(markedPath, link);
+    }
+    if (html.includes(markedStart)) {
+        return html.replace(markedStart, `${link}<span class="option-name">`);
+    }
+    return html.includes(path) ? html.replace(path, link) : html;
 }
 
 /**
