@@ -607,15 +607,29 @@ selected cue while the video shows. Download is a link to `/ui/subtitles/source-
 
 Show Waveform draws the video's sound above the cues, in `subtitle-step-waveform`, and stays off
 until a person presses it, because the first time the server reads the whole video for it.
-`GET /ui/subtitles/waveform?media_file_id=N` answers one byte for each hundredth of a second, on a
-scale of decibels from 60 below full scale to full scale, since on a straight scale the quiet
-speech of a film draws as a flat line. `Waveforms` gives back the copy `WaveformStore` keeps in
-`runtime.cache_waveforms` while the file keeps its size and modified time, and otherwise has
-`WaveformReader` run FFmpeg once over the track a player starts with, the one marked default or
-else the first, under a lock of that media file, so two pages that ask at once read it once. The
-read decodes only the core of a DTS track and starts the timeline at 0 as the speech profiles do,
-so a cue's time and the waveform's line up. The request runs under `RequestTimeLimit`, because a
-three-hour film with lossless sound takes up to a minute and a half on a small machine.
+`GET /ui/subtitles/waveform?media_file_id=N&language=L&page=P` answers one byte for each
+hundredth of a second, on a scale of decibels from 60 below full scale to full scale, since on a
+straight scale the quiet speech of a film draws as a flat line. The track is the audio track in
+the subtitle's language, else the one marked default, else the first, as `WaveformReader` picks it.
+`Waveforms` gives back the copy `WaveformStore` keeps in `runtime.cache_waveforms` while the file
+keeps its size and modified time. Otherwise the request records that page `P` waits for the
+track in `WaveformReadRequests` and answers 202 with the minutes read so far, and the first page to
+wait starts `WaveformReadLauncher`, which runs `bin/waveform-read.php` as a process of its own,
+because a three-hour film with lossless sound takes up to a minute and a half on a small machine
+and a read inside the request held one of the web server's few workers for all of it. The process
+reads under a lock of that track, so pages that ask at once share one FFmpeg, and publishes
+`subtitles.waveform.read.progress` and `subtitles.waveform.read.ended` on the video's topic, which
+the strip turns into its "It has read N of the video's M minutes." line and into one more request
+for the bytes. The read decodes only the core of a DTS track and starts the timeline at 0 as the
+speech profiles do, so a cue's time and the waveform's line up.
+
+Each wait has a name of its own, which the strip makes anew each time it starts waiting. Stop, Hide
+Waveform, a closed dialog, and a page that is left post `/ui/subtitles/waveform/release` with that
+name, by a beacon when the page goes, and the read stops, FFmpeg with it, and keeps nothing once no
+page waits for the track, while a read another page still waits for goes on. A released name is
+kept for 15 minutes, so a request the page sent before it stopped waiting cannot start the wait
+again. Nothing polls: a page that saw no ended event asks again when its Mercure connection opens
+again or when the person shows the strip again.
 Prune History and Logs drops kept waveforms under the two settings of the speech profiles, in the
 same step.
 
