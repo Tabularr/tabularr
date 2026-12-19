@@ -547,7 +547,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- **Subtitles — Repair Text Errors repairs more of what OCR misreads in English.** Fix Subtitle
+- **Processing — Repair Text Errors repairs more of what OCR misreads in English.** Fix Subtitle
   Files, Fix Embedded Subtitles, and the New Subtitles page's Text errors alert now take the same
   list of repairs as Convert Embedded Picture Subtitles to SRT Files, from one place, so a subtitle
   that a person or another program read with OCR gets them too: `[ON TVI:` becomes `[ON TV]:`,
