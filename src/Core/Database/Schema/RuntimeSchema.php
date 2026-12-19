@@ -518,8 +518,8 @@ final class RuntimeSchema
             $main->exec($sql);
         }
 
-        foreach (self::speechProfileStatements() as $sql) {
-            /* sql-identifier: speechProfileStatements() returns only literal DDL */
+        foreach (self::speechProfileCacheStatements() as $sql) {
+            /* sql-identifier: speechProfileCacheStatements() returns only literal DDL */
             $main->exec($sql);
         }
         foreach (self::speechCheckStatements() as $sql) {
@@ -1876,7 +1876,7 @@ final class RuntimeSchema
      *
      * @return list<string>
      */
-    public static function speechProfileStatements(): array
+    public static function speechProfileCacheStatements(): array
     {
         return [
             'CREATE TABLE IF NOT EXISTS "runtime"."cache_speech_profiles" (
@@ -1900,6 +1900,17 @@ final class RuntimeSchema
             )',
             'CREATE INDEX IF NOT EXISTS "runtime"."idx_cache_speech_profiles_used_at" ON "cache_speech_profiles" (used_at)',
         ];
+    }
+
+    /**
+     * The two tables R107SpeechProfiles makes, {@see speechProfileCacheStatements()} and
+     * {@see owedSpeechProfileStatements()}, because a version that shipped R107 runs it as it is.
+     *
+     * @return list<string>
+     */
+    public static function speechProfileStatements(): array
+    {
+        return [...self::speechProfileCacheStatements(), ...self::owedSpeechProfileStatements()];
     }
 
     /**

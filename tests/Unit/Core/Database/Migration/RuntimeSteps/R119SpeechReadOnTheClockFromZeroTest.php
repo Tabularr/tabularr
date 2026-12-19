@@ -108,7 +108,7 @@ final class R119SpeechReadOnTheClockFromZeroTest extends TestCase
 
         $noDelays = new SqliteConnection(':memory:');
         self::assertTrue($noDelays->exec("ATTACH DATABASE ':memory:' AS runtime"));
-        foreach ([...RuntimeSchema::speechProfileStatements(), ...RuntimeSchema::owedSpeechProfileStatements()] as $sql) {
+        foreach (RuntimeSchema::speechProfileStatements() as $sql) {
             self::assertTrue($noDelays->exec($sql));
         }
         self::assertTrue((new R119SpeechReadOnTheClockFromZero())->apply($noDelays, new RuntimeDdlOperations(), self::createStub(LoggerInterface::class))->isSuccess());
@@ -119,7 +119,7 @@ final class R119SpeechReadOnTheClockFromZeroTest extends TestCase
     {
         $main = new SqliteConnection(':memory:');
         self::assertTrue($main->exec("ATTACH DATABASE ':memory:' AS runtime"));
-        foreach ([...RuntimeSchema::speechProfileStatements(), ...RuntimeSchema::owedSpeechProfileStatements(), ...RuntimeSchema::speechCheckStatements()] as $sql) {
+        foreach ([...RuntimeSchema::speechProfileStatements(), ...RuntimeSchema::speechCheckStatements()] as $sql) {
             self::assertTrue($main->exec($sql));
         }
         self::assertTrue($main->exec('CREATE TABLE runtime.cache_new_subtitle_alerts (new_subtitle_id INTEGER PRIMARY KEY, alert_kinds INTEGER NOT NULL)'));

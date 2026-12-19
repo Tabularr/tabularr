@@ -94,7 +94,7 @@ final class R120SpeechOfVideosWithoutTrackDelaysTest extends TestCase
 
         $noTracks = new SqliteConnection(':memory:');
         self::assertTrue($noTracks->exec("ATTACH DATABASE ':memory:' AS runtime"));
-        foreach ([...RuntimeSchema::speechProfileStatements(), ...RuntimeSchema::owedSpeechProfileStatements()] as $sql) {
+        foreach (RuntimeSchema::speechProfileStatements() as $sql) {
             self::assertTrue($noTracks->exec($sql));
         }
         self::assertTrue($noTracks->exec("INSERT INTO runtime.cache_speech_profiles (media_file_id, file_size, file_mtime, audio_stream, audio_layout, audio_codec, audio_title, track_reason, channel, top_db, profile, read_at, read_ms, used_at)
@@ -108,7 +108,7 @@ final class R120SpeechOfVideosWithoutTrackDelaysTest extends TestCase
     {
         $main = new SqliteConnection(':memory:');
         self::assertTrue($main->exec("ATTACH DATABASE ':memory:' AS runtime"));
-        foreach ([...RuntimeSchema::speechProfileStatements(), ...RuntimeSchema::owedSpeechProfileStatements(), ...RuntimeSchema::speechCheckStatements()] as $sql) {
+        foreach ([...RuntimeSchema::speechProfileStatements(), ...RuntimeSchema::speechCheckStatements()] as $sql) {
             self::assertTrue($main->exec($sql));
         }
         self::assertTrue($main->exec('CREATE TABLE runtime.cache_new_subtitle_alerts (new_subtitle_id INTEGER PRIMARY KEY, alert_kinds INTEGER NOT NULL)'));
