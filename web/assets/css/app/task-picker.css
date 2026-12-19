@@ -130,6 +130,24 @@
     margin: 0;
 }
 
+/* Below the compact tier the dialog is too narrow for a message beside the switch and the
+   buttons, which would leave the message a column a few words wide. The end group then takes
+   the width beside Back, so it never drops below Back, and a message takes a row of its own
+   in it above the switch and the buttons, while Back stays level with the buttons. */
+@media (width < 960px) {
+    .task-picker-dialog .modal-footer__actions {
+        flex: 1 1 0;
+    }
+
+    .task-picker-dialog .modal-footer__actions > .inline-status {
+        flex-basis: 100%;
+    }
+
+    .task-picker-back-btn {
+        align-self: flex-end;
+    }
+}
+
 .task-picker-panels {
     flex: 1 1 auto;
     min-height: 0;
