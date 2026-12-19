@@ -48,7 +48,10 @@ export const SHORTEST = 100;
 /** The height of a row of boxes and the gap above the boxes, in pixels. */
 const LANE = 24;
 const LANE_GAP = 3;
-const TICKS = 14;
+
+/** The height of the strip with two rows of boxes, in pixels, as the stylesheet gives it. */
+const VIEW_HEIGHT = 128;
+const TICKS = 16;
 
 /**
  * @typedef {{start: number, end: number, text: string}} StripCue
@@ -61,7 +64,7 @@ const TICKS = 14;
  * }} Handlers
  * @typedef {{key: string, video: number, language: string, host: HTMLElement, levels: Uint8Array | null, error: string,
  *   stream: number | null, progress: {read: number, total: number | null} | null, early: Record<string, unknown>[],
- *   asks: Set<AbortController>, released: boolean, stop: () => void}} Sound
+ *   page: string, asks: Set<AbortController>, released: boolean, stop: () => void}} Sound
  * @typedef {{zoom: number, start: number}} View
  * @typedef {{root: HTMLElement, key: string, cues: StripCue[], selected: Set<number>, lanes: number[],
  *   drag: {index: number, edge: string, x: number, start: number, end: number, moved: boolean} | null}} Strip
@@ -79,10 +82,17 @@ const strips = new WeakMap();
 /** Whether a person showed the waveform, which lasts while the page is open. */
 let shown = false;
 
-/** This page among the pages that wait for a read, so the server knows when none waits. */
-export const PAGE = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-    ? crypto.randomUUID()
-    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+/**
+ * A new name for one wait of this page for a read, so the server knows when no page waits, and a
+ * request the page sent before it stopped waiting cannot make that wait begin again.
+ *
+ * @returns {string}
+ */
+export function waitName() {
+    return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
 
 /** The route a page stops waiting through. */
 const RELEASE_URL = "/ui/subtitles/waveform/release";
@@ -104,20 +114,21 @@ export function resetStrip() {
 }
 
 /**
- * The row of boxes each cue sits on: the first, or the second for a cue that starts before the
- * last cue on the first row ends. A third cue at once shares the second row.
+ * The row of boxes each cue sits on: the first row that is free when the cue starts, so a cue that
+ * starts before the cue on the first row ends goes on the second row, a third cue at once on a
+ * third, and every box stays whole and draggable however many cues overlap.
  *
  * @param {StripCue[]} cues sorted by start
  * @returns {number[]}
  */
 export function cueRows(cues) {
-    let firstEnds = -Infinity;
+    /** @type {number[]} where the last cue on each row ends */
+    const ends = [];
     return cues.map((cue) => {
-        if (cue.start >= firstEnds) {
-            firstEnds = cue.end;
-            return 0;
-        }
-        return 1;
+        const free = ends.findIndex((end) => cue.start >= end);
+        const row = free === -1 ? ends.length : free;
+        ends[row] = cue.end;
+        return row;
     });
 }
 
@@ -164,22 +175,25 @@ export function clampStart(start, span, total) {
 
 /**
  * The times a drag gives a cue: an edge moves alone and never past the other edge, the middle
- * moves both, and no time goes below 0.
+ * moves both, no time goes below 0, and no time goes past the end of the sound, though a cue
+ * already past it is not pulled back.
  *
  * @param {{start: number, end: number}} cue the times when the drag began
  * @param {string} edge "start", "end", or "" for the middle
  * @param {number} by milliseconds, later when positive
+ * @param {number} [total] the length of the sound in milliseconds
  * @returns {{start: number, end: number}}
  */
-export function dragged(cue, edge, by) {
+export function dragged(cue, edge, by, total = Infinity) {
     const ms = Math.round(by);
+    const last = Math.max(total, cue.end);
     if (edge === "start") {
         return {start: Math.max(0, Math.min(cue.end - SHORTEST, cue.start + ms)), end: cue.end};
     }
     if (edge === "end") {
-        return {start: cue.start, end: Math.max(cue.start + SHORTEST, cue.end + ms)};
+        return {start: cue.start, end: Math.max(cue.start + SHORTEST, Math.min(last, cue.end + ms))};
     }
-    const move = Math.max(-cue.start, ms);
+    const move = Math.max(-cue.start, Math.min(last - cue.end, ms));
     return {start: cue.start + move, end: cue.end + move};
 }
 
@@ -262,18 +276,18 @@ function soundOf(host) {
         return known;
     }
     /** @type {Sound} */
-    const sound = {key, video, language, host, levels: null, error: "", stream: null, progress: null, early: [], asks: new Set(), released: false, stop: () => {}};
+    const sound = {key, video, language, host, levels: null, error: "", stream: null, progress: null, early: [], page: waitName(), asks: new Set(), released: false, stop: () => {}};
     sounds.set(key, sound);
     follow(sound);
-    void ask(sound, false);
+    void ask(sound);
     return sound;
 }
 
 /**
  * Listens on the video's topic while the page waits for its sound: progress and the end of the
  * read of its track, and a reopened stream, after which the page asks again, because an end
- * sent while live updates were down reached nobody, and a read whose request ended without one
- * is read again. The page also stops waiting when its strip leaves the dialog.
+ * sent while live updates were down reached nobody, and a read whose process ended without one
+ * starts again. The page also stops waiting when its strip leaves the dialog.
  *
  * @param {Sound} sound
  */
@@ -288,7 +302,7 @@ function follow(sound) {
     const offEnded = onMercureEvent(events.WAVEFORM_READ_ENDED || "subtitles.waveform.read.ended", (frame) => heard(sound, payloadOf(frame)));
     const offOpen = onMercureOpen(() => {
         if (waits(sound) && sound.stream !== null) {
-            void ask(sound, true);
+            void ask(sound);
         }
     });
     let observer = watchDialogRemoval(() => sound.host, () => release(sound));
@@ -323,19 +337,15 @@ function levelsOf(host) {
 }
 
 /**
- * Asks the server for the sound: first which track the page waits for, then with `read` for the
- * read itself, which the server runs in that request or joins to a read that runs.
+ * Asks the server for the sound, which answers it when it is kept, and otherwise answers which
+ * track the page waits for, and starts a read of it in the background when none runs.
  *
  * @param {Sound} sound
- * @param {boolean} read
  */
-async function ask(sound, read) {
+async function ask(sound) {
     const abort = new AbortController();
     sound.asks.add(abort);
-    const query = new URLSearchParams({media_file_id: String(sound.video), language: sound.language, page: PAGE});
-    if (read) {
-        query.set("read", "1");
-    }
+    const query = new URLSearchParams({media_file_id: String(sound.video), language: sound.language, page: sound.page});
     try {
         const response = await fetch(`/ui/subtitles/waveform?${query}`, {headers: {Accept: "application/octet-stream"}, signal: abort.signal});
         if (!waits(sound)) {
@@ -352,9 +362,6 @@ async function ask(sound, read) {
             sound.progress = {read: Number(data.read_minutes || 0), total: typeof data.total_minutes === "number" ? data.total_minutes : null};
             const early = sound.early.splice(0);
             early.forEach((frame) => heard(sound, frame));
-            if (!read) {
-                void ask(sound, true);
-            }
         } else if (response.status !== 204) {
             const answer = await requestJson("", {}, async () => response);
             // The server's own words, such as for a video with no audio track, else the usual ones.
@@ -394,7 +401,7 @@ function heard(sound, payload) {
         sound.progress = {read: payload.read_minutes, total: typeof payload.total_minutes === "number" ? payload.total_minutes : null};
         repaint(sound);
     } else if (payload.read === true) {
-        void ask(sound, false);
+        void ask(sound);
     } else if (payload.read === false) {
         fail(sound, "");
         repaint(sound);
@@ -430,7 +437,7 @@ function release(sound) {
         sounds.delete(sound.key);
     }
     if (waited) {
-        postFormBeacon(RELEASE_URL, {media_file_id: sound.video, page: PAGE});
+        postFormBeacon(RELEASE_URL, {media_file_id: sound.video, page: sound.page});
     }
 }
 
@@ -541,11 +548,20 @@ function draw(host) {
     const at = viewOf(strip, total);
     const span = spanAt(at.zoom, total);
     at.start = clampStart(at.start, span, total);
+    // Two rows of boxes are always there, and a file with more cues at once gets a row for each,
+    // which the strip grows by. The rows are counted when the strip is drawn, not while a box is
+    // dragged, so a drag never makes it jump.
+    const rows = Math.max(2, ...strip.lanes.map((lane) => lane + 1));
+    const holder = host.querySelector("[data-wave-cues]");
+    if (holder instanceof HTMLElement) {
+        holder.style.height = `${rows * LANE + (rows - 1) * LANE_GAP}px`;
+    }
+    view.style.height = `${VIEW_HEIGHT + (rows - 2) * (LANE + LANE_GAP)}px`;
     const width = view.clientWidth;
     const css = getComputedStyle(view);
     const canvas = host.querySelector("[data-wave-canvas]");
     if (canvas instanceof HTMLCanvasElement && width > 0) {
-        paintSound(canvas, levels, at.start, at.start + span, strip.cues, {ticks: true, ink: css.getPropertyValue("--sm-wave-ink"), band: css.getPropertyValue("--sm-wave-band"), muted: css.getPropertyValue("--sm-wave-tick"), boxes: 2 * LANE + LANE_GAP + 6});
+        paintSound(canvas, levels, at.start, at.start + span, strip.cues, {ticks: true, ink: css.getPropertyValue("--sm-wave-ink"), band: css.getPropertyValue("--sm-wave-band"), muted: css.getPropertyValue("--sm-wave-tick"), boxes: rows * LANE + (rows - 1) * LANE_GAP + 6});
     }
     paintBoxes(host, strip, at.start, span, width);
     paintPlayhead(host);
@@ -618,7 +634,7 @@ function paintSound(canvas, levels, from, to, cues, look) {
     for (let ms = Math.ceil(from / step) * step; ms < to; ms += step) {
         const x = (ms - from) / per;
         pen.fillRect(x, 0, 1, 4);
-        pen.fillText(clock(ms).slice(2, 9), x + 3, 10);
+        pen.fillText(rulerLabel(ms), x + 3, TICKS - 3);
     }
 }
 
@@ -780,7 +796,7 @@ function listen(host) {
         const total = levels.length * 1000 / RATE;
         const at = viewOf(strip, total);
         const by = (event.clientX - drag.x) / Math.max(1, surface.clientWidth) * spanAt(at.zoom, total);
-        const times = dragged(drag, drag.edge, by);
+        const times = dragged(drag, drag.edge, by, total);
         strip.cues[drag.index] = {...strip.cues[drag.index], ...times};
         paintBoxes(host, strip, at.start, spanAt(at.zoom, total), surface.clientWidth);
         host.querySelector(`[data-wave-cue="${drag.index}"]`)?.classList.add("is-dragged");
@@ -877,7 +893,8 @@ function keys(host, event) {
         const index = Array.from(strip.selected)[0];
         const cue = strip.cues[index];
         const edge = event.ctrlKey ? (event.shiftKey ? "end" : "start") : "";
-        const times = dragged(cue, edge, arrow * NUDGE);
+        const levels = levelsOf(host);
+        const times = dragged(cue, edge, arrow * NUDGE, levels ? levels.length * 1000 / RATE : Infinity);
         handlers?.commit(strip.root, index, times.start, times.end);
         return;
     }
@@ -890,6 +907,22 @@ function keys(host, event) {
         event.preventDefault();
         zoom(host, event.key === "-" ? 1 : -1, null);
     }
+}
+
+/**
+ * A time on the ruler, which marks whole seconds: minutes and seconds, such as 1:05, with the
+ * hour in front past the first hour, such as 1:02:05, so a mark late in a long film names its
+ * hour.
+ *
+ * @param {number} ms
+ * @returns {string}
+ */
+export function rulerLabel(ms) {
+    const seconds = Math.max(0, Math.round(ms / 1000));
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor(seconds / 60) % 60;
+    const rest = String(seconds % 60).padStart(2, "0");
+    return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`;
 }
 
 /**
@@ -958,7 +991,12 @@ registerActions({
         setShown(element, !shown);
     },
     "subtitles.wave-stop": (element) => {
+        const toggle = element.closest("#subtitle-manager")?.querySelector("[data-edit-wave-toggle]");
         setShown(element, false);
+        // Stop leaves with the strip, so the focus goes to the button that shows it again.
+        if (toggle instanceof HTMLElement) {
+            toggle.focus();
+        }
     },
     "subtitles.wave-zoom": (element) => {
         const host = element.closest("[data-edit-wave]");

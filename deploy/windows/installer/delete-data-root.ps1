@@ -438,7 +438,7 @@ $TabularrDataKinds = @{
             '|database-(damage\.json|epoch|opened|recovery\.lock|recovery-(form|code|attempts|account))|new-database-consent' +
             '|directory-sizes\.json|known-browser\.key|login-form\.key|api-token-fingerprint\.key|address-check\.key|download-ticket\.key|preset-source-key|plex-provider(-activity|-hosts)?\.json|this-machine-names\.json' +
             '|migrat(e\.log|ion\.lock|ion-state\.json|ion-runner\.started)|worker-bootstrap\.log|embedded-text-extract\.log' +
-            '|notification-worker\.log|notifications\.lock|script-task-probe\.(log|lock|request)|setup-webhook-job\.log|setup-webhooks-(save|move)\.json|process-table\.json|tool-identity\.json' +
+            '|notification-worker\.log|notifications\.lock|script-task-probe\.(log|lock|request)|setup-webhook-job\.log|waveform-read\.log|setup-webhooks-(save|move)\.json|process-table\.json|tool-identity\.json' +
             '|web-activity\.stamp|runner-release\.request|runner-first-start\.json|runner-launch\.json|restore-report\.json|background-restore\.(json|log|lock|claim)|media-location-move\.json|changed-folder-scan\.lock|webhook-port-move\.lock|cli-viewer\.lock|online-presets\.lock' +
             '|port-changed\.json|webhook-saves-unconfirmed\.json|(loopback-relay|plain-http-visitor|refused-host-names|untrusted-proxy)\.json' +
             '|startup-issue\.txt|mercure-history\.db|earlier-hub-history\.txt|backup-run\.lock|restore\.lock|poster-fetch\.lock|library-draw\.lock|library-edit\.lock)' +
@@ -450,10 +450,12 @@ $TabularrDataKinds = @{
             updates = 'updates'; hls = 'hls'; caddy = 'caddy'; 'title-sorts' = 'sorts'; 'series-writers' = 'claims'
             'media-server-owed' = 'ledgers'; 'nfo-reads-owed' = 'ledgers'; 'watch-history-owed' = 'ledgers'; 'poster-saves-owed' = 'ledgers'
             'download-tickets-used' = 'ticketmarks'; 'metadata-provider-turns' = 'turns'
-            'address-check-receipts' = 'receipts'
+            'address-check-receipts' = 'receipts'; 'waveform-locks' = 'waveformlocks'; 'waveform-reads' = 'waveformreads'
         }
     }
     runtimelog = @{ Files = '(background-runner|scheduler|library-watcher|worker-\d+)\.log(\.\d+)?' }
+    waveformlocks = @{ Files = '\d+-\d+\.lock' }
+    waveformreads = @{ Files = '\.lock|\d+\.json' }
     live = @{ Files = 'job-\d+\.(log(\.1)?|watch|children\.log)' }
     hashes = @{ Files = '[0-9a-f]{40}(\.(lock|json))?(\.[A-Za-z0-9.]+\.tmp)?' }
     php = @{ Files = 'php\.ini|trusted-roots\.pem(\.[0-9a-f]{8}\.tmp)?' }
@@ -482,7 +484,7 @@ $TabularrWriteProbe = '\.write-probe-[A-Za-z0-9-]+'
 $TabularrLogNames = @('app', 'index', 'database_errors', 'command_errors', 'background-runner', 'backup-copy', 'check-downgrade', 'check-port',
     'clean-retired-task-files', 'disk-answer', 'embedded-text-extract', 'install-summary', 'install-tool', 'library-scan',
     'mediainfo-sync', 'migrate', 'notification-worker', 'provision', 'render-caddyfile', 'restore-backup', 'restore-in-background',
-    'run', 'scan-enrich', 'script-task-probe', 'setup-webhook-job', 'subfixer', 'task-worker', 'tool-report', 'trash-survey', 'scheduler', 'library-watcher')
+    'run', 'scan-enrich', 'script-task-probe', 'setup-webhook-job', 'subfixer', 'task-worker', 'tool-report', 'trash-survey', 'waveform-read', 'scheduler', 'library-watcher')
 
 # The first text of a log, unpacked when it is a compressed archive.
 function Get-TabularrLogHead($Folder, [string] $Name) {

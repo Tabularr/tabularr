@@ -1149,7 +1149,9 @@ td.sm-ep {
     position: absolute;
     top: 0;
     bottom: 0;
-    width: 7px;
+
+    /* A box of a very short cue keeps a middle to grab between its two edges. */
+    width: clamp(1px, 33%, 7px);
     cursor: ew-resize;
 }
 

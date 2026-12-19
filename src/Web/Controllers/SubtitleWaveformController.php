@@ -13,37 +13,32 @@ use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileRefusal;
 use App\MediaProcessing\Subtitles\Waveform\Waveform;
 use App\MediaProcessing\Subtitles\Waveform\WaveformCommand;
-use App\MediaProcessing\Subtitles\Waveform\WaveformLookup;
-use App\MediaProcessing\Subtitles\Waveform\WaveformReadOutcome;
+use App\MediaProcessing\Subtitles\Waveform\WaveformReadLauncher;
 use App\MediaProcessing\Subtitles\Waveform\Waveforms;
 use App\Realtime\Mercure\Events\WaveformReadEndedEvent;
-use App\Realtime\Mercure\Events\WaveformReadProgressEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\MercureTopics;
 use App\Web\Http\ApiResponder;
 use App\Web\Http\Request;
-use App\Web\Http\RequestTimeLimit;
 use App\Web\Http\Response;
 use App\Web\Services\Files\PlayableFileLocator;
 
 /**
  * The waveform the Edit step of Edit Subtitles draws above the cues once a person shows it.
  *
- * A waveform that is kept answers at once. Otherwise the request that finds no read of the same
- * track running reads it, which takes seconds for an episode and up to a minute and a half for a
- * long film with lossless sound, and every other page that asks meanwhile joins that read and
- * hears how far it got and when it ended on the video's {@see MercureTopics::waveforms()} topic.
- * A page stops waiting through {@see release()}, and the read stops with FFmpeg once no page waits.
+ * A waveform that is kept answers at once. Otherwise the page waits for it, and a read in a process
+ * of its own, which {@see WaveformReadLauncher} starts when none of the same track runs, reads it,
+ * which takes seconds for an episode and about a minute for a long film with lossless sound. Every
+ * page that waits hears how far the read got and when it ended on the video's
+ * {@see MercureTopics::waveforms()} topic. A page stops waiting through {@see release()}, and the
+ * read stops with FFmpeg once no page waits.
  */
 final class SubtitleWaveformController
 {
-    /** The longest a read may take, which a three-hour film with lossless sound stays well inside. */
-    private const int READ_SECONDS = 900;
-
     public function __construct(
         private readonly PlayableFileLocator $playableFileLocator,
         private readonly Waveforms $waveforms,
-        private readonly RequestTimeLimit $timeLimit,
+        private readonly WaveformReadLauncher $launcher,
         private readonly LanguageUtils $languages,
         private readonly MercurePublisher $publisher,
         private readonly ResultHandler $resultHandler,
@@ -51,24 +46,24 @@ final class SubtitleWaveformController
     ) {}
 
     /**
-     * GET /ui/subtitles/waveform?media_file_id=N&language=L&page=P, with `read=1` to read
+     * GET /ui/subtitles/waveform?media_file_id=N&language=L&page=P
      *
      * Answers the waveform of the video's audio track in the subtitle's language `L`, or of its
      * default track when it has none in that language or `L` is empty, as bytes, one for each
      * hundredth of a second from 0 for silence to 255 for full scale, which `X-Waveform-Rate`
-     * names. For a waveform that is not kept, page `P` waits for it, and the answer is 202 with
-     * the track and how far a read got, so the page knows which progress on the video's topic is
-     * its own. With `read=1` the request reads the track and answers the waveform once it is read,
-     * or answers 202 when it joined a read another request runs, or 204 when every page stopped
-     * waiting before the read ended.
+     * names. For a waveform that is not kept, the page's wait `P` waits for it, a read starts when
+     * none runs, and the answer is 202 with the track and how far the read got, so the page knows
+     * which progress on the video's topic is its own. The answer is 204 for a wait that ended
+     * before, as a request the page sent before its Stop.
      */
     public function waveform(Request $request): Response
     {
         $mediaFileId = $request->getIntQuery('media_file_id', 0);
-        if ($mediaFileId < 1) {
-            $this->logger->notice('A waveform was asked for with no media_file_id.', self::category());
+        $page = $request->getStringQuery('page');
+        if ($mediaFileId < 1 || $page === '') {
+            $this->logger->notice('A waveform was asked for with no media_file_id or page.', self::category());
 
-            return ApiResponder::error('A media_file_id is required', 400, 'validation_error');
+            return ApiResponder::error('A media_file_id and a page are required', 400, 'validation_error');
         }
         $located = $this->playableFileLocator->locate($mediaFileId, '[SubtitleWaveformController] waveform', allowTrashedCopy: false);
         if ($located instanceof Response) {
@@ -82,24 +77,29 @@ final class SubtitleWaveformController
         if ($lookup->kept !== null) {
             return self::levels($lookup->kept);
         }
-        $page = $request->getStringQuery('page');
-        $page = $page !== '' ? $page : bin2hex(random_bytes(8));
-        if (!$request->getBoolQuery('read')) {
-            $stream = $lookup->track->index;
-            $this->waveforms->wait($mediaFileId, $stream, $page);
+        $stream = $lookup->track->index;
+        if (!$this->waveforms->wait($mediaFileId, $stream, $page, $located)) {
+            return new Response('', 204);
+        }
+        if (!$this->waveforms->isReading($mediaFileId, $stream)) {
+            $launched = $this->launcher->launch($mediaFileId, $stream)->log($this->resultHandler, __METHOD__);
+            if ($launched->isFailure()) {
+                // Every page that waits hears that the read could not start, so none waits on.
+                $this->waveforms->forget($mediaFileId, $stream);
+                $this->publisher->publishEvent(MercureTopics::waveforms($mediaFileId), new WaveformReadEndedEvent($mediaFileId, $stream, false))->log($this->resultHandler, __METHOD__);
 
-            return ApiResponder::ok(['audio_stream' => $stream, ...$this->waveforms->progressOf($mediaFileId, $stream)], 202);
+                return $this->unreadable($mediaFileId, $launched);
+            }
         }
 
-        return $this->read($mediaFileId, $located, $lookup, $page);
+        return ApiResponder::ok(['audio_stream' => $stream, ...$this->waveforms->progressOf($mediaFileId, $stream)], 202);
     }
 
     /**
      * POST /ui/subtitles/waveform/release, with `media_file_id` and `page`
      *
-     * Notes that the page no longer waits for a waveform of the video, because the person pressed
-     * Stop or Hide Waveform, closed the dialog, or left the page. A read no other page waits for
-     * stops.
+     * Notes that the page's wait `page` ended, because the person pressed Stop or Hide Waveform,
+     * closed the dialog, or left the page. A read no other page waits for stops.
      */
     public function release(Request $request): Response
     {
@@ -113,37 +113,6 @@ final class SubtitleWaveformController
         $this->waveforms->release($mediaFileId, $page);
 
         return new Response('', 204);
-    }
-
-    private function read(int $mediaFileId, string $path, WaveformLookup $lookup, string $page): Response
-    {
-        $stream = $lookup->track->index;
-        $topic = MercureTopics::waveforms($mediaFileId);
-        /** @var Result<WaveformReadOutcome> $read */
-        $read = $this->timeLimit->step(self::READ_SECONDS, fn(): Result => $this->waveforms->readFor(
-            $mediaFileId,
-            $path,
-            $lookup,
-            $page,
-            function (int $minutes, ?int $total) use ($mediaFileId, $stream, $topic): void {
-                $this->publisher->publishEvent($topic, new WaveformReadProgressEvent($mediaFileId, $stream, $minutes, $total))->log($this->resultHandler, __METHOD__);
-            },
-        ));
-        if (!$read->isSuccess()) {
-            $this->publisher->publishEvent($topic, new WaveformReadEndedEvent($mediaFileId, $stream, false))->log($this->resultHandler, __METHOD__);
-
-            return $this->unreadable($mediaFileId, $read);
-        }
-        $outcome = $read->getValue();
-        if ($outcome->joined) {
-            return ApiResponder::ok(['audio_stream' => $stream, ...$this->waveforms->progressOf($mediaFileId, $stream)], 202);
-        }
-        if ($outcome->waveform === null) {
-            return new Response('', 204);
-        }
-        $this->publisher->publishEvent($topic, new WaveformReadEndedEvent($mediaFileId, $stream, true))->log($this->resultHandler, __METHOD__);
-
-        return self::levels($outcome->waveform);
     }
 
     private static function levels(Waveform $waveform): Response

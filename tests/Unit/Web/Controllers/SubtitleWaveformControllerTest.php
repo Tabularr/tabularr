@@ -18,14 +18,13 @@ use App\MediaProcessing\Subtitles\Speech\SpeechAudioTrack;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileRefusal;
 use App\MediaProcessing\Subtitles\Waveform\Waveform;
 use App\MediaProcessing\Subtitles\Waveform\WaveformLookup;
-use App\MediaProcessing\Subtitles\Waveform\WaveformReadOutcome;
+use App\MediaProcessing\Subtitles\Waveform\WaveformReadLauncher;
 use App\MediaProcessing\Subtitles\Waveform\Waveforms;
 use App\Realtime\Mercure\MercureEvent;
 use App\Realtime\Mercure\MercureEvents;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Web\Controllers\SubtitleWaveformController;
 use App\Web\Http\Request;
-use App\Web\Http\RequestTimeLimit;
 use App\Web\Services\Files\PlayableFileLocator;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\FileLookup;
@@ -39,9 +38,10 @@ use Tests\Support\TrashLocationsFactory;
  *
  * The waveform answers as bytes of a video the library holds, of the audio track the subtitle's
  * language chooses, says how many it has for each second, and is never kept by the browser. A
- * waveform read here tells every other page on the video's topic, a page that joins a read hears
- * how far it got, a page stops waiting through the release, and a request with no video, a video
- * with no audio track, and a sound that could not be read are refused.
+ * waveform not kept makes the page wait and starts a read in the background when none runs, so
+ * the request answers at once, a page that joins a read hears how far it got, a request a page
+ * sent before its Stop starts nothing, a page stops waiting through the release, and a request
+ * with no video, a video with no audio track, and a read that could not start are refused.
  */
 final class SubtitleWaveformControllerTest extends TestCase
 {
@@ -61,9 +61,9 @@ final class SubtitleWaveformControllerTest extends TestCase
     {
         $waveforms = $this->createMock(Waveforms::class);
         $waveforms->expects(self::once())->method('lookup')->with(9, self::anything(), null)->willReturn(self::found(new Waveform("\x00\x80\xFF", 0)));
-        $waveforms->expects(self::never())->method('readFor');
+        $waveforms->expects(self::never())->method('wait');
 
-        $response = $this->controller($waveforms)->waveform(self::request(['media_file_id' => '9']));
+        $response = $this->controller($waveforms)->waveform(self::request(['media_file_id' => '9', 'page' => 'page-a']));
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame("\x00\x80\xFF", $response->getBody());
@@ -78,67 +78,68 @@ final class SubtitleWaveformControllerTest extends TestCase
         $waveforms = $this->createMock(Waveforms::class);
         $waveforms->expects(self::once())->method('lookup')->with(9, self::anything(), 'JA')->willReturn(self::found(new Waveform("\x01", 1)));
 
-        self::assertSame(200, $this->controller($waveforms)->waveform(self::request(['media_file_id' => '9', 'language' => 'jpn']))->getStatusCode());
+        self::assertSame(200, $this->controller($waveforms)->waveform(self::request(['media_file_id' => '9', 'language' => 'jpn', 'page' => 'page-a']))->getStatusCode());
     }
 
-    public function testAWaveformReadHereAnswersAsBytesAndTellsTheOtherPages(): void
+    public function testAWaveformNotKeptStartsAReadInTheBackgroundAndAnswersAtOnce(): void
     {
         $waveforms = $this->createMock(Waveforms::class);
         $waveforms->method('lookup')->willReturn(self::found(null));
-        $waveforms->expects(self::once())->method('readFor')->with(9, self::anything(), self::anything(), 'page-a')
-            ->willReturnCallback(static function (int $id, string $path, WaveformLookup $lookup, string $page, \Closure $onProgress): Result {
-                $onProgress(0, 22);
-
-                return Result::successWithObject(WaveformReadOutcome::read(new Waveform("\x07", 1)));
-            });
-        $published = [];
-
-        $response = $this->controller($waveforms, $published)->waveform(self::request(['media_file_id' => '9', 'page' => 'page-a', 'read' => '1']));
-
-        self::assertSame(200, $response->getStatusCode());
-        self::assertSame("\x07", $response->getBody());
-        self::assertSame([
-            ['/subtitles/waveform/9', MercureEvents::WAVEFORM_READ_PROGRESS, 0],
-            ['/subtitles/waveform/9', MercureEvents::WAVEFORM_READ_ENDED, true],
-        ], $published);
-    }
-
-    public function testAFirstAskWaitsForTheWaveformAndNamesItsTrackWithoutReading(): void
-    {
-        $waveforms = $this->createMock(Waveforms::class);
-        $waveforms->method('lookup')->willReturn(self::found(null));
-        $waveforms->expects(self::once())->method('wait')->with(9, 1, 'page-a');
-        $waveforms->expects(self::never())->method('readFor');
+        $waveforms->expects(self::once())->method('wait')->with(9, 1, 'page-a', self::callback(fn(string $path): bool => basename($path) === 'Episode.mkv'))->willReturn(true);
+        $waveforms->method('isReading')->willReturn(false);
         $waveforms->method('progressOf')->willReturn(['read_minutes' => 0, 'total_minutes' => null]);
+        $launcher = $this->createMock(WaveformReadLauncher::class);
+        $launcher->expects(self::once())->method('launch')->with(9, 1)->willReturn(Result::success());
 
-        $response = $this->controller($waveforms)->waveform(self::request(['media_file_id' => '9', 'page' => 'page-a']));
+        $response = $this->controller($waveforms, launcher: $launcher)->waveform(self::request(['media_file_id' => '9', 'page' => 'page-a']));
 
         self::assertSame(202, $response->getStatusCode());
         self::assertSame(['audio_stream' => 1, 'read_minutes' => 0, 'total_minutes' => null], self::data($response->getBody()));
     }
 
-    public function testAPageThatJoinsAReadHearsHowFarItGot(): void
+    public function testAPageThatJoinsAReadHearsHowFarItGotAndStartsNoOther(): void
     {
         $waveforms = $this->createMock(Waveforms::class);
         $waveforms->method('lookup')->willReturn(self::found(null));
-        $waveforms->method('readFor')->willReturn(Result::successWithObject(WaveformReadOutcome::joined()));
+        $waveforms->method('wait')->willReturn(true);
+        $waveforms->method('isReading')->willReturn(true);
         $waveforms->expects(self::once())->method('progressOf')->with(9, 1)->willReturn(['read_minutes' => 12, 'total_minutes' => 185]);
+        $launcher = $this->createMock(WaveformReadLauncher::class);
+        $launcher->expects(self::never())->method('launch');
 
-        $response = $this->controller($waveforms)->waveform(self::request(['media_file_id' => '9', 'page' => 'page-b', 'read' => '1']));
+        $response = $this->controller($waveforms, launcher: $launcher)->waveform(self::request(['media_file_id' => '9', 'page' => 'page-b']));
 
         self::assertSame(202, $response->getStatusCode());
         self::assertSame(['audio_stream' => 1, 'read_minutes' => 12, 'total_minutes' => 185], self::data($response->getBody()));
     }
 
-    public function testAReadNoPageWaitsForAnyLongerAnswersNothing(): void
+    public function testARequestThePageSentBeforeItsStopStartsNothing(): void
     {
         $waveforms = $this->createStub(Waveforms::class);
         $waveforms->method('lookup')->willReturn(self::found(null));
-        $waveforms->method('readFor')->willReturn(Result::successWithObject(WaveformReadOutcome::stopped()));
+        $waveforms->method('wait')->willReturn(false);
+        $launcher = $this->createMock(WaveformReadLauncher::class);
+        $launcher->expects(self::never())->method('launch');
+
+        self::assertSame(204, $this->controller($waveforms, launcher: $launcher)->waveform(self::request(['media_file_id' => '9', 'page' => 'page-a']))->getStatusCode());
+    }
+
+    public function testAReadThatCouldNotStartSaysSoToEveryPage(): void
+    {
+        $waveforms = $this->createMock(Waveforms::class);
+        $waveforms->method('lookup')->willReturn(self::found(null));
+        $waveforms->method('wait')->willReturn(true);
+        $waveforms->method('isReading')->willReturn(false);
+        $waveforms->expects(self::once())->method('forget')->with(9, 1);
+        $launcher = $this->createStub(WaveformReadLauncher::class);
+        $launcher->method('launch')->willReturn(Result::commandFailure('The read could not start.'));
         $published = [];
 
-        self::assertSame(204, $this->controller($waveforms, $published)->waveform(self::request(['media_file_id' => '9', 'page' => 'page-a', 'read' => '1']))->getStatusCode());
-        self::assertSame([], $published);
+        $response = $this->controller($waveforms, $published, $launcher)->waveform(self::request(['media_file_id' => '9', 'page' => 'page-a']));
+
+        self::assertSame(422, $response->getStatusCode());
+        self::assertStringContainsString('Tabularr could not read the sound of this video.', $response->getBody());
+        self::assertSame([['/subtitles/waveform/9', MercureEvents::WAVEFORM_READ_ENDED, false]], $published);
     }
 
     public function testAPageStopsWaitingForTheVideo(): void
@@ -151,12 +152,13 @@ final class SubtitleWaveformControllerTest extends TestCase
         self::assertSame(204, $response->getStatusCode());
     }
 
-    public function testARequestWithNoVideoIsRefused(): void
+    public function testARequestWithNoVideoOrNoPageIsRefused(): void
     {
         $waveforms = $this->createMock(Waveforms::class);
         $waveforms->expects(self::never())->method('lookup');
 
-        self::assertSame(400, $this->controller($waveforms)->waveform(self::request([]))->getStatusCode());
+        self::assertSame(400, $this->controller($waveforms)->waveform(self::request(['page' => 'page-a']))->getStatusCode());
+        self::assertSame(400, $this->controller($waveforms)->waveform(self::request(['media_file_id' => '9']))->getStatusCode());
     }
 
     public function testAVideoTheLibraryDoesNotHoldIsNotRead(): void
@@ -164,7 +166,7 @@ final class SubtitleWaveformControllerTest extends TestCase
         $waveforms = $this->createMock(Waveforms::class);
         $waveforms->expects(self::never())->method('lookup');
 
-        self::assertSame(404, $this->controller($waveforms)->waveform(self::request(['media_file_id' => '10']))->getStatusCode());
+        self::assertSame(404, $this->controller($waveforms)->waveform(self::request(['media_file_id' => '10', 'page' => 'page-a']))->getStatusCode());
     }
 
     public function testAVideoWithNoAudioTrackSaysSo(): void
@@ -172,24 +174,10 @@ final class SubtitleWaveformControllerTest extends TestCase
         $waveforms = $this->createStub(Waveforms::class);
         $waveforms->method('lookup')->willReturn(Result::invalidArgumentFailure('The video has no audio track to draw.')->withFailureReason(SpeechProfileRefusal::NoAudio));
 
-        $response = $this->controller($waveforms)->waveform(self::request(['media_file_id' => '9']));
+        $response = $this->controller($waveforms)->waveform(self::request(['media_file_id' => '9', 'page' => 'page-a']));
 
         self::assertSame(422, $response->getStatusCode());
         self::assertStringContainsString('The video has no audio track, so it has no sound to draw.', $response->getBody());
-    }
-
-    public function testASoundThatCouldNotBeReadSaysSoToEveryPage(): void
-    {
-        $waveforms = $this->createStub(Waveforms::class);
-        $waveforms->method('lookup')->willReturn(self::found(null));
-        $waveforms->method('readFor')->willReturn(Result::commandFailure('FFmpeg could not read the audio.'));
-        $published = [];
-
-        $response = $this->controller($waveforms, $published)->waveform(self::request(['media_file_id' => '9', 'read' => '1']));
-
-        self::assertSame(422, $response->getStatusCode());
-        self::assertStringContainsString('Tabularr could not read the sound of this video.', $response->getBody());
-        self::assertSame([['/subtitles/waveform/9', MercureEvents::WAVEFORM_READ_ENDED, false]], $published);
     }
 
     private static function data(string $body): mixed
@@ -206,7 +194,7 @@ final class SubtitleWaveformControllerTest extends TestCase
     }
 
     /** @param list<array{string, string, int|bool}> $published */
-    private function controller(Waveforms $waveforms, array &$published = []): SubtitleWaveformController
+    private function controller(Waveforms $waveforms, array &$published = [], ?WaveformReadLauncher $launcher = null): SubtitleWaveformController
     {
         $publisher = $this->createStub(MercurePublisher::class);
         $publisher->method('publishEvent')->willReturnCallback(static function (string $topic, MercureEvent $event) use (&$published): Result {
@@ -243,7 +231,7 @@ final class SubtitleWaveformControllerTest extends TestCase
             new ResultHandler($logger),
         );
 
-        return new SubtitleWaveformController($locator, $waveforms, new RequestTimeLimit(), new LanguageUtils(), $publisher, new ResultHandler($logger), $logger);
+        return new SubtitleWaveformController($locator, $waveforms, $launcher ?? $this->createStub(WaveformReadLauncher::class), new LanguageUtils(), $publisher, new ResultHandler($logger), $logger);
     }
 
     /** @param array<string, string> $query */

@@ -29,9 +29,9 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * A waveform is read once for each state of the file and audio track: a kept one of the track the
  * subtitle's language chooses answers while the file keeps its size and modified time, and a read
  * is kept under the stamp it was read with. One read serves every page that waits for it: a second
- * request joins it, a Stop in one page leaves it running for another, and it stops with FFmpeg and
- * keeps nothing once no page waits. A file that changed while it was read keeps nothing, and a
- * file that is gone is not read.
+ * process joins it, a Stop in one page leaves it running for another, and it stops with FFmpeg and
+ * keeps nothing once no page waits. A request a page sent before its Stop does not make it wait
+ * again. A file that changed while it was read keeps nothing, and a file that is gone is not read.
  */
 final class WaveformsTest extends TestCase
 {
@@ -91,43 +91,59 @@ final class WaveformsTest extends TestCase
         $store = $this->createMock(WaveformStore::class);
         $store->method('find')->willReturn(Result::successWithNullableObject(null, Waveform::class));
         $store->expects(self::once())->method('save')->with(7, 1234, 1_700_000_000, new Waveform("\x02\x03", 1), 2500)->willReturn(Result::success());
-        $reader = $this->createMock(WaveformReader::class);
+        $reader = $this->reader(1);
         $reader->expects(self::once())->method('read')->with($this->video, self::track(1))->willReturn(Result::successWithObject(new Waveform("\x02\x03", 1)));
+        $this->requests->wait(7, 1, 'page-a', $this->video);
 
-        $read = $this->waveforms($store, $reader, [10.0, 12.5])->readFor(7, $this->video, $this->lookup(1), 'page-a', static fn() => null);
+        $read = $this->waveforms($store, $reader, [10.0, 12.5])->readWaiting(7, 1, static fn() => null);
 
-        self::assertTrue($read->isSuccess(), $read->getMessage());
         self::assertTrue($read->isSuccess(), $read->getMessage());
         self::assertEquals(WaveformReadOutcome::read(new Waveform("\x02\x03", 1)), $read->getValue());
         self::assertFalse($this->requests->isWanted(7, 1), 'A read that ended leaves no page waiting.');
     }
 
-    public function testASecondRequestJoinsTheReadThatRuns(): void
+    public function testAReadThatAnotherProcessRunsIsJoined(): void
     {
         $reader = $this->createMock(WaveformReader::class);
         $reader->expects(self::never())->method('read');
         $lock = new WaveformReadLock($this->dir . '/runtime');
+        $this->requests->wait(7, 1, 'page-b', $this->video);
+        $waveforms = $this->waveforms($this->emptyStore(), $reader);
 
-        $joined = $lock->ifFree(7, 1, fn(): Result => $this->waveforms($this->emptyStore(), $reader)->readFor(7, $this->video, $this->lookup(1), 'page-b', static fn() => null));
+        $joined = $lock->ifFree(7, 1, static fn(): array => [$waveforms->isReading(7, 1), $waveforms->readWaiting(7, 1, static fn() => null)]);
 
-        self::assertInstanceOf(Result::class, $joined);
-        self::assertEquals(WaveformReadOutcome::joined(), $joined->getValue());
-        self::assertTrue($this->requests->isWanted(7, 1), 'The page that joined waits for the read.');
+        self::assertIsArray($joined);
+        self::assertTrue($joined[0], 'A held lock says that a process reads the track.');
+        self::assertEquals(WaveformReadOutcome::joined(), $joined[1]->getValue());
+        self::assertTrue($this->requests->isWanted(7, 1), 'The page waits for the read that runs.');
+        self::assertFalse($waveforms->isReading(7, 1));
+    }
+
+    public function testNothingIsReadWhenNoPageWaits(): void
+    {
+        $reader = $this->createMock(WaveformReader::class);
+        $reader->expects(self::never())->method('read');
+
+        $read = $this->waveforms($this->emptyStore(), $reader)->readWaiting(7, 1, static fn() => null);
+
+        self::assertTrue($read->isSuccess(), $read->getMessage());
+        self::assertEquals(WaveformReadOutcome::stopped(), $read->getValue());
     }
 
     public function testAStopInOnePageLeavesTheReadRunningForAnother(): void
     {
-        $this->requests->wait(7, 1, 'page-b');
+        $this->requests->wait(7, 1, 'page-a', $this->video);
+        $this->requests->wait(7, 1, 'page-b', $this->video);
         $asked = [];
-        $reader = $this->createMock(WaveformReader::class);
+        $reader = $this->reader(1);
         $reader->expects(self::once())->method('read')->willReturnCallback(function (string $path, SpeechAudioTrack $track, Closure $shouldStop) use (&$asked): Result {
-            $this->requests->release(7, 'page-a');
+            $this->requests->release(7, 'page-a', 1_800_000_000);
             $asked[] = $shouldStop();
 
             return Result::successWithObject(new Waveform("\x04", 1));
         });
 
-        $read = $this->waveforms($this->emptyStore(), $reader)->readFor(7, $this->video, $this->lookup(1), 'page-a', static fn() => null);
+        $read = $this->waveforms($this->emptyStore(), $reader)->readWaiting(7, 1, static fn() => null);
 
         self::assertSame([false], $asked);
         self::assertTrue($read->isSuccess(), $read->getMessage());
@@ -136,32 +152,44 @@ final class WaveformsTest extends TestCase
 
     public function testTheReadStopsAndKeepsNothingOnceNoPageWaits(): void
     {
+        $this->requests->wait(7, 1, 'page-a', $this->video);
         $store = $this->emptyStore(mock: true);
         self::assertInstanceOf(MockObject::class, $store);
         $store->expects(self::never())->method('save');
-        $reader = $this->createMock(WaveformReader::class);
+        $reader = $this->reader(1);
         $reader->expects(self::once())->method('read')->willReturnCallback(function (string $path, SpeechAudioTrack $track, Closure $shouldStop): Result {
-            $this->requests->release(7, 'page-a');
+            $this->requests->release(7, 'page-a', 1_800_000_000);
 
             return $shouldStop() ? Result::noOp('stopped') : Result::successWithObject(new Waveform("\x04", 1));
         });
 
-        $read = $this->waveforms($store, $reader)->readFor(7, $this->video, $this->lookup(1), 'page-a', static fn() => null);
+        $read = $this->waveforms($store, $reader)->readWaiting(7, 1, static fn() => null);
 
         self::assertTrue($read->isSuccess(), $read->getMessage());
-
         self::assertEquals(WaveformReadOutcome::stopped(), $read->getValue());
+    }
+
+    public function testARequestThePageSentBeforeItsStopDoesNotMakeItWaitAgain(): void
+    {
+        $this->requests->wait(7, 1, 'page-a', $this->video);
+        $waveforms = $this->waveforms($this->emptyStore(), $this->createStub(WaveformReader::class));
+        $waveforms->release(7, 'page-a');
+
+        self::assertFalse($waveforms->wait(7, 1, 'page-a', $this->video), 'The page stopped waiting, so its late request answers that it does not wait.');
+        self::assertFalse($this->requests->isWanted(7, 1));
+        self::assertTrue($waveforms->wait(7, 1, 'page-a2', $this->video), 'Shown again, the page waits under a new name.');
     }
 
     public function testAPageThatCameBackWhileTheReadStoppedIsReadFor(): void
     {
+        $this->requests->wait(7, 1, 'page-a', $this->video);
         $reads = 0;
-        $reader = $this->createMock(WaveformReader::class);
+        $reader = $this->reader(1);
         $reader->expects(self::exactly(2))->method('read')->willReturnCallback(function (string $path, SpeechAudioTrack $track, Closure $shouldStop) use (&$reads): Result {
             if (++$reads === 1) {
-                $this->requests->release(7, 'page-a');
+                $this->requests->release(7, 'page-a', 1_800_000_000);
                 $stop = $shouldStop();
-                $this->requests->wait(7, 1, 'page-b');
+                $this->requests->wait(7, 1, 'page-b', $this->video);
 
                 return $stop ? Result::noOp('stopped') : Result::successWithObject(new Waveform("\x05", 1));
             }
@@ -169,17 +197,17 @@ final class WaveformsTest extends TestCase
             return Result::successWithObject(new Waveform("\x06", 1));
         });
 
-        $read = $this->waveforms($this->emptyStore(), $reader)->readFor(7, $this->video, $this->lookup(1), 'page-a', static fn() => null);
+        $read = $this->waveforms($this->emptyStore(), $reader)->readWaiting(7, 1, static fn() => null);
 
         self::assertTrue($read->isSuccess(), $read->getMessage());
-
         self::assertEquals(WaveformReadOutcome::read(new Waveform("\x06", 1)), $read->getValue());
     }
 
     public function testTheReadSaysHowManyMinutesItHasRead(): void
     {
+        $this->requests->wait(7, 1, 'page-a', $this->video);
         $heard = [];
-        $reader = $this->createMock(WaveformReader::class);
+        $reader = $this->reader(1, 600.0);
         $reader->expects(self::once())->method('read')->willReturnCallback(static function (string $path, SpeechAudioTrack $track, Closure $shouldStop, ?Closure $onRead): Result {
             foreach ([0.5, 30.0, 61.0, 130.0] as $seconds) {
                 $onRead?->__invoke($seconds);
@@ -191,7 +219,7 @@ final class WaveformsTest extends TestCase
         $clock = array_map(static fn(int $at): float => (float) ($at * 6), range(0, 20));
 
         $read = $this->waveforms($this->emptyStore(), $reader, $clock)
-            ->readFor(7, $this->video, $this->lookup(1, 600.0), 'page-a', static function (int $minutes, ?int $total) use (&$heard): void {
+            ->readWaiting(7, 1, static function (int $minutes, ?int $total) use (&$heard): void {
                 $heard[] = [$minutes, $total];
             });
 
@@ -201,23 +229,38 @@ final class WaveformsTest extends TestCase
 
     public function testAFileThatChangedWhileItWasReadKeepsNothing(): void
     {
+        $this->requests->wait(7, 0, 'page-a', $this->video);
         $store = $this->emptyStore(mock: true);
         self::assertInstanceOf(MockObject::class, $store);
         $store->expects(self::never())->method('save');
-        $reader = $this->createMock(WaveformReader::class);
+        $reader = $this->reader(0);
         $reader->expects(self::once())->method('read')->willReturnCallback(function (): Result {
             file_put_contents($this->video, 'more', FILE_APPEND);
 
             return Result::successWithObject(new Waveform("\x02", 0));
         });
 
-        self::assertTrue($this->waveforms($store, $reader)->readFor(7, $this->video, $this->lookup(0), 'page-a', static fn() => null)->isFailure());
+        self::assertTrue($this->waveforms($store, $reader)->readWaiting(7, 0, static fn() => null)->isFailure());
         self::assertFalse($this->requests->isWanted(7, 0), 'A read that failed leaves no page waiting.');
     }
 
-    private function lookup(int $index, ?float $seconds = null): WaveformLookup
+    public function testAFileGoneBeforeTheReadBeganIsNotRead(): void
     {
-        return new WaveformLookup(self::track($index, $seconds), 1234, 1_700_000_000, null);
+        $this->requests->wait(7, 1, 'page-a', $this->dir . '/Gone.mkv');
+        $reader = $this->createMock(WaveformReader::class);
+        $reader->expects(self::never())->method('read');
+
+        self::assertTrue($this->waveforms($this->emptyStore(), $reader)->readWaiting(7, 1, static fn() => null)->isFailure());
+        self::assertFalse($this->requests->isWanted(7, 1), 'A read that failed leaves no page waiting.');
+    }
+
+    /** A reader that finds track `$index` of the video, as the page chose it. */
+    private function reader(int $index, ?float $seconds = null): WaveformReader&MockObject
+    {
+        $reader = $this->createMock(WaveformReader::class);
+        $reader->expects(self::atLeastOnce())->method('trackAt')->with($this->video, $index)->willReturn(Result::successWithObject(self::track($index, $seconds)));
+
+        return $reader;
     }
 
     private static function track(int $index, ?float $seconds = null): SpeechAudioTrack

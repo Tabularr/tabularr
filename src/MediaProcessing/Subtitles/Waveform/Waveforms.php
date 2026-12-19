@@ -21,13 +21,13 @@ use Closure;
  * track is read from the file each time, which asks ffprobe for the file's tracks, so the choice
  * follows the file and the subtitle.
  *
- * One read serves every page that waits for the same track of the same video. The request that
- * finds no read running reads the track while any page still waits for it, which
- * {@see WaveformReadRequests} records, and a request that finds one running joins it and hears how
- * far it got. The read goes on after its own page stopped waiting while another page still waits,
- * and stops, with FFmpeg, as soon as none does, so nothing half read is kept. A file that changed
- * while FFmpeg read it is not kept either, because the read may be of the old file, the new one, or
- * both.
+ * One read serves every page that waits for the same track of the same video. A page that asks
+ * for a waveform not kept waits for it, which {@see WaveformReadRequests} records, and the read
+ * runs in a process of its own, {@see WaveformReadLauncher}, so the web server answers every
+ * other request while FFmpeg reads a long film. The read goes on while any page still waits for
+ * it, and stops, with FFmpeg, as soon as none does, so nothing half read is kept. A file that
+ * changed while FFmpeg read it is not kept either, because the read may be of the old file, the
+ * new one, or both.
  */
 class Waveforms
 {
@@ -78,40 +78,70 @@ class Waveforms
     }
 
     /**
-     * Notes that this page waits for the waveform the lookup found not kept, and reads it when no
-     * other request reads it already. A read keeps going while any page waits for it, so it may
-     * outlast its own page, and it reads the track again when a page began to wait just as it
+     * Notes that this page waits for the waveform of this audio track of the video at `$path`, and
+     * answers whether it does, which it does not when the page stopped waiting before, as a request
+     * the server takes after the page's Stop does.
+     */
+    public function wait(int $mediaFileId, int $audioStream, string $page, string $path): bool
+    {
+        return $this->requests->wait($mediaFileId, $audioStream, $page, $path);
+    }
+
+    /** Whether a process reads this audio track of the media file now. */
+    public function isReading(int $mediaFileId, int $audioStream): bool
+    {
+        return $this->lock->ifFree($mediaFileId, $audioStream, static fn(): bool => false) ?? true;
+    }
+
+    /** Notes that this page no longer waits for any waveform of the media file. */
+    public function release(int $mediaFileId, string $page): void
+    {
+        $this->requests->release($mediaFileId, $page, time());
+    }
+
+    /** Forgets the pages that wait for this audio track, as when its read could not start. */
+    public function forget(int $mediaFileId, int $audioStream): void
+    {
+        $this->requests->forget($mediaFileId, $audioStream);
+    }
+
+    /**
+     * How far the read of this audio track has got, for a page that joins it.
+     *
+     * @return array{read_minutes: int, total_minutes: int|null}
+     */
+    public function progressOf(int $mediaFileId, int $audioStream): array
+    {
+        return $this->requests->progressOf($mediaFileId, $audioStream);
+    }
+
+    /**
+     * Reads the waveform of this audio track for the pages that wait for it, unless another
+     * process reads it already. The read keeps going while any page waits, so it outlasts the
+     * page that started it, and it reads the track again when a page began to wait just as it
      * stopped.
      *
      * @param Closure(int, int|null): void $onProgress Hears the whole minutes read and the minutes the track plays, or null when the video does not say.
      * @return Result<WaveformReadOutcome>
      */
-    public function readFor(int $mediaFileId, string $path, WaveformLookup $lookup, string $page, Closure $onProgress): Result
+    public function readWaiting(int $mediaFileId, int $audioStream, Closure $onProgress): Result
     {
-        $stream = $lookup->track->index;
-        $this->requests->wait($mediaFileId, $stream, $page);
         while (true) {
-            $outcome = $this->lock->ifFree($mediaFileId, $stream, function () use ($mediaFileId, $path, $lookup, $stream, $onProgress): Result {
-                // The request goes on when its own page leaves, because another page may still wait.
-                $abort = ignore_user_abort(true);
-                try {
-                    $read = $this->readWhileWanted($mediaFileId, $path, $lookup, $onProgress);
-                } finally {
-                    ignore_user_abort((bool) $abort);
-                }
+            $outcome = $this->lock->ifFree($mediaFileId, $audioStream, function () use ($mediaFileId, $audioStream, $onProgress): Result {
+                $read = $this->readWhileWanted($mediaFileId, $audioStream, $onProgress);
                 if (!$read->isSuccess() || !self::stoppedBy($read)) {
                     // The pages that waited hear the end from the caller, so they wait no longer.
-                    $this->requests->forget($mediaFileId, $stream);
+                    $this->requests->forget($mediaFileId, $audioStream);
                 }
 
                 return $read;
             });
             if ($outcome === null) {
-                return Result::successWithObject(WaveformReadOutcome::joined(), 'Joined the waveform read of media file ' . $mediaFileId . '.', LogLevel::Debug)->withCategory(self::category());
+                return Result::successWithObject(WaveformReadOutcome::joined(), 'Another process reads the waveform of media file ' . $mediaFileId . '.', LogLevel::Debug)->withCategory(self::category());
             }
             // A page that began to wait after the read stopped and before the lock was let go
-            // found the lock held and waits for this read, so it reads again.
-            if (!self::stoppedBy($outcome) || !$this->requests->isWanted($mediaFileId, $stream)) {
+            // found the lock held, so no other read started for it, and this one reads again.
+            if (!self::stoppedBy($outcome) || !$this->requests->isWanted($mediaFileId, $audioStream)) {
                 return $outcome;
             }
         }
@@ -125,47 +155,33 @@ class Waveforms
         return $outcome instanceof WaveformReadOutcome && $outcome->waveform === null && !$outcome->joined;
     }
 
-    /** Notes that this page waits for the waveform of this audio track, before it reads or joins a read. */
-    public function wait(int $mediaFileId, int $audioStream, string $page): void
-    {
-        $this->requests->wait($mediaFileId, $audioStream, $page);
-    }
-
-    /** Notes that this page no longer waits for any waveform of the media file. */
-    public function release(int $mediaFileId, string $page): void
-    {
-        $this->requests->release($mediaFileId, $page);
-    }
-
-    /**
-     * How far the read of this track has got, for a page that joins it.
-     *
-     * @return array{read_minutes: int, total_minutes: int|null}
-     */
-    public function progressOf(int $mediaFileId, int $audioStream): array
-    {
-        return $this->requests->progressOf($mediaFileId, $audioStream);
-    }
-
     /**
      * @param Closure(int, int|null): void $onProgress
      * @return Result<WaveformReadOutcome>
      */
-    private function readWhileWanted(int $mediaFileId, string $path, WaveformLookup $lookup, Closure $onProgress): Result
+    private function readWhileWanted(int $mediaFileId, int $audioStream, Closure $onProgress): Result
     {
-        $stream = $lookup->track->index;
-        $stamp = [$lookup->fileSize, $lookup->fileMtime];
         while (true) {
-            // Another request may have read it between the lookup and the lock.
-            $kept = $this->kept($mediaFileId, $stamp, $stream);
+            $path = $this->requests->pathOf($mediaFileId, $audioStream);
+            if ($path === null) {
+                return Result::successWithObject(WaveformReadOutcome::stopped(), 'No page waits for the waveform of media file ' . $mediaFileId . '.', LogLevel::Debug)->withCategory(self::category());
+            }
+            $stamp = self::stamp($path);
+            if ($stamp === null) {
+                return Result::fileNotFoundFailure('The video ' . LogText::path($path) . ' is not there.', LogLevel::Notice)->withCategory(self::category());
+            }
+            // Another process may have read it since the page asked.
+            $kept = $this->kept($mediaFileId, $stamp, $audioStream);
             if ($kept !== null) {
                 return Result::successWithObject(WaveformReadOutcome::read($kept), 'The waveform of media file ' . $mediaFileId . ' is kept.', LogLevel::Debug)->withCategory(self::category());
             }
-            if (!$this->requests->isWanted($mediaFileId, $stream)) {
-                return Result::successWithObject(WaveformReadOutcome::stopped(), 'No page waits for the waveform of media file ' . $mediaFileId . '.', LogLevel::Debug)->withCategory(self::category());
+            $found = $this->reader->trackAt($path, $audioStream)->log($this->resultHandler, __METHOD__);
+            if (!$found->isSuccess()) {
+                return Result::commandFailure(ReaderMessage::of($found))->withCause($found)->withCategory(self::category());
             }
+            $lookup = new WaveformLookup($found->getValue(), $stamp[0], $stamp[1], null);
             $started = $this->clock->now();
-            $read = $this->reader->read($path, $lookup->track, $this->stillWanted($mediaFileId, $stream), $this->progress($mediaFileId, $lookup, $onProgress))
+            $read = $this->reader->read($path, $lookup->track, $this->stillWanted($mediaFileId, $audioStream), $this->progress($mediaFileId, $lookup, $onProgress))
                 ->log($this->resultHandler, __METHOD__);
             if ($read->isNoOp()) {
                 // Stopped because no page waited, which the loop asks again in case one came back.

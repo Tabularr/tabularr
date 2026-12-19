@@ -12,6 +12,7 @@ use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextExtraction
 use App\Notifications\NotificationSenderLauncher;
 use App\Tasks\Execution\TaskWorkerLauncher;
 use App\Tasks\Scripts\ScriptTaskProbeLauncher;
+use App\MediaProcessing\Subtitles\Waveform\WaveformReadLauncher;
 use App\Web\Setup\SetupWebhookJobKind;
 use App\Web\Setup\SetupWebhookJobLauncher;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -35,6 +36,7 @@ final class LauncherArgumentsTest extends TestCase
         yield 'SetupWebhookJobLauncher' => ['setup-webhook-job.php', SetupWebhookJobLauncher::arguments(SetupWebhookJobKind::Move, 'a1b2c3d4e5f60718', 2)];
         yield 'NotificationSenderLauncher' => ['notification-worker.php', NotificationSenderLauncher::arguments()];
         yield 'EmbeddedTextExtractionLauncher' => ['embedded-text-extract.php', EmbeddedTextExtractionLauncher::arguments(2)];
+        yield 'WaveformReadLauncher' => ['waveform-read.php', WaveformReadLauncher::arguments(9, 1)];
         yield 'BackgroundLauncher' => [BackgroundLauncher::SCRIPT_NAME, BackgroundLauncher::arguments()];
         yield 'MigrationRunnerLauncher' => ['migrate.php', MigrationRunnerLauncher::arguments()];
     }

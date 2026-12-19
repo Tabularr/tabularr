@@ -64,6 +64,27 @@ class WaveformReader
     }
 
     /**
+     * The audio track at this place among the file's audio tracks, which a page chose before the
+     * read began, read from the file's tracks again.
+     *
+     * @return Result<SpeechAudioTrack>
+     */
+    public function trackAt(string $path, int $index): Result
+    {
+        $tracks = $this->tracks->tracks($path)->log($this->resultHandler, __METHOD__);
+        if ($tracks->isFailure()) {
+            return Result::commandFailure('The audio tracks of ' . LogText::path($path) . ' could not be read.')->withCause($tracks)->withCategory(self::category());
+        }
+        foreach ($tracks->getValue() as $track) {
+            if ($track->index === $index) {
+                return Result::successWithObject($track, 'Found audio track ' . $index . ' of ' . LogText::path($path) . '.', LogLevel::Debug)->withCategory(self::category());
+            }
+        }
+
+        return Result::fileNotFoundFailure('The video ' . LogText::path($path) . ' has no audio track ' . $index . ' any longer.', LogLevel::Notice)->withCategory(self::category());
+    }
+
+    /**
      * The waveform of this audio track of the file. It answers a no-op when `$shouldStop` said yes
      * while FFmpeg ran, which ends FFmpeg. FFmpeg writes a value for each hundredth of a second
      * from time 0 as it reads, so the values that arrived say how far the read has got, which

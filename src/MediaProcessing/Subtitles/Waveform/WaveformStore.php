@@ -19,7 +19,8 @@ use App\Core\Utils\RowCast;
 
 /**
  * Keeps the waveform of each video in `runtime.cache_waveforms`, one for each media file,
- * compressed with `gzcompress()`, which takes 50 to 190 KB for each hour of audio.
+ * compressed with `gzcompress()`, which takes about 50 KB for each hour of quiet speech, about 270 KB
+ * for each hour of a film with a full soundtrack, and at most 360 KB for each hour.
  *
  * A waveform is given back only for the size and the modified time of the file it was read from,
  * so a replaced or edited file is read again, and only for the audio track it was read from, so a

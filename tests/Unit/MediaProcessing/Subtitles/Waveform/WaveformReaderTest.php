@@ -63,6 +63,17 @@ final class WaveformReaderTest extends TestCase
         self::assertSame(SpeechProfileRefusal::NoAudio, $silent->getFailureReason());
     }
 
+    public function testTheTrackAPageChoseIsFoundByItsPlaceAndAGoneOneIsAFailure(): void
+    {
+        $tracks = [new SpeechAudioTrack(0, 'aac', 2, 'stereo', 'JA', '', isDefault: true), new SpeechAudioTrack(1, 'ac3', 6, '5.1', 'EN', '')];
+        $reader = $this->reader($this->createStub(CommandRunner::class), $tracks);
+
+        $found = $reader->trackAt('/videos/film.mkv', 1);
+        self::assertTrue($found->isSuccess(), $found->getMessage());
+        self::assertSame($tracks[1], $found->getValue());
+        self::assertTrue($reader->trackAt('/videos/film.mkv', 2)->isFailure());
+    }
+
     public function testWhatFfmpegWritesBecomesOneByteForEachHundredthOfASecond(): void
     {
         $argv = [];
