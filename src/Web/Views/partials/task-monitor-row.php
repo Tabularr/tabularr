@@ -26,6 +26,7 @@ use App\Web\Presenters\FoundFilesChoice;
 use App\Web\Presenters\PreviewableMedia;
 use App\Web\Presenters\RestoreDetail;
 use App\Web\Presenters\RowMenu;
+use App\Web\Presenters\SubtitleOutputControls;
 use App\Web\Presenters\TaskLogLink;
 use App\Web\Presenters\TaskMonitorRowStatus;
 use App\Web\Presenters\TrashCopyLabel;
@@ -544,6 +545,19 @@ foreach (TrashCopyLabel::firstOriginalPerTrack($trashCopies) as $tsf) {
     ];
 }
 
+// The subtitle tracks the run wrote into the video, each with View, Compare, and Edit, read from
+// the staged video while it waits and from the run's new version once it is in the library.
+$stagedVideoIndex = -1;
+foreach ($stagedOutputs as $stagedOutput) {
+    if ($stagedOutput['role'] !== 'beside' && PreviewableMedia::isPlayable($stagedOutput['ext'])) {
+        $stagedVideoIndex = $stagedOutput['index'];
+        break;
+    }
+}
+$subtitleOutputControls = $report !== null && !in_array($group, ['queued', 'processing'], true)
+    ? SubtitleOutputControls::for($report->subtitleOutputs, $stagedVideoIndex >= 0 ? $stagedOutputId : 0, $stagedVideoIndex, $newFileId > 0 ? $newFileId : $origFileId)
+    : [];
+
 // Compare opens the run's Before and After in the compare dialog, over the monitor, or the
 // first part of a split. It is offered while the Before can be read: a sidecar subtitle's copy
 // in the trash, or a video or audio file's copy or the MediaInfo kept when it was replaced.
@@ -569,7 +583,7 @@ $compareAttributes = $compareUrl === '' ? '' : ' hx-get="' . ViewEscape::escape(
 
 // The row's own live file and nothing else is a plain preview button, not a one-line menu. A
 // file that changed after the run keeps the menu, because its line says so where a person reads it.
-$singleLiveFile = $ownLiveFile && count($runFiles) === 1 && $writtenFiles === [] && !$restoreCandidate;
+$singleLiveFile = $ownLiveFile && count($runFiles) === 1 && $writtenFiles === [] && $subtitleOutputControls === [] && !$restoreCandidate;
 // A file that went to the trash with a video, such as an NFO file, has its copy there, which the
 // video's Restore Original brings back with the video.
 $trashedWithVideo = $report?->trashedWithVideo();
@@ -666,14 +680,14 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
             <button class="btn btn--ghost btn--icon btn--quiet tmr-preview-btn" type="button"<?= $singlePreviewAttributesHtml ?>>
                 <i class="<?= ViewEscape::escape($runFiles[0]['preview']['icon']) ?>" aria-hidden="true"></i>
             </button>
-        <?php elseif ($runFiles === [] && count($writtenFiles) === 1 && !$restoreCandidate): ?>
+        <?php elseif ($runFiles === [] && count($writtenFiles) === 1 && $subtitleOutputControls === [] && !$restoreCandidate): ?>
             <?php $writtenTitle = 'View the written file: ' . $writtenFiles[0]['name']; ?>
             <button class="btn btn--ghost btn--icon btn--quiet tmr-preview-btn" type="button"
                     data-tooltip="<?= ViewEscape::escape($writtenTitle) ?>" aria-label="<?= ViewEscape::escape($writtenTitle) ?>"
                     hx-get="<?= ViewEscape::escape($writtenFiles[0]['url']) ?>" hx-target="#task-monitor-stack-anchor" hx-swap="innerHTML">
                 <i class="<?= Icon::previewControl(false)->classes() ?>" aria-hidden="true"></i>
             </button>
-        <?php elseif ($runFiles === [] && $writtenFiles === [] && !$restoreCandidate): ?>
+        <?php elseif ($runFiles === [] && $writtenFiles === [] && $subtitleOutputControls === [] && !$restoreCandidate): ?>
             <button class="btn btn--ghost btn--icon btn--quiet tmr-preview-btn" type="button" aria-disabled="true" data-tooltip="<?= ViewEscape::escape($noPreviewTitle) ?>" aria-label="<?= ViewEscape::escape($noPreviewTitle) ?>">
                 <i class="<?= Icon::PreviewUnavailable->classes() ?>" aria-hidden="true"></i>
             </button>
@@ -739,6 +753,36 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
                             <span class="menu-item-label tmr-files-role">Written <span class="tmr-files-state"><?= ViewEscape::name($written['name']) ?></span></span>
                             <span class="tmr-files-preview"><i class="<?= Icon::previewControl(false)->classes() ?>" aria-hidden="true"></i></span>
                         </button>
+                    <?php endforeach; ?>
+                    <?php foreach ($subtitleOutputControls as $control): ?>
+                        <div class="menu-sep" role="separator"></div>
+                        <?php $viewTitle = 'View the subtitle track the run wrote: ' . $control['name']; ?>
+                        <button class="menu-item tmr-files-item--new" type="button" role="menuitem"
+                                data-tooltip="<?= ViewEscape::escape($viewTitle) ?>" aria-label="<?= ViewEscape::escape($viewTitle) ?>"
+                                data-action="preview.open-subtitle-track" data-url="<?= ViewEscape::escape($control['viewUrl']) ?>" data-label="<?= ViewEscape::escape($control['name']) ?>">
+                            <i class="<?= Icon::previewControl(false)->classes() ?> tmr-files-icon" aria-hidden="true"></i>
+                            <span class="menu-item-label tmr-files-role">View <span class="tmr-files-state"><?= ViewEscape::escape($control['name']) ?></span></span>
+                        </button>
+                        <?php if ($control['compareUrl'] !== ''): ?>
+                            <button class="menu-item" type="button" role="menuitem"
+                                    hx-get="<?= ViewEscape::escape($control['compareUrl']) ?>" hx-target="#task-monitor-stack-anchor" hx-swap="innerHTML">
+                                <?= Icon::CompareVersions->html('tmr-files-icon') ?>
+                                <span class="menu-item-label tmr-files-role">Compare <span class="tmr-files-state">with the track it was made from</span></span>
+                            </button>
+                        <?php endif; ?>
+                        <?php if ($control['editFileId'] > 0): ?>
+                            <button class="menu-item" type="button" role="menuitem"
+                                    data-action="subtitle-output.edit" data-file-id="<?= $control['editFileId'] ?>">
+                                <?= Icon::EditSubtitles->html('tmr-files-icon') ?>
+                                <span class="menu-item-label tmr-files-role">Edit <span class="tmr-files-state">in Edit Subtitles</span></span>
+                            </button>
+                        <?php else: ?>
+                            <button class="menu-item" type="button" role="menuitem" aria-disabled="true"
+                                    data-tooltip="<?= ViewEscape::escape($control['editRefusal']) ?>">
+                                <?= Icon::EditSubtitles->html('tmr-files-icon') ?>
+                                <span class="menu-item-label tmr-files-role">Edit <span class="tmr-files-state">in Edit Subtitles</span></span>
+                            </button>
+                        <?php endif; ?>
                     <?php endforeach; ?>
                     <?php if ($compareUrl !== ''): ?>
                         <div class="menu-sep" role="separator"></div>

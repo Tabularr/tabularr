@@ -137,8 +137,9 @@ class EmbeddedTrackRewriter
      * and copies every source track as it was, as {@see SubtitleTrackAddition} describes.
      *
      * @param list<SubtitleTrackAddition> $additions
-     * @return Result<string> The temp path of the new file, beside the source, or a no-op when
-     *                        there is nothing to add.
+     * @return Result<AddedSubtitleTracks> The temp path of the new file, beside the source, with
+     *                                     where each new track stands in it, or a no-op when
+     *                                     there is nothing to add.
      */
     public function addBeside(TaskRunFile $video, array $additions): Result
     {
@@ -204,7 +205,7 @@ class EmbeddedTrackRewriter
             return $proof;
         }
 
-        return Result::successWithString($outputPath, 'Subtitle tracks added.');
+        return Result::successWithObject(new AddedSubtitleTracks($outputPath, $plan->placements()), 'Subtitle tracks added.');
     }
 
     /** Why the rewrite refuses a layout, or null when it does not. */

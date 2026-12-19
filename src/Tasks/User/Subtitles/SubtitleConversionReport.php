@@ -13,6 +13,8 @@ use App\MediaProcessing\Subtitles\Conversion\TrackLeftReason;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
+use App\Tasks\Batch\Results\SubtitleOutput;
+use App\Tasks\Batch\Results\SubtitleOutputName;
 
 /**
  * What a subtitle conversion did to a video, for the task monitor: "Converted 2 ASS
@@ -76,8 +78,14 @@ final class SubtitleConversionReport
         if ($outcome->converted !== []) {
             $report = $report->withDetail(FileReportDetail::tags($dryRun ? 'Would convert from' : 'Converted from', self::tags($outcome->converted), FileReportTagTone::Changed));
         }
+        $outputs = array_map(static fn(array $added): SubtitleOutput => new SubtitleOutput(
+            $added['ordinal'],
+            SubtitleOutputName::of($added['ordinal'], $added['name']),
+            $added['sourceOrdinal'],
+            $added['sourceFormat'],
+        ), $outcome->addedTracks);
 
-        return self::withLeftTags($report, $outcome);
+        return self::withLeftTags($report, $outcome)->withSubtitleOutputs($outputs);
     }
 
     /**

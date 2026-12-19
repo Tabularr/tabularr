@@ -107,8 +107,13 @@ final readonly class FileReport
      * monitor's Written File dialog compares the file with it, and it is null for every other
      * report.
      *
+     * `subtitleOutputs` are the subtitle tracks the run wrote into the row's video, which the task
+     * monitor and Staged Files offer to view, compare, and edit, and it is empty for a run that
+     * wrote none.
+     *
      * @param list<FileReportDetail> $details
      * @param array<string, mixed> $adjustment
+     * @param list<SubtitleOutput> $subtitleOutputs
      */
     public function __construct(
         public string $summary,
@@ -117,6 +122,7 @@ final readonly class FileReport
         public string $subject = '',
         public ?WrittenStamp $written = null,
         public array  $adjustment = [],
+        public array  $subtitleOutputs = [],
     ) {}
 
     /**
@@ -180,24 +186,24 @@ final readonly class FileReport
 
     public function withDetail(FileReportDetail $detail): self
     {
-        return new self($this->summary, [...$this->details, $detail], $this->code, $this->subject, $this->written, $this->adjustment);
+        return new self($this->summary, [...$this->details, $detail], $this->code, $this->subject, $this->written, $this->adjustment, $this->subtitleOutputs);
     }
 
     public function withCode(string $code): self
     {
-        return new self($this->summary, $this->details, $code, $this->subject, $this->written, $this->adjustment);
+        return new self($this->summary, $this->details, $code, $this->subject, $this->written, $this->adjustment, $this->subtitleOutputs);
     }
 
     /** The report of a row that stands for `$subject`, such as a whole series, rather than for its file. */
     public function withSubject(string $subject): self
     {
-        return new self($this->summary, $this->details, $this->code, trim($subject), $this->written, $this->adjustment);
+        return new self($this->summary, $this->details, $this->code, trim($subject), $this->written, $this->adjustment, $this->subtitleOutputs);
     }
 
     /** The report of a row that wrote the file it stands for, with the file's time and size right after the write. */
     public function withWritten(?WrittenStamp $written): self
     {
-        return new self($this->summary, $this->details, $this->code, $this->subject, $written, $this->adjustment);
+        return new self($this->summary, $this->details, $this->code, $this->subject, $written, $this->adjustment, $this->subtitleOutputs);
     }
 
     /**
@@ -207,7 +213,17 @@ final readonly class FileReport
      */
     public function withAdjustment(array $adjustment): self
     {
-        return new self($this->summary, $this->details, $this->code, $this->subject, $this->written, $adjustment);
+        return new self($this->summary, $this->details, $this->code, $this->subject, $this->written, $adjustment, $this->subtitleOutputs);
+    }
+
+    /**
+     * The report with the subtitle tracks the run wrote into the row's video.
+     *
+     * @param list<SubtitleOutput> $outputs
+     */
+    public function withSubtitleOutputs(array $outputs): self
+    {
+        return new self($this->summary, $this->details, $this->code, $this->subject, $this->written, $this->adjustment, $outputs);
     }
 
     /**
@@ -266,6 +282,7 @@ final readonly class FileReport
             ...($this->subject !== '' ? ['subject' => $this->subject] : []),
             ...($this->written !== null ? ['written' => $this->written->toStored()] : []),
             ...($this->adjustment !== [] ? ['adjustment' => $this->adjustment] : []),
+            ...($this->subtitleOutputs !== [] ? ['subtitle_outputs' => array_map(static fn(SubtitleOutput $o): array => $o->toArray(), $this->subtitleOutputs)] : []),
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
 
         return $json === null ? '{"v":1,"summary":"","details":[]}' : $json;
@@ -294,6 +311,14 @@ final readonly class FileReport
             }
         }
 
+        $outputs = [];
+        foreach (is_array($data['subtitle_outputs'] ?? null) ? $data['subtitle_outputs'] : [] as $item) {
+            $output = is_array($item) ? SubtitleOutput::fromArray($item) : null;
+            if ($output !== null) {
+                $outputs[] = $output;
+            }
+        }
+
         return new self(
             $data['summary'],
             $details,
@@ -301,6 +326,7 @@ final readonly class FileReport
             is_string($data['subject'] ?? null) ? $data['subject'] : '',
             WrittenStamp::fromStored($data['written'] ?? null),
             is_array($data['adjustment'] ?? null) ? Cast::toStringKeyedArray($data['adjustment']) : [],
+            $outputs,
         );
     }
 }

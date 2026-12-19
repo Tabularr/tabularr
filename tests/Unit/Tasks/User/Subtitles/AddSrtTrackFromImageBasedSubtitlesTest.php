@@ -14,6 +14,7 @@ use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Subtitles\Embedding\AddedSubtitleTracks;
 use App\MediaProcessing\Subtitles\Embedding\EmbeddedTrackRewriter;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\TrackRewrite;
 use App\MediaProcessing\Subtitles\Embedding\SubtitleTrackAddition;
@@ -29,6 +30,7 @@ use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Batch\Results\SubtitleOutput;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\User\Subtitles\AddSrtTrackFromImageBasedSubtitles;
@@ -100,6 +102,11 @@ final class AddSrtTrackFromImageBasedSubtitlesTest extends TestCase
         self::assertSame(AddSrtTrackFromImageBasedSubtitles::WAITS, $outcome->reviewReason);
         self::assertSame('Added 1 SRT track read from an image-based subtitle', $outcome->report?->summary);
         self::assertSame(['Subtitle 3 became the SRT track English (Converted from PGS), which holds 1 cue.'], self::lines($outcome));
+        self::assertEquals(
+            [new SubtitleOutput(1, 'Subtitle 2, English (Converted from PGS)')],
+            $outcome->report?->subtitleOutputs,
+            'The report names the new track by where it stands, and a track read from pictures has no text to compare with.',
+        );
     }
 
     public function testAnMp4TrackIsAddressedByItsPlaceAmongTheSubtitles(): void
@@ -194,7 +201,7 @@ final class AddSrtTrackFromImageBasedSubtitlesTest extends TestCase
             }
             $this->added[] = $added;
 
-            return Result::successWithString($this->dir . '/output.mkv');
+            return Result::successWithObject(new AddedSubtitleTracks($this->dir . '/output.mkv', array_map(static fn(int $i): array => ['ordinal' => 2 * $i + 1, 'sourceOrdinal' => 2 * $i], array_keys($added))));
         });
         $workflow = self::createStub(SubtitlesWorkflow::class);
         $workflow->method('finalize')->willReturnCallback(function (): Result {

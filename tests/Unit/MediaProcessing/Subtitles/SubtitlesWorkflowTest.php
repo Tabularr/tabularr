@@ -23,6 +23,7 @@ use App\MediaProcessing\Subtitles\Conversion\SubtitleConversionOutcome;
 use App\MediaProcessing\Subtitles\Conversion\SubtitleConverter;
 use App\MediaProcessing\Subtitles\Conversion\SubtitleTrackSummary;
 use App\MediaProcessing\Subtitles\Conversion\TrackLeftReason;
+use App\MediaProcessing\Subtitles\Embedding\AddedSubtitleTracks;
 use App\MediaProcessing\Subtitles\Embedding\EmbeddedTrackRewriter;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\TrackRewrite;
 use App\MediaProcessing\Subtitles\Embedding\SubtitleTrackAddition;
@@ -802,7 +803,7 @@ final class SubtitlesWorkflowTest extends TestCase
         $this->rewriter->expects($this->once())->method('addBeside')
             ->willReturnCallback(static function (TaskRunFile $item, array $additions) use (&$received): Result {
                 $received = $additions;
-                return Result::successWithString('/media/.tmp/show.abcd1234.mkv');
+                return Result::successWithObject(new AddedSubtitleTracks('/media/.tmp/show.abcd1234.mkv', [['ordinal' => 1, 'sourceOrdinal' => 0]]));
             });
 
         $item = new TaskRunFile($video);
@@ -823,6 +824,7 @@ final class SubtitlesWorkflowTest extends TestCase
         self::assertInstanceOf(SubtitleConversionOutcome::class, $outcome);
         self::assertEquals([new SubtitleTrackSummary(3, 'eng', 'vtt', 'English')], $outcome->converted);
         self::assertSame('/media/.tmp/show.abcd1234.mkv', $outcome->embeddedFile);
+        self::assertSame([['ordinal' => 1, 'sourceOrdinal' => 0, 'name' => 'English (Converted from WebVTT)', 'sourceFormat' => 'vtt']], $outcome->addedTracks);
         self::assertNull($item->getItemDataValue('__trash_files'));
     }
 

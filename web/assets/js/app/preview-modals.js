@@ -1587,6 +1587,13 @@ registerActions({
         event.stopPropagation();
         openTrashPreviewModal(Number(element.dataset.copyId || 0), String(element.dataset.ext || ""), String(element.dataset.label || ""));
     },
+    // A subtitle track a run wrote into a video, read out of it as SRT text by the address the
+    // row names, which is the video's while it waits in Staged Files and the library file's after.
+    "preview.open-subtitle-track": (element, event) => {
+        event.stopPropagation();
+        const {body} = buildPreviewShell(String(element.dataset.label || ""));
+        loadTextPreviewInto(body, String(element.dataset.url || ""), "srt");
+    },
     // An output that waits in Staged Files, addressed by its staged row and its index there,
     // which the task monitor offers before Accept as Staged Files does.
     "preview.open-staged": (element, event) => {

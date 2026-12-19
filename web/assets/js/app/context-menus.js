@@ -4139,6 +4139,9 @@ function wireCtxDialogHtmxEvents() {
 // a click that has to land on the backdrop itself rather than on the dialog in front of it.
 registerActions({
     "ctx.dismiss": () => dismissCtxDialog(),
+    // A subtitle track a run wrote into a video in the library, which the task monitor and Staged
+    // Files open in Edit Subtitles on that video.
+    "subtitle-output.edit": (element) => loadCtxDialog("/partials/subtitles", new URLSearchParams({"file_ids[]": String(element.dataset.fileId || "")})),
     // The Browse… toggle beside a destination field. The two element ids it works on are
     // rendered per dialog, so they travel on the button rather than in the action name.
     "ctx.browse": (element) => ctxDialogBrowse(

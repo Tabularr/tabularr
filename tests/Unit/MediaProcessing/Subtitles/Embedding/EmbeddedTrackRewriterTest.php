@@ -13,6 +13,7 @@ use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Subtitles\Embedding\AddedSubtitleTracks;
 use App\MediaProcessing\Subtitles\Embedding\EmbeddedTrackRewriter;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerLayout;
@@ -304,7 +305,8 @@ final class EmbeddedTrackRewriterTest extends TestCase
         ]);
 
         $this->assertTrue($result->isSuccess(), $result->getMessage());
-        $this->assertSame($this->outputPath, $result->getValue());
+        // Track 5 is the third subtitle track, so the new track is the fourth, right after it.
+        $this->assertEquals(new AddedSubtitleTracks($this->outputPath, [['ordinal' => 3, 'sourceOrdinal' => 2]]), $result->getValue());
         $this->assertSame(['--track-order', '0:0,0:1,0:2,0:3,0:4,0:5,1:0'], array_slice($commands[0], -2));
     }
 

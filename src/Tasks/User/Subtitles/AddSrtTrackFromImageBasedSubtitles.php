@@ -38,6 +38,8 @@ use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\SubtitleOutput;
+use App\Tasks\Batch\Results\SubtitleOutputName;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\StagedAdjustment;
@@ -246,13 +248,18 @@ class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor
         if ($added->isFailure()) {
             return Result::commandFailure('Could not add the SRT tracks')->withCause($added);
         }
-        $held = $this->subtitlesWorkflow->finalize($taskRunFile, $chosenTracks, $added->getValue())->log($this->resultHandler, __METHOD__);
+        $held = $this->subtitlesWorkflow->finalize($taskRunFile, $chosenTracks, $added->getValue()->path)->log($this->resultHandler, __METHOD__);
         if ($held->isFailure()) {
             return Result::fileSystemFailure('Could not hold the new video in Staged Files')->withCause($held);
         }
+        // A track read from pictures has no text before it, so it names no track to compare with.
+        $outputs = [];
+        foreach ($added->getValue()->placements as $index => $placement) {
+            $outputs[] = new SubtitleOutput($placement['ordinal'], SubtitleOutputName::of($placement['ordinal'], $additions[$index]->name));
+        }
 
         return Result::successWithObject(
-            (new ProcessOutcomeBuilder())->markChanged()->report(self::report($planned, $read, $notes, false))->build()->needingALook(self::WAITS),
+            (new ProcessOutcomeBuilder())->markChanged()->report(self::report($planned, $read, $notes, false)->withSubtitleOutputs($outputs))->build()->needingALook(self::WAITS),
         );
     }
 
