@@ -10,12 +10,17 @@ use App\Core\Http\HttpClient;
 use App\Core\Lifecycle\AdministratorToken;
 use App\Core\Lifecycle\InstallShape;
 use App\Core\Models\LogLevel;
+use App\Core\Platform\HostPlatform;
 use App\Core\Utils\PathNormalizer;
+use App\Tools\Provisioning\AppInstall;
 use App\Tools\Provisioning\HostDistribution;
 use App\Tools\Provisioning\HostPackageManager;
+use App\Updates\LinuxRootUpdate;
+use App\Updates\MacAppUpdate;
 use App\Updates\Release;
 use App\Updates\ReleaseArtifact;
 use App\Updates\UpdateInstaller;
+use App\Updates\UpdateRoute;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\MockObject\Stub;
@@ -268,39 +273,34 @@ final class UpdateInstallerTest extends TestCase
     }
 
     /**
- * The user-session install mode cannot start setup.exe, and says so instead of finding
- * out the hard way.
- *
- * That mode's scheduled task runs unelevated on purpose. An elevated token carries
- * none of the drive mappings the mode exists to reach. And Windows refuses to
- * `CreateProcess` an executable manifested `requireAdministrator` from an unelevated
- * one (ERROR_ELEVATION_REQUIRED, 740). Without this guard the download would succeed,
- * the hash would verify, and the run would end on a bare error number with the
- * verified 45 MB file sitting in a directory nobody had been told about.
- */
+     * The Desktop shape's server runs in the person's own session without an elevated token, so it
+     * starts the checked Setup through Windows' administrator prompt, which the person answers,
+     * rather than handing them the file. start-update.ps1 asks for the prompt and writes the
+     * refusal when the person answers No, into the outcome file Setup itself writes.
+     */
     #[RunInSeparateProcess]
     #[PreserveGlobalState(false)]
-    public function testTheDesktopShapeRefusesToLaunchAndNamesTheVerifiedFile(): void
+    public function testTheDesktopShapeStartsSetupThroughTheAdministratorPrompt(): void
     {
         class_alias(RecordingDetachedProcess::class, \App\Core\Process\DetachedProcess::class);
+        RecordingDetachedProcess::$succeeds = true;
         $installerPath = $this->dataRoot . '/Tabularr-9.9.9-setup.exe';
         file_put_contents($installerPath, 'MZ');
         putenv(InstallShape::ENV . '=desktop');
 
-        $result = $this->installer()->launch($installerPath);
+        $installer = $this->installer();
+        $result = $installer->launch($installerPath);
 
-        self::assertTrue($result->isFailure());
-        // The path, because "run it yourself" is not actionable without it - the staging
-        // directory is inside a data root restricted to SYSTEM + Administrators.
-        self::assertStringContainsString(PathNormalizer::forDisplay($installerPath), $result->getMessage());
-        // And WHY, in the shape's own words, so the user is not left thinking the update
-        // failed. The sentence comes from InstallShape::selfDescription(), which is the single
-        // owner of it - asserting the phrase here is what keeps the two in step.
-        self::assertStringContainsString(
-            InstallShape::Desktop->selfDescription(),
-            $result->getMessage(),
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertNull($installer->handOffReason());
+        $resolved = (string) realpath($installerPath);
+        $folder = dirname($resolved) . DIRECTORY_SEPARATOR;
+        self::assertSame(
+            'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'
+            . AppDataRoot::programRoot() . DIRECTORY_SEPARATOR . 'deploy' . DIRECTORY_SEPARATOR . 'windows' . DIRECTORY_SEPARATOR . 'start-update.ps1"'
+            . ' -Setup "' . $resolved . '" -Log "' . $folder . 'setup.log" -Outcome "' . $folder . 'setup-outcome-' . AppVersion::full() . '.txt"',
+            RecordingDetachedProcess::$calls[0]['command'],
         );
-        self::assertStringContainsString('administrator rights', $result->getMessage());
     }
 
     /**
@@ -369,36 +369,181 @@ final class UpdateInstallerTest extends TestCase
         self::assertFileDoesNotExist($newer, 'the sweep must continue past the file it keeps');
     }
 
-    public function testWindowsIsTheOnlyPlatformThatCanApply(): void
+    /** Each installation is told in one sentence what Install Update does there, before anyone chooses it. */
+    public function testEachInstallIsToldWhatInstallUpdateDoes(): void
     {
+        $service = $this->installer(true, HostPlatform::Windows);
+        self::assertSame(UpdateRoute::WindowsSetup, $service->route());
         self::assertSame(
-            DIRECTORY_SEPARATOR === '\\',
-            $this->installer()->isSupportedOnThisPlatform(),
+            'Install Update downloads the installer, checks it against the signed update feed, and runs it. Tabularr stops while the installer runs and starts again on the new version.',
+            $service->installSentence(),
+        );
+
+        putenv(InstallShape::ENV . '=desktop');
+        $desktop = $this->installer(null, HostPlatform::Windows);
+        self::assertSame(UpdateRoute::WindowsPrompt, $desktop->route());
+        self::assertSame(
+            'Install Update downloads the installer and checks it against the signed update feed, and then Windows asks you to allow it. Tabularr stops while the installer runs and starts again on the new version.',
+            $desktop->installSentence(),
+        );
+        putenv(InstallShape::ENV);
+
+        $handOff = $this->installer(false, HostPlatform::Windows);
+        self::assertSame(UpdateRoute::WindowsHandOff, $handOff->route());
+        self::assertTrue($handOff->isSupportedOnThisPlatform());
+
+        foreach ([[HostDistribution::Debian, 'apt'], [HostDistribution::Fedora, 'dnf'], [HostDistribution::OpenSuseTumbleweed, 'zypper'], [HostDistribution::Arch, 'pacman']] as [$distribution, $manager]) {
+            $linux = $this->installerOn($distribution, HostPlatform::Linux, linuxRoot: true);
+            self::assertSame(UpdateRoute::LinuxPackage, $linux->route());
+            self::assertSame(
+                "Install Update has Tabularr's updater, which runs as root, check the release against the signed update feed and install it with {$manager}. Tabularr stops while {$manager} installs it and starts again on the new version.",
+                $linux->installSentence(),
+            );
+        }
+
+        $mac = $this->installerOn(HostDistribution::Homebrew, HostPlatform::MacOs, macApp: true);
+        self::assertSame(UpdateRoute::MacApp, $mac->route());
+        self::assertSame(
+            "Install Update downloads the disk image, checks it against the signed update feed and Apple's notarization, and replaces this Tabularr app with the new one. Tabularr quits and opens again on the new version.",
+            $mac->installSentence(),
         );
     }
 
-    /** A Linux install is told how its own host installs the new release. */
-    public function testTheRefusalOffWindowsNamesThisHostsPackageManager(): void
+    /** A Linux package without the root updater, a container, and the Homebrew server are told how to install it themselves. */
+    public function testInstallsWithoutAWayToUpdateThemselvesCannotApply(): void
     {
-        $fedora = new UpdateInstaller($this->httpClient, new SpyLogger(), new HostPackageManager(HostDistribution::Fedora, 'Fedora Linux 44'), new AdministratorToken(static fn(): ?bool => null));
-        $container = new UpdateInstaller($this->httpClient, new SpyLogger(), new HostPackageManager(HostDistribution::Container, 'the container image'), new AdministratorToken(static fn(): ?bool => null));
+        foreach ([
+            $this->installerOn(HostDistribution::Debian, HostPlatform::Linux),
+            $this->installerOn(HostDistribution::Container, HostPlatform::Linux),
+            $this->installerOn(HostDistribution::Homebrew, HostPlatform::MacOs),
+        ] as $installer) {
+            self::assertSame(UpdateRoute::None, $installer->route());
+            self::assertFalse($installer->isSupportedOnThisPlatform());
+            self::assertSame('', $installer->installSentence());
+        }
+    }
+
+    /** An install that cannot update itself is told how its own host installs the new release. */
+    public function testTheRefusalNamesThisHostsWayToUpdate(): void
+    {
+        $fedora = $this->installerOn(HostDistribution::Fedora, HostPlatform::Linux);
+        $container = $this->installerOn(HostDistribution::Container, HostPlatform::Linux);
 
         self::assertSame(
-            'Tabularr installs its own updates only on Windows. Download the new .rpm package from ' . AppVersion::DOWNLOAD_URL . ' and install it the way this one was installed.',
+            'This installation cannot install its own updates. Download the new .rpm package from ' . AppVersion::DOWNLOAD_URL . ' and install it the way this one was installed.',
             $fedora->unsupportedPlatformFailure()->getMessage(),
         );
         self::assertSame(
-            'Tabularr installs its own updates only on Windows. In the folder that holds compose.yaml, run docker compose pull, then docker compose up -d.',
+            'This installation cannot install its own updates. In the folder that holds compose.yaml, run docker compose pull, then docker compose up -d.',
             $container->unsupportedPlatformFailure()->getMessage(),
         );
+    }
+
+    /** The Mac app downloads the release's disk image under a name that says what it is. */
+    public function testTheMacAppDownloadsADiskImage(): void
+    {
+        $http = self::createStub(HttpClient::class);
+        $http->method('getToStream')->willReturnCallback(static function (string $url, mixed $sink): array {
+            self::assertIsResource($sink);
+            fwrite($sink, self::PAYLOAD);
+
+            return ['ok' => true, 'status' => 200, 'error' => null];
+        });
+        $installer = $this->installerOn(HostDistribution::Homebrew, HostPlatform::MacOs, macApp: true, http: $http);
+
+        $result = $installer->download($this->release('9.9.9'), $this->artifact(hash('sha256', self::PAYLOAD)));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertStringEndsWith('Tabularr-9.9.9.dmg', (string) $result->getValue());
+    }
+
+    /** The Mac app starts update-app.sh from its server's copy, in a session of its own, naming the version the feed named. */
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testTheMacAppStartsItsReplacementInASessionOfItsOwn(): void
+    {
+        class_alias(RecordingDetachedProcess::class, \App\Core\Process\DetachedProcess::class);
+        RecordingDetachedProcess::$succeeds = true;
+        $image = $this->dataRoot . '/Tabularr-9.9.9.dmg';
+        file_put_contents($image, 'image');
+        $installer = $this->installerOn(HostDistribution::Homebrew, HostPlatform::MacOs, macApp: true);
+
+        $result = $installer->launch($image, '9.9.9');
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(417, $result->getValue());
+        $command = RecordingDetachedProcess::$posix[0] ?? '';
+        self::assertStringContainsString('update-app.sh', $command);
+        self::assertStringContainsString(' --version 9.9.9 ', $command);
+        self::assertStringStartsWith("/usr/bin/perl -MPOSIX -e '", $command, 'The script outlives the server it stops.');
+        self::assertSame([], RecordingDetachedProcess::$calls, 'No Windows process is started on a Mac.');
+    }
+
+    /** The Linux route asks the root updater and downloads nothing itself, so a launch there is refused. */
+    public function testALinuxPackageDownloadsNothingItself(): void
+    {
+        $linux = $this->installerOn(HostDistribution::Debian, HostPlatform::Linux, linuxRoot: true);
+
+        self::assertTrue($linux->download($this->release(), $this->artifact(hash('sha256', self::PAYLOAD)))->isFailure());
+    }
+
+    /** What the root updater refused is the card's Last Update line on a Linux package. */
+    public function testALinuxPackageReadsTheRootUpdatersRefusal(): void
+    {
+        $outcomes = $this->dataRoot . '/run-update';
+        mkdir($outcomes);
+        file_put_contents($outcomes . '/outcome-' . AppVersion::full() . '.txt', "refused\nThe feed was refused.\nabc\n");
+        $linux = $this->installerOn(HostDistribution::Debian, HostPlatform::Linux, linuxRoot: true);
+
+        self::assertSame('The updater did not install the update. The feed was refused.', $linux->lastRefusal());
     }
 
     // Fixtures
 
     /** @param ?bool $administrator Whether the token holds Administrators, null when it cannot be read. */
-    private function installer(?bool $administrator = null): UpdateInstaller
+    private function installer(?bool $administrator = null, ?HostPlatform $platform = null): UpdateInstaller
     {
-        return new UpdateInstaller($this->httpClient, new SpyLogger(), new HostPackageManager(HostDistribution::Debian, 'Debian GNU/Linux 13 (trixie)'), new AdministratorToken(static fn(): ?bool => $administrator));
+        return new UpdateInstaller(
+            $this->httpClient,
+            new SpyLogger(),
+            new HostPackageManager(HostDistribution::Debian, 'Debian GNU/Linux 13 (trixie)'),
+            new AdministratorToken(static fn(): ?bool => $administrator),
+            platform: $platform,
+        );
+    }
+
+    /**
+     * An installer on another host, with the root updater's watch or the Mac app's copy in the
+     * test's data root when the case asks for one.
+     */
+    private function installerOn(
+        HostDistribution $distribution,
+        HostPlatform $platform,
+        bool $linuxRoot = false,
+        bool $macApp = false,
+        ?HttpClient $http = null,
+    ): UpdateInstaller {
+        $watch = $this->dataRoot . '/tabularr-update.path';
+        if ($linuxRoot) {
+            touch($watch);
+        }
+        $program = $this->dataRoot . '/server';
+        if ($macApp) {
+            @mkdir($program . '/deploy/macos', 0o777, true);
+            @mkdir($this->dataRoot . '/Applications/Tabularr.app/Contents', 0o777, true);
+            file_put_contents($program . '/deploy/macos/update-app.sh', "#!/bin/bash\n");
+            file_put_contents($program . '/app-location', $this->dataRoot . "/Applications/Tabularr.app\n");
+        }
+
+        return new UpdateInstaller(
+            $http ?? $this->httpClient,
+            new SpyLogger(),
+            new HostPackageManager($distribution, $distribution->name, $macApp ? AppInstall::MacApp : AppInstall::Package),
+            new AdministratorToken(static fn(): ?bool => null),
+            new LinuxRootUpdate($this->dataRoot . '/run-tabularr/update-request', $this->dataRoot . '/run-update', $watch, $platform === HostPlatform::Linux),
+            new MacAppUpdate($program, $macApp),
+            $platform,
+        );
     }
 
     /** An installer whose transport writes exactly `$bytes` into the sink and succeeds. */

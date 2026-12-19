@@ -104,6 +104,13 @@ enum FixRule: string
     case ContractionWithoutApostrophe = 'contraction_without_apostrophe';
     case ApostropheReadAsFullStop = 'apostrophe_read_as_full_stop';
     case IanReadAsLan = 'ian_read_as_lan';
+    case FrenchIlMisread = 'french_il_misread';
+    case FrenchIlYReadAsOne = 'french_il_y_read_as_one';
+    case LetterLForCapitalI = 'letter_l_for_capital_i';
+    case CapitalIForLetterL = 'capital_i_for_letter_l';
+    case LostCedilla = 'lost_cedilla';
+    case FtReadForEt = 'ft_read_for_et';
+    case CapitalOAfterACapital = 'capital_o_after_a_capital';
     case BrokenContraction = 'broken_contraction';
     case TagCase = 'tag_case';
     case DashBesideNote = 'dash_beside_note';
@@ -128,7 +135,8 @@ enum FixRule: string
             self::WebVttHeader, self::StrayCueNumber, self::PipeForI, self::LetterLBeforeContraction, self::LetterLForI,
             self::LowercaseI, self::BracketReadAsLetter, self::DoubleLMisread, self::SlashForI, self::LetterLJoinedToAWord, self::ExclamationMarkReadAsLetter, self::CapitalOInsideAWord,
             self::ZeroForO, self::OneAfterI, self::OneForI, self::ContractionMisread, self::WordsReadAsOne, self::ContractionWithoutApostrophe,
-            self::ApostropheReadAsFullStop, self::IanReadAsLan, self::BrokenContraction, self::TagCase, self::SplitPossessive => FixReason::TextNormalized,
+            self::ApostropheReadAsFullStop, self::IanReadAsLan, self::FrenchIlMisread, self::FrenchIlYReadAsOne, self::LetterLForCapitalI,
+            self::CapitalIForLetterL, self::LostCedilla, self::FtReadForEt, self::CapitalOAfterACapital, self::BrokenContraction, self::TagCase, self::SplitPossessive => FixReason::TextNormalized,
             self::PilcrowNote, self::SymbolLyricMarkers => FixReason::OtherLyricMarkers,
             self::EqualsLyricMarkers => FixReason::EqualsToNotes,
             self::ChineseCharacters => FixReason::ChineseCharactersRemoved,
@@ -232,6 +240,13 @@ enum FixRule: string
             self::ContractionWithoutApostrophe => 'added the apostrophe that OCR lost from a contraction that is no word without it, as in Dont',
             self::ApostropheReadAsFullStop => 'wrote an apostrophe that OCR read as a full stop or a comma with a space on each side, inside a word such as didn\'t, as an apostrophe',
             self::IanReadAsLan => 'wrote the name Ian that OCR read as lan as Ian',
+            self::FrenchIlMisread => 'wrote as Il or Ils the French Il or Ils that OCR read as ll, lls, a capital I and a one, a pipe and an exclamation mark, or two pipes',
+            self::FrenchIlYReadAsOne => 'parted the French il y that OCR read as one word, as in Ily or s\'ily',
+            self::LetterLForCapitalI => 'wrote a capital I that OCR read as a small L at the start of a word, as in lci or lmpossible, as I',
+            self::CapitalIForLetterL => 'wrote the small L of a French l\' that OCR read as a capital I, as in I\'homme, as l',
+            self::LostCedilla => 'wrote the French ça that was written without its cedilla, as in Ca va, as ça',
+            self::FtReadForEt => 'wrote the French Et that OCR read as Ft as Et',
+            self::CapitalOAfterACapital => 'wrote a small o that OCR read as a capital after the capital that starts a word, as in SOm, as a small o',
             self::BrokenContraction => 'wrote a quotation mark or a broken character inside a contraction, as in can"t, as an apostrophe',
             self::TagCase => 'wrote an italic or bold tag in capitals, such as <I>, in small letters',
             self::DashBesideNote => 'removed a dash between a music note and the edge of its line',

@@ -44,6 +44,15 @@ final class DetachedSpawnCarriesNoSecretTest extends TestCase
      */
     private const string ASSIGNMENT_PATTERN = '/\.\s*\'=\'\s*\.|[\'"][A-Z][A-Z0-9_]*=/';
 
+    /**
+     * Launchers that start a program other than Tabularr's own, which reads none of its
+     * settings, so they forward no variable at all, keyed by the program. The test holds each
+     * to forwarding no credential-named variable, in place of the scan's floor below.
+     */
+    private const array EXTERNAL_PROGRAM_LAUNCHERS = [
+        'src/Updates/UpdateInstaller.php' => 'deploy/macos/update-app.sh, the Mac app\'s update script',
+    ];
+
     /** Bumping this is fine. It exists so a collapsed scan cannot pass as compliance. */
     private const int KNOWN_LAUNCHER_COUNT = 6;
 
@@ -93,7 +102,11 @@ final class DetachedSpawnCarriesNoSecretTest extends TestCase
     {
         $source = (string) file_get_contents(self::repositoryRoot() . '/' . $launcher);
 
-        self::assertNotSame([], self::credentialEnvNames($source), $launcher . ' forwards no credential-named variable. Has the scan collapsed?');
+        if (array_key_exists($launcher, self::EXTERNAL_PROGRAM_LAUNCHERS)) {
+            self::assertSame([], self::credentialEnvNames($source), $launcher . ' starts ' . self::EXTERNAL_PROGRAM_LAUNCHERS[$launcher] . ' and names a credential variable.');
+        } else {
+            self::assertNotSame([], self::credentialEnvNames($source), $launcher . ' forwards no credential-named variable. Has the scan collapsed?');
+        }
         self::assertStringContainsString(self::SPAWN_CALL, $source);
         self::assertSame(0, preg_match(self::ASSIGNMENT_PATTERN, $source), $launcher . ' composes a NAME=value assignment.');
         self::assertStringNotContainsString('shell_exec(', $source, $launcher . ' spawns past spawnPosix().');

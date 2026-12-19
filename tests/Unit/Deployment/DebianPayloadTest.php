@@ -31,8 +31,9 @@ use PHPUnit\Framework\TestCase;
  *
  * The contract, from docs/PACKAGING.md "The payload", is that a Debian install needs
  * `run-app.sh`, the supervisor the unit executes, the `php.posix.ini` it names,
- * `check-runtime-extensions.php`, and `notify-status.php`, which `run-app.sh` runs to set the
- * unit's status line on a systemd older than 246. Anything
+ * `check-runtime-extensions.php`, `notify-status.php`, which `run-app.sh` runs to set the
+ * unit's status line on a systemd older than 246, and `tabularr-update.php`, the root updater
+ * that `tabularr-update.service` runs. Anything
  * else under `deploy/` in `dpkg -c` is a leak rather than a feature.
  *
  * This asserts against the build script's source rather than against a built package,
@@ -42,7 +43,7 @@ use PHPUnit\Framework\TestCase;
 final class DebianPayloadTest extends TestCase
 {
     /** The only things a Debian install has any use for. */
-    private const array SHIPS = ['run-app.sh', 'php.posix.ini', 'check-runtime-extensions.php', 'notify-status.php'];
+    private const array SHIPS = ['run-app.sh', 'php.posix.ini', 'check-runtime-extensions.php', 'notify-status.php', 'tabularr-update.php'];
 
     private function buildScript(): string
     {
@@ -194,7 +195,7 @@ final class DebianPayloadTest extends TestCase
         $scripts = [
             'run-app.sh', 'rpm/tabularr.spec', 'debian/postinst', 'debian/prerm', 'debian/postrm',
             'arch/tabularr.install', 'linux/tabularr-ui.sh', 'linux/tabularr-claim.sh', 'linux/tabularr-service.sh',
-            'linux/tabularr.service',
+            'linux/tabularr-update.service', 'linux/tabularr.service',
         ];
         $named = [];
         foreach ($scripts as $script) {

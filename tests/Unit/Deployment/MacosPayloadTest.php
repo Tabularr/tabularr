@@ -51,6 +51,8 @@ final class MacosPayloadTest extends TestCase
         self::assertStringContainsString('"$APP_STAGE/runtime/frankenphp/frankenphp"', $stager);
         self::assertStringContainsString(self::LABEL . '.plist', $stager);
         self::assertStringContainsString('tabularr-agent.sh', $stager);
+        // Install Update runs it from the server's copy, so the copy carries it.
+        self::assertStringContainsString('install -m 0755 "$MACOS_DIR/update-app.sh" "$APP_STAGE/deploy/macos/"', $stager);
         self::assertStringContainsString('-macos-arm64.tar.gz', $stager);
     }
 

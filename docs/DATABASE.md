@@ -217,8 +217,11 @@ which new subtitles a person ignored, and the language of each new subtitle". A 
 an instruction, such as "Back up the database before the update", reads on that page as a request
 to the person. `SchemaMigrator::BACKUP_STEP_LABEL`, the name of the backup before the first step,
 reads the same way, and the page counts that backup as step 1 of an update that makes it, so the
-first schema step of nine reads "Step 2 of 10". A retry that reuses that backup keeps counting it,
-and a run handed a restored backup counts only its schema steps, and `MigrationStepNamesTest` holds every name of both databases to the form.
+first schema step of nine reads "Step 2 of 10". Every try of one update counts from the schema
+version the update started at, because `MigrationState` keeps that version and whether the update
+made its backup while the tries go on, so a step keeps the number its first try gave it while it is
+tried again, when the update stops, and after Try Again. A run handed a restored backup starts an
+update of its own and counts only its schema steps, and `MigrationStepNamesTest` holds every name of both databases to the form.
 A step that copies rows into a rebuilt table turns foreign keys off for the copy and back on
 after it. A row a delete outside the app left behind can name a parent that is gone, and the
 copy keeps it rather than failing the step at every start.
@@ -343,6 +346,16 @@ and then the ones used longest ago until all of them fit in `speech_profiles.max
 read yet, with the reason it refused one, such as a video whose audio is only dubbed. `RuntimeSchema`
 creates both, and R107 adds them to an existing `runtime.db`. Both are safe to empty, because a sync
 that finds no profile asks for it again.
+
+`cache_waveforms` in `runtime.db` holds the waveform of each video whose Edit step in Edit Subtitles
+showed one, one row for each media file, with the file's size and modification time when it was
+read, the audio track it was read from, how long the read took in `read_ms`, and the levels
+compressed with `gzcompress`, one byte for each hundredth of a second on a scale of decibels.
+`WaveformStore` gives a row back only while the file's size and time still match and notes its use
+in `used_at`, and Prune History and Logs drops the rows not shown for `speech_profiles.keep_days`
+and then the ones shown longest ago until all of them fit in `speech_profiles.max_mb`, and the rows
+of deleted files. `RuntimeSchema` creates it, and R123 adds it to an existing `runtime.db`. It is
+safe to empty, because the strip reads a waveform again when it finds none.
 
 `cache_speech_checks` in `runtime.db` holds what a check of one subtitle against the audio of its
 video found, one row for each subtitle as it is now. Its key names the subtitle with its video's size

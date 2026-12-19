@@ -117,6 +117,90 @@ final class UpdateCardFactsTest extends TestCase
         self::assertStringContainsString('to Automatic to follow this build\'s own channel', $this->fact($xpath, 'Channel'));
     }
 
+    /**
+     * A build newer than every release, such as one made from a checkout, is no release, so the
+     * card names the newest release and says that this installation runs a newer build.
+     */
+    public function testABuildNewerThanTheNewestReleaseIsNotCalledTheRelease(): void
+    {
+        $xpath = $this->xpath($this->render([
+            'currentVersion' => '0.2.0.25459-beta',
+            'latestVersion'  => '0.2.0.23410-beta',
+            'runsNewer'      => true,
+        ]));
+
+        self::assertStringContainsString(
+            '0.2.0.23410-beta Up to date This installation runs 0.2.0.25459-beta, which is newer than the newest release.',
+            $this->fact($xpath, 'Latest Release'),
+        );
+    }
+
+    /**
+     * What a newer version asks a person to do before they update stands above the install
+     * button, so it is read before the button acts, and the confirmation points back to it.
+     */
+    public function testBeforeYouUpdateStandsAboveTheInstallButton(): void
+    {
+        $html = $this->render([
+            'state'            => 'available',
+            'latestVersion'    => '0.2.0-beta',
+            'canApply'         => true,
+            'beforeYouUpdate'  => ['Change your scripts first.', 'Sign in again after the update.'],
+        ]);
+        $xpath = $this->xpath($html);
+
+        $items = [];
+        foreach ($xpath->query('//div[contains(@class, "update-before")]//li') ?: [] as $item) {
+            self::assertInstanceOf(DOMElement::class, $item);
+            $items[] = trim($item->textContent);
+        }
+        self::assertSame(['Change your scripts first.', 'Sign in again after the update.'], $items);
+        self::assertLessThan(strpos($html, 'data-update-action="apply"'), strpos($html, 'update-before'));
+        self::assertStringContainsString('Read Before You Update', self::evaluated($xpath, 'string(//button[@data-update-action="apply"]/@hx-confirm)'));
+    }
+
+    /**
+     * Every installation that can update itself offers one Install Update button, and the sentence
+     * under it says what the button does there before anyone chooses it.
+     */
+    public function testInstallUpdateSaysWhatItDoesBeforeItIsChosen(): void
+    {
+        $xpath = $this->xpath($this->render([
+            'state'           => 'available',
+            'latestVersion'   => '0.2.0-beta',
+            'canApply'        => true,
+            'installSentence' => 'Install Update downloads the installer, checks it against the signed update feed, and runs it.',
+        ]));
+
+        self::assertSame('Install Update', trim(self::evaluated($xpath, 'string(//button[@data-update-action="apply"])')));
+        self::assertSame('Install Update', self::evaluated($xpath, 'string(//button[@data-update-action="apply"]/@data-confirm-title)'));
+        self::assertSame(
+            'Install Update downloads the installer, checks it against the signed update feed, and runs it.',
+            trim(self::evaluated($xpath, 'string(//div[contains(@class, "settings-facts-actions")]/p[@data-update-does])')),
+        );
+    }
+
+    /** An installation that hands the file over keeps its Download button and its own sentence. */
+    public function testAHandOffKeepsItsDownloadButton(): void
+    {
+        $xpath = $this->xpath($this->render(['state' => 'available', 'latestVersion' => '0.2.0-beta', 'canApply' => true, 'byHandOff' => true]));
+
+        self::assertSame('Download 0.2.0-beta', trim(self::evaluated($xpath, 'string(//button[@data-update-action="apply"])')));
+        self::assertSame(0, $this->countNodes($xpath, '//p[@data-update-does]'));
+    }
+
+    /** A release that asks nothing shows no such list. */
+    public function testAReleaseThatAsksNothingShowsNoList(): void
+    {
+        self::assertStringNotContainsString('update-before', $this->render(['state' => 'available', 'latestVersion' => '0.2.0-beta', 'canApply' => true]));
+    }
+
+    /** The newest release that this installation runs gets no such sentence. */
+    public function testTheNewestReleaseGetsNoNewerSentence(): void
+    {
+        self::assertStringNotContainsString('newer than', $this->fact($this->xpath($this->render()), 'Latest Release'));
+    }
+
     /** @param array<string, mixed> $overrides */
     private function render(array $overrides = []): string
     {
@@ -135,6 +219,15 @@ final class UpdateCardFactsTest extends TestCase
             'channelPin'     => '',
             'csrfToken'      => 'csrf-token',
         ], $overrides));
+    }
+
+    /** The string an XPath expression such as string(...) gives. */
+    private static function evaluated(DOMXPath $xpath, string $expression): string
+    {
+        $value = $xpath->evaluate($expression);
+        self::assertIsString($value);
+
+        return $value;
     }
 
     private function fact(DOMXPath $xpath, string $label): string

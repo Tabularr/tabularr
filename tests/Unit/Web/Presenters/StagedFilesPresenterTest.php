@@ -82,6 +82,20 @@ final class StagedFilesPresenterTest extends TestCase
         self::assertSame('same', $presented['size']['state'], 'within half a percent reads as the same size');
     }
 
+    public function testARowThatOnlyAddsAFileBesideItsOriginalHasNoOriginalToCompareWith(): void
+    {
+        $row = new StagedOutput(1, 12, TaskKeys::of(ConvertToMp4::class), 41, '/tv/Show/a.mkv', 3_580_000_000, 1, [
+            new StagedFile('/tv/Show/.tmp/a.1a2b3c4d.srt', '/tv/Show/a.en.srt', StagedFileRole::Beside),
+        ], 71_014, '2026-09-24 10:00:00');
+        $model = $this->present($this->presenter(), [$row], []);
+
+        self::assertSame(['count' => 1, 'originals' => '0 B', 'outputs' => '69.35 KB', 'change' => '+69 KB', 'state' => 'same'], $model['totals']);
+        $view = $model['rows'][0];
+        self::assertSame([true, 'added', 0], [$view['size']['added'], $view['size']['state'], $view['originalBytes']]);
+        self::assertSame('Accept adds this new file beside its original, which stays where it is.', $view['size']['tip']);
+        self::assertSame('Install the new file beside its original', $view['acceptTip']);
+    }
+
     public function testAnOutputLargerThanItsOriginalIsMarked(): void
     {
         $presented = $this->present($this->presenter(), [$this->row(1, 12, TaskKeys::of(ConvertToMp4::class), 1_000_000_000, 1_020_000_000)], [])['rows'][0];
@@ -465,7 +479,8 @@ final class StagedFilesPresenterTest extends TestCase
             sourcePath: '/tv/Show/' . $name,
             sourceSize: $sourceSize,
             sourceMtime: 1,
-            files: [],
+            // A conversion's new version takes the original's place, so the original counts as replaced.
+            files: [new StagedFile('/tv/Show/.tmp/' . $name, '/tv/Show/' . $name, StagedFileRole::Replacement)],
             bytes: $bytes,
             stagedAt: $stagedAt,
         );
@@ -521,7 +536,8 @@ final class StagedFilesPresenterTest extends TestCase
         self::assertSame('All runs', $model['filter']['runLabel']);
         $view = $model['rows'][0];
         self::assertSame([8, 12, 'split', 'Split episodes', 'fa-film', '2026-10-01 10:00:00', 48, 'mkv', 3000, 1000, true, true], [$view['id'], $view['jobId'], $view['taskKey'], $view['taskLabel'], $view['taskIcon'], $view['stagedAt'], $view['mediaFileId'], $view['extension'], $view['originalBytes'], $view['outputBytes'], $view['hasChanges'], $view['accepting']]);
-        self::assertSame(['original' => '2.93 KB', 'output' => '1,000 B', 'percent' => '33%', 'diff' => '−2 KB', 'state' => 'smaller', 'fill' => 33.3], $view['size']);
+        self::assertSame(['added' => false, 'original' => '2.93 KB', 'output' => '1,000 B', 'percent' => '33%', 'diff' => '−2 KB', 'state' => 'smaller', 'fill' => 33.3, 'tip' => ''], $view['size']);
+        self::assertSame('Install the output over its original', $view['acceptTip']);
         self::assertSame([['text' => '3 parts', 'kind' => 'split'], ['text' => 'Needs a look', 'kind' => 'warn']], $view['tags']);
         self::assertSame([1, 2, 3], array_column($view['outputs'], 'index'));
         self::assertSame([true, true, true], array_column($view['outputs'], 'isPart'));

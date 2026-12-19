@@ -300,7 +300,7 @@ final class MigrationState
             return Result::success('The restored database needs no update.', LogLevel::Debug);
         }
 
-        return $this->writeCarrying(0, '', new MigrationSnapshot(
+        return $this->writeCarrying(0, '', startsAnUpdate: true, snapshot: new MigrationSnapshot(
             status: MigrationStatus::Running,
             fromVersion: $restoredVersion,
             currentVersion: $restoredVersion,
@@ -329,25 +329,35 @@ final class MigrationState
      * records a failure, and otherwise is carried while the tries at the same step go on, so a
      * first try, or a step that finished, which `$tries` of 1 says, starts without one.
      *
+     * A try records the version it starts at, but the steps are counted from the version the
+     * update started at, which the file holds, and from whether the update made its backup first,
+     * so a step keeps the number its first try gave it while it is tried again, when the update
+     * stops, and after Try Again. A try continues the update in the file when it starts between
+     * that update's start and the version it reached. `$startsAnUpdate` says the snapshot begins
+     * an update of its own, as a restore does, which counts from the version it restored.
+     *
      * @return Result<null>
      */
-    private function writeCarrying(?int $tries, ?string $previousVersion, MigrationSnapshot $snapshot): Result
+    private function writeCarrying(?int $tries, ?string $previousVersion, MigrationSnapshot $snapshot, bool $startsAnUpdate = false): Result
     {
-        $held = $tries === null || $tries > 1 || $previousVersion === null ? $this->read() : null;
-        $same = $held !== null && $held->status !== MigrationStatus::Idle && $held->targetVersion === $snapshot->targetVersion;
+        $held = $this->read();
+        $sameUpdate = $held->status !== MigrationStatus::Idle && $held->targetVersion === $snapshot->targetVersion;
+        $same = $sameUpdate && ($tries === null || $tries > 1 || $previousVersion === null);
+        $continues = $sameUpdate && !$startsAnUpdate
+            && $held->fromVersion <= $snapshot->fromVersion && $snapshot->fromVersion <= $held->currentVersion;
         $failure = in_array($snapshot->status, [MigrationStatus::Failed, MigrationStatus::NotBackedUp], true) ? $snapshot->error : '';
         $lastTryError = $failure !== '' ? $failure : ($same && ($tries === null || $tries > 1) ? $held->lastTryError : '');
 
         return $this->write(new MigrationSnapshot(
             status: $snapshot->status,
-            fromVersion: $snapshot->fromVersion,
+            fromVersion: $continues ? $held->fromVersion : $snapshot->fromVersion,
             currentVersion: $snapshot->currentVersion,
             targetVersion: $snapshot->targetVersion,
             stepLabel: $snapshot->stepLabel,
             error: $snapshot->error,
             oldestVersion: $snapshot->oldestVersion,
             updateBackup: $snapshot->updateBackup,
-            backupStep: $snapshot->backupStep,
+            backupStep: $continues ? $held->backupStep : $snapshot->backupStep,
             backupSkipped: $snapshot->backupSkipped,
             tries: $tries ?? ($same ? $held->tries : 0),
             previousVersion: $previousVersion ?? ($same ? $held->previousVersion : ''),

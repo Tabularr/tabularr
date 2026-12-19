@@ -96,14 +96,14 @@ final class OcrRepairs
      * The repairs of English text that only the OCR task makes, after those of
      * {@see OcrMisreadings}, because each changes correct typed text too: a slash standing alone
      * before a small word, as in / may, which italic lyrics give, while a typed line writes a slash
-     * between two words; a one next to am or before a verb a sentence starts with, as in am 1? and
+     * between two words, so a slash inside parentheses or brackets, as in (shouting / gasping), stays; a one next to am or before a verb a sentence starts with, as in am 1? and
      * 1 think, which would also change the 1 of Formula 1 had; and to read as fo, which would also
      * change the slang fo sho.
      *
      * @var array<non-empty-string, string>
      */
     public const array ENGLISH = [
-        '/(?<=^|\h|>|♪)(?<![\p{L}\p{N}\/])\/(?=\h\p{Ll})/mu' => 'I',
+        '/(?<=^|\h|>|♪)(?<![\p{L}\p{N}\/])\/(?=\h\p{Ll})(?![^(\[\n]*[)\]])/mu' => 'I',
         '/(?<=\b[Aa]m\h)1(?=[?!.,]|$)|(?<![\p{L}\p{N},.])1(?=\h(?:am|was|have|had|will|can|think|know|mean|just|don\'t|didn\'t)\b)/mu' => 'I',
         '/(?<![\p{L}\'’])fo(?![\p{L}\'’])/u' => 'to',
     ];
@@ -126,13 +126,13 @@ final class OcrRepairs
             return self::apply($text, self::ITALIAN);
         }
         if ($language === 'fra') {
-            return self::apply($text, self::FRENCH);
+            return OcrMisreadings::repair(self::apply($text, self::FRENCH), 'fra');
         }
         if ($language === 'ell') {
             return self::monotonicGreek($text);
         }
         if ($language !== 'eng') {
-            return $text;
+            return OcrMisreadings::repair($text, $language);
         }
         $text = OcrMisreadings::repair($text, 'eng');
         $text = self::apply($text, self::ENGLISH);

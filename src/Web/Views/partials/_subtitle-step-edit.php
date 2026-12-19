@@ -44,9 +44,11 @@ $ready = $panel['state'] === 'ready';
                 // Edit keeps its toolbar above the cues at every video size, where Fix and Clean
                 // put their options under the video when it is Small, because these buttons act
                 // on the rows below them, while the options of Fix and Clean set one pass over
-                // the whole file. Keep the two apart.
+                // the whole file. Keep the two apart. The waveform shares the toolbar's place, so
+                // it stands above the cues at every size too.
                 ?>
-                <div class="sm-vl-kinds sm-edit-tools" role="toolbar" aria-label="Edit the cues">
+                <div class="sm-vl-kinds sm-edit-head">
+                <div class="sm-edit-tools" role="toolbar" aria-label="Edit the cues">
                     <span class="sm-edit-group">
                         <button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="subtitles.edit-undo" aria-label="Undo" aria-keyshortcuts="Control+Z" data-tooltip="Undo (Ctrl+Z)" disabled><?= Icon::Undo->html() ?></button>
                         <button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="subtitles.edit-redo" aria-label="Redo" aria-keyshortcuts="Control+Y" data-tooltip="Redo (Ctrl+Y)" disabled><i class="fa-solid fa-rotate-right" aria-hidden="true"></i></button>
@@ -79,6 +81,16 @@ $ready = $panel['state'] === 'ready';
                     <span class="sm-edit-group">
                         <a class="btn btn--xs" href="/ui/subtitles/source-file?source=<?= ViewEscape::escape(rawurlencode($panel['focus'])) ?>&amp;download=1" download data-edit-download data-tooltip="Downloads <?= ViewEscape::escape($panel['name']) ?> as it was last saved"><?= Icon::Download->html() ?> Download</a>
                     </span>
+                    <?php
+                    // Hidden until a person shows it, because the first time Tabularr reads the
+                    // whole video for it, which the tooltip says.
+                    ?>
+                    <span class="sm-edit-group">
+                        <button type="button" class="btn btn--xs" data-action="subtitles.edit-wave" aria-pressed="false" data-edit-wave-toggle
+                                data-tooltip="Draws the video's sound above the cues, with a box to drag for each cue"><?= Icon::SubtitleWaveform->html() ?> <span data-edit-wave-label>Show Waveform</span></button>
+                    </span>
+                </div>
+                <div class="sm-wave" data-edit-wave data-video-id="<?= (int) $panel['videoId'] ?>" data-step-keep="wave:<?= ViewEscape::escape($panel['focus']) ?>" data-step-keep-always hidden></div>
                 </div>
             <?php endif; ?>
             <div class="sm-step-scroll sm-vl-cues sm-edit-cues" data-edit-table>

@@ -14,9 +14,10 @@ use Tests\Support\Subtitles\FixPreviewFactory;
 
 /**
  * The fix turns a lone `l` before an apostrophe into `I` and capitalizes a lone `i` only in
- * an English subtitle or one whose name claims no language. French and Italian write both
- * as words, so `l'homme` and `i ragazzi` stay as written. The subtitle's language comes from
- * its name, as an extracted track's name carries its language tag.
+ * English text. French and Italian write both as words, so `l'homme` and `i ragazzi` stay as
+ * written. A subtitle too short for its text to tell its language goes by its name, as an
+ * extracted track's name carries its language tag, and one whose name claims no language gets
+ * no repair of a language.
  */
 #[AllowMockObjectsWithoutExpectations]
 final class EnglishOcrRepairsTest extends TestCase
@@ -31,8 +32,8 @@ final class EnglishOcrRepairsTest extends TestCase
         yield 'an extracted French track keeps l\'' => ['Show - S01E01_track3_[fre].srt', "C'est l'homme.", "C'est l'homme."];
         yield 'English repairs l\'m' => ['Show - S01E01.en.srt', "Wait, l'm coming.", "Wait, I'm coming."];
         yield 'English capitalizes a lone i' => ['Show - S01E01.en.srt', 'Then i saw it.', 'Then I saw it.'];
-        yield 'no language repairs l\'m' => ['Show - S01E01.srt', "Wait, l'm coming.", "Wait, I'm coming."];
-        yield 'no language capitalizes a lone i' => ['Show - S01E01.srt', 'Then i saw it.', 'Then I saw it.'];
+        yield 'a short subtitle with no language keeps l\'m' => ['Show - S01E01.srt', "Wait, l'm coming.", "Wait, l'm coming."];
+        yield 'a short subtitle with no language keeps a lone i' => ['Show - S01E01.srt', 'Then i saw it.', 'Then i saw it.'];
     }
 
     #[DataProvider('lines')]
@@ -52,8 +53,8 @@ final class EnglishOcrRepairsTest extends TestCase
 
     /**
      * A subtitle whose name claims no language gets the English repairs only when its text reads
-     * as English, or is too short to read, so a Polish or an Italian subtitle named `Movie.srt`
-     * keeps every "i" that is a word.
+     * as English, so a Polish or an Italian subtitle named `Movie.srt` keeps every "i" that is a
+     * word.
      *
      * @return iterable<string, array{list<string>, string, string}>
      */

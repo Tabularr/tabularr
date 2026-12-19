@@ -74,6 +74,26 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Backup — Settings → Backups lists the files Tabularr set aside, each with Delete.** Going back
+  to an older version, and a restore or a new database chosen when Tabularr stops at its database,
+  move the replaced library database, `runtime.db`, or `config.json` aside under a `.set-aside-`
+  name rather than delete it. Under the backups, a list now shows each such file with its date and
+  its size, its `-wal`, `-shm`, and journal files counted with it, and Delete asks first and
+  deletes only that file and its own `-wal`, `-shm`, and journal files. Tabularr still never deletes
+  one itself, and the list does not show while there are none.
+- **Deploy — Install Update installs a new release on the Mac app and the Linux packages.** The
+  .deb, the .rpm, and the Arch Linux package install a small updater that runs as root only when
+  Tabularr asks it to. It reads the signed release list itself, installs only the newest release on
+  the channel and only when it is newer, from the package repository where the system has it turned
+  on and otherwise from the checked package file, with apt, dnf, zypper, or pacman, and refuses
+  while `updates.feed_url` in config.json is `off`. Removing the package removes what it made. The
+  Mac app downloads the disk image, checks that Tabularr's developer signed the app in it and that
+  Apple notarized it, replaces itself, and opens the new version. Docker, Podman, and Homebrew keep
+  their commands, and the Podman guide says how Podman can update Tabularr by itself.
+- **Deploy — The Updates card lists what the versions you skip ask before you update.** When a
+  version between yours and the new release has a Before You Update entry in its release notes, the
+  card lists its title above the install button, oldest version first, and the confirmation asks
+  you to read it.
 - **Deploy — An update keeps config.json as it was beside its backup.** Before an update changes
   anything, Tabularr keeps a copy of config.json in the backup folder, beside the backup of the
   database, with the same name and `.config.json` at its end, and removes the copy with that backup.
@@ -362,6 +382,14 @@ All notable changes to this project are documented here. The format follows
   keys in a time change the hours, minutes, seconds, or milliseconds the cursor is on, and the left
   and right arrow keys move the cursor between them. Download downloads the file as it was last saved, a file that waits in
   Staged Files included.
+- **UI — The Edit step of Edit Subtitles draws the sound of the video, with a box for each cue to
+  drag.** Show Waveform draws the waveform above the cues, and a box for each cue at its times. Drag
+  an edge of a box to change the cue's start or end, or its middle to move the cue, and the cue's
+  row follows as you drag, with each drag one change for Undo. A cue that overlaps the one before
+  it sits on a second row, so both stay whole. The strip moves only when you scroll it, zoom it from
+  3 to 60 seconds, or drag the frame on the line under it, and a click on the sound moves the video
+  there. The first time for a video, Tabularr reads its sound, which takes a few seconds for an
+  episode, and keeps it under Audio Reading Retention and Most Space for Audio Readings.
 
 - **Tasks — A finished dry run runs for real on the files it found.** The task monitor of a dry
   run that found files offers Run for Real on 5 Files, which runs the task only on the files the dry
@@ -547,6 +575,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Deploy — Install Update on Windows Desktop installs the update after Windows asks.** It used to
+  download the installer and leave it for you to run. It now starts it through Windows'
+  administrator prompt, and when you choose No, nothing is installed and the Updates card says so.
+  Tabularr and its tray icon start again after the update.
+- **UI — The Updates card has one Install Update button, with a sentence that says what it does.**
+  The sentence under the button says how this installation installs the release before you choose
+  it, and the button no longer names the version, which the Latest Release row shows.
+- **UI — Install and update commands stand one a line in a block with a Copy button.** Each command
+  on the Updates card and on the pages that say how to install tools is a line of its own, the Copy
+  button copies all of them, and the notes about them open from the help icon beside them.
 - **Processing — Repair Text Errors repairs more of what OCR misreads in English.** Fix Subtitle
   Files, Fix Embedded Subtitles, and the New Subtitles page's Text errors alert now take the same
   list of repairs as Convert Embedded Picture Subtitles to SRT Files, from one place, so a subtitle
@@ -556,6 +594,21 @@ All notable changes to this project are documented here. The format follows
   `itis` and `ofthe` are two words again, `Dont` and `didn . t` get their apostrophe, and `lcan't`
   becomes `I can't`. Each changes only text that no correct subtitle holds, so `li'l`, `Hell!`,
   `McOwen`, `S0 E1`, `cant`, and `Ill` stay as they are.
+- **Processing — Repair Text Errors repairs what OCR misreads in French, Swedish, and Spanish, and
+  follows the language a subtitle reads as.** Fix Subtitle Files, Fix Embedded Subtitles, the New
+  Subtitles page's Text errors alert, and Convert Embedded Picture Subtitles to SRT Files now write
+  the French `ll` and `lls` as `Il` and `Ils`, `Ily a` as `Il y a`, `lci` as `Ici`, `I'ai` as
+  `l'ai`, `Ca va` as `Ça va`, and `Ft` as `Et`, the Swedish `SOm` as `Som`, and a zero inside a
+  Swedish or Spanish word, as in `s0y`, as an o. A subtitle gets the repairs of the language its
+  text reads as, whatever its name says, so an English subtitle named `.fr.srt` gets the English
+  repairs, and the name decides only where the text is too short to tell. A short subtitle whose
+  name says no language gets no repairs of what OCR misreads, where it got the English ones.
+- **UI — Timing unclear and Too few lines show only until the subtitle is checked against
+  the audio.** On the New Subtitles page, a comparison with a subtitle track inside the video that
+  is not sure says nothing once Tabularr has checked the subtitle against the audio, whatever the
+  check found, on the row, in the green check's tooltip, and in any alert's tooltip. While the
+  check has not run, as when Check New Subtitles Against the Audio is When Asked, the note stays,
+  and a comparison that found an offset or a change of speed stays either way.
 - **Tasks — Staged Files opens each SRT file that Tesseract read from its own row, and copies where
   a waiting file is.** Under Outputs of a Convert Embedded Picture Subtitles to SRT Files row, Edit
   Cues sits in the row of each SRT file and opens that file in the Edit step of Edit Subtitles, in
@@ -1051,6 +1104,11 @@ All notable changes to this project are documented here. The format follows
   database pages rather than up to 64 MB, and pages open as fast as before. The web server also no
   longer keeps the comments of Tabularr's code in memory. A Library Cache Size you typed stays as
   it is.
+- **Performance — A web worker that restarts no longer repeats the start's database work.** When
+  Release Idle Memory restarts a web worker, the worker skips the presets, the task list, and the
+  task presets that the first worker of the start already brought up to date, so the pages the
+  other workers serve meanwhile no longer wait behind it. Each start of Tabularr, each update, and
+  each restore still does all of it.
 - **Processing — Tasks that keep or work on English tracks also keep `enm`, which some releases tag
   English tracks with.** `enm` is the code of Middle English, and Tabularr never reads it as English,
   so a track keeps its `enm` tag and is named Middle English wherever Tabularr names a language, as
@@ -1066,6 +1124,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Staged Files counts a file a task adds beside its original as added.** A row of
+  Convert Embedded Picture Subtitles to SRT Files read like 3.58 GB to 69.35 KB, 0%, and the page's
+  Originals and Change counted every video as replaced, although Accept adds the SRT file beside its
+  video and the video stays. Such a row now shows the size it adds, such as +69.35 KB Added, with no
+  share or bar, the totals and the sorts by size and by share count only what Accept replaces, and
+  the page and the Accept button say that a new file is put beside its original.
+- **Deploy — A step of an update that is tried again keeps its number.** The Updating the
+  Database page and the page of an update that stopped give a step the number its first try gave
+  it, such as Step 34 of 37, where a later try counted only the steps left.
+- **Deploy — The install report of a Linux package names Tesseract when it is missing.** Its
+  command for the missing media tools now installs Tesseract too, as the install guides say, and on
+  Rocky Linux, AlmaLinux, and RHEL it takes Tesseract from the system's own repositories.
+- **Deploy — A build newer than every release is no longer called the newest release.** Check for
+  Updates and the Updates card say that the running build is newer than the newest release on its
+  channel, and name that release.
 - **Connections — Restore Watch History After Renames puts the marks back where two libraries
   show a series in two episode orders.** Two Plex libraries over one folder that number a series in
   two orders, such as the aired order and the DVD order, show a renamed file as a different episode
@@ -1142,10 +1215,18 @@ All notable changes to this project are documented here. The format follows
   opened a page, clicked, or typed for the idle time, even with tabs left open. Each release that
   gives memory back writes its "Idle release" line to the log at the info level, where it was at
   the debug level before.
+- **Settings — A video or audio playing in Tabularr, and typing in a dialog, keep the web workers'
+  memory.** Release Idle Memory no longer restarts the web workers while a video or audio plays in
+  Tabularr's player, or while you type into a dialog, dictate, or do anything else in a page that
+  sends nothing to Tabularr for a while, which the restart then made slower to answer. A video
+  paused and left in a tab no longer keeps the web workers from their release.
 - **Settings — The "Idle release" line in the log says how much memory the release gave back.** It
-  gives the web server's memory before the release and after the web workers restart. Before, it
+  gives the web server's memory before the release and once the web workers that restart answer
+  again, and says the memory could not be read when they are not back within a minute. Before, it
   added up one reading of the whole web server once for each worker, so four workers that gave back
-  82 MB read as 251.80 MB.
+  82 MB read as 251.80 MB. On Windows, the line finds the web server when the data folder's path is
+  written in other capital letters than the ones Tabularr was started with, letters with accents
+  included.
 - **Library — A new folder on a watched Windows share is scanned once.** A title folder made with
   its file, or a season folder that took a new episode, on a share that Watch for Changes watches
   from Windows started a second Library Scan of the same folder about 16 seconds after the first,

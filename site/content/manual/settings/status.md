@@ -93,16 +93,15 @@ Updates follows a release feed, and it is laid out like *Version*, one row for e
 - *Scheduled Check* says when {task:67c2f357} runs, which {page:Settings.SystemSchedules} changes or turns off.
 - *What It Sends* says that the request names no version, account, or library.
 
-*Check Now* under the rows asks the feed right away. When a newer release is out, the button beside it, or the steps under it, say what to do on this system, and the top bar's badge shows a reminder on every page until you install it or dismiss the reminder. If the installer refuses on Windows, a *Last Update* row keeps showing the reason until the next update. A release that was withdrawn disappears from the card at the next check. [Privacy](../reference/privacy.md) says what the check sends and how to turn it off.
+*Check Now* under the rows asks the feed right away. When a newer release is out, the button beside it, or the steps under it, say what to do on this system, and the top bar's badge shows a reminder on every page until you install it or dismiss the reminder. When a release you would skip asks you to do something first, *Before You Update* lists it above the button. If an update did not install, a *Last Update* row keeps showing the reason until the next update. A release that was withdrawn disappears from the card at the next check. [Privacy](../reference/privacy.md) says what the check sends and how to turn it off.
 
 | System | What the card gives |
 |---|---|
-| Windows | A button. {task:a41edb3f} downloads, verifies, and installs the release, and Tabularr restarts. An install without administrator rights, such as Tabularr Desktop or a new service, downloads and verifies the file, then tells you where it is so you can run it |
-| Debian, Ubuntu, Fedora, Rocky, RHEL, and openSUSE | The package manager's own commands when this system has Tabularr's package repository set up. Otherwise the commands that download the package and install it. The first moves into a new, empty folder that only your account can write to, because in a folder that other accounts can write to, such as `/tmp`, another account could change the download after its checksum is checked. On openSUSE the next command trusts the package's signing key. The command that installs it first compares the download with the SHA-256 checksum the update feed names, and when the file is another one, `sha256sum` prints FAILED and nothing is installed |
-| Arch Linux | Three commands: one that moves into a new, empty folder that only your account can write to, for the same reason, one that downloads the package, and one that installs it once the download has the SHA-256 checksum the update feed names. When the file is another one, `sha256sum` prints FAILED and nothing is installed |
-| Docker and Podman | The commands that pull the new image and start it |
-| The Mac app | Where the new disk image is, and how to replace Tabularr |
-| Homebrew | The two `brew` commands |
+| Windows | *Install Update*. {task:a41edb3f} downloads the installer, checks it, and runs it, and Tabularr restarts on the new version. On Tabularr Desktop, Windows first asks you to allow the installer. A service that runs on an account without administrator rights, such as the one Windows gives a new service, gets a *Download* button instead, which downloads and checks the file, then tells you where it is so you can run it |
+| Debian, Ubuntu, Fedora, Rocky, RHEL, openSUSE, and Arch Linux | *Install Update*. Tabularr's updater, which runs as root, checks the release against the signed update feed itself and installs it with the package manager, from Tabularr's package repository when this system has it set up, and Tabularr restarts on the new version |
+| Docker and Podman | The commands that pull the new image and start it, one a line, with a *Copy* button |
+| The Mac app | *Install Update*. Tabularr downloads the disk image, checks it, replaces itself with the new app, and opens again |
+| Homebrew | The two `brew` commands, with a *Copy* button |
 
 ## Pitfalls
 

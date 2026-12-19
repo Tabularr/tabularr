@@ -4536,14 +4536,21 @@ final class SettingsRegistry
     public const int IDLE_RELEASE_PROBE_ROUNDS = 2;
 
     /**
-     * How long the idle release waits for the web workers that restart before it reads the web
-     * server's memory again, in seconds. Every request sent while the workers restarted was
-     * answered within 0.3 s on a Debian 13 guest and 0.61 s on a Windows 11 guest, and within
-     * 1.3 s while FrankenPHP started two workers' threads again on a Debian 13 guest with
-     * 167,267 files, so the workers are back well inside it. It runs once for each idle window,
-     * on the background runner.
+     * The longest the idle release waits, in seconds, for the web workers that restart to answer
+     * again before it reads the web server's memory a second time. Every request sent while the
+     * workers restarted was answered within 0.3 s on a Debian 13 guest and 0.61 s on a Windows 11
+     * guest, and within 1.3 s while FrankenPHP started two workers' threads again on a Debian 13
+     * guest with 167,267 files, so the limit is reached only by a worker that does not start, and
+     * the reading is then left unknown. It runs once for each idle window, on the background runner.
      */
-    public const int IDLE_RELEASE_RESTART_SETTLE_SECONDS = 5;
+    public const int IDLE_RELEASE_RESTART_WAIT_SECONDS = 60;
+
+    /**
+     * The pause, in milliseconds, between two rounds of requests that ask whether the web
+     * workers that restart are back, so a round that met only some of them is not repeated at
+     * once.
+     */
+    public const int IDLE_RELEASE_RESTART_POLL_MS = 250;
 
     /**
      * How long, in milliseconds, a web worker holds a release request before answering, so

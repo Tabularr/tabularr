@@ -16,7 +16,7 @@ use Closure;
  * or of a capital letter with an accent, as in `?l` for `Él`, and a person may write one for
  * confusion, so {@see foundIn()} decides once for the whole subtitle, and the repair runs only on
  * a subtitle that shows the signs of lost notes. The fixer asks only for a subtitle that gets the
- * English repairs, which {@see EnglishRepairRule} decides, because English opens no question with
+ * English repairs, which {@see RepairLanguageRule} decides, because English opens no question with
  * `¿` and starts no word with a lost capital letter.
  *
  * The signs are these. At least {@see MIN_OPENERS} lines open with a question mark before a word,

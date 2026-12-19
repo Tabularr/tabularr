@@ -360,6 +360,12 @@
     color: var(--text-muted);
 }
 
+/* A row that only adds files has no original to compare with, so it shows the size it adds and no bar. */
+.sf-size--added .sf-size-ratio strong {
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
 .sf-size-bar {
     position: relative;
 }

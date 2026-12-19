@@ -251,7 +251,8 @@ if ($repositoryProblem !== null) {
     refuse_release($repositoryProblem);
 }
 
-$writer = new ReleaseWriter($facts, $inputs->found, $date, $dryRun);
+$changelog = $git(['show', $facts->commit . ':CHANGELOG.md']) ?? '';
+$writer = new ReleaseWriter($facts, $inputs->found, $date, $dryRun, ReleasePost::beforeYouUpdate($changelog));
 try {
     $writer->write(
         $out,
@@ -260,7 +261,7 @@ try {
         (string) file_get_contents($repository . '/deploy/homebrew/tabularr.rb'),
         ReleasePost::text(
             $facts,
-            $git(['show', $facts->commit . ':CHANGELOG.md']) ?? '',
+            $changelog,
             $git(['show', $facts->commit . ':site/content/changelog/' . $facts->release . '.md']) ?? '',
             isset($inputs->found['docker-amd64'], $inputs->found['docker-arm64']),
         ),

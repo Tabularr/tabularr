@@ -16,7 +16,7 @@ Every release comes with a list of its files' checksums, and the list is signed.
 
 You need this only for a file you downloaded yourself, because the other ways to install check their files already:
 
-- Tabularr checks an update on Windows by itself.
+- Tabularr checks an update it installs with *Install Update* by itself.
 - `apt`, `dnf`, and `zypper` check what they install from the package repository.
 - macOS checks the Mac app.
 
