@@ -74,6 +74,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Deploy — An update keeps config.json as it was beside its backup.** Before an update changes
+  anything, Tabularr keeps a copy of config.json in the backup folder, beside the backup of the
+  database, with the same name and `.config.json` at its end, and removes the copy with that backup.
+  An older version stops partway through its install when it finds a config.json that a newer
+  version wrote, so the manual's Go Back to an Older Version now says to put that copy back first,
+  with the commands for each kind of install.
+
 - **Deploy — An update that fails at the same step three times stops and says how to go back.**
   The Updating the Database page no longer tries the same step again and again. After the third try
   it says that the update stopped, at which step, and what went wrong, names the version that last
@@ -527,6 +534,13 @@ All notable changes to this project are documented here. The format follows
   library with only TMDB and TVDB connected listed MediaInfo alone there.
 
 ### Changed
+
+- **Backup — The update after a restore on a gate page starts from the restored backup.** After
+  Restore Backup on the This Data Comes from a Newer Version page or on the page of a database that
+  does not open, the update that brings the backup up to date makes no second copy of it before its
+  first step, as after a restore on Settings, Backups, because the backup it restored is already a
+  copy from before the update. On a library of 22,000 files the app opened 5 seconds after the press,
+  where it took 10.
 
 - **Tasks — The Live and Dry Run switch of Run Task sits in the footer.** It sits left of Cancel,
   beside the buttons that run, with a thin line between them, so you choose a dry run once you have
@@ -1017,6 +1031,21 @@ All notable changes to this project are documented here. The format follows
   is named Middle English in the run's results when its file name or track says `enm`.
 
 ### Fixed
+
+- **Deploy — Each step of an update names only the memory it used itself.** The update log gives
+  each step's peak heap beside the memory limit and warns about a step that passed half of it. A
+  step after a large one reported the large step's figure, because PHP keeps the memory it was given
+  after a step, so every later step could warn under its own name. Each step now reports the most
+  memory the update's values held while it ran.
+
+- **Backup — A failed restore on the recovery page says to choose a backup.** After a restore from
+  the page of a database that does not open fails, the page says to choose a backup and then Restore
+  Backup, rather than to press Restore Backup again, which for a damaged backup fails the same way.
+
+- **Deploy — The command that reads the recovery code works in a folder whose name has a curly
+  apostrophe.** On Windows, the command the restore pages give for reading the recovery code, and
+  the start of the task worker, failed for a data folder whose path holds a curly quotation mark,
+  such as `Pat’s`, because PowerShell reads it as the end of the path.
 
 - **Library — A library scan that finds a file gone tells the media servers.** Plex, Jellyfin, and
   Emby are sent the same library scan of the title's folder a scan sends for a file it finds added,
