@@ -95,6 +95,22 @@ final readonly class StagedOutput
         return false;
     }
 
+    /**
+     * Whether Accept takes the original away: a new version takes its place, a split or a join
+     * replaces it, or the row sends it to the trash, as a cover does with its subtitle.
+     */
+    public function removesOriginal(): bool
+    {
+        foreach ($this->files as $file) {
+            if ($file->role->replaces() || $file->role === StagedFileRole::Part || $file->role === StagedFileRole::ReplacedPart
+                || ($file->role === StagedFileRole::Archive && PathNormalizer::equalsOnDisk($file->tempPath, $this->sourcePath))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** The original as it was at staging, which Accept compares with the file on disk. */
     public function sourceStamp(): FileStamp
     {
@@ -107,12 +123,15 @@ final readonly class StagedOutput
     }
 
     /**
-     * The size of everything the output replaces: the original, the later parts of a join, and the
-     * file at the name of a new file staged beside the original, such as an earlier cover.
+     * The size of everything the output replaces: the original when the output takes its place,
+     * the later parts of a join, and the file at the name of a new file staged beside the original,
+     * such as an earlier cover. A row that only adds files beside its original, as Convert Embedded
+     * Picture Subtitles to SRT Files adds an SRT file beside its video, replaces only the files
+     * that were at their names, because Accept leaves the original where it is.
      */
     public function replacedBytes(): int
     {
-        $bytes = $this->sourceSize;
+        $bytes = $this->removesOriginal() ? $this->sourceSize : 0;
         foreach ($this->files as $file) {
             // Part 1's own entry and a cover's entry that sends its subtitle to the trash are the
             // original, which the row's size already counts.

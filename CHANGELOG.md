@@ -1042,6 +1042,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Staged Files counts a file a task adds beside its original as added.** A row of
+  Convert Embedded Picture Subtitles to SRT Files read like 3.58 GB to 69.35 KB, 0%, and the page's
+  Originals and Change counted every video as replaced, although Accept adds the SRT file beside its
+  video and the video stays. Such a row now shows the size it adds, such as +69.35 KB Added, with no
+  share or bar, the totals and the sorts by size and by share count only what Accept replaces, and
+  the page and the Accept button say that a new file is put beside its original.
 - **UI — The Status column of Edit Subtitles shows every chip whole.** The column takes the width of
   its widest chips, such as Waiting in Staged Files, where it cut a chip at its left, and two chips
   of one subtitle stack within the column.
