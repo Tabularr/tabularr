@@ -14,8 +14,9 @@
  * A person's use is told from the page's own by what the person does, rather than from a list of
  * the requests a page sends by itself, because every request HTMX sends and every `fetch()` passes
  * through here, so a refresh added later is marked without anyone having to list it. What a person
- * does is a pointer press or release, a key, the mouse wheel, a touch, a drag and its drop, and the
- * page itself being opened or brought to the front, which {@link PERSON_INPUT_EVENTS} and
+ * does is a pointer press or release, a key, the mouse wheel, a touch, a drag and its drop, text
+ * that the browser puts in a field without a key press, and the page itself being opened or
+ * brought to the front, which {@link PERSON_INPUT_EVENTS}, {@link TEXT_ENTRY_EVENT}, and
  * {@link installPageSentRequests} name. A click, typing, a dialog that opens, a scroll that loads
  * rows, and an action all begin with one of them, and the requests they send leave inside the
  * grace, debounced typing included. A live update that arrives in the same few seconds counts as
@@ -50,6 +51,25 @@ export const PERSON_GRACE_MS = 3000;
  * drag fires no pointer event between its start and its drop, so the drop is named as well.
  */
 export const PERSON_INPUT_EVENTS = Object.freeze(["pointerdown", "pointerup", "keydown", "wheel", "touchstart", "dragstart", "drop"]);
+
+/**
+ * The event a field fires when its text changes. Dictation, an on-screen keyboard, and an autofill
+ * pick put text in a field with no key press, so this event is a person's too, but only when the
+ * browser made it, because the page fires untrusted ones itself when a picker writes its choice
+ * into a field. {@link isPersonInput} tells the two apart.
+ */
+export const TEXT_ENTRY_EVENT = "input";
+
+/**
+ * Whether an event that {@link installPageSentRequests} listens for is a person's: every one is,
+ * except an input event the page fired itself.
+ *
+ * @param {{type: string, isTrusted: boolean}} event
+ * @returns {boolean}
+ */
+export function isPersonInput(event) {
+    return event.type !== TEXT_ENTRY_EVENT || event.isTrusted;
+}
 
 /**
  * The event a playing video or audio fires several times a second, and never while it is paused.
@@ -189,8 +209,14 @@ export function installPageSentRequests(doc, now = () => performance.now(), send
             }
         }, PERSON_GRACE_MS);
     };
-    for (const type of [...PERSON_INPUT_EVENTS, PLAYING_EVENT]) {
-        doc.addEventListener(type, personActed, {capture: true, passive: true});
+    /** @param {Event} event */
+    const onInput = (event) => {
+        if (isPersonInput(event)) {
+            personActed();
+        }
+    };
+    for (const type of [...PERSON_INPUT_EVENTS, TEXT_ENTRY_EVENT, PLAYING_EVENT]) {
+        doc.addEventListener(type, onInput, {capture: true, passive: true});
     }
     doc.addEventListener("visibilitychange", () => {
         if (doc.visibilityState === "visible") {

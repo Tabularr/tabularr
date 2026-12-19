@@ -17,8 +17,10 @@ import {
     PERSON_INPUT_EVENTS,
     PRESENCE_NOTE_MS,
     PRESENCE_PATH,
+    TEXT_ENTRY_EVENT,
     createPersonClock,
     installPageSentRequests,
+    isPersonInput,
     isOwnAddress,
     markFetch,
 } from "app/page-sent-requests";
@@ -120,6 +122,32 @@ describe("installPageSentRequests()", () => {
         expect(configRequest(doc, "/ui/files/7/hls/0/segment-12.m4s")).not.toHaveProperty(PAGE_SENT_HEADER);
         time.advance(PERSON_GRACE_MS + 1);
         expect(configRequest(doc)[PAGE_SENT_HEADER]).toBe("1");
+    });
+
+    it("listens for text entered without a key press, and counts it only when the browser made it", () => {
+        const listened = [];
+        const other = document.implementation.createHTMLDocument("other");
+        Object.defineProperty(other, "defaultView", {configurable: true, value: window});
+        const add = other.addEventListener.bind(other);
+        other.addEventListener = (type, ...rest) => {
+            listened.push(type);
+            add(type, ...rest);
+        };
+        installPageSentRequests(other, time.now, () => {}, () => {});
+        expect(listened).toContain(TEXT_ENTRY_EVENT);
+        // Dictation, an on-screen keyboard, and an autofill pick put text in a field with no key
+        // press, and the browser's own input event is trusted.
+        expect(isPersonInput({type: TEXT_ENTRY_EVENT, isTrusted: true})).toBe(true);
+        expect(isPersonInput({type: "keydown", isTrusted: true})).toBe(true);
+    });
+
+    it("marks what follows an input event the page fires by itself", () => {
+        time.advance(60_000);
+        // A field that fills itself in, such as a picker that writes its choice, fires an
+        // untrusted input event, which is the page's own.
+        doc.body.dispatchEvent(new Event(TEXT_ENTRY_EVENT, {bubbles: true}));
+        expect(configRequest(doc)[PAGE_SENT_HEADER]).toBe("1");
+        expect(isPersonInput({type: TEXT_ENTRY_EVENT, isTrusted: false})).toBe(false);
     });
 
     it("leaves unmarked a drop that ends a drag longer than the grace", () => {

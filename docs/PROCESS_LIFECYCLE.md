@@ -963,9 +963,13 @@ the library figures' timer, and the requests a page sends again when its live up
 so a tab left open with nobody at it no longer keeps the workers from their release while a task
 runs. `web/assets/js/app/page-sent-requests.js` sets `WorkerActivity::SENT_BY_PAGE_HEADER` on
 every request HTMX sends and every `fetch()` the page makes, unless a pointer press or release, a
-key, the mouse wheel, a touch, a drag or its drop, the page's own opening, or the page coming to
-the front happened in the `PERSON_GRACE_MS` before it, three seconds, which a search field's
-debounce and a dialog's own parts fit in. A video or audio that plays counts as the person's input
+key, the mouse wheel, a touch, a drag or its drop, text the browser put in a field without a key
+press, the page's own opening, or the page coming to the front happened in the
+`PERSON_GRACE_MS` before it, three seconds, which a search field's
+debounce and a dialog's own parts fit in. Text put in a field without a key press comes from
+dictation, an on-screen keyboard, or an autofill pick, and its `input` event counts only when the
+browser made it, because the page fires `input` events of its own when a picker writes its choice
+into a field. A video or audio that plays counts as the person's input
 for as long as it plays, through the `timeupdate` event it fires several times a second, so the
 segments and the HLS keep-alive its player asks for count as use, while a paused player's
 keep-alive, which goes out once a minute through `fetch()`, does not. It tells a person's request
