@@ -5,7 +5,7 @@
 import {countText} from "app/count-formatter";
 import {calloutHtml} from "app/callout";
 import {unitFor} from "app/control-affix";
-import {escapeHtml} from "app/core";
+import {escapeHtml, markedHtml} from "app/core";
 import {taskKey as roleKey} from "app/dom";
 import {getCombobox} from "app/combobox";
 import {dateFieldHtml} from "app/date-field";
@@ -576,15 +576,26 @@ export function renderOptionField(f, merged, options = {}) {
  * answers, ends the text as a link that opens the help panel at the answer, while a page claims it.
  */
 function optionDescriptionHtml(field) {
-    const escaped = markOptionNames(escapeHtml(String(field.description || "")), field.names);
+    const escaped = namedHtml(String(field.description || ""), field.names);
     const key = fieldKey(field);
     const setting = settingReference(isMasterField(field) ? key : (field.suggest === "extension" ? "include_extensions" : ""));
     const html = linkSettingNames(setting ? escaped.replace(escapeHtml(setting.text), () => setting.html) : escaped);
     const warning = String(field.warning || "");
     const help = field.help && typeof field.help === "object" ? learnMoreHtml(String(field.help.topic ?? ""), String(field.help.label ?? "")) : "";
-    const text = warning === "" ? html : `${html} <i class="${iconClasses("status-warning")} caveat-icon" aria-hidden="true"></i>${linkSettingNames(markOptionNames(escapeHtml(warning), field.names))}`;
+    const text = warning === "" ? html : `${html} <i class="${iconClasses("status-warning")} caveat-icon" aria-hidden="true"></i>${linkSettingNames(namedHtml(warning, field.names))}`;
 
     return help === "" ? text : `${text} ${help}`;
+}
+
+/**
+ * Escapes option copy from the server and sets in semibold each name it marks, as `markedHtml()`
+ * draws one, and each name of another option or of a choice in the words between the marks.
+ * @param {string} text
+ * @param {unknown} names
+ * @returns {string}
+ */
+function namedHtml(text, names) {
+    return markedHtml(text, (words) => markOptionNames(escapeHtml(words), names));
 }
 
 /**

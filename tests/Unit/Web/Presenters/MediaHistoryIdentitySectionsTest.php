@@ -15,6 +15,7 @@ use App\Tasks\TrackEdit\TrackPropertyReverter;
 use App\Tasks\TrackEdit\TrackRevertCheck;
 use App\Web\Presenters\MediaHistoryPresenter;
 use App\Web\Templating\ViewRenderer;
+use App\Core\Utils\NameMark;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\FixedWritePolicy;
 use Tests\Support\Web\CheckedViewRenderer;
@@ -64,6 +65,26 @@ final class MediaHistoryIdentitySectionsTest extends TestCase
         self::assertStringContainsString('2 other files', $html);
         self::assertSame(2, substr_count($html, '>v2<') + substr_count($html, '>v1<'));
         self::assertSame(3, substr_count($html, '<ol class="history-timeline">'));
+    }
+
+    /**
+     * A task's description and a run's summary name a control in its mark, and the timeline draws
+     * the name as a name and no mark as a character.
+     */
+    public function testATaskRowDrawsTheNamesItsDescriptionAndItsSummaryMark(): void
+    {
+        $payload = self::payload();
+        $payload['task_rows'] = [[
+            'media_file_id' => 30, 'task_key' => '007417ad', 'task_job_id' => 9, 'result_status' => 'success',
+            'created_at' => '2026-12-03 10:00:00', 'task_file_history_id' => 1, 'task_job_status' => 'completed',
+            'report_summary' => NameMark::fromStars('Output is waiting in *Staged Files*'),
+        ]];
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $html = $renderer->render('partials/history-file-table.php', $this->presenter()->buildFileHistoryViewModel($payload));
+
+        self::assertStringContainsString('chosen in <span class="option-name">Edit Subtitles</span>.', $html);
+        self::assertStringContainsString('Output is waiting in <span class="option-name">Staged Files</span>', $html);
+        self::assertStringNotContainsString(NameMark::OPEN, $html);
     }
 
     /**

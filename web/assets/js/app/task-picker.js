@@ -3,7 +3,7 @@ import {dom, taskKey as roleKey} from "app/dom";
 import {csrfToken} from "app/csrf";
 import {countText, formatCount} from "app/count-formatter";
 import {registerActions} from "app/actions";
-import {escapeHtml, extractErrorMessage, isMediaTablePage, liveUpdateLog, markedHtml, nameHtml, optionNameHtml, pathHtml, settingsLinkHtml, settingsPath} from "app/core";
+import {escapeHtml, extractErrorMessage, isMediaTablePage, liveUpdateLog, markedHtml, nameHtml, optionNameHtml, pathHtml, plainText, settingsLinkHtml, settingsPath} from "app/core";
 import {badgeHtml} from "app/badge";
 import {calloutHtml} from "app/callout";
 import {confirmDialog} from "app/confirm";
@@ -1311,11 +1311,7 @@ function renderTaskTiles(filter = "") {
 
     const filtered = q === ""
         ? eligible
-        : eligible.filter((/** @type {Record<string, unknown>} */ d) => {
-            return String(d.label || "").toLowerCase().includes(q)
-                || String(d.description || "").toLowerCase().includes(q)
-                || String(d.category || "").toLowerCase().includes(q);
-        });
+        : eligible.filter((/** @type {Record<string, unknown>} */ d) => taskMatchesSearch(d, q));
 
     if (filtered.length === 0) {
         container.innerHTML = emptyLineHtml("No matching tasks.");
@@ -1538,6 +1534,17 @@ function accessNoticeHtml(defs) {
 }
 
 /**
+ * Whether a task's label, description, or category holds the search, a lowercase text, in the
+ * words the reader sees, so a name the description marks is found with the words around it.
+ * @param {Record<string, unknown>} d
+ * @param {string} q
+ * @returns {boolean}
+ */
+function taskMatchesSearch(d, q) {
+    return [d.label, d.description, d.category].some((text) => plainText(String(text || "")).toLowerCase().includes(q));
+}
+
+/**
  * One task tile. A row of the Pinned view also carries the drag handle, and its `refusal`
  * includes the selection the task cannot run on.
  *
@@ -1551,7 +1558,7 @@ function buildTileHtml(d, pinnedSet, options = {}) {
     const icon = String(d.icon || iconGlyph("task-fallback"));
     const id = escapeHtml(String(d.key || ""));
     const label = escapeHtml(String(d.label || d.key));
-    const desc = escapeHtml(String(d.description || ""));
+    const desc = markedHtml(String(d.description || ""));
     const isPinned = pinnedSet.has(String(d.key || ""));
     // A missing connection is stated on the tile itself, because no notice above the tiles
     // says it and the reader needs to know where to add one.
@@ -2639,6 +2646,7 @@ registerActions({
 
 export {
     buildTileHtml,
+    taskMatchesSearch,
     changeSelectedFolders,
     closeTaskPicker,
     connectionRefusal,

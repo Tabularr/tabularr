@@ -86,11 +86,8 @@ final class JoinedTexts
             return [];
         }
         $parser = (new ParserFactory())->createForNewestSupportedVersion();
-        try {
-            $ast = $parser->parse($source) ?? [];
-        } catch (\PhpParser\Error) {
-            return [];
-        }
+        // A file of src/ that does not parse fails the test here, which is where it should fail.
+        $ast = $parser->parse($source) ?? [];
         $traverser = new NodeTraverser(new NameResolver(), new ParentConnectingVisitor());
         $ast = $traverser->traverse($ast);
         // The constants the file declares, so a class that is not loaded, such as a fixture's,
@@ -239,7 +236,7 @@ final class JoinedTexts
     private static function owner(Node $node): ?string
     {
         $owner = $node->getAttribute('parent');
-        while ($owner !== null && !$owner instanceof Node\Stmt\ClassLike) {
+        while ($owner instanceof Node && !$owner instanceof Node\Stmt\ClassLike) {
             $owner = $owner->getAttribute('parent');
         }
 

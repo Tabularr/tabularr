@@ -12,6 +12,7 @@ import {
     getTaskDefByKey,
     getEligibleTasks,
     buildTileHtml,
+    taskMatchesSearch,
     renderTaskTiles,
     setPickerCategory,
     getTaskPickerSelectionSubtitle,
@@ -101,6 +102,26 @@ describe('buildTileHtml()', () => {
         const def = { key: 'scan', label: 'Scan', icon: 'fa-search' };
         const html = buildTileHtml(def, new Set());
         expect(html).not.toContain('pinned');
+    });
+
+    it('draws a name the description marks as a name, and no mark as a character', () => {
+        const def = { key: 'rename', label: 'Rename Subtitles', icon: 'fa-pen', description: 'Subtitle files take the names chosen in \u2061Edit Subtitles\u2062.' };
+        const host = document.createElement('div');
+        host.innerHTML = buildTileHtml(def, new Set());
+        const desc = host.querySelector('.task-picker-tile-desc');
+
+        expect([...desc.querySelectorAll('.option-name')].map((span) => span.textContent)).toEqual(['Edit Subtitles']);
+        expect(desc.textContent).toBe('Subtitle files take the names chosen in Edit Subtitles.');
+    });
+});
+
+describe('the search of the task picker', () => {
+    it('finds words a mark stands between, as the reader sees them', () => {
+        const def = { key: 'rename', label: 'Rename Subtitles', description: 'Subtitle files take the names chosen in \u2061Edit Subtitles\u2062.' };
+
+        expect(taskMatchesSearch(def, 'chosen in edit')).toBe(true);
+        expect(taskMatchesSearch(def, 'subtitles.')).toBe(true);
+        expect(taskMatchesSearch(def, 'audio')).toBe(false);
     });
 });
 
