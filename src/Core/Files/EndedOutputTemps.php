@@ -45,16 +45,16 @@ class EndedOutputTemps
 
     /**
      * Removes the outputs the ended process `$pid` was handed, such as the worker Cancel just
-     * ended, and answers how many were removed.
+     * ended, and answers how many files and folders of pictures were removed.
      */
-    public function removeOutputsOf(int $pid): int
+    public function removeOutputsOf(int $pid): RemovedOutputs
     {
         if ($pid <= 0) {
-            return 0;
+            return new RemovedOutputs();
         }
         $rows = $this->tempFiles->recordedBy($pid)->log($this->resultHandler, __METHOD__);
 
-        return $rows->isFailure() ? 0 : $this->remove($rows->getValue());
+        return $rows->isFailure() ? new RemovedOutputs() : $this->remove($rows->getValue());
     }
 
     /**
@@ -71,7 +71,7 @@ class EndedOutputTemps
             return 0;
         }
 
-        return $this->remove(array_filter($rows->getValue(), static fn(int $pid): bool => $pid > 0));
+        return $this->remove(array_filter($rows->getValue(), static fn(int $pid): bool => $pid > 0))->count();
     }
 
     /**
@@ -83,24 +83,25 @@ class EndedOutputTemps
     {
         $rows = $this->tempFiles->abandonedBefore($cutoff)->log($this->resultHandler, __METHOD__);
 
-        return $rows->isFailure() ? 0 : $this->remove($rows->getValue());
+        return $rows->isFailure() ? 0 : $this->remove($rows->getValue())->count();
     }
 
     /**
      * @param array<string, int> $rows The recorded files, as `path => pid`.
      */
-    private function remove(array $rows): int
+    private function remove(array $rows): RemovedOutputs
     {
         if ($rows === []) {
-            return 0;
+            return new RemovedOutputs();
         }
         $heldResult = $this->heldOutputTemps->heldPathKeys()->log($this->resultHandler, __METHOD__);
         if ($heldResult->isFailure()) {
-            return 0;
+            return new RemovedOutputs();
         }
         $held = $heldResult->getValue();
 
-        $removed = 0;
+        $files = 0;
+        $pictureFolders = 0;
         foreach ($rows as $path => $pid) {
             if ($pid > 0 && ProcessUtils::isAlive($pid)) {
                 continue;
@@ -122,11 +123,12 @@ class EndedOutputTemps
             }
 
             if (TempDirectoryNames::isMoveFinishingName(basename($path))) {
-                $removed += $this->settleSetAsideSource($path);
+                $files += $this->settleSetAsideSource($path);
                 continue;
             }
 
-            if (is_dir($phpPath)) {
+            $isFolder = is_dir($phpPath);
+            if ($isFolder) {
                 // A folder is removed only when it is a Tesseract read's folder of pictures, with
                 // the files it holds, and any other keeps what it holds and its row.
                 if (!TempDirectoryNames::isOcrPicturesDirectory($path)) {
@@ -146,11 +148,11 @@ class EndedOutputTemps
             if (TempDirectoryNames::isOutputTempDirectory($directory)) {
                 @rmdir(WindowsLongPath::forPhp($directory));
             }
-            $removed++;
+            $isFolder ? $pictureFolders++ : $files++;
             $this->logger->debug('Removed abandoned output temp file: ' . LogText::path($path), LogCategory::forClass(self::class));
         }
 
-        return $removed;
+        return new RemovedOutputs($files, $pictureFolders);
     }
 
     /**

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Library\Extensions;
 
+use App\Core\Files\FileTypeService;
 use App\Library\Extensions\ExtensionGroupDefaults;
 use App\Library\Extensions\FileTypeName;
-use App\Library\Extensions\FileTypeService;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use SQLite3;

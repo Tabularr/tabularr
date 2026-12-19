@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Extensions;
 
+use App\Core\Files\FileTypeService;
 use App\Core\Files\ProgramFiles;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 

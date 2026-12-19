@@ -42,6 +42,11 @@ use App\Core\Utils\RowCast;
  * trigger `media_new_subtitles_follow_file` aside for, because the trigger would move a check with
  * every subtitle row it names, also onto a line whose video never had the check's bytes. A second
  * run finds nothing to split and moves nothing.
+ *
+ * The split holds its memory to a batch of file rows on a library of any size, because the update
+ * process runs under PHP's memory_limit and a step that runs out of it can never finish. It lists
+ * its work in two temporary tables, which SQLite keeps out of PHP's memory, and then reads that
+ * list, and the rows, events, items, and checks of one batch, a row at a time.
  */
 final class FileLineageSplit
 {
@@ -55,7 +60,7 @@ final class FileLineageSplit
     public const array SUCCESSOR_REASONS = ['renamed', 'moved', 'processed', 'changed', 'consumed', 'joined', 'media_manager_upgraded', 'upload_replaced'];
 
     /**
-     * The extensions of a video or audio file, as {@see \App\Library\Extensions\FileTypeService::primaryMediaExtensions()}
+     * The extensions of a video or audio file, as {@see \App\Core\Files\FileTypeService::primaryMediaExtensions()}
      * named them when the step shipped. A file with no extension counts as one too.
      */
     private const array MEDIA_EXTENSIONS = [
@@ -70,8 +75,15 @@ final class FileLineageSplit
      */
     private const int KEEPS_ITEM = 0;
 
-    /** The titles read at once, so memory stays the size of a batch on a library of any size. */
-    private const int TITLES_PER_BATCH = 2000;
+    /**
+     * The file rows a batch reads at most, so memory stays the size of a batch on a library of any
+     * size. A batch ends only between two titles, or between two items of a title none of whose
+     * versions continue on another item, so the one title a batch then holds can pass it.
+     */
+    private const int ROWS_PER_BATCH = 5000;
+
+    /** The IDs bound to one statement, as a JSON list read through json_each. */
+    private const int IDS_PER_STATEMENT = 5000;
 
     /** @var array<string, int> */
     private array $counts = [];
@@ -101,103 +113,181 @@ final class FileLineageSplit
         $this->counts = ['items_split' => 0, 'lines_made' => 0, 'rows_moved' => 0, 'by_event' => 0, 'by_path' => 0, 'by_time' => 0,
             'across_items' => 0, 'not_placed_for_certain' => 0, 'link_history_rows' => 0, 'links_copied' => 0, 'checks_copied' => 0,
             'checks_moved' => 0, 'checks_unmatched' => 0, 'new_subtitles_followed' => 0, 'side_files_followed' => 0];
-        $across = $this->acrossItems();
-        if ($across->isFailure()) {
-            return $across;
+        $listed = $this->listWork();
+        if ($listed->isFailure()) {
+            return $listed;
         }
-        $titles = $this->titlesToRead($across->getValue());
-        if ($titles->isFailure()) {
-            return $titles;
-        }
-        foreach (array_chunk($titles->getValue(), self::TITLES_PER_BATCH, true) as $batch) {
-            $done = $this->splitBatch(array_merge(...array_values($batch)), $across->getValue(), $now);
+        $after = [0, 0];
+        do {
+            $batch = $this->nextBatch($after);
+            if ($batch->isFailure()) {
+                return $batch;
+            }
+            ['items' => $itemIds, 'first' => $firstTitle, 'last' => $after] = $batch->getValue();
+            if ($itemIds === []) {
+                break;
+            }
+            $across = $this->acrossOf($firstTitle, $after[0]);
+            if ($across->isFailure()) {
+                return $across;
+            }
+            $done = $this->splitBatch($itemIds, $across->getValue(), $now);
             if ($done->isFailure()) {
                 return $done;
             }
+        } while (true);
+        $dropped = $this->dropWork();
+        if ($dropped->isFailure()) {
+            return $dropped;
         }
+
         return Result::successWithArray($this->counts, 'Each file has its own line of versions.', LogLevel::Debug);
     }
 
     /**
-     * Every version whose next version is on another item of the same title, by an event or by a
-     * successor of the same bytes written in the second the version was closed, keyed by the
-     * earlier version. A film's extra takes part in neither end.
+     * Lists the work in two temporary tables, so the split holds a batch of it in memory and never
+     * the whole of it: `lineage_across` holds every version whose next version is on another item of
+     * the same title, by an event or by a successor of the same bytes written in the second the
+     * version was closed, and `lineage_items` every item to read, which is every item of the scope
+     * that holds two rows or more and every item that holds an end of such a version. A film's extra
+     * takes part in neither end of a version across items. The tables live in the temporary
+     * database of the connection, which SQLite keeps out of PHP's memory, and they go with the
+     * caller's transaction when it rolls back.
      *
-     * @return Result<array<int, list<int>>>
+     * @return Result<null>
      */
-    private function acrossItems(): Result
+    private function listWork(): Result
     {
-        if ($this->scope === self::SCOPE_EXTRAS) {
-            return Result::successWithArray([]);
+        $dropped = $this->dropWork();
+        if ($dropped->isFailure()) {
+            return $dropped;
         }
-        $reasons = $this->reasonList();
-        $read = $this->fetchPairs(new SqlFragment(
-            "SELECT o.id AS old_id, n.id AS new_id FROM media_files o
-               JOIN media_items oi ON oi.id = o.media_item_id AND oi.kind <> 'extra'
-               JOIN media_files n ON n.created_at = o.deleted_at AND n.file_size = o.file_size AND n.edge_hash = o.edge_hash
-                AND n.media_item_id <> o.media_item_id AND n.id > o.id
-               JOIN media_items ni ON ni.id = n.media_item_id AND ni.media_title_id = oi.media_title_id AND ni.kind <> 'extra'
-              WHERE o.deleted_reason IN (SELECT value FROM json_each(:reasons)) AND o.edge_hash IS NOT NULL
-             UNION
-             SELECT e.media_file_id, e.new_media_file_id FROM media_file_events e
-               JOIN media_files o ON o.id = e.media_file_id
-               JOIN media_items oi ON oi.id = o.media_item_id AND oi.kind <> 'extra'
-               JOIN media_files n ON n.id = e.new_media_file_id AND n.id > o.id AND n.media_item_id <> o.media_item_id
-               JOIN media_items ni ON ni.id = n.media_item_id AND ni.media_title_id = oi.media_title_id AND ni.kind <> 'extra'",
-            [':reasons' => [$reasons, SQLITE3_TEXT]],
-        ));
-        if ($read->isFailure()) {
-            return $read;
+        $statements = [
+            new SqlFragment('CREATE TEMP TABLE lineage_across (title INTEGER NOT NULL, old_id INTEGER NOT NULL, new_id INTEGER NOT NULL, PRIMARY KEY (title, old_id, new_id)) WITHOUT ROWID', []),
+            new SqlFragment('CREATE TEMP TABLE lineage_items (title INTEGER NOT NULL, item INTEGER NOT NULL, file_rows INTEGER NOT NULL, linked INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (title, item)) WITHOUT ROWID', []),
+        ];
+        if ($this->scope !== self::SCOPE_EXTRAS) {
+            $statements[] = new SqlFragment(
+                "INSERT OR IGNORE INTO temp.lineage_across (title, old_id, new_id)
+                 SELECT oi.media_title_id, o.id, n.id FROM media_files o
+                   JOIN media_items oi ON oi.id = o.media_item_id AND oi.kind <> 'extra'
+                   JOIN media_files n ON n.created_at = o.deleted_at AND n.file_size = o.file_size AND n.edge_hash = o.edge_hash
+                    AND n.media_item_id <> o.media_item_id AND n.id > o.id
+                   JOIN media_items ni ON ni.id = n.media_item_id AND ni.media_title_id = oi.media_title_id AND ni.kind <> 'extra'
+                  WHERE o.deleted_reason IN (SELECT value FROM json_each(:reasons)) AND o.edge_hash IS NOT NULL
+                 UNION
+                 SELECT oi.media_title_id, e.media_file_id, e.new_media_file_id FROM media_file_events e
+                   JOIN media_files o ON o.id = e.media_file_id
+                   JOIN media_items oi ON oi.id = o.media_item_id AND oi.kind <> 'extra'
+                   JOIN media_files n ON n.id = e.new_media_file_id AND n.id > o.id AND n.media_item_id <> o.media_item_id
+                   JOIN media_items ni ON ni.id = n.media_item_id AND ni.media_title_id = oi.media_title_id AND ni.kind <> 'extra'",
+                [':reasons' => [$this->reasonList(), SQLITE3_TEXT]],
+            );
         }
-        $across = [];
-        foreach ($read->getValue() as [$old, $new]) {
-            $across[$old][] = $new;
+        $statements[] = new SqlFragment(
+            'INSERT INTO temp.lineage_items (title, item, file_rows)
+             SELECT i.media_title_id, i.id, c.file_rows
+               FROM (SELECT f.media_item_id AS item, COUNT(*) AS file_rows FROM media_files f WHERE f.media_item_id IS NOT NULL GROUP BY f.media_item_id HAVING COUNT(*) > 1) c
+               JOIN media_items i ON i.id = c.item
+              WHERE ' . $this->scopeCondition(),
+            [],
+        );
+        $statements[] = new SqlFragment(
+            'INSERT OR IGNORE INTO temp.lineage_items (title, item, file_rows)
+             SELECT i.media_title_id, i.id, (SELECT COUNT(*) FROM media_files c WHERE c.media_item_id = i.id)
+               FROM media_items i
+              WHERE i.id IN (SELECT f.media_item_id FROM media_files f
+                              WHERE f.id IN (SELECT old_id FROM temp.lineage_across UNION SELECT new_id FROM temp.lineage_across))',
+            [],
+        );
+        $statements[] = new SqlFragment('UPDATE temp.lineage_items SET linked = 1 WHERE title IN (SELECT title FROM temp.lineage_across)', []);
+        foreach ($statements as $statement) {
+            $done = $this->execute($statement);
+            if ($done->isFailure()) {
+                return $done;
+            }
         }
 
-        return Result::successWithArray($across);
+        return Result::success('The work of the split is listed.', LogLevel::Debug);
+    }
+
+    /** @return Result<null> */
+    private function dropWork(): Result
+    {
+        foreach (['lineage_across', 'lineage_items'] as $table) {
+            $dropped = $this->execute(new SqlFragment('DROP TABLE IF EXISTS temp.' . $table, []));
+            if ($dropped->isFailure()) {
+                return $dropped;
+            }
+        }
+
+        return Result::success('The list of the split is dropped.', LogLevel::Debug);
     }
 
     /**
-     * The items to read, grouped by title: every item of the scope that holds two rows or more,
-     * and every item that holds an end of a version continued on another item.
+     * The next batch of items to read after the title and item `$after`, in title and item order, as
+     * many as hold {@see self::ROWS_PER_BATCH} file rows. A batch ends only where a title ends, or
+     * between two items of a title that has no version continued across its items, because the
+     * lines of such a title can join rows of any of its items.
      *
-     * @param array<int, list<int>> $across
-     * @return Result<array<int, list<int>>> Item IDs by title ID.
+     * @param array{0: int, 1: int} $after
+     * @return Result<array{items: list<int>, first: int, last: array{0: int, 1: int}}> No items once every batch was read.
      */
-    private function titlesToRead(array $across): Result
+    private function nextBatch(array $after): Result
     {
-        $rows = $this->fetchPairs(new SqlFragment(
-            'SELECT i.id, i.media_title_id FROM media_items i
-              WHERE ' . $this->scopeCondition() . " AND i.id IN (SELECT f.media_item_id FROM media_files f WHERE f.media_item_id IS NOT NULL GROUP BY f.media_item_id HAVING COUNT(*) > 1)",
-            [],
-        ));
-        if ($rows->isFailure()) {
-            return $rows;
-        }
-        $titles = [];
-        foreach ($rows->getValue() as [$item, $title]) {
-            $titles[$title][$item] = true;
-        }
-        $ends = array_keys($across);
-        foreach ($across as $news) {
-            array_push($ends, ...$news);
-        }
-        foreach (array_chunk(array_values(array_unique($ends)), 5000) as $chunk) {
-            $read = $this->fetchPairs(new SqlFragment(
-                'SELECT i.id, i.media_title_id FROM media_files f JOIN media_items i ON i.id = f.media_item_id
-                  WHERE f.id IN (SELECT value FROM json_each(:ids))',
-                [':ids' => [self::json($chunk), SQLITE3_TEXT]],
-            ));
-            if ($read->isFailure()) {
-                return $read;
+        $items = [];
+        $rows = 0;
+        $first = $after[0];
+        $last = $after;
+        $read = $this->stream(new SqlFragment(
+            'SELECT title, item, file_rows, linked FROM temp.lineage_items WHERE (title, item) > (:title, :item) ORDER BY title, item',
+            [':title' => [$after[0], SQLITE3_INTEGER], ':item' => [$after[1], SQLITE3_INTEGER]],
+        ), function (array $row) use (&$items, &$rows, &$first, &$last): bool {
+            $title = RowCast::int($row['title'] ?? null);
+            $linked = RowCast::int($row['linked'] ?? null) === 1;
+            if ($items !== [] && $rows >= self::ROWS_PER_BATCH && ($title !== $last[0] || !$linked)) {
+                return false;
             }
-            foreach ($read->getValue() as [$item, $title]) {
-                $titles[$title][$item] = true;
+            if ($items === []) {
+                $first = $title;
             }
-        }
-        ksort($titles);
+            $item = RowCast::int($row['item'] ?? null);
+            $items[] = $item;
+            $rows += RowCast::int($row['file_rows'] ?? null);
+            $last = [$title, $item];
 
-        return Result::successWithArray(array_map(static fn(array $items): array => array_keys($items), $titles));
+            return true;
+        });
+        if ($read->isFailure()) {
+            return $read;
+        }
+
+        return Result::successWithArray(['items' => $items, 'first' => $first, 'last' => $last]);
+    }
+
+    /**
+     * The versions continued on another item in the titles from `$firstTitle` to `$lastTitle`, keyed
+     * by the earlier version. A batch holds every item of a title with such a version, so these are
+     * all the versions across items its items can take part in.
+     *
+     * @return Result<array<int, list<int>>>
+     */
+    private function acrossOf(int $firstTitle, int $lastTitle): Result
+    {
+        $across = [];
+        $read = $this->stream(new SqlFragment(
+            'SELECT old_id, new_id FROM temp.lineage_across WHERE title BETWEEN :first AND :last',
+            [':first' => [$firstTitle, SQLITE3_INTEGER], ':last' => [$lastTitle, SQLITE3_INTEGER]],
+        ), static function (array $row) use (&$across): bool {
+            $across[RowCast::int($row['old_id'] ?? null)][] = RowCast::int($row['new_id'] ?? null);
+
+            return true;
+        });
+        if ($read->isFailure()) {
+            return $read;
+        }
+
+        return Result::successWithArray($across);
     }
 
     /**
@@ -638,7 +728,7 @@ final class FileLineageSplit
      */
     private function followNewSubtitles(array $fileIds): Result
     {
-        foreach (array_chunk($fileIds, 5000) as $chunk) {
+        foreach (array_chunk($fileIds, self::IDS_PER_STATEMENT) as $chunk) {
             $ids = [':ids' => [self::json($chunk), SQLITE3_TEXT]];
             $renamed = $this->execute(new SqlFragment(
                 'UPDATE media_new_subtitles
@@ -685,16 +775,12 @@ final class FileLineageSplit
     private function readRows(array $itemIds): Result
     {
         $rows = [];
-        foreach (array_chunk($itemIds, 5000) as $chunk) {
-            $read = $this->fetchAll(new SqlFragment(
+        foreach (array_chunk($itemIds, self::IDS_PER_STATEMENT) as $chunk) {
+            $read = $this->stream(new SqlFragment(
                 'SELECT id, media_item_id, file_path, filename, file_extension, file_size, hex(edge_hash) AS hash, created_at, deleted_at, deleted_reason
                    FROM media_files WHERE media_item_id IN (SELECT value FROM json_each(:ids))',
                 [':ids' => [self::json($chunk), SQLITE3_TEXT]],
-            ));
-            if ($read->isFailure()) {
-                return $read;
-            }
-            foreach ($read->getValue() as $row) {
+            ), function (array $row) use (&$rows): bool {
                 $ext = strtolower(RowCast::string($row['file_extension'] ?? null));
                 $id = RowCast::int($row['id'] ?? null);
                 $hash = RowCast::string($row['hash'] ?? null);
@@ -704,6 +790,11 @@ final class FileLineageSplit
                     'size' => RowCast::int($row['file_size'] ?? null), 'hash' => $hash === '' ? null : $hash, 'created' => RowCast::string($row['created_at'] ?? null),
                     'deleted' => RowCast::nullableString($row['deleted_at'] ?? null), 'reason' => RowCast::nullableString($row['deleted_reason'] ?? null),
                 ];
+
+                return true;
+            });
+            if ($read->isFailure()) {
+                return $read;
             }
         }
         ksort($rows);
@@ -712,7 +803,10 @@ final class FileLineageSplit
     }
 
     /**
-     * The events from one row of the batch to a later one, keyed by the earlier row.
+     * The events from one row of the batch to a later one of the same title, keyed by the earlier
+     * row. An event to a row of another title joins no line, as a version continued on another item
+     * of the same title joins one only, so the lines a batch makes never depend on which titles share
+     * the batch.
      *
      * @param list<int> $fileIds
      * @return Result<array<int, list<int>>>
@@ -721,19 +815,23 @@ final class FileLineageSplit
     {
         $known = array_fill_keys($fileIds, true);
         $events = [];
-        foreach (array_chunk($fileIds, 5000) as $chunk) {
-            $read = $this->fetchPairs(new SqlFragment(
-                'SELECT media_file_id, new_media_file_id FROM media_file_events
-                  WHERE media_file_id IN (SELECT value FROM json_each(:ids)) AND new_media_file_id IS NOT NULL',
+        foreach (array_chunk($fileIds, self::IDS_PER_STATEMENT) as $chunk) {
+            $read = $this->stream(new SqlFragment(
+                'SELECT e.media_file_id AS old_id, e.new_media_file_id AS new_id FROM media_file_events e
+                   JOIN media_files o ON o.id = e.media_file_id JOIN media_items oi ON oi.id = o.media_item_id
+                   JOIN media_files n ON n.id = e.new_media_file_id JOIN media_items ni ON ni.id = n.media_item_id
+                  WHERE e.media_file_id IN (SELECT value FROM json_each(:ids)) AND ni.media_title_id = oi.media_title_id',
                 [':ids' => [self::json($chunk), SQLITE3_TEXT]],
-            ));
+            ), static function (array $row) use (&$events, $known): bool {
+                $new = RowCast::int($row['new_id'] ?? null);
+                if (isset($known[$new])) {
+                    $events[RowCast::int($row['old_id'] ?? null)][] = $new;
+                }
+
+                return true;
+            });
             if ($read->isFailure()) {
                 return $read;
-            }
-            foreach ($read->getValue() as [$old, $new]) {
-                if (isset($known[$new])) {
-                    $events[$old][] = $new;
-                }
             }
         }
         // The earlier version first, so of two parts joined into one file the first part's line goes on.
@@ -749,19 +847,20 @@ final class FileLineageSplit
     private function readItems(array $itemIds): Result
     {
         $items = [];
-        foreach (array_chunk($itemIds, 5000) as $chunk) {
-            $read = $this->fetchAll(new SqlFragment(
+        foreach (array_chunk($itemIds, self::IDS_PER_STATEMENT) as $chunk) {
+            $read = $this->stream(new SqlFragment(
                 'SELECT id, media_title_id, part_number, kind, created_at FROM media_items WHERE id IN (SELECT value FROM json_each(:ids))',
                 [':ids' => [self::json($chunk), SQLITE3_TEXT]],
-            ));
-            if ($read->isFailure()) {
-                return $read;
-            }
-            foreach ($read->getValue() as $row) {
+            ), static function (array $row) use (&$items): bool {
                 $items[RowCast::int($row['id'] ?? null)] = [
                     'title' => RowCast::int($row['media_title_id'] ?? null), 'part' => RowCast::int($row['part_number'] ?? null),
                     'kind' => RowCast::string($row['kind'] ?? null), 'created' => RowCast::string($row['created_at'] ?? null),
                 ];
+
+                return true;
+            });
+            if ($read->isFailure()) {
+                return $read;
             }
         }
 
@@ -775,19 +874,20 @@ final class FileLineageSplit
     private function readChecks(array $itemIds): Result
     {
         $checks = [];
-        foreach (array_chunk($itemIds, 5000) as $chunk) {
-            $read = $this->fetchAll(new SqlFragment(
+        foreach (array_chunk($itemIds, self::IDS_PER_STATEMENT) as $chunk) {
+            $read = $this->stream(new SqlFragment(
                 'SELECT id, media_item_id, hex(video_edge_hash) AS hash, video_size FROM media_subtitle_checks WHERE media_item_id IN (SELECT value FROM json_each(:ids)) ORDER BY id',
                 [':ids' => [self::json($chunk), SQLITE3_TEXT]],
-            ));
-            if ($read->isFailure()) {
-                return $read;
-            }
-            foreach ($read->getValue() as $row) {
+            ), static function (array $row) use (&$checks): bool {
                 $checks[] = [
                     'id' => RowCast::int($row['id'] ?? null), 'item' => RowCast::int($row['media_item_id'] ?? null),
                     'hash' => RowCast::string($row['hash'] ?? null), 'size' => RowCast::int($row['video_size'] ?? null),
                 ];
+
+                return true;
+            });
+            if ($read->isFailure()) {
+                return $read;
             }
         }
 
@@ -803,16 +903,17 @@ final class FileLineageSplit
     private function currentItems(array $fileIds): Result
     {
         $items = [];
-        foreach (array_chunk($fileIds, 5000) as $chunk) {
-            $read = $this->fetchPairs(new SqlFragment(
+        foreach (array_chunk($fileIds, self::IDS_PER_STATEMENT) as $chunk) {
+            $read = $this->stream(new SqlFragment(
                 'SELECT id, media_item_id FROM media_files WHERE id IN (SELECT value FROM json_each(:ids))',
                 [':ids' => [self::json($chunk), SQLITE3_TEXT]],
-            ));
+            ), static function (array $row) use (&$items): bool {
+                $items[RowCast::int($row['id'] ?? null)] = RowCast::int($row['media_item_id'] ?? null);
+
+                return true;
+            });
             if ($read->isFailure()) {
                 return $read;
-            }
-            foreach ($read->getValue() as [$file, $item]) {
-                $items[$file] = $item;
             }
         }
 
@@ -820,28 +921,14 @@ final class FileLineageSplit
     }
 
     /**
-     * The first two columns of each row, as integers.
+     * Steps through the rows of a read one at a time, so no read holds its whole result at once.
      *
-     * @return Result<list<array{0: int, 1: int}>>
+     * @param callable(array<string, mixed>): bool $onRow Returns false to stop.
+     * @return Result<int> The rows read.
      */
-    private function fetchPairs(SqlFragment $query): Result
+    private function stream(SqlFragment $query, callable $onRow): Result
     {
-        $read = $this->fetchAll($query);
-        if ($read->isFailure()) {
-            return $read;
-        }
-
-        return Result::successWithArray(array_map(static function (array $row): array {
-            $values = array_values($row);
-
-            return [RowCast::int($values[0] ?? null), RowCast::int($values[1] ?? null)];
-        }, $read->getValue()));
-    }
-
-    /** @return Result<list<array<string, mixed>>> */
-    private function fetchAll(SqlFragment $query): Result
-    {
-        return $this->runner->fetchAll($query->sql, $query->bindings, 'FileLineageSplit read', LogCategory::forClass(self::class));
+        return $this->runner->fetchUntil($query->sql, $query->bindings, 'FileLineageSplit read', $onRow, LogCategory::forClass(self::class));
     }
 
     /** @return Result<int> The rows changed. */

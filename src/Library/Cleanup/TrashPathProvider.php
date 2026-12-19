@@ -9,6 +9,7 @@ use App\Core\Files\FileStamp;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\FolderListing;
 use App\Core\Files\TrashDirectoryNames;
+use App\Core\Files\WrittenFile;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
@@ -351,11 +352,17 @@ class TrashPathProvider
      * `$variant` is upper-cased and stripped to `A-Z0-9_`. It is a fixed vocabulary chosen
      * by the caller rather than user input, and this keeps it that way.
      *
+     * A copy names itself in `$copy`, and the trash disk is asked for the room of a copy of
+     * `$backedUpRealPath` before any folder is made for it, the library's `.trash` included, or
+     * the copy is recorded, so a disk without the room keeps no empty folder behind. A file that
+     * moves into the trash rather than being copied passes no `$copy`, because a move asks
+     * nothing of the disk.
+     *
      * @return Result<string>
      */
-    public function getTrashVariantFile(string $anchorRealPath, string $backedUpRealPath, string $variant, TrashFolder $folder, ?TrashRecordHint $hint = null): Result
+    public function getTrashVariantFile(string $anchorRealPath, string $backedUpRealPath, string $variant, TrashFolder $folder, ?TrashRecordHint $hint = null, ?WrittenFile $copy = null): Result
     {
-        $destination = $this->variantDestination($anchorRealPath, $backedUpRealPath, $variant, $folder, $hint, false);
+        $destination = $this->variantDestination($anchorRealPath, $backedUpRealPath, $variant, $folder, $hint, false, $copy);
 
         return $destination->isFailure() ? $destination : Result::successWithString($destination->getValue()->path, '', LogLevel::Debug);
     }
@@ -366,17 +373,17 @@ class TrashPathProvider
      * modified time is answered as already there, so a run that stopped after its copy and before
      * its change leaves one copy and not a second one, `ORIGINAL_1`, at the next run. Only a
      * copy whose record names this file is taken, and a copy that is already there needs no
-     * record before it, because it has one from the run that made it.
+     * record before it, because it has one from the run that made it, and needs no room.
      *
      * @return Result<TrashCopyDestination>
      */
-    public function getTrashVariantFileReusing(string $anchorRealPath, string $backedUpRealPath, string $variant, TrashFolder $folder, ?TrashRecordHint $hint = null): Result
+    public function getTrashVariantFileReusing(string $anchorRealPath, string $backedUpRealPath, string $variant, TrashFolder $folder, ?TrashRecordHint $hint = null, ?WrittenFile $copy = null): Result
     {
-        return $this->variantDestination($anchorRealPath, $backedUpRealPath, $variant, $folder, $hint, true);
+        return $this->variantDestination($anchorRealPath, $backedUpRealPath, $variant, $folder, $hint, true, $copy);
     }
 
     /** @return Result<TrashCopyDestination> */
-    private function variantDestination(string $anchorRealPath, string $backedUpRealPath, string $variant, TrashFolder $folder, ?TrashRecordHint $hint, bool $reuse): Result
+    private function variantDestination(string $anchorRealPath, string $backedUpRealPath, string $variant, TrashFolder $folder, ?TrashRecordHint $hint, bool $reuse, ?WrittenFile $copy): Result
     {
         $marker = strtoupper((string) preg_replace('/[^A-Za-z0-9_]/', '', $variant));
         if ($marker === '') {
@@ -389,10 +396,6 @@ class TrashPathProvider
         $rootResult = $this->trashRoot($anchorRealPath, $folder);
         if ($rootResult->isFailure()) {
             return $rootResult;
-        }
-        $defaultRoot = $this->ensureDefaultRoot($anchorRealPath);
-        if ($defaultRoot->isFailure()) {
-            return $defaultRoot;
         }
         $trashRoot = $rootResult->getValue();
 
@@ -427,6 +430,17 @@ class TrashPathProvider
             }
         } else {
             $trashFile = $this->uniquePathBuilder->buildUniquePathWithSuffix($candidate, TrashDirectoryNames::SUFFIX);
+        }
+        if ($copy !== null) {
+            $room = $this->fileTransfer->roomToCopy($backedUpRealPath, $trashFile, $copy);
+            if ($room->isFailure()) {
+                return Result::fileSystemFailure($room->getMessage())->withCause($room)
+                    ->withFailureReason(TrashFailure::NoRoom)->withCategory(LogCategory::forClass(self::class));
+            }
+        }
+        $defaultRoot = $this->ensureDefaultRoot($anchorRealPath);
+        if ($defaultRoot->isFailure()) {
+            return $defaultRoot;
         }
         $prepared = $this->withFolder($trashFile);
         if ($prepared->isFailure()) {

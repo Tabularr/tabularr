@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaInfo\Services;
 
+use App\Core\Files\FileTypeService;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
-use App\Library\Extensions\FileTypeService;
 use App\Library\Identity\MusicTagIdentityRefiner;
 use App\Library\Identity\PeopleCreditRouter;
 use App\Library\Merge\MetadataMergeService;

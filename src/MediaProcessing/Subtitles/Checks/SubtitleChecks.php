@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Checks;
 
 use App\Config\Config;
+use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -13,7 +14,6 @@ use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SubtitleLanguageFromName;
-use App\Library\Extensions\FileTypeService;
 use App\Library\Rename\SidecarFiles;
 use App\Library\Scanner\EdgeHashProcessor;
 use App\MediaProcessing\Subtitles\Inventory\VobSubLanguages;

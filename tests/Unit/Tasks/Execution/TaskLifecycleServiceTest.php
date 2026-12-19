@@ -7,6 +7,7 @@ namespace Tests\Unit\Tasks\Execution;
 use App\Core\Events\EventRepository;
 use App\Core\Events\EventType;
 use App\Core\Files\EndedOutputTemps;
+use App\Core\Files\RemovedOutputs;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -140,6 +141,7 @@ final class TaskLifecycleServiceTest extends TestCase
         ?EventRepository $events = null,
         ?ProviderLaneStateRepository $laneStates = null,
         ?EndedOutputTemps $endedOutputs = null,
+        ?LoggerInterface $logger = null,
     ): TaskLifecycleService {
         return new TaskLifecycleService(
             $this->taskHandler,
@@ -147,7 +149,7 @@ final class TaskLifecycleServiceTest extends TestCase
             $this->lifecycleRepo,
             $this->mercure,
             self::createStub(ResultHandler::class),
-            self::createStub(LoggerInterface::class),
+            $logger ?? self::createStub(LoggerInterface::class),
             $history ?? self::createStub(TaskFileHistoryRepository::class),
             new SessionMembers(),
             new TaskRegistry(),
@@ -838,11 +840,35 @@ final class TaskLifecycleServiceTest extends TestCase
         $this->lifecycleRepo->method('requestCancel')->willReturn(Result::successWithInt(1));
         $this->lifecycleRepo->method('forceCancelFinalize')->willReturn(Result::successWithInt(1));
         $outputs = $this->createMock(EndedOutputTemps::class);
-        $outputs->expects($this->once())->method('removeOutputsOf')->with(self::DEAD_PID)->willReturn(1);
+        $outputs->expects($this->once())->method('removeOutputsOf')->with(self::DEAD_PID)->willReturn(new RemovedOutputs(files: 1));
 
         $result = $this->service(endedOutputs: $outputs)->cancel(7);
 
         self::assertSame('canceled', self::assertSucceeded($result)['status']);
+    }
+
+    /**
+     * Stop of a run that read picture subtitles removed the track copy and the folder of pictures
+     * Tesseract reads, which the log called "2 output files", so it names each by what it is.
+     */
+    public function testCancelNamesTheFilesAndTheFoldersOfPicturesItRemoved(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject(
+            $this->job(status: 'running', workerPid: self::DEAD_PID),
+        ));
+        $this->lifecycleRepo->method('requestCancel')->willReturn(Result::successWithInt(1));
+        $this->lifecycleRepo->method('forceCancelFinalize')->willReturn(Result::successWithInt(1));
+        $outputs = self::createStub(EndedOutputTemps::class);
+        $outputs->method('removeOutputsOf')->willReturn(new RemovedOutputs(files: 1, pictureFolders: 1));
+        $lines = [];
+        $logger = self::createStub(LoggerInterface::class);
+        $logger->method('info')->willReturnCallback(static function (string $line) use (&$lines): void {
+            $lines[] = $line;
+        });
+
+        self::assertSucceeded($this->service(endedOutputs: $outputs, logger: $logger)->cancel(7));
+
+        self::assertContains('Removed 1 output file and 1 folder of pictures the canceled task run #7 left unfinished.', $lines);
     }
 
     /** A second Cancel that force-finalizes a run whose worker is gone removes its outputs too. */
@@ -853,7 +879,7 @@ final class TaskLifecycleServiceTest extends TestCase
         ));
         $this->lifecycleRepo->method('forceCancelFinalize')->willReturn(Result::successWithInt(1));
         $outputs = $this->createMock(EndedOutputTemps::class);
-        $outputs->expects($this->once())->method('removeOutputsOf')->with(self::DEAD_PID)->willReturn(0);
+        $outputs->expects($this->once())->method('removeOutputsOf')->with(self::DEAD_PID)->willReturn(new RemovedOutputs());
 
         self::assertSucceeded($this->service(endedOutputs: $outputs)->cancel(7));
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Rename;
 
 use App\Core\Files\FileTransfer;
+use App\Core\Files\FileTypeService;
 use App\Core\Files\FolderCase;
 use App\Core\Files\FolderListing;
 use App\Core\Files\LongNameMode;
@@ -19,7 +20,6 @@ use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Extensions\ExtensionGroupDefaults;
-use App\Library\Extensions\FileTypeService;
 
 /**
  * Finds a video's sidecars and renames them to follow the video.

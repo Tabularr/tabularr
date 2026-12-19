@@ -631,6 +631,41 @@ final class TrashPathProviderTest extends TestCase
         self::assertArrayNotHasKey($moved, $this->moves->owed);
     }
 
+    /**
+     * A copy kept in the trash asks the trash disk for its room before a folder is made for it or
+     * the copy is recorded, so a disk without the room keeps no empty title folder, no library
+     * `.trash` folder, and no record of a copy that never came, as Check Actual Subtitle Language's
+     * refused copy of a flagged track kept an empty CheckSubtitleLanguages/Golf (2008) folder.
+     */
+    public function testACopyTheTrashHasNoRoomForMakesNoFolderAndNoRecord(): void
+    {
+        $realPath = $this->seriesDir . '/TV-MAIN-SD/Show/Season 01/Show - S01E01.en.srt';
+        mkdir(dirname($realPath), 0777, true);
+        file_put_contents($realPath, str_repeat('x', 4096));
+        $copy = \App\Core\Files\OutputRoom::trashCopyOf($realPath);
+
+        $configuredTrash = $this->trashDir;
+        foreach ([[$configuredTrash, $configuredTrash . '/CheckSubtitleLanguages'], ['', $this->seriesDir . '/.trash']] as [$trash, $folder]) {
+            $this->trashDir = $trash;
+            $this->moves = null;
+            $provider = $this->createTrashPathProvider('check_subtitle_languages', fileTransfer: \Tests\Support\FileTransferFactory::sameDeviceWithFreeSpace(100.0));
+            foreach ([
+                $provider->getTrashVariantFile($realPath, $realPath, 'ORIGINAL', TrashFolder::of('CheckSubtitleLanguages'), null, $copy),
+                $provider->getTrashVariantFileReusing($realPath, $realPath, 'ORIGINAL', TrashFolder::of('CheckSubtitleLanguages'), null, $copy),
+            ] as $refused) {
+                self::assertTrue($refused->isFailure());
+                self::assertStringContainsString('that Tabularr keeps in the trash needs, so it was not written.', $refused->getMessage());
+            }
+            self::assertDirectoryDoesNotExist($folder);
+            self::assertNotNull($this->moves);
+            self::assertSame([], $this->moves->owed);
+
+            $roomy = $this->createTrashPathProvider('check_subtitle_languages', fileTransfer: \Tests\Support\FileTransferFactory::sameDeviceWithFreeSpace(1e9));
+            self::assertTrue($roomy->getTrashVariantFile($realPath, $realPath, 'ORIGINAL', TrashFolder::of('CheckSubtitleLanguages'), null, $copy)->isSuccess());
+            self::assertDirectoryExists($folder);
+        }
+    }
+
     /** A move whose record cannot be written is refused, and leaves no folder behind. */
     public function testAMoveThatCannotBeRecordedIsRefusedAndLeavesNoFolder(): void
     {
@@ -777,6 +812,7 @@ final class TrashPathProviderTest extends TestCase
         string                $scriptName,
         ?DirectoryWriteAccess $directoryWriteAccess = null,
         string                $processName = 'MoveToTrash',
+        ?\App\Core\Files\FileTransfer $fileTransfer = null,
     ): TrashPathProvider {
         $runtimeContext = new RuntimeProcessContext();
         $runtimeContext->setMainProcessName($processName);
@@ -790,7 +826,7 @@ final class TrashPathProviderTest extends TestCase
             $titlePathResolver,
             new \App\Library\Paths\MediaTypeClassifier($this->createLibraryRegistry()),
             new UniquePathBuilder(),
-            \Tests\Support\FileTransferFactory::sameDeviceMakingFoldersWith($this->containedDirectoryMaker()),
+            $fileTransfer ?? \Tests\Support\FileTransferFactory::sameDeviceMakingFoldersWith($this->containedDirectoryMaker()),
             self::createStub(\App\Core\Process\CommandRunner::class),
             new \App\Core\Utils\ResultHandler(self::createStub(LoggerInterface::class)),
             $this->moves ??= new \Tests\Support\RecordedTrashMoves(),

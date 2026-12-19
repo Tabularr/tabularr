@@ -6,7 +6,7 @@ namespace App\Nfo\Source;
 
 use App\Config\Model\MediaKind;
 use App\Core\Database\SqlFragment;
-use App\Library\Extensions\FileTypeService;
+use App\Core\Files\FileTypeService;
 
 /**
  * Which NFO row speaks for a file, a title, or an episode, as SQL the media table and its filters

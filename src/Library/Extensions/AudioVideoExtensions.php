@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Library\Extensions;
 
+use App\Core\Files\FileTypeService;
+
 /**
  * Whether a file's extension names audio or video, from the code's own list and the extensions a
  * person added to the `audio` and `video` extension groups.

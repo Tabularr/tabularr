@@ -139,6 +139,7 @@ trait BuildsMislabeledSubtitleTask
         $runOptions = new TaskRunOptions();
         $runOptions->initialize($options);
         $languageUtils = new LanguageUtils();
+        $transfer = $freeSpace === false ? FileTransferFactory::sameDevice() : FileTransferFactory::sameDeviceWithFreeSpace($freeSpace);
 
         return new CheckSubtitleLanguages(
             $config,
@@ -155,8 +156,8 @@ trait BuildsMislabeledSubtitleTask
             new SubtitleNameParser($languageUtils),
             $languageUtils,
             $runOptions,
-            $trashPathProvider ?? new FlatTrashPathProvider(static fn(): string => $trashDir),
-            $freeSpace === false ? FileTransferFactory::sameDevice() : FileTransferFactory::sameDeviceWithFreeSpace($freeSpace),
+            $trashPathProvider ?? new FlatTrashPathProvider(static fn(): string => $trashDir, $freeSpace === false ? null : $transfer),
+            $transfer,
             new LanguageMatcher(new LanguageUtils()),
             $containerTracks,
         );

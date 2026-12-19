@@ -135,7 +135,7 @@ use App\Web\Services\SettingsValueLabels;
         <div class="settings-row">
             <div class="settings-row-key">
                 <strong>Band Height</strong>
-                <span class="settings-row-desc"><?= OptionName::html('Full') ?> draws the band 122 px tall, with tabs that open the sheet, and <?= OptionName::html('Slim') ?> draws it as one line 44 px tall, whether it shows the library, a file, or a selection, so the table stays where it is when you click a row or clear the selection. On the slim line, the <?= OptionName::html('Explore Library') ?> button still opens the library's drawer under it.</span>
+                <span class="settings-row-desc"><?= OptionName::html('Full') ?> draws the band 122 px tall, with tabs that open the sheet, and <?= OptionName::html('Slim') ?> draws it as one line 44 px tall, whether it shows the library, a file, or a selection, so the table stays where it is when you click a row or clear the selection. On the slim line, the <?= OptionName::html('Explore Library') ?> button still opens the library's drawer under it, and the band options button beside it sets the band back to <?= OptionName::html('Full') ?>.</span>
             </div>
             <div class="settings-row-value">
                 <div data-combo="<?= ViewEscape::jsonAttribute([
