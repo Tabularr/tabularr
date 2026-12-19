@@ -624,7 +624,10 @@ reads under a lock of that track, so pages that ask at once share one FFmpeg, an
 `subtitles.waveform.read.progress` and `subtitles.waveform.read.ended` on the video's topic, which
 the strip turns into its "It has read N of the video's M minutes." line and into one more request
 for the bytes. The read decodes only the core of a DTS track and starts the timeline at 0 as the
-speech profiles do, so a cue's time and the waveform's line up.
+speech profiles do, so a cue's time and the waveform's line up. A process that ends on a PHP error
+or at the memory limit before the read returns publishes the ended event as failed from a shutdown
+function, so the strip shows that the sound could not be read, but a process that is killed runs no
+shutdown function, and its pages wait until they ask again.
 
 Each wait has a name of its own, which the strip makes anew each time it starts waiting. Stop, Hide
 Waveform, a closed dialog, and a page that is left post `/ui/subtitles/waveform/release` with that
@@ -634,7 +637,8 @@ kept for 15 minutes, so a request the page sent before it stopped waiting cannot
 again. Nothing polls: a page that saw no ended event asks again when its Mercure connection opens
 again or when the person shows the strip again.
 Prune History and Logs drops kept waveforms under the two settings of the speech profiles, in the
-same step.
+same step, and `AudioReadingSpace` holds the waveforms and the speech profiles together to Most
+Space for Audio Readings, the least recently used of either first.
 
 The strip shows a box for each cue on one of two rows, the second for a cue that starts before
 the one on the first row ends, so overlapping cues stay whole. The rows and the view are kept while
