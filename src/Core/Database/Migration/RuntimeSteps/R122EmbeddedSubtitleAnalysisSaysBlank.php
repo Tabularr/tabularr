@@ -21,7 +21,7 @@ use App\Core\Models\Result;
  * that is blank in another way keeps saying it is not blank until its file changes and it is read
  * again.
  */
-final class R122EmbeddedSubtitleAnalysesSayBlank implements RuntimeMigrationStep
+final class R122EmbeddedSubtitleAnalysisSaysBlank implements RuntimeMigrationStep
 {
     public function targetVersion(): int
     {
@@ -30,7 +30,7 @@ final class R122EmbeddedSubtitleAnalysesSayBlank implements RuntimeMigrationStep
 
     public function describe(): string
     {
-        return 'Naming the blank subtitle tracks in the saved embedded subtitle analyses';
+        return 'Naming the blank subtitle tracks in each saved embedded subtitle analysis';
     }
 
     public function apply(SqliteConnection $main, RuntimeDdlOperations $ddl, LoggerInterface $logger): Result
@@ -48,7 +48,7 @@ final class R122EmbeddedSubtitleAnalysesSayBlank implements RuntimeMigrationStep
               WHERE json_valid(payload_json) AND json_type(payload_json, '$.blank') IS NULL",
         );
         if (!$renamed) {
-            return Result::databaseFailure('Could not name the blank tracks in the saved embedded subtitle analyses: ' . $main->lastErrorMsg())->withCategory($category);
+            return Result::databaseFailure('Could not name the blank tracks in each saved embedded subtitle analysis: ' . $main->lastErrorMsg())->withCategory($category);
         }
 
         return Result::success($main->changes() . ' saved embedded subtitle analysis(es) now say whether their track is blank.', LogLevel::Info)->withCategory($category);

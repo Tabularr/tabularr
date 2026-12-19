@@ -28,7 +28,7 @@ use App\Core\Database\Migration\RuntimeSteps\R119SpeechReadOnTheClockFromZero;
 use App\Core\Database\Migration\RuntimeSteps\R11JobFileEffect;
 use App\Core\Database\Migration\RuntimeSteps\R120SpeechOfVideosWithoutTrackDelays;
 use App\Core\Database\Migration\RuntimeSteps\R121OwedWorkFromRuntime;
-use App\Core\Database\Migration\RuntimeSteps\R122EmbeddedSubtitleAnalysesSayBlank;
+use App\Core\Database\Migration\RuntimeSteps\R122EmbeddedSubtitleAnalysisSaysBlank;
 use App\Core\Database\Migration\RuntimeSteps\R12JobFileReport;
 use App\Core\Database\Migration\RuntimeSteps\R13JobSettings;
 use App\Core\Database\Migration\RuntimeSteps\R14JobFileOutputIds;
@@ -271,7 +271,7 @@ final class RuntimeSchemaMigrator
             new R119SpeechReadOnTheClockFromZero(),
             new R120SpeechOfVideosWithoutTrackDelays(),
             new R121OwedWorkFromRuntime(),
-            new R122EmbeddedSubtitleAnalysesSayBlank(),
+            new R122EmbeddedSubtitleAnalysisSaysBlank(),
         ];
     }
 

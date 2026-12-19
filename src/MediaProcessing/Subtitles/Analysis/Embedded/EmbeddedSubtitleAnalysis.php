@@ -42,7 +42,7 @@ final readonly class EmbeddedSubtitleAnalysis
     public static function fromArray(array $raw): ?self
     {
         // An analysis without `blank` is a cache miss, and the track is read again. Every analysis
-        // an earlier version saved has one, because R122EmbeddedSubtitleAnalysesSayBlank gave it.
+        // an earlier version saved has one, because R122EmbeddedSubtitleAnalysisSaysBlank gave it.
         if (!is_array($raw['ends'] ?? null) || !is_array($raw['dialogue'] ?? null) || !is_bool($raw['blank'] ?? null)) {
             return null;
         }
