@@ -1040,6 +1040,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Subtitles — A subtitle task no longer drops a track of an MKV that mkvmerge cannot read.** A
+  task that changes or adds a subtitle track inside an MKV wrote the video again without any track
+  mkvmerge cannot read, such as a DVB subtitle track that ffmpeg wrote, because mkvmerge leaves such
+  a track out of its list and says so only in a warning. Tabularr now counts the video's tracks with
+  ffprobe as well and leaves a video that holds such a track as it is, with a result that says how
+  many tracks mkvmerge does not list.
 - **Library — A new folder on a watched Windows share is scanned once.** A title folder made with
   its file, or a season folder that took a new episode, on a share that Watch for Changes watches
   from Windows started a second Library Scan of the same folder about 16 seconds after the first,

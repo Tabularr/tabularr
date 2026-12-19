@@ -502,7 +502,9 @@ different files, and a task's name and its processed-file record say which one i
 
 - A video task applies every change of one video in one extraction and one remux, through
   `EmbeddedTrackRewriter`. Tracks keep their position, UID, and flags. MKV and the MP4 family
-  only.
+  only. An MKV holding a track mkvmerge cannot read, such as a DVB track whose codec data has no
+  headers, is left as it is with that reason, because `ContainerLayoutReader` counts its streams
+  with ffprobe and mkvmerge would write the video without that track.
 - [Fix Subtitle Files](../site/content/manual/subtitle-tasks/fix-subtitle-files.md) cleans and fixes a working copy, and the source changes only on install.
 - [Fix Embedded Subtitles](../site/content/manual/subtitle-tasks/fix-embedded-subtitles.md) removes every overlap in an MP4, whose text track shows one cue at a
   time.
