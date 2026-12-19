@@ -200,6 +200,17 @@ final readonly class FileReport
         return new self($this->summary, $this->details, $this->code, trim($subject), $this->written, $this->adjustment, $this->subtitleOutputs);
     }
 
+    /**
+     * The report with `$details` in place of its details and every other field kept, as a page
+     * that names formats its own way or a selection that adds its reasons draws it.
+     *
+     * @param list<FileReportDetail> $details
+     */
+    public function withDetails(array $details): self
+    {
+        return new self($this->summary, $details, $this->code, $this->subject, $this->written, $this->adjustment, $this->subtitleOutputs);
+    }
+
     /** The report of a row that wrote the file it stands for, with the file's time and size right after the write. */
     public function withWritten(?WrittenStamp $written): self
     {

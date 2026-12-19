@@ -1592,7 +1592,8 @@ registerActions({
     "preview.open-subtitle-track": (element, event) => {
         event.stopPropagation();
         const {body} = buildPreviewShell(String(element.dataset.label || ""));
-        loadTextPreviewInto(body, String(element.dataset.url || ""), "srt");
+        // Reading the track starts ffmpeg, so the address carries the page's token.
+        loadTextPreviewInto(body, String(element.dataset.url || "") + playbackTokenParam(), "srt");
     },
     // An output that waits in Staged Files, addressed by its staged row and its index there,
     // which the task monitor offers before Accept as Staged Files does.

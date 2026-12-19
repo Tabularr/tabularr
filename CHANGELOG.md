@@ -85,6 +85,11 @@ All notable changes to this project are documented here. The format follows
   Image-Based Subtitles to SRT Files does, and adds it as an SRT track beside the image-based track,
   which stays. The new video always waits in Staged Files for you to check the new tracks, and it
   takes the video's disk space a second time until you accept or reject it.
+- **UI — A subtitle track a task wrote into a video has View, Compare, and Edit.** The Files menu of
+  the Task Monitor and the Outputs panel of Staged Files list each SRT track the two Add SRT Track
+  tasks wrote. View shows its text, and Compare shows it beside the ASS or VTT track it was made
+  from. Edit opens Edit Subtitles on the video once it is in your library, and says so while the
+  video waits.
 
 - **Deploy — An update that fails at the same step three times stops and says how to go back.**
   The Updating the Database page no longer tries the same step again and again. After the third try

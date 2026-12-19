@@ -21,6 +21,8 @@ Anime and fan releases usually carry their subtitles as ASS tracks inside the MK
 
 Most ASS tracks hold plain dialogue in one style, and convert to SRT with nothing lost. A track that places signs on screen, animates karaoke, or draws in several styles loses all of that in SRT, so the task leaves such a track as it is by default.
 
+The converted track takes the ASS track's place. To keep the ASS track and add the SRT track beside it, run {task:b8e4abd5} instead.
+
 ## How it works
 
 <!-- task:summary 5ae46524 -->

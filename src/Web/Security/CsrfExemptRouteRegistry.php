@@ -93,6 +93,8 @@ final class CsrfExemptRouteRegistry
         '/ui/trash-copies/{id}/hls/{audioTrack}/probe' => 'Starts an ffmpeg transcode of a trash copy for playback.',
         '/ui/trash-copies/{id}/hls/{audioTrack}/{asset}' => 'Starts or restarts an ffmpeg transcode of a trash copy for playback.',
         '/ui/trash-copies/{id}/embedded-subtitle' => 'Starts ffmpeg to read a subtitle track out of a trash copy.',
+        '/partials/files/{mediaFileId}/subtitle-tracks/compare' => 'Starts ffmpeg to read two subtitle tracks out of a library file.',
+        '/partials/staged/{id}/outputs/{index}/subtitle-tracks/compare' => 'Starts ffmpeg to read two subtitle tracks out of a staged output.',
     ];
 
     /** Whether a GET or HEAD to this request's path and query needs the token. */
