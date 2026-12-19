@@ -13,7 +13,6 @@ use App\Core\Diagnostics\MemoryReclaimer;
 use App\Core\Diagnostics\ProcessMemoryReader;
 use App\Core\Diagnostics\SqliteMemoryReleaser;
 use App\Core\Diagnostics\WorkerActivity;
-use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\MonotonicClock;
 use App\Web\Api\ApiAuthGuard;
@@ -23,6 +22,7 @@ use App\Web\Http\Request;
 use App\Web\Http\Response;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Logging\SpyLogger;
 
 /**
  * The worker-side guard, which is the part of the auto-release that actually protects a
@@ -38,6 +38,7 @@ final class SystemMemoryApiControllerTest extends TestCase
     private WorkerActivity $activity;
     /** @var ApiAuthGuard&\PHPUnit\Framework\MockObject\MockObject */
     private ApiAuthGuard $guard;
+    private SpyLogger $logger;
 
     protected function setUp(): void
     {
@@ -45,6 +46,7 @@ final class SystemMemoryApiControllerTest extends TestCase
         $this->clock = new SystemMemoryApiControllerFakeClock();
         $this->activity = new WorkerActivity($this->clock);
         $this->guard = $this->createMock(ApiAuthGuard::class);
+        $this->logger = new SpyLogger();
     }
 
     private function controller(): SystemMemoryApiController
@@ -72,7 +74,7 @@ final class SystemMemoryApiControllerTest extends TestCase
             $reclaimer,
             $this->activity,
             new ByteFormatter(),
-            self::createStub(LoggerInterface::class),
+            $this->logger,
         );
     }
 
@@ -157,6 +159,32 @@ final class SystemMemoryApiControllerTest extends TestCase
         self::assertSame('released', $payload['reason']);
         self::assertTrue($this->releaser->called);
         self::assertSame($this->activity->workerId(), $payload['worker_id']);
+    }
+
+    /**
+     * Every worker is a thread of the one web server process, so the process's memory before and
+     * after a release is the whole web server's, which the other workers releasing at the same
+     * moment also move. The worker's line names its own PHP memory as its own and the process's
+     * figures as the whole web server's, and the answer carries the worker's own figures.
+     */
+    public function testTheReleaseLineNamesTheWorkersOwnMemoryApartFromTheWholeWebServers(): void
+    {
+        $this->allowAuth();
+        $this->activity->stampRequest();
+        $this->clock->advance(1800.0);
+
+        $payload = $this->releaseWith(['only_if_idle_seconds' => 1800]);
+
+        self::assertIsInt($payload['own_php_bytes_before']);
+        self::assertIsInt($payload['own_php_bytes_after']);
+        $lines = array_values(array_filter(
+            array_map(static fn(array $entry): string => is_string($entry['message'] ?? null) ? $entry['message'] : '', $this->logger->entries),
+            static fn(string $message): bool => str_starts_with($message, 'Idle release on worker'),
+        ));
+        self::assertCount(1, $lines);
+        self::assertStringContainsString('its own PHP memory went from', $lines[0]);
+        self::assertStringContainsString('The whole web server went from', $lines[0]);
+        self::assertStringNotContainsString(': freed ', $lines[0], 'A worker never claims the whole process\'s change as its own.');
     }
 
     /**
