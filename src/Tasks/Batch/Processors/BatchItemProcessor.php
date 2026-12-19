@@ -34,6 +34,7 @@ use App\MediaInfo\Services\FilterEvaluator;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Subtitles\Inventory\EmbeddedTrackFacts;
+use App\Tasks\Batch\Contracts\TakesFilesOutsideLibrariesInterface;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Contracts\HasReportMode;
 use App\Tasks\Batch\Contracts\NamesRowSubjectInterface;
@@ -421,9 +422,11 @@ class BatchItemProcessor
             // A file outside every library has no identity to record the run against, so it is
             // skipped before a TaskRunFile exists and counted for the run's closing sentence.
             // A task that accepts outside paths takes it as an item with no identity, because
-            // bringing such a file in is what Import Files is for.
+            // bringing such a file in is what Import Files is for, and so does a task that takes
+            // this one file there, as Edit Subtitle Files takes an SRT file waiting in a Custom Folder.
             $titlePath = $this->titlePathResolver->getTitlePath((string) $file);
-            if ($titlePath === '' && !$this->acceptsOutsideLibraryPaths) {
+            if ($titlePath === '' && !$this->acceptsOutsideLibraryPaths
+                && !($this->processorInterface instanceof TakesFilesOutsideLibrariesInterface && $this->processorInterface->takesFileOutsideLibraries((string) $file))) {
                 $this->skipOutsideLibrary((string) $file);
                 continue;
             }

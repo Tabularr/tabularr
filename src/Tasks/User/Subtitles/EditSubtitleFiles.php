@@ -27,6 +27,7 @@ use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
 use App\MediaProcessing\Subtitles\Editing\SubtitleCueEditor;
 use App\MediaProcessing\Subtitles\Inventory\WaitingSubtitleFiles;
 use App\MediaProcessing\Subtitles\SubtitleBytes;
+use App\Tasks\Batch\Contracts\TakesFilesOutsideLibrariesInterface;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Contracts\ClosingNoteInterface;
 use App\Tasks\Batch\Contracts\ComparesPlannedFilesInterface;
@@ -94,7 +95,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     sharedOptions        : false,
     acceptedSharedOptions: ['check_file_use', 'ask_connections_to_rescan'],
 )]
-class EditSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInterface, ComparesPlannedFilesInterface, RunStartProcessorInterface, ProvidesOwnFilesInterface
+class EditSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInterface, ComparesPlannedFilesInterface, RunStartProcessorInterface, ProvidesOwnFilesInterface, TakesFilesOutsideLibrariesInterface
 {
     use StartsRunFromTitles;
     use SkipsFilesOffThePlan;
@@ -150,6 +151,16 @@ class EditSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInt
     public function closingNote(): string
     {
         return $this->changedFilesNote();
+    }
+
+    /**
+     * An SRT file that waits in Staged Files is taken where it waits, which a Custom Folder puts
+     * outside every library, by the same check the launch and the reads of Edit Subtitles make.
+     */
+    #[\Override]
+    public function takesFileOutsideLibraries(string $path): bool
+    {
+        return $this->waitingFiles->at($path) !== null;
     }
 
     #[\Override]
