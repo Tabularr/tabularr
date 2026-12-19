@@ -49,7 +49,7 @@ final class LibrariesInTwoOrdersTest extends TestCase
         self::assertSame(['Firefly'], $split->titles);
         self::assertSame(['1', '3', '2'], $split->librariesShowing('b'));
         self::assertSame([], $split->librariesShowing('z'));
-        self::assertSame('in another episode order in the library Shows C than in the libraries Shows A and Shows B', $split->orders(static fn(string $id): string => 'Shows ' . chr(64 + (int) $id)));
+        self::assertSame('in another episode order in the library Shows C than in the libraries Shows A and Shows B', $split->orders(static fn(string $id): string => ['1' => 'Shows A', '2' => 'Shows B', '3' => 'Shows C'][$id] ?? $id));
     }
 
     public function testTwoLibrariesAreEachNamedWithTheirOwnOrder(): void
