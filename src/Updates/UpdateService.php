@@ -211,7 +211,7 @@ final class UpdateService
             $release->version,
         ), LogCategory::forClass(self::class));
 
-        return Result::successWithObject($status, $this->summary($status), LogLevel::Info);
+        return Result::successWithObject($status, $status->checkSummary(), LogLevel::Info);
     }
 
     /**
@@ -315,22 +315,5 @@ final class UpdateService
     private function now(): string
     {
         return (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d H:i:s');
-    }
-
-    private function summary(UpdateStatus $status): string
-    {
-        return match ($status->state) {
-            UpdateAvailability::Available => sprintf(
-                'Update available: %s (running %s).',
-                $status->latestVersion,
-                $status->currentVersion,
-            ),
-            UpdateAvailability::UpToDate => sprintf(
-                '%s is the newest release on the %s channel.',
-                $status->currentVersion,
-                $status->channel,
-            ),
-            default => 'Update check completed.',
-        };
     }
 }

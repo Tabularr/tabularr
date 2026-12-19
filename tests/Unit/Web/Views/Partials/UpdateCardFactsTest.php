@@ -117,6 +117,30 @@ final class UpdateCardFactsTest extends TestCase
         self::assertStringContainsString('to Automatic to follow this build\'s own channel', $this->fact($xpath, 'Channel'));
     }
 
+    /**
+     * A build newer than every release, such as one made from a checkout, is no release, so the
+     * card names the newest release and says that this installation runs a newer build.
+     */
+    public function testABuildNewerThanTheNewestReleaseIsNotCalledTheRelease(): void
+    {
+        $xpath = $this->xpath($this->render([
+            'currentVersion' => '0.2.0.25459-beta',
+            'latestVersion'  => '0.2.0.23410-beta',
+            'runsNewer'      => true,
+        ]));
+
+        self::assertStringContainsString(
+            '0.2.0.23410-beta Up to date This installation runs 0.2.0.25459-beta, which is newer than the newest release.',
+            $this->fact($xpath, 'Latest Release'),
+        );
+    }
+
+    /** The newest release that this installation runs gets no such sentence. */
+    public function testTheNewestReleaseGetsNoNewerSentence(): void
+    {
+        self::assertStringNotContainsString('newer than', $this->fact($this->xpath($this->render()), 'Latest Release'));
+    }
+
     /** @param array<string, mixed> $overrides */
     private function render(array $overrides = []): string
     {

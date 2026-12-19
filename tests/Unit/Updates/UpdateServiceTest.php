@@ -446,6 +446,34 @@ final class UpdateServiceTest extends TestCase
     }
 
     /**
+     * A build newer than every release, such as one made from a checkout after the last release,
+     * is said to be newer than the newest release, because calling it the newest release names a
+     * release that does not exist.
+     */
+    public function testABuildNewerThanEveryReleaseIsNotCalledARelease(): void
+    {
+        $this->respondWith($this->manifest('0.0.1-beta'));
+
+        $checked = $this->service()->check();
+
+        self::assertSame(
+            AppVersion::full() . ' is newer than 0.0.1-beta, the newest release on the beta channel.',
+            $checked->getMessage(),
+        );
+    }
+
+    /** The running version that is the newest release is called that. */
+    public function testTheNewestReleaseIsCalledTheNewestRelease(): void
+    {
+        $this->respondWith($this->manifest(AppVersion::full()));
+
+        self::assertSame(
+            AppVersion::full() . ' is the newest release on the beta channel.',
+            $this->service()->check()->getMessage(),
+        );
+    }
+
+    /**
  * A failed check must not erase what the last good one found.
  *
  * A machine that lost its network connection has not stopped having an update

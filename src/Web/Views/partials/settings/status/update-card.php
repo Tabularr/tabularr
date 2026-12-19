@@ -29,6 +29,7 @@ declare(strict_types=1);
  * @param string $refusal          Why Setup did not install the last update, "" otherwise.
  * @param bool   $canApply         Whether the one-click button can work here.
  * @param bool   $byHandOff        Whether pressing it downloads and verifies only.
+ * @param bool   $runsNewer        Whether this installation runs a build newer than the newest release.
  * @param InstallInstruction|null $manualUpdate How this host installs a release by hand.
  * @param bool   $configured       Whether there is a feed to ask at all.
  * @param bool   $turnedOff        Whether config.json says `off`, rather than this being a source tree.
@@ -65,6 +66,7 @@ $error = Cast::toString($error ?? '');
 $refusal = Cast::toString($refusal ?? '');
 $canApply = !empty($canApply ?? false);
 $byHandOff = !empty($byHandOff ?? false);
+$runsNewer = !empty($runsNewer ?? false);
 $manualUpdate = ($manualUpdate ?? null) instanceof InstallInstruction ? $manualUpdate : null;
 $configured = !empty($configured ?? false);
 $turnedOff = !empty($turnedOff ?? false);
@@ -114,7 +116,13 @@ $releaseNotes = $notesUrl !== ''
                         <code><?= ViewEscape::escape($latestVersion) ?></code>
                     <?php endif; ?>
                     <?= Badge::html('Up to date', BadgeTone::Accent, dot: true) ?>
-                    <?php if ($releaseNotes !== ''): ?>
+                    <?php if ($runsNewer): ?>
+                        <?php
+                        // A build made after the newest release, such as one from a checkout,
+                        // is no release, so the card names the release and says the build is newer.
+                        ?>
+                        <span class="settings-fact-caption">This installation runs <code><?= ViewEscape::escape($currentVersion) ?></code>, which is newer than the newest release. <?= $releaseNotes ?></span>
+                    <?php elseif ($releaseNotes !== ''): ?>
                         <span class="settings-fact-caption"><?= $releaseNotes ?></span>
                     <?php endif; ?>
                 <?php elseif ($state === 'no_release'): ?>

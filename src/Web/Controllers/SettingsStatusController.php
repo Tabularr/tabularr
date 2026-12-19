@@ -504,6 +504,7 @@ class SettingsStatusController
             'refusal'        => $status->refusal,
             'canApply'       => $status->canApply,
             'byHandOff'      => $status->appliesByHandOff,
+            'runsNewer'      => $status->runsNewerThanTheNewestRelease(),
             'manualUpdate'   => $this->packageManager->appUpdate($status->fileUrl, $status->fileSha256),
             'configured'     => $status->state !== UpdateAvailability::NotConfigured,
             'turnedOff'      => $this->updateSettings->isTurnedOff(),
