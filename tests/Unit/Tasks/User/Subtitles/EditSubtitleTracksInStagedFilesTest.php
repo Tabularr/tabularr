@@ -58,6 +58,8 @@ final class EditSubtitleTracksInStagedFilesTest extends TestCase
     private array $muxes = [];
     /** @var list<array{int, string, string}> each copy put in a row's place */
     private array $replaced = [];
+    /** How far from 0 the copy's clock starts, in milliseconds, as the track reader takes it off. */
+    private int $shiftMs = 0;
 
     protected function setUp(): void
     {
@@ -135,12 +137,44 @@ final class EditSubtitleTracksInStagedFilesTest extends TestCase
         self::assertSame([], $this->muxes);
     }
 
+    /**
+     * A copy whose clock starts 599.979 seconds from 0, as an MKV cut out of a longer recording,
+     * shows its cues on the clock the player shows, and the edit is written on the copy's own
+     * clock, so the cue the person left keeps the time the copy holds to the millisecond.
+     */
+    public function testAnEditOfACopyWhoseClockStartsFarFromZeroIsWrittenOnTheCopysOwnClock(): void
+    {
+        $this->shiftMs = 599_979;
+        $cues = $this->cues(self::shown());
+        $this->givenPlan([[...$cues[0], 'text' => 'The lamp is lit, friend.'], $cues[1]]);
+
+        $result = $this->task()->processItem(new TaskRunFile($this->copy));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertCount(1, $this->muxes);
+        $text = $this->muxes[0][2];
+        self::assertStringContainsString("Dialogue: 0,0:10:01.00,0:10:03.00,Default,,0,0,0,,The lamp is lit, friend.\n", $text);
+        self::assertStringContainsString("Dialogue: 0,0:10:04.00,0:10:06.00,Default,,0,0,0,,Meet me at the dock\n", $text);
+    }
+
+    /** The track on the copy's own clock, which starts 599.979 seconds from 0. */
+    private static function onFileClock(): string
+    {
+        return str_replace(['0:00:01.00,0:00:03.00', '0:00:04.00,0:00:06.00'], ['0:10:01.00,0:10:03.00', '0:10:04.00,0:10:06.00'], self::ASS);
+    }
+
+    /** The same track on the clock the player shows, as ffmpeg writes ASS to the hundredth. */
+    private static function shown(): string
+    {
+        return str_replace(['0:00:01.00,0:00:03.00', '0:00:04.00,0:00:06.00'], ['0:00:01.02,0:00:03.02', '0:00:04.02,0:00:06.02'], self::ASS);
+    }
+
     /** @return list<array{start: int, end: int, text: string, from: string}> the track's cues as the Edit step reads them */
-    private function cues(): array
+    private function cues(string $text = self::ASS): array
     {
         return array_map(
             static fn(array $cue): array => ['start' => $cue['start'], 'end' => $cue['end'], 'text' => $cue['text'], 'from' => $cue['key']],
-            SubtitleCleanerFactory::cueEditor()->cues(self::ASS, 'track.ass')->getValue(),
+            SubtitleCleanerFactory::cueEditor()->cues($text, 'track.ass')->getValue(),
         );
     }
 
@@ -164,9 +198,10 @@ final class EditSubtitleTracksInStagedFilesTest extends TestCase
         $config = self::createStub(Config::class);
         $config->method('runOptions')->willReturn(new RunOptions([]));
         $trackText = self::createStub(SubtitleTrackText::class);
-        $trackText->method('read')->willReturnCallback(fn(string $path, int $track, string $format): Result => $path === $this->copy && $track === 1 && $format === 'ass'
-            ? Result::successWithString(self::ASS)
+        $trackText->method('read')->willReturnCallback(fn(string $path, int $track, string $format, bool $onFileClock = false): Result => $path === $this->copy && $track === 1 && $format === 'ass'
+            ? Result::successWithString($this->shiftMs === 0 ? self::ASS : ($onFileClock ? self::onFileClock() : self::shown()))
             : Result::commandFailure('No such track'));
+        $trackText->method('shiftMs')->willReturnCallback(fn(string $path): int => $path === $this->copy ? $this->shiftMs : 0);
         $rewriter = self::createStub(EmbeddedTrackRewriter::class);
         $rewriter->method('rewrite')->willReturnCallback(function (TaskRunFile $video, array $rewrites, ?string $outputFor = null): Result {
             /** @var list<TrackRewrite> $rewrites */

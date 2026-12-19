@@ -12,6 +12,7 @@ use App\MediaProcessing\Subtitles\Extraction\SubtitleTrackText;
 use App\Web\Services\Files\SubtitleOutputCompareReader;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Subtitles\CueListLoaderFactory;
+use Tests\Support\Streaming\AnswersSourceProbes;
 use Tests\Support\ToolPaths;
 
 /**
@@ -20,6 +21,8 @@ use Tests\Support\ToolPaths;
  */
 final class SubtitleOutputCompareReaderTest extends TestCase
 {
+    use AnswersSourceProbes;
+
     public function testEachTrackIsReadInItsOwnFormatAndTheirCuesAreDiffed(): void
     {
         $ass = "[Script Info]\nScriptType: v4.00+\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
@@ -36,7 +39,7 @@ final class SubtitleOutputCompareReaderTest extends TestCase
         $runner->method('stdout')->willReturnCallback(static function () use (&$texts): string {
             return (string) array_shift($texts);
         });
-        $reader = new SubtitleOutputCompareReader(new SubtitleTrackText($runner, ToolPaths::offPath(), self::createStub(ResultHandler::class)), CueListLoaderFactory::real(), self::createStub(ResultHandler::class));
+        $reader = new SubtitleOutputCompareReader(new SubtitleTrackText($runner, ToolPaths::offPath(), self::createStub(ResultHandler::class), self::sourceProbe()), CueListLoaderFactory::real(), self::createStub(ResultHandler::class));
 
         $diff = $reader->compare('/media/Movie.mkv', 2, 'ass', 3);
 
@@ -62,7 +65,7 @@ final class SubtitleOutputCompareReaderTest extends TestCase
         $runner->method('stdout')->willReturnCallback(static function () use (&$texts): string {
             return (string) array_shift($texts);
         });
-        $reader = new SubtitleOutputCompareReader(new SubtitleTrackText($runner, ToolPaths::offPath(), self::createStub(ResultHandler::class)), CueListLoaderFactory::real(), self::createStub(ResultHandler::class));
+        $reader = new SubtitleOutputCompareReader(new SubtitleTrackText($runner, ToolPaths::offPath(), self::createStub(ResultHandler::class), self::sourceProbe()), CueListLoaderFactory::real(), self::createStub(ResultHandler::class));
 
         $diff = $reader->compare('/media/.tmp/Movie.mkv', 1, 'ass', 1, 'ass', '/media/Movie.mkv');
 
@@ -75,7 +78,7 @@ final class SubtitleOutputCompareReaderTest extends TestCase
     public function testATrackInAFormatWithoutCuesIsNotCompared(): void
     {
         $runner = self::createStub(CommandRunner::class);
-        $reader = new SubtitleOutputCompareReader(new SubtitleTrackText($runner, ToolPaths::offPath(), self::createStub(ResultHandler::class)), CueListLoaderFactory::real(), self::createStub(ResultHandler::class));
+        $reader = new SubtitleOutputCompareReader(new SubtitleTrackText($runner, ToolPaths::offPath(), self::createStub(ResultHandler::class), self::sourceProbe()), CueListLoaderFactory::real(), self::createStub(ResultHandler::class));
 
         self::assertTrue($reader->compare('/media/Movie.mkv', 2, 'sup', 3)->isFailure());
     }

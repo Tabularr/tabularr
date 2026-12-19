@@ -252,6 +252,8 @@ class EditSubtitleTracksInStagedFiles extends AbstractBatchProcessor implements 
 
     /**
      * The track's text with the person's cues, and whether it differs from the text the track holds.
+     * The Edit step showed the cues on the clock the player shows, so for a copy whose clock starts
+     * far from 0 they are written on the copy's own clock, where the track keeps them.
      *
      * @return Result<array{bytes: string, changed: bool}>
      */
@@ -261,7 +263,21 @@ class EditSubtitleTracksInStagedFiles extends AbstractBatchProcessor implements 
         if ($text->isFailure()) {
             return Result::commandFailure("Could not read a subtitle track of the copy\nsubtitle track " . ($edit->track + 1))->withCause($text);
         }
-        $written = $this->cueEditor->write($text->getValue(), 'track.' . $edit->format, $edit->cues)->log($this->resultHandler, __METHOD__);
+        $cues = $edit->cues;
+        $shiftMs = $this->trackText->shiftMs($copy);
+        if ($shiftMs !== 0) {
+            $shown = $text->getValue();
+            $text = $this->trackText->read($copy, $edit->track, $edit->format, onFileClock: true)->log($this->resultHandler, __METHOD__);
+            if ($text->isFailure()) {
+                return Result::commandFailure("Could not read a subtitle track of the copy\nsubtitle track " . ($edit->track + 1))->withCause($text);
+            }
+            $onFileClock = $this->cueEditor->onFileClock($shown, $text->getValue(), 'track.' . $edit->format, $cues, $shiftMs)->log($this->resultHandler, __METHOD__);
+            if ($onFileClock->isFailure()) {
+                return Result::commandFailure("Could not write the edited cues of a subtitle track\nsubtitle track " . ($edit->track + 1))->withCause($onFileClock);
+            }
+            $cues = $onFileClock->getValue();
+        }
+        $written = $this->cueEditor->write($text->getValue(), 'track.' . $edit->format, $cues)->log($this->resultHandler, __METHOD__);
         if ($written->isFailure()) {
             return Result::commandFailure("Could not write the edited cues of a subtitle track\nsubtitle track " . ($edit->track + 1))->withCause($written);
         }
