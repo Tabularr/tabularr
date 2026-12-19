@@ -393,7 +393,8 @@ class IdleMemoryReleaser
      */
     private function probeRound(
         string $url,
-        #[\SensitiveParameter] string $token,
+        #[\SensitiveParameter]
+        string $token,
         int $idleSeconds,
         int $workerCount,
         int $timeoutSeconds = SettingsRegistry::IDLE_RELEASE_TIMEOUT_SECONDS,
