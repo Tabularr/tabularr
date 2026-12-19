@@ -73,6 +73,12 @@ A server that goes by an NFO file with the old number may show two files as the 
 
 Emby, and Jellyfin before version 10.11, keep a single mark for a series that is in two libraries. When the other library was not part of the rename, a mark that would have to be removed or lowered is left as it is, and the closing line counts it.
 
+### Two libraries that show a series in two episode orders
+
+Two libraries can hold the same folder and number a series in two different episode orders, such as one library in the aired order and another in the DVD order. After a rename, each library then shows a renamed file as a different episode, and no scan or refresh changes that, because each library keeps its own order. When the task sees this, it asks the server once to scan the series, and when both libraries still show the files as different episodes, it puts back each mark on the episode it belongs to, in every library that shows that episode. A library that no longer shows an episode gets nothing of it. The closing line names the libraries and says how many marks each one got back.
+
+This happens on Plex, which keeps one mark for an episode in every library. To have both libraries show the files as the same episodes, give the series the same episode order in both libraries, for example with {task:79e7bc1a}.
+
 ### Undo while it runs
 
 *Undo Rename* renames nothing while this task runs, and says so. Undo again once it has ended. Undoing before it has started is fine: the undo takes over the saved history and puts it back on the old names.
@@ -83,4 +89,10 @@ The line names each server once, however many runs left marks for it, and the ta
 
 ```text title="Closing line"
 Plex: Restored 34 marks for 2 accounts. 12 marks are already so. Jellyfin: Restored 8 marks for 1 account.
+```
+
+When two libraries show a series in two episode orders, the line says so after the counts.
+
+```text title="Closing line with two episode orders"
+Plex: Restored 1 mark for 1 account. Plex shows Firefly in one episode order in the library TV Aired and in another in the library TV DVD, so each mark was put back on its own episode wherever a library shows that episode: 1 mark in TV DVD and none in TV Aired.
 ```

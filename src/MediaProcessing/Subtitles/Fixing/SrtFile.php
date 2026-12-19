@@ -540,13 +540,13 @@ class SrtFile
             $this->applyInitReplacements($line, $text, [
                 '/\h{4,}/um' => ' -- '], FixRule::LongSpace);
 
-            // An English OCR slip elsewhere is a word in another language: French and
-            // Italian write l' and a lone i, so these run only for English or no language.
+            // The repairs of what OCR misreads, which the OCR task makes from the same list. An
+            // English OCR slip elsewhere is a word in another language: French and Italian write
+            // l' and a lone i, so the English ones run only for English or no language.
             if ($this->englishRepairs) {
-                $this->applyInitReplacements($line, $text, EnglishOcrPatterns::PIPE_FOR_I, FixRule::PipeForI);
-                $this->applyInitReplacements($line, $text, EnglishOcrPatterns::LETTER_L_BEFORE_CONTRACTION, FixRule::LetterLBeforeContraction);
-                $this->applyInitReplacements($line, $text, EnglishOcrPatterns::LETTER_L_FOR_I, FixRule::LetterLForI);
-                $this->applyInitReplacements($line, $text, EnglishOcrPatterns::LOWERCASE_I, FixRule::LowercaseI);
+                foreach (OcrMisreadings::of('eng') as [$rule, $patterns]) {
+                    $this->applyInitReplacements($line, $text, $patterns, $rule);
+                }
             }
 
             // fix I"m duck"s can"t I��m I''m
@@ -830,8 +830,11 @@ class SrtFile
         // as removing the underline tag of </i <u>> Hello would, and none joins two words that only
         // markup and a space stood between, as removing the space of Hello{\an8} [laughs] would. The
         // rule is judged whole, because Italics to SDH writes the opening bracket with one pattern
-        // and the closing bracket with the next.
-        $text = WordsBesideMarkup::keep($origText, HalfWrittenTags::keep($origText, BracketBalance::keep($origText, $text)));
+        // and the closing bracket with the next. The repair of a closing bracket that OCR read as a
+        // letter is the one rule that closes a bracket the source left open, because it writes the
+        // bracket only where the picture showed one, right before the colon of a label.
+        $balanced = $rule === FixRule::BracketReadAsLetter ? $text : BracketBalance::keep($origText, $text);
+        $text = WordsBesideMarkup::keep($origText, HalfWrittenTags::keep($origText, $balanced));
         if ($text !== $origText) {
             $line->addFixRule($rule, FixStep::aspectsOfText($origText, $text));
         }

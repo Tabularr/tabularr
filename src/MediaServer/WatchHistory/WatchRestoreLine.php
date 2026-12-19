@@ -14,6 +14,8 @@ final readonly class WatchRestoreLine
      * @param WatchRestoreAction|null $action Null when the item was not found.
      * @param string $problem Why it was not found or not written, '' when it was.
      * @param WatchState|null $want What the item is to be, null when it was not found.
+     * @param string $libraryId The server's id of the library of the item written, '' when none was.
+     * @param string $stateKey What the server keeps the item's state under, '' when no item was found.
      */
     public function __construct(
         public string $accountId,
@@ -24,6 +26,8 @@ final readonly class WatchRestoreLine
         public ?WatchRestoreAction $action,
         public string $problem = '',
         public ?WatchState $want = null,
+        public string $libraryId = '',
+        public string $stateKey = '',
     ) {}
 
     /** @return array<string, mixed> */

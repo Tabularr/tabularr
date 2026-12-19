@@ -352,6 +352,7 @@ final class WatchHistorySaver
             isset($known[0]) ? $known[0]->idsOfPart($part, $count) : [],
             $item->state,
             $seriesId,
+            $item->stateKey,
         );
     }
 }
