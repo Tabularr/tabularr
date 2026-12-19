@@ -151,7 +151,7 @@ final class TitleFolderExceptionRescanTest extends TestCase
         $titleId = $existing !== null
             ? RowCast::int($existing['id'])
             : self::assertSucceeded($identity->createTitle(new TitleMetadata($titlePath, basename($titlePath), null, null, null), '2026-10-29T10:00:00Z'));
-        $item = $identity->findOrCreateTitleItem($titleId, 1, '2026-10-29T10:00:00Z');
+        $item = $identity->lineWithoutLinks($titleId, 1, '2026-10-29T10:00:00Z');
         self::assertTrue($item->isSuccess(), $item->getMessage());
 
         self::assertSucceeded($this->fileLifecycleRepository()->insertMediaFile(

@@ -83,7 +83,7 @@ final class FileLineageSplitScalesTest extends TestCase
              SELECT i, 'Title ' || i, '/media/Title ' || i, 'movie', {$stamp}, {$stamp} FROM n",
             "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < {$items})
              INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at)
-             SELECT i, (i - 1) / 100 + 1, 'title', {$stamp}, {$stamp} FROM n",
+             SELECT i, (i - 1) / 100 + 1, 'media', {$stamp}, {$stamp} FROM n",
             "INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, edge_hash, created_at, deleted_at, deleted_reason)
              SELECT id, id, '/media/Title ' || ((id - 1) / 100 + 1) || '/Part ' || id || ' old.mkv', 'Part ' || id || ' old.mkv', 'mkv', 1000000, 1, CAST('a' || id AS BLOB), {$stamp}, {$stamp}, 'renamed' FROM media_items",
             "INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, edge_hash, created_at)

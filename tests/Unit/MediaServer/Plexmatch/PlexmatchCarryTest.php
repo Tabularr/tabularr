@@ -259,7 +259,7 @@ final class PlexmatchCarryTest extends PlexmatchDatabaseTest
     private function another(): void
     {
         $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (2, 'Other', '" . $this->to . "', 'series', '" . self::NOW . "', '" . self::NOW . "')");
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (901, 2, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (901, 2, 'media', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (901, 901, '" . $this->to . "/S01E01.mkv', 'S01E01', 'mkv', 1, 1, '" . self::NOW . "')");
     }
 

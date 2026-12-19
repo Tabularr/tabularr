@@ -90,7 +90,7 @@ final class NfoRowSweeperTest extends LibraryMutationDatabaseTest
         $id = '11111111-1111-4111-8111-111111111111';
         $this->exec("INSERT INTO media_titles (id, title_path, title, artist, kind, musicbrainz_release_group_id, musicbrainz_release_id, created_at, updated_at) VALUES
             (1, '/gone/Band/Album', 'By its file', 'By its file', 'album', '{$id}', '{$id}', 'c', 'u'), (2, '/on/Band/Copy', 'Copy', 'Band', 'album', NULL, NULL, 'c', 'u')");
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (1, 1, 'entry', 'c', 'u')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (1, 1, 'media', 'c', 'u')");
         $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (1, 1, '/gone/Band/Album/01.flac', '01.flac', 'flac', 1, 1, 'c')");
         $this->exec("INSERT INTO people (id, name, created_at, updated_at) VALUES (1, 'Band', 'c', 'u')");
         $this->exec("INSERT INTO nfo_files (id, file_path, role_kind, media_title_id, file_size, file_mtime, created_at, updated_at) VALUES

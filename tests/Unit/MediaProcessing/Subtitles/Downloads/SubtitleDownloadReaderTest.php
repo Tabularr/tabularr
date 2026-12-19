@@ -53,7 +53,7 @@ final class SubtitleDownloadReaderTest extends LibraryMutationDatabaseTest
         $this->exec("INSERT INTO media_titles (id, title_path, kind, created_at, updated_at) VALUES (1, '/tv/Show', 'series', '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
         $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (1, 1, 1, '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
         $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (1, 1, 1, 2, '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (1, 1, 'entry', '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (1, 1, 'media', '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
         $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (1, 1, 1, 1, '2026-01-01 00:00:00')");
         $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
             VALUES (1, 1, '/tv/Show/Show - S01E02.mkv', 'Show - S01E02.mkv', 'mkv', 1, 1, '2026-01-01 00:00:00'),
@@ -179,7 +179,7 @@ final class SubtitleDownloadReaderTest extends LibraryMutationDatabaseTest
     public function testTheRowsWithNoReadAreTheOnesAPassCanRead(): void
     {
         $this->exec("INSERT INTO media_titles (id, title_path, kind, created_at, updated_at) VALUES (2, '/music/Artist', 'artist', '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (2, 2, 'entry', '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (2, 2, 'media', '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
         $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
             VALUES (3, 1, '/tv/Show/Show - S01E02.fr.srt', 'Show - S01E02.fr.srt', 'srt', 1, 1, '2026-01-01 00:00:00'),
                    (4, 1, '/tv/Show/Show - S01E02.de.srt', 'Show - S01E02.de.srt', 'srt', 1, 1, '2026-01-01 00:00:00'),

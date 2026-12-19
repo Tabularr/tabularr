@@ -697,7 +697,7 @@ final class NegativeOperatorTest extends TestCase
             self::seedFile($file, $word);
         }
         self::fill('media_titles', null, ['id' => 3, 'kind' => 'series', 'title' => 'Bare', 'title_path' => '/m/T3']);
-        self::fill('media_items', null, ['id' => 3, 'media_title_id' => 3, 'kind' => 'title']);
+        self::fill('media_items', null, ['id' => 3, 'media_title_id' => 3, 'kind' => 'media']);
         self::fill('media_files', null, ['id' => 3, 'media_item_id' => 3, 'file_path' => '/m/T3/a3.avi', 'filename' => 'a3.avi', 'file_extension' => 'avi', 'file_size' => 7]);
         self::fill('media_files', null, ['id' => 4, 'file_path' => '/n/loose/a4.avi', 'filename' => 'a4.avi', 'file_extension' => 'avi', 'file_size' => 7]);
     }
@@ -708,7 +708,7 @@ final class NegativeOperatorTest extends TestCase
         $title = ['media_title_id' => $id];
         self::fill('media_titles', $word, ['id' => $id, 'kind' => $word === 'Alpha' ? 'movie' : 'series', 'title' => $word ?? '', 'title_path' => "/m/T{$id}"]);
         self::fill('media_title_details', $word, $title);
-        self::fill('media_items', $word, ['id' => $id, 'kind' => 'entry'] + $title);
+        self::fill('media_items', $word, ['id' => $id, 'kind' => 'media', 'video_item_id' => null, 'extra_key' => null, 'media_title_extra_id' => null] + $title);
         self::fill('media_files', $word, ['id' => $id, 'media_item_id' => $id, 'file_path' => "/m/T{$id}/a{$id}.mkv", 'filename' => "a{$id}.mkv", 'file_extension' => $word === 'Alpha' ? 'mkv' : 'avi', 'library_id' => $word === 'Alpha' ? 2 : 3]);
         self::fill('media_volumes', $word, ['id' => $id, 'number' => $id] + $title);
         // The last file holds two entries, the second of which holds what the first file's does.

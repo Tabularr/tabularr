@@ -157,7 +157,7 @@ final class LibraryReadEndpointsTest extends ControllerDatabaseTest
     {
         $live = $this->get('/api/v1/files', ['sort' => 'name', 'include' => 'release']);
         self::assertSame(['Another.mkv', 'episode.mkv', 'unscanned.mkv'], $this->column($live, 'name'));
-        self::assertSame([10, 1, 'title', [1], 'WEB-DL', 1080, null], $this->values(
+        self::assertSame([10, 1, 'entry', [1], 'WEB-DL', 1080, null], $this->values(
             $live,
             'data.1.itemId',
             'data.1.titleId',

@@ -23,6 +23,7 @@ use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\TitleNormalizer;
+use App\Library\Identity\MediaItemKind;
 use App\Library\Statistics\LibraryAddedDates;
 use App\MediaManager\MediaManagerWinningRow;
 use App\MediaServer\MediaServerService;
@@ -1014,12 +1015,14 @@ class MediaDetailRepository
      */
     private function fetchSeriesCounts(int $titleId): Result
     {
+        /* sql-identifier: MediaItemKind::holdsItsEntriesSql() is literal SQL over a literal alias */
         $result = $this->sqliteStatementRunner->fetchOne(
             'SELECT COUNT(DISTINCT me.media_volume_id) AS season_count, COUNT(DISTINCT me.id) AS episode_count
              FROM media_entries me
              WHERE me.media_title_id = :title_id
                AND EXISTS (
                    SELECT 1 FROM media_entry_items mei
+                   JOIN media_items hi ON hi.id = mei.media_item_id AND ' . MediaItemKind::holdsItsEntriesSql('hi') . '
                    INNER JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
                    WHERE mei.media_entry_id = me.id
                )',

@@ -65,7 +65,7 @@ final class FilmPartRenumbererTest extends TestCase
     {
         $title = $this->root . '/Kizumonogatari Part 2 Nekketsu (2016)';
         $titleId = $this->title($title);
-        $item = self::assertSucceeded($this->identity()->findOrCreateTitleItem($titleId, 2, $this->now));
+        $item = self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, 2, $this->now));
         $replaced = $this->file($item, $title . '/Kizumonogatari Part 2 Nekketsu (2016) [x264].mkv', false);
         $film = $this->file($item, $title . '/Kizumonogatari Part 2 Nekketsu (2016) [x265].mkv');
         $nfo = $this->file($item, $title . '/Kizumonogatari Part 2 Nekketsu (2016) [x265].nfo');
@@ -82,9 +82,9 @@ final class FilmPartRenumbererTest extends TestCase
     {
         $title = $this->root . '/Fright Night Part 2 (1988)';
         $titleId = $this->title($title);
-        $first = self::assertSucceeded($this->identity()->findOrCreateTitleItem($titleId, 1, $this->now));
+        $first = self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, 1, $this->now));
         $poster = $this->file($first, $title . '/poster.jpg');
-        $wrong = self::assertSucceeded($this->identity()->findOrCreateTitleItem($titleId, 2, $this->now));
+        $wrong = self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, 2, $this->now));
         $replaced = $this->file($wrong, $title . '/Fright Night Part 2 (1988).avi', false);
         $film = $this->file($wrong, $title . '/Fright Night Part 2 (1988).mkv');
 
@@ -98,8 +98,8 @@ final class FilmPartRenumbererTest extends TestCase
     {
         $title = $this->root . '/Grand BINIverse';
         $titleId = $this->title($title);
-        $two = self::assertSucceeded($this->identity()->findOrCreateTitleItem($titleId, 2, $this->now));
-        $three = self::assertSucceeded($this->identity()->findOrCreateTitleItem($titleId, 3, $this->now));
+        $two = self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, 2, $this->now));
+        $three = self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, 3, $this->now));
         $this->file($two, $title . '/Grand BINIverse [WEBDL-1080p] -RSG-part2.mkv');
         $this->file($three, $title . '/Grand BINIverse [WEBDL-1080p] -RSG-part3.mkv');
 
@@ -136,7 +136,7 @@ final class FilmPartRenumbererTest extends TestCase
     private function title(string $titlePath): int
     {
         return self::assertSucceeded($this->identity()->createTitle(
-            new TitleMetadata($titlePath, basename($titlePath), null, null, null, null),
+            new TitleMetadata($titlePath, basename($titlePath), null, null, null, 'movie'),
             $this->now,
         ));
     }

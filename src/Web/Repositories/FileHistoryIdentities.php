@@ -15,7 +15,6 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
-use App\Library\Identity\MediaItemKind;
 
 /**
  * The other files of what a file holds, for its History: each episode or track its line of versions
@@ -35,10 +34,10 @@ final class FileHistoryIdentities
     /** A track of an album, which a file links through `media_entry_items`. */
     public const string TRACK = 'track';
 
-    /** A film, which every file of a movie's own items holds, whatever its part. */
+    /** A film, which every file of a movie's own lines holds, whatever its part, its side files included. */
     public const string FILM = 'film';
 
-    /** A film's extra, which the items of one key of a title hold. */
+    /** A film's extra, which the lines of one extra hold, its side files' lines included. */
     public const string EXTRA = 'extra';
 
     private readonly SqliteStatementRunner $runner;
@@ -62,7 +61,7 @@ final class FileHistoryIdentities
         }
         $own = SqlBoundValues::of($ownIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
         $items = $this->runner->fetchAll(
-            'SELECT DISTINCT mi.id, mi.kind, mi.media_title_id, mi.extra_key, mt.kind AS title_kind
+            'SELECT DISTINCT mi.id, mi.media_title_id, mi.extra_key, mi.media_title_extra_id, mt.kind AS title_kind
                FROM media_files mf JOIN media_items mi ON mi.id = mf.media_item_id LEFT JOIN media_titles mt ON mt.id = mi.media_title_id
               WHERE mf.id IN (' . $own->sql . ')',
             $own->bindings,
@@ -78,12 +77,12 @@ final class FileHistoryIdentities
         foreach ($items->getValue() as $row) {
             $itemId = RowCast::int($row['id'] ?? null);
             $ownItems[] = $itemId;
-            $kind = RowCast::string($row['kind'] ?? '');
             $titleId = RowCast::int($row['media_title_id'] ?? null);
-            if ($kind === MediaItemKind::TITLE && RowCast::string($row['title_kind'] ?? '') === MediaKind::Movie->titleKind()) {
+            $extraId = RowCast::nullableInt($row['media_title_extra_id'] ?? null);
+            if ($extraId !== null) {
+                $extras[$extraId] = [$titleId, RowCast::string($row['extra_key'] ?? ''), $extraId];
+            } elseif (RowCast::string($row['title_kind'] ?? '') === MediaKind::Movie->titleKind()) {
                 $films[$titleId] = true;
-            } elseif ($kind === MediaItemKind::EXTRA) {
-                $extras[$titleId . "\0" . RowCast::string($row['extra_key'] ?? '')] = [$titleId, RowCast::string($row['extra_key'] ?? '')];
             }
         }
         if ($ownItems === []) {
@@ -180,7 +179,7 @@ final class FileHistoryIdentities
      * @param list<int> $ownItems
      * @param list<int> $ownIds
      * @param list<int> $films
-     * @param list<array{int, string}> $extras
+     * @param list<array{int, string, int}> $extras
      * @return Result<list<array{key: string, kind: string, volume: int|null, number: int|null, held_before: bool, file_ids: list<int>}>>
      */
     private function withOtherFiles(array $identities, array $ownItems, array $ownIds, array $films, array $extras): Result
@@ -215,8 +214,8 @@ final class FileHistoryIdentities
         foreach ($films as $titleId) {
             $read = $this->runner->fetchAll(
                 'SELECT f.id, f.media_item_id FROM media_items mi JOIN media_files f ON f.media_item_id = mi.id
-                  WHERE mi.media_title_id = :title AND mi.kind = :kind ORDER BY f.id DESC',
-                [':title' => [$titleId, SQLITE3_INTEGER], ':kind' => [MediaItemKind::TITLE, SQLITE3_TEXT]],
+                  WHERE mi.media_title_id = :title AND mi.media_title_extra_id IS NULL ORDER BY f.id DESC',
+                [':title' => [$titleId, SQLITE3_INTEGER]],
                 'FileHistoryIdentities film files',
                 LogCategory::forClass(self::class),
             );
@@ -227,11 +226,11 @@ final class FileHistoryIdentities
                 $filesByKey['film:' . $titleId][] = [RowCast::int($row['id'] ?? null), RowCast::int($row['media_item_id'] ?? null)];
             }
         }
-        foreach ($extras as [$titleId, $extraKey]) {
+        foreach ($extras as [$titleId, $extraKey, $extraId]) {
             $read = $this->runner->fetchAll(
-                'SELECT f.id, f.media_item_id FROM media_items mi JOIN media_files f ON f.media_item_id = mi.id
-                  WHERE mi.media_title_id = :title AND mi.kind = :kind AND mi.extra_key = :extra_key ORDER BY f.id DESC',
-                [':title' => [$titleId, SQLITE3_INTEGER], ':kind' => [MediaItemKind::EXTRA, SQLITE3_TEXT], ':extra_key' => [$extraKey, SQLITE3_TEXT]],
+                'SELECT /* bulk-read-allow: the files of one extra */ f.id, f.media_item_id FROM media_items mi JOIN media_files f ON f.media_item_id = mi.id
+                  WHERE mi.media_title_extra_id = :extra ORDER BY f.id DESC',
+                [':extra' => [$extraId, SQLITE3_INTEGER]],
                 'FileHistoryIdentities extra files',
                 LogCategory::forClass(self::class),
             );

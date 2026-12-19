@@ -328,7 +328,7 @@ final class ListLibraryFilesTest extends TestCase
         $stmt->bindValue(':path', '/titles/' . ++$this->titles, SQLITE3_TEXT);
         self::assertNotFalse($stmt->execute());
         $titleId = $this->db->lastInsertRowID();
-        $this->db->exec("INSERT INTO media_items (media_title_id, kind, created_at, updated_at) VALUES ($titleId, 'title', '2026-08-13', '2026-08-13')");
+        $this->db->exec("INSERT INTO media_items (media_title_id, kind, created_at, updated_at) VALUES ($titleId, 'media', '2026-08-13', '2026-08-13')");
 
         return $this->db->lastInsertRowID();
     }

@@ -392,7 +392,7 @@ final class LiveFileSnapshotRepositoryTest extends TestCase
         $titleId = $existing !== null
             ? \App\Core\Utils\RowCast::int($existing['id'])
             : self::assertSucceeded($identityRepo->createTitle(new TitleMetadata($titlePath, basename($titlePath), null, null, null), $this->now));
-        $itemResult = $identityRepo->findOrCreateTitleItem($titleId, 1, $this->now);
+        $itemResult = $identityRepo->lineWithoutLinks($titleId, 1, $this->now);
         self::assertTrue($itemResult->isSuccess());
         $itemId = $itemResult->getValue();
 

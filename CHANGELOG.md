@@ -599,6 +599,17 @@ All notable changes to this project are documented here. The format follows
   copy renamed to another extra's name joins that extra, a copy renamed while the other copy stays
   takes an extra of its new name, and a lone trailer renamed keeps its extra. The update gives each
   copy its own line once.
+- **Library — A subtitle, an NFO file, or a poster has a line of versions of its own.** A side
+  file rode the line of its video, so a video's History listed its subtitles and its NFO file
+  among the video's own versions. Each side file now has a line of its own that goes with its
+  video, so a video's History lists the video's versions alone, and the side files under Other
+  Files of Episode S01E02. A subtitle whose name starts with neither copy of an episode goes with
+  the episode and not with one copy, a subtitle of a video that no episode holds yet, such as one
+  named by its air date, moves onto the episode with the video once Sonarr places it, and a
+  subtitle that Join Video Parts or Extract Subtitles writes goes with the video it was made for.
+  A person's check of a subtitle and its row on the New Subtitles page stay where they were. Two
+  identical subtitles of two episodes renamed in the same second no longer make one episode's
+  History list the other episode's files. The update gives each side file its own line once.
 - **Performance — A filter on an episode field that most files match loads faster in Folder
   view.** A rule such as Episode Number is not empty read every episode link again for each folder
   of the page, in an order that made each read slower as later files of old episodes arrived. It

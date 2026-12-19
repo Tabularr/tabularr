@@ -51,7 +51,7 @@ final class ShippedTemplateMatchTest extends TestCase
             $kind = $id > 3 ? 'series' : 'movie';
             $this->exec("INSERT INTO media_titles (id, title_path, kind, title, created_at, updated_at) VALUES ({$id}, '/t{$id}', '{$kind}', 'T{$id}', '2026-01-01', '2026-01-01')");
             $this->exec("INSERT INTO media_title_details (media_title_id, original_language) VALUES ({$id}, '{$language}')");
-            $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$id}, {$id}, 'entry', '2026-01-01', '2026-01-01')");
+            $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$id}, {$id}, 'media', '2026-01-01', '2026-01-01')");
             $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ({$id}, {$id}, '/t{$id}/{$id}.mkv', '{$id}.mkv', 'mkv', 10, 0, '2026-01-01')");
         }
         foreach ([1 => ['remux', 'Remux-2160p'], 2 => ['bluray', 'Bluray-1080p Remux'], 3 => ['webdl', 'WEBDL-1080p'], 4 => ['bluray', 'Bluray-1080p Remux'], 5 => ['webdl', 'WEBDL-2160p']] as $id => [$source, $quality]) {
@@ -172,7 +172,7 @@ final class ShippedTemplateMatchTest extends TestCase
     public function testMissingIdsMarksAnIdOnTheKindsThatNeedIt(): void
     {
         $this->exec("INSERT INTO media_titles (id, title_path, kind, title, created_at, updated_at) VALUES (6, '/t6', 'album', 'T6', '2026-01-01', '2026-01-01')");
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (6, 6, 'entry', '2026-01-01', '2026-01-01')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (6, 6, 'media', '2026-01-01', '2026-01-01')");
         $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (6, 6, '/t6/6.flac', '6.flac', 'flac', 10, 0, '2026-01-01')");
 
         $marked = [];

@@ -391,6 +391,7 @@ services:
                 - App\Core\Database\Migration\Steps\V355FileLineages
                 - App\Core\Database\Migration\Steps\V356TitleExtras
                 - App\Core\Database\Migration\Steps\V357JobMessageIsFailureCount
+                - App\Core\Database\Migration\Steps\V358SideFileLines
                 # Per-domain DI definition providers — composition-root data that
                 # Bootstrap merges. Building products is their job, exactly like the
                 # Bootstrap closures they were split out of. See
@@ -1494,6 +1495,9 @@ services:
                 # deleteMadeIdentity() lets a person's Split Apart take back the items, episodes,
                 # and seasons its own merge made on the kept title, while nothing came to them.
                 - App\Library\Identity\TitleMergeRepository
+                # The triggers of sideFileLineTriggers() rewrite the links of a side file's line to
+                # those of its video's line, which keeps the side file's identity its video's.
+                - App\Core\Database\Schema\CurrentSchema
         tags:
             - phpstan.rules.rule
     -

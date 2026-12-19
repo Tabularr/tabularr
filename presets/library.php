@@ -175,7 +175,7 @@ return [
             'volumes' => [1 => ['monitored' => 1, 'entries' => [1 => 'Route 9', 2 => 'Transfer', 3 => 'Last Stop']]],
         ],
         'loose' => [
-            'kind' => 'movie', 'title' => 'holiday cut v2', 'loose' => 'Movies/holiday cut v2.mov', 'added' => 12,
+            'kind' => 'movie', 'other' => true, 'title' => 'holiday cut v2', 'loose' => 'Movies/holiday cut v2.mov', 'added' => 12,
         ],
     ],
 
@@ -244,7 +244,7 @@ return [
             'general' => ['is_streamable' => 0, 'extra' => ['IsTruncated' => 'Yes'], 'file_size_wrong' => true], 'video' => [['bit_rate' => 1_300_000, 'frame_rate_mode' => 'VFR', 'format_settings_cabac' => 'Yes', 'format_level' => '4.1', 'default' => 1, 'codec_id' => 'avc1'] + $x264 + $hd], 'audio' => [['bit_rate' => 96_000, 'format_additional_features' => 'LC SBR', 'codec_id' => 'mp4a-40-5'] + $aac + ['language' => null] + $on], 'text' => [['format' => 'Timed Text', 'language' => null] + $off],
             'plex_missing' => true],
         ['title' => 'loose', 'name' => 'holiday cut v2.mov', 'gb' => 2.4, 'min' => 14, 'days' => 12, 'unparsed' => true, 'release' => ['source' => 'camera', 'quality_name' => 'Home video'], 'general' => ['is_streamable' => 1, 'frame_rate' => 59.94], 'video' => [['bit_rate' => 24_000_000, 'frame_rate' => 59.94, 'codec_id' => 'avc1'] + $x264 + $hd], 'audio' => [['format' => 'PCM', 'format_settings_endianness' => 'Little', 'channels' => 2, 'bit_rate' => 1_536_000, 'sampling_rate' => 48_000, 'bit_depth' => 16, 'compression_mode' => null, 'language' => null] + $on]],
-        ['title' => 'loose', 'name' => 'holiday raw.mxf', 'gb' => 7.5, 'min' => 0, 'days' => 2, 'unread' => true, 'unparsed' => true],
+        ['title' => 'loose', 'name' => 'holiday raw.mov', 'gb' => 7.5, 'min' => 0, 'days' => 2, 'unread' => true, 'unparsed' => true],
 
         // Series.
         ['title' => 'copper', 'entry' => [1, 1], 'name' => 'Copper Valley - S01E01 - Dust and Ledger WEBDL-1080p.mkv', 'gb' => 2.3, 'min' => 52, 'days' => 800, 'release' => ['source' => 'webdl', 'quality_name' => 'WEBDL-1080p', 'resolution' => 1080, 'streaming_service' => 'Northwind+', 'release_group' => 'ASSAY'],

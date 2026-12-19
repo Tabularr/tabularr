@@ -23,6 +23,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
+use App\Library\Identity\MediaItemKind;
 use App\Library\TitleHistory\TitleChangeCause;
 use App\Library\TitleHistory\TitleHistory;
 use App\MediaManager\MediaManagerWinningRow;
@@ -201,6 +202,7 @@ class EpisodeMapRepository
             return $entries;
         }
         // CROSS JOIN keeps the read inside the title. Without it the planner may start at the live files.
+        // A side file's line holds its video's episodes, so the map reads the lines of the videos alone.
         /* sql-identifier: listsFile() is literal SQL over a column of this statement */
         $items = $this->runner->fetchAll(
             'SELECT mei.media_entry_id, mei.media_item_id, mei.position, mi.kind, mi.part_number, mf.id AS media_file_id, mf.filename, mf.file_extension, g.duration, ' . MediaManagerWinningRow::listsFile('mf.id') . ' AS listed
@@ -209,7 +211,7 @@ class EpisodeMapRepository
               CROSS JOIN media_items mi ON mi.id = mei.media_item_id
                LEFT JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
                LEFT JOIN mediainfo_general_tracks g ON g.media_file_id = mf.id
-              WHERE me.media_title_id = :media_title_id
+              WHERE me.media_title_id = :media_title_id AND mi.kind <> \'' . MediaItemKind::COMPANION . '\'
               ORDER BY mei.media_item_id, mf.id',
             $bindings,
             'episode map files',
@@ -654,7 +656,7 @@ class EpisodeMapRepository
                    FROM media_entries me
                    JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.state = 'review'
                   WHERE " . $titles->sql . "
-                    AND EXISTS (SELECT 1 FROM media_entry_items mei JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL WHERE mei.media_entry_id = me.id)
+                    AND EXISTS (SELECT 1 FROM media_entry_items mei JOIN media_items hi ON hi.id = mei.media_item_id AND " . MediaItemKind::holdsItsEntriesSql('hi') . " JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL WHERE mei.media_entry_id = me.id)
                     AND NOT (" . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . " IS NOT NULL
                              AND EXISTS (SELECT 1 FROM media_entry_items lei JOIN media_files lmf ON lmf.media_item_id = lei.media_item_id AND lmf.deleted_at IS NULL
                                           WHERE lei.media_entry_id = me.id AND " . MediaManagerWinningRow::listsFile('lmf.id') . "))
@@ -875,7 +877,8 @@ class EpisodeMapRepository
                JOIN metadataprovider_entry_matches o ON o.media_entry_id = me.id AND o.joined = 1 AND o.state IN ('sure', 'person') AND " . $types->sql . "
                JOIN metadataprovider_titles p ON p.media_title_id = me.media_title_id AND p.connection_id = :connection_id
               WHERE (m.converted_from IS NOT o.provider_id OR m.converted_at < :asked_before)
-                AND EXISTS (SELECT 1 FROM media_entry_items mei CROSS JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
+                AND EXISTS (SELECT 1 FROM media_entry_items mei JOIN media_items hi ON hi.id = mei.media_item_id AND " . MediaItemKind::holdsItsEntriesSql('hi') . "
+                             CROSS JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
                              WHERE mei.media_entry_id = me.id)
               ORDER BY me.media_title_id, me.id",
             $titles->bindings + $types->bindings + [

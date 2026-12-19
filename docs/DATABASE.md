@@ -603,6 +603,18 @@ The step marks each run that ended in an error and is stored already by the thre
 dashboard matched before, which the step keeps, so a stored run shows the same reason after the update
 as before it. It reads the runs 500 at a time in the order of their IDs.
 
+`V358SideFileLines` gives each side file a line of versions of its own. It rebuilds `media_items`,
+because SQLite cannot change a CHECK in place, with every ID, every row, and the AUTOINCREMENT
+high-water mark kept, the kinds `title`, `entry`, and `dedicated` becoming `media`, and the new column
+`video_item_id`, which names the line of a side file's video. The triggers that name the table are set
+aside for the rebuild and made again, the table's indexes are made again with the same names, columns,
+and conditions, and `idx_media_items_video` is new. `FileLineageSplit` then runs again over every item
+with the side files apart, a line that holds side files alone becomes a `companion` line, and the
+triggers of `CurrentSchema::sideFileLineTriggers()` keep each side file's line in step with its video's
+line from then on. `CurrentSchema::newSubtitlesFollowFileTrigger()` is still the form the released
+steps before it call, and `currentNewSubtitlesFollowFileTrigger()` is the one a database holds now.
+MEDIA_IDENTITY.md "A side file has a line of its own" covers the rest.
+
 ### Change journal
 
 `Schema\MediaChangeJournal` keeps `media_changes` in the main database, where triggers write

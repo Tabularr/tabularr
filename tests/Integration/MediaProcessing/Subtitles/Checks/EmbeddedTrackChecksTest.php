@@ -491,7 +491,7 @@ Hello
 
         $this->softDelete($video, DeleteReason::MOVED);
         $this->db()->exec("INSERT INTO media_titles (title, title_path, kind, created_at, updated_at) VALUES ('Show', '" . $this->tempDir . "/other', 'series', '" . self::NOW . "', '" . self::NOW . "')");
-        $this->db()->exec("INSERT INTO media_items (media_title_id, kind, created_at, updated_at) VALUES (" . $this->db()->lastInsertRowID() . ", 'dedicated', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->db()->exec("INSERT INTO media_items (media_title_id, kind, created_at, updated_at) VALUES (" . $this->db()->lastInsertRowID() . ", 'media', '" . self::NOW . "', '" . self::NOW . "')");
         $this->itemId = $this->db()->lastInsertRowID();
         mkdir($this->tempDir . '/other');
         $moved = $this->video('other/Show - S01E01.mkv', 'video one');
@@ -747,7 +747,7 @@ Hello
         $title = $this->db()->lastInsertRowID();
         $this->db()->exec("INSERT INTO libraries (name, kind) VALUES ('Series', 'library')");
         $this->libraryId = $this->db()->lastInsertRowID();
-        $this->db()->exec("INSERT INTO media_items (media_title_id, kind, created_at, updated_at) VALUES ($title, 'dedicated', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->db()->exec("INSERT INTO media_items (media_title_id, kind, created_at, updated_at) VALUES ($title, 'media', '" . self::NOW . "', '" . self::NOW . "')");
 
         return $this->db()->lastInsertRowID();
     }

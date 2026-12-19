@@ -32,7 +32,7 @@ final class EntryMediaFileCountExecutionTest extends TestCase
             edge_hash BLOB, file_mtime INTEGER, deleted_at TEXT, created_at TEXT,
             directory TEXT
         )');
-        $db->exec('CREATE TABLE media_items (id INTEGER PRIMARY KEY, media_title_id INTEGER, part_number INTEGER, kind TEXT, extra_key TEXT)');
+        $db->exec('CREATE TABLE media_items (id INTEGER PRIMARY KEY, media_title_id INTEGER, part_number INTEGER, kind TEXT, extra_key TEXT, media_title_extra_id INTEGER, video_item_id INTEGER)');
         $db->exec('CREATE TABLE media_titles (id INTEGER PRIMARY KEY, title TEXT, title_path TEXT, kind TEXT, genres TEXT)');
         $db->exec('CREATE TABLE media_volumes (id INTEGER PRIMARY KEY, media_title_id INTEGER, number INTEGER)');
         $db->exec('CREATE TABLE media_entries (id INTEGER PRIMARY KEY, media_volume_id INTEGER, media_title_id INTEGER, number INTEGER)');
@@ -56,7 +56,7 @@ final class EntryMediaFileCountExecutionTest extends TestCase
             (1, 'Show', '/m/Show', 'series'),
             (2, 'Album', '/m/Album', 'album')");
         $db->exec("INSERT INTO media_items (id, media_title_id, part_number, kind) VALUES
-            (1, 1, 1, 'entry'), (2, 1, 1, 'entry'), (3, 1, 1, 'entry'), (4, 2, 1, 'entry')");
+            (1, 1, 1, 'media'), (2, 1, 1, 'media'), (3, 1, 1, 'media'), (4, 2, 1, 'media')");
         $db->exec('INSERT INTO media_volumes (id, media_title_id, number) VALUES (1, 1, 1), (2, 2, 1)');
         $db->exec('INSERT INTO media_entries (id, media_volume_id, media_title_id, number) VALUES
             (1, 1, 1, 1), (2, 1, 1, 2), (3, 1, 1, 3), (4, 2, 2, 1)');
