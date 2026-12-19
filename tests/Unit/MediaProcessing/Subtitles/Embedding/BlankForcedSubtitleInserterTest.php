@@ -21,6 +21,7 @@ use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerTrack;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteCommandBuilder;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteVerifier;
 use App\MediaProcessing\Subtitles\Embedding\SubtitleInsertionPlanFactory;
+use App\MediaProcessing\Subtitles\Embedding\WrittenSubtitleTrack;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -100,8 +101,12 @@ final class BlankForcedSubtitleInserterTest extends TestCase
             new SubtitleInsertionPlanFactory(),
             UnreadSourceFactory::reading(),
         );
-        $result = $subject->insert(new TaskRunFile('/media/episode.mkv'), $layout, BlankSubtitleFormat::Srt, 'Forced', 'eng');
+        $video = new TaskRunFile('/media/episode.mkv');
+        $result = $subject->insert($video, $layout, BlankSubtitleFormat::Srt, 'Forced', 'eng');
         self::assertSame($expectedSuccess, $result->isSuccess(), $result->getMessage());
+        // The blank track stands first among the subtitle tracks and was made from no text, so it
+        // is recorded only once the output is proved, with nothing to compare it with.
+        self::assertEquals($expectedSuccess ? [new WrittenSubtitleTrack(0, 'Forced', 'srt')] : [], $video->writtenSubtitleTracks());
         self::assertSame([], glob($dir . '/*.srt'));
         self::assertSame($expectedSuccess, is_file($output));
         if ($expectedSuccess) {

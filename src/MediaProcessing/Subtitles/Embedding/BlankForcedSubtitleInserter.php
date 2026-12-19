@@ -23,7 +23,10 @@ use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerLayoutReader;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteCommandBuilder;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteVerifier;
 
-/** Muxes a blank forced track and verifies the complete output before installation. */
+/**
+ * Muxes a blank forced track and verifies the complete output before installation, and records
+ * the track on the video once the output is proved, as {@see WrittenSubtitleTrack}.
+ */
 class BlankForcedSubtitleInserter
 {
     /** MOV output from ffmpeg does not retain the forced subtitle disposition. */
@@ -84,6 +87,8 @@ class BlankForcedSubtitleInserter
                 return $proof;
             }
             $verified = true;
+            // The blank track is made from no text, so it has none to compare with.
+            $video->addWrittenSubtitleTracks(WrittenSubtitleTrack::added($plan, madeFromSource: false));
 
             return Result::successWithString($outputPath);
         } finally {

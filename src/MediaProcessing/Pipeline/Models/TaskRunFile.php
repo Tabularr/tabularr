@@ -16,6 +16,7 @@ use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\StoredJsonProblem;
 use App\Library\Files\TrashCopyTrack;
+use App\MediaProcessing\Subtitles\Embedding\WrittenSubtitleTrack;
 
 #[ScriptTaskApi('The file processItem() receives.')]
 class TaskRunFile
@@ -502,4 +503,42 @@ class TaskRunFile
         $this->itemData['__trash_files'] = $existing;
     }
 
+    /**
+     * Records the subtitle tracks a mux wrote into this video, which the run's report lists. A
+     * track recorded again at the same place takes the place of the earlier record, because the
+     * later mux wrote the text the video now holds there.
+     *
+     * @param list<WrittenSubtitleTrack> $tracks
+     */
+    public function addWrittenSubtitleTracks(array $tracks): void
+    {
+        $recorded = [];
+        foreach ($this->writtenSubtitleTracks() as $track) {
+            $recorded[$track->ordinal] = $track;
+        }
+        foreach ($tracks as $track) {
+            $recorded[$track->ordinal] = $track;
+        }
+        ksort($recorded);
+        $this->itemData['__written_subtitle_tracks'] = array_map(static fn(WrittenSubtitleTrack $track): array => $track->toArray(), array_values($recorded));
+    }
+
+    /**
+     * The subtitle tracks the muxes of this run wrote into this video, by their place.
+     *
+     * @return list<WrittenSubtitleTrack>
+     */
+    public function writtenSubtitleTracks(): array
+    {
+        $stored = $this->itemData['__written_subtitle_tracks'] ?? [];
+        $tracks = [];
+        foreach (is_array($stored) ? $stored : [] as $entry) {
+            $track = is_array($entry) ? WrittenSubtitleTrack::fromArray($entry) : null;
+            if ($track !== null) {
+                $tracks[] = $track;
+            }
+        }
+
+        return $tracks;
+    }
 }

@@ -48,6 +48,7 @@ use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ReportFormatNames;
 use App\Tasks\Batch\Results\ShortenedNameReport;
 use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\Batch\Results\WrittenSubtitleTracksReport;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Execution\Models\TimeLimit;
 use App\Tasks\Execution\TaskDeadline;
@@ -1329,7 +1330,8 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
      * Store the processing outcome on the BatchContext: the ProcessOutcome payload from a
      * successful Result, or a neutral evaluated outcome when the Result carries none. A
      * task that changes something must return an explicit `ProcessOutcome::changed()`. An
-     * install that shortened the file's name adds both names to the report.
+     * install that shortened the file's name adds both names to the report, and a changed file's
+     * report lists the subtitle tracks the run's muxes wrote into its video.
      *
      * @param Result<mixed> $processResult
      */
@@ -1341,7 +1343,10 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         if ($processResult->isSuccess()) {
             $value = $processResult->getValue();
             if ($value instanceof ProcessOutcome) {
-                $batch->setOutcome($taskRunFile, ShortenedNameReport::annotate($value, $taskRunFile->getReplacement()));
+                $batch->setOutcome($taskRunFile, ShortenedNameReport::annotate(
+                    WrittenSubtitleTracksReport::annotate($value, $taskRunFile->writtenSubtitleTracks()),
+                    $taskRunFile->getReplacement(),
+                ));
                 return;
             }
         }

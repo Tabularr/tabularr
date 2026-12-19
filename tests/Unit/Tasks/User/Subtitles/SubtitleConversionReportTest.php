@@ -9,7 +9,6 @@ use App\MediaProcessing\Subtitles\Conversion\SubtitleConversionOutcome;
 use App\MediaProcessing\Subtitles\Conversion\SubtitleTrackSummary;
 use App\MediaProcessing\Subtitles\Conversion\TrackLeftReason;
 use App\Tasks\Batch\Results\FileReportDetail;
-use App\Tasks\Batch\Results\SubtitleOutput;
 use App\Tasks\User\Subtitles\SubtitleConversionReport;
 use PHPUnit\Framework\TestCase;
 
@@ -87,22 +86,6 @@ final class SubtitleConversionReportTest extends TestCase
         );
 
         self::assertSame('Converted 1 ASS subtitle to SRT (Track 3, eng, ASS; Styled: Track 4, eng, ASS)', $report->toLogLine());
-    }
-
-    /**
-     * An added SRT track is named in the report by where it stands among the subtitle tracks,
-     * with the place and format of the track it was made from, which Compare reads.
-     */
-    public function testAnAddedTrackIsNamedWithTheTrackItWasMadeFrom(): void
-    {
-        $outcome = SubtitleConversionOutcome::embedded([new SubtitleTrackSummary(2, 'eng', 'ass', 'Signs')], [], '/tmp/out.mkv')
-            ->withAddedTracks([['ordinal' => 3, 'sourceOrdinal' => 2, 'name' => 'Signs (Converted from ASS)', 'sourceFormat' => 'ass']]);
-
-        $report = SubtitleConversionReport::added($outcome);
-
-        self::assertSame('Added 1 SRT track', $report->summary);
-        self::assertEquals([new SubtitleOutput(3, 'Subtitle 4, Signs (Converted from ASS)', 2, 'ass')], $report->subtitleOutputs);
-        self::assertTrue($report->subtitleOutputs[0]->hasBefore());
     }
 
     /** Several languages read as one phrase. */

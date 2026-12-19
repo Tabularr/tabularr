@@ -922,6 +922,43 @@ final class TaskMonitorRowViewTest extends TestCase
         self::assertSame(2, substr_count($installed, 'data-action="subtitle-output.edit" data-file-id="932"'));
     }
 
+    /**
+     * A track a run rewrote in its place, as Clean Embedded Subtitles cleans one, has its text
+     * before in the video the run read: the library's video while the output waits, and the
+     * original's copy in the trash once the output is in the library. Compare reads that video,
+     * and is left out once nothing holds it. A track in ASS is viewed and compared as ASS.
+     */
+    public function testARewrittenTrackComparesWithTheSameTrackOfTheVideoTheRunRead(): void
+    {
+        $report = FileReport::summary('Cleaned 2 subtitle tracks')->withSubtitleOutputs([
+            new SubtitleOutput(1, 'Subtitle 2, English', 1, 'srt', 'srt', true),
+            new SubtitleOutput(2, 'Subtitle 3, Signs', 2, 'ass', 'ass', true),
+        ])->toJson();
+        $staged = $this->render([
+            'id' => 940, 'media_file_id' => 940, 'status' => 'evaluated', 'effect' => 'staged',
+            'file_path' => '/media/Movie/Movie.mkv', 'filename' => 'Movie.mkv', 'file_extension' => 'mkv',
+            'staged_output_id' => 9, 'staged_outputs_json' => '[{"role":"replacement","final_path":"/media/Movie/Movie.mkv"}]',
+            'report_json' => $report,
+        ], ['category' => 'files', 'result_profile' => 'mutation']);
+
+        self::assertStringContainsString('hx-get="/partials/staged/9/outputs/0/subtitle-tracks/compare?before=1&amp;before_format=srt&amp;after=1&amp;name=Subtitle+2%2C+English&amp;before_file=940"', $staged);
+        self::assertStringContainsString('data-url="/ui/staged/9/outputs/0/embedded-subtitle?track=2&amp;format=ass" data-format="ass"', $staged);
+        self::assertStringContainsString('before=2&amp;before_format=ass&amp;after=2&amp;name=Subtitle+3%2C+Signs&amp;after_format=ass&amp;before_file=940"', $staged);
+
+        $copy = $this->createTemporaryFile('rewritten-original', 'Movie.mkv');
+        $installed = [
+            'id' => 941, 'media_file_id' => 941, 'new_media_file_id' => 942, 'status' => 'evaluated', 'effect' => 'changed',
+            'file_path' => '/media/Movie/Movie.mkv', 'filename' => 'Movie.mkv', 'file_extension' => 'mkv',
+            'original_deleted_at' => '2026-12-19 00:00:00', 'original_trashed_path' => $copy,
+            'report_json' => $report,
+        ];
+        self::assertSame(2, substr_count($this->render($installed, ['category' => 'files', 'result_profile' => 'mutation']), '&amp;before_file=941"'));
+
+        $gone = $this->render(['original_trashed_path' => '/nonexistent/trash/Movie.mkv'] + $installed, ['category' => 'files', 'result_profile' => 'mutation']);
+        self::assertStringNotContainsString('subtitle-tracks/compare', $gone, 'Nothing holds the text before once the original left the trash.');
+        self::assertSame(2, substr_count($gone, 'data-action="preview.open-subtitle-track"'));
+    }
+
     /** A file the run added from this row's file, such as an extracted audio track, is previewed from the menu. */
     public function testAnAddedFileIsPreviewedFromTheFilesMenu(): void
     {

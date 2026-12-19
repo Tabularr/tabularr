@@ -15,6 +15,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\MediaInfo\History\MediaInfoHistory;
 use App\MediaInfo\Models\MediaInfoRecord;
+use App\Streaming\HlsSubject;
 use App\Tasks\Execution\History\TaskFileHistoryRepository;
 use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\Staging\StagedOutput;
@@ -75,24 +76,37 @@ final class FileCompareController
     /**
      * GET /partials/files/{mediaFileId}/subtitle-tracks/compare and
      * /partials/staged/{id}/outputs/{index}/subtitle-tracks/compare, a subtitle track a run wrote
-     * into the video, `after`, beside the track it was made from, `before` in the format
-     * `before_format`, both counted from 0 among the video's subtitle tracks and both read out
-     * of the video the route names. `name` is the name the run gave the new track.
+     * into the video, `after` in the format `after_format`, beside the track it was made from,
+     * `before` in the format `before_format`, both counted from 0 among the video's subtitle tracks
+     * and both read out of the video the route names. With `before_file` the track before is read
+     * out of that library file instead, the video the run read before it rewrote the track in its
+     * place. `name` is the name the run gave the new track.
      */
     public function subtitleTracks(Request $request, PlaybackSource $source): Response
     {
         $before = $request->getIntQuery('before', -1);
         $after = $request->getIntQuery('after', -1);
+        $beforeFile = $request->getIntQuery('before_file', 0);
         $compare = self::empty('subtitle-track-' . $before . '-' . $after);
-        $compare['before'] = ['filename' => 'Subtitle ' . ($before + 1), 'state_label' => 'The track it was made from', 'is_live' => true];
+        $compare['before'] = ['filename' => 'Subtitle ' . ($before + 1), 'state_label' => $beforeFile > 0 ? 'Before the run' : 'The track it was made from', 'is_live' => true];
         $compare['after'] = ['filename' => $request->getStringQuery('name', 'Subtitle ' . ($after + 1)), 'state_label' => $source === PlaybackSource::StagedOutput ? 'Staged output' : 'In the video', 'is_live' => true];
-        $subject = $before < 0 || $after < 0 || $before === $after ? null : $this->subjects->resolve($request, $source, 'subtitleTracksCompare');
+        $subject = $before < 0 || $after < 0 || ($before === $after && $beforeFile < 1) ? null : $this->subjects->resolve($request, $source, 'subtitleTracksCompare');
+        $beforeSubject = $subject instanceof HlsSubject && $beforeFile > 0 ? $this->subjects->libraryFile($beforeFile, 'subtitleTracksCompare') : null;
         if ($subject === null) {
             $compare['error'] = 'These two tracks are not a subtitle track and the track it was made from.';
         } elseif ($subject instanceof Response) {
             $compare['error'] = $source === PlaybackSource::StagedOutput ? 'This output is no longer waiting.' : 'The video cannot be read on disk.';
+        } elseif ($beforeSubject instanceof Response) {
+            $compare['error'] = 'The video the run read is no longer on disk or in the trash.';
         } else {
-            $diff = $this->subtitleOutputs->compare($subject->path, $before, $request->getStringQuery('before_format'), $after)->log($this->resultHandler, __METHOD__);
+            $diff = $this->subtitleOutputs->compare(
+                $subject->path,
+                $before,
+                $request->getStringQuery('before_format'),
+                $after,
+                $request->getStringQuery('after_format', 'srt'),
+                $beforeSubject?->path,
+            )->log($this->resultHandler, __METHOD__);
             if ($diff->isSuccess()) {
                 $compare['diff'] = $diff->getValue();
             } else {

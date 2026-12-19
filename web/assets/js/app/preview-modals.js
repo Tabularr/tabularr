@@ -1593,7 +1593,8 @@ registerActions({
         event.stopPropagation();
         const {body} = buildPreviewShell(String(element.dataset.label || ""));
         // Reading the track starts ffmpeg, so the address carries the page's token.
-        loadTextPreviewInto(body, String(element.dataset.url || "") + playbackTokenParam(), "srt");
+        // A track is read in its own format, SRT unless the run wrote ASS or WebVTT.
+        loadTextPreviewInto(body, String(element.dataset.url || "") + playbackTokenParam(), String(element.dataset.format || "srt"));
     },
     // An output that waits in Staged Files, addressed by its staged row and its index there,
     // which the task monitor offers before Accept as Staged Files does.

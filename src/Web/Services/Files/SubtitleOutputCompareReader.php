@@ -17,8 +17,9 @@ use App\Web\Presenters\Diff\CueDiff;
 use App\Web\Presenters\Diff\SubtitleCompareDiff;
 
 /**
- * The diff of two subtitle tracks of one video: a track a run wrote and the track it was made
- * from, which the run kept beside it, as Add SRT Track from ASS or VTT keeps the ASS track.
+ * The diff of two subtitle tracks: a track a run wrote and the track it was made from, which the
+ * run kept beside it, as Add SRT Track from ASS or VTT keeps the ASS track, or which the video the
+ * run read holds at the same place, as Clean Embedded Subtitles replaced the track it cleaned.
  *
  * Each track is read out of the video by ffmpeg in its own format, so the Before shows the text
  * as its track holds it, tags and all, and the After as the new track holds it. The video is the
@@ -39,22 +40,27 @@ class SubtitleOutputCompareReader
 
     /**
      * The diff of subtitle track `$before`, read as `$beforeFormat`, and subtitle track `$after`,
-     * read as SRT, of the video at `$path`, each counted from 0 among the video's subtitle tracks.
+     * read as `$afterFormat`, of the video at `$path`, each counted from 0 among the video's
+     * subtitle tracks. With `$beforePath` the Before track is read out of that video instead, the
+     * video a run read before it rewrote the track in its place.
      *
      * @return Result<CueDiff>
      */
-    public function compare(string $path, int $before, string $beforeFormat, int $after): Result
+    public function compare(string $path, int $before, string $beforeFormat, int $after, string $afterFormat = 'srt', ?string $beforePath = null): Result
     {
         $beforeFormat = strtolower($beforeFormat);
-        if (!isset(self::FORMATS[$beforeFormat])) {
-            return Result::invalidArgumentFailure('A subtitle track in the .' . $beforeFormat . ' format cannot be compared.')
-                ->withCategory(LogCategory::forClass(self::class));
+        $afterFormat = strtolower($afterFormat);
+        foreach ([$beforeFormat, $afterFormat] as $format) {
+            if (!isset(self::FORMATS[$format])) {
+                return Result::invalidArgumentFailure('A subtitle track in the .' . $format . ' format cannot be compared.')
+                    ->withCategory(LogCategory::forClass(self::class));
+            }
         }
-        $beforeText = $this->trackText($path, $before, $beforeFormat, 'Before');
+        $beforeText = $this->trackText($beforePath ?? $path, $before, $beforeFormat, 'Before');
         if ($beforeText->isFailure()) {
             return $beforeText;
         }
-        $afterText = $this->trackText($path, $after, 'srt', 'After');
+        $afterText = $this->trackText($path, $after, $afterFormat, 'After');
         if ($afterText->isFailure()) {
             return $afterText;
         }
@@ -62,7 +68,7 @@ class SubtitleOutputCompareReader
         if ($beforeCues->isFailure()) {
             return $beforeCues;
         }
-        $afterCues = $this->cueLoader->fromText($afterText->getValue(), 'srt', 'after')->log($this->resultHandler, __METHOD__);
+        $afterCues = $this->cueLoader->fromText($afterText->getValue(), $afterFormat, 'after')->log($this->resultHandler, __METHOD__);
         if ($afterCues->isFailure()) {
             return $afterCues;
         }

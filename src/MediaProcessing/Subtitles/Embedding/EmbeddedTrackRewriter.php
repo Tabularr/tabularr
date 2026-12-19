@@ -38,6 +38,10 @@ use App\MediaProcessing\Subtitles\SubtitleHelper;
  *
  * {@see addBeside()} adds new subtitle tracks instead, each right after the track it was made
  * from, and copies every source track as it was, with the same proof.
+ *
+ * Each proved output records on the video the subtitle tracks it wrote, as
+ * {@see WrittenSubtitleTrack}, so every task that writes through it reports the tracks it wrote
+ * without naming them itself.
  */
 class EmbeddedTrackRewriter
 {
@@ -129,6 +133,8 @@ class EmbeddedTrackRewriter
             return $proof;
         }
 
+        $video->addWrittenSubtitleTracks(WrittenSubtitleTrack::rewritten($plan));
+
         return Result::successWithString($outputPath, 'Subtitle tracks rewritten.');
     }
 
@@ -204,6 +210,8 @@ class EmbeddedTrackRewriter
             $this->discard($outputPath);
             return $proof;
         }
+
+        $video->addWrittenSubtitleTracks(WrittenSubtitleTrack::added($plan));
 
         return Result::successWithObject(new AddedSubtitleTracks($outputPath, $plan->placements()), 'Subtitle tracks added.');
     }

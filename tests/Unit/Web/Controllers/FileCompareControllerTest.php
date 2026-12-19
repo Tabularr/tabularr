@@ -227,6 +227,29 @@ final class FileCompareControllerTest extends TestCase
     }
 
     /**
+     * A track the run rewrote in its place is compared with the same track of the video the run
+     * read, which `before_file` names, and the new track is read in the format the run wrote.
+     */
+    public function testARewrittenTrackIsComparedWithTheSameTrackOfTheVideoTheRunRead(): void
+    {
+        $subjects = $this->createMock(PlaybackSubjects::class);
+        $subjects->expects($this->once())->method('resolve')->with(self::anything(), PlaybackSource::StagedOutput)
+            ->willReturn(HlsSubject::stagedOutput(8, 0, '/media/.tmp/Movie.mkv', static fn(): ?float => null));
+        $subjects->expects($this->once())->method('libraryFile')->with(940, self::anything())
+            ->willReturn(HlsSubject::mediaFile(940, '/media/Movie.mkv', static fn(): ?float => null));
+        $reader = $this->createMock(SubtitleOutputCompareReader::class);
+        $reader->expects($this->once())->method('compare')->with('/media/.tmp/Movie.mkv', 2, 'ass', 2, 'ass', '/media/Movie.mkv')
+            ->willReturn(Result::commandFailure('The Before track, subtitle 3 of the video, could not be read.'));
+
+        $body = (string) $this->controller(subjects: $subjects, outputCompare: $reader)
+            ->subtitleTracks(self::trackCompare(['before' => '2', 'before_format' => 'ass', 'after' => '2', 'after_format' => 'ass', 'before_file' => '940', 'name' => 'Subtitle 3, Signs']), PlaybackSource::StagedOutput)->getBody();
+
+        self::assertStringContainsString('Subtitle 3, Signs', $body);
+        self::assertStringContainsString('Before the run', $body);
+        self::assertStringContainsString('The Before track, subtitle 3 of the video, could not be read.', $body);
+    }
+
+    /**
      * The request for the compare of two subtitle tracks of staged output 0 of staged row 8.
      *
      * @param array<string, mixed> $query

@@ -40,8 +40,6 @@ use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipNote;
 use App\Tasks\Batch\Results\SkipReason;
-use App\Tasks\Batch\Results\SubtitleOutput;
-use App\Tasks\Batch\Results\SubtitleOutputName;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\StagedAdjustment;
@@ -276,14 +274,10 @@ class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor
         if ($held->isFailure()) {
             return Result::fileSystemFailure('Could not hold the new video for you to accept')->withCause($held);
         }
-        // A track read from pictures has no text before it, so it names no track to compare with.
-        $outputs = [];
-        foreach ($added->getValue()->placements as $index => $placement) {
-            $outputs[] = new SubtitleOutput($placement['ordinal'], SubtitleOutputName::of($placement['ordinal'], $additions[$index]->name));
-        }
-
+        // The rewriter recorded each new track on the video, with no text before it, because
+        // Tesseract read it from pictures, and the run's report lists them.
         return Result::successWithObject(
-            (new ProcessOutcomeBuilder())->markChanged()->report(self::report($planned, $read, $notes, false)->withSubtitleOutputs($outputs))->build()->needingALook(self::WAITS),
+            (new ProcessOutcomeBuilder())->markChanged()->report(self::report($planned, $read, $notes, false))->build()->needingALook(self::WAITS),
         );
     }
 

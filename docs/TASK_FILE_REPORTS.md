@@ -83,12 +83,21 @@ each, and the wording rule.
   the column keeps the field only when a run set it.
 - `subtitle_outputs` lists the subtitle tracks a run wrote into the row's video, each a
   `SubtitleOutput`: its place among the video's subtitle tracks, counted from 0 as ffmpeg's
-  `0:s:N` counts it, the name the monitor shows, and, for a track made from text the video keeps
-  beside it, the place and format of that track. `FileReport::withSubtitleOutputs()` sets it, as
-  the two Add SRT Track tasks do from the placements `EmbeddedTrackRewriter::addBeside()` returns.
-  The task monitor's Files menu and the Staged Files row offer View, Compare, and Edit for each
-  entry through `SubtitleOutputControls`, so a task that names its outputs gets the controls with
-  no list of tasks to join, and the column keeps the field only when a run set it.
+  `0:s:N` counts it, the name the monitor shows, the text format it holds, and the place and
+  format of the track that holds the text it was made from, where one does. That track stands
+  beside it in the same video, as Add SRT Track from ASS or VTT keeps the ASS track, or, for a
+  track the run rewrote in its place, at the same place in the video the run read, which
+  `before_in_source` marks. A track read from an image-based track or a blank track has no text
+  before it. Every mux that writes subtitle tracks records them on the run's file as
+  `WrittenSubtitleTrack`: `EmbeddedTrackRewriter::rewrite()` and `addBeside()` once each output
+  is proved, `BlankForcedSubtitleInserter`, and Fix ASS Subtitle Playback for the ASS tracks its
+  remux writes again. `AbstractBatchProcessor` puts them in a changed file's report through
+  `WrittenSubtitleTracksReport`, so no task names its outputs itself. The task monitor's Files menu
+  and the Staged Files row offer View, Compare, and Edit for each entry through
+  `SubtitleOutputControls`. Compare of a rewritten track reads its text before out of the
+  library's video while the output waits, and out of the original's copy in the trash once the
+  output is installed, and is left out when neither is there. The column keeps the field only
+  when a run set it.
 
 ## How a result carries its report
 

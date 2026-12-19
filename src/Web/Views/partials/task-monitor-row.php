@@ -555,8 +555,11 @@ foreach ($stagedOutputs as $stagedOutput) {
         break;
     }
 }
+// A track the run rewrote in its place compares with the same track of the video the run read: the
+// library's video while the output waits, and the original's copy in the trash once it was replaced.
+$readsSource = $stagedVideoIndex >= 0 || ($originalTrashedPath !== '' && is_file(WindowsLongPath::forPhp($originalTrashedPath)));
 $subtitleOutputControls = $report !== null && !in_array($group, ['queued', 'processing'], true)
-    ? SubtitleOutputControls::for($report->subtitleOutputs, $stagedVideoIndex >= 0 ? $stagedOutputId : 0, $stagedVideoIndex, $newFileId > 0 ? $newFileId : $origFileId)
+    ? SubtitleOutputControls::for($report->subtitleOutputs, $stagedVideoIndex >= 0 ? $stagedOutputId : 0, $stagedVideoIndex, $newFileId > 0 ? $newFileId : $origFileId, $readsSource ? $origFileId : 0)
     : [];
 
 // Compare opens the run's Before and After in the compare dialog, over the monitor, or the
@@ -760,7 +763,7 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
                         <?php $viewTitle = 'View the subtitle track the run wrote: ' . $control['name']; ?>
                         <button class="menu-item tmr-files-item--new" type="button" role="menuitem"
                                 data-tooltip="<?= ViewEscape::escape($viewTitle) ?>" aria-label="<?= ViewEscape::escape($viewTitle) ?>"
-                                data-action="preview.open-subtitle-track" data-url="<?= ViewEscape::escape($control['viewUrl']) ?>" data-label="<?= ViewEscape::escape($control['name']) ?>">
+                                data-action="preview.open-subtitle-track" data-url="<?= ViewEscape::escape($control['viewUrl']) ?>" data-format="<?= ViewEscape::escape($control['format']) ?>" data-label="<?= ViewEscape::escape($control['name']) ?>">
                             <i class="<?= Icon::previewControl(false)->classes() ?> tmr-files-icon" aria-hidden="true"></i>
                             <span class="menu-item-label tmr-files-role">View <span class="tmr-files-state"><?= ViewEscape::name($control['name']) ?></span></span>
                         </button>
