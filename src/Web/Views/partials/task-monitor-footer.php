@@ -30,7 +30,7 @@ use App\Web\Presenters\ViewEscape;
  * output waits there, else View Results after a Find task or a task with result columns. Another
  * of those the run also offers is a secondary button before it. Retry Failed, Retry Blocked,
  * Retry Deferred, Read Detailed MediaInfo and Run Again, which a run that left files out because
- * they wait for their Detailed MediaInfo offers, and Run Again, which a canceled run offers to run
+ * they wait for their Detailed MediaInfo offers, and Run Again, which a canceled or failed run offers to run
  * the whole task again on the same files and options, stay quiet and come first, in that order,
  * because reading why a file failed comes before running it again, and View Log is a quiet icon.
  *
@@ -104,9 +104,10 @@ $footerRealRunIn = $dryRun && in_array($footerStatus, ['canceled', 'completed', 
 // A dry run that waits or works runs for real once it is stopped, and one asked to stop is left alone.
 $footerRealWhileWorking = $dryRun && $footerActive && $footerStatus !== 'cancel_requested';
 $footerRealOffered = $dryRun && $footerRealRunIn < 1 && ($footerCompleted || $footerRealWhileWorking);
-// A canceled run runs the whole task again on the same files and options, as a failed run's Run
-// Again on the Tasks page does, unless a later task retries it or it is a dry run Run for Real stopped.
-$footerRunAgain = $footerStatus === 'canceled' && $footerRetriedIn < 1 && $footerRealRunIn < 1;
+// A canceled or failed run runs the whole task again on the same files and options, as its Run
+// Again on the Tasks page does, so a run that stopped at its start for a missing model runs again
+// once the model is installed, unless a later task retries it or it is a dry run Run for Real stopped.
+$footerRunAgain = in_array($footerStatus, ['canceled', 'failed'], true) && $footerRetriedIn < 1 && $footerRealRunIn < 1;
 // Run for Real on the files a finished dry run found, which takes the primary place while it runs.
 $footerFound = $footerRealOffered && $footerCompleted && ($foundOffer ?? null) instanceof FoundFilesOffer ? $foundOffer : null;
 $footerFoundWording = TaskResultWording::fromDefinitionArray($definition)->forUnit($job->reportUnit ?? ReportUnit::File);

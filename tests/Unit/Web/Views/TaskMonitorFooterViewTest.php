@@ -300,9 +300,20 @@ final class TaskMonitorFooterViewTest extends TestCase
         self::assertSame('Library Access is read only', $readOnly->getAttribute('data-tooltip'));
 
         self::assertSame(0, $this->countNodes($this->render('canceled', true, realRunIds: [60]), $selector), 'A dry run that Run for Real stopped offers Run Again beside its real run.');
-        foreach (['running', 'completed', 'completed_with_errors', 'failed'] as $status) {
+        foreach (['running', 'completed', 'completed_with_errors'] as $status) {
             self::assertSame(0, $this->countNodes($this->render($status), $selector), 'A ' . $status . ' run offers Run Again in the footer.');
         }
+    }
+
+    /**
+     * A failed run offers Run Again, as its row on the Tasks page does, so a Retry Blocked run that
+     * stopped at its start because a model is still missing runs again once the model is installed.
+     */
+    public function testAFailedRunOffersRunAgainAsItsRowDoes(): void
+    {
+        $selector = '//button[@hx-post="/ui/tasks/42/retry"][not(@hx-vals)]';
+        self::assertSame('Run Again', trim($this->element($this->render('failed'), $selector)->textContent));
+        self::assertSame(0, $this->countNodes($this->render('failed', retryIds: [57]), $selector), 'A retried failed run offers Run Again again.');
     }
 
     /**
