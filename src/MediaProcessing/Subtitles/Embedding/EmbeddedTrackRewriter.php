@@ -13,6 +13,7 @@ use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\UnreadSource;
@@ -34,6 +35,9 @@ use App\MediaProcessing\Subtitles\SubtitleHelper;
  * plan before it is returned, so a mux that dropped or reordered anything fails here rather
  * than reaching `FileInstaller`. Matroska and the MP4 family are supported, and anything
  * else is refused. The caller installs the output.
+ *
+ * {@see addBeside()} adds new subtitle tracks instead, each right after the track it was made
+ * from, and copies every source track as it was, with the same proof.
  */
 class EmbeddedTrackRewriter
 {
@@ -49,6 +53,7 @@ class EmbeddedTrackRewriter
         private readonly RewriteCommandBuilder $commands,
         private readonly RewriteVerifier $verifier,
         private readonly UnreadSource $unreadSource,
+        private readonly SubtitleInsertionPlanFactory $insertionPlans,
     ) {}
 
     /** True when the rewrite supports the container of a file with this extension. */
@@ -125,6 +130,81 @@ class EmbeddedTrackRewriter
         }
 
         return Result::successWithString($outputPath, 'Subtitle tracks rewritten.');
+    }
+
+    /**
+     * Adds each new subtitle track right after the subtitle track it was made from, in one mux,
+     * and copies every source track as it was, as {@see SubtitleTrackAddition} describes.
+     *
+     * @param list<SubtitleTrackAddition> $additions
+     * @return Result<string> The temp path of the new file, beside the source, or a no-op when
+     *                        there is nothing to add.
+     */
+    public function addBeside(TaskRunFile $video, array $additions): Result
+    {
+        if ($additions === []) {
+            return Result::noOp('No subtitle track to add.');
+        }
+        $sourcePath = $video->getRealPath();
+        $format = ContainerFormat::fromExtension($video->getExtension());
+        if ($format === null) {
+            return Result::invalidArgumentFailure(
+                'Subtitle tracks can be added only inside MKV, MP4, M4V, and MOV files: ' . LogText::path($sourcePath),
+                LogLevel::Error,
+            )->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $layoutResult = $this->layoutReader->read($sourcePath, $format)->log($this->resultHandler, __METHOD__);
+        if ($layoutResult->isFailure()) {
+            return $layoutResult;
+        }
+        $layout = $layoutResult->getValue();
+        $refusal = $this->refusal($layout);
+        if ($refusal !== null) {
+            return Result::invalidArgumentFailure($refusal . ': ' . LogText::path($sourcePath), LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $planResult = $this->insertionPlans->besideSources($layout, $additions)->log($this->resultHandler, __METHOD__);
+        if ($planResult->isFailure()) {
+            return $planResult;
+        }
+        $plan = $planResult->getValue();
+        foreach ($plan->additions as $addition) {
+            $missing = $this->missingContent($addition);
+            if ($missing !== null) {
+                return $missing;
+            }
+        }
+
+        $tempResult = $this->outputTempPaths
+            ->forSource($sourcePath, $format === ContainerFormat::Matroska ? 'mkv' : null)
+            ->log($this->resultHandler, __METHOD__);
+        if ($tempResult->isFailure()) {
+            return Result::fileSystemFailure($tempResult->getMessage());
+        }
+        $outputPath = $tempResult->getValue();
+        $this->subtitleHelper->addTempFile($outputPath);
+
+        $this->logger->verbose('Adding ' . CountFormatter::withNoun(count($plan->additions), 'subtitle track', 'subtitle tracks') . '...');
+        $written = $format === ContainerFormat::Matroska
+            ? $this->runTool($this->commands->matroskaInsertSubtitles($sourcePath, $layout, $plan, $outputPath), self::WRITING)
+            : $this->muxMp4($sourcePath, $video->getExtension(), $plan->tracks, $outputPath);
+        if ($written->isSuccess() && $format === ContainerFormat::Matroska) {
+            $written = $this->readWhole($sourcePath, $outputPath);
+        }
+        $written->log($this->resultHandler, __METHOD__);
+        if ($written->isFailure()) {
+            $this->discard($outputPath);
+            return $written;
+        }
+
+        $proof = $this->prove($layout, $plan->tracks, $outputPath, $format)->log($this->resultHandler, __METHOD__);
+        if ($proof->isFailure()) {
+            $this->discard($outputPath);
+            return $proof;
+        }
+
+        return Result::successWithString($outputPath, 'Subtitle tracks added.');
     }
 
     /** Why the rewrite refuses a layout, or null when it does not. */

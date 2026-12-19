@@ -1381,7 +1381,7 @@ the file at each release.
   creates, and an unrecognized directory is taken over only under 1,000 entries.
   `ContainerUidRemapTest` holds the allowlist against the app's sources.
 - The image installs `ffmpeg`, `mediainfo`, `mkvtoolnix`, `inotify-tools`, and `tesseract-ocr` from
-  Debian, so it carries the media tools and the program that reads picture subtitles, and `THIRD-PARTY-NOTICES.txt` has a section for them.
+  Debian, so it carries the media tools and the program that reads image-based subtitles, and `THIRD-PARTY-NOTICES.txt` has a section for them.
 - The program under `/app` is read-only to the app. Every `COPY` from the build context sets
   mode 755, because a context on a Windows folder reads as 0777 in WSL, and the build fails
   when a file under `/app` is writable by group or others.

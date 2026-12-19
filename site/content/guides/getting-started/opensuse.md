@@ -107,7 +107,7 @@ When a firewall turns other computers away from Tabularr's port, the report says
 
 ## Add the media tools
 
-FFmpeg, MediaInfo, and MKVToolNix do the work on your files, `inotify-tools` lets Tabularr watch folders, `bzip2` unpacks the speech language model, and Tesseract reads picture subtitles as text. MediaInfo, MKVToolNix, `inotify-tools`, `bzip2`, and Tesseract come from openSUSE's own repositories, and usually arrive with the package. FFmpeg comes from Packman, a repository you add once. The install report gives the commands for whatever is missing, in order, above the lines that say where to open Tabularr:
+FFmpeg, MediaInfo, and MKVToolNix do the work on your files, `inotify-tools` lets Tabularr watch folders, `bzip2` unpacks the speech language model, and Tesseract reads image-based subtitles as text. MediaInfo, MKVToolNix, `inotify-tools`, `bzip2`, and Tesseract come from openSUSE's own repositories, and usually arrive with the package. FFmpeg comes from Packman, a repository you add once. The install report gives the commands for whatever is missing, in order, above the lines that say where to open Tabularr:
 
 <!-- tabs -->
 <!-- tab Leap -->

@@ -6,7 +6,7 @@ namespace App\MediaProcessing\Subtitles\Fixing;
 
 /**
  * The four repairs of a capital I that OCR misread in English text, which Fix Subtitles runs on
- * English subtitles and Convert Embedded Picture Subtitles to SRT Files runs on what Tesseract
+ * English subtitles and Convert Embedded Image-Based Subtitles to SRT Files runs on what Tesseract
  * read, so the two cannot repair differently.
  *
  * Each is a pattern and the I it writes. They run only on English text, because French and

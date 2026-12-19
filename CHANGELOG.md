@@ -74,6 +74,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Add SRT Track from ASS or VTT adds an SRT track and keeps the original.** It converts
+  each ASS or VTT subtitle track inside an MKV or MP4 to SRT, as Convert Embedded ASS to SRT and
+  Convert Embedded VTT to SRT do, and adds the SRT track right after it, with its language and a
+  title that says it was converted, so a TV that shows only SRT and a player that draws ASS both
+  have a subtitle. The new track is not the Default unless Use as Default Track is on, and a second
+  run adds nothing twice. The two Convert tasks keep replacing the track.
+- **Tasks — Add SRT Track from Image-Based Subtitles puts the text of a PGS, VobSub, or DVB track
+  inside the video.** It reads each image-based track as text with Tesseract, as Convert Embedded
+  Image-Based Subtitles to SRT Files does, and adds it as an SRT track beside the image-based track,
+  which stays. The new video always waits in Staged Files for you to check the new tracks, and it
+  takes the video's disk space a second time until you accept or reject it.
+
 - **Deploy — An update that fails at the same step three times stops and says how to go back.**
   The Updating the Database page no longer tries the same step again and again. After the third try
   it says that the update stopped, at which step, and what went wrong, names the version that last
@@ -527,6 +539,11 @@ All notable changes to this project are documented here. The format follows
   library with only TMDB and TVDB connected listed MediaInfo alone there.
 
 ### Changed
+
+- **Tasks — Picture subtitles are image-based subtitles.** Convert Embedded Picture Subtitles to SRT
+  Files is now Convert Embedded Image-Based Subtitles to SRT Files, and every option, reason, page,
+  and guide that said picture subtitle says image-based subtitle, as Edit Subtitles already did. The
+  task keeps its presets, schedules, triggers, and runs, and its manual page keeps its old address.
 
 - **Tasks — The Live and Dry Run switch of Run Task sits in the footer.** It sits left of Cancel,
   beside the buttons that run, with a thin line between them, so you choose a dry run once you have

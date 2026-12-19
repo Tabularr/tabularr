@@ -47,28 +47,47 @@ final readonly class RewriteCommandBuilder
 
     public function __construct(private ToolPathResolver $toolPaths) {}
 
-    /** Copies every source track and inserts a bare subtitle using its planned properties. */
-    public function matroskaInsertSubtitle(string $sourcePath, ContainerLayout $layout, SubtitleInsertionPlan $plan, string $outputPath): CommandLine
+    /**
+     * Copies every source track and inserts each new bare subtitle file with its planned
+     * properties, in the plan's order. A source track whose properties the plan changes, as a
+     * source that gives its Default flag to its new track does, takes the change in the source
+     * file's options.
+     */
+    public function matroskaInsertSubtitles(string $sourcePath, ContainerLayout $layout, SubtitleInsertionPlan $plan, string $outputPath): CommandLine
     {
         $command = $this->toolPaths->commandLine(ExternalTool::MkvMerge)
             ->with('-o', $outputPath)
             ->withWhen($layout->segmentUid !== '', '--segment-uid', $layout->segmentUid);
-        foreach ($layout->tracks as $track) {
-            if ($track->isSubtitle()) {
-                $command = $command->with('--compression', $track->index . ':' . ($track->zlibCompressed ? 'zlib' : 'none'));
+        foreach ($plan->tracks as $track) {
+            if (in_array($track, $plan->additions, true)) {
+                continue;
+            }
+            if ($track->changesProperties()) {
+                $command = $command->withAll($this->mkvMergePropertyOptions($track->source->index, $track->properties, $track->source->properties));
+            }
+            if ($track->source->isSubtitle()) {
+                $command = $command->with('--compression', $track->source->index . ':' . ($track->source->zlibCompressed ? 'zlib' : 'none'));
             }
         }
-        $contentPath = (string) $plan->addition->contentPath;
-        $extension = strtolower(pathinfo($contentPath, PATHINFO_EXTENSION));
+        $command = $command->with($sourcePath);
+        foreach ($plan->additions as $addition) {
+            $contentPath = (string) $addition->contentPath;
+            $extension = strtolower(pathinfo($contentPath, PATHINFO_EXTENSION));
+            $command = $command
+                ->withWhen(SubtitleFormat::fromExtension($extension)->readsWithCharset(), '--sub-charset', '0:UTF-8')
+                ->withAll($this->mkvMergePropertyOptions(0, $addition->properties, null))
+                ->with('--compression', '0:none', $contentPath);
+        }
         $order = array_map(
-            static fn(PlannedTrack $track): string => $track === $plan->addition ? '1:0' : '0:' . $track->source->index,
+            static function (PlannedTrack $track) use ($plan): string {
+                $file = array_search($track, $plan->additions, true);
+
+                return $file === false ? '0:' . $track->source->index : ($file + 1) . ':0';
+            },
             $plan->tracks,
         );
 
-        return $command->with($sourcePath)
-            ->withWhen(SubtitleFormat::fromExtension($extension)->readsWithCharset(), '--sub-charset', '0:UTF-8')
-            ->withAll($this->mkvMergePropertyOptions(0, $plan->addition->properties, null))
-            ->with('--compression', '0:none', $contentPath, '--track-order', implode(',', $order));
+        return $command->with('--track-order', implode(',', $order));
     }
 
     /** The mkvmerge call that wraps one replacement in a one-track Matroska file. */

@@ -363,7 +363,7 @@ needs anyway.
   starts rather than after an hour of encoding. `forSources()` checks it against the sizes of
   every file one output is made from. `forSource()` given `$outputBytes` checks it against that
   size instead of the source's, for an output whose size is known before it is written, as the SRT
-  file of Convert Embedded Picture Subtitles to SRT Files and the ASS cover of Cover Burned-in
+  file of Convert Embedded Image-Based Subtitles to SRT Files and the ASS cover of Cover Burned-in
   Subtitles are. An output that holds more than its source is sized by all it holds: a music tag
   task gives `$outputBytes` as the file plus the most bytes its edit adds, a cover or tags, and
   an embedder gives `forSources()` the video and every file it adds. `RoomKind` sizes an output
@@ -382,7 +382,7 @@ needs anyway.
   subtitle needs only its own size and the copy of a video keeps the margin. `TrashPathProvider`
   asks for the copy's room before it makes the copy's folder in the trash, so a refusal leaves no
   empty folder there. Convert
-  Embedded Picture Subtitles to SRT Files and Set Languages of Undetermined Subtitle Tracks ask it
+  Embedded Image-Based Subtitles to SRT Files and Set Languages of Undetermined Subtitle Tracks ask it
   for the temp folder's room by the track's stream size before they copy a VobSub or DVB track
   there, and record the copy, so Stop removes it at once. `TesseractReader` asks it for the folder
   of cue pictures, an `ocr-*` folder of `temp_dir` sized by its largest batch, before it draws them,

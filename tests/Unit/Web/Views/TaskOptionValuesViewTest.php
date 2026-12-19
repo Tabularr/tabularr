@@ -115,7 +115,7 @@ final class TaskOptionValuesViewTest extends TestCase
         self::assertSame('Join Video Parts Always Wait The task', $rows['Join Video Parts'] ?? null);
         self::assertSame('Remux Wait When Unsure This setting', $rows['Remux'] ?? null);
         self::assertCount(39, $rows);
-        self::assertSame('Convert Embedded Picture Subtitles to SRT Files Always Wait The task', $rows['Convert Embedded Picture Subtitles to SRT Files'] ?? null);
+        self::assertSame('Convert Embedded Image-Based Subtitles to SRT Files Always Wait The task', $rows['Convert Embedded Image-Based Subtitles to SRT Files'] ?? null);
         self::assertSame('Convert Dolby Vision Profile 7 to 8.1 Wait When Unsure The task', $rows['Convert Dolby Vision Profile 7 to 8.1'] ?? null);
 
         $row = self::nodes($xpath, 'ancestor::div[contains(concat(" ", normalize-space(@class), " "), " settings-row ")][1]', $list)->item(0);

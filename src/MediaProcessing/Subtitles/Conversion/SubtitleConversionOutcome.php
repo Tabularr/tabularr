@@ -64,6 +64,17 @@ final readonly class SubtitleConversionOutcome
         return new self([], [], $left, null, false);
     }
 
+    /**
+     * The same outcome with more tracks left as they were, such as the tracks a task left before
+     * the workflow ran.
+     *
+     * @param list<array{track: SubtitleTrackSummary, reason: TrackLeftReason}> $left
+     */
+    public function withLeft(array $left): self
+    {
+        return new self($this->converted, $this->cleaned, [...$this->left, ...$left], $this->embeddedFile, $this->dryRun, $this->thresholdRemovals);
+    }
+
     public function isDryRun(): bool
     {
         return $this->dryRun;

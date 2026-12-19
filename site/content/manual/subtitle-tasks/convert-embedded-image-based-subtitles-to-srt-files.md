@@ -1,18 +1,20 @@
 ---
-title: Convert Embedded Picture Subtitles to SRT Files
-description: Convert Embedded Picture Subtitles to SRT Files reads the PGS subtitle tracks of a Blu-ray video, the VobSub subtitle tracks of a DVD video, and the DVB subtitle tracks of a TV recording as text and writes them as SRT files beside the video, which wait in Staged Files for you to check.
+title: Convert Embedded Image-Based Subtitles to SRT Files
+description: Convert Embedded Image-Based Subtitles to SRT Files reads the PGS subtitle tracks of a Blu-ray video, the VobSub subtitle tracks of a DVD video, and the DVB subtitle tracks of a TV recording as text and writes them as SRT files beside the video, which wait in Staged Files for you to check.
 order: 24
 covers:
   - task:38fe7369
   - src/Tasks/User/Subtitles/ConvertEmbeddedPictureSubtitlesToSrtFiles.php
   - src/MediaProcessing/Subtitles/Ocr
+moved_from:
+  - /manual/subtitle-tasks/convert-embedded-picture-subtitles-to-srt-files
 help:
   - task:38fe7369
 ---
 
 ## When to use it
 
-Reach for it when a video's only subtitles are pictures of text, the PGS tracks a Blu-ray carries, the VobSub tracks a DVD carries, or the DVB tracks a TV recording carries, and you want a text subtitle: one a TV plays without making the server transcode the video, that you can search and correct, or that {task:4b48ea81} and {task:a5f62764} can work on. The SRT file goes beside the video and the picture track stays in it.
+Reach for it when a video's only subtitles are pictures of text, the PGS tracks a Blu-ray carries, the VobSub tracks a DVD carries, or the DVB tracks a TV recording carries, and you want a text subtitle: one a TV plays without making the server transcode the video, that you can search and correct, or that {task:4b48ea81} and {task:a5f62764} can work on. The SRT file goes beside the video and the image-based track stays in it. To put the text inside the video as an SRT track instead, run {task:2cb5ac23}.
 
 ## What it does
 
@@ -31,7 +33,7 @@ Measured on real English Blu-ray subtitles, one to three cues in a hundred still
 5. It reads every cue with Tesseract and the model of the track's language, repairs the text, and leaves out a cue in which Tesseract read no text, which the task monitor counts. A cue whose picture shows only dots is kept as `...`, because Tesseract reads no text in it.
 6. It writes the cues as an SRT file named after the video, the language, and the track's kind, such as `Movie (2020).en.srt` or `Movie (2020).en.forced.srt`, and holds it in *Staged Files*, whatever *Finished Output* says.
 
-The task monitor's line says "Read 1 picture subtitle track as text", with a line for each SRT file and how many cues it holds.
+The task monitor's line says "Read 1 image-based subtitle track as text", with a line for each SRT file and how many cues it holds.
 
 ### Undo
 
@@ -49,7 +51,7 @@ It needs Tesseract and the model of each language it reads, which {page:Settings
 
 ### Track Languages to Convert
 
-Only picture subtitle tracks in these languages are read. Left blank, which is the default, every language Tabularr has a model of is read, and a track in another language is named in the task monitor with the reason.
+Only image-based subtitle tracks in these languages are read. Left blank, which is the default, every language Tabularr has a model of is read, and a track in another language is named in the task monitor with the reason.
 
 ## What it skips
 
@@ -75,7 +77,7 @@ Tabularr has no model of these languages, so a track in one of them is left with
 
 ### A VobSub track of a VOB or an MPG file is not read
 
-A DVD keeps the language and the colors of its VobSub tracks in its `.IFO` files, so a VOB or an MPG file holds neither, and its VobSub track is left with a line that says so. {task:4c0462e8} leaves such a track out too. A VobSub track that another program copied from a VOB file into an MKV file has no colors either, and is left with "Could not read the picture subtitle, because its index file names no palette."
+A DVD keeps the language and the colors of its VobSub tracks in its `.IFO` files, so a VOB or an MPG file holds neither, and its VobSub track is left with a line that says so. {task:4c0462e8} leaves such a track out too. A VobSub track that another program copied from a VOB file into an MKV file has no colors either, and is left with "Could not read the image-based subtitle, because its index file names no palette."
 
 ### A cue at the top and one at the bottom become one cue
 

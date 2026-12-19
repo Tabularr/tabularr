@@ -631,7 +631,7 @@ Subtitles, sends the row's ID with each step as `replaces_staged`, and its Apply
 whatever the setting says, so the sentence says the new file takes the place of the output waiting
 in Staged Files, and the originals note is left out.
 
-An SRT file that Convert Embedded Picture Subtitles to SRT Files read from pictures waits in Staged
+An SRT file that Convert Embedded Image-Based Subtitles to SRT Files read from pictures waits in Staged
 Files beside its video, and Edit Subtitles lists it beside the video with the status Waiting in
 Staged Files. `StagedSubtitleFiles` finds those files for the `WaitingSubtitleFiles` port of the
 inventory, `SubtitleInventoryService` adds each as a `SubtitleSource` that carries its staged row's

@@ -25,6 +25,7 @@ use App\MediaProcessing\Subtitles\Conversion\SubtitleTrackSummary;
 use App\MediaProcessing\Subtitles\Conversion\TrackLeftReason;
 use App\MediaProcessing\Subtitles\Embedding\EmbeddedTrackRewriter;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\TrackRewrite;
+use App\MediaProcessing\Subtitles\Embedding\SubtitleTrackAddition;
 use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingFfmpeg;
 use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingMkvMerge;
 use App\MediaProcessing\Subtitles\Fixing\EmbeddedFixOutcome;
@@ -781,6 +782,70 @@ final class SubtitlesWorkflowTest extends TestCase
 
         self::assertTrue($run->isSuccess(), $run->getMessage());
         self::assertEquals([$address->withContent($converted->getRealPath())], $received);
+    }
+
+    /**
+     * The add pipeline adds a track named after its source right after it, rewrites no track,
+     * leaves the video's other tracks out of the extraction, and keeps no copy in the trash.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('addressing')]
+    public function testTheAddPipelineAddsANamedTrackAfterItsSourceAndRewritesNone(string $video, TrackRewrite $address): void
+    {
+        $this->config->method('getTrashDir')->willReturn($this->makeTempDir());
+        $this->runOptions->method('isDryRun')->willReturn(false);
+        $this->extractorMkv->method('extractSubtitles')->willReturn(Result::success());
+        $this->extractorFfmpeg->method('extractSubtitles')->willReturn(Result::success());
+        $this->converter->method('convertSubtitle')->willReturn(Result::success());
+        $this->rewriter->expects($this->never())->method('rewrite');
+        $source = $this->subtitleFile(name: 'show.3.vtt');
+        $received = null;
+        $this->rewriter->expects($this->once())->method('addBeside')
+            ->willReturnCallback(static function (TaskRunFile $item, array $additions) use (&$received): Result {
+                $received = $additions;
+                return Result::successWithString('/media/.tmp/show.abcd1234.mkv');
+            });
+
+        $item = new TaskRunFile($video);
+        $run = $this->workflow->extractConvertAddBeside(
+            $item,
+            new SubtitleTrackCollection([
+                $this->track($source, extension: 'vtt', id: 3, title: 'English', uid: '77'),
+                $this->track($this->subtitleFile(name: 'show.4.srt'), uid: '88'),
+            ]),
+            ['ass', 'vtt'],
+            ['en'],
+            finalize: false,
+        );
+
+        self::assertTrue($run->isSuccess(), $run->getMessage());
+        self::assertEquals([new SubtitleTrackAddition($address, $source->getRealPath(), 'English (Converted from WebVTT)')], $received);
+        $outcome = $run->getValue();
+        self::assertInstanceOf(SubtitleConversionOutcome::class, $outcome);
+        self::assertEquals([new SubtitleTrackSummary(3, 'eng', 'vtt', 'English')], $outcome->converted);
+        self::assertSame('/media/.tmp/show.abcd1234.mkv', $outcome->embeddedFile);
+        self::assertNull($item->getItemDataValue('__trash_files'));
+    }
+
+    /** A dry run of the add pipeline converts the copy, adds nothing, and says what it would add. */
+    public function testADryRunOfTheAddPipelineAddsNothing(): void
+    {
+        $this->runOptions->method('isDryRun')->willReturn(true);
+        $this->extractorMkv->method('extractSubtitles')->willReturn(Result::success());
+        $this->converter->method('convertSubtitle')->willReturn(Result::success());
+        $this->rewriter->expects($this->never())->method('addBeside');
+
+        $run = $this->workflow->extractConvertAddBeside(
+            new TaskRunFile('/media/show.mkv'),
+            new SubtitleTrackCollection([$this->track($this->subtitleFile(name: 'show.3.vtt'), extension: 'vtt', id: 3)]),
+            ['vtt'],
+            ['en'],
+        );
+
+        self::assertTrue($run->isSuccess(), $run->getMessage());
+        $outcome = $run->getValue();
+        self::assertInstanceOf(SubtitleConversionOutcome::class, $outcome);
+        self::assertTrue($outcome->isDryRun());
+        self::assertCount(1, $outcome->converted);
     }
 
     /** A clean track in the convert pipeline has no conversion or cleaning to back up. */

@@ -134,7 +134,7 @@ final class FileTransferNamePolicyTest extends TestCase
         'App\Tasks\User\Check\CheckSubtitleLanguages::backUp' => 'Copies the original subtitle into the internal trash.',
         'App\Tasks\User\Subtitles\EditSubtitleFiles::install' => 'Archives the original subtitle and rewrites its unchanged library path.',
         'App\Tasks\User\Subtitles\EditSubtitleFiles::stage' => 'OutputTempPathProvider supplies the internal staged name.',
-        'App\Tasks\User\Subtitles\EditSubtitleFiles::writeWaiting' => 'Rewrites the waiting file at the internal staged name OutputTempPathProvider issued to Convert Embedded Picture Subtitles to SRT Files.',
+        'App\Tasks\User\Subtitles\EditSubtitleFiles::writeWaiting' => 'Rewrites the waiting file at the internal staged name OutputTempPathProvider issued to Convert Embedded Image-Based Subtitles to SRT Files.',
         'App\Tasks\User\Subtitles\ConvertEmbeddedPictureSubtitlesToSrtFiles::stage' => 'OutputTempPathProvider supplies the internal staged name of the SRT file.',
         'App\Tasks\User\Subtitles\EmbedSubtitles::trashSidecar' => 'Moves a consumed sidecar into the internal trash.',
         'App\Tasks\User\Subtitles\FixSubtitleFiles::fixWorkingCopy' => 'Copies the subtitle to an internal working path.',

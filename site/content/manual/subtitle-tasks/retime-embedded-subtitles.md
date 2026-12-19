@@ -78,7 +78,7 @@ A video left with a reason keeps every track as it was.
 
 ### Only SRT tracks are synced
 
-An ASS, WebVTT, or picture-based track inside a video keeps its timing, and *Edit Subtitles* lists it under "Can't be processed". Extract it with {task:df956d14}, sync the file, and embed it again with {task:22da6dcb}.
+An ASS, WebVTT, or image-based track inside a video keeps its timing, and *Edit Subtitles* lists it under "Can't be processed". Extract it with {task:df956d14}, sync the file, and embed it again with {task:22da6dcb}.
 
 ### An MKV cut out of a longer recording
 

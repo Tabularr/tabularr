@@ -14,7 +14,7 @@ help:
 
 ## When to use it
 
-Reach for it when a player lists a subtitle track inside a video as an unknown or undetermined language, because the track carries no language tag. The task reads the track's text, and when the text reads clearly as one language it tags the track with that language. A PGS, VobSub, or DVB picture subtitle is read too once Tesseract and its models are installed on {page:Settings.Tools}. A track Tabularr is not sure of keeps its tag and is listed, so you choose its language yourself in *Edit Tracks*.
+Reach for it when a player lists a subtitle track inside a video as an unknown or undetermined language, because the track carries no language tag. The task reads the track's text, and when the text reads clearly as one language it tags the track with that language. A PGS, VobSub, or DVB image-based subtitle is read too once Tesseract and its models are installed on {page:Settings.Tools}. A track Tabularr is not sure of keeps its tag and is listed, so you choose its language yourself in *Edit Tracks*.
 
 ## What it does
 
@@ -26,8 +26,8 @@ A player and a media server read a subtitle track's language from its tag. A tra
 
 1. It looks in the library database for videos whose media information lists a subtitle track with no language. A video the scan has not read yet is missed, unless the run reads the disk: a run a trigger or an API call starts, or one with *File List Source* set to *Disk*.
 2. It reads an MKV's subtitle tracks with mkvmerge, and an MP4's or an M4V's with FFprobe beside its stored media information, and takes each one tagged `und` or with no tag. An MP4 or an M4V whose stored media information is older than the file is left until a scan reads it again, because its tracks may not be the file's.
-3. A PGS, VobSub, or DVB picture subtitle is read with Tesseract when Tesseract runs and at least one of its models is installed, and otherwise keeps its tag with a row that says what reads it. A VobSub track of an MP4 or an M4V is first copied alone into an MKV file in the temp folder, and a DVB track is copied out as a transport stream there, and each copy is deleted once the track is read. Tesseract reads pictures of the cues that Tabularr draws into a folder of the temp folder. When the temp folder's disk has no room for the copy or the pictures, the video fails with a line that names the folder, its free space, and the space they need. *Stop* deletes the copy and the pictures of a run at once, and *Clean Up Tabularr Data* deletes what a run ended some other way left behind once it is a day old.
-4. It copies each text track out of the video and reads which language it reads as. Of a picture track, Tesseract reads 60 cues spread over the track with every installed model at once, and their text is read the same way. Fewer cues left more tracks unsure, and no number of cues set a wrong language.
+3. A PGS, VobSub, or DVB image-based subtitle is read with Tesseract when Tesseract runs and at least one of its models is installed, and otherwise keeps its tag with a row that says what reads it. A VobSub track of an MP4 or an M4V is first copied alone into an MKV file in the temp folder, and a DVB track is copied out as a transport stream there, and each copy is deleted once the track is read. Tesseract reads pictures of the cues that Tabularr draws into a folder of the temp folder. When the temp folder's disk has no room for the copy or the pictures, the video fails with a line that names the folder, its free space, and the space they need. *Stop* deletes the copy and the pictures of a run at once, and *Clean Up Tabularr Data* deletes what a run ended some other way left behind once it is a day old.
+4. It copies each text track out of the video and reads which language it reads as. Of an image-based track, Tesseract reads 60 cues spread over the track with every installed model at once, and their text is read the same way. Fewer cues left more tracks unsure, and no number of cues set a wrong language.
 5. A track Tabularr is not sure of keeps its tag, and the row says why: too little text, two languages in its lines, another language in more than a third of its cues, two close languages that read alike, or few words of a language Tabularr knows. The row names the language it reads most like. A track of one language with a few cues of another, such as a song, is still set.
 6. When *Languages to Set* lists languages and a track reads as another one, the track keeps its tag.
 7. For an MKV, it writes each language into the file's header with mkvpropedit, where the file stands.
@@ -67,9 +67,9 @@ A video skipped with a reason keeps every tag. To choose the language of a track
 
 ## Pitfalls and quirks
 
-### A picture subtitle is read only with Tesseract
+### An image-based subtitle is read only with Tesseract
 
-A PGS, VobSub, or DVB track is a series of pictures. Tabularr reads its text with Tesseract, which {page:Settings.Tools} says how to install, and the language models *Install* there downloads. A track whose language has no installed model is read with the models that are installed, so its text may read as no language Tabularr is sure of, and *Install* on the *Other Subtitle Languages* line lets it read. A picture track while Tesseract or every model is missing keeps its `und` tag and is named in the row, so you can set it in *Edit Tracks*.
+A PGS, VobSub, or DVB track is a series of pictures. Tabularr reads its text with Tesseract, which {page:Settings.Tools} says how to install, and the language models *Install* there downloads. A track whose language has no installed model is read with the models that are installed, so its text may read as no language Tabularr is sure of, and *Install* on the *Other Subtitle Languages* line lets it read. An image-based track while Tesseract or every model is missing keeps its `und` tag and is named in the row, so you can set it in *Edit Tracks*.
 
 ### A track in two languages keeps its tag
 
@@ -97,6 +97,6 @@ Turn on *Ask Connections to Rescan* for the run, so Plex, Jellyfin, and Emby rea
 |---|---|---|
 | Subtitle 1, SRT | English dialogue | Tagged English |
 | Subtitle 2, SRT | 8 lines of French signs | Keeps `und`, with "Subtitle 2: Tabularr is not sure which language the text is in, because there is too little text to tell. It reads most like French." |
-| Subtitle 3, PGS | English pictures | Tagged English, when Tesseract and its English model are installed. Without them it keeps `und`, with "Subtitle 3 is a picture subtitle (PGS), whose language Tabularr reads once Tesseract and its English model are installed on Settings → Media Tools, so it stays undetermined." |
+| Subtitle 3, PGS | English pictures | Tagged English, when Tesseract and its English model are installed. Without them it keeps `und`, with "Subtitle 3 is an image-based subtitle (PGS), whose language Tabularr reads once Tesseract and its English model are installed on Settings → Media Tools, so it stays undetermined." |
 
 The task monitor's line says "Set the language of 2 subtitle tracks", or "Set the language of 1 subtitle track" without Tesseract.

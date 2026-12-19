@@ -185,7 +185,7 @@ final class SettingsToolsControllerManagedTest extends TestCase
         [$tesseract, $languages] = $this->ocrRows();
 
         self::assertSame(['tesseract', 'Tesseract', 'Not installed', true], [$tesseract['package'], $tesseract['label'], $tesseract['badge'][2], $tesseract['actionable']]);
-        self::assertSame('Optional. Convert Embedded Picture Subtitles to SRT Files needs it.', $tesseract['desc']);
+        self::assertSame('Optional. Convert Embedded Image-Based Subtitles to SRT Files needs it.', $tesseract['desc']);
         self::assertSame(['sudo apt install tesseract-ocr'], $tesseract['instruction']?->commands);
         self::assertSame((new ByteFormatter())->format(15_400_601), $tesseract['size']);
         self::assertSame(['tesseract-languages', 'Other Subtitle Languages', 'Not installed', true], [$languages['package'], $languages['label'], $languages['badge'][2], $languages['actionable']]);

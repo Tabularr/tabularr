@@ -31,6 +31,7 @@ final class SubtitleConversionReport
         TrackLeftReason::EveryCueIsAnAd,
         TrackLeftReason::Empty,
         TrackLeftReason::SameAsVideo,
+        TrackLeftReason::AlreadyAdded,
         TrackLeftReason::OutsideCleaningLanguages,
         TrackLeftReason::AlreadyClean,
     ];
@@ -58,6 +59,22 @@ final class SubtitleConversionReport
         }
         if ($cleaned > 0) {
             $report = $report->withDetail(FileReportDetail::tags($cleanVerb, self::tags($outcome->cleaned), FileReportTagTone::Changed));
+        }
+
+        return self::withLeftTags($report, $outcome);
+    }
+
+    /**
+     * What a task that adds an SRT track beside each converted track did, "Added 2 SRT tracks",
+     * with the tracks each was converted from and the tracks left as they were.
+     */
+    public static function added(SubtitleConversionOutcome $outcome): FileReport
+    {
+        $dryRun = $outcome->isDryRun();
+        $count = CountFormatter::withNoun(count($outcome->converted), 'SRT track', 'SRT tracks');
+        $report = FileReport::summary(($dryRun ? 'Would add ' : 'Added ') . $count);
+        if ($outcome->converted !== []) {
+            $report = $report->withDetail(FileReportDetail::tags($dryRun ? 'Would convert from' : 'Converted from', self::tags($outcome->converted), FileReportTagTone::Changed));
         }
 
         return self::withLeftTags($report, $outcome);
@@ -156,6 +173,7 @@ final class SubtitleConversionReport
             TrackLeftReason::EveryCueIsAnAd   => 'Every cue scores as an ad',
             TrackLeftReason::Empty            => 'Empty',
             TrackLeftReason::SameAsVideo      => 'Same as in the video',
+            TrackLeftReason::AlreadyAdded     => 'Already has its SRT track',
             TrackLeftReason::OutsideCleaningLanguages => 'Outside Subtitle Languages to Clean',
             TrackLeftReason::AlreadyClean     => 'Already clean',
         };

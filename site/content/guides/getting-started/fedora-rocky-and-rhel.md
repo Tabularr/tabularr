@@ -124,7 +124,7 @@ When a firewall turns other computers away from Tabularr's port, the report says
 
 ## Add the media tools
 
-FFmpeg, MediaInfo, and MKVToolNix do the work on your files, `inotify-tools` lets Tabularr watch folders, `bzip2` unpacks the speech language model, and Tesseract reads picture subtitles as text. Some of them come from repositories your system does not have yet, and the install report gives the commands that add what is missing, in order, above the lines that say where to open Tabularr. They differ by system:
+FFmpeg, MediaInfo, and MKVToolNix do the work on your files, `inotify-tools` lets Tabularr watch folders, `bzip2` unpacks the speech language model, and Tesseract reads image-based subtitles as text. Some of them come from repositories your system does not have yet, and the install report gives the commands that add what is missing, in order, above the lines that say where to open Tabularr. They differ by system:
 
 <!-- tabs -->
 <!-- tab Fedora -->

@@ -138,7 +138,7 @@ final readonly class PackageToolReport
             HostPackage::InotifyTools,
             HostPackage::Fswatch      => 'noticing a changed file at once (scheduled scans still run)',
             HostPackage::Bzip2        => 'installing the speech language model',
-            HostPackage::Tesseract    => 'reading picture subtitles as text',
+            HostPackage::Tesseract    => 'reading image-based subtitles as text',
         };
     }
 

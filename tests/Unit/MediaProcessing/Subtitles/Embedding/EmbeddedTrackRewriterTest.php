@@ -21,6 +21,8 @@ use App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteCommandBuilder;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteVerifier;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\TrackProperties;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\TrackRewrite;
+use App\MediaProcessing\Subtitles\Embedding\SubtitleInsertionPlanFactory;
+use App\MediaProcessing\Subtitles\Embedding\SubtitleTrackAddition;
 use App\MediaProcessing\Subtitles\SubtitleHelper;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -66,6 +68,7 @@ final class EmbeddedTrackRewriterTest extends TestCase
             new RewriteCommandBuilder(ToolPaths::offPath()),
             new RewriteVerifier(),
             UnreadSourceFactory::reading(),
+            new SubtitleInsertionPlanFactory(),
         );
     }
 
@@ -277,6 +280,81 @@ final class EmbeddedTrackRewriterTest extends TestCase
 
         $this->assertTrue($result->isSuccess(), $result->getMessage());
         $this->assertSame($this->outputPath, $result->getValue());
+    }
+
+    /** One mkvmerge run adds the new track after its source, and the output is read back against the plan. */
+    public function testATrackAddedBesideItsSourceIsOneMuxThatIsVerified(): void
+    {
+        $this->helper->expects($this->once())->method('writePlaceholderIfEmpty')->with($this->contentPath)->willReturn(Result::success());
+        $this->reader->expects($this->exactly(2))->method('read')
+            ->willReturnCallback(fn(string $path): Result => Result::successWithObject(
+                $path === $this->outputPath ? self::withAddedTrack('English (Converted from ASS)') : TrackRewriteFixtures::layout('mkv-interleaved.before'),
+            ));
+        $this->tempPaths->expects($this->once())->method('forSource')->with('/media/film.mkv', 'mkv')->willReturn(Result::successWithString($this->outputPath));
+        $commands = [];
+        $this->runner->expects($this->once())->method('run')->willReturnCallback(function (CommandLine $command) use (&$commands): Result {
+            $commands[] = $command->argv();
+            $this->writeOutputs($command);
+
+            return Result::success();
+        });
+
+        $result = $this->rewriter->addBeside(new TaskRunFile('/media/film.mkv'), [
+            new SubtitleTrackAddition(TrackRewrite::atStreamIndex(5, '2805634150003268186'), $this->contentPath, 'English (Converted from ASS)'),
+        ]);
+
+        $this->assertTrue($result->isSuccess(), $result->getMessage());
+        $this->assertSame($this->outputPath, $result->getValue());
+        $this->assertSame(['--track-order', '0:0,0:1,0:2,0:3,0:4,0:5,1:0'], array_slice($commands[0], -2));
+    }
+
+    /** A mux whose output lacks the new track is discarded rather than handed on. */
+    public function testAnAdditionTheOutputDoesNotHoldIsDiscarded(): void
+    {
+        $this->helper->method('writePlaceholderIfEmpty')->willReturn(Result::success());
+        $this->readBeforeThenAfter('mkv-interleaved', 'mkv-interleaved.before');
+        $this->tempPaths->method('forSource')->willReturn(Result::successWithString($this->outputPath));
+        $this->tempPaths->expects($this->once())->method('release')->with($this->outputPath);
+        $this->runner->method('run')->willReturnCallback(function (CommandLine $command): Result {
+            $this->writeOutputs($command);
+
+            return Result::success();
+        });
+
+        $result = $this->rewriter->addBeside(new TaskRunFile('/media/film.mkv'), [
+            new SubtitleTrackAddition(TrackRewrite::atStreamIndex(5), $this->contentPath, 'English (Converted from ASS)'),
+        ]);
+
+        $this->assertTrue($result->isFailure());
+        $this->assertSame(ResultSubtype::UnexpectedValueFailure, $result->getSubtype());
+        $this->assertFileDoesNotExist($this->outputPath);
+    }
+
+    public function testAnAdditionWithNothingToAddIsANoOp(): void
+    {
+        $this->reader->expects($this->never())->method('read');
+        $this->runner->expects($this->never())->method('run');
+
+        $this->assertSame(ResultStatus::NoOp, $this->rewriter->addBeside(new TaskRunFile('/media/film.mkv'), [])->getStatus());
+    }
+
+    /** The layout of mkv-interleaved.before with an SRT track added after track 5, as mkvmerge would write it. */
+    private static function withAddedTrack(string $name): ContainerLayout
+    {
+        $json = TrackRewriteFixtures::json('mkv-interleaved.before');
+        $tracks = $json['tracks'];
+        self::assertIsArray($tracks);
+        $added = $tracks[5];
+        self::assertIsArray($added);
+        $added['id'] = 6;
+        self::assertIsArray($added['properties']);
+        $added['properties']['uid'] = '1234567890';
+        $added['properties']['track_name'] = $name;
+        $added['properties']['default_track'] = false;
+        $tracks[] = $added;
+        $json['tracks'] = $tracks;
+
+        return TrackRewriteFixtures::parse($json);
     }
 
     private static function subtitleChange(string $contentPath): TrackRewrite

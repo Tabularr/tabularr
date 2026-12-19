@@ -180,7 +180,7 @@ final readonly class SetupSafetyStep
             ToolPackage::MkvToolNix => 'Edits and extracts tracks in MKV files.',
             ToolPackage::DoviTool   => 'Converts Dolby Vision profile 7 to profile 8.1.',
             ToolPackage::SpeechLanguageModel => 'Hears which language an undetermined audio track speaks.',
-            ToolPackage::Tesseract  => 'Reads picture subtitles as text.',
+            ToolPackage::Tesseract  => 'Reads image-based subtitles as text.',
         };
     }
 

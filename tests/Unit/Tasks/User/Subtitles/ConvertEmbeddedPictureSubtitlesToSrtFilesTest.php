@@ -28,6 +28,7 @@ use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\User\Subtitles\ConvertEmbeddedPictureSubtitlesToSrtFiles;
+use App\Tasks\User\Subtitles\ImageBasedTrackReader;
 use App\Tools\Provisioning\OcrModel;
 use App\Tools\Provisioning\OcrModelCatalog;
 use App\Tools\Provisioning\OcrModels;
@@ -42,7 +43,7 @@ use Tests\Support\Tasks\LiveFileQueryFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * Convert Embedded Picture Subtitles to SRT Files reads each PGS track with the model of its
+ * Convert Embedded Image-Based Subtitles to SRT Files reads each PGS track with the model of its
  * language and holds the SRT file beside the video in Staged Files for a person to check, whatever
  * Finished Output says. A track it cannot read is named with the reason. The reading is a double
  * that answers the cues a track would give, and the extraction writes nothing.
@@ -338,16 +339,10 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
             $config,
             self::createStub(LoggerInterface::class),
             new ResultHandler($this->logs ?? FileTransferFactory::silentLogger()),
-            $mkvMerge,
-            $provider,
-            $container,
+            new ImageBasedTrackReader($mkvMerge, $provider, $container, $catalog, new OcrModels($catalog), $languageUtils, new LanguageMatcher($languageUtils), new ResultHandler($this->logs ?? FileTransferFactory::silentLogger())),
             self::createStub(SubtitleHelper::class),
             $extractor,
             $ocr,
-            $catalog,
-            new OcrModels($catalog),
-            $languageUtils,
-            new LanguageMatcher($languageUtils),
             OutputTempPaths::under($this->dir . '/tmp'),
             FileTransferFactory::sameDevice(),
             LiveFileQueryFactory::create(),

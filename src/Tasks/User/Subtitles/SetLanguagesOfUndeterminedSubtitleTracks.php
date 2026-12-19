@@ -146,8 +146,8 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
     #[SkipReason(when: 'Every subtitle track of the video carries a language, or the video has no subtitle track.')]
     private const string NO_UNDETERMINED = 'No subtitle track is undetermined';
 
-    #[SkipReason(when: 'Each undetermined subtitle track is a picture subtitle Tabularr cannot read yet, because Tesseract or its models are not installed on ' . SettingsPath::Tools->value . '. Edit Tracks sets its language by hand.', blocked: true)]
-    private const string ONLY_PICTURES = 'Every undetermined subtitle track is a picture subtitle Tabularr cannot read';
+    #[SkipReason(when: 'Each undetermined subtitle track is an image-based subtitle Tabularr cannot read yet, because Tesseract or its models are not installed on ' . SettingsPath::Tools->value . '. Edit Tracks sets its language by hand.', blocked: true)]
+    private const string ONLY_PICTURES = 'Every undetermined subtitle track is an image-based subtitle Tabularr cannot read';
 
     #[SkipReason(when: 'Tabularr is not sure of the language of any undetermined text track, because each is too short, holds two languages, reads alike in two close languages, or holds too few words of a language it knows. The lines below the result name each track and why, and Edit Tracks sets the language by hand.', blocked: true)]
     private const string NONE_SURE = 'Tabularr is not sure of the language of any undetermined subtitle track';
@@ -233,8 +233,8 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
             }
             $format = self::pictureFormat($picture);
             $notes[] = match (true) {
-                self::isReadable($picture) => self::trackName($picture) . ' is a picture subtitle (' . $format . '), whose language Tabularr reads once Tesseract and its English model are installed on ' . SettingsPath::Tools->value . ', so it stays undetermined.',
-                default => self::trackName($picture) . ' is a picture subtitle (' . $format . '), which has no text to read, so it stays undetermined.',
+                self::isReadable($picture) => self::trackName($picture) . ' is an image-based subtitle (' . $format . '), whose language Tabularr reads once Tesseract and its English model are installed on ' . SettingsPath::Tools->value . ', so it stays undetermined.',
+                default => self::trackName($picture) . ' is an image-based subtitle (' . $format . '), which has no text to read, so it stays undetermined.',
             };
         }
 
@@ -369,7 +369,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
             if (in_array($track, $pictures->toArray(), true) && $models !== []) {
                 $sample = $this->pictureOcr->sample($track->getSubtitleFile()->getRealPath(), $models, self::PICTURE_SAMPLE_CUES, $taskRunFile->getRealPath())->log($this->resultHandler, __METHOD__);
                 if ($sample->isFailure()) {
-                    return Result::commandFailure("Could not read the picture subtitle track\n" . self::trackName($track))->withCause($sample);
+                    return Result::commandFailure("Could not read the image-based subtitle track\n" . self::trackName($track))->withCause($sample);
                 }
                 $text = $sample->getValue()['text'];
                 $cueTexts = $sample->getValue()['texts'] ?? [];

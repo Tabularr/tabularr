@@ -33,12 +33,14 @@ use App\MediaProcessing\Subtitles\Cleaning\CleanFailure;
 use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaner;
 use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaningOptions;
 use App\MediaProcessing\Subtitles\Cleaning\ThresholdRemovalWords;
+use App\MediaProcessing\Subtitles\Conversion\AddedSrtTrackName;
 use App\MediaProcessing\Subtitles\Conversion\SubtitleConversionOutcome;
 use App\MediaProcessing\Subtitles\Conversion\SubtitleConverter;
 use App\MediaProcessing\Subtitles\Conversion\SubtitleTrackSummary;
 use App\MediaProcessing\Subtitles\Conversion\TrackLeftReason;
 use App\MediaProcessing\Subtitles\Embedding\EmbeddedTrackRewriter;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\TrackRewrite;
+use App\MediaProcessing\Subtitles\Embedding\SubtitleTrackAddition;
 use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingFfmpeg;
 use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingMkvMerge;
 use App\MediaProcessing\Subtitles\Fixing\EmbeddedFixOutcome;
@@ -156,32 +158,15 @@ class SubtitlesWorkflow
 
             $originalTrashFile = '';
             $wasConverted = false;
-            $canConvert = true;
-            $parseAssResult = SubtitleFormat::fromExtension($track->getExtension())->canAnalyzeAssStyling()
-                ? $this->subtitleHelper->parseAssSubtitle($track->getSubtitleFile()->getRealPath())->log($this->resultHandler, __METHOD__)
-                : null;
-            // With Convert Styled ASS on, the styling decides nothing but an empty script, so a
-            // script the parser cannot read goes to ffmpeg's conversion unread.
-            if ($parseAssResult !== null && $parseAssResult->isFailure() && !$convertStyledAss) {
-                return $parseAssResult;
+            $verdict = $this->stylingVerdict($track, $convertStyledAss);
+            if ($verdict->isFailure()) {
+                return $verdict;
             }
-            if ($parseAssResult !== null && $parseAssResult->isSuccess()) {
-                /** @var array{Events: array<string, array<int, array{Text: string, Start: string, End: string, Layer?: string, Actor?: string, MarginL?: string, MarginR?: string, MarginV?: string, Effect?: string}>>, 'V4 Styles'?: array<string, array<string, mixed>>, 'V4+ Styles'?: array<string, array<string, mixed>>} $assArray */
-                $assArray = $parseAssResult->getValue();
-                $stylingResult = $this->assSubtitleAnalyzer->styling($assArray);
-                if ($stylingResult->isFailure()) {
-                    return $stylingResult;
-                }
-                // A script with no dialogue line has nothing to convert, whatever its styles.
-                if ($stylingResult->getValue() === AssStyling::NoEvents) {
-                    $leftTracks[] = ['track' => $summary, 'reason' => TrackLeftReason::Empty];
-                    continue;
-                }
-                if (!$convertStyledAss && $stylingResult->getValue()->isStyled()) {
-                    $this->assSubtitleAnalyzer->warnUnconvertible($stylingResult->getValue());
-                    $canConvert = false;
-                }
+            if ($verdict->getValue() === TrackLeftReason::Empty) {
+                $leftTracks[] = ['track' => $summary, 'reason' => TrackLeftReason::Empty];
+                continue;
             }
+            $canConvert = $verdict->getValue() !== TrackLeftReason::Styled;
 
             if ($canConvert && $track->getExtension() === $convertFrom) {
                 if (!$dryRun) {
@@ -326,6 +311,157 @@ class SubtitlesWorkflow
         );
     }
 
+
+    /**
+     * Converts each chosen track in one of `$convertFrom` to SRT and adds the SRT track right after
+     * the track it was made from, which stays in the video as it was, with its flags. The new
+     * track takes the source track's language and flags, a title from {@see AddedSrtTrackName},
+     * and the Default flag only with `$takesDefault`, which moves the source track's Default flag
+     * to it. With `$clean` the new track is cleaned as Clean Subtitle Files cleans a file, and no
+     * other track is touched.
+     *
+     * No track copy goes to the trash, because no track of the video changes, and the video the
+     * output replaces goes to the trash whole when it is installed.
+     *
+     * @param list<string> $convertFrom The source formats by extension, such as `ass` and `vtt`.
+     * @param list<string> $languages The languages of the tracks to convert.
+     * @return Result<SubtitleConversionOutcome> The tracks it converted, as `converted`, and the
+     *                                           ones it left, with why. A dry run succeeds with
+     *                                           the tracks a real run would add and writes nothing.
+     */
+    public function extractConvertAddBeside(
+        TaskRunFile $taskRunFile,
+        SubtitleTrackCollection $tracks,
+        array $convertFrom,
+        array $languages,
+        bool $convertStyledAss = false,
+        bool $clean = false,
+        ?SubtitleCleaningOptions $options = null,
+        bool $takesDefault = false,
+        bool $finalize = true,
+    ): Result {
+        $extractResult = $this->extractCandidates(
+            $taskRunFile,
+            $tracks,
+            fn(SubtitleTrack $track): bool => in_array($track->getExtension(), $convertFrom, true) && $this->isSelected($track, $languages, null),
+        )->log($this->resultHandler, __METHOD__);
+        if ($extractResult->isFailureOrNoOp()) {
+            if ($extractResult->getStatus() === ResultStatus::Failure) {
+                return $extractResult;
+            }
+            return Result::successWithObject(SubtitleConversionOutcome::unchanged([]), $extractResult->getMessage(), LogLevel::Verbose);
+        }
+
+        /** @var list<SubtitleTrackSummary> $converted */
+        $converted = [];
+        /** @var list<array{track: SubtitleTrackSummary, reason: TrackLeftReason}> $left */
+        $left = [];
+        /** @var list<SubtitleTrackAddition> $additions */
+        $additions = [];
+        $isMkv = strtolower($taskRunFile->getExtension()) === 'mkv';
+        foreach ($extractResult->getValue() as $track) {
+            $summary = SubtitleTrackSummary::of($track);
+            $from = $track->getExtension();
+            $empty = $this->trackIsEmpty($track, SubtitleBytes::isEmpty($track->getSubtitleFile()->getRealPath())->log($this->resultHandler, __METHOD__));
+            if ($empty->isFailure()) {
+                return $empty;
+            }
+            $verdict = $empty->getValue() ? Result::successWithObject(TrackLeftReason::Empty) : $this->stylingVerdict($track, $convertStyledAss);
+            if ($verdict->isFailure()) {
+                return $verdict;
+            }
+            if ($verdict->getValue() !== null) {
+                $left[] = ['track' => $summary, 'reason' => $verdict->getValue()];
+                continue;
+            }
+
+            $convertResult = $this->subtitleConverter->convertSubtitle($track->getSubtitleFile(), $from, 'srt')->log($this->resultHandler, __METHOD__);
+            if ($convertResult->isFailure() && $convertResult->getSubtype() === ResultSubtype::FileSystemFailure) {
+                return $convertResult;
+            }
+            if ($convertResult->isFailure()) {
+                $left[] = ['track' => $summary, 'reason' => TrackLeftReason::ConversionFailed];
+                continue;
+            }
+            $this->subtitleHelper->addTempFile($track->getSubtitleFile()->getRealPath());
+            $newFile = preg_replace('/\.' . preg_quote($from, '/') . '$/', '.srt', $track->getSubtitleFile()->getRealPath()) ?? $track->getSubtitleFile()->getRealPath();
+            $track->getSubtitleFile()->updateFilePath($newFile);
+            $track->getSubtitleFile()->markModified(SubtitleChangeReason::FormatConverted);
+
+            if ($clean) {
+                // The new track is a temp file that no person has seen, so no copy of it is kept.
+                $cleaned = $this->subtitleCleaner->cleanSubtitle($track->getSubtitleFile(), $options)->log($this->resultHandler, __METHOD__);
+                if ($cleaned->getStatus() === ResultStatus::Failure && !$cleaned->getFailureReason() instanceof CleanFailure) {
+                    return $cleaned;
+                }
+            }
+
+            $converted[] = $summary;
+            $additions[] = new SubtitleTrackAddition(
+                $isMkv ? TrackRewrite::atStreamIndex($track->getId(), $track->getUid()) : TrackRewrite::atSubtitleOrdinal($track->getId()),
+                $track->getSubtitleFile()->getRealPath(),
+                AddedSrtTrackName::of($track->getTitle(), SubtitleFormat::fromExtension($from)->label()),
+                $takesDefault,
+            );
+        }
+
+        if ($additions === []) {
+            return Result::successWithObject(SubtitleConversionOutcome::unchanged($left), 'Skipping. No subtitle track was converted.', LogLevel::Verbose);
+        }
+        if ($this->runOptions->isDryRun()) {
+            return Result::successWithObject(SubtitleConversionOutcome::dryRun($converted, [], $left), 'Dry run: SRT tracks would be added.');
+        }
+
+        $added = $this->trackRewriter->addBeside($taskRunFile, $additions)->log($this->resultHandler, __METHOD__);
+        if ($added->isFailure()) {
+            return $added;
+        }
+        $embeddedTempFile = $added->getValue();
+        if ($finalize) {
+            $finalizeResult = $this->finalize($taskRunFile, $tracks, $embeddedTempFile)->log($this->resultHandler, __METHOD__);
+            if ($finalizeResult->isFailure()) {
+                return $finalizeResult;
+            }
+        }
+
+        return Result::successWithObject(SubtitleConversionOutcome::embedded($converted, [], $embeddedTempFile, $left), 'SRT tracks added.');
+    }
+
+    /**
+     * What an ASS track's styling says about converting it: null when it converts, Empty for a
+     * script with no dialogue line, and Styled for a track with styling SRT cannot keep while
+     * converting styled tracks is off. A track in another format converts. With converting styled
+     * tracks on, a script the parser cannot read goes to FFmpeg's conversion unread, and with it
+     * off the parser's failure is the answer.
+     *
+     * @return Result<TrackLeftReason|null>
+     */
+    private function stylingVerdict(SubtitleTrack $track, bool $convertStyledAss): Result
+    {
+        if (!SubtitleFormat::fromExtension($track->getExtension())->canAnalyzeAssStyling()) {
+            return Result::success();
+        }
+        $parseAssResult = $this->subtitleHelper->parseAssSubtitle($track->getSubtitleFile()->getRealPath())->log($this->resultHandler, __METHOD__);
+        if ($parseAssResult->isFailure()) {
+            return $convertStyledAss ? Result::success() : $parseAssResult;
+        }
+        /** @var array{Events: array<string, array<int, array{Text: string, Start: string, End: string, Layer?: string, Actor?: string, MarginL?: string, MarginR?: string, MarginV?: string, Effect?: string}>>, 'V4 Styles'?: array<string, array<string, mixed>>, 'V4+ Styles'?: array<string, array<string, mixed>>} $assArray */
+        $assArray = $parseAssResult->getValue();
+        $stylingResult = $this->assSubtitleAnalyzer->styling($assArray);
+        if ($stylingResult->isFailure()) {
+            return $stylingResult;
+        }
+        if ($stylingResult->getValue() === AssStyling::NoEvents) {
+            return Result::successWithObject(TrackLeftReason::Empty);
+        }
+        if (!$convertStyledAss && $stylingResult->getValue()->isStyled()) {
+            $this->assSubtitleAnalyzer->warnUnconvertible($stylingResult->getValue());
+
+            return Result::successWithObject(TrackLeftReason::Styled);
+        }
+
+        return Result::success();
+    }
 
     /**
      * @param TaskRunFile $taskRunFile
