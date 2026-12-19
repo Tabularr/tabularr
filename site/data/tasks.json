@@ -5713,7 +5713,7 @@
         "2cb5ac23": {
             "label": "Add SRT Track from Image-Based Subtitles",
             "description": "The PGS, VobSub, and DVB subtitle tracks inside a video are read as text and added to it as SRT tracks, and the image-based tracks are kept as they are. The video waits in Staged Files for a person to check the new tracks.",
-            "notice": "The video waits in Staged Files until you accept it, and it takes the video's disk space a second time until then.",
+            "notice": "The video waits for you to accept it, and until then its copy takes the video's disk space a second time.",
             "category": "subtitles",
             "labels": [
                 {
@@ -5871,8 +5871,36 @@
                     "when": "The video has no image-based subtitle track, a PGS, VobSub, or DVB track."
                 },
                 {
-                    "reason": "No image-based subtitle track of the video can be read",
-                    "when": "No image-based subtitle track of the video can be read: its language has no installed model, it is tagged undetermined, *Track Languages to Convert* leaves it out, Tesseract read no text in it, or the video already holds the SRT track an earlier run added beside it. A line for each track says which."
+                    "reason": "{count} image-based subtitle tracks cannot be read, for {reasons} different reasons",
+                    "when": "No image-based subtitle track of the video can be read, and the tracks give different reasons, such as one tagged undetermined and one whose language has no installed model. A line for each track says which. Where every track gives the same reason, that reason is the result instead."
+                },
+                {
+                    "reason": "The {container} file holds neither the language nor the colors of its VobSub subtitles, so Tabularr cannot read them",
+                    "when": "Every image-based subtitle track of the video is a VobSub track of a VOB or an MPG file, which keeps neither its language nor its colors, because a DVD keeps both in its IFO files."
+                },
+                {
+                    "reason": "Every image-based subtitle track of the video is tagged undetermined",
+                    "when": "Every image-based subtitle track of the video is tagged undetermined, so Tabularr does not know which model to read it with. *Set Languages of Undetermined Subtitle Tracks* reads the language."
+                },
+                {
+                    "reason": "*Track Languages to Convert* leaves out the language of every image-based subtitle track",
+                    "when": "*Track Languages to Convert* leaves out the language of every image-based subtitle track of the video."
+                },
+                {
+                    "reason": "Tabularr has no model to read {language}",
+                    "when": "Every image-based subtitle track of the video is in a language Tabularr has no Tesseract model of."
+                },
+                {
+                    "reason": "Tesseract's {language} model is not installed",
+                    "when": "The model of the language of every image-based subtitle track is not installed. The result says which button on Settings → Media Tools installs it."
+                },
+                {
+                    "reason": "Every image-based subtitle track already has the SRT track an earlier run added",
+                    "when": "Every image-based subtitle track of the video already has the SRT track an earlier run added beside it, found by its title and language. The result names each track."
+                },
+                {
+                    "reason": "Tesseract read no text in the image-based subtitles",
+                    "when": "Tesseract read no text in any image-based subtitle track of the video, so no SRT track was added."
                 },
                 {
                     "reason": "The stored media information is older than the file",
@@ -17721,7 +17749,7 @@
                     "key": "clean_subtitle_text",
                     "label": "Clean Subtitles After Conversion",
                     "type": "checkbox",
-                    "description": "Each new SRT track is also cleaned as Clean Subtitle Files cleans a file, which removes ads and repairs broken text. The ASS and VTT tracks and every other track stay as they are.",
+                    "description": "Each new SRT track is also cleaned, which removes ads and repairs broken text. The ASS and VTT tracks and every other track stay as they are.",
                     "default": false,
                     "heading": "Cleaning",
                     "folded": true
@@ -17743,7 +17771,7 @@
                     "key": "make_default",
                     "label": "Use as Default Track",
                     "type": "checkbox",
-                    "description": "A new SRT track takes the Default flag of the track it was converted from, which gives it up, so a player that shows the Default subtitle shows the SRT track.",
+                    "description": "A new SRT track takes the default flag of the track it was converted from, which gives it up, so a player that shows the default subtitle shows the SRT track.",
                     "default": false,
                     "folded": true
                 }

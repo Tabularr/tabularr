@@ -11,6 +11,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -127,8 +128,26 @@ final class AddSrtTrackFromImageBasedSubtitlesTest extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertSame([], $this->added);
-        self::assertSame('No image-based subtitle track of the video can be read', $outcome->report?->summary);
+        self::assertSame('Every image-based subtitle track already has the SRT track an earlier run added', $outcome->report?->summary);
         self::assertSame(['Subtitle 3 already has the SRT track English (Converted from PGS), which an earlier run added.'], self::lines($outcome));
+    }
+
+    /** Tracks left for different causes are counted in the headline, with a line for each track below it. */
+    public function testTracksLeftForDifferentCausesAreCountedWithALineForEach(): void
+    {
+        $result = $this->task([$this->track(3, 'eng', title: 'English'), $this->srt(4, 'eng', 'English (Converted from PGS)'), $this->track(5, 'und')], false)
+            ->processItem(new TaskRunFile($this->video('Movie.mkv')));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertSame([], $this->added);
+        self::assertSame('2 image-based subtitle tracks cannot be read, for 2 different reasons', $outcome->report?->summary);
+        self::assertSame([
+            'Subtitle 3 already has the SRT track English (Converted from PGS), which an earlier run added.',
+            'Subtitle 5 is tagged undetermined, so Tabularr does not know which language to read it in.',
+            NameMark::of('Set Languages of Undetermined Subtitle Tracks') . ' reads the language of a track tagged undetermined.',
+        ], self::lines($outcome));
     }
 
     public function testADryRunReadsAndAddsNothing(): void

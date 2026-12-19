@@ -7,8 +7,8 @@ namespace App\Tasks\User\Subtitles;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
-use App\Core\Utils\SettingsPath;
 use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -25,13 +25,13 @@ use App\Tools\Provisioning\OcrModels;
 use App\Tools\Provisioning\OcrModelSet;
 
 /**
- * What the two tasks that read image-based subtitles as text share: the video's subtitle tracks,
- * its image-based ones, a Blu-ray's PGS, a DVD's VobSub, and a television recording's DVB, and for
- * each track the Tesseract model it is read with, or a sentence that says why it cannot be read.
- * Convert Embedded Image-Based Subtitles to SRT Files and Add SRT Track from Image-Based Subtitles
- * both read through it and through {@see PictureSubtitleExtractor} and
- * {@see \App\MediaProcessing\Subtitles\Ocr\PictureSubtitleOcr}, so a track one of them reads the
- * other reads the same way.
+ * What Add SRT Track from Image-Based Subtitles reads of a video before it reads any picture: the
+ * video's subtitle tracks, its image-based ones, a Blu-ray's PGS, a DVD's VobSub, and a television
+ * recording's DVB, and for each track the Tesseract model it is read with, or an
+ * {@see ImageBasedTrackGap} that says why it cannot be read. The task names each gap with a skip
+ * reason of its own, and it reads the pictures through {@see PictureSubtitleExtractor} and
+ * {@see \App\MediaProcessing\Subtitles\Ocr\PictureSubtitleOcr}, as Convert Embedded Image-Based
+ * Subtitles to SRT Files does.
  */
 class ImageBasedTrackReader
 {
@@ -83,38 +83,51 @@ class ImageBasedTrackReader
     }
 
     /**
-     * The model a track is read with, or the sentence that says why it is not read: a VobSub track
-     * of a VOB or an MPG file, a track tagged undetermined, a language `$chosen` leaves out, a
-     * language with no model, or a model that is not installed.
+     * The model a track is read with, or why it is not read: a VobSub track of a VOB or an MPG
+     * file, a track tagged undetermined, a language `$chosen` leaves out, a language with no model,
+     * or a model that is not installed.
      *
      * @param list<string> $chosen The languages to read, every language with a model when empty.
+     * @param string $languagesOption The name of the option `$chosen` comes from, which a left-out
+     *                                track's line names.
      */
-    public function modelFor(TaskRunFile $taskRunFile, SubtitleTrack $track, array $chosen): OcrModel|string
+    public function modelFor(TaskRunFile $taskRunFile, SubtitleTrack $track, array $chosen, string $languagesOption): OcrModel|ImageBasedTrackGap
     {
         $name = self::trackName($track);
         $extension = strtolower($taskRunFile->getExtension());
         if (in_array($extension, self::PROGRAM_STREAMS, true) && SubtitleFormat::fromExtension($track->getExtension()) === SubtitleFormat::VobSub) {
-            return $name . ' is a VobSub track of ' . (str_starts_with($extension, 'm') ? 'an ' : 'a ') . strtoupper($extension) . ' file, which holds neither the language of the track nor its colors, so Tabularr cannot read it.';
+            return new ImageBasedTrackGap(
+                ImageBasedTrackGapKind::ProgramStream,
+                $name . ' is a VobSub track of ' . (str_starts_with($extension, 'm') ? 'an ' : 'a ') . strtoupper($extension) . ' file, which holds neither the language of the track nor its colors, so Tabularr cannot read it.',
+                container: strtoupper($extension),
+            );
         }
         if (LanguageTagChecker::isUntagged($track->getLanguageTag())) {
             // Set Languages reads only the containers Edit Tracks edits, and Convert to MKV
             // makes any other video one of them, keeping its PGS and DVB tracks.
-            return $name . ' is tagged undetermined, so Tabularr does not know which language to read it in. Set Languages of Undetermined Subtitle Tracks reads its language'
-                . (in_array($extension, VideoContainers::EDIT_TRACKS, true) ? '.' : ' once Convert to MKV has made the video an MKV file.');
+            return new ImageBasedTrackGap(
+                ImageBasedTrackGapKind::Undetermined,
+                $name . ' is tagged undetermined, so Tabularr does not know which language to read it in.',
+                NameMark::fromStars('*Set Languages of Undetermined Subtitle Tracks* reads the language of a track tagged undetermined'
+                    . (in_array($extension, VideoContainers::EDIT_TRACKS, true) ? '.' : ' once *Convert to MKV* has made the video an MKV file.')),
+            );
         }
         $code = $this->languageCode($track);
         $language = $code === '' ? $track->getLanguageTag() : $this->languageUtils->displayName($code);
         if ($chosen !== [] && !$this->languageMatcher->matches($code, $chosen)) {
-            return $name . ' is in ' . $language . ', which Track Languages to Convert leaves out.';
+            return new ImageBasedTrackGap(ImageBasedTrackGapKind::LeftOut, $name . ' is in ' . $language . ', which ' . NameMark::of($languagesOption) . ' leaves out.');
         }
         $model = $this->modelCatalog->forLanguage($code);
         if ($model === null) {
-            return $name . ' is in ' . $language . ', which Tabularr has no model to read.';
+            return new ImageBasedTrackGap(ImageBasedTrackGapKind::NoModel, $name . ' is in ' . $language . ', which Tabularr has no model to read.', language: $language);
         }
         if (!$this->models->isInstalled($model)) {
-            $button = $this->modelCatalog->setOf($model->code) === OcrModelSet::English ? 'Tesseract' : 'Other Subtitle Languages';
-
-            return $name . ' is in ' . $model->language . ', whose model is not installed. Press Install beside ' . $button . ' on ' . SettingsPath::Tools->value . '.';
+            return new ImageBasedTrackGap(
+                ImageBasedTrackGapKind::ModelNotInstalled,
+                $name . ' is in ' . $model->language . ', whose model is not installed.',
+                ($this->modelCatalog->setOf($model->code) ?? OcrModelSet::English)->installStep(),
+                $model->language,
+            );
         }
 
         return $model;

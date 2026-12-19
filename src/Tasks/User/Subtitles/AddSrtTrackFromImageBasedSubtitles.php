@@ -17,6 +17,7 @@ use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
 use App\Core\ValueCatalog;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Subtitles\Conversion\AddedSrtTrackName;
@@ -37,6 +38,7 @@ use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
+use App\Tasks\Batch\Results\SkipNote;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\SubtitleOutput;
 use App\Tasks\Batch\Results\SubtitleOutputName;
@@ -100,7 +102,7 @@ use App\Tools\Provisioning\OcrModel;
     mutatesFiles    : true,
     leavesDiscTreesWhole: true,
     notice          : [
-        'message' => 'The video waits in Staged Files until you accept it, and it takes the video\'s disk space a second time until then.',
+        'message' => 'The video waits for you to accept it, and until then its copy takes the video\'s disk space a second time.',
         'type' => 'info',
     ],
     requiredTools   : [ExternalTool::Tesseract],
@@ -121,8 +123,29 @@ class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor
     #[SkipReason(when: 'The video has no image-based subtitle track, a PGS, VobSub, or DVB track.')]
     private const string NO_IMAGE_BASED = 'The video has no image-based subtitle track';
 
-    #[SkipReason(when: 'No image-based subtitle track of the video can be read: its language has no installed model, it is tagged undetermined, *Track Languages to Convert* leaves it out, Tesseract read no text in it, or the video already holds the SRT track an earlier run added beside it. A line for each track says which.', blocked: true)]
-    private const string NONE_READABLE = 'No image-based subtitle track of the video can be read';
+    #[SkipReason(when: 'No image-based subtitle track of the video can be read, and the tracks give different reasons, such as one tagged undetermined and one whose language has no installed model. A line for each track says which. Where every track gives the same reason, that reason is the result instead.', blocked: true)]
+    private const string NONE_READABLE = '{count} image-based subtitle tracks cannot be read, for {reasons} different reasons';
+
+    #[SkipReason(when: 'Every image-based subtitle track of the video is a VobSub track of a VOB or an MPG file, which keeps neither its language nor its colors, because a DVD keeps both in its IFO files.', blocked: true)]
+    private const string PROGRAM_STREAM = 'The {container} file holds neither the language nor the colors of its VobSub subtitles, so Tabularr cannot read them';
+
+    #[SkipReason(when: 'Every image-based subtitle track of the video is tagged undetermined, so Tabularr does not know which model to read it with. *Set Languages of Undetermined Subtitle Tracks* reads the language.', blocked: true)]
+    private const string UNDETERMINED = 'Every image-based subtitle track of the video is tagged undetermined';
+
+    #[SkipReason(when: '*Track Languages to Convert* leaves out the language of every image-based subtitle track of the video.')]
+    private const string LEFT_OUT = '*Track Languages to Convert* leaves out the language of every image-based subtitle track';
+
+    #[SkipReason(when: 'Every image-based subtitle track of the video is in a language Tabularr has no Tesseract model of.', blocked: true)]
+    private const string NO_MODEL = 'Tabularr has no model to read {language}';
+
+    #[SkipReason(when: 'The model of the language of every image-based subtitle track is not installed. The result says which button on ' . SettingsPath::Tools->value . ' installs it.', blocked: true)]
+    private const string MODEL_NOT_INSTALLED = "Tesseract's {language} model is not installed";
+
+    #[SkipReason(when: 'Every image-based subtitle track of the video already has the SRT track an earlier run added beside it, found by its title and language. The result names each track.')]
+    private const string ALREADY_ADDED = 'Every image-based subtitle track already has the SRT track an earlier run added';
+
+    #[SkipReason(when: 'Tesseract read no text in any image-based subtitle track of the video, so no SRT track was added.', blocked: true)]
+    private const string NO_TEXT = 'Tesseract read no text in the image-based subtitles';
 
     public function __construct(
         Config $config,
@@ -179,21 +202,22 @@ class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor
         $planned = [];
         $notes = [];
         foreach ($images as $track) {
-            $model = $this->reader->modelFor($taskRunFile, $track, $chosen);
-            if (is_string($model)) {
-                $notes[] = $model;
+            $model = $this->reader->modelFor($taskRunFile, $track, $chosen, 'Track Languages to Convert');
+            if ($model instanceof ImageBasedTrackGap) {
+                $notes[] = self::noteOf($model);
                 continue;
             }
             $format = self::formatOf($track);
             $name = AddedSrtTrackName::of($track->getTitle(), $format);
             if (AddedSrtTrackName::alreadyIn($track, $format, $tracks)) {
-                $notes[] = ImageBasedTrackReader::trackName($track) . ' already has the SRT track ' . $name . ', which an earlier run added.';
+                $line = ImageBasedTrackReader::trackName($track) . ' already has the SRT track ' . $name . ', which an earlier run added.';
+                $notes[] = new SkipNote(TaskSkip::of(self::ALREADY_ADDED)->withDetail(FileReportDetail::text($line)), $line);
                 continue;
             }
             $planned[] = ['track' => $track, 'model' => $model, 'name' => $name];
         }
         if ($planned === []) {
-            return ItemResult::skipped(self::noneReadable($notes), 'No image-based subtitle track was read.');
+            return ItemResult::skipped(TaskSkip::fromNotes(self::NONE_READABLE, $notes), 'No image-based subtitle track was read.');
         }
         if ($this->runOptions->isDryRun()) {
             return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()->report(self::report($planned, [], $notes, true))->build());
@@ -222,7 +246,7 @@ class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor
             }
             $cues = $text->getValue();
             if ($cues['cues'] === []) {
-                $notes[] = ImageBasedTrackReader::trackName($track) . ' holds no text Tesseract could read, so no SRT track was added for it.';
+                $notes[] = new SkipNote(TaskSkip::of(self::NO_TEXT), ImageBasedTrackReader::trackName($track) . ' holds no text Tesseract could read, so no SRT track was added for it.');
                 continue;
             }
             $srtPath = $track->getSubtitleFile()->getRealPath() . '.srt';
@@ -239,7 +263,7 @@ class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor
             $read[] = ['track' => $track, 'name' => $entry['name'], 'cues' => count($cues['cues']), 'unread' => $cues['unread']];
         }
         if ($additions === []) {
-            return ItemResult::skipped(self::noneReadable($notes), 'No image-based subtitle track was read.');
+            return ItemResult::skipped(TaskSkip::fromNotes(self::NONE_READABLE, $notes), 'No image-based subtitle track was read.');
         }
 
         // Every output waits for a person, whatever Finished Output says, so the installer holds it.
@@ -250,7 +274,7 @@ class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor
         }
         $held = $this->subtitlesWorkflow->finalize($taskRunFile, $chosenTracks, $added->getValue()->path)->log($this->resultHandler, __METHOD__);
         if ($held->isFailure()) {
-            return Result::fileSystemFailure('Could not hold the new video in Staged Files')->withCause($held);
+            return Result::fileSystemFailure('Could not hold the new video for you to accept')->withCause($held);
         }
         // A track read from pictures has no text before it, so it names no track to compare with.
         $outputs = [];
@@ -280,15 +304,18 @@ class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor
         return PictureSubtitleExtractor::isDvb($track) ? SubtitleFormat::Dvb->label() : SubtitleFormat::fromExtension($track->getExtension())->label();
     }
 
-    /** @param list<string> $notes */
-    private static function noneReadable(array $notes): TaskSkip
+    /** The note of a track the reader cannot read, under the reason this task declares for its kind. */
+    private static function noteOf(ImageBasedTrackGap $gap): SkipNote
     {
-        $skip = TaskSkip::of(self::NONE_READABLE);
-        foreach ($notes as $note) {
-            $skip = $skip->withDetail(FileReportDetail::text($note));
-        }
+        $cause = match ($gap->kind) {
+            ImageBasedTrackGapKind::ProgramStream => TaskSkip::of(self::PROGRAM_STREAM, container: $gap->container),
+            ImageBasedTrackGapKind::Undetermined => TaskSkip::of(self::UNDETERMINED),
+            ImageBasedTrackGapKind::LeftOut => TaskSkip::of(self::LEFT_OUT),
+            ImageBasedTrackGapKind::NoModel => TaskSkip::of(self::NO_MODEL, language: $gap->language),
+            ImageBasedTrackGapKind::ModelNotInstalled => TaskSkip::of(self::MODEL_NOT_INSTALLED, language: $gap->language),
+        };
 
-        return $skip;
+        return new SkipNote($cause, $gap->line, $gap->step);
     }
 
     /**
@@ -297,7 +324,7 @@ class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor
      *
      * @param list<array{track: SubtitleTrack, model: OcrModel, name: string}> $planned
      * @param list<array{track: SubtitleTrack, name: string, cues: int, unread: int}> $read
-     * @param list<string> $notes
+     * @param list<SkipNote> $notes
      */
     private static function report(array $planned, array $read, array $notes, bool $dryRun): FileReport
     {
@@ -314,8 +341,8 @@ class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor
                     . ($entry['unread'] > 0 ? ' Tesseract read no text in ' . CountFormatter::withNoun($entry['unread'], 'cue, which is', 'cues, which are') . ' left out.' : '')));
             }
         }
-        foreach ($notes as $note) {
-            $report = $report->withDetail(FileReportDetail::text($note));
+        foreach (SkipNote::details($notes) as $detail) {
+            $report = $report->withDetail($detail);
         }
 
         return $report;

@@ -22,7 +22,7 @@ use App\Tasks\Batch\Results\SubtitleOutput;
 final class SubtitleOutputControls
 {
     /** Why Edit does nothing for a track of a staged output. */
-    public const string STAGED_EDIT_REFUSAL = 'Edit Subtitles opens this track once you accept the output, because it changes the video in the library and not the staged copy.';
+    public const string STAGED_EDIT_REFUSAL = 'This track can be edited once you accept the output, because editing changes the video in the library and not the staged copy.';
 
     /**
      * The controls of each output, read from the staged output `$stagedIndex` of staged row
