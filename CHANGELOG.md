@@ -968,6 +968,20 @@ All notable changes to this project are documented here. The format follows
 - **Library — The library band says a library is not counted yet before its first count.** Until
   Update Library Statistics first counts a library, its Recently Added shelf says "Not counted yet"
   rather than "Nothing in the last 30 days", which stated the result of a count that had not run.
+  The History section of its drawer says "Not counted yet" too, rather than saying nothing in the
+  library carries an added date.
+- **Library — A click in the Media Table no longer waits behind the path bar.** The path bar asked
+  the server twice for each click whether each folder it shows holds a subfolder, and the server
+  asked the disk about every entry of a library folder before it answered, which took almost five
+  seconds for a large library on a network share and held both web workers, so the title's detail
+  waited. The path bar now asks once per click, keeps each answer while the page is open, and asks
+  again about the folder a person opens, and the server stops at the first few entries that hold a
+  folder.
+- **Tasks — The Task Dashboard shows the leading failure reason of a run by what the run stored.**
+  A run keeps whether its message is the sentence that counts its failures, so the dashboard shows
+  the run's leading failure reason in place of that sentence without matching its words, and a
+  sentence reworded later keeps its runs' reasons. A run stored before the update shows the same
+  reason as before.
 - **Tasks — The progress card of a queued task says Queued.** The Monitor window of a queued run
   names what it waits for above, such as "Waiting for Library Scan #6000 to finish.", and its
   progress card no longer adds "Waiting for an available worker." whatever it waits for.
