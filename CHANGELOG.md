@@ -82,7 +82,8 @@ All notable changes to this project are documented here. The format follows
   library stays as it is until you accept. The other steps of Edit Subtitles say they work on the
   track once you accept the output. A video whose clock starts far from 0, such as one cut out of a
   longer recording, shows the track's cues on the clock the player and the waveform show, as its
-  library file does, and saving moves no cue you left.
+  library file does, its Compare beside the track it was made from shows each cue at one time, and
+  saving moves no cue you left.
 - **Tasks — Every task that writes subtitle tracks into a video lists them for View, Compare, and
   Edit.** Convert Embedded ASS to SRT, Convert Embedded VTT to SRT, Clean, Fix, Sync, and Trim
   Embedded Subtitles, Remove ASS Tags from Embedded SRT, Fix ASS Subtitle Playback, and Add Blank
