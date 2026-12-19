@@ -51,7 +51,10 @@ class SrtFile
     /** @var list<SrtLine> The cues the finalizer removed as empty. */
     private array $droppedLines = [];
 
-    /** Whether this run gets the English OCR repairs, which {@see EnglishRepairRule} decides once the cues are read. */
+    /** The ISO 639-2 code of the language whose repairs this run makes, which {@see RepairLanguageRule} decides once the cues are read, or null for none. */
+    private ?string $repairLanguage = null;
+
+    /** Whether this run gets the repairs of English alone, such as a possessive split from its name. */
     private bool $englishRepairs = false;
 
     /** Whether this run writes question marks back as the music notes they were, which {@see LostMusicNotes} decides once the cues are read. */
@@ -76,7 +79,7 @@ class SrtFile
         private readonly SubFixerTextTools    $utils,
         private readonly SrtLineFactory       $srtLineFactory,
         /** Whether the subtitle gets the English OCR repairs, which its name or its text decides once the cues are read. */
-        private readonly EnglishRepairRule    $englishRepairRule,
+        private readonly RepairLanguageRule   $repairLanguageRule,
         /** The subtitle's text when a caller supplies it, so the file at `$realPath` is never read. */
         private readonly ?string              $sourceText = null,
         /**
@@ -111,7 +114,8 @@ class SrtFile
         $this->readRefusal = null;
         $this->parseLines();
         $cueText = implode("\n", array_map(static fn(TracedCue $cue): string => $cue->text, $this->sourceCues));
-        $this->englishRepairs = $this->englishRepairRule->appliesTo($cueText);
+        $this->repairLanguage = $this->repairLanguageRule->languageOf($cueText);
+        $this->englishRepairs = $this->repairLanguage === 'eng';
         $this->lostMusicNotes = $this->englishRepairs && LostMusicNotes::foundIn($this->textBeforeClean ?? $cueText);
         // No step runs while the text rules do, because each rule records its own reason.
         $this->initLines();
@@ -540,13 +544,11 @@ class SrtFile
             $this->applyInitReplacements($line, $text, [
                 '/\h{4,}/um' => ' -- '], FixRule::LongSpace);
 
-            // The repairs of what OCR misreads, which the OCR task makes from the same list. An
-            // English OCR slip elsewhere is a word in another language: French and Italian write
-            // l' and a lone i, so the English ones run only for English or no language.
-            if ($this->englishRepairs) {
-                foreach (OcrMisreadings::of('eng') as [$rule, $patterns]) {
-                    $this->applyInitReplacements($line, $text, $patterns, $rule);
-                }
+            // The repairs of what OCR misreads in the subtitle's language, which the OCR task makes
+            // from the same list. A misreading in one language is a word in another, as French
+            // writes l' and Italian a lone i, so a subtitle gets only its own language's list.
+            foreach (OcrMisreadings::of($this->repairLanguage ?? '') as [$rule, $patterns]) {
+                $this->applyInitReplacements($line, $text, $patterns, $rule);
             }
 
             // fix I"m duck"s can"t I��m I''m
@@ -594,8 +596,7 @@ class SrtFile
                 OverrideCodes::skipping('/(?<=\d)([:,])(?=[a-zA-Z])/m')                                                                         => '$1 '], FixRule::SpaceAfterPunctuation);
 
             // A possessive that OCR split from its name, as in sarah 's fate. Dutch writes 's
-            // apart from the word before it, as in dan 's avonds, so this runs only for
-            // English or no language.
+            // apart from the word before it, as in dan 's avonds, so this runs only for English.
             if ($this->englishRepairs) {
                 $this->applyInitReplacements($line, $text, [
                     '/ \'s /m' => '\'s '], FixRule::SplitPossessive);

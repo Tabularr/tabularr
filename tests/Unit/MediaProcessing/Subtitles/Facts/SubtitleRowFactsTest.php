@@ -224,6 +224,29 @@ final class SubtitleRowFactsTest extends TestCase
         self::assertArrayNotHasKey(SubtitleRowFacts::COMPARE_KIND, $facts, 'No Too few lines beside May be forced.');
     }
 
+    /**
+     * A comparison that is not sure, Too few lines or Timing unclear, is a note only while the
+     * audio has not checked the subtitle, because a check against the audio answers what the note
+     * leaves open, whatever it found.
+     */
+    public function testAnUnsureComparisonIsANoteOnlyUntilTheAudioHasChecked(): void
+    {
+        $comparison = SubtitleComparison::of(SubtitleTimingMatch::tooFewLines(14, 477), 'the English subtitle inside the video', 'track:text:order:2', 5);
+        $describe = static fn(bool $audioChecked): array => self::byKind(SubtitleRowFacts::describe(self::facts(1_000, 120 * self::MINUTE), 122 * self::MINUTE, 23.976, comparison: $comparison, language: SubtitleTextLanguages::english(), audioChecked: $audioChecked)->facts());
+
+        self::assertSame('Too few lines', $describe(false)[SubtitleRowFacts::COMPARE_KIND]['label'] ?? null);
+        self::assertArrayNotHasKey(SubtitleRowFacts::COMPARE_KIND, $describe(true));
+    }
+
+    /** A comparison that found an offset is a fact whether or not the audio has checked the subtitle. */
+    public function testAComparisonThatFoundAnOffsetStaysAfterTheAudioCheck(): void
+    {
+        $comparison = SubtitleComparison::of(new SubtitleTimingMatch(true, SubtitleTimingMethod::Text, -1400, SubtitleSpeed::None, 300, 320, 330, 0.9), 'the English subtitle inside the video', 'track:text:order:2', 5);
+        $facts = self::byKind(SubtitleRowFacts::describe(self::facts(1_000, 120 * self::MINUTE), 122 * self::MINUTE, 23.976, comparison: $comparison, language: SubtitleTextLanguages::english(), audioChecked: true)->facts());
+
+        self::assertTrue($facts[SubtitleRowFacts::COMPARE_KIND]['warns'] ?? false);
+    }
+
     /** A subtitle whose few lines spread over the whole video says it too, where the length alone said nothing. */
     public function testFewLinesOverTheWholeVideoMayBeForcedWithNoOtherSubtitle(): void
     {
