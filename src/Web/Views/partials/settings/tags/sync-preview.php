@@ -142,9 +142,9 @@ $pillClass = static fn(string $tone): string => match ($tone) {
             <div class="modal-body">
                 <?php if ($message !== null): ?>
                     <?php if ($refusalReason === TagSyncSettingsRefusal::MissingFilters || $stale): ?>
-                        <?= Callout::html(ViewEscape::escape($message), CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['role' => 'alert'], extra: 'ttag-preview-notice') ?>
+                        <?= Callout::html(OptionName::marked($message), CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['role' => 'alert'], extra: 'ttag-preview-notice') ?>
                     <?php else: ?>
-                        <?= Callout::html(ViewEscape::escape($message), CalloutTone::Danger, Icon::StatusError, small: true, attributes: ['role' => 'alert'], extra: 'ttag-preview-notice') ?>
+                        <?= Callout::html(OptionName::marked($message), CalloutTone::Danger, Icon::StatusError, small: true, attributes: ['role' => 'alert'], extra: 'ttag-preview-notice') ?>
                     <?php endif; ?>
                 <?php endif; ?>
                 <?php if ($origin === 'mode'): ?>
@@ -232,7 +232,7 @@ $pillClass = static fn(string $tone): string => match ($tone) {
                                                     <span class="<?= ViewEscape::escape($pillClass($pill['tone'])) ?>"><?= ViewEscape::escape($pill['text']) ?></span>
                                                 <?php endforeach; ?>
                                                 <?php if ($row['note'] !== ''): ?>
-                                                    <span class="ttag-sync-row-note"><?= ViewEscape::escape($row['note']) ?><?php if ($row['noteFilter'] !== null): ?>: <?= TagFilterText::html($row['noteFilter']) ?><?php endif; ?></span>
+                                                    <span class="ttag-sync-row-note"><?= OptionName::marked($row['note']) ?><?php if ($row['noteFilter'] !== null): ?>: <?= TagFilterText::html($row['noteFilter']) ?><?php endif; ?></span>
                                                 <?php endif; ?>
                                             </div>
                                         </td>

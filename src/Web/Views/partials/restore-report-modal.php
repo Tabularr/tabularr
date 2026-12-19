@@ -161,7 +161,7 @@ $when = static function (string $utc) use ($dateFormatter): string {
                     <label>Needs Your Attention</label>
                     <ul class="report-notes">
                         <?php foreach ($outcome->notes as $note): ?>
-                            <li><?= ViewEscape::escape($note) ?></li>
+                            <li><?= OptionName::marked($note) ?></li>
                         <?php endforeach; ?>
                     </ul>
                 </div>

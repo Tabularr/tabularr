@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 use App\Core\Utils\Cast;
 use App\Web\Presenters\InlineStatus;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\StatusTone;
-use App\Web\Presenters\ViewEscape;
 use App\Web\Services\SelectionFileListing;
 
 /**
@@ -33,11 +33,11 @@ if ($listingGroups === []) {
 }
 ?>
 <details class="ctx-dialog-affected" data-file-listing>
-    <summary class="ctx-dialog-affected-summary"><?= ViewEscape::escape($listingSummary) ?></summary>
+    <summary class="ctx-dialog-affected-summary"><?= OptionName::marked($listingSummary) ?></summary>
     <div class="ctx-dialog-affected-list">
         <?php require __DIR__ . '/_file-listing-groups.php'; ?>
     </div>
 </details>
 <?php if ($listingMore > 0): ?>
-    <?= InlineStatus::markupHtml('<strong>' . ViewEscape::escape(SelectionFileListing::moreSentence($listingMore, $listingFate)) . '</strong>', StatusTone::Warning, extra: 'ctx-dialog-affected-more') ?>
+    <?= InlineStatus::markupHtml('<strong>' . OptionName::marked(SelectionFileListing::moreSentence($listingMore, $listingFate)) . '</strong>', StatusTone::Warning, extra: 'ctx-dialog-affected-more') ?>
 <?php endif; ?>

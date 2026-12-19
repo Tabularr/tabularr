@@ -11,6 +11,7 @@ use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\FileIcon;
 use App\Web\Presenters\FileNameText;
 use App\Web\Presenters\OptionLines;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\Spinner;
 use App\Web\Presenters\TrackFlag;
 use App\Web\Presenters\ViewEscape;
@@ -162,7 +163,7 @@ $flagChoices = ['keep' => 'Keep', 'on' => 'On', 'off' => 'Off'];
                             <input type="text" class="control control--sm<?= $row['title']['changed'] ? ' is-modified' : '' ?>" data-label-field="title"
                                    value="<?= ViewEscape::escape($row['title']['value']) ?>" placeholder="No title" aria-label="Title"
                                    spellcheck="false" autocomplete="off" data-action-change="subtitles.label-field">
-                            <?php if ($row['note'] !== ''): ?><div class="sm-row-note"><?= ViewEscape::escape($row['note']) ?></div><?php endif; ?>
+                            <?php if ($row['note'] !== ''): ?><div class="sm-row-note"><?= OptionName::marked($row['note']) ?></div><?php endif; ?>
                         <?php endif; ?>
                     </td>
                     <td class="sm-col-state">
@@ -202,7 +203,7 @@ $flagChoices = ['keep' => 'Keep', 'on' => 'On', 'off' => 'Off'];
                     <button type="button" class="btn btn--sm" data-recheck="subtitle-step" data-action="subtitles.step-refresh"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Check Again</button>
                 <?= EmptyState::close() ?>
             <?php elseif ($cues['state'] !== 'ready'): ?>
-                <?= EmptyState::open(small: true, error: true, tag: 'p') ?><?= ViewEscape::escape($cues['reason'] !== '' ? $cues['reason'] : 'The subtitle could not be read.') ?><?= EmptyState::close('p') ?>
+                <?= EmptyState::open(small: true, error: true, tag: 'p') ?><?= OptionName::marked($cues['reason'] !== '' ? $cues['reason'] : 'The subtitle could not be read.') ?><?= EmptyState::close('p') ?>
             <?php elseif ($cues['rows'] === []): ?>
                 <?= EmptyState::open(small: true, tag: 'p') ?>The subtitle has no cues.<?= EmptyState::close('p') ?>
             <?php else: ?>

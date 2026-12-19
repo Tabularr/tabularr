@@ -89,7 +89,7 @@ foreach ($items as $item) {
 ?>
 <?php if ($error !== ''): ?>
     <div class="settings-section-rows">
-        <?= Callout::html(ViewEscape::escape($error), CalloutTone::Danger, Icon::StatusError, attributes: ['role' => 'alert']) ?>
+        <?= Callout::html(OptionName::marked($error), CalloutTone::Danger, Icon::StatusError, attributes: ['role' => 'alert']) ?>
     </div>
 <?php elseif ($items === []): ?>
     <p class="data-table-caption">No backup file was found. <?= OptionName::html('Create Backup') ?> writes one to the backup folder.</p>
@@ -123,7 +123,7 @@ foreach ($items as $item) {
                 <td class="data-table__fill">
                     <span class="data-table__cut"><span class="data-table__cut-head"<?= ValueTitle::attribute($item->backupName) ?>><?= ViewEscape::name($item->backupName) ?></span><?php if (str_ends_with($item->backupPath, GzipFile::SUFFIX)): ?><span class="data-table__cut-tail"> <?= Badge::html('gz', BadgeTone::Muted, attributes: ['data-tooltip' => 'Compressed with gzip']) ?></span><?php endif; ?></span>
                     <?php if ($endReason !== ''): ?>
-                        <span class="data-table__whole data-table__muted" data-backup-end-reason><?= ViewEscape::escape($endReason) ?></span>
+                        <span class="data-table__whole data-table__muted" data-backup-end-reason><?= OptionName::marked($endReason) ?></span>
                     <?php endif; ?>
                 </td>
                 <td class="data-table__num"><?= $running || $endReason !== '' ? '' : ViewEscape::escape($formatBytes($item->backupSizeBytes)) ?></td>

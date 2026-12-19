@@ -28,6 +28,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
@@ -1780,7 +1781,7 @@ class TaskJobRepository
 
         $ids = array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $rows->getValue());
 
-        return Result::successWithArray(array_values($ids), 'Runs started by Run Again read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray(array_values($ids), NameMark::fromStars('Runs started by *Run Again* read.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

@@ -132,9 +132,9 @@ require __DIR__ . '/_header-sub.php';
             <?php if (isset($errors[$id])): ?>
                 <p class="ttag-sync-app-error" role="alert"><?= OptionName::marked($errors[$id]) ?></p>
             <?php elseif ($state === 'error'): ?>
-                <p class="ttag-sync-app-error"<?= ValueTitle::attribute((string) $lastError) ?>><?= ViewEscape::escape((string) $lastError) ?></p>
+                <p class="ttag-sync-app-error"<?= ValueTitle::attribute((string) $lastError) ?>><?= OptionName::marked((string) $lastError) ?></p>
             <?php elseif ($card->reviewError !== null): ?>
-                <p class="ttag-sync-app-error"<?= ValueTitle::attribute($card->reviewError) ?>>Could not list the tags waiting for review. <?= ViewEscape::escape($card->reviewError) ?></p>
+                <p class="ttag-sync-app-error"<?= ValueTitle::attribute($card->reviewError) ?>>Could not list the tags waiting for review. <?= OptionName::marked($card->reviewError) ?></p>
             <?php endif; ?>
         </article>
     <?php endforeach; ?>

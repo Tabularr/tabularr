@@ -8,6 +8,7 @@ use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\Brand;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -45,11 +46,11 @@ $servedInClear = (bool) ($servedInClear ?? false);
     </div>
 
     <?php if ($error !== ''): ?>
-        <?= Callout::html(ViewEscape::escape($error), CalloutTone::Danger, attributes: ['role' => 'alert'], extra: 'auth-error') ?>
+        <?= Callout::html(OptionName::marked($error), CalloutTone::Danger, attributes: ['role' => 'alert'], extra: 'auth-error') ?>
     <?php endif; ?>
 
     <?php if ($notice !== ''): ?>
-        <?= Callout::html(ViewEscape::escape($notice), CalloutTone::Info, attributes: ['role' => 'status'], extra: 'auth-note') ?>
+        <?= Callout::html(OptionName::marked($notice), CalloutTone::Info, attributes: ['role' => 'status'], extra: 'auth-note') ?>
     <?php endif; ?>
 
     <?php if ($servedInClear): ?>

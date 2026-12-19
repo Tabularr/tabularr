@@ -7,6 +7,7 @@ use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\FileIcon;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\TrackFlag;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
@@ -125,7 +126,7 @@ $tracksId = 'sm-tracks-' . $video->videoId;
                     <button type="button" class="menu-item" role="menuitemcheckbox" aria-checked="false" data-source="<?= ViewEscape::escape($track->id) ?>" data-action="subtitles.check-chip"><i class="<?= Icon::SelectedCheck->classes() ?> menu-item-check" aria-hidden="true"></i><span class="menu-item-label"><?= ViewEscape::escape($languageLabel($track) . ', ' . $track->label()) ?></span></button>
                 <?php endforeach; ?>
             </span></span><?php endif; ?></span>
-        <span class="sm-stt"><?= ViewEscape::escape($video->summary()) ?></span>
+        <span class="sm-stt"><?= OptionName::marked($video->summary()) ?></span>
     </div>
     <div class="sm-tracks" role="group" id="<?= ViewEscape::escape($tracksId) ?>"<?= $video->open ? '' : ' hidden' ?>>
 <?= $rowsHtml ?>

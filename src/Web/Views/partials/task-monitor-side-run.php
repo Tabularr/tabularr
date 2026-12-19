@@ -5,6 +5,7 @@ use App\Core\Utils\DateFormatter;
 use App\Tasks\Jobs\TaskJob;
 use App\Web\Help\HelpTopic;
 use App\Web\Presenters\LearnMore;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\TaskMonitorSidePanel;
 use App\Web\Presenters\ViewEscape;
 
@@ -52,7 +53,7 @@ $taskPage = LearnMore::html(HelpTopic::task($job->taskKey), $helpTopics ?? null)
         <?php $targetDescription = TaskMonitorSidePanel::targetDescription($job, $dateFormatter); ?>
         <?php if ($targetDescription !== ''): ?>
             <dt>Target</dt>
-            <dd><?= ViewEscape::escape($targetDescription) ?></dd>
+            <dd><?= OptionName::marked($targetDescription) ?></dd>
         <?php endif; ?>
         <dt>Started</dt>
         <dd><?= $time($job->startedAt) ?></dd>

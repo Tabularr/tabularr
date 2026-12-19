@@ -11,6 +11,7 @@ use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\LineParts;
 use App\Web\Presenters\MediaLocationReviewPresenter;
 use App\Web\Presenters\NoBreakText;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
@@ -29,7 +30,7 @@ $error = is_string($error ?? null) ? $error : '';
 
 if ($preview === null) {
     ?>
-    <?= Callout::open(CalloutTone::Danger, Icon::ErrorAlert, small: true, break: true, attributes: ['role' => 'alert']) ?><span><?= ViewEscape::escape($error !== '' ? $error : 'The preview could not be read.') ?></span>
+    <?= Callout::open(CalloutTone::Danger, Icon::ErrorAlert, small: true, break: true, attributes: ['role' => 'alert']) ?><span><?= OptionName::marked($error !== '' ? $error : 'The preview could not be read.') ?></span>
     <?= Callout::close() ?>
     <?php
     return;

@@ -7,6 +7,7 @@ use App\Web\Presenters\Brand;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\ClaimCodePlace;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -35,7 +36,7 @@ $lostData ??= null;
     </div>
 
     <?php if ($error !== ''): ?>
-        <?= Callout::html(ViewEscape::escape($error), CalloutTone::Danger, attributes: ['role' => 'alert'], extra: 'auth-error') ?>
+        <?= Callout::html(OptionName::marked($error), CalloutTone::Danger, attributes: ['role' => 'alert'], extra: 'auth-error') ?>
     <?php endif; ?>
 
     <?php if ($lostData !== null): ?>
@@ -56,7 +57,7 @@ $lostData ??= null;
     <?= Callout::open(extra: 'auth-note', tag: 'p') ?>
         <span>
             Tabularr opens once its claim code is entered, so only an administrator of the computer it runs on can set it up.
-            <?= ViewEscape::escape($codePlace->sentence) ?>
+            <?= OptionName::marked($codePlace->sentence) ?>
             <?php if ($codePlace->command !== ''): ?>
                 <code class="auth-command"><?= $codePlace->commandHtml() ?></code>
             <?php endif; ?>

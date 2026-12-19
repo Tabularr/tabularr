@@ -7,6 +7,7 @@ use App\Web\Help\HelpDialog;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\ModalChrome;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\TitleTagChip;
 use App\Web\Presenters\ViewEscape;
 
@@ -49,7 +50,7 @@ foreach ($starters as $starter) {
                                 <div class="ttag-starter-text">
                                     <span class="ttag-starter-name"><?= ViewEscape::name($starter['name']) ?></span>
                                     <?= TitleTagChip::render(['label' => $starter['tag']['label'], 'color' => $starter['tag']['color'], 'icon' => $starter['tag']['icon']]) ?>
-                                    <p class="ttag-starter-desc"><?= ViewEscape::escape($starter['description']) ?></p>
+                                    <p class="ttag-starter-desc"><?= OptionName::marked($starter['description']) ?></p>
                                 </div>
                                 <button type="button" class="btn btn--ghost btn--sm"
                                         hx-post="/ui/tags/rules/starters/add" hx-vals="<?= ViewEscape::jsonAttribute(['id' => $starter['id']]) ?>"

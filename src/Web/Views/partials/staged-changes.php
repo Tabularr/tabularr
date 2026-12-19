@@ -6,6 +6,7 @@ use App\Core\Utils\Cast;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Diff\CueDiff;
 use App\Web\Presenters\EmptyState;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -71,4 +72,4 @@ $leftOut = is_array($leftOut ?? null) ? $leftOut : ['item' => '', 'items' => []]
 <?php elseif ($changes['subtitle'] !== null): ?>
     <?= EmptyState::line($subtitleError !== '' ? $subtitleError : 'The subtitle could not be compared.', error: true, extra: 'sf-subtitle-diff') ?>
 <?php endif; ?>
-<p class="sf-foot-note"><?= ViewEscape::escape($changes['footnote']) ?></p>
+<p class="sf-foot-note"><?= OptionName::marked($changes['footnote']) ?></p>

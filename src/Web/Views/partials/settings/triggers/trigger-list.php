@@ -71,7 +71,7 @@ $presetLine = static function (string ...$names): string {
 ?>
 <?php if ($error !== ''): ?>
     <?= Callout::open(CalloutTone::Danger, Icon::StatusError, small: true, attributes: ['role' => 'alert']) ?>
-        <span><?= ViewEscape::escape($error) ?></span>
+        <span><?= OptionName::marked($error) ?></span>
     <?= Callout::close() ?>
 <?php endif; ?>
 
@@ -113,13 +113,13 @@ $presetLine = static function (string ...$names): string {
                         <td class="data-table__fill triggers-trigger">
                             <span class="data-table__line"<?= ValueTitle::attribute($trigger->name) ?>><span class="triggers-name"><?= ViewEscape::name($trigger->name) ?></span></span>
                             <?php if ($offReason !== ''): ?>
-                                <span class="data-table__line" role="note" tabindex="0" data-tooltip="<?= ViewEscape::escape($offReason) ?>"><span class="triggers-problem"><?= StateDot::html(StateDotTone::Warning) ?> <?= ViewEscape::escape($offReason) ?></span></span>
+                                <span class="data-table__line" role="note" tabindex="0" data-tooltip="<?= ViewEscape::escape($offReason) ?>"><span class="triggers-problem"><?= StateDot::html(StateDotTone::Warning) ?> <?= OptionName::marked($offReason) ?></span></span>
                             <?php elseif (!$trigger->isEnabled && trim($trigger->offReason ?? '') !== ''): ?>
                                 <?php $stayedOff = trim($trigger->offReason ?? ''); ?>
                                 <span class="data-table__line" role="note" tabindex="0" data-turned-off-note data-tooltip="<?= ViewEscape::escape($stayedOff) ?>"><span class="triggers-problem"><?= StateDot::html(StateDotTone::Warning) ?> <?= ViewEscape::escape($stayedOff) ?></span></span>
                             <?php elseif ($trigger->retiredHookPath !== null): ?>
                                 <?php $urlNote = 'Its URL changed. Copy URL, then paste it into ' . $row['sourceLabel'] . ' in place of ' . $trigger->retiredHookPath . '.'; ?>
-                                <span class="data-table__whole" role="note" tabindex="0" data-tooltip="<?= ViewEscape::escape($urlNote) ?>"><span class="triggers-problem"><?= StateDot::html(StateDotTone::Warning) ?> <?= ViewEscape::escape($urlNote) ?></span></span>
+                                <span class="data-table__whole" role="note" tabindex="0" data-tooltip="<?= ViewEscape::escape($urlNote) ?>"><span class="triggers-problem"><?= StateDot::html(StateDotTone::Warning) ?> <?= OptionName::marked($urlNote) ?></span></span>
                             <?php elseif ($row['tokenProblem'] !== '' || $row['optionProblem'] !== ''): ?>
                                 <span class="data-table__line" role="note" tabindex="0" data-tooltip="<?= ViewEscape::escape(trim($row['tokenProblem'] . ' ' . $row['optionProblem'])) ?>"><span class="triggers-problem"><?= StateDot::html(StateDotTone::Warning) ?> <?= ViewEscape::escape(trim($row['tokenProblem'] . ' ' . $row['optionProblem'])) ?></span></span>
                             <?php endif; ?>

@@ -13,6 +13,7 @@ use App\Web\Presenters\HelpIcon;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\ModalArt;
 use App\Web\Presenters\ModalChrome;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\OptionReason;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\ValueTitle;
@@ -87,7 +88,7 @@ $optionRowHtml = static function (array $answer, string $name, bool $checked, st
         . ($noteId !== '' ? ' aria-describedby="' . ViewEscape::escape($noteId) . '"' : '') . $offReason->controlAttributesHtml()
         . ($enabled && $checked ? ' checked' : '') . ($enabled ? '' : ' disabled') . $extraAttributesHtml . '>'
         . '<span>' . ViewEscape::escape($label) . '</span></label>' . $tip->helpIconHtml() . '</div>'
-        . ($noteId !== '' ? '<small class="field-help" id="' . ViewEscape::escape($noteId) . '">' . ViewEscape::escape($note) . '</small>' : '')
+        . ($noteId !== '' ? '<small class="field-help" id="' . ViewEscape::escape($noteId) . '">' . OptionName::marked($note) . '</small>' : '')
         . $offReason->reasonHtml() . '</div>';
 };
 
@@ -172,7 +173,7 @@ $checkedFor = static fn(string $name, bool $default): bool => $firstRender ? $de
                                 <p class="ctx-dialog-note"<?= ValueTitle::attribute($showPath($folders[0])) ?>><?= ViewEscape::shownPath($showPath($folders[0])) ?></p>
                             <?php endif; ?>
                             <?php if ($hiddenNote !== ''): ?>
-                                <p class="ctx-dialog-note"><?= ViewEscape::escape($hiddenNote) ?></p>
+                                <p class="ctx-dialog-note"><?= OptionName::marked($hiddenNote) ?></p>
                             <?php endif; ?>
                             <?php
                             $listing = (array) ($modeData['listing'] ?? []);
@@ -270,7 +271,7 @@ $checkedFor = static fn(string $name, bool $default): bool => $firstRender ? $de
                             </div>
                         </details>
                         <?php if ($titleListingMore > 0): ?>
-                            <?= InlineStatus::markupHtml('<strong>' . ViewEscape::escape(SelectionFileListing::moreSentence($titleListingMore, SelectionFileListing::MORE_TRASH)) . '</strong>', StatusTone::Warning, extra: 'ctx-dialog-affected-more') ?>
+                            <?= InlineStatus::markupHtml('<strong>' . OptionName::marked(SelectionFileListing::moreSentence($titleListingMore, SelectionFileListing::MORE_TRASH)) . '</strong>', StatusTone::Warning, extra: 'ctx-dialog-affected-more') ?>
                         <?php endif; ?>
                         <?php if ($outside > 0): ?>
                             <p class="ctx-dialog-note"><?= ViewEscape::escape(CountFormatter::withNoun($outside, 'selected file belongs', 'selected files belong')) ?> to no title and <?= $outside === 1 ? 'stays' : 'stay' ?> where <?= $outside === 1 ? 'it is' : 'they are' ?>.</p>

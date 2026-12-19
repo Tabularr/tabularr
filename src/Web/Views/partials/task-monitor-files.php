@@ -126,7 +126,7 @@ $showsFoundNote = $foundChoice !== null && !empty($listed) && in_array($tab, [Ta
 
 <div class="tm-rows" id="tm-rows" data-current-media-file-id="<?= ViewEscape::escape($inFlightMediaFileId) ?>" data-report-unit="<?= ViewEscape::escape($reportUnit->value) ?>">
     <?php if ($showsClearedFiles && !$clearedEmpty): ?>
-        <?= Callout::open(small: true, attributes: ['id' => 'task-monitor-noops-cleared', 'role' => 'note'], extra: 'tm-cleared-note') ?><?= ViewEscape::escape($clearedNote) ?><?= Callout::close() ?>
+        <?= Callout::open(small: true, attributes: ['id' => 'task-monitor-noops-cleared', 'role' => 'note'], extra: 'tm-cleared-note') ?><?= OptionName::marked($clearedNote) ?><?= Callout::close() ?>
     <?php endif; ?>
     <?php if ($showsFoundNote): ?>
         <?= Callout::open(small: true, attributes: ['id' => 'task-monitor-found-note', 'role' => 'note'], extra: 'tm-cleared-note') ?>A <?= ViewEscape::escape($rowNoun) ?> you uncheck here is found again by the next run, while <?= OptionName::html('Exclude Path Patterns') ?> on <?= AppLink::html(SettingsDestination::Scanning, setting: 'library.exclude.ignore_patterns', label: SettingsPath::Scanning->value) ?> keeps a file out of every run.<?= Callout::close() ?>
@@ -137,7 +137,7 @@ $showsFoundNote = $foundChoice !== null && !empty($listed) && in_array($tab, [Ta
                 <?php if ($clearedEmpty): ?>
                     <?= EmptyState::textOpen() ?>
                         <span class="empty-state__title" id="task-monitor-noops-cleared">Skipped and unchanged files cleared</span>
-                        <span class="empty-state__hint"><?= ViewEscape::escape($clearedNote) ?></span>
+                        <span class="empty-state__hint"><?= OptionName::marked($clearedNote) ?></span>
                     <?= EmptyState::textClose() ?>
                 <?php elseif ($searching || $tab !== TaskMonitorTab::All): ?>
                     <?= EmptyState::textOpen() ?>

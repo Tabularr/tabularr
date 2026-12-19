@@ -92,7 +92,7 @@ $appConnections = is_array($appConnections ?? null) ? $appConnections : [];
                         <div class="modal-form-control">
                             <div id="wizard-preset"
                                  data-combo="<?= ViewEscape::jsonAttribute($presetComboConfig) ?>"></div>
-                            <?= Callout::open(CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['id' => 'wizard-removes-tracks', 'role' => 'note', 'hidden' => true]) ?><span><?= ViewEscape::escape(TrackPresetLabels::REMOVES_TRACKS_NOTE) ?></span><?= Callout::close() ?>
+                            <?= Callout::open(CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['id' => 'wizard-removes-tracks', 'role' => 'note', 'hidden' => true]) ?><span><?= OptionName::marked(TrackPresetLabels::REMOVES_TRACKS_NOTE) ?></span><?= Callout::close() ?>
                             <small class="field-help field-help--reason" id="wizard-preset-none" hidden>No saved presets for this task yet. <?= OptionName::html('New Preset') ?> creates one.</small>
                             <?php // app/trigger-wizard enables New with a task and Edit with exactly one preset.?>
                             <div class="wizard-preset-actions">

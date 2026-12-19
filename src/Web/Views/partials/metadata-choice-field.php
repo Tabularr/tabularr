@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -21,7 +22,7 @@ $lineHtml = $field['line'];
     <div class="modal-form-key">
         <span class="modal-form-label"><?= ViewEscape::escape($field['label']) ?></span>
         <?php if ($field['description'] !== ''): ?>
-            <p class="modal-form-desc"><?= ViewEscape::escape($field['description']) ?></p>
+            <p class="modal-form-desc"><?= OptionName::marked($field['description']) ?></p>
         <?php endif; ?>
     </div>
     <div class="modal-form-control">

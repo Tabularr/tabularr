@@ -250,7 +250,7 @@ if ($switches !== []) {
         <?php endif; ?>
     </header>
     <?php if ($kind === 'error'): ?>
-        <?= Callout::html(ViewEscape::escape(is_string($error ?? null) ? $error : 'This view could not load.'), CalloutTone::Danger, Icon::StatusError, attributes: ['role' => 'alert']) ?>
+        <?= Callout::html(OptionName::marked(is_string($error ?? null) ? $error : 'This view could not load.'), CalloutTone::Danger, Icon::StatusError, attributes: ['role' => 'alert']) ?>
     <?php elseif ($kind === 'sets'): ?>
         <div id="ttag-pane-state" hidden><input type="hidden" name="view" value="sets"></div>
         <?php require __DIR__ . '/pane-sets.php'; ?>

@@ -70,7 +70,7 @@ $ocrRows = is_array($ocrRows ?? null) ? $ocrRows : [];
                 <?= InstallInstructionPresenter::html($instruction) ?>
             <?php endif; ?>
             <?php if ($emptyPrograms !== [] && $reinstallInstruction !== null): ?>
-                <?= ViewEscape::escape(ToolAvailability::emptyProgramsSentence($emptyPrograms)) ?>
+                <?= OptionName::marked(ToolAvailability::emptyProgramsSentence($emptyPrograms)) ?>
                 <?= InstallInstructionPresenter::html($reinstallInstruction) ?>
             <?php endif; ?>
         </span>
@@ -136,7 +136,7 @@ $ocrRows = is_array($ocrRows ?? null) ? $ocrRows : [];
                     </span>
                     <?php if (!$runnable && $empty !== []): ?>
                         <?php /* A program an antivirus emptied is there, so it is not among the programs Tabularr cannot find. */ ?>
-                        <span class="settings-row-desc"><?= ViewEscape::escape(ToolAvailability::emptyProgramsSentence($empty)) ?></span>
+                        <span class="settings-row-desc"><?= OptionName::marked(ToolAvailability::emptyProgramsSentence($empty)) ?></span>
                     <?php endif; ?>
                     <?php if ($optionalPackage && !$runnable && $empty === []): ?>
                         <span class="settings-row-desc"><?= OptionName::marked(Cast::toString($row['optionalPurpose'] ?? '')) ?></span>

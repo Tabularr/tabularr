@@ -1304,6 +1304,11 @@ All notable changes to this project are documented here. The format follows
   the run, so each file of a move of thousands of files took longer than a file of a small move,
   from the first file on. Each run now groups its destinations by folder once, and every file is
   given the same name as before.
+- **UI — A message, a note, or a description draws each name in it as a name.** An error, a
+  warning, a note, a run's reason for a file, and a setting's description showed the names in them,
+  such as a task or a setting, as plain words on 135 pages, dialogs, and panels, while the rest of
+  Tabularr draws a name in semibold on one line. They now draw each name as every other text does,
+  and a tooltip still reads the names as plain words.
 - **Tasks — A finished run's sentence on the Events page names the files it skipped.** Fix Subtitle
   Files over an SRT file and an ASS file said "'Fix Subtitle Files' finished: 1 file was checked;
   nothing was changed." while its run line said 1 skipped. It now says "1 file was checked, and 1

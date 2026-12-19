@@ -10,6 +10,7 @@ use App\Web\Config\SettingsDestination;
 use App\Web\Presenters\AppLink;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\JumpLinks;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\TitleTagChip;
 use App\Web\Presenters\ViewEscape;
 
@@ -77,7 +78,7 @@ $searchLabel = 'Search tags';
 require __DIR__ . '/_jump-list-search.php';
 ?>
 <?php if ($notice !== ''): ?>
-    <div class="jump-list-notice"><?= ViewEscape::escape($notice) ?></div>
+    <div class="jump-list-notice"><?= OptionName::marked($notice) ?></div>
 <?php endif; ?>
 <div class="jump-list-body" id="path-nav-tags-body" data-jump-list-body>
     <?php if ($tags === []): ?>

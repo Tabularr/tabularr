@@ -349,7 +349,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                     <div class="td-run-detail">
                         <?php $targetDescription = TaskMonitorSidePanel::targetDescription($job, $dateFormatter); ?>
                         <?php if ($targetDescription !== ''): ?>
-                            <div class="td-detail-row"><span class="td-detail-label">Target</span><span class="td-detail-value td-target-summary"><?= ViewEscape::escape($targetDescription) ?></span></div>
+                            <div class="td-detail-row"><span class="td-detail-label">Target</span><span class="td-detail-value td-target-summary"><?= OptionName::marked($targetDescription) ?></span></div>
                         <?php endif; ?>
                         <?php if ($pathPreview !== []): ?>
                             <div class="td-detail-row">
@@ -730,7 +730,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                             <?php endif; ?>
                             <?php $targetDescription = TaskMonitorSidePanel::targetDescription($job, $dateFormatter); ?>
                             <?php if ($targetDescription !== ''): ?>
-                                <div class="td-row-log td-target-summary"><?= ViewEscape::escape($targetDescription) ?></div>
+                                <div class="td-row-log td-target-summary"><?= OptionName::marked($targetDescription) ?></div>
                             <?php endif; ?>
                             <?php if ($noticeText !== ''): ?>
                                 <?= InlineStatus::html($noticeShown, StatusTone::Warning, small: true, attributes: ['data-tooltip' => $noticeText], extra: 'td-row-notice', twoLines: true) ?>

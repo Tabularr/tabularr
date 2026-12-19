@@ -4,6 +4,7 @@ declare(strict_types=1);
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Web\Config\Icon;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\TaskMessageText;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
@@ -56,7 +57,7 @@ $moreCauses = max(0, count($failureGroups) - count($shownGroups));
                 $reason = $reason !== '' ? $reason : 'Failed';
                 ?>
                 <button type="button" class="tm-failure-cause" data-action="task-monitor.set-tab" data-tab="failed">
-                    <span class="tm-failure-reason"<?= ValueTitle::attribute($reason) ?>><?= ViewEscape::escape($reason) ?></span>
+                    <span class="tm-failure-reason"<?= ValueTitle::attribute($reason) ?>><?= OptionName::marked($reason) ?></span>
                     <span class="tm-failure-count" data-tooltip="Show the failed files"><?= ViewEscape::escape(CountFormatter::withNoun($group['count'], 'file', 'files')) ?></span>
                     <?php if ($group['folder'] !== ''): ?>
                         <span class="tm-failure-folder"<?= ValueTitle::attribute($group['folder']) ?>><?= ViewEscape::name($group['folder']) ?></span>

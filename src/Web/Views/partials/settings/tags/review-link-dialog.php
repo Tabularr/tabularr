@@ -11,6 +11,7 @@ use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\ModalChrome;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ServiceMark;
 use App\Web\Presenters\ViewEscape;
 
@@ -50,7 +51,7 @@ foreach ($tags as $tag) {
         </div>
         <?php if ($connection === null || $row === null): ?>
             <div class="modal-body">
-                <?= Callout::html(ViewEscape::escape($loadError !== '' ? $loadError : 'This connection tag no longer waits for review.'), CalloutTone::Danger, Icon::StatusError, attributes: ['role' => 'alert']) ?>
+                <?= Callout::html(OptionName::marked($loadError !== '' ? $loadError : 'This connection tag no longer waits for review.'), CalloutTone::Danger, Icon::StatusError, attributes: ['role' => 'alert']) ?>
             </div>
         <?php else: ?>
             <form class="modal-form" hx-post="/ui/tags/review" hx-include="#ttag-pane-state, #ttag-pane-search" hx-target="#ttag-pane" hx-swap="outerHTML" method="post">

@@ -11,6 +11,7 @@ use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\LineParts;
 use App\Web\Presenters\ModalArt;
 use App\Web\Presenters\ModalChrome;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\SelectionFileListing;
@@ -167,7 +168,7 @@ require __DIR__ . '/_path-display.php';
                         <div class="ctx-dialog-operation-affected"
                              data-path-operation-affected="<?= ViewEscape::escape(Cast::toString($affectedMode)) ?>"<?= $currentOperationMode === $affectedMode ? '' : ' hidden' ?>>
                             <?php if ($affectedNote !== ''): ?>
-                                <p class="ctx-dialog-note"><?= ViewEscape::escape($affectedNote) ?></p>
+                                <p class="ctx-dialog-note"><?= OptionName::marked($affectedNote) ?></p>
                             <?php endif; ?>
                             <?php $listingFate = SelectionFileListing::MORE_MOVE; ?>
                             <?php if (isset($affectedData['listing'])): ?>

@@ -157,7 +157,7 @@ $releaseNotes = $notesUrl !== ''
                     // host, or a feed whose schema this build is too old to read, and none
                     // of them are guessable from a generic sentence.
                     ?>
-                    <span class="settings-fact-caption settings-row-desc--warn"><?= ViewEscape::escape($error) ?></span>
+                    <span class="settings-fact-caption settings-row-desc--warn"><?= OptionName::marked($error) ?></span>
                 <?php endif; ?>
             </dd>
         </div>

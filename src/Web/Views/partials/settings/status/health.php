@@ -192,7 +192,7 @@ if ($actionNote !== '') {
                             <strong class="status-health-title"><?= ViewEscape::name($issue->title) ?></strong>
                             <span class="status-health-message"><?= OptionName::marked($issue->message) ?></span>
                             <?php if ($issue->button !== null && $issue->button->workingNote !== ''): ?>
-                                <span class="status-health-message status-health-working" role="status"><?= ViewEscape::escape($issue->button->workingNote) ?></span>
+                                <span class="status-health-message status-health-working" role="status"><?= OptionName::marked($issue->button->workingNote) ?></span>
                             <?php endif; ?>
                             <?php if ($issue->commands !== []): ?>
                                 <pre class="status-health-commands"><code><?= ViewEscape::escape(implode("\n", $issue->commands)) ?></code></pre>

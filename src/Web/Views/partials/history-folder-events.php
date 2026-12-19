@@ -6,6 +6,7 @@ use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\EmptyState;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\TaskLogLink;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
@@ -80,7 +81,7 @@ $filesUrl = '/partials/history/folder/events/files?path=' . rawurlencode($path);
                         <?php endif; ?>
                         <span class="history-event-name"<?= ValueTitle::attribute($line['name']) ?>><?php if ($line['old'] !== ''): ?><i class="<?= Icon::ChangedTo->classes(); ?>" aria-label="became"></i><?php endif; ?><?= ViewEscape::name($line['name']); ?></span>
                         <?php if ($line['detail'] !== ''): ?>
-                            <span class="history-event-name history-event-name--old"><?= ViewEscape::escape($line['detail']); ?></span>
+                            <span class="history-event-name history-event-name--old"><?= OptionName::marked($line['detail']); ?></span>
                         <?php endif; ?>
                     </span>
                 <?php else: ?>
