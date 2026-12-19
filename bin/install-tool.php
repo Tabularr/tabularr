@@ -147,8 +147,9 @@ $systemProbe = SystemToolProbe::default();
 
 if ($listOnly) {
     foreach (ToolPackage::cases() as $package) {
-        // Tesseract comes from the system's own packages, so it has no pinned download to list.
-        $download = $catalog->find($package);
+        // A package the system's own packages provide, as Tesseract everywhere and the three media
+        // tools outside Windows, has no download here to list.
+        $download = $catalog->downloadOnThisHost($package);
         if ($download === null) {
             continue;
         }
@@ -180,7 +181,9 @@ foreach ($requested as $package) {
 $failed = 0;
 
 foreach ($unique as $package) {
-    $download = $catalog->find($package);
+    // The catalog's FFmpeg, MediaInfo, and MKVToolNix are Windows builds, so a machine that is not
+    // offered a package installs it with its own packages, as every machine installs Tesseract.
+    $download = $catalog->downloadOnThisHost($package);
     if ($download === null) {
         $emit("install-tool: Tabularr downloads no {$package->label()}; install it with this system's own packages\n", true);
         continue;

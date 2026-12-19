@@ -49,9 +49,10 @@ class KeptTitleFolderMove
     /**
      * Moves the folder at `$titlePath` to `$newName` and keeps the name for `$reason`, one of the
      * {@see MediaTitleFolderChoice} reasons, or in a dry run asks `$manager`, the media manager's
-     * name for a person, only whether it holds the title.
+     * name for a person, only whether it holds the title. A `$run` that keeps watch history writes
+     * the folder down, as {@see MovedTitleFolder::settle()} says.
      */
-    public function move(string $titlePath, string $newName, string $reason, string $manager, bool $dryRun, bool $askMediaServers): KeptTitleFolderMoveResult
+    public function move(string $titlePath, string $newName, string $reason, string $manager, bool $dryRun, bool $askMediaServers, ?EpisodeRenameRun $run = null): KeptTitleFolderMoveResult
     {
         $titlePath = PathNormalizer::normalize($titlePath);
         $renamer = $this->renamerFor($titlePath);
@@ -95,7 +96,7 @@ class KeptTitleFolderMove
             $this->folderChoices->keepGivenName($titlePath, $newName, $rename->managerId, $reason, DbClock::now())->log($this->resultHandler, __METHOD__);
         }
 
-        return $this->awaitMove($titlePath, $newTitlePath, $manager, $renamer, $rename, $askMediaServers);
+        return $this->awaitMove($titlePath, $newTitlePath, $manager, $renamer, $rename, $askMediaServers, $run);
     }
 
     /**
@@ -116,9 +117,9 @@ class KeptTitleFolderMove
     }
 
     /** Where the folder is once the media manager answered a request that moves it. */
-    private function awaitMove(string $titlePath, string $newTitlePath, string $manager, MediaManagerFolderRenamer $renamer, MediaManagerFolderRename $rename, bool $askMediaServers): KeptTitleFolderMoveResult
+    private function awaitMove(string $titlePath, string $newTitlePath, string $manager, MediaManagerFolderRenamer $renamer, MediaManagerFolderRename $rename, bool $askMediaServers, ?EpisodeRenameRun $run): KeptTitleFolderMoveResult
     {
-        $settled = $this->movedTitleFolder->settle($renamer, $rename, $titlePath, $newTitlePath, $askMediaServers)->log($this->resultHandler, __METHOD__);
+        $settled = $this->movedTitleFolder->settle($renamer, $rename, $titlePath, $newTitlePath, $askMediaServers, $run)->log($this->resultHandler, __METHOD__);
 
         return match (true) {
             $settled->isRuntimeFailure()                 => KeptTitleFolderMoveResult::unfinished($manager . ' was asked to move it, and did not finish: ' . $settled->getMessage()),

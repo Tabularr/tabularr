@@ -184,6 +184,11 @@ Plex reads its filesystem monitoring preference. A failed discovery stores unkno
 The dialog and card warn about unmonitored folders unless Scan Requests is All Changes.
 Page loads make no monitoring request.
 
+A Jellyfin or Emby connection also records `mediaserver.folder_read_wait`, the seconds its server
+waits after a library scan request before it reads, which the connection monitor reads from the
+server no more than once an hour, and which MEDIA_SERVERS.md "Library scans and metadata refreshes"
+describes with what waits on it.
+
 Test Connection waits at most `SettingsRegistry::CONNECTION_TEST_TIMEOUT_SECONDS`, 20 seconds,
 for each request it sends, connecting included, because a person and a web worker wait on it,
 while the requests of scans and tasks keep `SettingsRegistry::HTTP_TIMEOUT_SECONDS`. A test that

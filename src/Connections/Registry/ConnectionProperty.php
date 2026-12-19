@@ -36,6 +36,12 @@ enum ConnectionProperty: string
     case MediaServerId = 'mediaserver.server_id';
 
     /**
+     * The seconds a Jellyfin or Emby server waits after a library scan request before it reads the
+     * folder, from its own setting when it was last asked, as an integer.
+     */
+    case FolderReadWait = 'mediaserver.folder_read_wait';
+
+    /**
      * The id of the media server whose data the app still holds, set when the connection first
      * answered as another server and removed when the data is cleared or kept on purpose.
      */
