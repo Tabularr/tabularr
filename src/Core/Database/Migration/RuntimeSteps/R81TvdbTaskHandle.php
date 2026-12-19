@@ -14,7 +14,7 @@ use App\Core\Models\Result;
 
 /**
  * Gives an event the handle Get Latest from TVDB took when its name dropped "The", so the Events
- * page's source filter finds the events from before the rename beside the new ones. An event's
+ * page shows the events from before the rename under the source the new ones carry. An event's
  * message stays as it was written.
  */
 final class R81TvdbTaskHandle implements RuntimeMigrationStep

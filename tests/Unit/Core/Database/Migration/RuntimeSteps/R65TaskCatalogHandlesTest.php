@@ -12,7 +12,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * An event a renamed task wrote under its former handle takes the new handle, so the Events
- * page's source filter finds it beside the new ones, and an event of any other source keeps
+ * page shows it under the source the new ones carry, and an event of any other source keeps
  * its own.
  */
 final class R65TaskCatalogHandlesTest extends TestCase

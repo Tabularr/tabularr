@@ -13,9 +13,9 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
 /**
- * Gives an event the handle its task took when the main database's step of the same release
- * renamed it, so the Events page's source filter finds the events from before the rename beside the
- * new ones. Lock Titles and Summaries and Unlock Titles and Summaries name Media Servers since
+ * Gives an event the handle its task took when the main database's step of the same release renamed
+ * it, so the Events page shows the events from before the rename under the source the new ones
+ * carry. Lock Titles and Summaries and Unlock Titles and Summaries name Media Servers since
  * V310EpisodeOrderGroupRules, and Set Episode Order names them in the same release. An event's
  * message stays as it was written.
  */
