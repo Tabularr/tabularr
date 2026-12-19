@@ -140,7 +140,7 @@ final readonly class JellyfinFamilyNotifyClient implements MediaServerNotifyClie
 
     /**
      * The paths of a title the server reads alone that the request names: the title's folder, or
-     * for Jellyfin, where a library scan found files gone from a series whose folder stays, each gone
+     * for Jellyfin, where a library scan found files gone from a title whose folder stays, each gone
      * file's path. Jellyfin keeps an episode gone from a season folder after a library scan of its
      * series folder, and takes it away after a library scan of the episode's own path, which reads
      * only the folder that held it (Jellyfin 10.11.11 and 12.4, 2026-12-19). Emby takes it away
@@ -153,9 +153,7 @@ final readonly class JellyfinFamilyNotifyClient implements MediaServerNotifyClie
     {
         $goneFiles = $update['goneFiles'] ?? [];
 
-        $series = MediaKind::fromTitleKind($update['held'] ?? null) === MediaKind::Series;
-
-        return $connection->type === 'jellyfin' && $series && $goneFiles !== [] ? $goneFiles : [$update['path']];
+        return $connection->type === 'jellyfin' && $goneFiles !== [] ? $goneFiles : [$update['path']];
     }
 
     /**
