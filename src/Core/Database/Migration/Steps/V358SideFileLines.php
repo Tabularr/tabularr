@@ -138,18 +138,25 @@ final class V358SideFileLines implements MigrationStep
     {
         $category = LogCategory::forClass(self::class);
         $runner = new SqliteStatementRunner($db, $logger);
-        $triggers = $runner->fetchAll(
+        // The triggers are read to the end before any is dropped, so the schema does not change under the read.
+        $triggers = [];
+        $read = $runner->fetchUntil(
             "SELECT /* bulk-read-allow: the triggers of the schema, a few dozen */ name, sql FROM sqlite_master
               WHERE type = 'trigger' AND (sql LIKE '%media_items%' OR name = 'media_new_subtitles_follow_file') ORDER BY name",
             [],
             'V358SideFileLines triggers',
+            static function (array $row) use (&$triggers): bool {
+                $triggers[] = $row;
+
+                return true;
+            },
             $category,
         );
-        if ($triggers->isFailure()) {
-            return $triggers;
+        if ($read->isFailure()) {
+            return $read;
         }
         $kept = [];
-        foreach ($triggers->getValue() as $row) {
+        foreach ($triggers as $row) {
             $name = RowCast::string($row['name'] ?? null);
             // The trigger of the new subtitles is made again in its current form after the split,
             // because the split places the checks itself, and the form before reads no video's line.
@@ -249,7 +256,11 @@ final class V358SideFileLines implements MigrationStep
     private function giveLoneSideFilesTheirVideos(SqliteStatementRunner $runner): Result
     {
         $category = LogCategory::forClass(self::class);
-        $pairs = $runner->fetchAll(
+        // The read streams its rows and keeps only each side file's longest name, so its memory is a
+        // few numbers for each lone side file, and nothing is written until the read has ended.
+        /** @var array<int, array{length: int, videos: array<int, true>}> $best */
+        $best = [];
+        $pairs = $runner->fetchUntil(
             "SELECT /* bulk-read-allow: the side files no video or episode holds, each with the videos of its folder whose name starts its own */
                     s.id AS side_line, sf.filename AS side_name, v.id AS video_line, vf.filename AS video_name
                FROM media_items s
@@ -264,29 +275,29 @@ final class V358SideFileLines implements MigrationStep
                 AND NOT EXISTS (SELECT 1 FROM media_entry_items l WHERE l.media_item_id = s.id)",
             [],
             'V358SideFileLines lone side files',
+            static function (array $row) use (&$best): bool {
+                $sideName = RowCast::string($row['side_name'] ?? null);
+                $videoName = RowCast::string($row['video_name'] ?? null);
+                $dot = strrpos($videoName, '.');
+                $stem = $dot === false ? $videoName : substr($videoName, 0, $dot);
+                if ($stem === '' || !str_starts_with($sideName, $stem . '.')) {
+                    return true;
+                }
+                $side = RowCast::int($row['side_line'] ?? null);
+                $video = RowCast::int($row['video_line'] ?? null);
+                $length = strlen($stem);
+                if (!isset($best[$side]) || $length > $best[$side]['length']) {
+                    $best[$side] = ['length' => $length, 'videos' => [$video => true]];
+                } elseif ($length === $best[$side]['length']) {
+                    $best[$side]['videos'][$video] = true;
+                }
+
+                return true;
+            },
             $category,
         );
         if ($pairs->isFailure()) {
             return $pairs;
-        }
-        /** @var array<int, array{length: int, videos: array<int, true>}> $best */
-        $best = [];
-        foreach ($pairs->getValue() as $row) {
-            $sideName = RowCast::string($row['side_name'] ?? null);
-            $videoName = RowCast::string($row['video_name'] ?? null);
-            $dot = strrpos($videoName, '.');
-            $stem = $dot === false ? $videoName : substr($videoName, 0, $dot);
-            if ($stem === '' || !str_starts_with($sideName, $stem . '.')) {
-                continue;
-            }
-            $side = RowCast::int($row['side_line'] ?? null);
-            $video = RowCast::int($row['video_line'] ?? null);
-            $length = strlen($stem);
-            if (!isset($best[$side]) || $length > $best[$side]['length']) {
-                $best[$side] = ['length' => $length, 'videos' => [$video => true]];
-            } elseif ($length === $best[$side]['length']) {
-                $best[$side]['videos'][$video] = true;
-            }
         }
         $given = 0;
         foreach ($best as $side => $named) {
