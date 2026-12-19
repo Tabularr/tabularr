@@ -94,6 +94,7 @@ class UpdateInstaller
         private readonly LinuxRootUpdate    $linuxRoot = new LinuxRootUpdate(),
         private readonly MacAppUpdate       $macApp = new MacAppUpdate(),
         private readonly ?HostPlatform      $platform = null,
+        private readonly WindowsTrayUpdate  $tray = new WindowsTrayUpdate(),
     ) {}
 
     /** How this installation installs a release when a person chooses Install Update. */
@@ -102,7 +103,7 @@ class UpdateInstaller
         $platform = $this->platform ?? HostPlatform::current();
 
         return match (true) {
-            $platform->isWindows() && $this->handOffReason() !== null      => UpdateRoute::WindowsHandOff,
+            $platform->isWindows() && $this->handOffReason() !== null      => UpdateRoute::WindowsTray,
             $platform->isWindows() && InstallShape::current()?->runsUnelevated() === true => UpdateRoute::WindowsPrompt,
             $platform->isWindows()                                          => UpdateRoute::WindowsSetup,
             $platform === HostPlatform::Linux && $this->linuxRoot->isInstalled() => UpdateRoute::LinuxPackage,
@@ -113,7 +114,7 @@ class UpdateInstaller
 
     /**
      * What Install Update does on this installation, as the sentence the Updates card shows
-     * before anyone chooses it, or '' where it hands the file over or does nothing.
+     * before anyone chooses it, or '' where it does nothing.
      */
     public function installSentence(): string
     {
@@ -133,7 +134,9 @@ class UpdateInstaller
                 . " Tabularr stops while {$manager} installs it and starts again on the new version.",
             UpdateRoute::MacApp => "Install Update downloads the disk image, checks it against the signed update feed and Apple's notarization, and replaces this Tabularr app with the new one."
                 . ' Tabularr quits and opens again on the new version.',
-            UpdateRoute::WindowsHandOff, UpdateRoute::None => '',
+            UpdateRoute::WindowsTray => 'Install Update downloads the installer and checks it against the signed update feed, and then the Tabularr tray icon asks a person signed in to Windows to allow it.'
+                . ' Tabularr stops while the installer runs and starts again on the new version. When nobody allows it, you get the checked file to run yourself.',
+            UpdateRoute::None => '',
         };
     }
 
@@ -166,6 +169,35 @@ class UpdateInstaller
     public function cancelRootUpdate(#[\SensitiveParameter] string $token): Result
     {
         return $this->linuxRoot->cancel($token);
+    }
+
+    /**
+     * Asks the Tabularr tray icon of the people signed in to Windows to start the checked Setup,
+     * which names the outcome file {@see awaitOutcome()} reads. See {@see WindowsTrayUpdate}.
+     *
+     * @return Result<string|null> The request's token.
+     */
+    public function askTheTray(string $version, string $channel, string $feedUrl, string $installerPath): Result
+    {
+        $this->forgetEarlierOutcomes();
+
+        return $this->tray->request($version, $channel, $feedUrl, $installerPath, $this->outcomePath());
+    }
+
+    /**
+     * Waits for the tray icons' answers to the request with this token.
+     *
+     * @return array{started: string, lines: list<string>}
+     */
+    public function awaitTray(#[\SensitiveParameter] string $token): array
+    {
+        return $this->tray->await($token);
+    }
+
+    /** Takes the request with this token away from the tray icons. */
+    public function withdrawTrayRequest(#[\SensitiveParameter] string $token): void
+    {
+        $this->tray->withdraw($token);
     }
 
     /**
@@ -440,12 +472,13 @@ class UpdateInstaller
      *
      * @return Result<null>
      */
-    public function awaitOutcome(int $pid): Result
+    public function awaitOutcome(?int $pid): Result
     {
         $deadline = hrtime(true) + self::OUTCOME_WAIT_SECONDS * 1_000_000_000;
         do {
-            // Asked before the file is read, so an outcome written as Setup ended is seen.
-            $alive = ProcessUtils::isAlive($pid);
+            // Asked before the file is read, so an outcome written as Setup ended is seen. A Setup
+            // a tray icon started is no process of this one, so only its outcome is read.
+            $alive = $pid === null || ProcessUtils::isAlive($pid);
             $outcome = $this->readOutcome();
             if ($outcome !== null && $outcome->refused) {
                 return Result::commandFailure($this->refusalSentence($outcome->reason), LogLevel::Warning)

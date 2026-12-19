@@ -121,7 +121,7 @@ final class WebsiteLinksTest extends TestCase
             'notesUrl'       => $notesUrl,
             'error'          => '',
             'canApply'       => false,
-            'byHandOff'      => false,
+            'throughTray'      => false,
             'configured'     => true,
             'channelPin'     => '',
             'channelChoices' => [],

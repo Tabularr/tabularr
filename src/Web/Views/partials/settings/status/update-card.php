@@ -28,7 +28,7 @@ declare(strict_types=1);
  * @param string $error            Why the last check failed, "" otherwise.
  * @param string $refusal          Why Setup did not install the last update, "" otherwise.
  * @param bool   $canApply         Whether the one-click button can work here.
- * @param bool   $byHandOff        Whether pressing it downloads and verifies only.
+ * @param bool   $throughTray      Whether a person signed in to Windows allows the installer at the tray icon.
  * @param string $installSentence  What Install Update does on this installation, '' where it hands the file over.
  * @param bool   $runsNewer        Whether this installation runs a build newer than the newest release.
  * @param list<string> $beforeYouUpdate What the versions up to the release ask before an update, oldest first.
@@ -67,7 +67,7 @@ $notesUrl = Cast::toString($notesUrl ?? '');
 $error = Cast::toString($error ?? '');
 $refusal = Cast::toString($refusal ?? '');
 $canApply = !empty($canApply ?? false);
-$byHandOff = !empty($byHandOff ?? false);
+$throughTray = !empty($throughTray ?? false);
 $installSentence = Cast::toString($installSentence ?? '');
 $runsNewer = !empty($runsNewer ?? false);
 $beforeYouUpdate = array_values(array_filter(is_array($beforeYouUpdate ?? null) ? $beforeYouUpdate : [], is_string(...)));
@@ -242,34 +242,22 @@ $releaseNotes = $notesUrl !== ''
                 // hx-confirm, because the ordinary path is not undoable by pressing it
                 // again: it stops the app, replaces the program files and starts it again.
                 // Every installation that can do that names the button Install Update, and
-                // the sentence under the buttons says how it does it there.
-                //
-                // Both the label and the confirmation change in hand-off mode. The
-                // button does something different there, finishing with a verified file
-                // on disk and the app still running, and a button that says "Update" and
-                // then does not is how a working feature gets reported as broken.
+                // the sentence under the buttons says how it does it there. On a Windows
+                // service that is not an administrator, the confirmation says that a person
+                // signed in to Windows allows the installer at the tray icon.
                 ?>
                 <button type="button"
                         class="btn btn--primary"
                         data-update-action="apply"
                         hx-post="/partials/settings/apply-update"
-                        <?php if ($byHandOff): ?>
-                            hx-confirm="Download and verify <?= ViewEscape::escape($latestVersion) ?>? This installation cannot start the installer itself, so you will be told where the verified file is and can run it yourself."
-                            data-confirm-title="Download Update"
-                            data-confirm-ok="Download"
-                        <?php else: ?>
-                            hx-confirm="<?= ViewEscape::escape(($beforeYouUpdate !== [] ? 'Read Before You Update on this card first. ' : '') . 'Download and install ' . $latestVersion . '? Tabularr stops, updates, and restarts.') ?>"
-                            data-confirm-title="Install Update"
-                            data-confirm-variant="warning"
-                            data-confirm-ok="Install"
-                        <?php endif; ?>
+                        hx-confirm="<?= ViewEscape::escape(($beforeYouUpdate !== [] ? 'Read Before You Update on this card first. ' : '') . 'Download and install ' . $latestVersion . '? '
+                            . ($throughTray ? 'A person signed in to Windows allows the installer at the Tabularr tray icon, and then ' : '') . 'Tabularr stops, updates, and restarts.') ?>"
+                        data-confirm-title="Install Update"
+                        data-confirm-variant="warning"
+                        data-confirm-ok="Install"
                         hx-target="#update-status"
                         hx-swap="outerHTML">
-                    <?php if ($byHandOff): ?>
-                        Download <?= ViewEscape::escape($latestVersion) ?>
-                    <?php else: ?>
-                        Install Update
-                    <?php endif; ?>
+                    Install Update
                 </button>
             <?php endif; ?>
 
@@ -285,24 +273,10 @@ $releaseNotes = $notesUrl !== ''
             </button>
         </div>
 
-        <?php if ($state === 'available' && $canApply && !$byHandOff && $installSentence !== ''): ?>
+        <?php if ($state === 'available' && $canApply && $installSentence !== ''): ?>
             <p class="settings-fact-caption" data-update-does><?= ViewEscape::escape($installSentence) ?></p>
         <?php endif; ?>
 
-        <?php if ($state === 'available' && $canApply && $byHandOff): ?>
-            <?php
-            // Said before the button is pressed rather than after. Two installs land
-            // here: the Desktop shape, unelevated so it can see the user's mapped
-            // drives, and a service on an account that is not an administrator. Neither
-            // can run an installer that needs administrator rights. The download and
-            // the SHA-256 check still happen, and only the last step is the user's.
-            ?>
-            <p class="settings-fact-caption">
-                Downloads and verifies the update, then gives you the verified file to run,
-                because this installation does not run with the administrator rights the
-                installer needs.
-            </p>
-        <?php endif; ?>
 
         <?php if ($state === 'available' && !$canApply && $manualUpdate !== null): ?>
             <?php

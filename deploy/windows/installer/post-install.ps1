@@ -662,6 +662,37 @@ if ($isDesktopShape) {
     }
 }
 
+# A Windows service whose account is not an administrator has no administrator prompt to show,
+# so it asks the Tabularr tray icon of each person signed in to start an update's Setup. See
+# src\Updates\WindowsTrayUpdate.php. Everyone signed in at this computer, INTERACTIVE, may read
+# the update folder, where the service keeps the checked installer, and add a file of their own to
+# its tray folder, where the request and the answers are, while only the service's account and
+# administrators may change what is there. So the Setup a person allows comes from a folder that
+# person cannot write. This comes after the data root is closed, which would take the grants away
+# again, and a folder that is a link gets none.
+if (-not $isDesktopShape) {
+    $updatesFolder = Join-Path $DataDir 'runtime\updates'
+    $trayFolder = Join-Path $updatesFolder 'tray'
+    foreach ($folder in @($updatesFolder, $trayFolder)) {
+        if (-not (Test-Path -LiteralPath $folder)) {
+            New-Item -ItemType Directory -Path $folder | Out-Null
+        }
+    }
+    $linked = @($updatesFolder, $trayFolder | Where-Object { ((Get-Item -LiteralPath $_ -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 })
+    if ($linked.Count -gt 0) {
+        Write-Log "warning: $($linked -join ', ') is a link, so the tray icon cannot start the installer of an update"
+    } else {
+        & icacls.exe $updatesFolder /grant '*S-1-5-4:(OI)(CI)(RX)' /L /C /Q | Out-Null
+        $readExit = $LASTEXITCODE
+        & icacls.exe $trayFolder /grant '*S-1-5-4:(WD)' '*S-1-3-0:(OI)(IO)(M)' /L /C /Q | Out-Null
+        if ($readExit -ne 0 -or $LASTEXITCODE -ne 0) {
+            Write-Log "warning: the update folder could not be opened to the tray icon (icacls exit $readExit, $LASTEXITCODE), so updates hand over the checked installer"
+        } else {
+            Write-Log 'the tray icon of a signed-in person may read the update folder and answer in its tray folder'
+        }
+    }
+}
+
 # The firewall gets an inbound allow for the app's own port, which is server.port in config.json,
 # so a person who changed the port and runs Setup again gets the rule on the new port, and one for
 # frankenphp.exe on that port, so Windows does not ask about the Server at its first start and add

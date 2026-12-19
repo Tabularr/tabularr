@@ -2200,7 +2200,7 @@ route `UpdateInstaller::route()` names for the installation:
 |---|---|---|
 | `WindowsSetup` | The Windows Service shape on an administrator's or Windows' own account | Downloads and checks `setup.exe` and runs it silently. |
 | `WindowsPrompt` | The Windows Desktop shape | Downloads and checks `setup.exe` and starts it through Windows' administrator prompt, with `deploy/windows/start-update.ps1`. |
-| `WindowsHandOff` | A Windows service on an account that is not an administrator | Downloads and checks `setup.exe` and names the file for the person to run. |
+| `WindowsTray` | A Windows service on an account that is not an administrator | Downloads and checks `setup.exe` and asks the Tabularr tray icon of a signed-in person to check it and start it through Windows' administrator prompt, or names the file for the person to run when nobody does. |
 | `LinuxPackage` | The .deb, the .rpm, and the Arch package | Asks the root updater, `deploy/tabularr-update.php`, which downloads, checks, and installs the package itself. |
 | `MacApp` | The Mac app | Downloads and checks the disk image and starts `deploy/macos/update-app.sh`, which checks the app's signature and notarization and swaps the app. |
 | `None` | A container, the Homebrew server, and a Linux package without the root updater's watch | Shows this host's commands. |
@@ -2285,8 +2285,13 @@ check someone pressed for ends red.
   the Desktop task again, `StartDesktopAgainAfterInAppUpdate()` starts it and the tray, because
   Inno Setup runs `[Run]` entries before `ssPostInstall`.
 - A service on an account that is not an administrator holds no elevated token and runs in no
-  person's session, so it has no prompt to show. `UpdateInstaller::launch()` hands over the
-  verified file by path instead.
+  person's session, so it has no prompt to show. `WindowsTrayUpdate` writes a request into the
+  update folder's `tray` folder, and the tray icon of each signed-in person, `TrayUpdate.cs`,
+  checks the file with `bin/check-update-file.php` and starts it through the prompt, one person at
+  a time. post-install.ps1 lets INTERACTIVE read the update folder and add its own files to the
+  `tray` folder, for the Service shape only. When nobody starts Setup, the task names the checked
+  file by path, with each person's answer. SECURITY.md "Updates from a service that is not an
+  administrator" has the rest.
 - A Linux package installs `tabularr-update.path` and `tabularr-update.service` with the root
   updater, `deploy/tabularr-update.php`, run by the package's own FrankenPHP. The path unit
   watches for `/run/tabularr/update-request`, which only the service account and root may write,

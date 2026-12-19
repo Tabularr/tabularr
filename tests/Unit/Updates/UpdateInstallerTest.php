@@ -389,7 +389,7 @@ final class UpdateInstallerTest extends TestCase
         putenv(InstallShape::ENV);
 
         $handOff = $this->installer(false, HostPlatform::Windows);
-        self::assertSame(UpdateRoute::WindowsHandOff, $handOff->route());
+        self::assertSame(UpdateRoute::WindowsTray, $handOff->route());
         self::assertTrue($handOff->isSupportedOnThisPlatform());
 
         foreach ([[HostDistribution::Debian, 'apt'], [HostDistribution::Fedora, 'dnf'], [HostDistribution::OpenSuseTumbleweed, 'zypper'], [HostDistribution::Arch, 'pacman']] as [$distribution, $manager]) {
@@ -493,6 +493,7 @@ final class UpdateInstallerTest extends TestCase
         $outcomes = $this->dataRoot . '/run-update';
         mkdir($outcomes);
         file_put_contents($outcomes . '/outcome-' . AppVersion::full() . '.txt', "refused\nThe feed was refused.\nabc\n");
+        file_put_contents($this->dataRoot . '/own-request', "abc\n");
         $linux = $this->installerOn(HostDistribution::Debian, HostPlatform::Linux, linuxRoot: true);
 
         self::assertSame('The updater did not install the update. The feed was refused.', $linux->lastRefusal());
@@ -540,7 +541,7 @@ final class UpdateInstallerTest extends TestCase
             new SpyLogger(),
             new HostPackageManager($distribution, $distribution->name, $macApp ? AppInstall::MacApp : AppInstall::Package),
             new AdministratorToken(static fn(): ?bool => null),
-            new LinuxRootUpdate($this->dataRoot . '/run-tabularr/update-request', $this->dataRoot . '/run-update', $watch, $platform === HostPlatform::Linux),
+            new LinuxRootUpdate($this->dataRoot . '/run-tabularr/update-request', $this->dataRoot . '/run-update', $watch, $platform === HostPlatform::Linux, ownRequest: $this->dataRoot . '/own-request'),
             new MacAppUpdate($program, $macApp),
             $platform,
         );

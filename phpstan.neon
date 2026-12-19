@@ -992,6 +992,9 @@ services:
                 # The update request is renamed into place in the service's own runtime folder,
                 # so the root updater never reads half of one. It moves no media.
                 - App\Updates\LinuxRootUpdate
+                # The request for the tray icons is renamed into place in the data root's update
+                # folder, so a tray never reads half of one. It moves no media.
+                - App\Updates\WindowsTrayUpdate
         tags:
             - phpstan.rules.rule
     -
@@ -1149,6 +1152,9 @@ services:
                 - App\Updates\UpdateInstaller
                 # The update request in /run/tabularr, which only root reads.
                 - App\Updates\LinuxRootUpdate
+                # The request for the tray icons in the data root's update folder, whose
+                # permissions Setup sets.
+                - App\Updates\WindowsTrayUpdate
                 - App\Web\PlexProvider\PlexProviderActivity
                 - App\Web\PlexProvider\PlexProviderHostAddresses
                 - App\Web\Query\FolderCountLock

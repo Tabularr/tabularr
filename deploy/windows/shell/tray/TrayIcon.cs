@@ -225,6 +225,12 @@ namespace Tabularr.Tray
             {
                 Observation latest = Look(true);
                 OnTheDrawingThread(delegate { Show(latest); });
+                // A Windows service that is not an administrator asks this icon to start an update's
+                // Setup through Windows' administrator prompt. See TrayUpdate.
+                if (latest.Shape == "service")
+                {
+                    TrayUpdate.Look(options.DataDir, Path.GetFullPath(Path.Combine(folder, @"..\..\..")), TellAboutTheUpdate);
+                }
                 lookNow.WaitOne(PollMilliseconds);
             }
         }
@@ -433,6 +439,12 @@ namespace Tabularr.Tray
         {
             icon.Text = AppName + " - " + tooltip;
             statusItem.Text = status;
+        }
+
+        /// <summary>Says that an update's installer is about to ask for Windows' administrator prompt, from any thread.</summary>
+        private void TellAboutTheUpdate(string title, string text)
+        {
+            OnTheDrawingThread(delegate { icon.ShowBalloonTip(10000, title, text, ToolTipIcon.Info); });
         }
 
         /// <summary>Raises a notification once for each thing there is to say.</summary>
