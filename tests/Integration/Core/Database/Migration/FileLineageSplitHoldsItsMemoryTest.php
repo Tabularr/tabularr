@@ -20,7 +20,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * in a few titles splits under a memory limit its whole set of rows would pass. The split reads a
  * library of 61,200 file rows in eight titles here, in a child process whose memory_limit is 64 MB,
  * which those rows pass when the split reads them at once. It holds the same limit where it gives
- * each side file a line of its own, as schema step 357 does, over the same library with a subtitle
+ * each side file a line of its own, as V357SideFileLines does, over the same library with a subtitle
  * beside every episode.
  */
 final class FileLineageSplitHoldsItsMemoryTest extends TestCase

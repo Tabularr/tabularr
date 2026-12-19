@@ -8,7 +8,7 @@ declare(strict_types=1);
  *
  * Usage: php -d memory_limit=<limit> run_lineage_split.php <database> [apart]
  *
- * With `apart`, the split gives each side file a line of its own over every item, as schema step 357 does.
+ * With `apart`, the split gives each side file a line of its own over every item, as V357SideFileLines does.
  */
 
 use Tests\Support\Migration\LineageSplits;

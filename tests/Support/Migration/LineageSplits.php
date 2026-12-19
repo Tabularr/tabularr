@@ -17,7 +17,7 @@ use Tests\Support\Logging\SpyLogger;
 final class LineageSplits
 {
     /**
-     * Splits as schema step 355 does, or, with `$sideFilesApart`, as schema step 357 does, which
+     * Splits as V355FileLineages does, or, with `$sideFilesApart`, as V357SideFileLines does, which
      * gives each side file a line of its own over every item.
      *
      * @return array{ok: bool, message: string, counts: array<string, int>|null, peak: int}
