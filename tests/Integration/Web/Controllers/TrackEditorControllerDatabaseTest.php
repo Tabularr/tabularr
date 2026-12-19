@@ -6,6 +6,7 @@ namespace Tests\Integration\Web\Controllers;
 
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\MediaTable\Presets\UiPresetRepository;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\TrackEdit\Recipe\TrackRecipeCodec;
@@ -210,11 +211,11 @@ final class TrackEditorControllerDatabaseTest extends ControllerDatabaseTest
         return [
             ['no source', TrackSourceMatcher::NO_SOURCE],
             ['gained', TrackSourceMatcher::OTHER_COUNT],
-            ['missing', 'The file changed after Edit Tracks opened. Close it and open it again.'], ['deleted', 'The file changed after Edit Tracks opened. Close it and open it again.'],
-            ['path', 'The file changed after Edit Tracks opened. Close it and open it again.'], ['unscanned', 'The tracks of this file have not been read. Scan it, then open Edit Tracks again.'],
-            ['empty', 'MediaInfo contains no streams.'], ['duplicate', 'Two tracks of this file share one position, so it cannot be edited. Scan it, then open Edit Tracks again.'],
-            ['order', 'The tracks of this file changed after Edit Tracks opened. Close it and open it again.'], ['kind', 'The tracks of this file changed after Edit Tracks opened. Close it and open it again.'],
-            ['uid', 'The tracks of this file changed after Edit Tracks opened. Close it and open it again.'], ['audio', 'A file keeps at least one audio track. To keep only the video, run Extract Video.'],
+            ['missing', NameMark::fromStars('The file changed after *Edit Tracks* opened. Close it and open it again.')], ['deleted', NameMark::fromStars('The file changed after *Edit Tracks* opened. Close it and open it again.')],
+            ['path', NameMark::fromStars('The file changed after *Edit Tracks* opened. Close it and open it again.')], ['unscanned', NameMark::fromStars('The tracks of this file have not been read. Scan it, then open *Edit Tracks* again.')],
+            ['empty', 'MediaInfo contains no streams.'], ['duplicate', NameMark::fromStars('Two tracks of this file share one position, so it cannot be edited. Scan it, then open *Edit Tracks* again.')],
+            ['order', NameMark::fromStars('The tracks of this file changed after *Edit Tracks* opened. Close it and open it again.')], ['kind', NameMark::fromStars('The tracks of this file changed after *Edit Tracks* opened. Close it and open it again.')],
+            ['uid', NameMark::fromStars('The tracks of this file changed after *Edit Tracks* opened. Close it and open it again.')], ['audio', 'A file keeps at least one audio track. To keep only the video, run Extract Video.'],
             ['video', 'A file keeps at least one video track. To keep only the audio, run Extract Audio.'],
         ];
     }

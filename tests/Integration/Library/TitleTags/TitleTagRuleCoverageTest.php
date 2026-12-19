@@ -6,6 +6,7 @@ namespace Tests\Integration\Library\TitleTags;
 
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\Models\TitleTagRule;
 use App\Library\TitleTags\Models\TitleTagRuleMatchResult;
@@ -287,8 +288,8 @@ final class TitleTagRuleCoverageTest extends TestCase
             'missing run' => 'The title tag rule no longer exists.',
             'missing enable' => 'The rule no longer exists.',
             'invalid delete' => 'Choose a title tag rule.',
-            'invalid exclusion rule' => 'Choose a title and an Auto Tagging rule.',
-            'invalid exclusion title' => 'Choose a title and an Auto Tagging rule.',
+            'invalid exclusion rule' => NameMark::fromStars('Choose a title and an *Auto Tagging* rule.'),
+            'invalid exclusion title' => NameMark::fromStars('Choose a title and an *Auto Tagging* rule.'),
             'unsaved mode' => 'Choose any-file, every-file, or no-file matching.',
             'unsaved conditions' => 'Add at least one valid rule condition.',
             'disabled run' => 'Enable the title tag rule before running it.',
@@ -455,7 +456,7 @@ final class TitleTagRuleCoverageTest extends TestCase
         $this->db->exec("INSERT INTO tag_definitions (id, kind, name, name_normalized, created_at, updated_at) VALUES (50, 'policy', 'Policy', 'policy', '2026-10-06', '2026-10-06')");
         $before = $this->snapshot();
         $result = $this->service->setExclusion(50, 1, true);
-        self::assertSame([['failure', 'invalid_argument_failure'], 'The Auto Tagging rule no longer exists.', $before], [
+        self::assertSame([['failure', 'invalid_argument_failure'], NameMark::fromStars('The *Auto Tagging* rule no longer exists.'), $before], [
             $this->outcome($result), $result->getMessage(), $this->snapshot(),
         ]);
     }

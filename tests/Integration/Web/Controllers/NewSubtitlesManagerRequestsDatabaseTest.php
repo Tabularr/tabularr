@@ -9,6 +9,7 @@ use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Files\WritePolicy;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\RowCast;
 use App\MediaProcessing\Subtitles\Analysis\Embedded\EmbeddedSubtitleAnalysis;
 use App\MediaProcessing\Subtitles\Analysis\Embedded\EmbeddedSubtitleAnalysisService;
@@ -151,14 +152,14 @@ final class NewSubtitlesManagerRequestsDatabaseTest extends ControllerDatabaseTe
 
         self::assertStringContainsString('Ask Bazarr to Sync', $row);
         self::assertStringContainsString('aria-label="Delete and Blacklist"', $row);
-        self::assertSame(1, preg_match('/<button [^>]*data-row-action="ask-sync" aria-disabled="true" data-tooltip="' . preg_quote(htmlspecialchars(WritePolicy::GLOBAL_READ_ONLY_MESSAGE, ENT_QUOTES), '/') . '"/', $row), 'Ask Bazarr to Sync is off in its place, where the keyboard reaches its reason.');
+        self::assertSame(1, preg_match('/<button [^>]*data-row-action="ask-sync" aria-disabled="true" data-tooltip="' . preg_quote(htmlspecialchars(NameMark::plain(WritePolicy::GLOBAL_READ_ONLY_MESSAGE), ENT_QUOTES), '/') . '"/', $row), 'Ask Bazarr to Sync is off in its place, where the keyboard reaches its reason.');
         self::assertDoesNotMatchRegularExpression('/<button [^>]*\\bdisabled\\b[^>]*data-row-action="ask-sync"/', $row, 'Ask Bazarr to Sync is never disabled, which the keyboard skips.');
-        self::assertStringContainsString('aria-disabled="true" data-tooltip="' . htmlspecialchars(WritePolicy::GLOBAL_READ_ONLY_MESSAGE, ENT_QUOTES) . '" data-row-action="blacklist"', $row, 'Delete and Blacklist is off in its place, where the keyboard reaches its reason.');
+        self::assertStringContainsString('aria-disabled="true" data-tooltip="' . htmlspecialchars(NameMark::plain(WritePolicy::GLOBAL_READ_ONLY_MESSAGE), ENT_QUOTES) . '" data-row-action="blacklist"', $row, 'Delete and Blacklist is off in its place, where the keyboard reaches its reason.');
         self::assertStringNotContainsString('/ui/new-subtitles/ask', $row, 'A button that is off sends nothing.');
 
         // The strip of Edit Subtitles draws its own two buttons off in the same way.
         $strip = $this->controller()->strip(new Request('GET', '/partials/new-subtitles/strip/' . self::ROW, routeParams: ['id' => (string) self::ROW]))->getBody();
-        $reason = preg_quote(htmlspecialchars(WritePolicy::GLOBAL_READ_ONLY_MESSAGE, ENT_QUOTES), '/');
+        $reason = preg_quote(htmlspecialchars(NameMark::plain(WritePolicy::GLOBAL_READ_ONLY_MESSAGE), ENT_QUOTES), '/');
         foreach (['Ask Bazarr to Sync', 'Delete and Blacklist'] as $name) {
             self::assertSame(1, preg_match('/<button [^>]*aria-disabled="true" data-tooltip="' . $reason . '">(?:(?!<\/button>).)*' . $name . '<\/button>/s', $strip), 'The strip\'s ' . $name . ' is off, where the keyboard reaches its reason.');
         }
@@ -237,7 +238,7 @@ final class NewSubtitlesManagerRequestsDatabaseTest extends ControllerDatabaseTe
         self::assertSame([AskSubtitleManagerSystemTask::OPTION_REQUESTS => (string) $request->id], $this->launches[0]['options'] ?? null);
 
         $again = $this->controller()->ask(new Request('POST', '/ui/new-subtitles/ask', body: ['ids' => [(string) self::ROW], 'action' => 'resync']));
-        self::assertStringContainsString("None of these subtitles is a file in Bazarr&#039;s history that waits on the New Subtitles page without a request on its way.", $again->getBody());
+        self::assertStringContainsString("None of these subtitles is a file in Bazarr&#039;s history that waits on the New Subtitles page without a request on its way.", strip_tags($again->getBody()));
         self::assertCount(1, $this->launches);
     }
 

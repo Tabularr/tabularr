@@ -506,7 +506,7 @@ final class TitleTagEditorControllerTest extends TestCase
             'connection_id' => '2', 'remote_name' => 'Anime Shows', 'direction' => 'inbound',
         ]))->getBody();
 
-        self::assertStringContainsString('Sonarr B has no tag named anime-shows. Choose Both Ways to create it there.', $refused);
+        self::assertStringContainsString('Sonarr B has no tag named anime-shows. Choose Both Ways to create it there.', strip_tags($refused));
         self::assertStringContainsString('name="connection_id" value="2"', $refused);
 
         $linked = $this->controller->saveLink($this->routed('POST', '/ui/tags/editor/1/links', 1, [

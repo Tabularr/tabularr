@@ -26,6 +26,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SystemMonotonicClock;
@@ -269,7 +270,7 @@ final class MediaLocationMoverTest extends TestCase
         $scoped = self::assertSucceeded($this->mover()->preview($this->move(self::OLD, $this->newRoot, 1)));
         $everyLibrary = self::assertSucceeded($this->mover()->preview($this->move(self::OLD, $this->newRoot)));
 
-        self::assertSame([self::OLD . ' also holds 1 library path of other libraries, such as ' . self::OLD . "/Films. Change each library's location on its own, or use Change Location for All Libraries."], $scoped->refusals);
+        self::assertSame([self::OLD . ' also holds 1 library path of other libraries, such as ' . self::OLD . NameMark::fromStars("/Films. Change each library's location on its own, or use *Change Location for All Libraries*.")], $scoped->refusals);
         self::assertSame([], $everyLibrary->refusals);
     }
 
