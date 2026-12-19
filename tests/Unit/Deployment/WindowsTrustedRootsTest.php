@@ -137,7 +137,7 @@ final class WindowsTrustedRootsTest extends TestCase
         self::assertStringContainsString('policy NoCheck NoFlag 1000 1.3.6.1.5.5.7.3.1', $this->lastOutput);
         self::assertSame(1, preg_match('/^made (\d+)\r?$/m', $this->lastOutput, $made), $this->lastOutput);
         self::assertGreaterThan(5, substr_count($written, '-----BEGIN CERTIFICATE-----'), 'this computer has roots');
-        self::assertGreaterThanOrEqual(substr_count($written, '-----BEGIN CERTIFICATE-----'), (int) $made[1], 'every root written was judged with that chain');
+        self::assertGreaterThanOrEqual(substr_count($written, '-----BEGIN CERTIFICATE-----'), (int) ($made[1] ?? '0'), 'every root written was judged with that chain');
         self::assertSame(1, substr_count((string) file_get_contents(dirname(__DIR__, 3) . '/' . self::RENDERER), 'X509Certificates.X509Chain'), 'no root is judged with another chain');
     }
 
