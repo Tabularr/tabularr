@@ -1276,6 +1276,18 @@ enum Icon: string
     /** What a check against the speech of the video found, on an alert of New Subtitles, and the buttons Check Against Audio and Sync to Audio. */
     case SubtitleSpeech = 'subtitle-speech';
 
+    /** The waveform of a video's sound above the cues of the Edit step of Edit Subtitles, on Show Waveform. */
+    case SubtitleWaveform = 'subtitle-waveform';
+
+    /** Zooms a view in, such as the waveform of the Edit step, so it shows less time larger. */
+    case ZoomIn = 'zoom-in';
+
+    /** Zooms a view out, such as the waveform of the Edit step, so it shows more time smaller. */
+    case ZoomOut = 'zoom-out';
+
+    /** The search box's suggestion to scan the path a person typed. */
+    case ScanThisPath = 'scan-this-path';
+
     /** A subtitle whose measures ask for no look, in the Alerts column. */
     case SubtitleNothingToSay = 'subtitle-nothing-to-say';
 
@@ -1847,6 +1859,10 @@ enum Icon: string
             self::SubtitleBlacklist => 'fa-thumbs-down',
             self::SubtitleAskSync   => 'fa-wave-square',
             self::SubtitleSpeech    => 'fa-wave-square',
+            self::SubtitleWaveform  => 'fa-wave-square',
+            self::ZoomIn            => 'fa-magnifying-glass-plus',
+            self::ZoomOut           => 'fa-magnifying-glass-minus',
+            self::ScanThisPath      => 'fa-magnifying-glass-plus',
             self::SubtitleNothingToSay => 'fa-circle-check',
             self::SubtitleFromBazarr => 'fa-cloud-arrow-down',
             self::SubtitleDownloadWaiting => 'fa-hourglass-half',

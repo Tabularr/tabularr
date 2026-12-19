@@ -1848,6 +1848,7 @@ class WebKernel
             $this->resolve($container, \App\Web\Services\MigrationGate::class),
             $this->resolve($container, \App\Web\Controllers\SubtitleApplyController::class),
             $this->resolve($container, \App\Web\Controllers\SubtitlePreviewController::class),
+            $this->resolve($container, \App\Web\Controllers\SubtitleWaveformController::class),
             $this->resolve($container, \App\Web\Controllers\WorkFolderController::class),
             $this->resolve($container, \App\Web\Controllers\ValueCatalogController::class),
             $this->resolve($container, \App\Web\Controllers\StyleRangeController::class),

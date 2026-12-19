@@ -1031,3 +1031,184 @@ td.sm-ep {
         min-width: 16ch;
     }
 }
+
+/* The waveform of the Edit step shares the toolbar's place above the cues, under the toolbar. Its
+   canvases take their colors from these properties, so a theme sets them as it sets the rest. */
+.sm-edit-head {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.sm-wave {
+    --sm-wave-ink: var(--text-muted);
+    --sm-wave-band: var(--accent);
+    --sm-wave-tick: var(--text-muted);
+
+    padding: 0 var(--space-6) var(--space-4);
+}
+
+.sm-wave[hidden] {
+    display: none;
+}
+
+.sm-wave-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-variant-numeric: tabular-nums;
+}
+
+.sm-wave-zoom {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.sm-wave-span {
+    min-width: 6.5em;
+    text-align: center;
+}
+
+.sm-wave-view {
+    position: relative;
+    height: 128px;
+    overflow: hidden;
+    border: 1px solid var(--border-muted);
+    border-radius: var(--radius-md);
+    background: var(--table-bg);
+    cursor: text;
+}
+
+.sm-wave-view:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+
+.sm-wave-view > canvas,
+.sm-wave-over > canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+/* Two rows of boxes, the second for a cue that starts before the one on the first row ends. */
+.sm-wave-cues {
+    position: absolute;
+    inset: auto 0 4px;
+    height: 51px;
+    touch-action: none;
+}
+
+.sm-wave-cue {
+    position: absolute;
+    box-sizing: border-box;
+    height: 24px;
+    padding: 0 var(--space-3);
+    overflow: hidden;
+    border: 1px solid color-mix(in oklab, var(--accent) 55%, transparent);
+    border-radius: var(--radius-sm);
+    background: color-mix(in oklab, var(--accent) 14%, var(--bg-surface));
+    font-size: var(--text-caption);
+    line-height: 22px;
+    white-space: nowrap;
+    cursor: grab;
+    user-select: none;
+}
+
+.sm-wave-cue-text {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sm-wave-cue-text b {
+    margin-inline-end: var(--space-1);
+    color: var(--text-muted);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.sm-wave-cue.is-selected {
+    z-index: 1;
+    border-color: var(--accent);
+    background: color-mix(in oklab, var(--accent) 30%, var(--bg-surface));
+}
+
+.sm-wave-cue.is-dragged {
+    z-index: 2;
+    cursor: grabbing;
+}
+
+.sm-wave-edge {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 7px;
+    cursor: ew-resize;
+}
+
+.sm-wave-edge--start {
+    left: -1px;
+    border-left: 3px solid transparent;
+}
+
+.sm-wave-edge--end {
+    right: -1px;
+    border-right: 3px solid transparent;
+}
+
+.sm-wave-cue:hover .sm-wave-edge,
+.sm-wave-cue.is-selected .sm-wave-edge {
+    border-color: var(--accent);
+}
+
+.sm-wave-playhead {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 3;
+    width: 0;
+    border-left: 2px solid var(--danger);
+    pointer-events: none;
+}
+
+.sm-wave-note {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+.sm-wave-note[hidden] {
+    display: none;
+}
+
+/* The line under the strip shows the whole sound, with the stretch the strip shows framed. */
+.sm-wave-over {
+    position: relative;
+    height: 16px;
+    margin-top: var(--space-2);
+    border: 1px solid var(--border-muted);
+    border-radius: var(--radius-sm);
+    background: var(--table-bg);
+    cursor: pointer;
+}
+
+.sm-wave-window {
+    position: absolute;
+    top: -1px;
+    bottom: -1px;
+    border: 2px solid var(--accent);
+    border-radius: var(--radius-sm);
+    background: color-mix(in oklab, var(--accent) 10%, transparent);
+    cursor: grab;
+}

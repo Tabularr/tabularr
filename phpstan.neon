@@ -1174,6 +1174,7 @@ services:
                 - App\Core\Database\DatabaseRecoveryLock
                 - App\Backup\RestoreLock
                 - App\Backup\BackupRunLock
+                - App\MediaProcessing\Subtitles\Waveform\WaveformReadLock
                 - App\Library\Libraries\LibraryEditLock
                 - App\Core\Database\LandedRestoreFile
                 - App\Auth\RecoveryAccount

@@ -338,6 +338,16 @@ read yet, with the reason it refused one, such as a video whose audio is only du
 creates both, and R107 adds them to an existing `runtime.db`. Both are safe to empty, because a sync
 that finds no profile asks for it again.
 
+`cache_waveforms` in `runtime.db` holds the waveform of each video whose Edit step in Edit Subtitles
+showed one, one row for each media file, with the file's size and modification time when it was
+read, the audio track it was read from, how long the read took in `read_ms`, and the levels
+compressed with `gzcompress`, one byte for each hundredth of a second on a scale of decibels.
+`WaveformStore` gives a row back only while the file's size and time still match and notes its use
+in `used_at`, and Prune History and Logs drops the rows not shown for `speech_profiles.keep_days`
+and then the ones shown longest ago until all of them fit in `speech_profiles.max_mb`, and the rows
+of deleted files. `RuntimeSchema` creates it, and R123 adds it to an existing `runtime.db`. It is
+safe to empty, because the strip reads a waveform again when it finds none.
+
 `cache_speech_checks` in `runtime.db` holds what a check of one subtitle against the audio of its
 video found, one row for each subtitle as it is now. Its key names the subtitle with its video's size
 and modification time, and a subtitle file with its own too, so a subtitle or a video that changed is

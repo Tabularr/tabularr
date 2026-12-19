@@ -354,6 +354,14 @@ All notable changes to this project are documented here. The format follows
   keys in a time change the hours, minutes, seconds, or milliseconds the cursor is on, and the left
   and right arrow keys move the cursor between them. Download downloads the file as it was last saved, a file that waits in
   Staged Files included.
+- **UI — The Edit step of Edit Subtitles draws the sound of the video, with a box for each cue to
+  drag.** Show Waveform draws the waveform above the cues, and a box for each cue at its times. Drag
+  an edge of a box to change the cue's start or end, or its middle to move the cue, and the cue's
+  row follows as you drag, with each drag one change for Undo. A cue that overlaps the one before
+  it sits on a second row, so both stay whole. The strip moves only when you scroll it, zoom it from
+  3 to 60 seconds, or drag the frame on the line under it, and a click on the sound moves the video
+  there. The first time for a video, Tabularr reads its sound, which takes a few seconds for an
+  episode, and keeps it under Audio Reading Retention and Most Space for Audio Readings.
 
 - **Tasks — A finished dry run runs for real on the files it found.** The task monitor of a dry
   run that found files offers Run for Real on 5 Files, which runs the task only on the files the dry

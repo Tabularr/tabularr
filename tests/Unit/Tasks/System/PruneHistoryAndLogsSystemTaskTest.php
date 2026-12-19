@@ -69,7 +69,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             ['running', 10, 'Event history (runtime database): ok.'],
             ['running', 15, 'Requests Plex made of the metadata provider (runtime database): ok.'],
             ['running', 20, 'Subtitle timing comparisons (runtime database): ok.'],
-            ['running', 25, 'Speech profiles no longer kept (runtime database): ok.'],
+            ['running', 25, 'Speech profiles and waveforms no longer kept (runtime database): ok.'],
             ['running', 30, 'Checks against the audio no longer kept (runtime database): ok.'],
             ['running', 35, 'Stored counts nothing counted again (runtime database): ok.'],
             ['running', 40, 'Task metadata (main database): jobs done'],
@@ -100,7 +100,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertCount(19, $rows->rows());
         self::assertSame(['Task history (runtime database)', 'done', '1 cleaned up'], $rows->rows()[0]);
         self::assertSame(['Subtitle timing comparisons (runtime database)', 'skipped', ''], $rows->rows()[3]);
-        self::assertSame(['Speech profiles no longer kept (runtime database)', 'skipped', ''], $rows->rows()[4]);
+        self::assertSame(['Speech profiles and waveforms no longer kept (runtime database)', 'skipped', ''], $rows->rows()[4]);
         self::assertSame(['Checks against the audio no longer kept (runtime database)', 'skipped', ''], $rows->rows()[5]);
         self::assertSame(['Stored counts nothing counted again (runtime database)', 'skipped', ''], $rows->rows()[6]);
         // A step whose work failed says failed, never that it had nothing to do.
@@ -201,6 +201,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             $this->pruner(\App\Core\Database\Changes\SharedCounts::class, 'prune'),
             $this->pruner(\App\MediaProcessing\Subtitles\Speech\SpeechProfiles::class, 'prune'),
             $this->pruner(\App\MediaProcessing\Subtitles\Speech\SpeechChecks::class, 'prune'),
+            $this->pruner(\App\MediaProcessing\Subtitles\Waveform\WaveformStore::class, 'prune'),
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
             deadline: new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
@@ -288,6 +289,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             $this->pruner(\App\Core\Database\Changes\SharedCounts::class, 'prune'),
             $this->pruner(\App\MediaProcessing\Subtitles\Speech\SpeechProfiles::class, 'prune'),
             $this->pruner(\App\MediaProcessing\Subtitles\Speech\SpeechChecks::class, 'prune'),
+            $this->pruner(\App\MediaProcessing\Subtitles\Waveform\WaveformStore::class, 'prune'),
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
             deadline: new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
@@ -383,7 +385,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Prune History and Logs cleaned up old speech profiles.', $outcome->terminalMessage());
+        self::assertSame('Prune History and Logs cleaned up old speech profiles and waveforms.', $outcome->terminalMessage());
     }
 
     public function testOldChecksAgainstTheSpeechReachTheClosingSentence(): void
@@ -497,6 +499,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             $this->sharedCounts($sharedCounts),
             $this->speechProfiles($speechProfiles),
             $this->speechChecks($speechChecks),
+            $this->pruner(\App\MediaProcessing\Subtitles\Waveform\WaveformStore::class, 'prune'),
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
             deadline: new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
