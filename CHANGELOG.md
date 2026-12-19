@@ -74,6 +74,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Library — Rename Title Folders from Template and Rename Title Folders to Match Media Manager keep
+  watch history.** Their new Keep Watch History option starts on, as in Rename Files to Episode
+  Order. Before the first folder moves, the watched state, play count, and position of every
+  account on each media server that shows a series of the run are saved, and Restore Watch History
+  After Renames puts each mark back on its own episode once the server lists the new folder, because
+  Jellyfin and Emby take a series whose folder was renamed as a new series with no marks. Movies keep
+  their marks without a save.
+
 - **Tasks — Add SRT Track from ASS or VTT adds an SRT track and keeps the original.** It converts
   each ASS or VTT subtitle track inside an MKV or MP4 to SRT, as Convert Embedded ASS to SRT and
   Convert Embedded VTT to SRT do, and adds the SRT track right after it, with its language and a
@@ -1244,6 +1252,32 @@ All notable changes to this project are documented here. The format follows
   a VobSub index with no .sub file beside it, and counts the reasons with a line for each when
   they differ. A run from an earlier version that Embed Subtitles blocked can still be retried
   with Retry Blocked.
+- **Connections — A Plex library over one season folder of a series no longer stops the library
+  scans of the series' other libraries.** A rename in a series whose season folder is the folder of
+  a library of its own asked no library for a library scan of the series' folder, so every library
+  showed the old file names until Plex scanned on its own, and Restore Watch History After Renames
+  waited three times 30 minutes. Each library is now sent the library scan of the series' folder,
+  and the library over the season folder a library scan of its own folder.
+- **Connections — Tabularr waits as long as each Jellyfin and Emby server before it reads it again
+  after a library scan request.** Tabularr reads the server's Library Monitor Delay, and the first
+  read of a file the server has not listed, and Restore Watch History After Renames, wait past it,
+  so a server set to wait longer than a minute no longer starts its wait over at Tabularr's read.
+- **Connections — Restore Watch History After Renames puts each mark back on its own episode after
+  an update from 0.2.0.** A save that 0.2.0 made did not say which library each mark came from, so
+  where two Plex libraries showed a series in two episode orders, one episode could get the marks of
+  another, as Bushwhacked got the two plays of The Train Job. The library of each saved episode is
+  now read from Plex first, and a mark of an episode that Plex gave a new item in the rename, as
+  Jaynestown's play, goes to that item rather than being left out.
+- **Connections — Restore Watch History After Renames puts marks back on Jellyfin and Emby after a
+  series folder is renamed.** Jellyfin and Emby take a renamed series folder as a new series, so
+  the put-back looked for the files in the series that was gone and gave up after 30 minutes. It
+  now also reads the series each server holds at the new folder.
+- **Connections — Restore Watch History After Renames says it asks for a library scan only when it
+  asked.** The line "Asking Plex for a library scan of the renamed series again." was written also
+  when no request went out, as for a folder Plex is not asked about.
+- **Deploy — `bin/install-tool.php` downloads FFmpeg, MediaInfo, and MKVToolNix only on Windows.** On
+  Linux it fetched the Windows download, and it now says to install them with the system's own
+  packages, as it does for Tesseract.
 - **Tasks — Add SRT Track from Image-Based Subtitles names a missing Tesseract model.** Its tile in
   Run Task now says when Tesseract's English model is not installed and where to install it, and a
   run whose every video waits for a model stops before its first video with one sentence, as

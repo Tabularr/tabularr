@@ -13,7 +13,7 @@ help:
 
 ## When to use it
 
-You never start it yourself. It appears on the {page:Tasks} after {task:3b3ffe32}, or after undoing one, whether that run finished, was canceled, or was cut off. After {task:79e7bc1a} it appears only when that run was cut off, or when the server became unreachable before the marks were back.
+You never start it yourself. It appears on the {page:Tasks} after {task:3b3ffe32}, or after undoing one, and after {task:dc7f9e6d} or {task:79c42c09} with *Keep Watch History* on, whether that run finished, was canceled, or was cut off. After {task:79e7bc1a} it appears only when that run was cut off, or when the server became unreachable before the marks were back.
 
 ## What it does
 
@@ -79,7 +79,7 @@ Emby, and Jellyfin before version 10.11, keep a single mark for a series that is
 
 Two libraries can hold the same folder and number a series in two different episode orders, such as one library in the aired order and another in the DVD order. After a rename, each library then shows a renamed file as a different episode, and no library scan changes that, because each library keeps its own order. When the task sees this, it sends the server one library scan of the series' folder, and when both libraries still show the files as different episodes, it puts back each mark on the episode it belongs to, in every library that shows that episode. A library that no longer shows an episode gets nothing of it. The closing line names the libraries and says how many marks each one got back.
 
-The task also puts the marks back by episode where the libraries showed the series in two orders at the time the history was saved and show it in one order now, because before the rename one file held the marks of one episode in one library and of another episode in the other.
+The task also puts the marks back by episode where the libraries showed the series in two orders at the time the history was saved and show it in one order now, because before the rename one file held the marks of one episode in one library and of another episode in the other. A save that Tabularr 0.2.0 made does not say which library each mark came from, so for such a save the task first asks the server which library each saved episode is in.
 
 This happens on Plex, which keeps one mark for an episode in every library. To have both libraries show the files as the same episodes, give the series the same episode order in both libraries, for example with {task:79e7bc1a}.
 

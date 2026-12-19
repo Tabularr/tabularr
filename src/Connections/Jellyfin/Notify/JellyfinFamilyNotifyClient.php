@@ -120,6 +120,15 @@ final readonly class JellyfinFamilyNotifyClient implements MediaServerNotifyClie
             ), LogCategory::forClass(self::class));
         }
 
+        // The guard leaves out a path that is or holds a library's folder, which it reads before the
+        // request is built, so a path it leaves out is no request and the work that asked does not
+        // count it as sent.
+        $kept = $this->mediaUpdates->kept($connection, $baseUrl, $now, $sender)->log($this->resultHandler, __METHOD__);
+        if ($kept->isFailure()) {
+            return new MediaServerRequests([], $atRunEnd, false);
+        }
+        $now = $kept->getValue();
+
         return new MediaServerRequests($now === [] ? [] : [$this->batch($connection, $baseUrl, $now, $sender)], $atRunEnd);
     }
 

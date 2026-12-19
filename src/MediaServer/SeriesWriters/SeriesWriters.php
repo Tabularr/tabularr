@@ -26,6 +26,8 @@ class SeriesWriters
     public const string REMOVE_PLEXMATCH = 'Remove .plexmatch Files';
     public const string RENAME = 'Rename Files to Episode Order';
     public const string UNDO_RENAME = 'Undo Rename';
+    public const string RENAME_TITLE_FOLDERS = 'Rename Title Folders from Template';
+    public const string MATCH_TITLE_FOLDERS = 'Rename Title Folders to Match Media Manager';
     public const string LOCK_METADATA = 'Lock Titles and Summaries in Media Servers';
 
     /** What the lock's file adds to the claim's name. */

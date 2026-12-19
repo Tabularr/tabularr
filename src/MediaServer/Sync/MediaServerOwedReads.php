@@ -24,6 +24,7 @@ use App\MediaServer\FolderWatchStatusStore;
 use App\MediaServer\MediaServerHeldFolders;
 use App\MediaServer\MediaServerService;
 use App\MediaServer\Notify\MediaServerNotifier;
+use App\MediaServer\Notify\ServerFolderReadWait;
 use App\MediaServer\Repositories\MediaServerOwedReadRepository;
 use App\MediaServer\Repositories\MediaServerTitleAbsenceRepository;
 use App\MediaServer\Repositories\MediaServerUnmatchedSyncRepository;
@@ -66,6 +67,7 @@ class MediaServerOwedReads
         private readonly MediaServerSync                   $sync,
         private readonly MediaServerLibraryFills           $libraryFills,
         private readonly MediaServerTitleAbsenceRepository $absences,
+        private readonly ServerFolderReadWait $folderReadWait,
     ) {}
 
     /**
@@ -365,14 +367,7 @@ class MediaServerOwedReads
         if ($batch->rows === []) {
             return;
         }
-        $delays = SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS;
-        $now = time();
-        $nextReadAt = [];
-        foreach ($delays as $reads => $delay) {
-            if ($reads > 0) {
-                $nextReadAt[$reads] = DbClock::fromTimestamp($now + $delay);
-            }
-        }
+        $nextReadAt = $this->nextReadTimes($services);
 
         // A path that stopped naming the connection after the row was recorded is read by
         // nothing, because the pass narrows each connection to the paths that name it. Such a
@@ -402,14 +397,14 @@ class MediaServerOwedReads
         }
         $this->rescanTitlesListingNoWaitingFile($served, $batch->readAt, $services);
 
-        $settled = $this->repository->settle($served, array_fill_keys(array_keys($services), true), $nextReadAt)
+        $settled = $this->repository->settle($served, array_fill_keys(array_keys($services), true), $nextReadAt['each'], $nextReadAt['by connection'])
             ->log($this->resultHandler, __METHOD__);
         if ($settled->isFailure()) {
             return;
         }
         $outcome = $settled->getValue();
         if ($unserved !== []) {
-            $ended = $this->repository->settle($unserved, [], $nextReadAt)->log($this->resultHandler, __METHOD__);
+            $ended = $this->repository->settle($unserved, [], $nextReadAt['each'])->log($this->resultHandler, __METHOD__);
             if ($ended->isSuccess()) {
                 $outcome['dropped'] += $ended->getValue()['dropped'];
             }
@@ -461,13 +456,19 @@ class MediaServerOwedReads
             return 0;
         }
         $now = DbClock::now();
-        $firstReadAt = DbClock::fromTimestamp(time() + SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS[0]);
+        $readable = $this->readableServicesById();
+        // A server that waits before it reads the folder a library scan names is read after it,
+        // so the read does not find the file unlisted and ask again, which Emby counts as a new
+        // request and starts its wait over for.
+        $waits = $this->folderReadWait->waits(array_values(array_map(static fn(array $server): string => $server['key'], $readable)));
+        $firstReadAt = '';
         $written = 0;
         $fileIds = [];
-        foreach ($this->readableServicesById() as $connectionId => $server) {
+        foreach ($readable as $connectionId => $server) {
             if (!in_array($server['service'], $services, true) || ($onlyConnectionId !== null && $onlyConnectionId !== $connectionId)) {
                 continue;
             }
+            $readAt = DbClock::fromTimestamp(time() + max(SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS[0], $waits[$server['key']]));
             // The folders are keyed once for every file asked about, see FolderRoots.
             $bound = FolderRoots::of($policy->pathsFor($connectionId));
             if ($bound->isEmpty()) {
@@ -534,8 +535,9 @@ class MediaServerOwedReads
             if ($covered === []) {
                 continue;
             }
-            $recorded = $this->repository->record($connectionId, $covered, $now, $firstReadAt, $appChange)->log($this->resultHandler, __METHOD__);
+            $recorded = $this->repository->record($connectionId, $covered, $now, $readAt, $appChange)->log($this->resultHandler, __METHOD__);
             if ($recorded->isSuccess()) {
+                $firstReadAt = $firstReadAt === '' ? $readAt : min($firstReadAt, $readAt);
                 $written += $recorded->getValue();
                 foreach ($covered as $file) {
                     $fileIds[$file['media_file_id']] = true;
@@ -1278,6 +1280,36 @@ class MediaServerOwedReads
         }
 
         return null;
+    }
+
+    /**
+     * The time each later read falls due, by its read count, from now: the fixed delay of
+     * {@see SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS}, and for a connection whose
+     * server waits longer before it reads a folder, past that wait, because the read before may
+     * have sent a library scan the server starts its wait over for.
+     *
+     * @param array<int, ReadableServer> $services
+     * @return array{each: array<int, string>, 'by connection': array<int, array<int, string>>}
+     */
+    private function nextReadTimes(array $services): array
+    {
+        $now = time();
+        $waits = $this->folderReadWait->waits(array_values(array_map(static fn(array $server): string => $server['key'], $services)));
+        $each = [];
+        $byConnection = [];
+        foreach (SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS as $reads => $delay) {
+            if ($reads === 0) {
+                continue;
+            }
+            $each[$reads] = DbClock::fromTimestamp($now + $delay);
+            foreach ($services as $connectionId => $server) {
+                if ($waits[$server['key']] > $delay) {
+                    $byConnection[$connectionId][$reads] = DbClock::fromTimestamp($now + $waits[$server['key']]);
+                }
+            }
+        }
+
+        return ['each' => $each, 'by connection' => $byConnection];
     }
 
     /**

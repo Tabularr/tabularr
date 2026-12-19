@@ -47,6 +47,7 @@ use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Logging\BatchLogPresenter;
+use App\Tasks\User\Rename\EpisodeRenameRunFactory;
 use App\Tasks\User\Rename\KeptTitleFolderMove;
 use App\Tasks\User\Rename\MovedTitleFolder;
 use App\Tasks\User\Rename\RenameReport;
@@ -62,6 +63,7 @@ use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\MediaManager\MediaManagerPorts;
 use Tests\Support\RunOptionsFactory;
 use Tests\Support\Tasks\HoldsFolderClaims;
+use Tests\Support\Tasks\KeepsWatchHistoryInRuns;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\TitleTagPolicyFixture;
@@ -77,6 +79,7 @@ final class SyncTitleFolderNameTest extends TestCase
 {
     use CreatesTemporaryDirectories;
     use HoldsFolderClaims;
+    use KeepsWatchHistoryInRuns;
     /** Whether the run starts the task with its title folders, as a run by pages does, or with its whole list. */
     private bool $byTitles = false;
 
@@ -244,6 +247,79 @@ final class SyncTitleFolderNameTest extends TestCase
 
         self::assertTrue($outcome->isFailed());
         self::assertStringContainsString('the folder is still at its old path', $outcome->report?->toLogLine() ?? '');
+    }
+
+    /**
+     * Keep Watch History saves the marks of each series whose folder gets a new name before the
+     * first one is asked for, and writes the folder down once Sonarr took the request, so the task
+     * that puts watch history back finds every file at its new path.
+     */
+    public function testKeepWatchHistorySavesFirstAndWritesDownTheFolderSonarrMoves(): void
+    {
+        [$root, $file] = $this->titleOnDisk();
+        $this->keepWatchHistory($root, [$root . '/Show (2020)/S01/e01.mkv']);
+        $this->remoteRenameWait->method('untilSeen')->willReturnCallback(static fn(string $old, string $new): bool => rename($old, $new));
+
+        [$outcome, $task] = $this->keptRename($root, $file);
+
+        self::assertTrue($outcome->changed);
+        self::assertSame([[$root . '/Show (2020)']], $this->saved);
+        $part = $this->ledger?->contents()->parts[0];
+        self::assertNotNull($part);
+        self::assertSame([$root . '/New Folder/S01/e01.mkv'], $part->expected());
+        $task->afterRun();
+        self::assertSame(1, $this->ledgersLeftFor($root, $root . '/New Folder'));
+    }
+
+    /** A folder Sonarr left where it was moved no file, so nothing is owed for it. */
+    public function testAFolderSonarrLeftWhereItWasOwesNoWatchHistory(): void
+    {
+        [$root, $file] = $this->titleOnDisk();
+        $this->keepWatchHistory($root, [$root . '/Show (2020)/S01/e01.mkv']);
+        $this->remoteRenameWait->method('untilSeen')->willReturn(false);
+
+        [$outcome, $task] = $this->keptRename($root, $file);
+
+        self::assertTrue($outcome->isFailed());
+        self::assertFalse($this->ledger?->contents()->owes());
+        $task->afterRun();
+        self::assertSame(0, $this->ledgersLeftFor($root, $root . '/Show (2020)'));
+    }
+
+    public function testKeepWatchHistoryIsOnUnlessThePersonTurnsItOff(): void
+    {
+        $definition = new TaskRegistry()->get(TaskKeys::of(SyncTitleFolderName::class));
+        self::assertNotNull($definition);
+        self::assertTrue($definition->getDefaultOptions()[SyncTitleFolderName::SAVE_WATCH_HISTORY] ?? null);
+        self::assertSame('Keep Watch History', array_column($definition->getOptionsSchema(), 'label', 'key')[SyncTitleFolderName::SAVE_WATCH_HISTORY] ?? null);
+    }
+
+    /** @return array{string, TaskRunFile} A temporary library with the title folder Show (2020) and one file in it. */
+    private function titleOnDisk(): array
+    {
+        $root = \App\Core\Utils\PathNormalizer::normalize($this->createTemporaryDirectory('sync-title-history'));
+        mkdir($root . '/Show (2020)/S01', 0777, true);
+        file_put_contents($root . '/Show (2020)/S01/e01.mkv', 'a');
+
+        return [$root, new TaskRunFile($root . '/Show (2020)/S01/e01.mkv')];
+    }
+
+    /** @return array{\App\Tasks\Batch\Results\ProcessOutcome, SyncTitleFolderName} The title's outcome, and the task, whose run has not ended. */
+    private function keptRename(string $root, TaskRunFile $file): array
+    {
+        $this->titlePathResolver->method('getTitlePath')->willReturn($root . '/Show (2020)');
+        $this->servarrProcessor->method('renameTitleDirectory')->willReturn(Result::successWithObject(
+            new MediaManagerFolderRename('New Folder', MediaManagerFolderRenameState::Requested, newTitlePath: $root . '/New Folder', itemId: 42),
+        ));
+        $task = $this->processor();
+        $task->beforeRunOfTitles(ListedRunTitles::of([$file->getRealPath()], static fn(): string => $root . '/Show (2020)'));
+        $batch = new BatchContext([$file]);
+        $this->trackUnit($batch);
+        $task->processBatch($batch);
+        $outcome = $batch->getOutcome($file);
+        self::assertNotNull($outcome);
+
+        return [$outcome, $task];
     }
 
     /** A move that failed or is still running leaves the files anywhere, so no server is asked and the title fails with the reason. */
@@ -1056,7 +1132,7 @@ final class SyncTitleFolderNameTest extends TestCase
         });
         $keeps->method('keep')->willReturn(Result::successWithInt(1));
         $runOptions = new TaskRunOptions();
-        $runOptions->initialize([...TitleFolderNameOptions::DEFAULTS, 'rename_kept' => $renameKept, ...$options]);
+        $runOptions->initialize([...TitleFolderNameOptions::DEFAULTS, 'rename_kept' => $renameKept, SyncTitleFolderName::SAVE_WATCH_HISTORY => $this->runs !== null, ...$options]);
         $logger = self::createStub(LoggerInterface::class);
         $router = MediaManagerPorts::router($logger, $type);
         $renamers = new MediaManagerFolderRenamers(MediaManagerPorts::keyed(new ServarrTitleRecords($this->servarrProcessor, new ServarrLanguageMapper(new LanguageUtils()))));
@@ -1092,6 +1168,7 @@ final class SyncTitleFolderNameTest extends TestCase
             new KeptTitleFolderMove($router, $renamers, $keeps, $moved, self::createStub(ResultHandler::class)),
             $moved,
             new TaskDeadline(new SettableMonotonicClock()),
+            $this->runs ?? self::createStub(EpisodeRenameRunFactory::class),
         );
     }
 

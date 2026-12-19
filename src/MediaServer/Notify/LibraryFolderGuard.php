@@ -16,9 +16,12 @@ use App\Core\Utils\PathNormalizer;
  * library, which the notify client of the server holds for the end of the run. Tabularr sends no
  * forced request and no metadata refresh of a library at all. The folders are the ones the server
  * lists for its libraries, and a path is compared with them as the server names it, after the path
- * mappings, in any letter case on a Windows server and with or without a trailing slash. The folder
- * of any library on the server counts, because a library scan in one library of a folder that is another
- * library's folder reads all of that library's files.
+ * mappings, in any letter case on a Windows server and with or without a trailing slash. A server
+ * that reads a library scan in the library it is sent to, as Plex does, judges each request by that
+ * library's own folders, and by another library's folder only where the path is that folder, because
+ * a library scan of a title folder that holds another library's folder reads the library it is sent
+ * to and not the other library (Plex 1.43.6, 2026-12-19). A server that reads a path in whichever
+ * library holds it judges it by the folder of every library.
  */
 final class LibraryFolderGuard
 {
@@ -40,6 +43,32 @@ final class LibraryFolderGuard
         }
 
         return null;
+    }
+
+    /**
+     * The library folders the path lies inside, below the path itself, as the server names them,
+     * which a library scan of the path does not read whole.
+     *
+     * @param list<string> $libraryFolders
+     * @return list<string>
+     */
+    public static function foldersInside(string $path, array $libraryFolders): array
+    {
+        $asked = self::slashes($path);
+
+        return array_values(array_filter(
+            $libraryFolders,
+            static fn(string $folder): bool => PathNormalizer::isUnderRemoteRoot(self::slashes($folder), $asked) && !PathNormalizer::isUnderRemoteRoot($asked, self::slashes($folder)),
+        ));
+    }
+
+    /** Whether the path is the library folder, as the server names it. */
+    public static function isFolder(string $path, string $libraryFolder): bool
+    {
+        $asked = self::slashes($path);
+        $folder = self::slashes($libraryFolder);
+
+        return PathNormalizer::isUnderRemoteRoot($asked, $folder) && PathNormalizer::isUnderRemoteRoot($folder, $asked);
     }
 
     /** Whether a request for a path that is or holds a library folder is sent. */

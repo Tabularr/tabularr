@@ -157,6 +157,35 @@ final class JellyfinFamilyWatchHistory implements MediaServerWatchHistory
         return Result::successWithBool($library->isSuccess(), '', LogLevel::Debug);
     }
 
+    /**
+     * Read from the list of every series the account sees, because Jellyfin 10.11.11 answers every
+     * series for a query by path, while the list took one request of 0.03 seconds for 163 series on
+     * Jellyfin and 0.01 seconds for 165 on Emby 4.9.5. Folders compare without a trailing slash.
+     */
+    #[Override]
+    public function seriesAt(Connection $connection, string $baseUrl, WatchAccount $account, array $folders): Result
+    {
+        $wanted = array_flip(array_map(static fn(string $folder): string => rtrim($folder, '/\\'), $folders));
+        $found = [];
+        $start = 0;
+        do {
+            $read = $this->client->getUserItems($baseUrl, $account->access(), $account->id, ['IncludeItemTypes' => 'Series'], $start, SettingsRegistry::JELLYFIN_FAMILY_SYNC_PAGE_SIZE);
+            if ($read->isFailure()) {
+                return self::translate($connection, $read);
+            }
+            $answer = $read->getValue();
+            foreach ($answer['items'] as $raw) {
+                $id = Cast::toString($raw['Id'] ?? '');
+                if ($id !== '' && isset($wanted[rtrim(Cast::toString($raw['Path'] ?? ''), '/\\')])) {
+                    $found[] = $id;
+                }
+            }
+            $start += count($answer['items']);
+        } while ($answer['items'] !== [] && $start < $answer['total']);
+
+        return Result::successWithArray($found, '', LogLevel::Debug);
+    }
+
     /** A series the account cannot see, or that is gone, has nothing to read. */
     #[Override]
     public function readSeries(Connection $connection, string $baseUrl, WatchAccount $account, array $seriesIds): Result

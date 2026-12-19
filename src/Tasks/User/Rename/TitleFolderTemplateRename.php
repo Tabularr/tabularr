@@ -65,6 +65,9 @@ class TitleFolderTemplateRename
     /** The season number of a numbered season folder, as in `Season 01` or `S1`. */
     private const string NUMBERED_SEASON = '/^[A-Za-z]+\s*(\d+)$/';
 
+    /** A folder the run that keeps watch history could not write down. */
+    private const string NO_NOTE = 'The data folder took no note of the rename, so the folder was not renamed.';
+
     public function __construct(
         private readonly TitlePathResolver $titlePaths,
         private readonly MediaManagerPathContexts $pathContexts,
@@ -239,11 +242,12 @@ class TitleFolderTemplateRename
      * Renames the planned folders on the disk: the title folder first, then each season folder in
      * it, and moves the stored paths after each, then asks the media servers about the new title
      * folder when `$askMediaServers` says so. A move that fails leaves the folders that already
-     * moved where they are, with their stored paths.
+     * moved where they are, with their stored paths. A `$run` that keeps watch history writes down
+     * each folder before it moves, and a folder it takes no note of does not move.
      *
      * @return Result<TitleFolderTemplatePlan>
      */
-    public function move(TitleFolderTemplatePlan $plan, bool $askMediaServers): Result
+    public function move(TitleFolderTemplatePlan $plan, bool $askMediaServers, ?EpisodeRenameRun $run = null): Result
     {
         if ($plan->state !== TitleFolderTemplateState::Changes) {
             return Result::noOp('The title folder keeps its name.')->withCategory(LogCategory::forClass(self::class));
@@ -258,8 +262,14 @@ class TitleFolderTemplateRename
             return Result::databaseFailure('The new folder name could not be recorded as one kept on purpose.')->withCause($kept)->withCategory(LogCategory::forClass(self::class));
         }
         if ($plan->renamesTitleFolder()) {
+            if ($run !== null && !$run->movingFolder($titlePath, $newTitlePath, true)) {
+                $this->giveBackChoice($plan, $before->isSuccess() ? $before->getValue() : null);
+
+                return Result::fileSystemFailure(self::NO_NOTE)->withCategory(LogCategory::forClass(self::class));
+            }
             $renamed = $this->fileTransfer->renameFolder($titlePath, $newTitlePath)->log($this->resultHandler, __METHOD__);
             if ($renamed->isFailure()) {
+                $run?->stayed();
                 $this->giveBackChoice($plan, $before->isSuccess() ? $before->getValue() : null);
 
                 return Result::fileSystemFailure('The title folder ' . LogText::path($titlePath) . ' was not renamed.')->withCause($renamed)->withCategory(LogCategory::forClass(self::class));
@@ -270,8 +280,12 @@ class TitleFolderTemplateRename
         foreach ($plan->seasons as $season) {
             $old = $newTitlePath . substr($season['old'], strlen($titlePath));
             $new = dirname($old) . '/' . $season['new'];
+            if ($run !== null && !$run->movingFolder($old, $new, false)) {
+                return Result::fileSystemFailure(self::NO_NOTE)->withCategory(LogCategory::forClass(self::class));
+            }
             $renamed = $this->fileTransfer->renameFolder($old, $new)->log($this->resultHandler, __METHOD__);
             if ($renamed->isFailure()) {
+                $run?->stayed();
                 return Result::fileSystemFailure('The season folder ' . LogText::path($old) . ' was not renamed.')->withCause($renamed)->withCategory(LogCategory::forClass(self::class));
             }
             $plan->moved = true;
