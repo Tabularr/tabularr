@@ -32,15 +32,6 @@ final class LibraryPathSpellingTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
-    /** @var list<string> */
-    private array $tempDirs = [];
-
-    protected function tearDown(): void
-    {
-        $this->tempDirs = [];
-        parent::tearDown();
-    }
-
     private function isCaseInsensitiveFs(): bool
     {
         return DIRECTORY_SEPARATOR === '\\';
@@ -49,7 +40,6 @@ final class LibraryPathSpellingTest extends TestCase
     private function makeTempDir(): string
     {
         $dir = $this->createTemporaryDirectory('tabularr-spelling');
-        $this->tempDirs[] = $dir;
 
         return $dir;
     }
@@ -140,7 +130,6 @@ final class LibraryPathSpellingTest extends TestCase
         $dir = $this->makeTempDir();
         $child = $dir . '/Season 01';
         mkdir($child);
-        $this->tempDirs[] = $child;
 
         $canonical = (string) LibraryPathSpelling::canonicalize(
             $this->librariesFor([$dir]),
@@ -174,7 +163,6 @@ final class LibraryPathSpellingTest extends TestCase
         $root = $this->makeTempDir();
         $child = $root . '/Show';
         mkdir($child);
-        $this->tempDirs[] = $child;
 
         $libraries = $this->librariesFor([$root]);
         $rootSpelling = (string) LibraryPathSpelling::canonicalize($libraries, $root);
@@ -212,7 +200,6 @@ final class LibraryPathSpellingTest extends TestCase
         $outer = $this->makeTempDir();
         $inner = $outer . '/Anime';
         mkdir($inner);
-        $this->tempDirs[] = $inner;
 
         // Nested roots: the inner one is the more specific owner, so it is the one whose
         // spelling the answer must carry.
@@ -376,10 +363,45 @@ final class LibraryPathSpellingTest extends TestCase
         $this->assertSame($dir . "/Caf\u{00E9}", LibraryPathSpelling::storedFolder($owner, $dir . "/Caf\u{00E9}", HostPlatform::MacOs), 'Its own bytes win.');
     }
 
-    public function testStoredFolderReadsNoDiskWhereNamesDifferByCase(): void
+    /**
+     * A Linux disk can ignore case too, as an ext4 casefold folder, a CIFS share, and an NTFS disk
+     * mounted there do, so a folder named in another case takes the one entry of its parent's
+     * listing that matches it apart from case.
+     */
+    public function testStoredFolderTakesTheEntryThatMatchesApartFromCaseOnLinux(): void
+    {
+        $dir = PathNormalizer::normalize($this->makeTempDir());
+        mkdir($dir . '/Library/Show Name/Season 01', 0777, true);
+        $owner = new LibraryPath($dir . '/Library', 'series', 1, null, false);
+
+        $this->assertSame(
+            $dir . '/Library/Show Name/Season 01',
+            LibraryPathSpelling::storedFolder($owner, $dir . '/Library/show name/SEASON 01', HostPlatform::Linux),
+        );
+    }
+
+    /**
+     * A folder that tells case apart can hold `Show` and `show` at once. A name the listing holds
+     * exactly is that entry, and a name two entries match apart from case keeps its spelling,
+     * because nothing says which of them it means.
+     */
+    public function testStoredFolderOnLinuxKeepsAnExactEntryAndANameTwoEntriesMatch(): void
     {
         $owner = new LibraryPath('/media/tv', 'series', 1, null, false);
+        $listings = ['/media/tv' => ['.', '..', 'Show', 'show', 'Other']];
 
-        $this->assertSame('/MEDIA/TV/Show', LibraryPathSpelling::storedFolder($owner, '/MEDIA/TV/Show/', HostPlatform::Linux));
+        $this->assertSame('/media/tv/show', LibraryPathSpelling::storedFolder($owner, '/media/tv/show', HostPlatform::Linux, $listings));
+        $this->assertSame('/media/tv/Show', LibraryPathSpelling::storedFolder($owner, '/media/tv/Show', HostPlatform::Linux, $listings));
+        $this->assertSame('/media/tv/SHOW', LibraryPathSpelling::storedFolder($owner, '/media/tv/SHOW', HostPlatform::Linux, $listings));
+        $this->assertSame('/media/tv/Other', LibraryPathSpelling::storedFolder($owner, '/media/tv/OTHER', HostPlatform::Linux, $listings));
+    }
+
+    /** The library root is compared as Linux compares it, so another case of it is outside the library. */
+    public function testStoredFolderOnLinuxKeepsAFolderNamedUnderTheRootInAnotherCase(): void
+    {
+        $owner = new LibraryPath('/media/tv', 'series', 1, null, false);
+        $listings = ['/media/tv' => ['.', '..', 'Show']];
+
+        $this->assertSame('/MEDIA/TV/show', LibraryPathSpelling::storedFolder($owner, '/MEDIA/TV/show/', HostPlatform::Linux, $listings));
     }
 }

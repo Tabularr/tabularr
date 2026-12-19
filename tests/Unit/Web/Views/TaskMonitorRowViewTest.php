@@ -9,7 +9,6 @@ use App\Tasks\Batch\Results\SubtitleOutput;
 use App\Tasks\User\Fix\RepairDurationMismatch;
 use App\Tasks\User\Manage\MoveFiles;
 use App\Tasks\User\Manage\SplitMultiEpisodeFile;
-use App\Web\Presenters\SubtitleOutputControls;
 use App\Web\Presenters\ViewEscape;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -889,8 +888,8 @@ final class TaskMonitorRowViewTest extends TestCase
     /**
      * Each subtitle track a run names in its report is viewed, compared, and edited from the
      * Files menu, whichever task wrote it: read out of the staged video while it waits, where
-     * Edit says why it does nothing, and out of the new version once it is in the library. A
-     * track with no text before it, as one read from pictures, has no Compare.
+     * Edit opens Edit Subtitles on the track in the copy, and out of the new version once it is in
+     * the library. A track with no text before it, as one read from pictures, has no Compare.
      */
     public function testEachSubtitleTrackTheRunWroteIsViewedComparedAndEditedFromTheFilesMenu(): void
     {
@@ -908,8 +907,10 @@ final class TaskMonitorRowViewTest extends TestCase
         self::assertSame(2, substr_count($staged, 'data-action="preview.open-subtitle-track"'));
         self::assertStringContainsString('data-url="/ui/staged/8/outputs/0/embedded-subtitle?track=3&amp;format=srt"', $staged);
         self::assertSame(1, substr_count($staged, 'hx-get="/partials/staged/8/outputs/0/subtitle-tracks/compare?before=2&amp;before_format=ass&amp;after=3&amp;'));
-        self::assertSame(2, substr_count($staged, 'data-tooltip="' . htmlspecialchars(SubtitleOutputControls::STAGED_EDIT_REFUSAL, ENT_QUOTES) . '"'));
-        self::assertStringNotContainsString('data-action="subtitle-output.edit"', $staged);
+        self::assertSame(2, substr_count($staged, 'data-action="subtitle-output.edit"'));
+        self::assertStringContainsString('data-staged-id="8" data-track="3"', $staged);
+        self::assertStringContainsString('data-staged-id="8" data-track="5"', $staged);
+        self::assertStringNotContainsString('aria-disabled="true"', $staged);
 
         $installed = $this->render([
             'id' => 931, 'media_file_id' => 931, 'new_media_file_id' => 932, 'status' => 'evaluated', 'effect' => 'changed',
@@ -920,6 +921,43 @@ final class TaskMonitorRowViewTest extends TestCase
         self::assertStringContainsString('data-url="/ui/files/932/embedded-subtitle?track=5&amp;format=srt"', $installed);
         self::assertStringContainsString('hx-get="/partials/files/932/subtitle-tracks/compare?before=2', $installed);
         self::assertSame(2, substr_count($installed, 'data-action="subtitle-output.edit" data-file-id="932"'));
+    }
+
+    /**
+     * A track a run rewrote in its place, as Clean Embedded Subtitles cleans one, has its text
+     * before in the video the run read: the library's video while the output waits, and the
+     * original's copy in the trash once the output is in the library. Compare reads that video,
+     * and is left out once nothing holds it. A track in ASS is viewed and compared as ASS.
+     */
+    public function testARewrittenTrackComparesWithTheSameTrackOfTheVideoTheRunRead(): void
+    {
+        $report = FileReport::summary('Cleaned 2 subtitle tracks')->withSubtitleOutputs([
+            new SubtitleOutput(1, 'Subtitle 2, English', 1, 'srt', 'srt', true),
+            new SubtitleOutput(2, 'Subtitle 3, Signs', 2, 'ass', 'ass', true),
+        ])->toJson();
+        $staged = $this->render([
+            'id' => 940, 'media_file_id' => 940, 'status' => 'evaluated', 'effect' => 'staged',
+            'file_path' => '/media/Movie/Movie.mkv', 'filename' => 'Movie.mkv', 'file_extension' => 'mkv',
+            'staged_output_id' => 9, 'staged_outputs_json' => '[{"role":"replacement","final_path":"/media/Movie/Movie.mkv"}]',
+            'report_json' => $report,
+        ], ['category' => 'files', 'result_profile' => 'mutation']);
+
+        self::assertStringContainsString('hx-get="/partials/staged/9/outputs/0/subtitle-tracks/compare?before=1&amp;before_format=srt&amp;after=1&amp;name=Subtitle+2%2C+English&amp;before_file=940"', $staged);
+        self::assertStringContainsString('data-url="/ui/staged/9/outputs/0/embedded-subtitle?track=2&amp;format=ass" data-format="ass"', $staged);
+        self::assertStringContainsString('before=2&amp;before_format=ass&amp;after=2&amp;name=Subtitle+3%2C+Signs&amp;after_format=ass&amp;before_file=940"', $staged);
+
+        $copy = $this->createTemporaryFile('rewritten-original', 'Movie.mkv');
+        $installed = [
+            'id' => 941, 'media_file_id' => 941, 'new_media_file_id' => 942, 'status' => 'evaluated', 'effect' => 'changed',
+            'file_path' => '/media/Movie/Movie.mkv', 'filename' => 'Movie.mkv', 'file_extension' => 'mkv',
+            'original_deleted_at' => '2026-12-19 00:00:00', 'original_trashed_path' => $copy,
+            'report_json' => $report,
+        ];
+        self::assertSame(2, substr_count($this->render($installed, ['category' => 'files', 'result_profile' => 'mutation']), '&amp;before_file=941"'));
+
+        $gone = $this->render(['original_trashed_path' => '/nonexistent/trash/Movie.mkv'] + $installed, ['category' => 'files', 'result_profile' => 'mutation']);
+        self::assertStringNotContainsString('subtitle-tracks/compare', $gone, 'Nothing holds the text before once the original left the trash.');
+        self::assertSame(2, substr_count($gone, 'data-action="preview.open-subtitle-track"'));
     }
 
     /** A file the run added from this row's file, such as an extracted audio track, is previewed from the menu. */

@@ -620,7 +620,8 @@ to reach.
   path as you configured it, with the filesystem's own casing below that root
   (`App\Config\LibraryPathSpelling`). That is what keeps a scan of one folder from
   re-indexing files a library-wide scan already stored. A task run on a folder reads the
-  library under that stored spelling too, so a folder typed in another case lists its files.
+  library and walks the folder under that stored spelling too, so a folder typed in another case
+  lists its files, on a Linux share that finds names in any case as well.
   Separators are a settled and separate convention, because stored paths use `/` throughout,
   so the same file gets the same path no matter which folder a scan was pointed at, as
   [PATHS.md](PATHS.md) describes.

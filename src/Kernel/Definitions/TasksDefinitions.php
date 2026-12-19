@@ -103,6 +103,7 @@ final class TasksDefinitions
             // history answers it.
             TaskFileHistoryPurge::class                       => get(TaskRunHistory::class),
             \App\MediaProcessing\Subtitles\Inventory\WaitingSubtitleFiles::class => get(\App\Tasks\Staging\StagedSubtitleFiles::class),
+            \App\MediaProcessing\Subtitles\Inventory\WaitingVideoTracks::class => get(\App\Tasks\Staging\StagedVideoTracks::class),
             // The memory panel names the run each task worker holds, which the run rows answer.
             \App\Core\Diagnostics\TaskWorkerRuns::class       => get(\App\Tasks\Jobs\TaskWorkerRunNames::class),
             // Export Table View as CSV reads the media table's rows through a port the table answers.
@@ -150,7 +151,8 @@ final class TasksDefinitions
             TaskHandler::class                                => autowire()
                 ->constructorParameter('trackEditLaunchPlanner', get(TrackEditLaunchPlanner::class))
                 ->constructorParameter('titleTagPolicyService', get(\App\Library\TitleTags\TitleTagPolicyService::class))
-                ->constructorParameter('waitingFiles', get(\App\MediaProcessing\Subtitles\Inventory\WaitingSubtitleFiles::class)),
+                ->constructorParameter('waitingFiles', get(\App\MediaProcessing\Subtitles\Inventory\WaitingSubtitleFiles::class))
+                ->constructorParameter('waitingTracks', get(\App\MediaProcessing\Subtitles\Inventory\WaitingVideoTracks::class)),
             TrackEditLaunchPlanner::class                     => autowire(),
             TrackSnapshotService::class                       => autowire(),
             // The planner is optional for the same reason as TaskHandler's: Retry Deferred and Read

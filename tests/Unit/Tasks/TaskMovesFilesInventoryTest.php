@@ -28,7 +28,7 @@ final class TaskMovesFilesInventoryTest extends TestCase
         'AddAc3TrackFromDtsOrTrueHd', 'AddBlankForcedSubtitleTracks', 'AddSrtTrackFromAssOrVtt', 'AddSrtTrackFromImageBasedSubtitles',
         'AddStereoAacTrack', 'CleanEmbeddedSubtitles',
         'CleanSubtitleFiles', 'CleanTrackTitles', 'ConvertAssToSrt', 'ConvertDolbyVisionProfile7To81', 'ConvertSubtitles', 'ConvertToMkv',
-        'ConvertToMp4', 'ConvertVttToSrt', 'CoverBurnedInSubtitles', 'EditSubtitleFiles', 'EditTracks',
+        'ConvertToMp4', 'ConvertVttToSrt', 'CoverBurnedInSubtitles', 'EditSubtitleFiles', 'EditSubtitleTracksInStagedFiles', 'EditTracks',
         'EmbedCoverArtInMusicFiles', 'EmbedSubtitles', 'FixAssSubtitlePlayback', 'FixAudioDelay',
         'FixEmbeddedSubtitles', 'FixIncompatibleAac', 'FixIsStreamable', 'FixSubtitleFiles', 'MarkCommentaryTracks',
         'NameTracksFromMediaInfo', 'RebuildFrameCountMetadata', 'RebuildTrackSizeMetadata',

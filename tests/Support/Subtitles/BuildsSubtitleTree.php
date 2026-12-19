@@ -125,6 +125,7 @@ trait BuildsSubtitleTree
             $logger,
             new VobSubLanguages(new LanguageUtils()),
             new \Tests\Support\Subtitles\WaitingFiles(),
+            new \Tests\Support\Subtitles\WaitingTracks(),
         );
     }
 

@@ -43,6 +43,30 @@ final class RewriteVerifierTest extends TestCase
         $this->assertTrue($result->isSuccess(), $result->getMessage());
     }
 
+    /** A Matroska file ffmpeg wrote passes when it keeps every track, attachment, chapter, and tag, whatever counts ffmpeg writes again. */
+    public function testAMatroskaFileFfmpegWroteWithEverythingKeptPasses(): void
+    {
+        $result = $this->verify('mkv-dvb-ffprobe', [TrackRewrite::atSubtitleOrdinal(2)->withContent('/tmp/new.ass')], TrackRewriteFixtures::layout('mkv-dvb-ffprobe.after'));
+
+        $this->assertTrue($result->isSuccess(), $result->getMessage());
+    }
+
+    /** A Matroska file ffmpeg wrote that lost an attachment, a chapter, or a tag is refused with what it would lose. */
+    public function testAMatroskaFileFfmpegWroteThatLostAnythingIsRefusedWithWhatItWouldLose(): void
+    {
+        // The output of the same run without the font, the second chapter, the file's comment, and the ASS track's own tag.
+        $layout = TrackRewriteFixtures::layout('mkv-dvb-ffprobe.lost');
+
+        $result = $this->verify('mkv-dvb-ffprobe', [TrackRewrite::atSubtitleOrdinal(2)->withContent('/tmp/new.ass')], $layout);
+
+        $this->assertTrue($result->isFailure());
+        $this->assertSame(
+            RewriteVerifier::FFMPEG_WOULD_LOSE . "\nIt would lose the attachment Font.ttf (font/ttf); "
+            . 'it would lose the chapter 30.000000 Harbor; the file would lose its tag COMMENT; track 3 would lose its tag CUSTOM.',
+            $result->getMessage(),
+        );
+    }
+
     public function testTheMp4RewritePassesWithItsChapterTrackWrittenAgain(): void
     {
         $rewrites = [TrackRewrite::atSubtitleOrdinal(0)->withContent('/tmp/new.srt')];

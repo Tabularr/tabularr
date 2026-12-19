@@ -158,6 +158,7 @@ trait BuildsSubtitlePreview
             $logger,
             new VobSubLanguages(new LanguageUtils()),
             new \Tests\Support\Subtitles\WaitingFiles(),
+            new \Tests\Support\Subtitles\WaitingTracks(),
         );
     }
 
@@ -175,6 +176,7 @@ trait BuildsSubtitlePreview
             new \App\Web\Services\Subtitles\SubtitleFileLocator($this->playableFileLocator(), new WaitingFiles(), self::createStub(\App\Tasks\Staging\StagedOutputLocator::class)),
             new EmbeddedTextCache($this->embeddedStore, $this->launcher(), $resultHandler, $logger),
             EmbeddedTextCueReaderFactory::real(),
+            self::createStub(\App\MediaProcessing\Subtitles\Extraction\SubtitleTrackText::class),
             $resultHandler,
             $logger,
         );

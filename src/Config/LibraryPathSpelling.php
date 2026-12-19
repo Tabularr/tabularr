@@ -270,10 +270,13 @@ final class LibraryPathSpelling
 
     /**
      * $folder, which $owner holds, spelled as a scan stored its rows: config's root, then each
-     * component as the parent entry that answers to it on this host, its own bytes first.
-     * Windows and macOS match names in any case, and macOS in any Unicode form, but the rows
-     * sort by bytes. A component no single entry answers to keeps $folder as named, and a
-     * walk finds nothing there either. A host that tells names apart by case reads no disk.
+     * component as the parent entry that answers to it, its own bytes first. Windows and macOS
+     * match names in any case, and macOS in any Unicode form, but the rows sort by bytes. A
+     * Linux disk can match names in any case too, as an ext4 casefold folder, a CIFS share, and
+     * an NTFS disk mounted there do, so on Linux a component the listing holds in no exact
+     * spelling takes the entry that matches it apart from letter case, from the same listing
+     * and with no second look at the disk. A component no single entry answers to keeps $folder
+     * as named, and a walk finds nothing there either.
      *
      * @param array<string, list<string>|false> $listings each directory's entries, which a caller
      *        spelling several folders passes to every call so a shared parent is listed once
@@ -282,9 +285,6 @@ final class LibraryPathSpelling
     {
         $platform ??= HostPlatform::current();
         $named = PathNormalizer::normalize($folder);
-        if (!$platform->hasCaseInsensitiveNames()) {
-            return $named;
-        }
         $root = PathNormalizer::normalize($owner->path);
         $rootParts = explode('/', $root);
         $parts = explode('/', $named);
@@ -311,11 +311,13 @@ final class LibraryPathSpelling
 
     /**
      * The one entry of $directory that $name names on $platform, its own bytes first, or null.
+     * A host that tells names apart by case matches the others apart from letter case alone.
      *
      * @param array<string, list<string>|false> $listings
      */
     private static function storedEntryName(string $directory, string $name, HostPlatform $platform, array &$listings): ?string
     {
+        $platform = $platform->hasCaseInsensitiveNames() ? $platform : HostPlatform::Windows;
         // A drive root normalizes to `C:`, which a listing reads as that drive's current directory.
         $listed = $listings[$directory] ??= @FolderListing::scan(WindowsLongPath::forPhp(preg_match('#^[A-Za-z]:$#', $directory) === 1 ? $directory . '/' : $directory));
         if ($listed === false) {

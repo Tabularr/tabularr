@@ -6,6 +6,7 @@ namespace App\Tasks\SubtitleApply;
 
 use App\Core\Utils\Cast;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SubtitleLanguageFromName;
 use App\Library\Cleanup\TrashFileMover;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
@@ -15,8 +16,10 @@ use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaner;
 use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaningOptions;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
+use App\MediaProcessing\Subtitles\Inventory\WaitingVideoTrack;
 use App\Tasks\Execution\Models\SubtitleCleaningTaskOption;
 use App\Tasks\Execution\Models\TaskDefinition;
+use App\Tasks\Plans\StagedTrackEditPlan;
 use App\Tasks\Plans\VideoSubtitlePlan;
 use App\Tasks\TrackEdit\TrackEditConversion;
 use App\Tasks\User\Subtitles\CleanEmbeddedSubtitles;
@@ -93,6 +96,15 @@ final readonly class SubtitleApplyGates
         }
         if ($source->isImageBased()) {
             return self::IMAGE_BASED;
+        }
+        // A track of a copy that waits in Staged Files is changed by Edit alone, through its own task.
+        if ($source->isWaitingTrack()) {
+            return match (true) {
+                $action !== SubtitleApplyAction::Edit => NameMark::fromStars(WaitingVideoTrack::ONLY_EDIT),
+                $definition === null || $definition->getPlanClass() !== StagedTrackEditPlan::class => 'This task is not available.',
+                !$source->format->canClean() => 'Edit reads SRT and ASS tracks only.',
+                default => null,
+            };
         }
         if ($definition === null || (!$source->isExternal() && $definition->getPlanClass() !== VideoSubtitlePlan::class)) {
             return 'Embedded tracks can\'t be ' . $action->pastParticiple() . ' here yet.';

@@ -84,6 +84,7 @@ final class TaskEffectInventoryTest extends TestCase
         'FixIsStreamable'                 => 'modifies',
         'FixSubtitleFiles'                => 'modifies',
         'EditSubtitleFiles'               => 'modifies',
+        'EditSubtitleTracksInStagedFiles' => 'modifies',
         'ImportFiles'                     => 'modifies',
         'JoinVideoParts'                  => 'modifies',
         'ListLibraryFiles'                => 'report-only',

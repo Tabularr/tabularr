@@ -41,7 +41,7 @@ The task monitor's line says "Added 1 SRT track read from an image-based subtitl
 
 ### Undo
 
-Every new video waits in [Staged Files](/manual/tasks/staged-files), and nothing in the library changes until you accept it. *Reject* moves the waiting copy to [the trash](/manual/tasks/trash), or deletes it when the trash can't take it. After you accept it, the original is in the trash, and *Restore* in its [File History](/manual/tasks/file-history) puts it back.
+Every new video waits in [Staged Files](/manual/tasks/staged-files), and nothing in the library changes until you accept it. *Edit*, beside a new track in the row's *Outputs*, opens [Edit Subtitles](/manual/media-table/edit-subtitles) on the waiting copy at its *Edit* step, so you can correct a misread cue before you accept the copy, and {task:c0729c4a} writes your cues into it. *Reject* moves the waiting copy to [the trash](/manual/tasks/trash), or deletes it when the trash can't take it. After you accept it, the original is in the trash, and *Restore* in its [File History](/manual/tasks/file-history) puts it back.
 
 ## What it needs
 

@@ -86,12 +86,14 @@ This document is the contract the code keeps.
 ## Sources and identity
 
 A subtitle source is one of two kinds, and every layer names it by one key,
-`SubtitleSource::key()`.
+`SubtitleSource::key()`. A track a run wrote into a copy of the video that waits in Staged Files
+is an embedded source of its own key, because it is in another file than the video's tracks.
 
 | Kind | Key | Staleness check |
 |---|---|---|
 | External | `external:<video id>:<subtitle path>` | Size and mtime of the subtitle file |
 | Embedded | `embedded:<video id>:uid:<unique id>`, or `embedded:<video id>:order:<stream order>` for a track with no UID | Size and mtime of the video |
+| Track of a waiting copy | `staged:<video id>:<staged row id>:track:<place among the copy's subtitle tracks, from 0>` | Size and mtime of the copy, as the Edit step read it |
 
 - A preview and a plan entry carry the key and the fingerprint the preview read. The task
   refuses an entry whose fingerprint changed since, with "{file} changed after Edit Subtitles
@@ -481,6 +483,7 @@ different files, and a task's name and its processed-file record say which one i
 | `SubtitleEmbedPlan` | Videos and the files to embed | Language, forced, and SDH as the tree read them |
 | `UploadSubtitlesPlan` | Received files and the video each goes beside | Saved name, language, and the Taken Name choice |
 | `TrackEditPlan` | Every stream of a video, for [Edit Tracks](../site/content/manual/edit-tasks/edit-tracks.md) | The stream list after the change, so a left out stream is removed, and the streams it was made from, so a file that gained one is refused |
+| `StagedTrackEditPlan` | Copies that wait in Staged Files and the tracks to write in each, for [Edit Subtitle Tracks in Staged Files](../site/content/manual/subtitle-tasks/edit-subtitle-tracks-in-staged-files.md) | The staged row, the copy's fingerprint as the Edit step read it, and each track's place in the copy, the format its text was read in, and the Edit step's whole cue list |
 
 - The run's options stay options, so a preset applies as it does anywhere else. A plan only
   narrows what an existing task processes, and a task keeps its Task Picker behavior.
@@ -514,8 +517,14 @@ different files, and a task's name and its processed-file record say which one i
 - A video task applies every change of one video in one extraction and one remux, through
   `EmbeddedTrackRewriter`. Tracks keep their position, UID, and flags. MKV and the MP4 family
   only. An MKV holding a track mkvmerge cannot read, such as a DVB track whose codec data has no
-  headers, is left as it is with that reason, because `ContainerLayoutReader` counts its streams
-  with ffprobe and mkvmerge would write the video without that track.
+  headers, would lose that track in a mkvmerge mux, so `ContainerLayoutReader` counts its streams
+  with ffprobe, and for such a file reads its layout with ffprobe, which ffmpeg then writes as it
+  writes an MP4, with each attachment, chapter, and tag. ffprobe reads no track UID, so a plan for
+  such a file is checked by its stream index and the video's fingerprint, and ffmpeg writes new
+  track and segment UIDs. `RewriteVerifier` compares every track's order, codec, flags, language,
+  title, and tags, and each attachment, chapter, and file tag, and refuses an output that differs
+  with `FFMPEG_WOULD_LOSE` and what it would lose. Add Blank Forced Subtitle Tracks writes such a file
+  the same way, and Fix ASS Subtitle Playback, which remuxes with mkvmerge, still refuses it.
 - [Fix Subtitle Files](../site/content/manual/subtitle-tasks/fix-subtitle-files.md) cleans and fixes a working copy, and the source changes only on install.
 - [Fix Embedded Subtitles](../site/content/manual/subtitle-tasks/fix-embedded-subtitles.md) removes every overlap in an MP4, whose text track shows one cue at a
   time.
@@ -714,6 +723,24 @@ either, because `LiveFileRegistrar` leaves a file in the output temp folder alon
 does, so the New Subtitles page lists only the file that Accept installs. Every other action on a waiting
 file is refused with `WaitingSubtitleFile::ONLY_EDIT`, by `SubtitleActionRules` and
 `SubtitleApplyRouter` alike, because only the Edit step leaves the staged output whole.
+
+A subtitle track a run wrote into a copy of a video that waits in Staged Files, as the report's
+`subtitle_outputs` names it, is listed the same way. `StagedVideoTracks` finds those tracks for the
+`WaitingVideoTracks` port of the inventory, from the waiting rows of the videos whose report names
+such tracks, with the title, language, and flags the copy's probe read, and each becomes a
+`SubtitleSource` with the row's ID and the track's place in the copy, whose key starts with `staged:`.
+The track's Edit button on Staged Files and in the task monitor's Files menu sends `staged_id` and
+`track`, `EditorAdjustment::forStagedTrack()` opens the editor on the video at the Edit step with
+that track alone checked, and no `replaces_staged` goes with its steps, because the Apply changes the
+copy and no run replaces the row. The Edit step and the preview read the track out of the copy at
+once through `SubtitleTrackText`, in the format the run wrote it in, because the embedded text cache
+keeps the tracks of library files only. Apply of the Edit step routes the track to Edit Subtitle Tracks
+in Staged Files with a `StagedTrackEditPlan`: it writes the cues into the track's text, writes a new
+copy through `EmbeddedTrackRewriter` beside the old one, and `StagedCopyReplacer` puts the new copy
+in the row's place with its probe and size and deletes the old one, so the video in the library is
+never touched before Accept. Every other action on such a track is refused with
+`WaitingVideoTrack::ONLY_EDIT`, by `SubtitleActionRules`, `SubtitleApplyGates`, and
+`SubtitleApplyRouter` alike.
 
 After an Apply, step 1's note names each task that did not start with its reason and counts the
 subtitles left out, as `startedNote()` builds it.

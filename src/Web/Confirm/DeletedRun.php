@@ -30,7 +30,7 @@ enum DeletedRun implements Consequence
     {
         return match ($this) {
             self::Run => ['jobs'],
-            self::FileResults => ['runtime.job_data_groups', 'runtime.job_listed_files', 'runtime.job_file_reasons', 'runtime.job_files'],
+            self::FileResults => ['runtime.job_data_groups', 'runtime.job_data_group_items', 'runtime.job_listed_files', 'runtime.job_file_reasons', 'runtime.job_files'],
             self::Log => ['runtime.job_logs'],
             self::Settings => ['job_preset_snapshots', 'job_settings'],
             self::Locks => ['mediaserver_field_locks.job_id'],

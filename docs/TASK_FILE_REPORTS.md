@@ -83,12 +83,21 @@ each, and the wording rule.
   the column keeps the field only when a run set it.
 - `subtitle_outputs` lists the subtitle tracks a run wrote into the row's video, each a
   `SubtitleOutput`: its place among the video's subtitle tracks, counted from 0 as ffmpeg's
-  `0:s:N` counts it, the name the monitor shows, and, for a track made from text the video keeps
-  beside it, the place and format of that track. `FileReport::withSubtitleOutputs()` sets it, as
-  the two Add SRT Track tasks do from the placements `EmbeddedTrackRewriter::addBeside()` returns.
-  The task monitor's Files menu and the Staged Files row offer View, Compare, and Edit for each
-  entry through `SubtitleOutputControls`, so a task that names its outputs gets the controls with
-  no list of tasks to join, and the column keeps the field only when a run set it.
+  `0:s:N` counts it, the name the monitor shows, the text format it holds, and the place and
+  format of the track that holds the text it was made from, where one does. That track stands
+  beside it in the same video, as Add SRT Track from ASS or VTT keeps the ASS track, or, for a
+  track the run rewrote in its place, at the same place in the video the run read, which
+  `before_in_source` marks. A track read from an image-based track or a blank track has no text
+  before it. Every mux that writes subtitle tracks records them on the run's file as
+  `WrittenSubtitleTrack`: `EmbeddedTrackRewriter::rewrite()` and `addBeside()` once each output
+  is proved, `BlankForcedSubtitleInserter`, and Fix ASS Subtitle Playback for the ASS tracks its
+  remux writes again. `AbstractBatchProcessor` puts them in a changed file's report through
+  `WrittenSubtitleTracksReport`, so no task names its outputs itself. The task monitor's Files menu
+  and the Staged Files row offer View, Compare, and Edit for each entry through
+  `SubtitleOutputControls`. Compare of a rewritten track reads its text before out of the
+  library's video while the output waits, and out of the original's copy in the trash once the
+  output is installed, and is left out when neither is there. The column keeps the field only
+  when a run set it.
 
 ## How a result carries its report
 
@@ -192,13 +201,14 @@ file.
 
 ## The run's file list
 
-A run keeps four runtime.db tables about its files and its units, and the main database keeps two
+A run keeps five runtime.db tables about its files and its units, and the main database keeps two
 durable ones.
 
 | Table | Holds | Lives |
 |---|---|---|
 | `runtime.job_listed_files` | One row per file in the run: its `seq`, `media_file_id`, `state`, `reason_id`, `job_file_id`, and the `unit_id` of its season or title in a run that reports by one | Until a retention period clears it |
 | `runtime.job_data_groups` | A task's group results, and one row for each season or title of a run that reports by one, with its `seq`, `state`, `counts_json`, and `report_json` | Until the result period |
+| `runtime.job_data_group_items` | The items of the lists a group keeps, one row each with its `list_key` and `position`, such as each move a rename writes down for Undo Rename, so an append writes one row however long the list is | Until the result period |
 | `runtime.job_file_reasons` | Each distinct reason the run gave for leaving a file alone, once per run | With the list |
 | `runtime.job_files` | A detail row for a file with more to say | Until the result period, because the trash ledger and a live track edit's version live in `task_trash_copies` and `task_track_reverts` |
 | `media_file_events` | One row per durable change, with the report summary in `details_json` | Never pruned |

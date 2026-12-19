@@ -39,6 +39,7 @@ final class IdSequenceFloor
         'jobs' => [
             'events'                            => ['job_id'],
             'job_data_groups'                   => ['job_id'],
+            'job_data_group_items'              => ['job_id'],
             'job_file_reasons'                  => ['job_id'],
             'job_files'                         => ['job_id'],
             'job_listed_files'                  => ['job_id'],

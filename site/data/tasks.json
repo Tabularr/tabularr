@@ -18592,6 +18592,115 @@
                 }
             ]
         },
+        "c0729c4a": {
+            "label": "Edit Subtitle Tracks in Staged Files",
+            "description": "Subtitle tracks of video copies that wait to be accepted are written with the cues a person edited, and the videos in the library stay as they are.",
+            "notice": "",
+            "category": "subtitles",
+            "labels": [
+                {
+                    "text": "Modifies",
+                    "tone": "neutral",
+                    "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Subtitles/EditSubtitleTracksInStagedFiles.php",
+            "launch": {
+                "picker": false,
+                "requires_plan": true
+            },
+            "changes": {
+                "writes_files": true,
+                "mutates_files": true,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": true,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "mutation"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [
+                    {
+                        "files": "An MKV",
+                        "tools": [
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            },
+                            {
+                                "name": "mkvmerge",
+                                "setting": "tools.mkvmerge_path"
+                            },
+                            {
+                                "name": "mkvpropedit",
+                                "setting": "tools.mkvpropedit_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "Any other file",
+                        "tools": [
+                            {
+                                "name": "FFprobe",
+                                "setting": "tools.ffprobe_path"
+                            },
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            }
+                        ]
+                    }
+                ],
+                "file_types": [
+                    "mkv",
+                    "mp4",
+                    "m4v",
+                    "mov"
+                ]
+            },
+            "options": [],
+            "run_options": [],
+            "run_defaults": [],
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "disc-tree",
+                "hidden",
+                "staged-by-other-task",
+                "outside-library",
+                "protected",
+                "read-only",
+                "gone",
+                "run-time-limit",
+                "tool"
+            ],
+            "own_skips": [
+                {
+                    "reason": "No cue of the subtitle tracks was edited",
+                    "when": "The *Edit Subtitles* plan names the copy, and its cues are the cues each track holds."
+                },
+                {
+                    "reason": "The copy no longer waits in *Staged Files*, because it was accepted or rejected",
+                    "when": "The copy the *Edit Subtitles* plan names was accepted or rejected in *Staged Files* before the run started."
+                },
+                {
+                    "reason": "Not named by the plan",
+                    "when": "The run comes from Edit Subtitles, and its plan does not name the file."
+                },
+                {
+                    "reason": "Could not be read to compare with its preview",
+                    "when": "The run comes from Edit Subtitles, and the file could not be read to compare it with what the preview read."
+                },
+                {
+                    "reason": "{file} changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again",
+                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what Edit Subtitles read."
+                }
+            ]
+        },
         "c15d4521": {
             "label": "Find Upgradable Format Score",
             "description": "Lists files whose custom format score falls below the target by at least the minimum score gap.",
@@ -21259,7 +21368,8 @@
                 "required_tools": [],
                 "tools_for": [],
                 "file_types": [
-                    "srt"
+                    "srt",
+                    "vtt"
                 ]
             },
             "options": [
@@ -22157,7 +22267,8 @@
             "run_defaults": {
                 "skip_processed": false,
                 "include_extensions": [
-                    "srt"
+                    "srt",
+                    "vtt"
                 ]
             },
             "presets": [

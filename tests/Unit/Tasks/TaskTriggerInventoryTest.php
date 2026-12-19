@@ -104,6 +104,7 @@ final class TaskTriggerInventoryTest extends TestCase
         'Fix IsStreamable'                              => Triggerable::Yes,
         'Fix Subtitle Files'                            => Triggerable::Yes,
         'Edit Subtitle Files'                           => null,
+        'Edit Subtitle Tracks in Staged Files'          => null,
         'Get Latest from All Emby Libraries'            => null,
         'Get Latest from All Jellyfin Libraries'        => null,
         'Get Latest from All Plex Libraries'            => null,

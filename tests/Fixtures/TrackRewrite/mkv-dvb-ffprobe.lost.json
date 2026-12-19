@@ -1,0 +1,88 @@
+{
+    "streams": [
+        {
+            "index": 0,
+            "codec_name": "hevc",
+            "codec_type": "video",
+            "disposition": {
+                "default": 1,
+                "attached_pic": 0
+            },
+            "tags": {
+                "DURATION": "00:01:00.040000000"
+            }
+        },
+        {
+            "index": 1,
+            "codec_name": "dvb_subtitle",
+            "codec_type": "subtitle",
+            "disposition": {
+                "forced": 1
+            },
+            "tags": {
+                "language": "ger",
+                "title": "Deutsch",
+                "DURATION": "00:01:00.040000000"
+            }
+        },
+        {
+            "index": 2,
+            "codec_name": "hdmv_pgs_subtitle",
+            "codec_type": "subtitle",
+            "disposition": {},
+            "tags": {
+                "language": "eng",
+                "DURATION": "00:01:00.040000000"
+            }
+        },
+        {
+            "index": 3,
+            "codec_name": "ass",
+            "codec_type": "subtitle",
+            "disposition": {},
+            "tags": {
+                "language": "eng",
+                "DURATION": "00:00:59.000000000"
+            }
+        },
+        {
+            "index": 4,
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "disposition": {
+                "default": 1
+            },
+            "tags": {
+                "language": "eng",
+                "DURATION": "00:01:00.040000000"
+            }
+        },
+        {
+            "index": 6,
+            "codec_name": "mjpeg",
+            "codec_type": "video",
+            "disposition": {
+                "attached_pic": 1
+            },
+            "tags": {
+                "filename": "cover.jpg",
+                "mimetype": "image/jpeg"
+            }
+        }
+    ],
+    "chapters": [
+        {
+            "id": 1,
+            "start_time": "0.000000",
+            "tags": {
+                "title": "Opening"
+            }
+        }
+    ],
+    "format": {
+        "tags": {
+            "title": "Harbor Lights",
+            "ENCODER": "Lavf61.7.100"
+        }
+    }
+}

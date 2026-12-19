@@ -46,6 +46,11 @@ final class StoredRepositoryJsonTest extends TestCase
         $statement = self::createStub(SqliteStatement::class);
         $rows = self::createStub(SqliteResultSet::class);
         $rows->method($fetch === 'fetchOne' ? 'fetchArray' : 'fetchAll')->willReturn($payload);
+        if ($fetch === 'fetchOne') {
+            // A reader that reads one row may read its list items after it, as findGroupValues
+            // does, and finds none here, so only the row's payload is malformed.
+            $rows->method('fetchAll')->willReturn([]);
+        }
         $statement->method('execute')->willReturn($rows);
         $database->method('prepare')->willReturn($statement);
         $runner = new SqliteStatementRunner($database, $logger);
