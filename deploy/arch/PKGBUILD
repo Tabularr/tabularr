@@ -40,7 +40,7 @@ optdepends=(
     'mkvtoolnix-cli: editing and extracting tracks in MKV files'
     'inotify-tools: noticing a changed file at once'
     'bzip2: installing the speech language model'
-    'tesseract: reading picture subtitles as text'
+    'tesseract: reading image-based subtitles as text'
     'webkit2gtk-4.1: the desktop window, without which the menu entry opens a browser'
     'libayatana-appindicator: the tray icon of the desktop window'
     'polkit: starting and stopping the service from the desktop window'

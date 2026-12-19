@@ -42,7 +42,7 @@ The task never holds its output in *Staged Files*, because it renames a file whe
 
 <!-- task:needs f9075c79 -->
 
-It needs no outside tool. It reads SRT, ASS, SSA, and WebVTT files by default. A picture subtitle, such as a SUP or a VobSub file, has no text to read.
+It needs no outside tool. It reads SRT, ASS, SSA, and WebVTT files by default. An image-based subtitle, such as a SUP or a VobSub file, has no text to read.
 
 ## Options
 

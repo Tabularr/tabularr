@@ -295,6 +295,12 @@ enum SubtitleFormat: string
         return self::extensionsWhere(static fn(self $format): bool => $format->isText());
     }
 
+    /** @return list<string> Lists the extensions of the text formats a conversion to SRT reads: ASS and WebVTT. */
+    public static function convertsToSrtExtensions(): array
+    {
+        return self::extensionsWhere(static fn(self $format): bool => in_array(self::Srt, $format->convertsTo(), true));
+    }
+
     /** @return list<string> Lists the extensions Embed Subtitles muxes. */
     public static function embeddableExtensions(): array
     {

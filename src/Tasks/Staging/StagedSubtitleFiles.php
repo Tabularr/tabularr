@@ -13,7 +13,7 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\User\Subtitles\ConvertEmbeddedPictureSubtitlesToSrtFiles;
 
 /**
- * The SRT files Convert Embedded Picture Subtitles to SRT Files holds in Staged Files beside their
+ * The SRT files Convert Embedded Image-Based Subtitles to SRT Files holds in Staged Files beside their
  * videos, which Edit Subtitles lists so a person corrects what Tesseract misread before accepting.
  *
  * Only that task's outputs are listed, because they are new files beside a video that nobody has

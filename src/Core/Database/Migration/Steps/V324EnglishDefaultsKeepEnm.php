@@ -40,8 +40,10 @@ final class V324EnglishDefaultsKeepEnm implements MigrationStep
      * and the default from it. The keys name Remove Subtitles in Other Languages, Remove Audio in
      * Other Languages, Convert Embedded ASS to SRT, Convert Embedded VTT to SRT, Extract Subtitles,
      * Trim Subtitles to Video Duration, Clean Embedded Subtitles, Clean Subtitle Files, Embed
-     * Subtitles, Fix Subtitle Files, Fix Embedded Subtitles, and Cover Burned-In Subtitles, in that
-     * order. The last two take Fix Subtitle Files' defaults, so they hold its cleaning list.
+     * Subtitles, Fix Subtitle Files, Fix Embedded Subtitles, Cover Burned-In Subtitles, and Add SRT
+     * Track from ASS or VTT, in that order. Fix Embedded Subtitles and Cover Burned-In Subtitles take
+     * Fix Subtitle Files' defaults, so they hold its cleaning list, and Add SRT Track from ASS or VTT
+     * takes Convert Embedded ASS to SRT's.
      *
      * @var array<string, array<string, array{old: list<string>, new: list<string>}>>
      */
@@ -58,6 +60,7 @@ final class V324EnglishDefaultsKeepEnm implements MigrationStep
         'dca621c0' => ['cleaning_languages' => self::CLEANING],
         '2b024fe0' => ['cleaning_languages' => self::CLEANING],
         '47b73511' => ['cleaning_languages' => self::CLEANING],
+        'b8e4abd5' => ['languages' => self::TRACKS, 'cleaning_languages' => self::CLEANING],
     ];
 
     /** The languages a removal task keeps. */

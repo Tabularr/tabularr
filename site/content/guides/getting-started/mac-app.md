@@ -91,7 +91,7 @@ A Mac that goes to sleep runs nothing, though. To keep it awake for Tabularr, op
 
 ## Install the media tools
 
-Tabularr reads and changes your files with FFmpeg, MediaInfo, and MKVToolNix, watches your folders with fswatch, and reads picture subtitles as text with Tesseract. Homebrew installs all five. {page:Settings.Status} names any that is missing.
+Tabularr reads and changes your files with FFmpeg, MediaInfo, and MKVToolNix, watches your folders with fswatch, and reads image-based subtitles as text with Tesseract. Homebrew installs all five. {page:Settings.Status} names any that is missing.
 
 If you do not have Homebrew, install it with the one command on [brew.sh](https://brew.sh) and run the two lines it prints at the end. Then run this in Terminal, which you open from Applications, then Utilities:
 

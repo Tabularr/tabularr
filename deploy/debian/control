@@ -21,7 +21,7 @@ Description: Library manager for movies, series, and music
  The recommended packages come with it. ffmpeg, mediainfo, and mkvtoolnix
  do the work on your files, inotify-tools notices a changed file at once,
  bzip2 unpacks the speech language model when you install it,
- tesseract-ocr reads picture subtitles as text, and the WebKitGTK,
+ tesseract-ocr reads image-based subtitles as text, and the WebKitGTK,
  AppIndicator, and pkexec packages give it a window, a tray icon, and a
  way to start and stop it from them. Tabularr runs without any of them,
  and the menu entry then opens your browser.

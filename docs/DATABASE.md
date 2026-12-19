@@ -474,6 +474,10 @@ after Rename to Episode Order, and keeps every name a person gave. R101 gives th
 handle of the new label, so the Events page's source filter finds the events from before the rename
 beside the new ones.
 
+R124 gives the events of Convert Embedded Picture Subtitles to SRT Files the handle of its new
+label, Convert Embedded Image-Based Subtitles to SRT Files. The task keeps its key, so its presets,
+schedules, and runs need no step.
+
 V304 gives Fewest Characters Kept in the Title of Shorten Long Paths for Windows its new default
 of 12 in every preset, schedule, and waiting run that held the old default of 20, and in the preset
 a waiting run kept. A number a person chose stays, and a run that started or finished keeps the 20

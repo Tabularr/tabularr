@@ -55,6 +55,8 @@ final class TaskOutputPreviewInventoryTest extends TestCase
         'AcceptStagedOutput'           => 'replacement',
         'AddAc3TrackFromDtsOrTrueHd'   => 'replacement',
         'AddBlankForcedSubtitleTracks' => 'replacement',
+        'AddSrtTrackFromAssOrVtt'      => 'replacement',
+        'AddSrtTrackFromImageBasedSubtitles' => 'replacement',
         'AddStereoAacTrack'            => 'replacement',
         'MarkCommentaryTracks'         => 'in-place',
         'SetUndeterminedAudioLanguages' => 'in-place',

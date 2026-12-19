@@ -161,7 +161,7 @@ When a firewall turns other computers away from Tabularr's port, the report says
 
 ## Check the media tools
 
-FFmpeg, MediaInfo, and MKVToolNix do the work on your files, `inotify-tools` lets Tabularr watch folders, `bzip2` unpacks the speech language model, and Tesseract reads picture subtitles as text. `apt` installs all six with the package. Check that each answers:
+FFmpeg, MediaInfo, and MKVToolNix do the work on your files, `inotify-tools` lets Tabularr watch folders, `bzip2` unpacks the speech language model, and Tesseract reads image-based subtitles as text. `apt` installs all six with the package. Check that each answers:
 
 ```console title="Terminal"
 $ ffmpeg -version

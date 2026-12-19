@@ -182,7 +182,7 @@ class TrackExtractionProcessor
         if ($keptTags !== []) {
             $report = $report->withDetail(FileReportDetail::tags('Kept', $keptTags, FileReportTagTone::Kept)->withFormats(TrackLabel::formats($selected)));
         }
-        $report = new FileReport($report->summary, [...$report->details, ...$selectionDetails]);
+        $report = $report->withDetails([...$report->details, ...$selectionDetails]);
         if ($count === 0) {
             $reason = $skip($taken > 0 ? ExtractionSkip::TakenInRun : ExtractionSkip::AlreadyExtracted);
             foreach ($report->details as $detail) {

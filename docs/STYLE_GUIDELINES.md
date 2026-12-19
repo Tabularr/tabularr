@@ -1649,7 +1649,8 @@ All modals share this anatomy. Reuse `.modal-backdrop`, `.modal-content`, `.moda
   Shift+Tab stay inside the topmost one, and the page behind it is `inert`, the dialogs under it
   included. A dialog takes the focus on itself as it opens, or on a control that says
   `autofocus`, and gives it back to where it was as it closes.
-  When that control has gone, a control drawn in its place takes it. A dialog that a swap
+  When that control has gone, a control drawn in its place takes it, and when it was a row of a
+  menu that has closed, the button that opens the menu takes it. A dialog that a swap
   replaces keeps the place and the opener of the one before. The help panel is not modal and
   stays live beside a dialog. A script that moves the focus right after it closes a dialog calls
   `syncModalFocus()` first, as `closeModal()` and Escape do, because an inert control takes no

@@ -195,7 +195,7 @@ final class SettingsSearchKeywords
             'tools.mkvextract_path' => ['mkvtoolnix'],
             'tools.mkvpropedit_path' => ['mkvtoolnix'],
             'tools.dovi_tool_path' => ['dolby vision'],
-            'tools.tesseract_path' => ['ocr', 'picture subtitles', 'pgs'],
+            'tools.tesseract_path' => ['ocr', 'image-based subtitles', 'picture subtitles', 'pgs'],
             'tools.sherpa_onnx_vad_path' => ['speech language model', 'speech'],
             'tools.sherpa_onnx_language_id_path' => ['speech language model', 'spoken language'],
             'external-tools' => ['installed tools', 'missing tools', 'tool version'],

@@ -99,8 +99,8 @@ final class FinishedOutputOptionTest extends TestCase
     /**
      * Split and Join wait for a look, Fix Audio Sync Delay waits only for a delay one reader alone
      * sees, the two Dolby Vision tasks wait only for a file whose enhancement layer they drop,
-     * Convert Embedded Picture Subtitles to SRT Files always waits for a person to check what
-     * Tesseract read, and every other task follows the setting, Convert to MP4 included.
+     * Convert Embedded Image-Based Subtitles to SRT Files and Add SRT Track from Image-Based
+     * Subtitles always wait for a person to check what Tesseract read, and every other task follows the setting, Convert to MP4 included.
      */
     public function testSplitAndJoinAlwaysWaitFixAudioSyncDelayWaitsWhenUnsureAndNoOtherTaskDeclaresAValue(): void
     {
@@ -114,8 +114,9 @@ final class FinishedOutputOptionTest extends TestCase
         ksort($declared);
 
         self::assertSame([
+            'Add SRT Track from Image-Based Subtitles' => 'always-wait',
             'Convert Dolby Vision Profile 7 to 8.1' => 'wait-when-unsure',
-            'Convert Embedded Picture Subtitles to SRT Files' => 'always-wait',
+            'Convert Embedded Image-Based Subtitles to SRT Files' => 'always-wait',
             'Fix Audio Sync Delay' => 'wait-when-unsure',
             'Join Video Parts' => 'always-wait',
             'Remove Dolby Vision Layer' => 'wait-when-unsure',

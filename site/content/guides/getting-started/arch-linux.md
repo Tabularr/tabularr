@@ -74,7 +74,7 @@ The install ends with a report. It gives the command that starts the service, be
 
 ## Add the media tools
 
-FFmpeg, MediaInfo, and MKVToolNix do the work on your files, `inotify-tools` lets Tabularr watch folders, and Tesseract reads picture subtitles as text. They are optional dependencies, which `pacman` never installs on its own, so a new install has none of them. The install report gives one command that adds them all, above the command that starts the service:
+FFmpeg, MediaInfo, and MKVToolNix do the work on your files, `inotify-tools` lets Tabularr watch folders, and Tesseract reads image-based subtitles as text. They are optional dependencies, which `pacman` never installs on its own, so a new install has none of them. The install report gives one command that adds them all, above the command that starts the service:
 
 ```console title="Terminal"
 $ sudo pacman -Syu --needed ffmpeg mediainfo mkvtoolnix-cli inotify-tools tesseract
