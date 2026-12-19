@@ -333,6 +333,15 @@ fi
 if [ -d /run/systemd/system ]; then
     systemctl daemon-reload
 
+    # The root updater's watch, on every install and upgrade, because Install Update has nothing to
+    # ask without it. Starting a running path unit changes nothing, and the one-shot service it
+    # starts is never touched here, because an upgrade from the app runs inside it. The start asks
+    # policy-rc.d, as the service's does.
+    if [ -x /usr/bin/deb-systemd-helper ]; then
+        deb-systemd-helper enable tabularr-update.path >/dev/null || true
+    fi
+    deb-systemd-invoke start tabularr-update.path >/dev/null 2>&1 || true
+
     if systemctl is-active --quiet tabularr.service; then
         # A live upgrade replaces the running server and does not touch enablement.
         #

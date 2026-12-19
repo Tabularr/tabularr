@@ -330,3 +330,26 @@
         grid-row: 1;
     }
 }
+
+/* What the versions up to an available release ask a person to do before they update, above the
+   install button on the Updates card, so it is read before the button acts. */
+.status-update-before {
+    padding: var(--space-4) var(--space-5);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--warning);
+    border-radius: var(--radius-md);
+}
+
+.status-update-before__title {
+    margin: 0 0 var(--space-2);
+    font-weight: 600;
+}
+
+.status-update-before__list {
+    margin: 0 0 var(--space-2);
+}
+
+.status-update-before > .settings-fact-caption {
+    display: block;
+    margin: 0;
+}

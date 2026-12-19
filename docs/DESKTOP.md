@@ -1476,8 +1476,13 @@ rectangle. It then reads 771 points, and 650 after a resize to a 678-point frame
 
 Each window takes its page's title, which the Window menu lists. The watcher's launch check
 reloads open windows into a new Server launch as on Linux. Finder refuses to replace an app
-that is open, so an update starts with Quit, and the new app's first open copies its Server and
-registers the agent again, which restarts the Server on the new version.
+that is open, so an update by hand starts with Quit, and the new app's first open copies its Server
+and registers the agent again, which restarts the Server on the new version. Install Update does
+the same itself: the Server downloads the release's disk image, checks its SHA-256 against the
+signed feed, and starts `deploy/macos/update-app.sh` from its copy in a session of its own. The
+script checks the new app's Developer ID team, signature, notarization, and version, quits the
+window by its executable's path, swaps the two app folders on one volume, and opens the new app.
+PACKAGING.md "Updates" lists its refusals.
 
 Open, Open With, and reveal use the commands in the table above. "Drag out", "Drop in", and "The
 clipboard" differ as follows.

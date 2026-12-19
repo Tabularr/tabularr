@@ -74,6 +74,26 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Backup — Settings → Backups lists the files Tabularr set aside, each with Delete.** Going back
+  to an older version, and a restore or a new database chosen when Tabularr stops at its database,
+  move the replaced library database, `runtime.db`, or `config.json` aside under a `.set-aside-`
+  name rather than delete it. Under the backups, a list now shows each such file with its date and
+  its size, its `-wal`, `-shm`, and journal files counted with it, and Delete asks first and
+  deletes only that file and its own `-wal`, `-shm`, and journal files. Tabularr still never deletes
+  one itself, and the list does not show while there are none.
+- **Deploy — Install Update installs a new release on the Mac app and the Linux packages.** The
+  .deb, the .rpm, and the Arch Linux package install a small updater that runs as root only when
+  Tabularr asks it to. It reads the signed release list itself, installs only the newest release on
+  the channel and only when it is newer, from the package repository where the system has it turned
+  on and otherwise from the checked package file, with apt, dnf, zypper, or pacman, and refuses
+  while `updates.feed_url` in config.json is `off`. Removing the package removes what it made. The
+  Mac app downloads the disk image, checks that Tabularr's developer signed the app in it and that
+  Apple notarized it, replaces itself, and opens the new version. Docker, Podman, and Homebrew keep
+  their commands, and the Podman guide says how Podman can update Tabularr by itself.
+- **Deploy — The Updates card lists what the versions you skip ask before you update.** When a
+  version between yours and the new release has a Before You Update entry in its release notes, the
+  card lists its title above the install button, oldest version first, and the confirmation asks
+  you to read it.
 - **Deploy — An update keeps config.json as it was beside its backup.** Before an update changes
   anything, Tabularr keeps a copy of config.json in the backup folder, beside the backup of the
   database, with the same name and `.config.json` at its end, and removes the copy with that backup.
@@ -555,6 +575,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Deploy — Install Update on Windows Desktop installs the update after Windows asks.** It used to
+  download the installer and leave it for you to run. It now starts it through Windows'
+  administrator prompt, and when you choose No, nothing is installed and the Updates card says so.
+  Tabularr and its tray icon start again after the update.
+- **UI — The Updates card has one Install Update button, with a sentence that says what it does.**
+  The sentence under the button says how this installation installs the release before you choose
+  it, and the button no longer names the version, which the Latest Release row shows.
+- **UI — Install and update commands stand one a line in a block with a Copy button.** Each command
+  on the Updates card and on the pages that say how to install tools is a line of its own, the Copy
+  button copies all of them, and the notes about them open from the help icon beside them.
 - **Processing — Repair Text Errors repairs more of what OCR misreads in English.** Fix Subtitle
   Files, Fix Embedded Subtitles, and the New Subtitles page's Text errors alert now take the same
   list of repairs as Convert Embedded Picture Subtitles to SRT Files, from one place, so a subtitle
@@ -1080,6 +1110,15 @@ All notable changes to this project are documented here. The format follows
   video and the video stays. Such a row now shows the size it adds, such as +69.35 KB Added, with no
   share or bar, the totals and the sorts by size and by share count only what Accept replaces, and
   the page and the Accept button say that a new file is put beside its original.
+- **Deploy — A step of an update that is tried again keeps its number.** The Updating the
+  Database page and the page of an update that stopped give a step the number its first try gave
+  it, such as Step 34 of 37, where a later try counted only the steps left.
+- **Deploy — The install report of a Linux package names Tesseract when it is missing.** Its
+  command for the missing media tools now installs Tesseract too, as the install guides say, and on
+  Rocky Linux, AlmaLinux, and RHEL it takes Tesseract from the system's own repositories.
+- **Deploy — A build newer than every release is no longer called the newest release.** Check for
+  Updates and the Updates card say that the running build is newer than the newest release on its
+  channel, and name that release.
 - **Connections — Restore Watch History After Renames puts the marks back where two libraries
   show a series in two episode orders.** Two Plex libraries over one folder that number a series in
   two orders, such as the aired order and the DVD order, show a renamed file as a different episode

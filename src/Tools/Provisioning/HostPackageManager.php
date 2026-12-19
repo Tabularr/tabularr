@@ -523,10 +523,13 @@ final readonly class HostPackageManager
         };
     }
 
-    /** Whether a package on EL8 or EL9 comes from EPEL or a repository that needs it, as every one but bzip2 does. */
+    /**
+     * Whether a package on EL8 or EL9 comes from EPEL or a repository that needs it, as every one
+     * does but bzip2, which is in BaseOS, and Tesseract, which is in AppStream.
+     */
     private function needsEpel(HostPackage $package): bool
     {
-        return $package !== HostPackage::Bzip2;
+        return $package !== HostPackage::Bzip2 && $package !== HostPackage::Tesseract;
     }
 
     /**

@@ -136,7 +136,8 @@ final class ArchPackageTest extends TestCase
     {
         $install = $this->installFunction('post_install');
 
-        self::assertDoesNotMatchRegularExpression('/^\s*systemctl (enable|start|restart|try-restart)/m', $install);
+        // The root updater's watch starts with the package, because it runs nothing until the app asks.
+        self::assertDoesNotMatchRegularExpression('/^\s*systemctl (enable|start|restart|try-restart)\b(?! --now tabularr-update\.path )/m', $install);
         self::assertStringContainsString("tabularr_report new\n", $install);
         self::assertStringContainsString('"    sudo systemctl enable --now {$service}"', $this->read('bin/install-summary.php'));
     }
@@ -188,7 +189,7 @@ final class ArchPackageTest extends TestCase
             '/if systemctl is-active --quiet tabularr\.service; then\n(?:\s+if \[ "\$\(vercmp[^\n]+\n\s+log [^\n]+\n\s+fi\n)?\s+log "restarting the service"\n\s+systemctl try-restart tabularr\.service/',
             $upgrade,
         );
-        self::assertDoesNotMatchRegularExpression('/^\s*systemctl (enable|start) /m', $upgrade);
+        self::assertDoesNotMatchRegularExpression('/^\s*systemctl (enable|start) (?!--now tabularr-update\.path )/m', $upgrade);
     }
 
     public function testRemovalStopsTheServiceAndKeepsTheDataRoot(): void
@@ -196,7 +197,8 @@ final class ArchPackageTest extends TestCase
         self::assertStringContainsString('systemctl --no-reload disable --now tabularr.service', $this->installFunction('pre_remove'));
 
         $remove = $this->installFunction('post_remove');
-        self::assertDoesNotMatchRegularExpression('/^\s*(sudo )?rm /m', $remove);
+        // Only what the root updater made goes, which is never in the data root.
+        self::assertDoesNotMatchRegularExpression('/^\s*(sudo )?rm (?!-rf \/var\/lib\/tabularr-update \/var\/cache\/tabularr-update \/run\/tabularr-update$)/m', $remove);
         self::assertStringNotContainsString('userdel', $remove);
         self::assertStringContainsString('in $DATA_ROOT, so a later install picks them up again.', $remove);
     }

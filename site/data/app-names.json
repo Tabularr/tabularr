@@ -2089,7 +2089,7 @@
         },
         "a41edb3f": {
             "label": "Install Update",
-            "description": "The newest release installer is downloaded, verified against the hash from the release feed, and run on Windows. Tabularr restarts on the new version.",
+            "description": "The newest release is downloaded, checked against the signed release feed, and installed, and Tabularr restarts on the new version.",
             "icon": "fa-cloud-arrow-down"
         },
         "a5f0a296": {
@@ -3689,6 +3689,7 @@
         "Insert Cue",
         "Install",
         "Install Everything Missing",
+        "Install Update",
         "Join into One File",
         "Jump Down",
         "Jump to Cue",
@@ -3968,7 +3969,6 @@
         "Unlink",
         "Unlock",
         "Update Paths",
-        "Update to {}",
         "Upload",
         "Use Default",
         "Use Default for All",

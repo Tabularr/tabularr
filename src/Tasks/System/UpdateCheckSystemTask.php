@@ -93,7 +93,7 @@ class UpdateCheckSystemTask implements ExecutableTask
 
         /** @var UpdateStatus $status */
         $status = $result->getValue();
-        $summary = $status->state === UpdateAvailability::NoRelease ? ReaderMessage::of($result) : $this->summary($status);
+        $summary = $status->state === UpdateAvailability::NoRelease ? ReaderMessage::of($result) : $status->checkSummary();
 
         $reporter->emit('running', 100, $summary, null, 'info');
 
@@ -105,22 +105,5 @@ class UpdateCheckSystemTask implements ExecutableTask
             $summary,
             $status->state === UpdateAvailability::Available ? LogLevel::Info : LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
-    }
-
-    private function summary(UpdateStatus $status): string
-    {
-        return match ($status->state) {
-            UpdateAvailability::Available => sprintf(
-                'Update available: %s (this installation runs %s).',
-                $status->latestVersion,
-                $status->currentVersion,
-            ),
-            UpdateAvailability::UpToDate => sprintf(
-                '%s is the newest release on the %s channel.',
-                $status->currentVersion,
-                $status->channel,
-            ),
-            default => 'Update check completed.',
-        };
     }
 }

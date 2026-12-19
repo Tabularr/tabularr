@@ -90,9 +90,9 @@ final class UiNamesTest extends TestCase
     }
 
     /**
-     * Install Update's button reads "Update to" and the version it installs, which the view fills
-     * in. The names file keeps that button as `Update to {}`, so a page marks it by its fixed words
-     * or with any version, and it draws as a button. A slot between words needs its value.
+     * The update card's hand-off button reads "Download" and the version it downloads, which the
+     * view fills in. The names file keeps that button as `Download {}`, so a page marks it by its
+     * fixed words or with any version, and it draws as a button. A slot between words needs its value.
      */
     public function testAButtonTheAppFillsInIsKnownByItsFixedPart(): void
     {
@@ -100,9 +100,8 @@ final class UiNamesTest extends TestCase
         $appNames   = AppNames::fromFile($repository . '/site/' . AppNames::FILE);
         $names      = UiNames::fromRepository($repository, $appNames);
 
-        self::assertTrue($names->has('Update to 0.2.0-beta'));
-        self::assertSame(UiNameKind::Button, $appNames->uiNameKind('Update to'));
-        self::assertSame(UiNameKind::Button, $appNames->uiNameKind('Update to 0.2.0-beta'));
+        self::assertTrue($names->has('Download 0.2.0-beta'));
+        self::assertSame(UiNameKind::Button, $appNames->uiNameKind('Download'));
         self::assertSame(UiNameKind::Button, $appNames->uiNameKind('Download 0.2.0-beta'));
         self::assertTrue(UiNames::fills('Load {} Files', 'Load 1,200 Files'));
         self::assertFalse(UiNames::fills('Load {} Files', 'Load Files'), 'A slot between words needs its value.');

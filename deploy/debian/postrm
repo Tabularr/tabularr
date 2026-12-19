@@ -56,7 +56,13 @@ remove)
     # and the reinstall would leave it stopped.
     if [ -x /usr/bin/deb-systemd-helper ]; then
         deb-systemd-helper mask tabularr.service >/dev/null || true
+        deb-systemd-helper purge tabularr-update.path >/dev/null || true
     fi
+
+    # What the root updater made, which exists only once an update ran from the app: its record
+    # of the feeds it accepted, its emptied download folder, and its outcome. It belongs to the
+    # program rather than to the data root, so a remove takes it.
+    rm -rf /var/lib/tabularr-update /var/cache/tabularr-update /run/tabularr-update
 
     if [ -d /run/systemd/system ]; then
         systemctl daemon-reload || true
