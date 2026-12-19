@@ -1025,6 +1025,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Watch History — Restore Watch History After Renames puts the marks back where two libraries
+  show a series in two episode orders.** Two Plex libraries over one folder that number a series in
+  two orders, such as the aired order and the DVD order, show a renamed file as a different episode
+  in each for good. The task waited 30 minutes in each of its three tries, put no mark back, and
+  asked you to refresh the series, which changes nothing. It now sends the series one library scan,
+  and when both libraries still disagree it puts each mark back on the episode it belongs to in
+  every library that shows that episode, and its closing line names the libraries and says how many
+  marks each one got back. No metadata refresh is sent.
 - **Library — A new folder on a watched Windows share is scanned once.** A title folder made with
   its file, or a season folder that took a new episode, on a share that Watch for Changes watches
   from Windows started a second Library Scan of the same folder about 16 seconds after the first,
