@@ -95,7 +95,21 @@ on its title's item, apart from its video's, so the step then gives each side fi
 no video and links nothing the video of its series or movie title, in its folder or the folder above
 a `Subs` folder, whose name starts its own, the longest such name, as a scan names a side file's
 video, and no video where two copies' names are as long. A track's cover beside its music file stays
-with the album, as a scan leaves it. The split reads about 5,000 file rows at a time and lists the
+with the album, as a scan leaves it.
+
+The schema step V359 gives each video or audio file a task added beside its source a line of its
+own: it runs `FileLineageSplit` over every item with the side files apart, and the first file of an
+item, the task's source, keeps the item's ID, so a person's check, a New Subtitles row, and the side
+files of the source stay where they were, and the copy takes a new line linked to the same
+identities. It then gives each side file that names no video, whatever it links, the video of its
+folder whose name starts its own, as a scan names it, comparing the names without case on a folder
+that ignores the case of letters, which `FolderCase::ignoresCase()` reads from the disk as a scan
+does, the longest such name, and no video where two names are as long. V358 compared the letters
+exactly, so a subtitle named `show - s01e03.en.srt` beside `Show - S01E03.mkv`, which rode the
+episode's item before, kept a line of its own on the episode and named no video, and it now names
+that video. Last it links each whole-album file to every track its cue sheet lists, as [A whole album
+in one file](#a-whole-album-in-one-file) says, adding the missing tracks after the links the file
+already has and deleting no link. The split reads about 5,000 file rows at a time and lists the
 rest of its work in temporary tables, which SQLite keeps out of PHP's memory, so the step's memory
 stays the size of a batch on a library of any size.
 
@@ -447,6 +461,12 @@ Every writer keeps the file's own line:
 - A scan that relinks a video of a series inside its title, as it does for a file of several
   episodes found on its first episode alone, points the file's own line at the episodes its name
   gives, `ScannedFilePipeline::ownLineRenumbered()`.
+- A video or audio file a task adds beside its source, as the audio track Extract Audio writes
+  beside its video, gets a line of its own linked to the identities its source's line links, the
+  same episodes or track at the same part, the film, or the same extra, through
+  `lineForAddedMediaFile()`, because the source stays on the disk as another copy. A file the task
+  writes in place of its source continues the source's line, and a file at a path where a live file
+  already was continues that file's line.
 - A part renumbered by a stack changes its own line's part in place, `renumberEntryItem()` and
   `renumberTitleItem()`, because another line at that part is another file.
 - A merge of two titles gives each line of the merged title a new line on the kept title, linked to
@@ -1514,11 +1534,26 @@ a line of its own, which names no song, so it stays with the album when a song t
 lyrics file that names its song follows the song onto the track. Its Parse State is Companion, and a
 changed cover is a new version on its own line.
 
+#### A whole album in one file
+
+An album ripped to one audio file has a cue sheet beside it that lists each track with its number,
+its title, and the file that holds it. `MusicTagIdentityRefiner` reads the cue sheet through
+`CueSheet` before it weighs tags, and links the one file to every track the sheet lists, each at the
+position of its track, on the disc the sheet's `REM DISCNUMBER` names or the first disc, so the file
+is the version of each song it holds. A track it creates takes its title from the sheet, and a track
+that already has a title keeps it. The cue sheet's own line names the audio file's line, so the
+sheet goes with the file. A sheet is read when a scan reads the MediaInfo of a file of its album,
+and when `CompanionItemReclaimer` finds a cue sheet that a scan registered after the audio file. A
+cue sheet beside several audio files, one per track, lists one track for each file, so it decides
+nothing and the files' tags decide their tracks as before. A sheet that names a file the album does
+not hold, that lists fewer than two tracks, or that lists one track number twice links nothing.
+
 A third caller uses the same episode-aware path. `OutputFileReconciler` uses it when a task
 declares an `OutputKind::AddIndependent` output. A produced file that is a distinct piece of
 media, such as the per-episode files `SplitMultiEpisodeFile` cuts out of one multi-episode
 source, resolves its own `media_item`, so the reconciler registers it through
 `LiveFileRegistrar::register()`. `OutputKind::Add`, which covers a subtitle sidecar and the
-like, deliberately attaches the produced file to the source's `media_item`, because it is
-part of that same logical episode. Choosing `Add` for a split would give both episodes one item, which is why the split declares
+like, registers the produced file with the source's identity: a side file gets a line that names the
+source's video, and a video or audio file a line of its own linked to the same episodes, as [A line
+per file](#a-line-per-file) says. Choosing `Add` for a split would give both episodes one item, which is why the split declares
 `AddIndependent`. See [FILE_TRANSFER.md](FILE_TRANSFER.md).

@@ -472,6 +472,7 @@ final class LibraryScannerTest extends TestCase
                 $mediaIdentityRepository,
                 $resolver,
                 $logger,
+                new \Tests\Support\Identity\CueSheetsReadNothing(),
             ),
             new \App\Library\Scanner\ScanPlannerStatistics(
                 $plannerStatisticsRefresher ?? self::outgrowsNothing(),

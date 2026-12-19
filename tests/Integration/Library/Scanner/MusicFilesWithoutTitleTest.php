@@ -211,6 +211,95 @@ final class MusicFilesWithoutTitleTest extends TestCase
         self::assertSame(['Music/Kelp/Deep (2021)'], array_values(array_unique($titles)));
     }
 
+    /**
+     * A whole album in one file with a cue sheet beside it links the file's line to each track the
+     * sheet lists, in the sheet's order, names the tracks from the sheet, and the sheet's line goes
+     * with the file. The sheet names the file it was ripped to, which was encoded to FLAC since. A
+     * second plain scan changes nothing.
+     */
+    public function testAWholeAlbumInOneFileLinksEachTrackOfItsCueSheet(): void
+    {
+        $this->openLibrary();
+        $this->write('Kelp/Live (2022)/Live.flac');
+        $this->writeText('Kelp/Live (2022)/Live.cue', self::sheet('CDImage.wav'));
+
+        $this->scan();
+
+        self::assertSame([[1, 1, 1, 'Intro'], [1, 2, 2, 'Tide'], [1, 3, 3, null]], $this->tracksOf('Live.flac'));
+        self::assertSame($this->tracksOf('Live.flac'), $this->tracksOf('Live.cue'), 'The cue sheet holds the tracks of its file.');
+        self::assertSame($this->lineOf('Live.flac'), RowCast::int($this->value("SELECT i.video_item_id FROM media_files f JOIN media_items i ON i.id = f.media_item_id WHERE f.filename = 'Live.cue'")));
+        $spans = $this->value('SELECT COUNT(*) FROM media_entry_item_spans');
+
+        $this->scan();
+
+        self::assertSame($spans, $this->value('SELECT COUNT(*) FROM media_entry_item_spans'));
+        self::assertCount(3, $this->tracksOf('Live.flac'));
+    }
+
+    /** A cue sheet put beside a whole-album file an earlier scan read gives the file its tracks on the next plain scan. */
+    public function testACueSheetAddedLaterGivesTheFileItsTracks(): void
+    {
+        $this->openLibrary();
+        $this->write('Kelp/Live (2022)/Live.flac');
+        $this->scan();
+        self::assertSame([], $this->tracksOf('Live.flac'));
+
+        $this->writeText('Kelp/Live (2022)/Live.cue', self::sheet('Live.flac'));
+        $this->scan();
+
+        self::assertCount(3, $this->tracksOf('Live.flac'));
+    }
+
+    /** A cue sheet of a rip split into one file for each track names one track for each file, which the tags decide. */
+    public function testACueSheetOfARipSplitIntoTracksDecidesNothing(): void
+    {
+        $this->openLibrary();
+        $this->write('Kelp/Live (2022)/01 - Intro.flac');
+        $this->write('Kelp/Live (2022)/02 - Tide.flac');
+        $this->writeText('Kelp/Live (2022)/Live.cue', "FILE \"01 - Intro.flac\" WAVE\n  TRACK 01 AUDIO\nFILE \"02 - Tide.flac\" WAVE\n  TRACK 02 AUDIO\n");
+
+        $this->scan();
+
+        self::assertSame([], $this->tracksOf('01 - Intro.flac'));
+        self::assertSame([], $this->tracksOf('02 - Tide.flac'));
+    }
+
+    private static function sheet(string $fileName): string
+    {
+        return "REM DISCNUMBER 1\r\nTITLE \"Live\"\r\nFILE \"" . $fileName . "\" WAVE\r\n  TRACK 01 AUDIO\r\n    TITLE \"Intro\"\r\n    INDEX 01 00:00:00\r\n"
+            . "  TRACK 02 AUDIO\r\n    TITLE \"Tide\"\r\n    INDEX 01 02:10:00\r\n  TRACK 03 AUDIO\r\n    INDEX 01 06:40:00\r\n";
+    }
+
+    /** @return list<array{int, int, int, ?string}> The disc, track, position, and name of each track the file's line links. */
+    private function tracksOf(string $fileName): array
+    {
+        $tracks = [];
+        foreach ($this->rows(
+            "SELECT v.number AS disc, e.number AS track, l.position, e.name FROM media_files f
+               JOIN media_entry_items l ON l.media_item_id = f.media_item_id
+               JOIN media_entries e ON e.id = l.media_entry_id JOIN media_volumes v ON v.id = e.media_volume_id
+              WHERE f.deleted_at IS NULL AND f.filename = '" . $fileName . "' ORDER BY l.position",
+        ) as $row) {
+            $tracks[] = [RowCast::int($row['disc']), RowCast::int($row['track']), RowCast::int($row['position']), RowCast::nullableString($row['name'])];
+        }
+
+        return $tracks;
+    }
+
+    private function lineOf(string $fileName): int
+    {
+        return RowCast::int($this->value("SELECT media_item_id FROM media_files WHERE deleted_at IS NULL AND filename = '" . $fileName . "'"));
+    }
+
+    private function writeText(string $relative, string $text): void
+    {
+        $path = $this->music . '/' . $relative;
+        if (!is_dir(dirname($path))) {
+            mkdir(dirname($path), 0777, true);
+        }
+        file_put_contents($path, $text);
+    }
+
     /** A loose track at artist level makes its own title, as before. */
     public function testALooseTrackInAnArtistFolderStillMakesATitle(): void
     {

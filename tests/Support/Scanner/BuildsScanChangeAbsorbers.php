@@ -90,6 +90,7 @@ trait BuildsScanChangeAbsorbers
                 $identities,
                 self::createStub(MediaItemIdentityResolver::class),
                 $logger,
+                new \Tests\Support\Identity\CueSheetsReadNothing(),
             ),
             self::buildScanProgressReporterFactory(StubConnectionRegistry::allScanProviders()->providers(), $logger),
             $logger,

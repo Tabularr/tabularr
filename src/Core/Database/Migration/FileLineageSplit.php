@@ -28,7 +28,10 @@ use App\Core\Utils\RowCast;
  *
  * The line that holds the newest live video or audio file keeps the item's ID, so every reference
  * to the item stays, and every other line gets a new item with the same title, part, and kind and
- * a copy of the item's links with their positions, because it holds the same episodes. The scope
+ * a copy of the item's links with their positions, because it holds the same episodes. With
+ * `$firstFileKeepsItem` the live file that came first keeps it instead, because the step that asks
+ * for it splits the copies a task added beside their source, whose side files and checks name the
+ * item as the source's. The scope
  * says which items are split: every item but a film's extra, a film's extras alone, whose lines
  * the caller then links to their extra, or every item. A version never continues across two
  * extras. While `$sideFilesApart` is false, a side file such as a subtitle stays on the line of the
@@ -105,6 +108,7 @@ final class FileLineageSplit
         private readonly LineageStatements $statements,
         private readonly bool $sideFilesApart,
         private readonly string $scope = self::SCOPE_ALL_BUT_EXTRAS,
+        private readonly bool $firstFileKeepsItem = false,
     ) {
         $this->mediaExtensions = array_fill_keys(self::MEDIA_EXTENSIONS, true);
     }
@@ -621,8 +625,8 @@ final class FileLineageSplit
      * The line each physical file homed on an item belongs to, as the root of the line's video or
      * audio file, or {@see self::KEEPS_ITEM} for the line that keeps the item.
      *
-     * The video or audio file whose newest version is live and newest keeps the item. Every other
-     * such file is a line of its own. A side file is a line of its own while side files go apart,
+     * The video or audio file whose newest version is live and newest keeps the item, or the live one
+     * that came first while the first file keeps the item. Every other such file is a line of its own. A side file is a line of its own while side files go apart,
      * and otherwise joins the line of the video one of whose names starts its own, or the line that
      * keeps the item. A film's extra was left out of the batch, and an item with no video or audio
      * file keeps every side file.
@@ -644,11 +648,16 @@ final class FileLineageSplit
                 $sideFiles[] = $root;
             }
         }
-        usort($media, static function (int $a, int $b) use ($byId, $components): int {
+        $firstKeeps = $this->firstFileKeepsItem;
+        usort($media, static function (int $a, int $b) use ($byId, $components, $firstKeeps): int {
             $newestA = $byId[max($components[$a])];
             $newestB = $byId[max($components[$b])];
+            $live = [$newestB['deleted'] === null] <=> [$newestA['deleted'] === null];
+            if ($live !== 0 || !$firstKeeps) {
+                return $live !== 0 ? $live : $newestB['id'] <=> $newestA['id'];
+            }
 
-            return [$newestB['deleted'] === null, $newestB['id']] <=> [$newestA['deleted'] === null, $newestA['id']];
+            return min($components[$a]) <=> min($components[$b]);
         });
 
         $targets = [];

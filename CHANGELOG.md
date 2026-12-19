@@ -644,6 +644,18 @@ All notable changes to this project are documented here. The format follows
   A person's check of a subtitle and its row on the New Subtitles page stay where they were. Two
   identical subtitles of two episodes renamed in the same second no longer make one episode's
   History list the other episode's files. The update gives each side file its own line once.
+- **Library — An audio track that Extract Audio writes beside its video has a line of versions of
+  its own.** A video or audio file a task added beside its source was listed in the source's History
+  as a later version of the source. It now starts a line of its own on the same episodes, the same
+  film, or the same extra, and the source keeps its History, its subtitles, and a person's checks.
+  On a folder that ignores the case of letters, a subtitle whose file name differs from its video's
+  only in case, such as `show - s01e03.en.srt` beside `Show - S01E03.mkv`, goes with that video, as
+  a scan already treats it. The update does both once for the files already in the library.
+- **Library — A whole album in one audio file holds each track its cue sheet lists.** An album
+  ripped to one FLAC or APE file with a cue sheet beside it linked to one track at most, so the
+  album showed one song. The file now links each track the sheet lists, in order, the tracks the
+  sheet adds take their titles from it, and the cue sheet goes with the file. A cue sheet beside one
+  file per track changes nothing. The update links the whole-album files already in the library.
 - **Performance — A filter on an episode field that most files match loads faster in Folder
   view.** A rule such as Episode Number is not empty read every episode link again for each folder
   of the page, in an order that made each read slower as later files of old episodes arrived. It
