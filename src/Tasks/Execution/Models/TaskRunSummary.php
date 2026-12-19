@@ -119,12 +119,6 @@ final readonly class TaskRunSummary implements TaskOutcome
         public string $listNotWritten = '',
         /** The checked files whose output waits in Staged Files for a person, which the task monitor lists under Staged. */
         public int $staged = 0,
-        /**
-         * How many of a season or title run's units changed a file, whatever tab each ended in. A
-         * unit's tab is the worst of its files', so a title that changed one file and deferred
-         * another counts among the deferred units, and its sentence counts it as changed from this.
-         */
-        public int $unitsChanged = 0,
     ) {}
 
     /**
@@ -259,7 +253,6 @@ final readonly class TaskRunSummary implements TaskOutcome
             reportUnit: $state->getReportUnit(),
             listNotWritten: $state->getListNotWritten(),
             staged: $state->getTotalStaged(),
-            unitsChanged: $state->getUnitsChanged(),
         );
     }
 
@@ -457,8 +450,8 @@ final readonly class TaskRunSummary implements TaskOutcome
             // deferred, so the sentence counts those units as changed and the files deferred,
             // rather than say that nothing was processed. A file run cannot get here, because a
             // file that changed was evaluated.
-            if ($this->unitsChanged > 0 && $inUnits->accomplishedNothingBecauseFilesWereBusy()) {
-                return $this->busySentence($this->words->forUnit($this->reportUnit)->items($this->unitsChanged) . ' changed');
+            if ($this->units->alsoChanged > 0 && $inUnits->accomplishedNothingBecauseFilesWereBusy()) {
+                return $this->busySentence($this->words->forUnit($this->reportUnit)->items($this->units->alsoChanged) . ' changed');
             }
 
             return $inUnits->countsMessage();

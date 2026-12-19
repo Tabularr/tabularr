@@ -112,6 +112,20 @@ final class JobReportUnitRepositoryTest extends TestCase
         self::assertSame(1, $counts->pending());
     }
 
+    /** A title that changed a file and ended deferred counts among the units that also changed, and a failed one does not. */
+    public function testTheJobsCountsKeepTheDeferredUnitsThatChangedAFile(): void
+    {
+        $ids = $this->seed();
+        self::assertSucceeded($this->units->writeUnit(1, $ids['/tv/Alpha'], ReportUnitState::Deferred, (new OutcomeTally())->plus(TaskMonitorTab::Changed)->plus(TaskMonitorTab::Deferred)));
+        self::assertSucceeded($this->units->writeUnit(1, $ids['/tv/Beta'], ReportUnitState::Failed, (new OutcomeTally())->plus(TaskMonitorTab::Changed)->plus(TaskMonitorTab::Failed)));
+        self::assertSucceeded($this->units->writeUnit(1, $ids['/tv/loose.mkv'], ReportUnitState::Deferred, (new OutcomeTally())->plus(TaskMonitorTab::Deferred)));
+
+        $counts = self::assertSucceeded($this->units->refreshJobCounts(1));
+        self::assertSame(2, $counts->of(TaskMonitorTab::Deferred));
+        self::assertSame(1, $counts->alsoChanged);
+        self::assertSame(1, OutcomeTally::fromStored($this->db->querySingle('SELECT unit_counts_json FROM jobs WHERE id = 1'))->alsoChanged);
+    }
+
     public function testASearchFindsAUnitByItsNameOrByAFilesName(): void
     {
         $this->seed();

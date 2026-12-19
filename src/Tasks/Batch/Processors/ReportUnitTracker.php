@@ -52,13 +52,6 @@ class ReportUnitTracker
     private int $resolvedCount = 0;
 
     /**
-     * How many of the run's units changed a file, whatever tab each ended in. A unit's tab is the
-     * worst of its files', so a title that changed one file and deferred another ends deferred,
-     * and the run's line counts it as changed from this.
-     */
-    private int $changedCount = 0;
-
-    /**
      * @param array<string, int> $unitOf each file's unit row id, by the path the run found it at
      * @param array<int, string> $keyOf each unit's key, by its row id
      */
@@ -76,12 +69,6 @@ class ReportUnitTracker
         }
         $this->sizes = $sizes;
         $this->runTally = new OutcomeTally();
-    }
-
-    /** How many of the run's units changed a file, whatever tab each ended in. */
-    public function unitsChanged(): int
-    {
-        return $this->changedCount;
     }
 
     /** How many of the run's units ended in each tab, with those it never reached pending. */
@@ -228,11 +215,13 @@ class ReportUnitTracker
     {
         $this->resolved[$unitId] = true;
         $this->resolvedCount++;
-        if ($tally->of(TaskMonitorTab::Changed) > 0) {
-            $this->changedCount++;
-        }
         $state = ReportUnitState::worstOf($tally);
         $this->runTally = $this->runTally->plus($state->tab());
+        // A unit's tab is the worst of its files', so a title that changed one file and deferred
+        // another ends deferred, and the tally counts it among the units that also changed.
+        if ($tally->of(TaskMonitorTab::Changed) > 0 && OutcomeTally::setsChangesAside($state->tab())) {
+            $this->runTally = $this->runTally->plusAlsoChanged();
+        }
         $report = $this->reports[$unitId] ?? null;
         if ($report === null && $state === ReportUnitState::Deferred && isset($this->holds[$unitId])) {
             $report = self::heldBy(...$this->holds[$unitId]);

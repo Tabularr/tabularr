@@ -854,13 +854,13 @@ final class TaskRunSummaryTest extends TestCase
      */
     public function testATitleRunThatChangedATitleAndDeferredAFileCountsBoth(): void
     {
-        $one = new TaskRunSummary(2, 1, 0, 1, 1, deferred: 1, deferredCauses: ['recent_modification' => 1], units: (new OutcomeTally())->plus(TaskMonitorTab::Deferred), reportUnit: ReportUnit::Title, unitsChanged: 1);
+        $one = new TaskRunSummary(2, 1, 0, 1, 1, deferred: 1, deferredCauses: ['recent_modification' => 1], units: (new OutcomeTally())->plus(TaskMonitorTab::Deferred)->plusAlsoChanged(), reportUnit: ReportUnit::Title);
         self::assertSame('1 title changed; 1 file deferred because it is recently modified. Retry it from the task list once it is free.', $one->terminalMessage());
 
-        $many = new TaskRunSummary(9, 5, 0, 4, 5, deferred: 4, deferredCauses: ['recent_modification' => 4], units: (new OutcomeTally())->plus(TaskMonitorTab::Deferred, 3), reportUnit: ReportUnit::Title, unitsChanged: 3, repeatsAutomatically: true);
+        $many = new TaskRunSummary(9, 5, 0, 4, 5, deferred: 4, deferredCauses: ['recent_modification' => 4], units: (new OutcomeTally())->plus(TaskMonitorTab::Deferred, 3)->plusAlsoChanged(3), reportUnit: ReportUnit::Title, repeatsAutomatically: true);
         self::assertSame('3 titles changed; 4 files deferred because they are recently modified. The next scheduled run retries them.', $many->terminalMessage());
 
-        $waiting = new TaskRunSummary(2, 1, 0, 1, 1, deferred: 1, deferredCauses: [FileUseCause::DetailedMediaInfo->value => 1], units: (new OutcomeTally())->plus(TaskMonitorTab::Deferred), reportUnit: ReportUnit::Season, unitsChanged: 1);
+        $waiting = new TaskRunSummary(2, 1, 0, 1, 1, deferred: 1, deferredCauses: [FileUseCause::DetailedMediaInfo->value => 1], units: (new OutcomeTally())->plus(TaskMonitorTab::Deferred)->plusAlsoChanged(), reportUnit: ReportUnit::Season);
         self::assertSame('1 season changed; 1 file waits for its Detailed MediaInfo. The row of the file in this run says what to do.', $waiting->terminalMessage());
     }
 
@@ -874,8 +874,8 @@ final class TaskRunSummaryTest extends TestCase
     public function testTheTitlesThatChangedComeFromTheRunsState(): void
     {
         $state = new ProcessState();
-        $state->setUnits(ReportUnit::Title, (new OutcomeTally())->plus(TaskMonitorTab::Deferred, 2), 2);
+        $state->setUnits(ReportUnit::Title, (new OutcomeTally())->plus(TaskMonitorTab::Deferred, 2)->plusAlsoChanged(2));
 
-        self::assertSame(2, TaskRunSummary::fromProcessState($state)->unitsChanged);
+        self::assertSame(2, TaskRunSummary::fromProcessState($state)->units?->alsoChanged);
     }
 }

@@ -991,7 +991,8 @@ All notable changes to this project are documented here. The format follows
   that moved the video to the trash and deferred an NFO file modified a moment before reads "1 title
   changed; 1 file deferred because it is recently modified." rather than "Nothing was processed",
   and so does every season or title run whose titles changed some files before others were
-  deferred.
+  deferred. The run's row on the Tasks page counts such a title as changed beside the deferred
+  one, rather than "Nothing checked".
 
 - **Tasks — A copy kept in the trash needs the room its kind of file needs.** The copy of a
   subtitle, a text file, or an image needs only its own size, as the changed subtitle does, so
