@@ -105,6 +105,13 @@
     The Desktop shape was not installed before this run, so writing the Startup shortcut also
     clears Windows' own switch for it. An update leaves that switch as the user set it.
 
+.PARAMETER OpenFirstPage
+    In the Desktop shape, start the Server once, ask it for its first page, and stop it again, so
+    Microsoft Defender reads the new files that page needs while Setup's progress shows rather than in
+    front of the person. setup.exe passes it for every Desktop Setup that Tabularr did not start
+    itself, because an update Tabularr started starts the Server again and asks for the page itself.
+    open-desktop-first-page.ps1 holds the step.
+
 .PARAMETER SkipFirewall
     Do not touch the firewall.
 
@@ -127,6 +134,7 @@ param(
     [string] $ControlUser = '',
     [switch] $StartAtLogon,
     [switch] $NewDesktopInstall,
+    [switch] $OpenFirstPage,
     [switch] $SkipFirewall,
     [switch] $ClaimCode
 )
@@ -783,6 +791,12 @@ function Exit-PostInstall {
 # waiting 30 seconds and reporting that the app is not answering would spend half a minute
 # manufacturing an alarm about the shape working as designed.
 if ($isDesktopShape) {
+    # A first page opened here costs Setup the Server's first start, and saves the person the same wait
+    # when they open Tabularr. The script stops the Server again and always exits 0.
+    if ($OpenFirstPage) {
+        & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $AppDir 'deploy\windows\open-desktop-first-page.ps1') -DataDir $DataDir |
+            ForEach-Object { Write-Log $_ }
+    }
     Write-Log 'done - nothing is running yet, which is correct for this shape.'
     Write-Log '  Open Tabularr from the Start menu when you want it.'
     if ($StartAtLogon) {

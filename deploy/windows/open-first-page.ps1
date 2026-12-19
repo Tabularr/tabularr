@@ -40,17 +40,17 @@ function Get-SecondsLeft {
     return [int][Math]::Floor($Seconds - $clock.Elapsed.TotalSeconds)
 }
 
-# Whether the app serves its pages. While it updates its database after an update it answers 503,
-# and the page it shows then is not the person's first page. The first request after new files
-# waits while Defender reads them, so it gets the time left.
+# Whether the app serves its pages, which it does not while it updates its database after an
+# update. The first request after new files waits while Defender reads them, so it gets the time left.
 function Test-ServingPages {
     $left = Get-SecondsLeft
     if ($left -lt 1) {
         return $false
     }
     try {
-        return ((Invoke-WebRequest -Uri "http://127.0.0.1:$port/api/health" -UseBasicParsing -Proxy $null `
-            -TimeoutSec $left -ErrorAction Stop).StatusCode -eq 200)
+        $health = Invoke-WebRequest -Uri "http://127.0.0.1:$port/api/health" -UseBasicParsing -Proxy $null `
+            -TimeoutSec $left -ErrorAction Stop
+        return (Test-TabularrHealthServesPages -StatusCode $health.StatusCode -Content $health.Content)
     } catch {
         return $false
     }

@@ -1758,6 +1758,19 @@ repair.
   new folder under `deploy/` has to join that list.
 - A silent install applies the default tasks, and a silent uninstall always keeps the data
   root.
+- Setup asks Tabularr for its first page while its own progress shows, because Microsoft Defender
+  reads each new file the first time a program opens it, which on a computer with two cores made a
+  person's first page wait. For the service, post-install.ps1 runs `open-first-page.ps1` once the
+  service answers. For the Desktop shape, which starts no Server in Setup, post-install.ps1 runs
+  `open-desktop-first-page.ps1` on every Setup that Tabularr did not start itself: it starts the
+  Server's task, which runs as its person, asks for the page, and stops the Server again through its
+  power intent, so nothing is left running, and a Server that was running before is left running. An
+  update Tabularr started starts the Desktop Server again in `StartDesktopAgainAfterInAppUpdate()`
+  and asks for the page there. Both steps wait until `/api/health` says `idle`, because it answers
+  200 while the app updates its database, with `running` as its status, which
+  `Test-TabularrHealthServesPages` in `app-port.ps1` reads for both, and a Desktop Server still
+  updating its database when the step ends is left running, because a stop would end the update
+  halfway. No protection changes.
 
 ### Signing the Windows programs
 
@@ -2297,6 +2310,16 @@ check someone pressed for ends red.
   `tray` folder, for the Service shape only. When nobody starts Setup, the task names the checked
   file by path, with each person's answer. SECURITY.md "Updates from a service that is not an
   administrator" has the rest.
+- Every Setup closes the tray icon of every signed-in person before it replaces the files, and its
+  sweep writes the session and the account of each icon to `closed-tray-icons.txt` in Setup's
+  temporary folder. Once post-install.ps1 finished, `StartTrayAgainInOtherSessions()` runs
+  `deploy/windows/start-tray-again.ps1`, which registers a one-time task `Tabularr Tray Icon <SID>`
+  for each account, Interactive and Limited, whose action opens the tray's Startup shortcut through
+  `explorer.exe`, starts it, waits until it ran, and removes it. A task left behind by a Setup ended
+  halfway runs two minutes later and Windows deletes it, because its one run time has passed. A Setup
+  in session 0 starts no program in a person's session itself, so without the task the service's own
+  update on Local System leaves every icon closed until the next sign-in. Setup's own session is left out
+  when the finish page or an update Tabularr started there starts the icon itself.
 - A Linux package installs `tabularr-update.path` and `tabularr-update.service` with the root
   updater, `deploy/tabularr-update.php`, run by the package's own FrankenPHP. The path unit
   watches for `/run/tabularr/update-request`, which only the service account and root may write,

@@ -79,7 +79,7 @@ final class TrayStartsUpdateTest extends TestCase
 
         self::assertStringContainsString("if ShapeIsDesktop() or (ExpandConstant('{param:UPDATEOUTCOME|}') = '') or not RunsInAPersonsSession() then", $procedure);
         self::assertStringContainsString("ExecAsOriginalUser(ExpandConstant('{win}\\explorer.exe')", $procedure);
-        self::assertStringContainsString("  if ResultCode = 0 then\n  begin\n    StartDesktopAgainAfterInAppUpdate();\n    StartTrayAgainAfterTrayUpdate();\n  end;", $iss);
+        self::assertStringContainsString("  if ResultCode = 0 then\n  begin\n    StartDesktopAgainAfterInAppUpdate();\n    StartTrayAgainAfterTrayUpdate();\n", $iss);
         self::assertStringContainsString("external 'ProcessIdToSessionId@kernel32.dll stdcall'", $iss);
     }
 
