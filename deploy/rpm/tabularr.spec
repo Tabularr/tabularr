@@ -192,6 +192,8 @@ cp -a %{stagedir}/. %{buildroot}/
 # is the same path twice, which rpmbuild reports as "File listed twice".
 /opt/tabularr
 /usr/lib/systemd/system/tabularr.service
+/usr/lib/systemd/system/tabularr-update.path
+/usr/lib/systemd/system/tabularr-update.service
 # The unit's OOMPolicy= drop-in. %%post writes it only where systemd knows the directive, as its
 # comment there says, so it is a ghost file, which an erase still removes.
 %dir /usr/lib/systemd/system/tabularr.service.d
@@ -447,6 +449,11 @@ else
             systemctl enable tabularr.service >/dev/null 2>&1 || true
     fi
 
+    # The root updater's watch, on every install and upgrade, because Install Update has nothing
+    # to ask without it. Starting a running path unit changes nothing, and the one-shot service it
+    # starts is never touched here, because an upgrade from the app runs inside it.
+    systemctl enable --now tabularr-update.path >/dev/null 2>&1 || true
+
     SHOULD_RUN=1
     if ! systemctl is-enabled --quiet tabularr.service 2>/dev/null; then
         # On an upgrade an administrator turned it off. The answer is the enablement links'
@@ -529,6 +536,7 @@ fi
 # wait.
 if [ -d /run/systemd/system ]; then
     systemctl --no-reload disable --now tabularr.service >/dev/null 2>&1 || true
+    systemctl --no-reload disable --now tabularr-update.path >/dev/null 2>&1 || true
 fi
 exit 0
 
@@ -558,6 +566,10 @@ fi
 # What %%pre and %%post keep between them, cleared on the way out. Left behind it is a stale
 # answer about a package that is gone.
 rm -rf /var/lib/rpm-state/tabularr
+
+# What the root updater made, which exists only once an update ran from the app: its record of
+# the feeds it accepted, its emptied download folder, and its outcome.
+rm -rf /var/lib/tabularr-update /var/cache/tabularr-update /run/tabularr-update
 
 # Nothing generated is left in /opt to delete. The rendered Caddyfile lives in the data root,
 # which is kept. The rmdir stays, because rpm leaves the directory behind whenever anything

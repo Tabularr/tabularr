@@ -97,11 +97,13 @@ APP_STAGE="$STAGE/opt/tabularr"
 # The Linux runtime the stager bundled leaves, and the macOS one takes its place.
 install -m 0755 "$MACOS_FRANKENPHP" "$APP_STAGE/runtime/frankenphp/frankenphp"
 
-# The agent template and its installer, which the Linux trim removed with the rest of
-# deploy/macos. The stager and dist/ stay behind, because they build the tarball.
+# The agent template, its installer, and the script Install Update replaces the app with, which
+# the Linux trim removed with the rest of deploy/macos. The stager and dist/ stay behind, because
+# they build the tarball.
 mkdir -p "$APP_STAGE/deploy/macos"
 install -m 0644 "$MACOS_DIR/com.tabularr.tabularr.server.plist" "$APP_STAGE/deploy/macos/"
 install -m 0755 "$MACOS_DIR/tabularr-agent.sh" "$APP_STAGE/deploy/macos/"
+install -m 0755 "$MACOS_DIR/update-app.sh" "$APP_STAGE/deploy/macos/"
 install -m 0755 "$MACOS_DIR/Tabularr" "$APP_STAGE/deploy/macos/"
 
 # The bundle deploy/run-app.sh wraps frankenphp in on a Mac, so macOS names the server

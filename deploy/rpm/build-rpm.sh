@@ -129,6 +129,10 @@ install -D -m 0644 "$APP_ROOT/deploy/linux/tabularr.service" \
 # systemd is 243 or newer, because Rocky 8's systemd 239 warns about it. rpmbuild wants
 # every ghost path in the build root, so an empty file stands in for it here.
 install -D -m 0644 /dev/null "$STAGE/usr/lib/systemd/system/tabularr.service.d/oom-policy.conf"
+# The root updater's two units, which the .deb installs from the same files.
+for unit in tabularr-update.path tabularr-update.service; do
+    install -D -m 0644 "$APP_ROOT/deploy/linux/$unit" "$STAGE/usr/lib/systemd/system/$unit"
+done
 install -D -m 0644 "$APP_ROOT/deploy/debian/copyright" \
     "$STAGE/usr/share/licenses/tabularr/copyright"
 install -D -m 0644 "$APP_ROOT/LICENSE" \
@@ -217,7 +221,7 @@ fi
 # is what reading `dpkg -c | grep deploy/` would say.
 LEAKED="$(rpm -qlp "$RPM_OUT" 2>/dev/null \
     | grep '^/opt/tabularr/deploy/' \
-    | grep -Ev '/deploy/?$|/deploy/run-app\.sh$|/deploy/php\.posix\.ini$|/deploy/check-runtime-extensions\.php$|/deploy/notify-status\.php$' || true)"
+    | grep -Ev '/deploy/?$|/deploy/run-app\.sh$|/deploy/php\.posix\.ini$|/deploy/check-runtime-extensions\.php$|/deploy/notify-status\.php$|/deploy/tabularr-update\.php$' || true)"
 if [ -n "$LEAKED" ]; then
     echo "[build-rpm] warning: unexpected deploy/ entries in the package:" >&2
     echo "$LEAKED" >&2

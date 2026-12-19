@@ -68,7 +68,10 @@ final class UpdateCheckSystemTaskTest extends TestCase
         yield 'older' => ['0.0.1-beta', false];
     }
 
-    /** The terminal message distinguishes a new release from an unchanged installation. */
+    /**
+     * The terminal message distinguishes a new release from an unchanged installation, and a build
+     * newer than every release is called newer than the newest release rather than a release.
+     */
     #[DataProvider('releases')]
     public function testSuccessfulChecksReportWhetherTheFindingIsNotable(string $version, bool $notable): void
     {
@@ -79,9 +82,12 @@ final class UpdateCheckSystemTaskTest extends TestCase
             'version' => $version, 'released' => '2026-09-01', 'notes_url' => 'https://host.test/notes',
         ]]], JSON_THROW_ON_ERROR);
         $result = $this->task('https://host.test/feed', $body, 200, $rows, $calls)->execute($this->context(), $this->reporter($events));
-        $message = $notable
-            ? 'Update available: ' . $version . ' (this installation runs ' . AppVersion::full() . ').'
-            : AppVersion::full() . ' is the newest release on the ' . AppVersion::channelKey() . ' channel.';
+        $message = match (true) {
+            $notable                        => 'Update available: ' . $version . ' (this installation runs ' . AppVersion::full() . ').',
+            $version === AppVersion::full() => AppVersion::full() . ' is the newest release on the ' . AppVersion::channelKey() . ' channel.',
+            default                         => AppVersion::full() . ' is newer than ' . $version . ', the newest release on the '
+                . AppVersion::channelKey() . ' channel.',
+        };
         self::assertSame([true, $message, 'UpdateCheckSystemTask', ['completed', $message, $notable], [
             ['running', 10, 'Reading the release feed...', null, 'info'], ['running', 100, $message, null, 'info'],
         ], ['https://host.test/feed'], $version, ''], [

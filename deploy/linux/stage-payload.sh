@@ -388,8 +388,9 @@ fi
 #
 # deploy/ is copied above, minus its build-output directories, and then trimmed to what a
 # Linux install needs: run-app.sh, which is the supervisor the unit executes, the
-# php.posix.ini it names in PHPRC, check-runtime-extensions.php, and notify-status.php, which
-# run-app.sh runs to set the unit's status line on a systemd older than 246. The Windows
+# php.posix.ini it names in PHPRC, check-runtime-extensions.php, notify-status.php, which
+# run-app.sh runs to set the unit's status line on a systemd older than 246, and
+# tabularr-update.php, the root updater that tabularr-update.service runs. The Windows
 # installer tree and the packages' own build scripts are build-time or other-platform
 # material. Shipping them bloats the package, puts a second copy of the maintainer scripts somewhere nobody will remember to update, and
 # makes lintian and rpmlint complain about non-executable scripts that have no business
@@ -406,7 +407,7 @@ fi
 #
 # The inverse of this list is the contract, and Tests\Unit\Deployment\DebianPayloadTest
 # reads this list to enforce it: a Debian or RPM install needs run-app.sh, php.posix.ini,
-# check-runtime-extensions.php, and notify-status.php and nothing else. Anything else under
+# check-runtime-extensions.php, notify-status.php, and tabularr-update.php and nothing else. Anything else under
 # deploy/ in `dpkg -c` or `rpm -qlp` is a leak.
 rm -rf \
     "$APP_STAGE/deploy/windows" \

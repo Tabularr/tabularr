@@ -135,7 +135,7 @@ final class LiveLibraryStatistics
         ['media_titles', 'idx_media_titles_tmdb_id', '69512 2'],
         ['media_titles', 'idx_media_titles_tvdb_id', '69512 2'],
         ['media_volumes', 'idx_media_volumes_title', '48833 2'],
-        ['media_volumes', 'idx_media_volumes_title_number', '48833 2 1'],
+        ['media_volumes', 'idx_media_volumes_title_number', '48833 2 2 1'],
         ['media_volumes', 'sqlite_autoindex_media_volumes_1', '48833 1 1'],
         ['mediainfo_audio_tracks', 'idx_mediainfo_audio_tracks_format', '715658 44729'],
         ['mediainfo_audio_tracks', 'idx_mediainfo_audio_tracks_language_norm', '715658 8520'],

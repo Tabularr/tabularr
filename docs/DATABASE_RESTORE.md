@@ -1049,7 +1049,10 @@ a start sets a damaged `runtime.db` aside.
   which rows to ask about.
 - Anything the user must be told about a restore goes in the report, because the response is
   discarded by `HX-Refresh`, and on the deferred path by a restart.
-- Recovery moves a database file aside and never deletes it.
+- Recovery moves a database file aside and never deletes it. Only a person deletes a set-aside
+  file, from Settings > Backups, and `App\Backup\SetAsideFiles` lets that delete reach only a
+  `.set-aside-` name in the database or data folder with its own `-wal`, `-shm`, and `-journal`
+  files, never a live database, a lock file, or a staging copy.
 - A waiting restore lands only over a database that was backed up, that the user told the app not
   to back up, or that is set aside.
 - Nothing opens a database before `DatabaseStartupCheck` has passed it, and nothing creates one

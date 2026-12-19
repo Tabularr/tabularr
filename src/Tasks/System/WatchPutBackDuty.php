@@ -86,7 +86,9 @@ final class WatchPutBackDuty implements BackgroundDuty
         }
         $job = $this->jobs->getById($jobId)->log($this->handler, __METHOD__);
 
-        return $job->isSuccess() && $job->getValue()->status === JobLifecycle::Canceled->value;
+        // A run that stopped because Tabularr stopped, as for an update or a restart, ends as
+        // canceled too, but nobody asked, so what it owed is put back by the next run.
+        return $job->isSuccess() && $job->getValue()->status === JobLifecycle::Canceled->value && $job->getValue()->cancelRequestedAt !== null;
     }
 
     /** Nothing is held between passes. */

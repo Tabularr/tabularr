@@ -1,0 +1,37 @@
+# Installs the newest signed release of Tabularr as root, when tabularr-update.path finds the
+# request that the app's Install Update wrote. deploy/tabularr-update.php does the work and
+# says what it trusts, which is nothing the app wrote but the request's channel.
+#
+# A one-shot service with no [Install] section, so nothing but the path unit starts it. It is never
+# stopped by the package's own scripts during an upgrade, because the upgrade it runs is one.
+[Unit]
+Description=Tabularr update from the app
+Documentation=https://tabularr.com/manual/system-tasks/install-update
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+
+# The data root holds config.json, whose updates.feed_url the updater reads as the app does, and an
+# operator moves it with the same files tabularr.service reads.
+Environment="TABULARR_DATA_DIR=/var/lib/tabularr"
+EnvironmentFile=-/etc/default/tabularr
+EnvironmentFile=-/etc/sysconfig/tabularr
+Environment="PHPRC=/opt/tabularr/deploy/php.posix.ini"
+# FrankenPHP looks for a configuration folder under the home folder, which a system service has none of.
+Environment="HOME=/root"
+
+# /run/tabularr-update, which every account can read and only root can write. The updater writes
+# its outcome there for the app to read, so it is kept after the updater ends.
+RuntimeDirectory=tabularr-update
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+
+ExecStart=/opt/tabularr/runtime/frankenphp/frankenphp php-cli /opt/tabularr/deploy/tabularr-update.php
+
+# A download of the package and the package manager's run, which waits up to five minutes for
+# another package manager to finish.
+TimeoutStartSec=90min
+
+SyslogIdentifier=tabularr-update

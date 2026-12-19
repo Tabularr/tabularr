@@ -9,6 +9,8 @@ use App\Backup\BackupService;
 use App\Backup\LibraryList\LibraryListArchive;
 use App\Backup\LibraryList\LibraryListFolder;
 use App\Backup\RestoreReportService;
+use App\Backup\SetAsideFiles;
+use App\Backup\SetAsideFolder;
 use App\Backup\SettingsBundle\SettingsBundleService;
 use App\Backup\SupportExport\SupportExportFiles;
 use App\Backup\SupportExport\SupportLogExportService;
@@ -114,7 +116,43 @@ class SettingsBackupController
         private readonly DownloadTicket $downloadTicket,
         private readonly SupportExportFiles $supportExportFiles,
         private readonly SupportExportListing $supportExportListing,
+        private readonly SetAsideFiles $setAsideFiles,
     ) {}
+
+    /**
+     * GET /partials/settings/set-aside-files draws the files Tabularr set aside, or an empty,
+     * hidden card when there are none.
+     */
+    public function setAsideFilesPartial(Request $request): Response
+    {
+        return Response::html($this->renderSetAsideFiles(''));
+    }
+
+    /**
+     * POST /ui/settings/set-aside-files/delete deletes the set-aside file that `folder` and
+     * `name` name, with its sidecars, and draws the list again, with the reason above it when
+     * the file was not deleted.
+     */
+    public function setAsideFileDeletePartial(Request $request): Response
+    {
+        $folder = SetAsideFolder::tryFrom($request->getStringInput('folder'));
+        $name = $request->getStringInput('name');
+        $deleted = $folder === null
+            ? Result::invalidArgumentFailure(LogText::name($name) . ' is not a file that Tabularr set aside, so it was not deleted.')
+                ->withCategory(LogCategory::forClass(self::class))
+            : $this->setAsideFiles->delete($folder, $name);
+        $deleted = $deleted->log($this->resultHandler, __METHOD__);
+
+        return Response::html($this->renderSetAsideFiles($deleted->isFailure() ? ReaderMessage::of($deleted) : ''));
+    }
+
+    private function renderSetAsideFiles(string $problem): string
+    {
+        return $this->viewRenderer->render('partials/settings/backups/set-aside-files.php', [
+            'files'   => $this->setAsideFiles->all(),
+            'problem' => $problem,
+        ]);
+    }
 
     /**
      * GET /ui/settings/export

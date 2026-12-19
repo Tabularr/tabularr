@@ -55,8 +55,9 @@ use App\Tools\Provisioning\OcrModel;
  * Files for a person to check, whatever Finished Output says.
  *
  * Tesseract reads a track with the model of the track's language, which Tabularr downloaded, and
- * English text takes Fix Subtitles' repairs of a capital I and the repairs measured on real
- * subtitles, as {@see \App\MediaProcessing\Subtitles\Ocr\OcrRepairs} holds them. Measured on real
+ * the text takes Fix Subtitles' repairs of what OCR misreads in the track's language, where that
+ * language has a list, and the repairs measured on real subtitles, as
+ * {@see \App\MediaProcessing\Subtitles\Ocr\OcrRepairs} holds them. Measured on real
  * English Blu-ray subtitles of 87 titles, one to three cues in a hundred still need a correction,
  * and on drawn subtitles of the other languages four to seven, with 16 in Korean and 29 in Greek,
  * so a person reads the file in Edit Subtitles before it is accepted. No reader marks italics, so

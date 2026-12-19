@@ -40,7 +40,7 @@ final class SubFixerRunner
      * @param string $realPath The `.srt` to fix.
      * @param SubFixerOptions $options The run's options.
      * @param string|null $textBeforeClean The text of the subtitle's cues before the clean that ran first, one cue after another, which {@see LostMusicNotes} reads, or null when no clean ran.
-     * @param string|null $standsFor The path of the subtitle `$realPath` is a working copy of, whose name the language rule of the English OCR repairs reads, because a copy's name holds a unique segment where the language was. Null when `$realPath` is the subtitle itself.
+     * @param string|null $standsFor The path of the subtitle `$realPath` is a working copy of, whose name the language rule of the OCR repairs reads, because a copy's name holds a unique segment where the language was. Null when `$realPath` is the subtitle itself.
      * @return Result<SubFixerFileOutcome>
      */
     public function fixFile(string $realPath, SubFixerOptions $options, ?string $textBeforeClean = null, ?string $standsFor = null): Result
@@ -57,7 +57,7 @@ final class SubFixerRunner
      * Fix subtitle text held in memory, as {@see fixFile()} fixes the same bytes on disk.
      *
      * The Fix preview calls this. Nothing reads or writes `$sourcePath`, which names the
-     * subtitle in the console and in the language rule for the English OCR repairs.
+     * subtitle in the console and in the language rule of the OCR repairs.
      *
      * @param string|null $textBeforeClean The text of the subtitle's cues before the clean that ran first, as {@see fixFile()} takes it.
      * @return Result<SubFixerFileOutcome>

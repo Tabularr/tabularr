@@ -1,0 +1,150 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Updates;
+
+use App\Core\AppVersion;
+use App\Updates\LinuxRootUpdate;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/**
+ * How Install Update on a Linux package asks the root updater for an update and reads its answer.
+ *
+ * The app writes a request that names the channel into the runtime folder its service owns, and
+ * reads the outcome the updater writes into a folder only root can write. Each case stands in for
+ * the updater by writing that outcome itself.
+ */
+final class LinuxRootUpdateTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+
+    private string $root;
+
+    protected function setUp(): void
+    {
+        $this->root = $this->createTemporaryDirectory('linux-root-update');
+        mkdir($this->root . '/run-tabularr');
+        mkdir($this->root . '/run-update');
+        touch($this->root . '/tabularr-update.path');
+    }
+
+    /** A Linux package with the updater's watch installed can update itself, and no other install can. */
+    public function testItIsThereWhereThePackageInstalledTheWatch(): void
+    {
+        self::assertTrue($this->update()->isInstalled());
+        self::assertFalse($this->update(linux: false)->isInstalled());
+        unlink($this->root . '/tabularr-update.path');
+        self::assertFalse($this->update()->isInstalled());
+    }
+
+    /** The request names the channel and a random token that the updater's answer carries back, and nothing else. */
+    public function testTheRequestNamesTheChannelAndItsToken(): void
+    {
+        self::assertTrue($this->update()->request('beta')->isSuccess());
+
+        self::assertMatchesRegularExpression('/\Abeta\n[0-9a-f]{32}\n\z/', (string) file_get_contents($this->root . '/run-tabularr/update-request'));
+        self::assertSame(['update-request'], array_values(array_diff(scandir($this->root . '/run-tabularr') ?: [], ['.', '..'])));
+    }
+
+    public function testAMissingRuntimeFolderIsAFailureThatSaysSo(): void
+    {
+        rmdir($this->root . '/run-tabularr');
+
+        $result = $this->update()->request('beta');
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('so the updater could not be asked', $result->getMessage());
+    }
+
+    /** `checked` means the update passed every check and the package manager runs next, which stops Tabularr. */
+    public function testCheckedIsASuccessThatNamesTheRelease(): void
+    {
+        $update = $this->update();
+        $token = (string) $update->request('beta')->getValue();
+        $this->answer("checked\n0.3.0.200-beta\n" . $this->token() . "\n");
+
+        $result = $update->awaitOutcome($token);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame('0.3.0.200-beta', $result->getValue());
+    }
+
+    public function testARefusalIsAFailureWithTheUpdatersReason(): void
+    {
+        $update = $this->update();
+        $token = (string) $update->request('beta')->getValue();
+        $this->answer("refused\nThe update feed is not signed, so nothing was installed.\n" . $this->token() . "\n");
+
+        $result = $update->awaitOutcome($token);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame('The update feed is not signed, so nothing was installed.', $result->getMessage());
+        self::assertSame('The updater did not install the update. The update feed is not signed, so nothing was installed.', $update->lastRefusal());
+    }
+
+    /** An outcome without this request's token is an earlier update's, so it is not this one's answer. */
+    public function testAnEarlierOutcomeIsNotTheAnswer(): void
+    {
+        $this->answer("refused\nAn earlier refusal.\n" . str_repeat('0', 32) . "\n");
+        $update = $this->update();
+        $token = (string) $update->request('beta')->getValue();
+
+        $result = $update->awaitOutcome($token);
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('did not start within', $result->getMessage());
+    }
+
+    public function testAnUpdaterThatNeverStartsIsAFailureThatSaysWhatToTurnOn(): void
+    {
+        $update = $this->update();
+        $token = (string) $update->request('beta')->getValue();
+
+        $result = $update->awaitOutcome($token);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame(
+            "Tabularr's updater did not start within 0 seconds, so nothing was installed. Its watch may be turned off,"
+            . ' which sudo systemctl enable --now tabularr-update.path turns on.',
+            $result->getMessage(),
+        );
+    }
+
+    /** A finished update and a run that is still going have no refusal to show. */
+    public function testOnlyARefusalOrAFailureIsShown(): void
+    {
+        foreach (["started\n\n", "checked\n0.3.0.200-beta\n", "installed\n0.3.0.200-beta\n"] as $outcome) {
+            $this->answer($outcome);
+            self::assertSame('', $this->update()->lastRefusal());
+        }
+        $this->answer("failed\nThe package manager did not install 0.3.0.200-beta.\n");
+        self::assertSame('The updater did not install the update. The package manager did not install 0.3.0.200-beta.', $this->update()->lastRefusal());
+    }
+
+    private function update(bool $linux = true): LinuxRootUpdate
+    {
+        return new LinuxRootUpdate(
+            $this->root . '/run-tabularr/update-request',
+            $this->root . '/run-update',
+            $this->root . '/tabularr-update.path',
+            $linux,
+            startWaitSeconds: 0,
+        );
+    }
+
+    private function token(): string
+    {
+        return explode("\n", (string) file_get_contents($this->root . '/run-tabularr/update-request') . "\n")[1];
+    }
+
+    /** Writes the outcome as the updater does, under a new name and then over the old one. */
+    private function answer(string $outcome): void
+    {
+        $file = $this->root . '/run-update/outcome-' . preg_replace('/[^A-Za-z0-9._-]/', '_', AppVersion::full()) . '.txt';
+        file_put_contents($file . '.new', $outcome);
+        @unlink($file);
+        rename($file . '.new', $file);
+    }
+}

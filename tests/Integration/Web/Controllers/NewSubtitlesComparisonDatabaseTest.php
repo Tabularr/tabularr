@@ -27,6 +27,7 @@ use App\MediaProcessing\Subtitles\Speech\SpeechChecks;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckSubject;
 use App\MediaProcessing\Subtitles\Timing\DialogueCues;
+use App\MediaProcessing\Subtitles\Timing\SpeechRefusal;
 use App\Web\Controllers\NewSubtitlesController;
 use App\Web\Http\Request;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -192,6 +193,50 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
 
         self::assertStringContainsString('Timing unclear', $row);
         self::assertStringNotContainsString('offset=', $row);
+    }
+
+    /**
+     * A comparison with a track inside the video that could not say how far apart the two are
+     * says nothing once the audio has checked the subtitle, whatever that check found, because the
+     * check against the audio answers the question the note asks: no note on the row, and no
+     * sentence about it in any tooltip.
+     */
+    #[DataProvider('checksThatRan')]
+    public function testAnUnsureComparisonSaysNothingOnceTheAudioHasCheckedTheSubtitle(SpeechCheck $check): void
+    {
+        $this->extracted = ['text:order:2' => $this->track(self::lines('Other', 0, 4_513))];
+        $this->listFile('episode.en.srt', self::lines('English'));
+        $this->keepFileCheck($this->libraryPath . '/Example/episode.en.srt', $check);
+
+        $row = $this->readRow();
+        $drawn = $this->pageRow();
+
+        foreach ([$row, $drawn] as $html) {
+            self::assertStringNotContainsString('Timing unclear', $html);
+            self::assertStringNotContainsString('no single offset lines up', $html);
+        }
+    }
+
+    /** @return iterable<string, array{SpeechCheck}> */
+    public static function checksThatRan(): iterable
+    {
+        yield 'in sync' => [SpeechCheckExamples::late(40)];
+        yield 'late' => [SpeechCheckExamples::late(3_000)];
+        yield 'no sync found' => [SpeechCheckExamples::refused()];
+        yield 'too few lines' => [SpeechCheckExamples::refused(SpeechRefusal::TooFewLines)];
+    }
+
+    /** While the check against the audio waits, the note that the comparison is unsure stays, with its sentence. */
+    public function testAnUnsureComparisonStaysWhileTheAudioCheckWaits(): void
+    {
+        $this->extracted = ['text:order:2' => $this->track(self::lines('Other', 0, 4_513))];
+        $this->listFile('episode.en.srt', self::lines('English'));
+        $this->keepFileCheck($this->libraryPath . '/Example/episode.en.srt', SpeechCheckExamples::waiting());
+
+        $row = $this->readRow();
+
+        self::assertStringContainsString('Timing unclear', $row);
+        self::assertStringContainsString('no single offset lines up', $row);
     }
 
     public function testAReplacedVideoIsComparedAgain(): void

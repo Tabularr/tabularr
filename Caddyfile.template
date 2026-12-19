@@ -282,7 +282,7 @@
 			# therefore its own library SQLite connection and page cache, so every worker adds
 			# memory. On a Debian 13 guest with 167,267 files and 8 cores, the web process held
 			# 235 MB at rest with 2 workers, 288 MB with 4, and 383 MB with 8, about 25 MB for each
-			# added worker, and 311 MB, 423 MB, and 570 MB while six tabs loaded pages, about 45 MB
+			# added worker, and 311 MB, 423 MB, and 570 MB while six tabs loaded pages, about 43 MB
 			# for each. This bounds concurrent HTTP requests only. Web
 			# Workers on Settings → General sets it. It does NOT affect mediainfo
 			# throughput, which is its own pool of mediainfo processes sized by

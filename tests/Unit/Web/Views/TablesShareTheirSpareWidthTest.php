@@ -37,6 +37,7 @@ final class TablesShareTheirSpareWidthTest extends TestCase
         'partials/logs-file-inventory.php',
         'partials/settings-database-size.php',
         'partials/settings/backups/library-list-table.php',
+        'partials/settings/backups/set-aside-files.php',
         'partials/settings/backups/watch-history-table.php',
         'partials/settings/connections/table.php',
         'partials/settings/libraries/work-folders.php',

@@ -613,8 +613,10 @@ final class CoreDefinitions
                 return new ProcessBootLatch(AppDataRoot::runtimeDir() . '/boot-banner.pid');
             },
             // The idle release reads the web server's memory from the background runner, and the
-            // banner's latch is what names the web server's process.
-            \App\Core\Diagnostics\WebServerMemory::class => autowire(),
+            // banner's latch is what names the web server's process. On Windows the process table
+            // comes from kernel32, which a test replaces with a list of its own.
+            \App\Core\Diagnostics\WebServerMemory::class => autowire()
+                ->constructorParameter('processTable', get(\App\Core\Diagnostics\Kernel32ProcessTable::class)),
             // The restart and shutdown intent file, under the same runtime dir as the
             // markers above, so a worktree writes its own and cannot ask the main checkout's
             // supervisor to restart. The supervisor is given this path, and resolves the

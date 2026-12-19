@@ -140,7 +140,7 @@ $ sudo dnf install --allowerasing ffmpeg
 
 <!-- tab Rocky and AlmaLinux 9 -->
 
-None of the tools is in the base repositories. EPEL and CRB carry what the others need, RPM Fusion carries FFmpeg, and MKVToolNix has its own repository:
+Of the tools, only `bzip2` and Tesseract are in the base repositories. EPEL and CRB carry what the others need, RPM Fusion carries FFmpeg, and MKVToolNix has its own repository:
 
 ```console title="Rocky and AlmaLinux 9"
 $ sudo dnf install epel-release
@@ -152,7 +152,7 @@ $ sudo dnf install ffmpeg mediainfo mkvtoolnix inotify-tools bzip2 tesseract
 
 <!-- tab Rocky and AlmaLinux 8 -->
 
-None of the tools is in the base repositories. EPEL and CRB carry what the others need, RPM Fusion carries FFmpeg, and MKVToolNix has its own repository. Version 8 names CRB PowerTools, and `crb enable` turns it on by either name:
+Of the tools, only `bzip2` and Tesseract are in the base repositories. EPEL and CRB carry what the others need, RPM Fusion carries FFmpeg, and MKVToolNix has its own repository. Version 8 names CRB PowerTools, and `crb enable` turns it on by either name:
 
 ```console title="Rocky and AlmaLinux 8"
 $ sudo dnf install epel-release
@@ -166,7 +166,7 @@ On version 8 MediaInfo needs CRB too, so the install report prints `crb enable` 
 
 <!-- tab RHEL 9 -->
 
-None of the tools is in the base repositories, and RHEL's own repositories do not carry `epel-release`, so it comes from EPEL's address:
+Of the tools, only `bzip2` and Tesseract are in the base repositories, and RHEL's own repositories do not carry `epel-release`, so it comes from EPEL's address:
 
 ```console title="RHEL 9"
 $ sudo dnf install https://dl.fedoraproject.org/pub/epel/epel-release-latest-9.noarch.rpm
@@ -178,7 +178,7 @@ $ sudo dnf install ffmpeg mediainfo mkvtoolnix inotify-tools bzip2 tesseract
 
 <!-- tab RHEL 8 -->
 
-None of the tools is in the base repositories, and RHEL's own repositories do not carry `epel-release`, so it comes from EPEL's address:
+Of the tools, only `bzip2` and Tesseract are in the base repositories, and RHEL's own repositories do not carry `epel-release`, so it comes from EPEL's address:
 
 ```console title="RHEL 8"
 $ sudo dnf install https://dl.fedoraproject.org/pub/epel/epel-release-latest-8.noarch.rpm
@@ -298,6 +298,8 @@ The signing key changes every few years, and an upgrade brings the new one befor
 To upgrade, download the newer package and install it the same way. It restarts the running service and keeps your data.
 
 <!-- /repository -->
+
+You can also choose *Install Update* on {page:Settings.Status} when it shows a new release. Tabularr's updater, which the package installed and which runs as root only when Tabularr asks, then installs the release with `dnf` and keeps your data, as [Install Update](../../manual/system-tasks/install-update.md) describes.
 
 ## If it does not start
 

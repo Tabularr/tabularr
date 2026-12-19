@@ -18,7 +18,7 @@ use App\Core\Process\ProcessBootLatch;
  * that marker when it logs its startup banner. On Linux the figure is the process's proportional
  * set size from `/proc/<pid>/smaps_rollup`, which a process of the same user may read, and on
  * Windows it is the working set of the FrankenPHP process that runs the server with this data
- * root's Caddyfile, through {@see Kernel32ProcessTable}. On macOS there is no `/proc` to read, so
+ * root's Caddyfile, through {@see Kernel32ProcessTable} in production. On macOS there is no `/proc` to read, so
  * the figure is null and the caller says it is unknown.
  */
 class WebServerMemory
@@ -28,7 +28,7 @@ class WebServerMemory
     public function __construct(
         private readonly ProcessBootLatch     $bootLatch,
         private readonly ProcessMemoryReader  $processMemoryReader,
-        private readonly Kernel32ProcessTable $kernel32ProcessTable,
+        private readonly WindowsProcessSource $processTable,
         ?HostPlatform                         $platform = null,
     ) {
         $this->platform = $platform ?? HostPlatform::current();
@@ -56,7 +56,7 @@ class WebServerMemory
         // computer can run another Tabularr's server beside it.
         $caddyfile = self::comparable(AppDataRoot::caddyfilePath());
         $self = getmypid();
-        foreach ($this->kernel32ProcessTable->phpProcesses($self === false ? 0 : $self, 'frankenphp.exe') ?? [] as $process) {
+        foreach ($this->processTable->phpProcesses($self === false ? 0 : $self, 'frankenphp.exe') ?? [] as $process) {
             $commandLine = self::comparable((string) $process['CommandLine']);
             if (preg_match('/\\brun\\s+--config\\b/', $commandLine) === 1 && str_contains($commandLine, $caddyfile)) {
                 return ['bytes' => $process['WorkingSetSize'], 'metric' => MemoryMetric::Rss];
@@ -66,9 +66,12 @@ class WebServerMemory
         return null;
     }
 
-    /** A Windows path or command line in one case and with one kind of slash, to compare. */
+    /**
+     * A Windows path or command line in one case and with one kind of slash, to compare, because
+     * Windows paths ignore case, letters beyond ASCII included.
+     */
     private static function comparable(string $text): string
     {
-        return strtolower(str_replace('/', '\\', $text));
+        return mb_strtolower(str_replace('/', '\\', $text), 'UTF-8');
     }
 }
