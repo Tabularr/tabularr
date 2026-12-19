@@ -1086,7 +1086,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Database — A step of an update that is tried again keeps its number.** The Updating the
+- **Deploy — A step of an update that is tried again keeps its number.** The Updating the
   Database page and the page of an update that stopped give a step the number its first try gave
   it, such as Step 34 of 37, where a later try counted only the steps left.
 - **Deploy — The install report of a Linux package names Tesseract when it is missing.** Its
