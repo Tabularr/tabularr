@@ -20,6 +20,7 @@ use App\Core\Lifecycle\LaunchLatch;
 use App\Core\Logging\ErrorVisibility;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\Logger;
+use App\Core\Models\Result;
 use App\Core\Notices\NoticeRepository;
 use App\Core\Process\DesktopOpener;
 use App\Core\Process\ProcessSwitch;
@@ -62,6 +63,9 @@ class WebRuntimeBootstrapper
     /** The launch latch key of the "Tabularr started" row, which one worker of a launch claims. */
     private const string STARTED_LATCH_KEY = 'app-started';
 
+    /** The launch latch key of the launch work, which one boot of a launch runs for every worker of it. */
+    private const string LAUNCH_WORK_LATCH_KEY = 'launch-work';
+
     public function __construct(
         private readonly ResultHandler                 $resultHandler,
         private readonly Logger                        $logger,
@@ -102,7 +106,7 @@ class WebRuntimeBootstrapper
         private readonly TrackTemplateCopyFollow       $trackTemplateCopies,
         private readonly StarterRuleCopyFollow         $starterRuleCopies,
         private readonly DesktopOpener                 $desktopOpener,
-        /** One "Tabularr started" row for each launch, which the container builds over the data root's runtime folder. */
+        /** One "Tabularr started" row and one run of the launch work for each launch, which the container builds over the data root's runtime folder. */
         private readonly ?LaunchLatch                  $launches = null,
     ) {}
 
@@ -124,30 +128,14 @@ class WebRuntimeBootstrapper
         // which runs after this boot in the same request.
         $this->recoveryAccount->install()->log($this->resultHandler, __METHOD__);
 
-        // Seed the system presets. The seed is idempotent and safe against a worker-boot
-        // race. See UiPresetRepository::seedSystemPresetsIfMissing().
-        //
-        // Only rename ships built-in rows. The built-in of every other type is the `__none__`
-        // sentinel. See UiPresetDefaults.
-        $this->uiPresetRepository->seedSystemPresetsIfMissing('rename');
-
-        // A new install starts with a few templates saved as the user's own presets, once.
-        $this->starterPresets->seedIfPending()->log($this->resultHandler, __METHOD__);
-
-        // A copy of a template that nobody changed follows its template when this version ships another form of it.
-        $this->templateCopyFollow->follow()->log($this->resultHandler, __METHOD__);
-
-        // So does a saved copy of a track template, an Edit Tracks preset, and of a starter Auto Tagging rule.
-        $this->trackTemplateCopies->follow()->log($this->resultHandler, __METHOD__);
-        $this->starterRuleCopies->follow()->log($this->resultHandler, __METHOD__);
-
-        // runtime.tasks follows the registry, so a query over jobs can read task labels.
-        $this->taskCatalogTable->sync()->log($this->resultHandler, __METHOD__);
-
-        // The built-in task presets follow the tasks that declare them, and every name Tabularr
-        // made from a task's label follows the label.
-        $this->builtInPresets->sync()->log($this->resultHandler, __METHOD__);
-        $this->generatedNames->sync()->log($this->resultHandler, __METHOD__);
+        // The launch work brings the database in line with this version, which one boot of a launch
+        // does for all of them. A worker that Release Idle Memory restarts, or a thread FrankenPHP
+        // adds, boots again inside the same launch, and repeating the work there wrote to the
+        // database while the other workers served pages. A start of the service, an update, and a
+        // restore each begin a new launch, which does the work again. A worker that boots while
+        // another runs it waits for it to end.
+        $launches = $this->launches ?? new LaunchLatch(AppDataRoot::runtimeDir() . '/launch-latches');
+        $launches->once(self::LAUNCH_WORK_LATCH_KEY, fn(): bool => $this->runLaunchWork());
 
         // Orphaned-job reconciliation belongs in beginRequest(), where it throttles
         // itself, rather than here. It self-heals workers that die without marking their
@@ -159,6 +147,38 @@ class WebRuntimeBootstrapper
         // Schedules, so it does not ride on a web request here.
 
         $this->recordStartupEvents();
+    }
+
+    /**
+     * The database work of a launch, and whether every part of it finished, so a part that failed
+     * runs again at the next boot of the same launch.
+     */
+    private function runLaunchWork(): bool
+    {
+        // Seed the system presets. The seed is idempotent and safe against a worker-boot
+        // race. See UiPresetRepository::seedSystemPresetsIfMissing().
+        //
+        // Only rename ships built-in rows. The built-in of every other type is the `__none__`
+        // sentinel. See UiPresetDefaults.
+        $this->uiPresetRepository->seedSystemPresetsIfMissing('rename');
+
+        $results = [
+            // A new install starts with a few templates saved as the user's own presets, once.
+            $this->starterPresets->seedIfPending()->log($this->resultHandler, __METHOD__),
+            // A copy of a template that nobody changed follows its template when this version ships another form of it.
+            $this->templateCopyFollow->follow()->log($this->resultHandler, __METHOD__),
+            // So does a saved copy of a track template, an Edit Tracks preset, and of a starter Auto Tagging rule.
+            $this->trackTemplateCopies->follow()->log($this->resultHandler, __METHOD__),
+            $this->starterRuleCopies->follow()->log($this->resultHandler, __METHOD__),
+            // runtime.tasks follows the registry, so a query over jobs can read task labels.
+            $this->taskCatalogTable->sync()->log($this->resultHandler, __METHOD__),
+            // The built-in task presets follow the tasks that declare them, and every name Tabularr
+            // made from a task's label follows the label.
+            $this->builtInPresets->sync()->log($this->resultHandler, __METHOD__),
+            $this->generatedNames->sync()->log($this->resultHandler, __METHOD__),
+        ];
+
+        return array_all($results, static fn(Result $result): bool => $result->isSuccess());
     }
 
     /**

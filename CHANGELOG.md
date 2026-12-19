@@ -1089,6 +1089,11 @@ All notable changes to this project are documented here. The format follows
   database pages rather than up to 64 MB, and pages open as fast as before. The web server also no
   longer keeps the comments of Tabularr's code in memory. A Library Cache Size you typed stays as
   it is.
+- **Performance — A web worker that restarts no longer repeats the start's database work.** When
+  Release Idle Memory restarts a web worker, the worker skips the presets, the task list, and the
+  task presets that the first worker of the start already brought up to date, so the pages the
+  other workers serve meanwhile no longer wait behind it. Each start of Tabularr, each update, and
+  each restore still does all of it.
 - **Processing — Tasks that keep or work on English tracks also keep `enm`, which some releases tag
   English tracks with.** `enm` is the code of Middle English, and Tabularr never reads it as English,
   so a track keeps its `enm` tag and is named Middle English wherever Tabularr names a language, as
@@ -1172,10 +1177,18 @@ All notable changes to this project are documented here. The format follows
   opened a page, clicked, or typed for the idle time, even with tabs left open. Each release that
   gives memory back writes its "Idle release" line to the log at the info level, where it was at
   the debug level before.
+- **Settings — A video or audio playing in Tabularr, and typing in a dialog, keep the web workers'
+  memory.** Release Idle Memory no longer restarts the web workers while a video or audio plays in
+  Tabularr's player, or while you type into a dialog, dictate, or do anything else in a page that
+  sends nothing to Tabularr for a while, which the restart then made slower to answer. A video
+  paused and left in a tab no longer keeps the web workers from their release.
 - **Settings — The "Idle release" line in the log says how much memory the release gave back.** It
-  gives the web server's memory before the release and after the web workers restart. Before, it
+  gives the web server's memory before the release and once the web workers that restart answer
+  again, and says the memory could not be read when they are not back within a minute. Before, it
   added up one reading of the whole web server once for each worker, so four workers that gave back
-  82 MB read as 251.80 MB.
+  82 MB read as 251.80 MB. On Windows, the line finds the web server when the data folder's path is
+  written in other capital letters than the ones Tabularr was started with, letters with accents
+  included.
 - **Library — A new folder on a watched Windows share is scanned once.** A title folder made with
   its file, or a season folder that took a new episode, on a share that Watch for Changes watches
   from Windows started a second Library Scan of the same folder about 16 seconds after the first,
