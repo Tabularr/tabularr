@@ -32,6 +32,12 @@ final class UiNamesAreMarkedTest extends TestCase
 
     private const string EXCEPTIONS = __DIR__ . '/data/ui-name-exceptions.php';
 
+    /**
+     * The texts written as plain text outside the views that still name a control without its mark,
+     * by file, which the list may only lose, as each is written with its names between asterisks.
+     */
+    private const string NOT_YET_MARKED = __DIR__ . '/data/ui-names-not-yet-marked.php';
+
     public function testEveryNameInATextThatCanShowMarkupIsMarked(): void
     {
         $unmarked = new UnmarkedNames(UiNameList::fromRepository(self::REPOSITORY), self::exceptions());
@@ -49,6 +55,62 @@ final class UiNamesAreMarkedTest extends TestCase
             $unmarked->unusedExceptions(),
         );
         self::assertSame([], $unused, 'These exceptions allow a name in no text any more, so remove them.');
+    }
+
+    /**
+     * A text written as plain text outside the views, such as a tool's line on Settings → Media Tools,
+     * a task's reason for a file, a health issue, or an Events message, carries each name of the list
+     * in a `NameMark`, which it writes as `*Name*`, and the page draws the mark as it draws a view's.
+     * A text the sweep has not reached yet is listed in `data/ui-names-not-yet-marked.php`, and the
+     * list may only lose texts.
+     */
+    public function testEveryNameInATextWrittenOutsideTheViewsIsMarked(): void
+    {
+        $unmarked = new UnmarkedNames(UiNameList::fromRepository(self::REPOSITORY));
+        /** @var array<string, list<string>> $waiting */
+        $waiting = require self::NOT_YET_MARKED;
+        $findings = [];
+        $reached = [];
+        foreach (MarkupTexts::plainFromRepository(self::REPOSITORY) as $text) {
+            $found = $unmarked->in($text);
+            if ($found === []) {
+                continue;
+            }
+            if (in_array($text->plain(), $waiting[$text->file] ?? [], true)) {
+                $reached[$text->file][$text->plain()] = true;
+                continue;
+            }
+            foreach ($found as $finding) {
+                $findings[] = $text->file . ':' . $finding['line'] . ' names ' . $finding['name'] . ' without its mark: ' . $finding['text'];
+            }
+        }
+
+        self::assertSame([], $findings, 'Write each name between asterisks, as *Name*, or through NameMark::of(), and draw the text with OptionName::marked() in a view or markedHtml() in a script.');
+        $stale = [];
+        foreach ($waiting as $file => $listed) {
+            foreach ($listed as $listedText) {
+                if (!isset($reached[$file][$listedText])) {
+                    $stale[] = $file . ': ' . $listedText;
+                }
+            }
+        }
+        self::assertSame([], $stale, 'These texts mark their names now, or are gone, so remove them from tests/Unit/Web/Views/data/ui-names-not-yet-marked.php.');
+    }
+
+    /** A plain text marks a name it writes between asterisks, and a name a sentence writes plain is found. */
+    public function testAPlainTextMarksTheNamesItWritesBetweenAsterisks(): void
+    {
+        $source = <<<'PHP'
+            <?php
+            $a = 'Optional. Convert Dolby Vision Profile 7 to 8.1 needs it.';
+            $b = 'Optional. *Convert Dolby Vision Profile 7 to 8.1* needs it.';
+            $c = 'Press *Install* beside Tesseract on the Table Options menu.';
+            PHP;
+
+        self::assertSame(
+            ['Convert Dolby Vision Profile 7 to 8.1', 'Table Options'],
+            array_column($this->findingsIn(MarkupTexts::ofPlainLiterals('fixture.php', $source)), 'name'),
+        );
     }
 
     /**

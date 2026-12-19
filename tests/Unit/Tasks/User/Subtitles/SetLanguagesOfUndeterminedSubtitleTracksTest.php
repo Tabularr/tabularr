@@ -8,10 +8,13 @@ use App\Config\AppDataRoot;
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Process\ToolAvailability;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
+use App\MediaInfo\Database\StoredSubtitleTracks;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Processors\FfmpegProcessor;
@@ -30,6 +33,7 @@ use App\MediaProcessing\Subtitles\SubtitleFile;
 use App\MediaProcessing\Subtitles\SubtitleHelper;
 use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
+use App\Tasks\Batch\Results\BlockedReasons;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\TaskRunOptions;
@@ -70,6 +74,9 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
 
     /** @var list<array<int, string>> */
     private array $ffmpegLanguages = [];
+
+    /** @var array<string, list<array{format: string, language: string}>> The subtitle tracks the library stores of each path. */
+    private array $stored = [];
 
     /** Whether Tesseract runs, so a PGS track can be read. */
     private bool $tesseract = false;
@@ -160,19 +167,90 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
         self::assertSame([], $this->mkvLanguages);
     }
 
-    /** A PGS track keeps its tag while Tesseract cannot run, and the result says what reads it. */
-    public function testAPgsTrackKeepsItsTagWhileTesseractIsMissing(): void
+    /**
+     * Before its first file, a run asks which files wait for Tesseract: a file whose every
+     * undetermined track is a picture subtitle waits, and a file with an undetermined text track, or
+     * with no undetermined track, does not.
+     */
+    public function testTheFilesWaitingForTesseractAreToldFromTheStoredTracks(): void
+    {
+        $this->stored = [
+            '/tv/A.mkv' => [['format' => 'PGS', 'language' => ''], ['format' => 'PGS', 'language' => 'en']],
+            '/tv/B.mkv' => [['format' => 'PGS', 'language' => 'und'], ['format' => 'UTF-8', 'language' => '']],
+            '/tv/C.mkv' => [['format' => 'UTF-8', 'language' => 'en']],
+            '/tv/D.mkv' => [['format' => 'VobSub', 'language' => 'und'], ['format' => 'DVB Subtitle', 'language' => '']],
+        ];
+        $task = $this->task([], [], false);
+
+        $missing = $task->missingNeeds();
+        self::assertSame(['No executable exists at the path configured for Tesseract (' . $this->dir . '/no-such-folder/tesseract)'], array_map(static fn($need): string => $need->cause, $missing));
+        self::assertSame(['/tv/A.mkv' => 'tesseract', '/tv/D.mkv' => 'tesseract'], $task->filesWaitingFor(['/tv/A.mkv', '/tv/B.mkv', '/tv/C.mkv', '/tv/D.mkv'], $missing));
+    }
+
+    /** With Tesseract there and no model installed, the English model is what a picture track waits for. */
+    public function testWithoutAModelTheEnglishModelIsMissing(): void
+    {
+        $this->tesseract = true;
+        unlink(OcrModels::directory() . '/eng.traineddata');
+
+        self::assertSame(["Tesseract's English model is not installed"], array_map(static fn($need): string => $need->cause, $this->task([], [], false)->missingNeeds()));
+    }
+
+    /** With Tesseract and a model there, a run checks no file. */
+    public function testWithTesseractAndAModelNothingIsMissing(): void
+    {
+        $this->tesseract = true;
+
+        self::assertSame([], $this->task([], [], false)->missingNeeds());
+    }
+
+    /**
+     * A PGS track keeps its tag while Tesseract cannot run, and Tesseract is the cause the result
+     * names, with why it cannot run and where to set it.
+     */
+    public function testAPgsTrackKeepsItsTagWhileTesseractCannotRun(): void
     {
         $outcome = $this->runOn('Movie.mkv', [$this->track(4, 'und', '', 'sup', isText: false)]);
 
         self::assertTrue($outcome->isSkipped());
-        self::assertSame('Every undetermined subtitle track is a picture subtitle Tabularr cannot read', $outcome->report?->summary);
+        self::assertSame('Tesseract cannot run', $outcome->report?->summary);
+        self::assertTrue(BlockedReasons::contain(SetLanguagesOfUndeterminedSubtitleTracks::class, 'Tesseract cannot run'));
         self::assertSame([
-            'Subtitle 4 is a picture subtitle (PGS), whose language Tabularr reads once Tesseract and its English model are installed on ' . SettingsPath::Tools->value . ', so it stays undetermined.',
-            'To choose a language, select the video and open Edit Tracks.',
+            'No executable exists at the path configured for Tesseract (' . $this->dir . '/no-such-folder/tesseract).',
+            ToolAvailability::FIX_HINT,
+            NameMark::fromStars('To choose a language, select the video and open *Edit Tracks*.'),
         ], self::lines($outcome));
         self::assertSame([], $this->mkvLanguages);
         self::assertSame([], $this->pictureReads);
+    }
+
+    /** With Tesseract there and no model installed, the English model is the cause, with the button that installs it. */
+    public function testAPgsTrackKeepsItsTagWhileNoModelIsInstalled(): void
+    {
+        $this->tesseract = true;
+        unlink(OcrModels::directory() . '/eng.traineddata');
+
+        $outcome = $this->runOn('Movie.mkv', [$this->track(4, 'und', '', 'sup', isText: false)]);
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame("Tesseract's English model is not installed", $outcome->report?->summary);
+        self::assertSame([
+            NameMark::fromStars('Press *Install* beside *Tesseract* on *' . SettingsPath::Tools->value . '*.'),
+            NameMark::fromStars('To choose a language, select the video and open *Edit Tracks*.'),
+        ], self::lines($outcome));
+    }
+
+    /** Tracks left for different causes keep the general reason, which counts them and their causes. */
+    public function testAnUnsureTrackAndAPictureTrackWithoutTesseractKeepTheGeneralReason(): void
+    {
+        $outcome = $this->runOn('Movie.mkv', [
+            $this->track(3, 'und', self::SHORT_TEXT, uid: '9002'),
+            $this->track(4, 'und', '', 'sup', uid: '9003', isText: false),
+        ]);
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame('2 undetermined subtitle tracks were left, for 2 different reasons', $outcome->report?->summary);
+        self::assertTrue(BlockedReasons::contain(SetLanguagesOfUndeterminedSubtitleTracks::class, (string) $outcome->report->summary));
     }
 
     /** A VobSub track of an MKV is read as a PGS track is, and takes the language its pictures read as. */
@@ -297,10 +375,11 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
         self::assertTrue($outcome->changed);
         self::assertSame([['track' => '9001', 'language' => 'en']], $this->mkvLanguages);
         $lines = self::lines($outcome);
-        self::assertCount(3, $lines);
+        self::assertCount(4, $lines);
         self::assertStringStartsWith('Subtitle 4 is a picture subtitle (PGS)', $lines[0]);
         self::assertStringStartsWith('Subtitle 3: Tabularr is not sure', $lines[1]);
-        self::assertSame('To choose a language Tabularr left, select the video and open Edit Tracks.', $lines[2]);
+        self::assertSame(ToolAvailability::FIX_HINT, $lines[2]);
+        self::assertSame(NameMark::fromStars('To choose a language Tabularr left, select the video and open *Edit Tracks*.'), $lines[3]);
     }
 
     public function testALanguageOutsideLanguagesToSetKeepsTheTag(): void
@@ -379,6 +458,8 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
         $recorder->method('read')->willReturn(Result::successWithArray([]));
         $availability = ToolAvailabilityFactory::configured(['tesseract' => $this->tesseract ? $this->plantedTesseract() : $this->dir . '/no-such-folder/tesseract']);
         $catalog = new OcrModelCatalog(['eng' => ['English', hash('sha256', 'model'), 5, OcrModelSet::English]]);
+        $storedTracks = self::createStub(StoredSubtitleTracks::class);
+        $storedTracks->method('byPaths')->willReturnCallback(fn(array $paths): Result => Result::successWithArray(array_filter($this->stored, static fn(string $path): bool => in_array($path, $paths, true), ARRAY_FILTER_USE_KEY)));
         $ocr = self::createStub(PictureSubtitleOcr::class);
         $ocr->method('sample')->willReturnCallback(
             function (string $path, array $models, int $count): Result {
@@ -414,6 +495,7 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
             new OcrModels($catalog),
             $catalog,
             $ocr,
+            $storedTracks,
         );
     }
 

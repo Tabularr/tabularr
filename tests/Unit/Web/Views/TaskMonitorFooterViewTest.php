@@ -277,6 +277,63 @@ final class TaskMonitorFooterViewTest extends TestCase
         self::assertSame('Open Task #57', trim($open->textContent));
     }
 
+    /**
+     * A canceled run offers Run Again, which runs the whole task again on the same files and
+     * options, as a failed run's Run Again on the Tasks page does. Once a later task retries it,
+     * the footer opens that task instead, and Read Only Library Access turns it off for a task
+     * that changes files.
+     */
+    public function testACanceledRunOffersRunAgain(): void
+    {
+        $selector = '//button[@hx-post="/ui/tasks/42/retry"][not(@hx-vals)]';
+        $button = $this->element($this->render('canceled'), $selector);
+        self::assertSame('Run Again', trim($button->textContent));
+        self::assertSame('task-monitor.retried', $button->getAttribute('data-hx-after-request'));
+        self::assertFalse($button->hasAttribute('disabled'));
+
+        $retried = $this->render('canceled', retryIds: [57]);
+        self::assertSame(0, $this->countNodes($retried, $selector), 'A retried canceled run offers Run Again again.');
+        self::assertSame('57', $this->element($retried, '//div[contains(@class, "modal-footer__actions")]//button[@data-action="task-monitor.open-task"]')->getAttribute('data-job-id'));
+
+        $readOnly = $this->element($this->render('canceled', definition: ['category' => 'convert', 'writes_files' => true], libraryReadOnly: true), $selector);
+        self::assertTrue($readOnly->hasAttribute('disabled'));
+        self::assertSame('Library Access is read only', $readOnly->getAttribute('data-tooltip'));
+
+        self::assertSame(0, $this->countNodes($this->render('canceled', true, realRunIds: [60]), $selector), 'A dry run that Run for Real stopped offers Run Again beside its real run.');
+        foreach (['running', 'completed', 'completed_with_errors', 'failed'] as $status) {
+            self::assertSame(0, $this->countNodes($this->render($status), $selector), 'A ' . $status . ' run offers Run Again in the footer.');
+        }
+    }
+
+    /**
+     * Blocked files offer Retry Blocked with their count, beside Retry Failed and Retry Deferred,
+     * for a canceled run and a finished one, which runs the task on the blocked files alone.
+     */
+    public function testBlockedFilesOfferRetryBlocked(): void
+    {
+        $selector = '//button[@hx-post="/ui/tasks/42/retry"][@hx-vals=\'{"blocked":"1"}\']';
+        foreach (['completed', 'completed_with_errors', 'canceled'] as $status) {
+            $button = $this->element($this->render($status, counts: ['blocked' => 1328]), $selector);
+            self::assertSame('Retry Blocked 1,328', trim($button->textContent), 'A ' . $status . ' run.');
+            self::assertSame('task-monitor.retried', $button->getAttribute('data-hx-after-request'));
+        }
+        self::assertSame(0, $this->countNodes($this->render('running', counts: ['blocked' => 4]), $selector), 'A running run offers Retry Blocked.');
+        self::assertSame(0, $this->countNodes($this->render('completed'), $selector), 'A run with no blocked file offers Retry Blocked.');
+
+        $retried = $this->render('completed', counts: ['blocked' => 4], retryIds: [57]);
+        self::assertSame(0, $this->countNodes($retried, $selector), 'A retried run offers Retry Blocked again.');
+        self::assertSame(1, $this->countNodes($retried, '//div[contains(@class, "modal-footer__actions")]//button[@data-action="task-monitor.open-task"]'));
+
+        $order = array_map(
+            static fn(DOMElement $button): string => trim(preg_replace('/\s+\d[\d,]*$/', '', trim($button->textContent)) ?? ''),
+            $this->nodes($this->render('completed_with_errors', counts: ['failed' => 2, 'blocked' => 4], deferred: 3), '//button[@hx-post="/ui/tasks/42/retry"]'),
+        );
+        self::assertSame(['Retry Failed', 'Retry Blocked', 'Retry Deferred'], $order);
+
+        $readOnly = $this->element($this->render('completed', counts: ['blocked' => 4], definition: ['category' => 'convert', 'writes_files' => true], libraryReadOnly: true), $selector);
+        self::assertTrue($readOnly->hasAttribute('disabled'));
+    }
+
     /** A task that runs its deferred files again itself offers no Retry Deferred, which would only find the same wait, and its run is never Nothing done. */
     public function testATaskThatRetriesItsDeferredFilesItselfOffersNoRetryDeferred(): void
     {
@@ -346,6 +403,19 @@ final class TaskMonitorFooterViewTest extends TestCase
         return $nodes->length;
     }
 
+    /**
+     * The matching elements, in the order the footer draws them.
+     *
+     * @return list<DOMElement>
+     */
+    private function nodes(DOMXPath $xpath, string $selector): array
+    {
+        $nodes = $xpath->query($selector);
+        self::assertNotFalse($nodes);
+
+        return array_values(array_filter(iterator_to_array($nodes), static fn(mixed $node): bool => $node instanceof DOMElement));
+    }
+
     /** Returns the matching element after checking that it exists. */
     private function element(DOMXPath $xpath, string $selector): DOMElement
     {
@@ -363,7 +433,7 @@ final class TaskMonitorFooterViewTest extends TestCase
      * @param list<int> $realRunIds
      * @param array<string, mixed>|null $definition
      */
-    private function render(string $status, bool $dryRun = false, TaskMonitorMode $mode = TaskMonitorMode::Files, array $counts = [], bool $cancelRequested = false, string $exportUrl = '', int $deferred = 0, array $retryIds = [], int $detailedWaits = 0, array $realRunIds = [], bool $retriesDeferredItself = false, bool $dialogStartsTask = true, ?FoundFilesOffer $foundOffer = null, ?array $definition = null): DOMXPath
+    private function render(string $status, bool $dryRun = false, TaskMonitorMode $mode = TaskMonitorMode::Files, array $counts = [], bool $cancelRequested = false, string $exportUrl = '', int $deferred = 0, array $retryIds = [], int $detailedWaits = 0, array $realRunIds = [], bool $retriesDeferredItself = false, bool $dialogStartsTask = true, ?FoundFilesOffer $foundOffer = null, ?array $definition = null, bool $libraryReadOnly = false): DOMXPath
     {
         $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $html = $renderer->render('partials/task-monitor-footer.php', [
@@ -388,6 +458,7 @@ final class TaskMonitorFooterViewTest extends TestCase
             'dryRun' => $dryRun,
             'tabCounts' => $counts,
             'exportDownloadUrl' => $exportUrl,
+            'libraryReadOnly' => $libraryReadOnly,
             'csrfToken' => 'test-token',
             'startedAtIso' => '2026-09-22T12:01:00+00:00',
             'finishedAtIso' => $status === 'completed' ? '2026-09-22T12:06:04+00:00' : '',

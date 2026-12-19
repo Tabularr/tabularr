@@ -15,6 +15,7 @@ use App\Web\Presenters\FoundFilesChoice;
 use App\Web\Presenters\TaskMonitorRowStatus;
 use App\Web\Presenters\TaskMonitorUnitRow;
 use App\Web\Presenters\ValueTitle;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -89,18 +90,18 @@ $unitFoundChoice = ($foundChoice ?? null) instanceof FoundFilesChoice && Outcome
                         <?php elseif ($detail->kind === FileReportDetail::OUTPUT): ?>
                             <pre class="tmr-detail-output"><?= ViewEscape::escape($detail->text) ?></pre>
                         <?php else: ?>
-                            <p class="tmr-detail-text"><?= ViewEscape::escape($detail->text) ?></p>
+                            <p class="tmr-detail-text"><?= OptionName::marked($detail->text) ?></p>
                         <?php endif; ?>
                     <?php endforeach; ?>
                 </div>
             <?php endif; ?>
         </div>
         <div class="tmr-actions">
-            <?php if ($unitRow->status === TaskMonitorRowStatus::Failed && $firstFileId > 0): ?>
+            <?php if (in_array($unitRow->status, [TaskMonitorRowStatus::Failed, TaskMonitorRowStatus::Blocked], true) && $firstFileId > 0): ?>
                 <button class="btn btn--sm btn--quiet tmr-retry-btn" type="button"
                         data-tooltip="Run the task again on every file of <?= ViewEscape::escape($unitRow->name) ?>"
                         hx-post="/ui/tasks/<?= $jobId ?>/retry"
-                        hx-vals="<?= ViewEscape::jsonAttribute(['media_file_ids' => (string) $firstFileId]) ?>"
+                        hx-vals="<?= ViewEscape::jsonAttribute(($unitRow->status === TaskMonitorRowStatus::Blocked ? ['blocked' => '1'] : []) + ['media_file_ids' => (string) $firstFileId]) ?>"
                         hx-swap="none"
                         data-hx-after-request="task-monitor.retried">
                     <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Retry

@@ -43,7 +43,7 @@ export const APP_NAME = "Tabularr";
 
 /** @param {*} value */
 export function escapeHtml(value) {
-    return String(value)
+    return plainText(String(value))
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
@@ -241,6 +241,43 @@ function pathParts(path) {
  */
 export function optionNameHtml(name) {
     return `<span class="option-name">${escapeHtml(name)}</span>`;
+}
+
+/** Opens a name a plain text carries in its mark, as `App\Core\Utils\NameMark::OPEN` writes it. */
+const NAME_MARK_OPEN = "\u2061";
+
+/** Closes a name a plain text carries in its mark, as `App\Core\Utils\NameMark::CLOSE` writes it. */
+const NAME_MARK_CLOSE = "\u2062";
+
+/**
+ * The words of a text the server sent, without the marks of the names it carries, for a reader of
+ * plain text such as a toast, a tooltip, or an attribute. `escapeHtml()` reads a text this way too.
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+export function plainText(text) {
+    return text.includes(NAME_MARK_OPEN) || text.includes(NAME_MARK_CLOSE)
+        ? text.replaceAll(NAME_MARK_OPEN, "").replaceAll(NAME_MARK_CLOSE, "")
+        : text;
+}
+
+/**
+ * A text the server sent, such as a task's reason for a file, escaped, with each name it carries in
+ * its mark drawn as `optionNameHtml()` draws one, as `App\Web\Presenters\OptionName::marked()`
+ * draws it in PHP.
+ *
+ * @param {string} text
+ * @returns {string} markup
+ */
+export function markedHtml(text) {
+    return String(text).split(NAME_MARK_OPEN).map((piece, index) => {
+        const close = piece.indexOf(NAME_MARK_CLOSE);
+        if (index === 0 || close < 0) {
+            return escapeHtml(piece);
+        }
+        return optionNameHtml(piece.slice(0, close)) + escapeHtml(piece.slice(close + 1));
+    }).join("");
 }
 
 /**

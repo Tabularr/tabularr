@@ -667,6 +667,52 @@ class TaskFileHistoryRepository
     }
 
     /**
+     * The current paths of a job's blocked files, all of them or the given ones, for Retry
+     * Blocked, which runs the task again over exactly those files. A file is blocked when its
+     * reason is one the task declares blocked, as the Blocked tab lists it.
+     *
+     * @param string $taskClass The run's task, whose declarations say which reasons are blocked.
+     * @param list<int> $mediaFileIds Empty for every blocked file.
+     * @return Result<list<string>>
+     */
+    public function getBlockedFilePathsForJob(int $jobId, string $taskClass, array $mediaFileIds = []): Result
+    {
+        $allocator = new SqlPlaceholderAllocator();
+        $condition = BlockedReasons::condition($taskClass, 'summary', $allocator);
+        $state = '(' . TaskMonitorTab::Blocked->predicate() . ') AND (' . self::blocked($condition, ':job_id') . ') = 1';
+        $params = [':job_id' => [$jobId, SQLITE3_INTEGER]] + $condition->bindings;
+        $idFilter = '';
+        $ids = '';
+        if ($mediaFileIds !== []) {
+            $in = SqlBoundValues::of(array_values($mediaFileIds), $allocator, SQLITE3_INTEGER);
+            $params += $in->bindings;
+            $ids = $in->sql;
+            $idFilter = ' AND l.media_file_id IN (' . $ids . ')';
+        }
+
+        /* sql-identifier: literal predicates from TaskMonitorTab and BlockedReasons and runs of bound placeholders */
+        $fetched = $this->sqliteStatementRunner->fetchAll(
+            'SELECT /* bulk-read-allow: the paths of the blocked files of one run */ DISTINCT COALESCE(mf.file_path, tfh.file_path) AS file_path
+             FROM "runtime"."job_listed_files" l
+             LEFT JOIN "runtime"."job_files" tfh ON tfh.id = l.job_file_id
+             LEFT JOIN media_files mf ON mf.id = l.media_file_id
+             WHERE l.job_id = :job_id AND ((' . $state . $idFilter . ') OR ' . self::inPickedUnit($state, $ids) . ')',
+            $params,
+            'getBlockedFilePathsForJob',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetched->isFailure()) {
+            return $fetched;
+        }
+
+        return Result::successWithArray(
+            array_values(array_filter(array_map(static fn(array $row): string => RowCast::string($row['file_path'] ?? ''), $fetched->getValue()), static fn(string $path): bool => $path !== '')),
+            'Blocked files read.',
+            LogLevel::Debug,
+        )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * The current paths of a job's files that wait for their Detailed MediaInfo, all of them or
      * the given ones, for Read Detailed MediaInfo and Run Again.
      *

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tools\Provisioning;
 
 use App\Core\Platform\HostPlatform;
+use App\Core\Utils\NameMark;
 use App\Tools\Provisioning\ToolDownloadCatalog;
 use App\Tools\Provisioning\ToolDownloadFile;
 use App\Tools\Provisioning\ToolPackage;
@@ -68,6 +69,6 @@ final class SpeechLanguageModelCatalogTest extends TestCase
     {
         self::assertFalse(ToolPackage::SpeechLanguageModel->isMediaTool());
         self::assertNotContains(ToolPackage::SpeechLanguageModel, ToolPackage::mediaTools());
-        self::assertSame('Optional. Set Languages of Undetermined Audio Tracks uses it to hear which language a track speaks.', ToolPackage::SpeechLanguageModel->optionalPurpose());
+        self::assertSame(NameMark::fromStars('Optional. *Set Languages of Undetermined Audio Tracks* uses it to hear which language a track speaks.'), ToolPackage::SpeechLanguageModel->optionalPurpose());
     }
 }

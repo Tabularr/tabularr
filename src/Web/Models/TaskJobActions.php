@@ -39,6 +39,9 @@ final readonly class TaskJobActions
      *                                          wait for their Detailed MediaInfo, by job id.
      * @param array<int, true> $undoMoves       Finished jobs whose Undo moves files back to the
      *                                          folders they came from rather than renaming them.
+     * @param array<int, int> $blockedFiles      Files each canceled or finished run could not do
+     *                                          its work on, for a reason its task declares
+     *                                          blocked, by job id.
      */
     public function __construct(
         private array $withFileHistory,
@@ -50,6 +53,7 @@ final readonly class TaskJobActions
         private array $lockUndos = [],
         private array $detailedWaits = [],
         private array $undoMoves = [],
+        private array $blockedFiles = [],
     ) {}
 
     /** The empty set. The log is inert and the monitor is still offered in its checklist body. */
@@ -132,6 +136,12 @@ final readonly class TaskJobActions
     public function detailedMediaInfoWaits(int $jobId): int
     {
         return $this->detailedWaits[$jobId] ?? 0;
+    }
+
+    /** How many files the run left blocked, which Retry Blocked runs the task on again. */
+    public function blockedFiles(int $jobId): int
+    {
+        return $this->blockedFiles[$jobId] ?? 0;
     }
 
     /** Whether this job renamed files but its move list went with the pruned task history. */

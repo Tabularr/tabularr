@@ -217,7 +217,7 @@ A scheduled run on such a library is skipped, and {page:Settings.Events} shows a
 - the task works through Sonarr, Radarr, Lidarr, or a media server, and none that serves it is connected
 - a [safety policy](../settings/title-tags.md#safety-policies) protects a file you chose, or a folder you chose is the folder of a title it protects or is inside one
 
-A run on a bigger folder, such as a whole library, starts anyway and skips the files a safety policy protects. A task that needs a tool for some files only starts without it, and skips each file that needs it with "A tool it needs cannot run".
+A run on a bigger folder, such as a whole library, starts anyway and skips the files a safety policy protects. A task that needs a tool or a model for some files only names it on its row in *Run Task*, with where to install it, and starts without it. Each file that needs it is skipped with a reason that names it, and a run in which every file needs it stops before its first file and says so.
 
 A task that needs an option set says so when you choose *Run*, and opens the tab that holds the option.
 

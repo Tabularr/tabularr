@@ -74,6 +74,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Run Task names a tool or a model a task needs that is not installed, and a run that
+  would be blocked on every file stops at its start.** A task's row in Run Task names a tool or a
+  model it needs that cannot run here, with where to install it, as it names a connection with no
+  API key: Convert Embedded Picture Subtitles to SRT Files and Set Languages of Undetermined
+  Subtitle Tracks name the Tesseract English model, and Set Languages of Undetermined Audio Tracks
+  names the speech language model. A run in which every file needs what is missing stops before its
+  first file with one sentence that says what is missing and where to install it, and a run in which
+  some files need it runs the rest, whose reasons name it.
+- **Tasks — A canceled run offers Run Again, and blocked files offer Retry Blocked.** A canceled run
+  runs the whole task again on the same files and options from the Task Monitor's footer and from its
+  row on the Tasks page. A run with blocked files, canceled or finished, offers Retry Blocked with
+  their count beside Retry Failed and Retry Deferred, and a blocked file's row offers Retry, so files
+  a missing model blocked run again once the model is installed.
+
 - **Deploy — An update that fails at the same step three times stops and says how to go back.**
   The Updating the Database page no longer tries the same step again and again. After the third try
   it says that the update stopped, at which step, and what went wrong, names the version that last
@@ -527,6 +541,21 @@ All notable changes to this project are documented here. The format follows
   library with only TMDB and TVDB connected listed MediaInfo alone there.
 
 ### Changed
+
+- **Tasks — The highlighted reason of a file names its cause.** A file whose tracks were all left
+  for one cause shows that cause as its reason, such as "Tesseract's English model is not
+  installed", with the step to mend it below, in place of a general line such as "No picture
+  subtitle track of the video can be converted". A general reason now stands only where the tracks
+  were left for different causes, and it says how many. A file skipped because a tool cannot run
+  names the tool, such as "mkvmerge is not installed, or not on this machine's PATH", in place of "A
+  tool it needs cannot run". Convert Embedded Picture Subtitles to SRT Files, Set Languages of
+  Undetermined Subtitle Tracks, Set Languages of Undetermined Audio Tracks, and Mark Commentary
+  Tracks read this way.
+- **Tasks — Names in a task's reasons and in the Tool Status lines are set in semibold.** The
+  name of a button, an option, a page, or a task inside a file's reason, a run's closing sentence,
+  an Events message, and the lines of Settings → Media Tools reads in the medium weight a dialog
+  gives a name, as Install, Tesseract, and Settings → Media Tools are in "Press Install beside
+  Tesseract on Settings → Media Tools".
 
 - **Tasks — The Live and Dry Run switch of Run Task sits in the footer.** It sits left of Cancel,
   beside the buttons that run, with a thin line between them, so you choose a dry run once you have

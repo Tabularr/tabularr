@@ -38,11 +38,13 @@ use App\Tasks\Batch\Results\FileReportTagTone;
 use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
+use App\Tasks\Batch\Results\SkipNote;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\SkipsAudioFfmpegCannotDecode;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
+use App\Tasks\Contracts\TaskModel;
 use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\TaskRunOptions;
@@ -114,6 +116,7 @@ use App\Tasks\TrackEdit\UndeterminedLanguageFinder;
         ToolFiles::UNREAD => [ExternalTool::MediaInfo],
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
     ],
+    models: [TaskModel::SpeechLanguage],
 )]
 class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
 {
@@ -125,8 +128,20 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
     #[SkipReason(when: 'Every audio track of the file names its language.')]
     private const string NONE_UNDETERMINED = 'No audio track is undetermined';
 
-    #[SkipReason(when: 'The file has undetermined audio tracks, and none of them takes a language in this run, for the reason the report gives for each one.')]
-    private const string EVERY_TRACK_LEFT = 'Left {tracks} undetermined, for the reason the report gives';
+    #[SkipReason(when: 'The file has undetermined audio tracks, none of them takes a language in this run, and the tracks give different reasons. A line for each track says which. Where every track gives the same reason, that reason is the result instead.')]
+    private const string EVERY_TRACK_LEFT = 'Left {count} undetermined audio tracks, for {reasons} different reasons';
+
+    #[SkipReason(when: 'Tabularr heard a language in each undetermined audio track, and a media manager or the title\'s original language names another.')]
+    private const string HEARD_ANOTHER = 'The language Tabularr heard is not the one the library names';
+
+    #[SkipReason(when: 'Nothing names a language for any undetermined audio track, such as a commentary, a title with no original language in the library, or several undetermined tracks of which only one can be in the original language.')]
+    private const string NOT_TOLD = 'Tabularr cannot tell the language of the undetermined audio';
+
+    #[SkipReason(when: 'The title\'s original language is known, and a media manager lists the file in another language, so each undetermined audio track could be a dub.')]
+    private const string ANOTHER_NAMED = "A media manager names another language than the title's original language";
+
+    #[SkipReason(when: 'Each undetermined audio track may be in the title\'s original language, and nothing confirms it: no media manager lists the file in that language, and the speech language model is not installed or heard nothing. *Allow Unconfirmed Languages* sets it.')]
+    private const string UNCONFIRMED = "Nothing confirms that the undetermined audio is in the title's original language";
 
     #[SkipReason(when: 'The file is not an MKV, an MP4, or an M4V, which are the containers whose track languages Tabularr can write.', blocked: true)]
     private const string OTHER_CONTAINER = 'Track languages are set in MKV, MP4, and M4V files only. Convert this video to MKV first';
@@ -224,13 +239,8 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
         $setUnconfirmed = $this->setsUnconfirmed();
         $set = array_values(array_filter($answers, static fn(UndeterminedLanguage $answer): bool => $answer->isSet($setUnconfirmed)));
         $left = array_values(array_filter($answers, static fn(UndeterminedLanguage $answer): bool => !$answer->isSet($setUnconfirmed)));
-        if ($set === []) {
-            $skip = TaskSkip::of(self::EVERY_TRACK_LEFT, tracks: CountFormatter::withNoun(count($left), 'audio track', 'audio tracks'));
-            foreach ($this->leftLines($left, $setUnconfirmed) as $line) {
-                $skip = $skip->withDetail($line);
-            }
-
-            return ItemResult::unchanged($skip);
+        if ($set === [] && $left !== []) {
+            return ItemResult::unchanged(TaskSkip::fromNotes(self::EVERY_TRACK_LEFT, $this->leftNotes($left, $setUnconfirmed)));
         }
         if (!VideoContainers::has(VideoContainers::EDIT_TRACKS, $taskRunFile->getExtension())) {
             return ItemResult::skipped(TaskSkip::of(self::OTHER_CONTAINER));
@@ -348,7 +358,7 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
             }
         }
 
-        foreach ($this->leftLines($left, $setUnconfirmed) as $line) {
+        foreach (SkipNote::details($this->leftNotes($left, $setUnconfirmed)) as $line) {
             $report = $report->withDetail($line);
         }
 
@@ -367,34 +377,44 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
     }
 
     /**
-     * A line for each track the run left, which says why and names the language Tabularr found
-     * for it, if any.
+     * A note for each track the run left, with its cause, a line that says why and names the
+     * language Tabularr found for it, if any, and the step that sets a language nothing confirms.
      *
      * @param list<UndeterminedLanguage> $left
-     * @return list<FileReportDetail>
+     * @return list<SkipNote>
      */
-    private function leftLines(array $left, bool $setUnconfirmed): array
+    private function leftNotes(array $left, bool $setUnconfirmed): array
     {
-        $lines = [];
+        $notes = [];
         foreach ($left as $answer) {
             $track = TrackLabel::place($answer->track);
-            $line = match (true) {
-                $answer->disagrees() => 'Left ' . $track . ' undetermined. Tabularr heard ' . TrackLabel::language($this->languageUtils, (string) $answer->heard)
-                    . ' in it, but ' . $answer->why . '.',
-                $answer->language === null => 'Left ' . $track . ' undetermined, because ' . $answer->why . '.',
-                $answer->contradicted => 'Left ' . $track . ' undetermined. The title\'s original language is '
-                    . TrackLabel::language($this->languageUtils, $answer->language) . ', but ' . $answer->why . '.',
-                default => 'Left ' . $track . ' undetermined. It may be in ' . TrackLabel::language($this->languageUtils, $answer->language)
-                    . ', the title\'s original language, but ' . $answer->why . '.'
-                    . ($setUnconfirmed ? '' : ' Allow Unconfirmed Languages sets it.'),
+            [$cause, $line, $step] = match (true) {
+                $answer->disagrees() => [TaskSkip::of(self::HEARD_ANOTHER), 'Left ' . $track . ' undetermined. Tabularr heard ' . TrackLabel::language($this->languageUtils, (string) $answer->heard)
+                    . ' in it, but ' . $answer->why . '.', ''],
+                $answer->language === null => [TaskSkip::of(self::NOT_TOLD), 'Left ' . $track . ' undetermined, because ' . $answer->why . '.', ''],
+                $answer->contradicted => [TaskSkip::of(self::ANOTHER_NAMED), 'Left ' . $track . ' undetermined. The title\'s original language is '
+                    . TrackLabel::language($this->languageUtils, $answer->language) . ', but ' . $answer->why . '.', ''],
+                default => [TaskSkip::of(self::UNCONFIRMED), 'Left ' . $track . ' undetermined. It may be in ' . TrackLabel::language($this->languageUtils, $answer->language)
+                    . ', the title\'s original language, but ' . $answer->why . '.', $this->unconfirmedStep($setUnconfirmed)],
             };
             if ($answer->listened && $answer->heard === null) {
                 $line .= ' Tabularr could not hear its language, because ' . $answer->heardWhy . '.';
             }
-            $lines[] = FileReportDetail::text($line)->withFormats([TrackLabel::format($answer->track)]);
+            $detail = FileReportDetail::text($line)->withFormats([TrackLabel::format($answer->track)]);
+            $notes[] = new SkipNote($cause->withDetail($detail), $detail, $step);
         }
 
-        return $lines;
+        return $notes;
+    }
+
+    /**
+     * What sets the language of a track nothing confirms: the speech language model, which hears it,
+     * while it is not installed, and Allow Unconfirmed Languages while it is off.
+     */
+    private function unconfirmedStep(bool $setUnconfirmed): string
+    {
+        return trim(($this->modelInstalled === false ? 'The speech language model, which *' . SettingsPath::Tools->value . '* installs, hears the language of such a track.' : '')
+            . ($setUnconfirmed ? '' : ' *Allow Unconfirmed Languages* sets the original language on such a track.'));
     }
 
     private function setsUnconfirmed(): bool

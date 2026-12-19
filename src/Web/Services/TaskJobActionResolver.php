@@ -72,6 +72,7 @@ final class TaskJobActionResolver
         $finishedLocks = [];
         $withDeferred = [];
         $undoMoves = [];
+        $endedByTask = [];
         // Which body a job's monitor opens with is answered from the task's declaration
         // first. See TaskJobActions::monitorMode(). A user task works file by file whether
         // or not it has written its first row. It is read from the in-memory registry, so
@@ -88,6 +89,9 @@ final class TaskJobActionResolver
                 }
                 if ($this->taskRegistry->get($job->taskKey)?->getScope() === TaskDefinition::SCOPE_USER) {
                     $perFileTasks[$job->id] = true;
+                    if (in_array($job->status, ['canceled', 'completed', 'completed_with_errors', 'failed'], true)) {
+                        $endedByTask[$this->taskRegistry->get($job->taskKey)?->getClassName() ?? ''][] = $job->id;
+                    }
                 }
                 if ($this->renamedFiles($job)) {
                     $finishedRenames[] = $job->id;
@@ -172,6 +176,17 @@ final class TaskJobActionResolver
             $detailedWaits = $waitsResult->isSuccess() ? $waitsResult->getValue() : [];
         }
 
+        // Retry Blocked is offered on a canceled or finished run of a task that works file by
+        // file, counted with one read for each task on the page, because the task's declarations
+        // say which of its reasons are blocked.
+        $blockedFiles = [];
+        foreach ($endedByTask as $taskClass => $endedIds) {
+            $countsResult = $this->taskFileHistoryRepository->blockedCountsForJobs($endedIds, $taskClass)->log($this->resultHandler, __METHOD__);
+            foreach ($countsResult->isSuccess() ? $countsResult->getValue() : [] as $jobId => $counts) {
+                $blockedFiles[$jobId] = $counts->total();
+            }
+        }
+
         return new TaskJobActions(
             $withFileHistory,
             $liveLogs + ($logsResult->isSuccess() ? array_fill_keys($logsResult->getValue(), true) : []),
@@ -182,6 +197,7 @@ final class TaskJobActionResolver
             $lockUndos,
             $detailedWaits,
             $undoMoves,
+            $blockedFiles,
         );
     }
 

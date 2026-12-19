@@ -36,6 +36,7 @@ use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\HelpTipCallout;
 use App\Web\Presenters\InstallInstructionPresenter;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
 $supported = !empty($supported ?? false);
@@ -137,7 +138,7 @@ $ocrRows = is_array($ocrRows ?? null) ? $ocrRows : [];
                         <span class="settings-row-desc"><?= ViewEscape::escape(ToolAvailability::emptyProgramsSentence($empty)) ?></span>
                     <?php endif; ?>
                     <?php if ($optionalPackage && !$runnable && $empty === []): ?>
-                        <span class="settings-row-desc"><?= ViewEscape::escape(Cast::toString($row['optionalPurpose'] ?? '')) ?></span>
+                        <span class="settings-row-desc"><?= OptionName::marked(Cast::toString($row['optionalPurpose'] ?? '')) ?></span>
                     <?php elseif (!$runnable && $missing !== ''): ?>
                         <?php /* What is missing is a sentence under the name rather than words in the chip, because a chip holds a short label. */ ?>
                         <span class="settings-row-desc">Tabularr cannot find these programs: <?= ViewEscape::escape($missing) ?>.</span>
@@ -232,7 +233,7 @@ $ocrRows = is_array($ocrRows ?? null) ? $ocrRows : [];
                     </span>
                     <?php if ($ocrDesc !== '' || $ocrInstruction !== null): ?>
                         <span class="settings-row-desc">
-                            <?= ViewEscape::escape($ocrDesc) ?>
+                            <?= OptionName::marked($ocrDesc) ?>
                             <?php if ($ocrInstruction !== null): ?>
                                 <?= InstallInstructionPresenter::html($ocrInstruction) ?>
                             <?php endif; ?>

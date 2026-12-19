@@ -28,10 +28,11 @@ use App\Web\Presenters\ViewEscape;
  * The run's next step is the one primary button, in the accent color and last in the row:
  * Download CSV after an export, else Run for Real after a dry run, else View Staged Files once
  * output waits there, else View Results after a Find task or a task with result columns. Another
- * of those the run also offers is a secondary button before it. Retry Failed, Retry Deferred,
- * and Read Detailed MediaInfo and Run Again, which a run that left files out because they wait
- * for their Detailed MediaInfo offers, stay quiet and come first, because reading why a file
- * failed comes before running it again, and View Log is a quiet icon.
+ * of those the run also offers is a secondary button before it. Retry Failed, Retry Blocked,
+ * Retry Deferred, Read Detailed MediaInfo and Run Again, which a run that left files out because
+ * they wait for their Detailed MediaInfo offers, and Run Again, which a canceled run offers to run
+ * the whole task again on the same files and options, stay quiet and come first, in that order,
+ * because reading why a file failed comes before running it again, and View Log is a quiet icon.
  *
  * Edit Options… is quiet too and follows them. A dry run of a task Run Task starts offers it
  * while the dry run waits, works, or has ended, and it opens Run Task on the dry run's options,
@@ -90,6 +91,9 @@ if ($footerNothingDone) {
 }
 $footerRetryRefused = (bool) ($libraryReadOnly ?? false) && (bool) ($definition['writes_files'] ?? false);
 $footerFailed = max($job->resultFailed ?? 0, Cast::toInt($tabCounts[TaskMonitorTab::Failed->value] ?? 0));
+// The files the task could not do its work on, for a reason the file or the setup holds, such as a
+// model that is not installed, which Retry Blocked runs again once the cause is mended.
+$footerBlocked = Cast::toInt($tabCounts[TaskMonitorTab::Blocked->value] ?? 0);
 $footerRetryIds = is_array($retryIds ?? null) ? $retryIds : [];
 $footerRetriedIn = Cast::toInt(reset($footerRetryIds) ?: 0);
 // The real runs of this dry run, newest first. A dry run that Run for Real stopped, and a finished
@@ -100,6 +104,9 @@ $footerRealRunIn = $dryRun && in_array($footerStatus, ['canceled', 'completed', 
 // A dry run that waits or works runs for real once it is stopped, and one asked to stop is left alone.
 $footerRealWhileWorking = $dryRun && $footerActive && $footerStatus !== 'cancel_requested';
 $footerRealOffered = $dryRun && $footerRealRunIn < 1 && ($footerCompleted || $footerRealWhileWorking);
+// A canceled run runs the whole task again on the same files and options, as a failed run's Run
+// Again on the Tasks page does, unless a later task retries it or it is a dry run Run for Real stopped.
+$footerRunAgain = $footerStatus === 'canceled' && $footerRetriedIn < 1 && $footerRealRunIn < 1;
 // Run for Real on the files a finished dry run found, which takes the primary place while it runs.
 $footerFound = $footerRealOffered && $footerCompleted && ($foundOffer ?? null) instanceof FoundFilesOffer ? $foundOffer : null;
 $footerFoundWording = TaskResultWording::fromDefinitionArray($definition)->forUnit($job->reportUnit ?? ReportUnit::File);
@@ -165,7 +172,7 @@ $footerNext = match (true) {
                 <?= TaskLogLink::attributes($jobId, stacked: true) ?>>
             <?= Icon::ViewLog->html() ?>
         </button>
-        <?php if (!$footerActive && $footerRetriedIn > 0 && ($footerFailed > 0 || ($job->resultDeferred ?? 0) > 0)): ?>
+        <?php if (!$footerActive && $footerRetriedIn > 0 && ($footerFailed > 0 || $footerBlocked > 0 || ($job->resultDeferred ?? 0) > 0 || $footerStatus === 'canceled')): ?>
             <button class="btn btn--ghost" type="button" data-action="task-monitor.open-task" data-job-id="<?= $footerRetriedIn ?>">Open Task #<?= $footerRetriedIn ?></button>
         <?php endif; ?>
         <?php if ($footerRealRunIn > 0): ?>
@@ -179,6 +186,16 @@ $footerNext = match (true) {
                     hx-swap="none" hx-disabled-elt="this"
                     data-hx-after-request="task-monitor.retried">
                 <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Retry Failed <?= ViewEscape::escape(CountFormatter::format($footerFailed)) ?>
+            </button>
+        <?php endif; ?>
+        <?php if (!$footerActive && $footerRetriedIn < 1 && $footerBlocked > 0): ?>
+            <button class="btn btn--ghost" type="button"
+                    <?= $footerRetryRefused ? 'disabled data-tooltip="Library Access is read only"' : '' ?>
+                    hx-post="/ui/tasks/<?= $jobId ?>/retry"
+                    hx-vals='{"blocked":"1"}'
+                    hx-swap="none" hx-disabled-elt="this"
+                    data-hx-after-request="task-monitor.retried">
+                <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Retry Blocked <?= ViewEscape::escape(CountFormatter::format($footerBlocked)) ?>
             </button>
         <?php endif; ?>
         <?php if ($footerCompleted && $footerRetriedIn < 1 && ($job->resultDeferred ?? 0) > 0 && !$footerRetriesDeferredItself): ?>
@@ -199,6 +216,15 @@ $footerNext = match (true) {
                     hx-swap="none" hx-disabled-elt="this"
                     data-hx-after-request="task-monitor.retried">
                 <?= Icon::ReadDetailedAndRetry->html() ?> Read Detailed MediaInfo and Run Again
+            </button>
+        <?php endif; ?>
+        <?php if ($footerRunAgain): ?>
+            <button class="btn btn--ghost" type="button"
+                    <?= $footerRetryRefused ? 'disabled data-tooltip="Library Access is read only"' : '' ?>
+                    hx-post="/ui/tasks/<?= $jobId ?>/retry"
+                    hx-swap="none" hx-disabled-elt="this"
+                    data-hx-after-request="task-monitor.retried">
+                <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Run Again
             </button>
         <?php endif; ?>
         <?php if ($footerEditOptions): ?>

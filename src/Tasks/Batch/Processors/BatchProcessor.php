@@ -89,6 +89,8 @@ class BatchProcessor
         /** The working table a run that works a page of titles at a time lists its files in, or null for a processor that holds its whole list. See {@see runsByPage()}. */
         private readonly ?RunList $runList = null,
         private readonly ?TitlePathResolver $titlePathResolver = null,
+        /** What the run checks before its first file, of the tools and models its files need. See {@see stopsForMissingNeeds()}. */
+        private readonly RunStartNeeds $startNeeds = new RunStartNeeds(),
     ) {}
 
     /**
@@ -96,6 +98,9 @@ class BatchProcessor
      * report. Nested cross-cutting segments (db_*, mercure_*, log_file_write, flush_*,
      * identity_prefetch) overlap these and are left out. See {@see PerfTrace}.
      */
+    /** How many files the check of the tools and models a run needs asks at once. */
+    private const int NEEDS_PAGE_ROWS = 500;
+
     private const array BATCH_LOOP_CHILD_SEGMENTS = [
         'progress_listener',
         'console_counter',
@@ -195,6 +200,9 @@ class BatchProcessor
                 $this->listsGoneFiles,
             );
             PerfTrace::add('discover', $perfMark);
+            if ($this->stopsForMissingNeeds(array_chunk(array_values(array_map(strval(...), $files)), self::NEEDS_PAGE_ROWS))) {
+                return;
+            }
 
             // A task that reports by season or title gets one row for each unit, written before
             // the files are listed, so the list can name each file's unit.
@@ -523,6 +531,9 @@ class BatchProcessor
             }
             $total = $list->count();
             $this->processState->setTotalItems($total);
+            if ($this->stopsForMissingNeeds(self::listedPages($list))) {
+                return;
+            }
             // A processor that narrows decides which files the run is over, as discover() counts it.
             if ($this->processorInterface instanceof NarrowsFoundFilesInterface) {
                 $this->processState->setScopeFileCount($total);
@@ -850,6 +861,50 @@ class BatchProcessor
     }
 
     /** Stops the run before its first file, because its list of files could not be saved. */
+    /**
+     * Stops the run before its first file when every file needs a tool or a model that cannot run
+     * here, with the sentence that names it and where to install it, so the run opens no file to
+     * skip it. A run where one file can be worked on goes on, and that file is found on the first
+     * page in most runs.
+     *
+     * @param iterable<list<string>> $pages
+     */
+    private function stopsForMissingNeeds(iterable $pages): bool
+    {
+        if (!$this->startNeeds->checksFiles()) {
+            return false;
+        }
+        $perfMark = PerfTrace::mark();
+        $sentence = $this->startNeeds->stopSentence($pages);
+        PerfTrace::add('start_needs', $perfMark);
+        if ($sentence === null) {
+            return false;
+        }
+        $this->processState->markStoppedAtStart($sentence);
+        $this->logger->warning($sentence, LogCategory::forClass(self::class));
+
+        return true;
+    }
+
+    /**
+     * The paths of the run's working table, a page at a time in its order.
+     *
+     * @return \Generator<int, list<string>>
+     */
+    private static function listedPages(RunList $list): \Generator
+    {
+        $after = 0;
+        while (true) {
+            $page = $list->rowsAfter($after, self::NEEDS_PAGE_ROWS);
+            $rows = $page->isSuccess() ? $page->getValue() : [];
+            if ($rows === []) {
+                return;
+            }
+            yield array_values(array_map(static fn(array $row): string => $row['path'], $rows));
+            $after = $rows[\count($rows) - 1]['seq'];
+        }
+    }
+
     private function listNotWritten(string $why): void
     {
         $this->processState->markListNotWritten($why);

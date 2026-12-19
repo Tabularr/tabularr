@@ -15,6 +15,7 @@ use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;
@@ -380,12 +381,12 @@ final class SettingsToolsController
                 ? self::windowsTesseractInstruction()
                 : $this->packageManager->reinstallInstruction([HostPackage::Tesseract]);
         } elseif (!$runs) {
-            $desc = 'Optional. Convert Embedded Picture Subtitles to SRT Files needs it.';
+            $desc = NameMark::fromStars('Optional. *Convert Embedded Picture Subtitles to SRT Files* needs it.');
             $instruction = $this->packageManager->distribution === \App\Tools\Provisioning\HostDistribution::Windows
                 ? self::windowsTesseractInstruction()
                 : $this->packageManager->instruction([HostPackage::Tesseract]);
         } elseif (!$english) {
-            $desc = 'Optional. Install downloads the model Tesseract reads English picture subtitles with.';
+            $desc = NameMark::fromStars('Optional. *Install* downloads the model Tesseract reads English picture subtitles with.');
         }
 
         return [
@@ -421,7 +422,7 @@ final class SettingsToolsController
             $installed === [] => [[BadgeTone::Info, Icon::StatusInfo, 'Not installed', []], 'Optional. Reads picture subtitles in ' . self::languagesOf($all) . '.'],
             default => [
                 [BadgeTone::Info, Icon::StatusInfo, count($installed) . ' of ' . count($all) . ' installed', []],
-                'Reads picture subtitles in ' . self::languagesOf($installed) . '. Install downloads the ' . CountFormatter::noun(count($missing), 'model', 'models') . ' of ' . self::languagesOf($missing) . '.',
+                'Reads picture subtitles in ' . self::languagesOf($installed) . '. ' . NameMark::of('Install') . ' downloads the ' . CountFormatter::noun(count($missing), 'model', 'models') . ' of ' . self::languagesOf($missing) . '.',
             ],
         };
 

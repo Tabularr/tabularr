@@ -32,8 +32,16 @@ class BadConstructionTask extends AbstractBatchProcessor
             TaskSkip::of(self::LOWERCASE),
             TaskSkip::of(self::NO_PERIOD),
             TaskSkip::of(self::NO_PERIOD, count: 2, size: '1 GB'),
+            TaskSkip::fromNotes(self::GENERAL, [new \App\Tasks\Batch\Results\SkipNote(TaskSkip::of(self::LOWERCASE), 'Track 1 is short.')]),
+            TaskSkip::fromNotes(self::NOT_GENERAL, [new \App\Tasks\Batch\Results\SkipNote(TaskSkip::of(self::LOWERCASE), 'Track 1 is short.')]),
         ];
 
         return ItemResult::unchanged($skips[0]);
     }
+
+    #[SkipReason(when: 'Every track was left, for different reasons.')]
+    private const string GENERAL = '{count} tracks were left, for {reasons} different reasons';
+
+    #[SkipReason(when: 'Every track was left.')]
+    private const string NOT_GENERAL = 'No track can be converted';
 }

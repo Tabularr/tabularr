@@ -1665,7 +1665,7 @@ function toggleFailures() {
  * @param {{detail?: {successful?: boolean, elt?: Element, xhr?: {responseText: string}}}} event
  */
 function handleRetryResponse(event) {
-    /** @type {{ok?: boolean, data?: {job_id?: number, retried_files?: number, task_key?: string, target_paths?: string[]}, error?: {message?: string} | string}} */
+    /** @type {{ok?: boolean, data?: {job_id?: number, retried_files?: number, reads_detailed_mediainfo?: boolean, task_key?: string, target_paths?: string[]}, error?: {message?: string} | string}} */
     let body = {};
     try {
         body = JSON.parse(String(event?.detail?.xhr?.responseText || "{}"));
@@ -1680,9 +1680,13 @@ function handleRetryResponse(event) {
     const newJobId = Number(body.data?.job_id || 0);
     queueAffectedRowsForTask(String(body.data?.task_key || ""), [], body.data?.target_paths || [], String(newJobId));
     const files = Number(body.data?.retried_files || 0);
+    // A canceled run's Run Again runs the whole task again, so its answer counts no files.
+    const wholeRun = typeof body.data?.retried_files !== "number";
     toast.success(body.data?.reads_detailed_mediainfo === true
         ? "Reading the Detailed MediaInfo of " + countText(files, "file", "files") + " and running the task on them again as task #" + newJobId + "."
-        : "Retrying " + countText(files, "file", "files") + " as task #" + newJobId + ".");
+        : wholeRun
+            ? "Retrying as task #" + newJobId + "."
+            : "Retrying " + countText(files, "file", "files") + " as task #" + newJobId + ".");
     if (newJobId < 1) {
         return;
     }

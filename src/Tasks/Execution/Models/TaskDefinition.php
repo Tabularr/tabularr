@@ -14,6 +14,7 @@ use App\Library\TitleTags\TitleTagRunEffect;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\StagedAdjustment;
 use App\Tasks\Contracts\StagedAdjustmentKind;
+use App\Tasks\Contracts\TaskModel;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\TaskCategories;
@@ -107,6 +108,7 @@ class TaskDefinition
      * @param bool $targetNotices Whether the Run Task panel asks what to say of the chosen files above the options.
      * @param string $fixedTarget What a task that ignores files and folders covers, as Run Task names it, or empty.
      * @param array<string, list<ExternalTool>> $toolsFor The tools the task runs for some files only, keyed by those files.
+     * @param list<TaskModel> $models The models the task reads with, which a person installs on Settings → Media Tools.
      * @param Schedulable|null $schedulable Whether a person's own schedule may run the task, or null when the definition gives no answer.
      * @param Triggerable|null $triggerable Whether a trigger may start the task, or null when the definition gives no answer.
      * @param StagedAdjustment|list<StagedAdjustment>|null $stagedAdjustment The adjustments a staged output offers, one button each.
@@ -190,6 +192,8 @@ class TaskDefinition
         private readonly ?TaskEffect $systemEffect = null,
         private readonly ?ConnectionChange $mediaServerChange = null,
         private readonly StagedAdjustment|array|null $stagedAdjustment = null,
+        /** @var list<TaskModel> */
+        private readonly array $models = [],
     ) {
         $this->requiredTools = array_values(array_filter(
             $requiredTools,
@@ -925,6 +929,16 @@ class TaskDefinition
     public function getToolsFor(): array
     {
         return $this->toolsFor;
+    }
+
+    /**
+     * The models the task reads with, which a person installs on Settings → Media Tools.
+     *
+     * @return list<TaskModel>
+     */
+    public function getModels(): array
+    {
+        return array_values(array_filter($this->models, static fn(mixed $model): bool => $model instanceof TaskModel));
     }
 
     /**

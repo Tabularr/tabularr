@@ -27,7 +27,7 @@ help:
   - page:Settings.Tools
 ---
 
-Come here when a task cannot start, or skips files with "A tool it needs cannot run", because a tool is missing. Every task that reads or changes media runs one of these tools, and a scan reads every file with MediaInfo.
+Come here when a task cannot start, stops before its first file, or skips files with a reason that names a tool or a model that is not installed. Every task that reads or changes media runs one of these tools, and a scan reads every file with MediaInfo.
 
 ## Tool Status
 
