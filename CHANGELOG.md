@@ -80,7 +80,9 @@ All notable changes to this project are documented here. The format follows
   writes your cues into the waiting copy with the new Edit Subtitle Tracks in Staged Files, so the
   row then holds the edited copy, Accept places it, and Reject deletes it, while the video in your
   library stays as it is until you accept. The other steps of Edit Subtitles say they work on the
-  track once you accept the output.
+  track once you accept the output. A video whose clock starts far from 0, such as one cut out of a
+  longer recording, shows the track's cues on the clock the player and the waveform show, as its
+  library file does, and saving moves no cue you left.
 - **Tasks — Every task that writes subtitle tracks into a video lists them for View, Compare, and
   Edit.** Convert Embedded ASS to SRT, Convert Embedded VTT to SRT, Clean, Fix, Sync, and Trim
   Embedded Subtitles, Remove ASS Tags from Embedded SRT, Fix ASS Subtitle Playback, and Add Blank
