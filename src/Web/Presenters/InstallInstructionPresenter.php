@@ -17,7 +17,7 @@ use App\Tools\Provisioning\InstallInstruction;
  * Settings → Media Tools, the Safety step of Setup, and the update card on Settings → Status all
  * use it, so a command reads the same wherever the app names one. Every element is a `<span>`,
  * because each caller draws it inside a line of text, whose content model is phrasing, and
- * `command-block.css` makes the block a block.
+ * `code-token.css` makes the block a block.
  */
 final readonly class InstallInstructionPresenter
 {
