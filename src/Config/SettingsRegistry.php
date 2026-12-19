@@ -2907,11 +2907,29 @@ final class SettingsRegistry
     public const int MIGRATION_FAILED_RETRY_HOLD_SECONDS = 120;
 
     /**
+     * How many times {@see \App\Core\Database\Migration\SchemaMigrator} starts the update at one
+     * step before it stops and waits for a person. A try that ends without a word, as a process
+     * the system killed does, counts as a try too, so a step that cannot finish is tried three
+     * times, about four minutes with the holds between them, and then the page says the update
+     * stopped and what the person can do.
+     */
+    public const int MIGRATION_TRIES = 3;
+
+    /**
      * How long a migration runner {@see \App\Core\Database\Migration\MigrationRunnerLauncher}
      * started may take to claim the migration lock before another is started. A runner that
      * died before claiming it is replaced after this wait.
      */
     public const int MIGRATION_RUNNER_START_WINDOW_SECONDS = 15;
+
+    /**
+     * How long after a gate page started a restore in the background
+     * {@see \App\Backup\Recovery\BackgroundRestore} counts it as running before its process holds
+     * the restore's lock. A record still running past this wait with nothing holding the lock
+     * belongs to a process that stopped, and the page says the restore stopped. A process that
+     * recorded its first step gets no wait, because it held the lock and let it go when it ended.
+     */
+    public const int BACKGROUND_RESTORE_START_WINDOW_SECONDS = 30;
 
     /**
      * How long a stopping server waits for open connections after its PHP requests finish,

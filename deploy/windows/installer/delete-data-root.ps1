@@ -439,7 +439,7 @@ $TabularrDataKinds = @{
             '|directory-sizes\.json|known-browser\.key|login-form\.key|api-token-fingerprint\.key|address-check\.key|download-ticket\.key|preset-source-key|plex-provider(-activity|-hosts)?\.json|this-machine-names\.json' +
             '|migrat(e\.log|ion\.lock|ion-state\.json|ion-runner\.started)|worker-bootstrap\.log|embedded-text-extract\.log' +
             '|notification-worker\.log|notifications\.lock|script-task-probe\.(log|lock|request)|setup-webhook-job\.log|setup-webhooks-(save|move)\.json|process-table\.json|tool-identity\.json' +
-            '|web-activity\.stamp|runner-release\.request|runner-first-start\.json|runner-launch\.json|restore-report\.json|media-location-move\.json|changed-folder-scan\.lock|webhook-port-move\.lock|cli-viewer\.lock|online-presets\.lock' +
+            '|web-activity\.stamp|runner-release\.request|runner-first-start\.json|runner-launch\.json|restore-report\.json|background-restore\.(json|log|lock|claim)|media-location-move\.json|changed-folder-scan\.lock|webhook-port-move\.lock|cli-viewer\.lock|online-presets\.lock' +
             '|port-changed\.json|webhook-saves-unconfirmed\.json|(loopback-relay|plain-http-visitor|refused-host-names|untrusted-proxy)\.json' +
             '|startup-issue\.txt|mercure-history\.db|earlier-hub-history\.txt|backup-run\.lock|restore\.lock|poster-fetch\.lock|library-draw\.lock|library-edit\.lock)' +
             '(\.[A-Za-z0-9.-]+\.tmp|\.\d+)?|detached-spawn-[0-9a-f]{16}\.ps1'
@@ -481,8 +481,8 @@ $TabularrWriteProbe = '\.write-probe-[A-Za-z0-9-]+'
 # The names of the logs each process of the app writes. LogOrigin::APPLICATION_NAMES holds the same.
 $TabularrLogNames = @('app', 'index', 'database_errors', 'command_errors', 'background-runner', 'backup-copy', 'check-downgrade', 'check-port',
     'clean-retired-task-files', 'disk-answer', 'embedded-text-extract', 'install-summary', 'install-tool', 'library-scan',
-    'mediainfo-sync', 'migrate', 'notification-worker', 'provision', 'render-caddyfile', 'restore-backup', 'run', 'scan-enrich',
-    'script-task-probe', 'setup-webhook-job', 'subfixer', 'task-worker', 'tool-report', 'trash-survey', 'scheduler', 'library-watcher')
+    'mediainfo-sync', 'migrate', 'notification-worker', 'provision', 'render-caddyfile', 'restore-backup', 'restore-in-background',
+    'run', 'scan-enrich', 'script-task-probe', 'setup-webhook-job', 'subfixer', 'task-worker', 'tool-report', 'trash-survey', 'scheduler', 'library-watcher')
 
 # The first text of a log, unpacked when it is a compressed archive.
 function Get-TabularrLogHead($Folder, [string] $Name) {
