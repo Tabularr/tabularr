@@ -440,12 +440,13 @@ final readonly class TaskRunSummary implements TaskOutcome
         }
         if ($this->units !== null && $this->reportUnit->groupsFiles()) {
             $inUnits = $this->countedInUnits();
-            // Every unit ended deferred, though some changed a file before another of theirs was
-            // deferred, so the sentence counts those units as changed and the files deferred,
-            // rather than say that nothing was processed. A file run cannot get here, because a
-            // file that changed was evaluated.
-            if ($this->units->alsoChanged > 0 && $inUnits->accomplishedNothingBecauseFilesWereBusy()) {
-                return $this->busySentence($this->words->forUnit($this->reportUnit)->items($this->units->alsoChanged) . ' changed');
+            // Every unit ended deferred, so the sentence counts the files deferred rather than the
+            // units, because Retry Deferred retries files. Where some units changed a file before
+            // another of theirs was deferred, it leads with those units as changed rather than say
+            // that nothing was processed. A file run cannot get here, because a file that changed
+            // was evaluated.
+            if ($inUnits->accomplishedNothingBecauseFilesWereBusy()) {
+                return $this->busySentence($this->units->alsoChanged > 0 ? $this->words->forUnit($this->reportUnit)->items($this->units->alsoChanged) . ' changed' : null);
             }
 
             return $inUnits->countsMessage();
