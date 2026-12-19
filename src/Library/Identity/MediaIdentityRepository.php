@@ -1195,7 +1195,7 @@ class MediaIdentityRepository
         }
         $id = RowCast::int($inserted->getValue()[0]['id'] ?? null);
 
-        return $id > 0 ? Result::successWithInt($id) : Result::databaseFailure('The insert of a line returned no id.')->withCategory(LogCategory::forClass(self::class));
+        return $id > 0 ? Result::successWithInt($id) : Result::databaseFailure('The insert of a line returned no ID.')->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
