@@ -94,6 +94,8 @@ final class TableChangeCounts
         // column, so a pass that writes a row with nothing new moves its count, which drops a kept
         // value that did not need dropping but never keeps one that needed it.
         'media_entry_people' => ['columns' => null, 'inserts' => false],
+        // File Added reads a file's oldest version here. See V365FileFirstModifiedTimes.
+        'media_file_first_mtimes' => ['columns' => null, 'inserts' => true],
         'media_file_releases' => ['columns' => null, 'inserts' => true],
         'media_file_server_added_dates' => ['columns' => null, 'inserts' => true],
         'media_new_subtitles' => ['columns' => null, 'inserts' => false],

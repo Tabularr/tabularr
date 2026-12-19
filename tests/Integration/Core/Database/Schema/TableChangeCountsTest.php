@@ -13,6 +13,7 @@ use App\Core\Database\Migration\Steps\V284FetchTimesCountedWhenSet;
 use App\Core\Database\Migration\Steps\V286FileSignaturesCounted;
 use App\Core\Database\Migration\Steps\V288LibrariesCounted;
 use App\Core\Database\Migration\Steps\V320MediaServerLibraryOrdersCounted;
+use App\Core\Database\Migration\Steps\V365FileFirstModifiedTimes;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
@@ -257,7 +258,7 @@ final class TableChangeCountsTest extends TestCase
         self::assertTrue($this->db->exec('DROP TABLE main.app_table_changes'));
         // V279 counts the moved title pairs, which a database of its day held and V331 drops.
         self::assertTrue($this->db->exec('CREATE TABLE main.media_title_move_pairs (id INTEGER PRIMARY KEY, media_title_id INTEGER NOT NULL, new_media_title_id INTEGER NOT NULL, found_at TEXT NOT NULL, kept_apart_at TEXT)'));
-        $steps = [new V279TableChangeCounts(), new V280FilterTableChangeCounts(), new V284FetchTimesCountedWhenSet(), new V286FileSignaturesCounted(), new V288LibrariesCounted(), new V320MediaServerLibraryOrdersCounted()];
+        $steps = [new V279TableChangeCounts(), new V280FilterTableChangeCounts(), new V284FetchTimesCountedWhenSet(), new V286FileSignaturesCounted(), new V288LibrariesCounted(), new V320MediaServerLibraryOrdersCounted(), new V365FileFirstModifiedTimes()];
         $logger = self::createStub(LoggerInterface::class);
         self::assertSame(279, $steps[0]->targetVersion());
 

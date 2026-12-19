@@ -42,6 +42,19 @@ final class LibraryAddedDatesTest extends TestCase
     /** When the first file was added, a year before the rewrite. */
     private const int FIRST_ADDED = 1_734_000_000;
 
+    /**
+     * File Added as it read a file's versions at read time before the side table kept them, with no
+     * media server, which the kept date must equal for every file.
+     */
+    private const string WALK_SQL = "COALESCE(
+            (SELECT mfsad.added_at FROM media_file_server_added_dates mfsad WHERE mfsad.media_file_id = mf.id),
+            (SELECT MIN(v.file_mtime) FROM media_files v
+              WHERE v.media_item_id = mf.media_item_id AND v.id <= mf.id AND v.file_mtime >= 631152000
+                AND (v.id = mf.id OR (v.deleted_at IS NOT NULL AND v.deleted_reason IN ('processed', 'changed', 'renamed', 'moved', 'consumed', 'joined', 'media_manager_upgraded', 'upload_replaced')))
+                AND NOT EXISTS (SELECT 1 FROM media_files b WHERE b.media_item_id = mf.media_item_id AND b.id > v.id AND b.id < mf.id
+                                   AND (b.deleted_at IS NULL OR IFNULL(b.deleted_reason, '') NOT IN ('processed', 'changed', 'renamed', 'moved', 'consumed', 'joined', 'media_manager_upgraded', 'upload_replaced')))),
+            CASE WHEN mf.file_mtime >= 631152000 THEN mf.file_mtime END)";
+
     private string $root;
     private MainDatabase $main;
     private SqliteConnection $db;
@@ -141,13 +154,91 @@ final class LibraryAddedDatesTest extends TestCase
         self::assertSame(1_700_000_000, $this->fileAdded($new));
     }
 
-    /** The reasons a version ended with that name a version which came in its place are the ones its title's date reads. */
-    public function testTheReasonsAFileFollowsAreTheOnesItsTitleFollows(): void
+    /** A file removed from the database takes its kept date with it, so a later file given its id reads its own. */
+    public function testARemovedFileTakesItsKeptDateWithIt(): void
     {
-        foreach (\App\Core\Database\Schema\CurrentSchema::ADDED_DATE_SUCCEEDED_REASONS as $reason) {
-            self::assertStringContainsString("'" . $reason . "'", LibraryAddedDates::FILE_SQL);
+        $new = $this->rewrite('Show - S01E01.mkv', 'Show - S01E01.mkv');
+        self::assertSame(self::FIRST_ADDED, RowCast::int($this->db->querySingle('SELECT first_mtime FROM media_file_first_mtimes WHERE media_file_id = ' . $new)));
+
+        $this->exec('DELETE FROM media_files WHERE id = ' . $new);
+
+        self::assertSame(0, RowCast::int($this->db->querySingle('SELECT COUNT(*) FROM media_file_first_mtimes')));
+    }
+
+    /**
+     * File Added reads one row of each date table by its key and no other version of the file, so a
+     * page that sorts or counts by it pays two lookups a file, as before files followed their versions.
+     */
+    public function testFileAddedIsOneLookupOfEachDateTable(): void
+    {
+        $plan = $this->db->query('EXPLAIN QUERY PLAN SELECT ' . LibraryAddedDates::FILE_SQL . ' FROM media_files mf WHERE mf.id = 1');
+        self::assertNotFalse($plan);
+        $steps = [];
+        while (($row = $plan->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $detail = RowCast::string($row['detail'] ?? '');
+            if (str_starts_with($detail, 'SEARCH') || str_starts_with($detail, 'SCAN')) {
+                $steps[] = $detail;
+            }
         }
-        self::assertSame(count(\App\Core\Database\Schema\CurrentSchema::ADDED_DATE_SUCCEEDED_REASONS) * 2, substr_count(LibraryAddedDates::FILE_SQL, "', '") + 2);
+
+        self::assertSame([
+            'SEARCH mf USING INTEGER PRIMARY KEY (rowid=?)',
+            'SEARCH mfsad USING INTEGER PRIMARY KEY (rowid=?)',
+            'SEARCH mffm USING INTEGER PRIMARY KEY (rowid=?)',
+        ], $steps);
+    }
+
+    /**
+     * The kept date of every file is the one the walk through its versions gives, after every kind of
+     * write the triggers follow: a file added to a line, ended for a newer version or any other way,
+     * found again, given another modified time, moved to another line or to none, and removed.
+     */
+    public function testTheKeptDateIsTheDateTheWalkThroughEachFilesVersionsGives(): void
+    {
+        mt_srand(808);
+        $succeeded = \App\Core\Database\Schema\CurrentSchema::ADDED_DATE_SUCCEEDED_REASONS;
+        $other = [DeleteReason::TRASHED, 'missing', null];
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES
+            (2, 1, 'media', '" . self::NOW . "', '" . self::NOW . "'), (3, 1, 'media', '" . self::NOW . "', '" . self::NOW . "')");
+        $ids = [];
+        $next = 10;
+        for ($write = 0; $write < 600; ++$write) {
+            $id = $ids === [] ? 0 : $ids[mt_rand(0, count($ids) - 1)];
+            $mtime = mt_rand(0, 9) === 0 ? 0 : self::FIRST_ADDED + mt_rand(-400, 400) * 86400;
+            $kind = $ids === [] ? 0 : mt_rand(0, 7);
+            if ($kind <= 1) {
+                $item = mt_rand(0, 6) === 0 ? 'NULL' : (string) mt_rand(1, 3);
+                // A file that names an id below the last one lands between the rows of its line.
+                $newId = ($kind === 1 && $next > 12 ? $this->freeIdBelow($next) : null) ?? $next++;
+                $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+                    VALUES ({$newId}, {$item}, '/x/{$newId}.mkv', '{$newId}.mkv', 'mkv', 5, {$mtime}, '" . self::NOW . "')");
+                $ids[] = $newId;
+            } elseif ($kind === 2) {
+                $reason = $succeeded[mt_rand(0, count($succeeded) - 1)];
+                $this->exec("UPDATE media_files SET deleted_at = '" . self::NOW . "', deleted_reason = '{$reason}' WHERE id = {$id}");
+            } elseif ($kind === 3) {
+                $reason = $other[mt_rand(0, count($other) - 1)];
+                $this->exec("UPDATE media_files SET deleted_at = '" . self::NOW . "', deleted_reason = " . ($reason === null ? 'NULL' : "'{$reason}'") . " WHERE id = {$id}");
+            } elseif ($kind === 4) {
+                $this->exec("UPDATE media_files SET deleted_at = NULL WHERE id = {$id}");
+            } elseif ($kind === 5) {
+                $this->exec("UPDATE media_files SET file_mtime = {$mtime} WHERE id = {$id}");
+            } elseif ($kind === 6) {
+                $item = mt_rand(0, 4) === 0 ? 'NULL' : (string) mt_rand(1, 3);
+                $this->exec("UPDATE media_files SET media_item_id = {$item} WHERE id = {$id}");
+            } else {
+                $this->exec("DELETE FROM media_files WHERE id = {$id}");
+                $ids = array_values(array_diff($ids, [$id]));
+            }
+
+            $differ = $this->db->query('SELECT mf.id, ' . LibraryAddedDates::FILE_SQL . ' AS kept, ' . self::WALK_SQL . ' AS walked
+                FROM media_files mf WHERE ' . LibraryAddedDates::FILE_SQL . ' IS NOT ' . self::WALK_SQL);
+            self::assertNotFalse($differ);
+            $row = $differ->fetchArray(SQLITE3_ASSOC);
+            self::assertFalse($row, 'After write ' . $write . ', file ' . json_encode($row) . ' is dated otherwise than its versions date it.');
+            self::assertSame(0, RowCast::int($this->db->querySingle('SELECT COUNT(*) FROM media_file_first_mtimes WHERE media_file_id NOT IN (SELECT id FROM media_files)')), 'After write ' . $write . ', a kept date names no file.');
+        }
+        self::assertGreaterThan(0, RowCast::int($this->db->querySingle('SELECT COUNT(*) FROM media_file_first_mtimes')), 'Some file is dated by an earlier version.');
     }
 
     /**
@@ -182,6 +273,14 @@ final class LibraryAddedDatesTest extends TestCase
     private function fileAdded(int $id): int
     {
         return RowCast::int($this->db->querySingle('SELECT ' . LibraryAddedDates::FILE_SQL . ' FROM media_files mf WHERE mf.id = ' . $id));
+    }
+
+    /** An id below `$next` that no row holds, so a new row lands between the rows of a line, or null when the one tried is held. */
+    private function freeIdBelow(int $next): ?int
+    {
+        $id = mt_rand(10, $next - 1);
+
+        return RowCast::int($this->db->querySingle('SELECT COUNT(*) FROM media_files WHERE id = ' . $id)) === 0 ? $id : null;
     }
 
     private function path(string $name): string

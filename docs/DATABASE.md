@@ -550,6 +550,18 @@ the merge of the connection's titles, and `ConnectionUseOwedDuty` starts it when
 after this step, which records every media server connection that is already off or deleted and
 holds a file row. Until the run reaches a file, the file keeps the date it had.
 
+`V365FileFirstModifiedTimes` keeps the oldest modified time of the versions of each file's line in
+`media_file_first_mtimes`, which File Added reads when no media server dates a file, so the read is
+one primary key lookup rather than a walk through the file's earlier versions. A row exists only for
+a file whose oldest version is older than itself, or whose own time is a placeholder before 1990, and
+three triggers on `media_files` that `CurrentSchema::FILE_FIRST_MODIFIED_TRIGGERS` names keep it. A
+row added, removed, moved to another line, given another modified time, or that ends or comes back
+works out again its own row and the rows after it on its line up to the next row that starts a file
+again, because only those can follow it. A line that holds no other row pays only the WHEN test, so
+a first scan pays nothing more. The step fills the table for every file the database holds with the
+date the walk gave, and `app_table_changes` counts its writes, because File Added is a field a
+filter reads.
+
 The step also makes `connection_owed_title_merges`, one row for each connection that a save turned
 on or off, deleted, marked missing, or brought back, with an AUTOINCREMENT `id`. Such a save used
 to owe the merge of every title the connection holds a row of inside its own transaction, which

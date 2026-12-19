@@ -375,6 +375,12 @@ final class CurrentSchema
             /* sql-identifier: currentAddedDateStatements() returns only literal DDL */
             $this->db->exec($addedDateSql);
         }
+        // The oldest modified time of the versions of each file's line, which File Added reads. See
+        // V365FileFirstModifiedTimes.
+        foreach (self::fileFirstModifiedStatements() as $sql) {
+            /* sql-identifier: fileFirstModifiedStatements() returns only literal DDL */
+            $this->db->exec($sql);
+        }
 
         // The library registry, one row per (connection_id, remote_library_id). It holds the
         // plain-scan freshness gate and is the single source of a library's `title`. See
@@ -3506,6 +3512,111 @@ SQL;
         'media_files_title_added_inserted', 'media_files_title_added_updated', 'media_files_title_added_deleted',
         'mediamanager_titles_added_inserted', 'mediamanager_titles_added_updated', 'mediamanager_titles_added_deleted',
         'mediaserver_titles_added_inserted', 'mediaserver_titles_added_updated', 'mediaserver_titles_added_deleted',
+    ];
+
+    /**
+     * The oldest modified time of the versions of each file's line, which File Added reads when no
+     * media server dates the file, see {@see \App\Library\Statistics\LibraryAddedDates::FILE_SQL}.
+     *
+     * A file's versions are the rows of its `media_items` line that came one after another up to it:
+     * walking back from the file by id, every row that ended because a newer version took its place
+     * (see {@see ADDED_DATE_SUCCEEDED_REASONS}), up to the first row that is live or ended any other
+     * way, such as a file deleted and later found again at the same path, which starts the file again.
+     * A modified time before 1990 never counts. `media_file_first_mtimes` holds a row only for a file
+     * whose oldest version is older than its own modified time, or whose own time is a placeholder,
+     * so a file Tabularr never rewrote, renamed, or moved has none and reads its own time.
+     *
+     * Three triggers on `media_files` keep it, so no writer can leave a date stale. A row that is
+     * added, removed, moved to another line, given another modified time, or that ends or comes back,
+     * works out again its own row and the rows after it on its line up to the next row that starts a
+     * file again, because only those can follow it. A change on a line that holds no other row pays
+     * only the trigger's WHEN test, which is every file of a first scan.
+     *
+     * @return list<string>
+     */
+    public static function fileFirstModifiedStatements(): array
+    {
+        $since = self::ADDED_DATE_FILE_SINCE;
+        $reasons = "('" . implode("', '", self::ADDED_DATE_SUCCEEDED_REASONS) . "')";
+        // Whether the row `$row` ended because a newer version took its place, as 0 or 1.
+        $succeeded = static fn(string $row): string => "({$row}.deleted_at IS NOT NULL AND IFNULL({$row}.deleted_reason, '') IN {$reasons})";
+        // The oldest modified time of the versions of `m`'s line up to `m`.
+        $first = "(SELECT MIN(v.file_mtime) FROM media_files v
+              WHERE v.media_item_id = m.media_item_id AND v.id <= m.id AND v.file_mtime >= {$since}
+                AND v.id > IFNULL((SELECT MAX(b.id) FROM media_files b
+                                    WHERE b.media_item_id = m.media_item_id AND b.id < m.id AND NOT " . $succeeded('b') . '), -1))';
+        // The id of the first row after `$after` on line `$item` that starts a file again, the last row that can follow a change.
+        $last = static fn(string $item, string $after): string => "IFNULL((SELECT MIN(b.id) FROM media_files b
+                WHERE b.media_item_id = {$item} AND b.id > {$after} AND NOT " . $succeeded('b') . '), 9223372036854775807)';
+        // Works out again the rows of line `$item` from id `$from` to the row `$last` names.
+        $recompute = static fn(string $item, string $from, string $after, string $also = 'true'): string => "DELETE FROM media_file_first_mtimes
+         WHERE {$also} AND media_file_id IN (SELECT id FROM media_files WHERE media_item_id = {$item} AND id BETWEEN {$from} AND " . $last($item, $after) . ");
+        INSERT INTO media_file_first_mtimes (media_file_id, first_mtime)
+        SELECT id, first_mtime FROM (
+            SELECT m.id, m.file_mtime, {$first} AS first_mtime FROM media_files m
+             WHERE {$also} AND m.media_item_id = {$item} AND m.id BETWEEN {$from} AND " . $last($item, $after) . "
+        ) WHERE first_mtime IS NOT NULL AND first_mtime IS NOT (CASE WHEN file_mtime >= {$since} THEN file_mtime END);";
+
+        return [
+            'CREATE TABLE IF NOT EXISTS media_file_first_mtimes (
+                media_file_id INTEGER PRIMARY KEY,
+                first_mtime   INTEGER NOT NULL
+            )',
+            "CREATE TRIGGER IF NOT EXISTS media_files_first_mtime_inserted
+    AFTER INSERT ON media_files
+    WHEN NEW.media_item_id IS NOT NULL
+     AND EXISTS (SELECT 1 FROM media_files p WHERE p.media_item_id = NEW.media_item_id AND p.id <> NEW.id)
+    BEGIN
+        " . $recompute('NEW.media_item_id', 'NEW.id', 'NEW.id') . "
+    END",
+            "CREATE TRIGGER IF NOT EXISTS media_files_first_mtime_updated
+    AFTER UPDATE OF media_item_id, file_mtime, deleted_at, deleted_reason ON media_files
+    WHEN (OLD.media_item_id IS NOT NEW.media_item_id OR OLD.file_mtime IS NOT NEW.file_mtime
+          OR " . $succeeded('OLD') . ' IS NOT ' . $succeeded('NEW') . ")
+     AND (EXISTS (SELECT 1 FROM media_files p WHERE p.media_item_id IN (OLD.media_item_id, NEW.media_item_id) AND p.id <> NEW.id)
+          OR EXISTS (SELECT 1 FROM media_file_first_mtimes WHERE media_file_id = OLD.id))
+    BEGIN
+        DELETE FROM media_file_first_mtimes WHERE media_file_id = OLD.id;
+        " . $recompute('OLD.media_item_id', 'OLD.id + 1', 'OLD.id', 'OLD.media_item_id IS NOT NEW.media_item_id') . "
+        " . $recompute('NEW.media_item_id', 'NEW.id', 'NEW.id') . "
+    END",
+            "CREATE TRIGGER IF NOT EXISTS media_files_first_mtime_deleted
+    AFTER DELETE ON media_files
+    WHEN EXISTS (SELECT 1 FROM media_file_first_mtimes WHERE media_file_id = OLD.id)
+      OR EXISTS (SELECT 1 FROM media_files p WHERE p.media_item_id = OLD.media_item_id AND p.id > OLD.id)
+    BEGIN
+        DELETE FROM media_file_first_mtimes WHERE media_file_id = OLD.id;
+        " . $recompute('OLD.media_item_id', 'OLD.id + 1', 'OLD.id') . "
+    END",
+        ];
+    }
+
+    /**
+     * Fills `media_file_first_mtimes` for every file a database holds, as its triggers keep it, see
+     * {@see fileFirstModifiedStatements()}. Only a line of two rows or more can hold a file whose
+     * oldest version is not itself.
+     */
+    public static function fileFirstModifiedFillSql(): string
+    {
+        $since = self::ADDED_DATE_FILE_SINCE;
+        $reasons = "('" . implode("', '", self::ADDED_DATE_SUCCEEDED_REASONS) . "')";
+
+        return "INSERT OR REPLACE INTO media_file_first_mtimes (media_file_id, first_mtime)
+        SELECT id, first_mtime FROM (
+            SELECT m.id, m.file_mtime,
+                   (SELECT MIN(v.file_mtime) FROM media_files v
+                     WHERE v.media_item_id = m.media_item_id AND v.id <= m.id AND v.file_mtime >= {$since}
+                       AND v.id > IFNULL((SELECT MAX(b.id) FROM media_files b
+                                           WHERE b.media_item_id = m.media_item_id AND b.id < m.id
+                                             AND NOT (b.deleted_at IS NOT NULL AND IFNULL(b.deleted_reason, '') IN {$reasons})), -1)) AS first_mtime
+              FROM media_files m
+             WHERE m.media_item_id IN (SELECT media_item_id FROM media_files WHERE media_item_id IS NOT NULL GROUP BY media_item_id HAVING COUNT(*) > 1)
+        ) WHERE first_mtime IS NOT NULL AND first_mtime IS NOT (CASE WHEN file_mtime >= {$since} THEN file_mtime END)";
+    }
+
+    /** The names of the triggers {@see fileFirstModifiedStatements()} creates. */
+    public const array FILE_FIRST_MODIFIED_TRIGGERS = [
+        'media_files_first_mtime_inserted', 'media_files_first_mtime_updated', 'media_files_first_mtime_deleted',
     ];
 
     /**
