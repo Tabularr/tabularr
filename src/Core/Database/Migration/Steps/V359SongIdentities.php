@@ -333,7 +333,7 @@ final class V359SongIdentities implements MigrationStep
                 'SELECT COALESCE((SELECT e.id FROM media_entries e JOIN media_volumes v ON v.id = e.media_volume_id
                                    WHERE v.media_title_id = :title AND v.number = :disc AND e.number = :number), 0)',
                 [':title' => $bindings[':title'], ':disc' => $bindings[':disc'], ':number' => $bindings[':number']],
-                'V359SongIdentities track id',
+                'V359SongIdentities track to link',
                 $category,
             );
             if ($entry->isFailure() || $entry->getValue() < 1) {
