@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Updates;
 
 use App\Core\AppVersion;
-use App\Core\ReleaseFile;
 use App\Core\Models\ReaderMessage;
+use App\Core\ReleaseFile;
 
 /**
  * Whether a downloaded Windows Setup is the one the signed update feed lists for a version.

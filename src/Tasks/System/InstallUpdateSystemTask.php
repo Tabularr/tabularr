@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Tasks\System;
 
 use App\Core\AppVersion;
-use App\Core\Lifecycle\InstallShape;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use App\Backup\SetAsideFile;
 use App\Core\Utils\Cast;
 use App\Web\Config\Icon;
 use App\Web\Config\SettingsPage;
@@ -49,7 +50,7 @@ $libraryListDirDefault = Cast::toString($libraryListDirDefault ?? '');
 $libraryListDir = Cast::toString($libraryListDir ?? '');
 $libraryListWarning = Cast::toString($libraryListWarning ?? '');
 $restoreReportHtml = Cast::toString($restoreReportHtml ?? '');
-$setAsideFiles = array_values(array_filter(is_array($setAsideFiles ?? null) ? $setAsideFiles : [], static fn(mixed $file): bool => $file instanceof \App\Backup\SetAsideFile));
+$setAsideFiles = array_values(array_filter(is_array($setAsideFiles ?? null) ? $setAsideFiles : [], static fn(mixed $file): bool => $file instanceof SetAsideFile));
 // The raw token keeps its name and the escaped one says so, because the two dialog
 // partials at the foot of the page escape it themselves.
 $csrfToken = Cast::toString($_SESSION['_csrf_token'] ?? '');
