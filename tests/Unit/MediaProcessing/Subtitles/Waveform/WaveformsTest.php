@@ -55,6 +55,7 @@ final class WaveformsTest extends TestCase
 
         $found = $this->waveforms($store, $reader)->of(7, $this->video, static fn(): bool => false);
 
+        self::assertTrue($found->isSuccess());
         self::assertEquals(new Waveform("\x01", 0), $found->getValue());
     }
 
@@ -68,6 +69,7 @@ final class WaveformsTest extends TestCase
 
         $read = $this->waveforms($store, $reader)->of(7, $this->video, static fn(): bool => false);
 
+        self::assertTrue($read->isSuccess());
         self::assertEquals(new Waveform("\x02\x03", 1), $read->getValue());
     }
 

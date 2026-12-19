@@ -11,6 +11,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\RowCast;
 use App\MediaProcessing\Subtitles\Waveform\Waveform;
 use App\MediaProcessing\Subtitles\Waveform\WaveformStore;
 use PHPUnit\Framework\TestCase;
@@ -72,7 +73,7 @@ final class WaveformStoreTest extends TestCase
 
     public function testAFileThatChangedHasNoWaveform(): void
     {
-        $this->store->save(1, 5000, 1_700_000_000, new Waveform("\x01", 0), 10);
+        self::assertTrue($this->store->save(1, 5000, 1_700_000_000, new Waveform("\x01", 0), 10)->isSuccess());
 
         self::assertNull($this->store->find(1, 5001, 1_700_000_000)->getValue());
         self::assertNull($this->store->find(1, 5000, 1_700_000_001)->getValue());
@@ -81,8 +82,8 @@ final class WaveformStoreTest extends TestCase
 
     public function testAReadAgainReplacesTheKeptWaveform(): void
     {
-        $this->store->save(1, 5000, 1_700_000_000, new Waveform("\x01", 0), 10);
-        $this->store->save(1, 6000, 1_700_000_500, new Waveform("\x02\x03", 1), 20);
+        self::assertTrue($this->store->save(1, 5000, 1_700_000_000, new Waveform("\x01", 0), 10)->isSuccess());
+        self::assertTrue($this->store->save(1, 6000, 1_700_000_500, new Waveform("\x02\x03", 1), 20)->isSuccess());
 
         self::assertEquals(new Waveform("\x02\x03", 1), $this->store->find(1, 6000, 1_700_000_500)->getValue());
         self::assertSame(1, $this->value('SELECT COUNT(*) FROM runtime.cache_waveforms'));
@@ -92,7 +93,7 @@ final class WaveformStoreTest extends TestCase
     {
         $now = 1_800_000_000;
         foreach ([1, 2, 3] as $id) {
-            $this->store->save($id, 5000, 1_700_000_000, new Waveform("\x01", 0), 10);
+            self::assertTrue($this->store->save($id, 5000, 1_700_000_000, new Waveform("\x01", 0), 10)->isSuccess());
         }
         $this->usedAt(1, $now - 91 * self::DAY);
         $this->usedAt(2, $now - 89 * self::DAY);
@@ -101,6 +102,7 @@ final class WaveformStoreTest extends TestCase
 
         $pruned = $this->store->prune($now);
 
+        self::assertTrue($pruned->isSuccess());
         self::assertSame(2, $pruned->getValue());
         self::assertSame([2], $this->ids());
     }
@@ -111,13 +113,13 @@ final class WaveformStoreTest extends TestCase
         $this->maxMb = 1;
         // Bytes that do not compress, so each waveform keeps about 450 KB.
         foreach ([1, 2, 3] as $id) {
-            $this->store->save($id, 5000, 1_700_000_000, new Waveform(random_bytes(450_000), 0), 10);
+            self::assertTrue($this->store->save($id, 5000, 1_700_000_000, new Waveform(random_bytes(450_000), 0), 10)->isSuccess());
         }
         $this->usedAt(1, $now - 3 * self::DAY);
         $this->usedAt(2, $now - self::DAY);
         $this->usedAt(3, $now - 2 * self::DAY);
 
-        $this->store->prune($now);
+        self::assertTrue($this->store->prune($now)->isSuccess());
 
         self::assertSame([2, 3], $this->ids(), 'The two most recently shown waveforms fit in 1 MB, and the third is dropped.');
     }
@@ -134,7 +136,7 @@ final class WaveformStoreTest extends TestCase
         $result = $this->db->query('SELECT media_file_id FROM runtime.cache_waveforms ORDER BY media_file_id');
         self::assertNotFalse($result);
         while (($row = $result->fetchArray(SQLITE3_NUM)) !== false) {
-            $ids[] = (int) $row[0];
+            $ids[] = RowCast::int($row[0]);
         }
 
         return $ids;
