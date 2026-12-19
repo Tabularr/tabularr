@@ -33,8 +33,12 @@ namespace Tabularr.Tray
     /// in its menu, and the click on either starts Setup, on the thread that drew it.
     ///
     /// The trays of two signed-in people ask one at a time: the one that creates the claim file asks, and
-    /// another says it waits, until the claim is gone. Each writes its answer to a file of its own, which the
-    /// service reads: asked, waiting, no, failed with the reason, or started.
+    /// another says it waits, until the claim is gone. Only a tray whose session is on a screen creates the
+    /// claim, which is the session at the computer's own screen or a remote session that is connected. A tray
+    /// in a session that is signed in but disconnected says it waits, and claims the request once its person
+    /// is back at a screen, because a prompt there would wait unseen while the person at the screen waited
+    /// for it. Each writes its answer to a file of its own, which the service reads: asked, waiting, no,
+    /// failed with the reason, or started.
     /// </summary>
     internal static class TrayUpdate
     {
@@ -67,11 +71,12 @@ namespace Tabularr.Tray
         private static Ready ready;
 
         /// <summary>
-        /// Looks for a request once, and checks its installer on a thread of its own when there is one. A
-        /// checked installer is offered through <paramref name="offer"/> with its version, and an offer whose
-        /// request the service took back is withdrawn through <paramref name="withdrawn"/>.
+        /// Looks for a request once, and checks its installer on a thread of its own when there is one and
+        /// <paramref name="onAScreen"/> says somebody can see this session. A checked installer is offered
+        /// through <paramref name="offer"/> with its version, and an offer whose request the service took back
+        /// is withdrawn through <paramref name="withdrawn"/>.
         /// </summary>
-        internal static void Look(string dataDir, string appRoot, Action<string> offer, Action withdrawn)
+        internal static void Look(string dataDir, string appRoot, bool onAScreen, Action<string> offer, Action withdrawn)
         {
             string updates = Path.Combine(dataDir, "runtime", "updates");
             string folder = Path.Combine(updates, "tray");
@@ -105,6 +110,13 @@ namespace Tabularr.Tray
             }
             string answer = Path.Combine(folder, "answer-" + token + "-" + Process.GetCurrentProcess().SessionId + "-" + WindowsIdentity.GetCurrent().User.Value + ".txt");
             string claim = Path.Combine(folder, "claim-" + token + ".txt");
+            if (!onAScreen)
+            {
+                // Nobody sees this session's screen, so the icon of a person at a screen asks, and this one
+                // asks once its own person is back at a screen.
+                Answer(answer, "waiting", "");
+                return;
+            }
             try
             {
                 using (new FileStream(claim, FileMode.CreateNew, FileAccess.Write, FileShare.Read))
