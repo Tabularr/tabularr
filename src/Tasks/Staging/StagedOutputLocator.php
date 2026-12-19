@@ -7,6 +7,7 @@ namespace App\Tasks\Staging;
 use App\Core\Files\DiskOps;
 use App\Core\Files\LinkAtEnd;
 use App\Core\Files\UnreachableRootGuard;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 
 /**
@@ -81,5 +82,24 @@ class StagedOutputLocator
         }
 
         return $realPath;
+    }
+
+    /**
+     * The real path of the file that waits in the row at `$tempPath`, held to the checks
+     * {@see playablePath()} holds an output to, so a file that waits in a Custom Folder outside
+     * every library is read where the row itself says it waits. Null when no file of the row
+     * waits at that path, and false when the share that holds it gives no answer.
+     */
+    public function waitingPath(int $stagedId, string $tempPath): string|false|null
+    {
+        $found = $this->stagedOutputs->find($stagedId)->log($this->resultHandler, __METHOD__);
+        $row = $found->isSuccess() ? $found->getValue() : null;
+        foreach ($row instanceof StagedOutput ? $row->files : [] as $index => $file) {
+            if ($file->role->holdsTemp() && PathNormalizer::equalsOnDisk($file->tempPath, $tempPath)) {
+                return $this->playablePath($stagedId, $index);
+            }
+        }
+
+        return null;
     }
 }

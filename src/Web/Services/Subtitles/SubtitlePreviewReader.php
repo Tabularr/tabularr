@@ -24,16 +24,16 @@ use App\MediaProcessing\Subtitles\SubtitleChangeReason;
 use App\MediaProcessing\Subtitles\SubtitleTextNormalizer;
 use App\Web\Http\OpenedFile;
 use App\Web\Http\Response;
-use App\Web\Services\Files\PlayableFileLocator;
 
 /**
  * Reads the cues of one subtitle source for the preview column, without waiting on a video.
  *
  * An external file is read once, from its real path behind the storage guard, after its size
- * is known. {@see PlayableFileLocator::locatePath()} holds it to the rule every file serve
- * follows, so a link to a file outside every library is not read. An
- * embedded track comes from the embedded text cache, which answers pending while the video
- * is extracted. An external `.sup` reads as timing, as a PGS track does.
+ * is known. {@see SubtitleFileLocator::locatePath()} holds it to the rule every file serve
+ * follows, so a link to a file outside every library is not read, while an SRT file that waits
+ * in Staged Files is read where its row says it waits. An embedded track comes from the embedded
+ * text cache, which answers pending while the video is extracted. An external `.sup` reads as
+ * timing, as a PGS track does.
  */
 final readonly class SubtitlePreviewReader
 {
@@ -43,7 +43,7 @@ final readonly class SubtitlePreviewReader
         private SubtitleTextNormalizer $normalizer,
         private PgsTimingReader $pgsTimingReader,
         private CueFactory $cueFactory,
-        private PlayableFileLocator $playableFileLocator,
+        private SubtitleFileLocator $subtitleFiles,
         private EmbeddedTextCache $embeddedTextCache,
         private EmbeddedTextCueReader $embeddedTextCueReader,
         private ResultHandler $resultHandler,
@@ -69,12 +69,12 @@ final readonly class SubtitlePreviewReader
             if ($extension !== 'sup' && !CueListLoader::canRead($extension)) {
                 return null;
             }
-            $realPath = $this->playableFileLocator->locatePath($source->path, 'subtitleFile');
+            $realPath = $this->subtitleFiles->locatePath($source->path, 'subtitleFile');
 
             return $realPath instanceof Response ? $realPath : new SubtitleSourceFile($realPath, $extension === 'sup', true);
         }
 
-        $videoPath = $this->playableFileLocator->locate($source->videoId, 'subtitleFile');
+        $videoPath = $this->subtitleFiles->locate($source->videoId, 'subtitleFile');
         if ($videoPath instanceof Response) {
             return null;
         }
@@ -99,7 +99,7 @@ final readonly class SubtitlePreviewReader
             return SubtitlePreviewContent::unreadable(self::unreadableReason($source));
         }
 
-        $realPath = $this->playableFileLocator->locatePath($source->path, 'subtitlePreview');
+        $realPath = $this->subtitleFiles->locatePath($source->path, 'subtitlePreview');
         if ($realPath instanceof Response) {
             return SubtitlePreviewContent::failed(match ($realPath->getStatusCode()) {
                 403 => 'The file is a link to a file outside every library, which the preview does not read.',
@@ -178,7 +178,7 @@ final readonly class SubtitlePreviewReader
     private function readEmbedded(LocatedSubtitleSource $located): SubtitlePreviewContent
     {
         $source = $located->source;
-        $videoPath = $this->playableFileLocator->locate($source->videoId, 'subtitlePreview');
+        $videoPath = $this->subtitleFiles->locate($source->videoId, 'subtitlePreview');
         if ($videoPath instanceof Response) {
             return SubtitlePreviewContent::failed('The video cannot be found on disk.');
         }
