@@ -52,7 +52,11 @@ use App\Core\Utils\RowCast;
  * The split holds its memory to a batch of file rows on a library of any size, because the update
  * process runs under PHP's memory_limit and a step that runs out of it can never finish. It lists
  * its work in two temporary tables, which SQLite keeps out of PHP's memory, and then reads that
- * list, and the rows, events, items, and checks of one batch, a row at a time.
+ * list, and the rows, events, items, and checks of one batch, a row at a time. A batch ends only
+ * between items, so one item of many files, or the items of one title whose versions continue
+ * across them, can pass the batch's size; while side files go apart, such a batch is split by
+ * {@see FileLineageSplitPages} from temporary tables, with the same rows, so the split holds a few
+ * rows however many files one item holds.
  */
 final class FileLineageSplit
 {
@@ -92,7 +96,7 @@ final class FileLineageSplit
     private const int ROWS_PER_BATCH = 5000;
 
     /** The IDs bound to one statement, as a JSON list read through json_each. */
-    private const int IDS_PER_STATEMENT = 5000;
+    public const int IDS_PER_STATEMENT = 5000;
 
     /** @var array<string, int> */
     private array $counts = [];
@@ -103,12 +107,18 @@ final class FileLineageSplit
     /** @var array<string, bool> */
     private readonly array $mediaExtensions;
 
+    /**
+     * @param int $rowsInMemory the file rows of a batch the split reads into memory at most while side
+     *        files go apart, past which {@see FileLineageSplitPages} splits the batch from temporary
+     *        tables; a proof that both make the same rows passes 0
+     */
     public function __construct(
         private readonly SqliteStatementRunner $runner,
         private readonly LineageStatements $statements,
         private readonly bool $sideFilesApart,
         private readonly string $scope = self::SCOPE_ALL_BUT_EXTRAS,
         private readonly bool $firstFileKeepsItem = false,
+        private readonly int $rowsInMemory = 2 * self::ROWS_PER_BATCH,
     ) {
         $this->mediaExtensions = array_fill_keys(self::MEDIA_EXTENSIONS, true);
     }
@@ -133,9 +143,20 @@ final class FileLineageSplit
             if ($batch->isFailure()) {
                 return $batch;
             }
-            ['items' => $itemIds, 'first' => $firstTitle, 'last' => $after] = $batch->getValue();
+            ['items' => $itemIds, 'rows' => $rows, 'first' => $firstTitle, 'last' => $after] = $batch->getValue();
             if ($itemIds === []) {
                 break;
+            }
+            if ($this->sideFilesApart && $rows > $this->rowsInMemory) {
+                $paged = (new FileLineageSplitPages($this->runner, $this->statements, self::MEDIA_EXTENSIONS, $this->firstFileKeepsItem))
+                    ->split($itemIds, self::SUCCESSOR_REASONS, $now);
+                if ($paged->isFailure()) {
+                    return $paged;
+                }
+                foreach ($paged->getValue() as $kind => $count) {
+                    $this->counts[$kind] = ($this->counts[$kind] ?? 0) + $count;
+                }
+                continue;
             }
             $across = $this->acrossOf($firstTitle, $after[0]);
             if ($across->isFailure()) {
@@ -258,7 +279,7 @@ final class FileLineageSplit
      * lines of such a title can join rows of any of its items.
      *
      * @param array{0: int, 1: int} $after
-     * @return Result<array{items: list<int>, first: int, last: array{0: int, 1: int}}> No items once every batch was read.
+     * @return Result<array{items: list<int>, rows: int, first: int, last: array{0: int, 1: int}}> No items once every batch was read.
      */
     private function nextBatch(array $after): Result
     {
@@ -289,7 +310,7 @@ final class FileLineageSplit
             return $read;
         }
 
-        return Result::successWithArray(['items' => $items, 'first' => $first, 'last' => $last]);
+        return Result::successWithArray(['items' => $items, 'rows' => $rows, 'first' => $first, 'last' => $last]);
     }
 
     /**

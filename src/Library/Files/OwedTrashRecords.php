@@ -18,10 +18,12 @@ use App\Core\Utils\DbClock;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ProcessUtils;
 use App\Core\Utils\RowCast;
+use App\Library\Owed\OwedWorkLedger;
 use Override;
 
 /**
- * The record of a move into the trash, written before the move, `media_owed_trash_records`.
+ * The record of a move into the trash, written before the move, a row of the reason
+ * {@see OwedWorkLedger::TRASH_RECORD} in the owed work ledger.
  *
  * {@see owe()} runs before the bytes move. A ledger write of the same trash path deletes the
  * row through its trigger, in the transaction that records the copy, so the two never disagree.
@@ -31,8 +33,16 @@ use Override;
  */
 class OwedTrashRecords implements TrashMoveRecords
 {
-    private const string COLUMNS_OF_O = 'o.id, o.trash_path, o.source_path, o.anchor_path, o.role, o.media_file_id, o.original_path, '
-        . 'o.held_title_path, o.job_id, o.task_key, o.owner_pid, o.owner_start, o.created_at';
+    private const string COLUMNS_OF_O = "o.id, o.subject_path AS trash_path, json_extract(o.detail, '$.source_path') AS source_path, "
+        . "json_extract(o.detail, '$.anchor_path') AS anchor_path, json_extract(o.detail, '$.role') AS role, o.subject_id AS media_file_id, "
+        . "json_extract(o.detail, '$.original_path') AS original_path, json_extract(o.detail, '$.held_title_path') AS held_title_path, "
+        . "CAST(o.source AS INTEGER) AS job_id, json_extract(o.detail, '$.task_key') AS task_key, json_extract(o.detail, '$.owner_pid') AS owner_pid, "
+        . "json_extract(o.detail, '$.owner_start') AS owner_start, o.written_at AS created_at";
+
+    /** The rows of the trash records with the status and task of each one's run, `j`. */
+    private const string FROM_O = "FROM scan_owed_work_items o
+               LEFT JOIN jobs j ON j.id = CAST(o.source AS INTEGER)
+              WHERE o.reason = 'trash-record'";
 
     private readonly SqliteStatementRunner $runner;
 
@@ -45,6 +55,7 @@ class OwedTrashRecords implements TrashMoveRecords
         MainDatabase $mainDatabase,
         SqliteRunnerFactory $sqliteRunnerFactory,
         LoggerInterface $logger,
+        private readonly OwedWorkLedger $ledger,
     ) {
         $this->db = $mainDatabase->getDb();
         $this->runner = $sqliteRunnerFactory->createStatementRunner($this->db, $logger, SqliteRetryPolicy::defaultWrite());
@@ -64,12 +75,17 @@ class OwedTrashRecords implements TrashMoveRecords
         $jobId = $hint->jobId > 0 ? $hint->jobId : max(0, (int) getenv('TASK_JOB_ID'));
 
         // The record is on disk before the file moves, so a power cut after the move finds it.
-        $written = $this->db->withSyncedCommits(fn(): Result => $this->runner->executeReturning(
-            'INSERT INTO media_owed_trash_records
-                (trash_path, source_path, anchor_path, role, media_file_id, original_path, held_title_path, job_id, task_key, owner_pid, owner_start, created_at)
-             VALUES (:trash, :source, :anchor, :role, :file, :original, :held, :job, :task, :pid, :start, :created)
-             RETURNING id',
+        $written = $this->db->withSyncedCommits(fn(): Result => $this->ledger->write(fn(int $seq): Result => $this->runner->executeReturning(
+            "INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, detail, written_at, written_seq)
+             VALUES (:reason, :job, :file, :trash,
+                     json_object('source_path', :source, 'anchor_path', :anchor, 'role', :role, 'original_path', :original,
+                                 'held_title_path', :held, 'task_key', :task, 'owner_pid', :pid, 'owner_start', :start),
+                     :created, :seq)
+             ON CONFLICT(reason, source, subject_id, subject_path) DO UPDATE SET detail = excluded.detail, written_at = excluded.written_at, written_seq = excluded.written_seq
+             RETURNING id",
             [
+                ':reason'   => [OwedWorkLedger::TRASH_RECORD, SQLITE3_TEXT],
+                ':seq'      => [$seq, SQLITE3_INTEGER],
                 ':trash'    => [PathNormalizer::normalize($trashPath), SQLITE3_TEXT],
                 ':source'   => [PathNormalizer::normalize($sourcePath), SQLITE3_TEXT],
                 ':anchor'   => [PathNormalizer::normalize($anchorPath), SQLITE3_TEXT],
@@ -77,7 +93,7 @@ class OwedTrashRecords implements TrashMoveRecords
                 ':file'     => [max(0, $hint->mediaFileId), SQLITE3_INTEGER],
                 ':original' => [$hint->originalPath === null ? null : PathNormalizer::normalize($hint->originalPath), $hint->originalPath === null ? SQLITE3_NULL : SQLITE3_TEXT],
                 ':held'     => [$hint->heldTitlePath === null ? null : PathNormalizer::normalize($hint->heldTitlePath), $hint->heldTitlePath === null ? SQLITE3_NULL : SQLITE3_TEXT],
-                ':job'      => [$jobId, SQLITE3_INTEGER],
+                ':job'      => [(string) $jobId, SQLITE3_TEXT],
                 ':task'     => [$hint->taskKey, SQLITE3_TEXT],
                 ':pid'      => [$pid, SQLITE3_INTEGER],
                 ':start'    => [$start, SQLITE3_TEXT],
@@ -85,7 +101,7 @@ class OwedTrashRecords implements TrashMoveRecords
             ],
             'owe trash record',
             LogCategory::forClass(self::class),
-        ));
+        ), 'owe trash record'));
         if ($written->isFailure()) {
             return $written;
         }
@@ -103,8 +119,8 @@ class OwedTrashRecords implements TrashMoveRecords
     public function forget(string $trashPath): Result
     {
         return $this->runner->execute(
-            'DELETE FROM media_owed_trash_records WHERE trash_path = :trash',
-            [':trash' => [PathNormalizer::normalize($trashPath), SQLITE3_TEXT]],
+            'DELETE FROM scan_owed_work_items WHERE reason = :reason AND subject_path = :trash',
+            [':reason' => [OwedWorkLedger::TRASH_RECORD, SQLITE3_TEXT], ':trash' => [PathNormalizer::normalize($trashPath), SQLITE3_TEXT]],
             'forget owed trash record',
             LogCategory::forClass(self::class),
         );
@@ -118,9 +134,10 @@ class OwedTrashRecords implements TrashMoveRecords
     public function recordsCopyOf(string $trashPath, string $sourcePath): Result
     {
         $read = $this->runner->fetchOne(
-            'SELECT EXISTS (SELECT 1 FROM media_owed_trash_records WHERE trash_path = :trash AND source_path = :source)
-                 OR EXISTS (SELECT 1 FROM task_trash_copies WHERE trash_path = :trash AND (original_path = :source OR source_path = :source)) AS named',
+            "SELECT EXISTS (SELECT 1 FROM scan_owed_work_items WHERE reason = :reason AND subject_path = :trash AND json_extract(detail, '$.source_path') = :source)
+                 OR EXISTS (SELECT 1 FROM task_trash_copies WHERE trash_path = :trash AND (original_path = :source OR source_path = :source)) AS named",
             [
+                ':reason' => [OwedWorkLedger::TRASH_RECORD, SQLITE3_TEXT],
                 ':trash'  => [PathNormalizer::normalize($trashPath), SQLITE3_TEXT],
                 ':source' => [PathNormalizer::normalize($sourcePath), SQLITE3_TEXT],
             ],
@@ -140,8 +157,8 @@ class OwedTrashRecords implements TrashMoveRecords
     public function delete(int $id): Result
     {
         return $this->runner->execute(
-            'DELETE FROM media_owed_trash_records WHERE id = :id',
-            [':id' => [$id, SQLITE3_INTEGER]],
+            'DELETE FROM scan_owed_work_items WHERE id = :id AND reason = :reason',
+            [':id' => [$id, SQLITE3_INTEGER], ':reason' => [OwedWorkLedger::TRASH_RECORD, SQLITE3_TEXT]],
             'delete owed trash record',
             LogCategory::forClass(self::class),
         );
@@ -156,12 +173,18 @@ class OwedTrashRecords implements TrashMoveRecords
     #[Override]
     public function releaseTitle(int $jobId, string $titlePath): Result
     {
-        return $this->runner->execute(
-            'UPDATE media_owed_trash_records SET held_title_path = NULL WHERE job_id = :job AND held_title_path = :title',
-            [':job' => [$jobId, SQLITE3_INTEGER], ':title' => [PathNormalizer::normalize($titlePath), SQLITE3_TEXT]],
+        return $this->ledger->write(fn(int $seq): Result => $this->runner->execute(
+            "UPDATE scan_owed_work_items SET detail = json_set(detail, '$.held_title_path', NULL), written_seq = :seq
+              WHERE reason = :reason AND source = :job AND json_extract(detail, '$.held_title_path') = :title",
+            [
+                ':reason' => [OwedWorkLedger::TRASH_RECORD, SQLITE3_TEXT],
+                ':job'    => [(string) $jobId, SQLITE3_TEXT],
+                ':title'  => [PathNormalizer::normalize($titlePath), SQLITE3_TEXT],
+                ':seq'    => [$seq, SQLITE3_INTEGER],
+            ],
             'release held trash records',
             LogCategory::forClass(self::class),
-        );
+        ), 'release held trash records');
     }
 
     /**
@@ -174,9 +197,7 @@ class OwedTrashRecords implements TrashMoveRecords
     {
         $fetched = $this->runner->fetchAll(
             'SELECT ' . self::COLUMNS_OF_O . ", j.status AS run_status, COALESCE(j.task_key, '') AS run_task_key
-               FROM media_owed_trash_records o
-               LEFT JOIN jobs j ON j.id = o.job_id
-              WHERE o.id > :after ORDER BY o.id LIMIT " . SettingsRegistry::OWED_TRASH_RECORD_PAGE,
+               " . self::FROM_O . ' AND o.id > :after ORDER BY o.id LIMIT ' . SettingsRegistry::OWED_TRASH_RECORD_PAGE,
             [':after' => [$afterId, SQLITE3_INTEGER]],
             'owed trash records',
             LogCategory::forClass(self::class),
@@ -195,8 +216,8 @@ class OwedTrashRecords implements TrashMoveRecords
     /**
      * The rows of the moves this process made of files that went to the trash with another file,
      * such as a video's NFO files, oldest first, leaving out a move a Delete Title run holds for
-     * its title until the title leaves its media manager. The table holds only moves no ledger
-     * records yet, so it is small and read whole.
+     * its title until the title leaves its media manager. The reason holds only moves no ledger of
+     * the trash records yet, so it is small and read whole.
      *
      * @return Result<list<OwedTrashRecord>>
      */
@@ -205,9 +226,8 @@ class OwedTrashRecords implements TrashMoveRecords
         [$pid, $start] = $this->owner();
         $fetched = $this->runner->fetchAll(
             'SELECT ' . self::COLUMNS_OF_O . ", j.status AS run_status, COALESCE(j.task_key, '') AS run_task_key
-               FROM media_owed_trash_records o
-               LEFT JOIN jobs j ON j.id = o.job_id
-              WHERE o.role = :role AND o.owner_pid = :pid AND o.owner_start = :start AND o.held_title_path IS NULL
+               " . self::FROM_O . " AND json_extract(o.detail, '$.role') = :role AND json_extract(o.detail, '$.owner_pid') = :pid
+                AND json_extract(o.detail, '$.owner_start') = :start AND json_extract(o.detail, '$.held_title_path') IS NULL
               ORDER BY o.id",
             [
                 ':role'  => [TrashCopyRole::TRASHED_WITH, SQLITE3_TEXT],
@@ -238,9 +258,7 @@ class OwedTrashRecords implements TrashMoveRecords
     {
         $fetched = $this->runner->fetchAll(
             'SELECT ' . self::COLUMNS_OF_O . ", j.status AS run_status, COALESCE(j.task_key, '') AS run_task_key
-               FROM media_owed_trash_records o
-               LEFT JOIN jobs j ON j.id = o.job_id
-              WHERE o.media_file_id = :file ORDER BY o.id",
+               " . self::FROM_O . ' AND o.subject_id = :file ORDER BY o.id',
             [':file' => [$mediaFileId, SQLITE3_INTEGER]],
             'owed trash records of a file',
             LogCategory::forClass(self::class),
@@ -264,8 +282,8 @@ class OwedTrashRecords implements TrashMoveRecords
     public function any(): Result
     {
         return $this->runner->fetchScalarInt(
-            'SELECT EXISTS (SELECT 1 FROM media_owed_trash_records)',
-            [],
+            'SELECT EXISTS (SELECT 1 FROM scan_owed_work_items WHERE reason = :reason)',
+            [':reason' => [OwedWorkLedger::TRASH_RECORD, SQLITE3_TEXT]],
             'any owed trash record',
             LogCategory::forClass(self::class),
         );

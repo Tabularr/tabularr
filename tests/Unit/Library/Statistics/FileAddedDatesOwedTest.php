@@ -7,6 +7,7 @@ namespace Tests\Unit\Library\Statistics;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\RowCast;
+use App\Library\Owed\OwedWorkLedger;
 use App\Library\Statistics\FileAddedDatesOwed;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\LibraryMutationDatabaseTest;
@@ -139,7 +140,7 @@ final class FileAddedDatesOwedTest extends LibraryMutationDatabaseTest
             $this->lines[] = $line;
         });
 
-        return new FileAddedDatesOwed($this->main, $this->factory, $logger, new SettableMonotonicClock());
+        return new FileAddedDatesOwed($this->main, $this->factory, $logger, new SettableMonotonicClock(), new OwedWorkLedger($this->main, $logger, $this->factory));
     }
 
     /** @return array<int, int> */
@@ -164,7 +165,7 @@ final class FileAddedDatesOwedTest extends LibraryMutationDatabaseTest
     /** @return array<int, int> */
     private function owed(): array
     {
-        return $this->pairs('SELECT connection_id, after_file_id FROM connection_owed_file_dates ORDER BY connection_id');
+        return $this->pairs('SELECT connection_id, after_file_id FROM owed_file_dates ORDER BY connection_id');
     }
 
     /** @return array<int, int> */

@@ -50,7 +50,7 @@ final class MediaManagerDataPurge implements ConnectionDataPurge
         'DELETE FROM mediamanager_tags WHERE connection_id = :connection_id',
         'DELETE FROM mediamanager_auto_tag_rules WHERE connection_id = :connection_id',
         'DELETE FROM mediamanager_empty_tag_catalogs WHERE connection_id = :connection_id',
-        'DELETE FROM mediamanager_owed_paths WHERE connection_id = :connection_id',
+        "DELETE FROM scan_owed_work_items WHERE reason = 'media-manager-path' AND source = CAST(:connection_id AS TEXT)",
         'DELETE FROM mediamanager_released_titles WHERE connection_id = :connection_id',
         'DELETE FROM "runtime"."mediamanager_library_fills" WHERE connection_id = :connection_id',
         'DELETE FROM "runtime"."mediamanager_artist_folders" WHERE connection_id = :connection_id',

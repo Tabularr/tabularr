@@ -13,6 +13,7 @@ use App\Library\Merge\ConnectionUseOwedMerges;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
 use App\Library\Merge\MediaTitleOwedMerges;
 use App\Library\Merge\TypeChangeOwedMerges;
+use App\Library\Owed\OwedWorkLedger;
 use Tests\Support\SeriesTextDatabaseTest;
 
 /**
@@ -44,7 +45,7 @@ final class ConnectionUseOwedMergesTest extends SeriesTextDatabaseTest
         $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, title, created_at, updated_at)
             VALUES (" . $this->entryId(1, 1, 1) . ", 8, 'plex', 'Plex name', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec("INSERT INTO media_title_metadata_choices (media_title_id, first_source, chosen_at) VALUES (1, 'themoviedb', '" . self::NOW . "')");
-        $this->owed = new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory);
+        $this->owed = new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory));
         $this->connections = new ConnectionRepository(
             $this->main,
             $this->factory,
@@ -161,16 +162,16 @@ final class ConnectionUseOwedMergesTest extends SeriesTextDatabaseTest
         // The first title the repayment owes stands for the moment a second save records the
         // connection again, between the repayment's read of the record and its settling.
         $this->exec('CREATE TEMP TABLE changed_again (done INTEGER)');
-        $this->exec("CREATE TEMP TRIGGER change_again AFTER INSERT ON media_title_owed_merges
-            WHEN NOT EXISTS (SELECT 1 FROM changed_again)
+        $this->exec("CREATE TEMP TRIGGER change_again AFTER INSERT ON main.scan_owed_work_items
+            WHEN NEW.reason = 'title-merge' AND NOT EXISTS (SELECT 1 FROM changed_again)
             BEGIN
                 INSERT INTO changed_again VALUES (1);
                 UPDATE connections SET enabled = 1 WHERE config_key = 'tmdb-3';
             END");
         $this->exec("CREATE TEMP TRIGGER record_again AFTER UPDATE OF enabled ON connections
             BEGIN
-                DELETE FROM connection_owed_title_merges WHERE connection_id = NEW.id;
-                INSERT INTO connection_owed_title_merges (connection_id) VALUES (NEW.id);
+                DELETE FROM owed_connection_title_merges WHERE connection_id = NEW.id;
+                INSERT INTO owed_connection_title_merges (connection_id) VALUES (NEW.id);
             END");
 
         $owed = $this->owed->oweRecordedConnections();
@@ -197,7 +198,7 @@ final class ConnectionUseOwedMergesTest extends SeriesTextDatabaseTest
     /** A connection recorded while it held titles, which it no longer holds, is settled with nothing owed. */
     public function testAConnectionThatHoldsNothingIsSettledWithNothingOwed(): void
     {
-        $this->exec("INSERT INTO connection_owed_title_merges (connection_id) VALUES (4)");
+        $this->exec("INSERT INTO owed_connection_title_merges (connection_id) VALUES (4)");
         $this->exec('DELETE FROM metadataprovider_titles WHERE connection_id = 4');
 
         $owed = $this->owed->oweRecordedConnections();
@@ -240,7 +241,7 @@ final class ConnectionUseOwedMergesTest extends SeriesTextDatabaseTest
     /** @return list<int> The connections recorded as turned on or off, whose titles a repayment owes a merge. */
     private function recorded(): array
     {
-        return array_map(static fn(array $row): int => RowCast::int($row['connection_id']), $this->rows('SELECT connection_id FROM connection_owed_title_merges ORDER BY connection_id'));
+        return array_map(static fn(array $row): int => RowCast::int($row['connection_id']), $this->rows('SELECT connection_id FROM owed_connection_title_merges ORDER BY connection_id'));
     }
 
     private function repay(): void
@@ -267,7 +268,7 @@ final class ConnectionUseOwedMergesTest extends SeriesTextDatabaseTest
     private function debts(): array
     {
         $debts = [];
-        foreach ($this->rows('SELECT media_title_id, data_went FROM media_title_owed_merges ORDER BY media_title_id') as $row) {
+        foreach ($this->rows('SELECT media_title_id, data_went FROM owed_title_merges ORDER BY media_title_id') as $row) {
             $debts[RowCast::int($row['media_title_id'])] = RowCast::int($row['data_went']);
         }
 

@@ -13,6 +13,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\MigrationFailureConnection;
+use Tests\Support\OwedTablesBeforeTheLedger;
 
 /**
  * Pins which titles the update owes a merge for a release date a search match gave: a title that
@@ -35,6 +36,8 @@ final class V329SearchMatchDatesLeaveTheTitleTest extends TestCase
         $this->logger = self::createStub(LoggerInterface::class);
         $this->ddl = new SchemaDdlOperations($main, $this->logger);
         (new CurrentSchema($main, $this->ddl))->create();
+        // The step was written against the owed tables V363 later moved into the owed work ledger.
+        OwedTablesBeforeTheLedger::create($this->db);
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'tmdb', 'TMDB', 'themoviedb')");
         foreach ([1, 2, 3, 4, 5] as $id) {
             $this->exec("INSERT INTO media_titles (id, title_path, created_at, updated_at) VALUES ({$id}, '/m/{$id}', 'now', 'now')");

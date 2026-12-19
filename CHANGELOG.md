@@ -612,6 +612,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The Tracklist names each release of an album other than the album's own.** The songs of
+  another release, such as a deluxe edition in the same album folder, come under a row that names
+  the release by its album tag, or by its MusicBrainz release ID when the songs hold no album tag.
+- **MediaInfo — A correction of how Tabularr reads a song's music tags reaches every song by
+  itself.** Each song keeps the music tags MediaInfo gave, so when a later version reads them
+  differently, the background runner works out the song's values again from what it kept, with no
+  new read of the file.
 - **Tasks — Picture subtitles are called image-based subtitles.** Every page and guide that said
   picture subtitle, such as the manual pages of Convert to MP4 and Repair Duration Mismatch, says
   image-based subtitle, as Edit Subtitles already did.
@@ -1221,6 +1228,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A file a task rewrote keeps the File Added date it was first added on.** A file that
+  Edit Tracks, Embed Subtitles, a conversion, a rename, or a move replaced with a new version took
+  the new version's modified time as its File Added date when no media server dates it, so the
+  Recently Added files and the Files view of the Added chart listed it as new. It now reads the
+  oldest modified time of the versions that came one after another up to it.
+- **Library — A lyrics file goes with its song.** A lyrics file of an album, such as `01 - Tide.lrc`
+  beside `01 - Tide.flac` or in a `Subs` folder below it, now goes on its song's line, as a subtitle
+  goes on its video's, so the song's History lists it. The update gives the lyrics
+  files a library already holds their songs, where the file names match in letter case, and the
+  next library scan of an album gives the rest.
 - **UI — A dialog opened from a menu gives the focus back to the menu's button.** Closing a dialog
   that a row of a menu opened, such as an entry of the Task Monitor's Files menu, put the focus on
   the dialog under it or the first control of the area, because the menu had closed. The focus now

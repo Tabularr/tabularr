@@ -19,6 +19,7 @@ use App\MediaServer\EpisodeOrders\ShowOrder;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\TaskRegistry;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\OwedTablesBeforeTheLedger;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -49,6 +50,8 @@ final class V310EpisodeOrderGroupRulesTest extends TestCase
         $this->main = new MainDatabase(new SystemMonotonicClock(), $config, $logger);
         $this->db = $this->main->getDb();
         (new CurrentSchema($this->main, new SchemaDdlOperations($this->main, $logger)))->create();
+        // The step was written against the owed tables V363 later moved into the owed work ledger.
+        OwedTablesBeforeTheLedger::create($this->db);
     }
 
     protected function tearDown(): void

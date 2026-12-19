@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Library\Merge;
 
 use App\Library\Merge\MediaTitleOwedMergeRepository;
+use App\Library\Owed\OwedWorkLedger;
 use Tests\Support\LibraryMutationDatabaseTest;
 
 /** The owed merges a delete of provider data writes, and the generation a settle must match. */
@@ -22,7 +23,7 @@ final class MediaTitleOwedMergeRepositoryTest extends LibraryMutationDatabaseTes
 
     public function testASettleRepaysOnlyTheGenerationItRead(): void
     {
-        $owed = new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory);
+        $owed = new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory));
         self::assertTrue($owed->owe([1, 2, 0])->isSuccess());
         $read = $owed->owed(10)->getValue();
         self::assertSame([1 => 1, 2 => 1], $read);

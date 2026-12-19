@@ -7,10 +7,12 @@ namespace App\MediaInfo;
 use App\Core\Utils\Cast;
 use App\Core\Utils\LanguageUtils;
 use App\MediaInfo\Models\MediaInfoAudio;
+use App\MediaInfo\Models\MediaInfoMusic;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoRecordBuilder;
 use App\MediaInfo\Models\MediaInfoText;
 use App\MediaInfo\Models\MediaInfoVideo;
+use App\MediaInfo\Parsing\MusicTagNormalizer;
 
 /**
  * Works out the values Tabularr stores from a MediaInfo read rather than reads, and keeps the version
@@ -21,8 +23,9 @@ use App\MediaInfo\Models\MediaInfoVideo;
  * clock and each video and audio track's start and length taken from its source
  * ({@see LateClockLength}), the bitrate of each video track and where it comes from
  * ({@see VideoBitrate}), each track's language as a two-letter code, whether an audio track carries
- * ReplayGain, and an Opus track's bitrate mode, which its encoder options give where MediaInfo gives
- * none. Every read goes through {@see derive()}, and the background runner's
+ * ReplayGain, an Opus track's bitrate mode, which its encoder options give where MediaInfo gives
+ * none, and the music tags of a song, which {@see MusicTagNormalizer} works out of the tags
+ * MediaInfo gave in its dialects. Every read goes through {@see derive()}, and the background runner's
  * MediaInfoDerivationDuty works out again, through {@see again()}, every file whose general row
  * stamps an older version. A track count MediaInfo leaves out is 0 as the read takes it, not by a
  * rule here, because a change of what a count of none means changes the saved rules that ask for it,
@@ -48,7 +51,7 @@ use App\MediaInfo\Models\MediaInfoVideo;
 final class MediaInfoDerivation
 {
     /** The version of the rules every read stores, which a fix of a rule raises with a new entry in {@see CHANGED}. */
-    public const int VERSION = 4;
+    public const int VERSION = 5;
 
     /**
      * The columns each version's rules changed, by table. Version 1 holds every value the rules work
@@ -76,6 +79,17 @@ final class MediaInfoDerivation
         // which is opusenc's default, a variable bitrate.
         4 => [
             'mediainfo_audio_tracks' => ['bit_rate_mode'],
+        ],
+        // The music tags, which the rules work out from the tags MediaInfo gave, kept in the music
+        // row's `given_json`, and for a row stored before that from the values it holds.
+        5 => [
+            'mediainfo_music_tags' => ['album', 'album_performer', 'album_performer_sort', 'track_title', 'track_position', 'track_position_total',
+                'part_position', 'part_position_total', 'performer', 'performer_sort', 'composer', 'composer_sort', 'conductor', 'lyricist', 'arranger',
+                'producer', 'mixer', 'remixer', 'label', 'genre', 'recorded_date', 'original_released_date', 'original_year', 'work', 'isrc', 'barcode',
+                'catalog_number', 'media', 'script', 'release_status', 'release_country', 'release_type', 'cover', 'cover_type', 'cover_mime',
+                'musicbrainz_artist_id', 'musicbrainz_album_artist_id', 'musicbrainz_release_id', 'musicbrainz_release_group_id',
+                'musicbrainz_recording_id', 'musicbrainz_track_id', 'musicbrainz_work_id', 'musicbrainz_disc_id', 'musicbrainz_original_artist_id',
+                'musicbrainz_original_album_id', 'disc_subtitle', 'acoustid_id'],
         ],
     ];
 
@@ -250,7 +264,7 @@ final class MediaInfoDerivation
         $builder->setTextTracks(array_map(static fn(MediaInfoText $track): MediaInfoText => $track->withDerived([
             'languageNormalized' => self::code($track->language, $languages),
         ]), $given->textTracks));
-        $builder->setMusic($given->music);
+        $builder->setMusic(self::music($given->music));
         if ($lateClock) {
             LateClockLength::apply($builder);
         }
@@ -411,6 +425,19 @@ final class MediaInfoDerivation
         );
 
         return $names !== [] && array_all($names, static fn(string $name): bool => in_array($name, self::OPUSENC_OPTIONS, true));
+    }
+
+    /**
+     * The music tags the rules work out of the tags MediaInfo gave, which `$music` keeps, or of the
+     * values it holds when it was stored before Tabularr kept those tags. A row whose tags hold no
+     * music tag any more keeps what it holds.
+     */
+    private static function music(?MediaInfoMusic $music): ?MediaInfoMusic
+    {
+        if ($music === null) {
+            return null;
+        }
+        return MusicTagNormalizer::fromGiven($music->given !== [] ? $music->given : MusicTagNormalizer::givenOfStored($music), $music->mediaFileId, $music) ?? $music;
     }
 
     /** A track's language as a two-letter code, or null for a track whose language is not known. */

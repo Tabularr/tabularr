@@ -18,6 +18,7 @@ use App\Core\Utils\Cast;
 use App\Library\TitleTags\Sync\TagSyncScheduleStore;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Connections\ClearsConnectionData;
+use Tests\Support\OwedWorkViews;
 use Tests\Support\Tasks\CreatesMigratedJobDatabase;
 
 /**
@@ -60,6 +61,7 @@ final class ConnectionDataClearsTest extends TestCase
         }
         $this->credit(10, 'Tmdb Person', 'actor', 4);
         $this->credit(10, 'Tag Performer', 'performer');
+        OwedWorkViews::create($this->db);
     }
 
     protected function tearDown(): void
@@ -80,7 +82,7 @@ final class ConnectionDataClearsTest extends TestCase
             ['media_title_id' => 12, 'name' => 'Gone From Plex'],
         ], $this->rows('SELECT c.media_title_id, p.name FROM media_title_people c JOIN people p ON p.id = c.person_id ORDER BY c.media_title_id, p.name'));
         self::assertSame(['Both', 'Gone From Plex', 'Plex Elsewhere', 'Tag Performer', 'Tmdb Person'], $this->column('SELECT name FROM people ORDER BY name'));
-        self::assertSame([10, 11], $this->column('SELECT media_title_id FROM media_title_owed_merges ORDER BY 1'), 'Each title that lost a source is owed a merge.');
+        self::assertSame([10, 11], $this->column('SELECT media_title_id FROM owed_title_merges ORDER BY 1'), 'Each title that lost a source is owed a merge.');
         self::assertCount(3, $this->rows('SELECT id FROM media_titles'));
     }
 
@@ -275,7 +277,7 @@ final class ConnectionDataClearsTest extends TestCase
         self::assertTrue($this->repository()->syncFromConfig($others, ['plex_a'])->isSuccess());
         self::assertTrue($this->repository()->syncFromConfig([$changed, ...$others])->isSuccess());
 
-        self::assertSame([10, 11, 12], $this->column('SELECT media_title_id FROM media_title_owed_merges ORDER BY 1'));
+        self::assertSame([10, 11, 12], $this->column('SELECT media_title_id FROM owed_title_merges ORDER BY 1'));
         self::assertTrue($this->runOwedClears($this->library, $this->logger)?->isSuccess());
         self::assertSame([11, 11, 13], $this->column("SELECT media_title_id FROM media_title_people WHERE provider_connection_id IS NULL AND role_kind = 'actor' ORDER BY 1"), 'Plex B holds title 11, and the changed connection never held 13.');
     }

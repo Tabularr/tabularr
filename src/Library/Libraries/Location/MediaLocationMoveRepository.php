@@ -49,11 +49,6 @@ class MediaLocationMoveRepository
         ['task_trash_copies', 'source_path'],
         ['task_trash_copies', 'original_path'],
         ['task_trash_copies', 'library_root'],
-        ['media_owed_trash_records', 'trash_path'],
-        ['media_owed_trash_records', 'source_path'],
-        ['media_owed_trash_records', 'anchor_path'],
-        ['media_owed_trash_records', 'original_path'],
-        ['media_owed_trash_records', 'held_title_path'],
         ['library_paths', 'path'],
         ['staged_outputs', 'source_path'],
         ['staged_output_rejections', 'source_path'],
@@ -84,6 +79,7 @@ class MediaLocationMoveRepository
         ['tag_definitions', 'id', 'config_json'],
         ['tag_groups', 'id', 'join_filters_json'],
         ['tag_sync_connections', 'connection_id', 'filters_json'],
+        ['scan_owed_work_items', 'id', 'detail'],
     ];
 
     /** How a rewritten JSON value is encoded, so the parts the move leaves keep their form. */

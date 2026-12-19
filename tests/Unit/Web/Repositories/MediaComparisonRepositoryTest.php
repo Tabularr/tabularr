@@ -220,6 +220,45 @@ final class MediaComparisonRepositoryTest extends TestCase
     }
 
     /** @return list<MediaComparisonFile> */
+    /**
+     * The songs of a disc of another release than the album's own name that release, by the album tag
+     * of its songs, else by its MusicBrainz release ID, and the album's own songs name none.
+     */
+    public function testTheSongsOfAnotherReleaseNameIt(): void
+    {
+        $this->seedTitle(2, 'Surface', '/music/Kelp/Surface', ['kind' => 'album']);
+        $deluxe = 'bbbbbbbb-0000-4000-8000-000000000002';
+        $demos = 'cccccccc-0000-4000-8000-000000000003';
+        foreach ([[10, ''], [11, $deluxe], [12, $demos]] as [$volume, $edition]) {
+            $this->insert('media_volumes', ['id' => $volume, 'media_title_id' => 2, 'number' => 1, 'edition' => $edition, 'created_at' => self::NOW, 'updated_at' => self::NOW]);
+        }
+        $songs = [
+            [20, 10, 1, '01 - Tide.flac', 'Surface', 'aaaaaaaa-0000-4000-8000-000000000001'],
+            [21, 10, 2, '02 - Reef.flac', 'Surface', 'aaaaaaaa-0000-4000-8000-000000000001'],
+            [22, 11, 1, 'Deluxe/01 - Tide.flac', null, $deluxe],
+            [23, 11, 2, 'Deluxe/02 - Reef.flac', 'Surface <Deluxe> & "More"', $deluxe],
+            [24, 12, 1, 'Demos/01 - Tide.flac', '', $demos],
+        ];
+        foreach ($songs as [$id, $volume, $number, $name, $album, $release]) {
+            $this->insert('media_entries', ['id' => $id, 'media_volume_id' => $volume, 'media_title_id' => 2, 'number' => $number, 'created_at' => self::NOW, 'updated_at' => self::NOW]);
+            $this->insert('media_items', ['id' => 200 + $id, 'media_title_id' => 2, 'created_at' => self::NOW, 'updated_at' => self::NOW]);
+            $this->insert('media_entry_items', ['media_entry_id' => $id, 'media_item_id' => 200 + $id, 'media_title_id' => 2, 'created_at' => self::NOW]);
+            $this->insert('media_files', ['id' => $id, 'media_item_id' => 200 + $id, 'library_id' => 1, 'file_path' => '/music/Kelp/Surface/' . $name,
+                'filename' => basename($name), 'file_extension' => 'flac', 'file_size' => 1, 'file_mtime' => 1700000000, 'created_at' => self::NOW]);
+            $this->insert('mediainfo_music_tags', ['media_file_id' => $id, 'album' => $album, 'musicbrainz_release_id' => $release]);
+        }
+
+        $files = $this->files(2, 1);
+
+        self::assertSame([20, 21, 22, 23, 24], array_map(static fn(MediaComparisonFile $file): int => $file->id, $files));
+        self::assertSame(['', '', $deluxe, $deluxe, $demos], array_map(static fn(MediaComparisonFile $file): string => $file->releaseEdition, $files));
+        self::assertSame(
+            ['', '', 'Surface <Deluxe> & "More"', 'Surface <Deluxe> & "More"', $demos],
+            array_map(static fn(MediaComparisonFile $file): string => $file->release, $files),
+        );
+    }
+
+    /** @return list<MediaComparisonFile> */
     private function files(int $titleId, int $libraryId, string $folder = ''): array
     {
         $result = $this->repository->listTitleFiles($titleId, $libraryId, $folder);

@@ -17,6 +17,7 @@ use App\Library\Merge\MetadataMergeService;
 use App\Library\MetadataChoices\LibraryPathChoices;
 use App\Library\MetadataChoices\MetadataChoiceResolver;
 use App\Library\MetadataChoices\TitleMetadataChoiceRepository;
+use App\Library\Owed\OwedWorkLedger;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\NfoIds\NfoAlbumIdConflicts;
 use App\MetadataProvider\NfoIds\NfoUnheldIds;
@@ -173,7 +174,7 @@ final class NfoTitleSourceTest extends LibraryMutationDatabaseTest
             new NfoUnheldIds(
                 new MetadataProviderConversionAbsenceRepository($this->main, $this->logger, $this->factory),
                 new NfoTitleIdRepository($this->main, FixedLibraryRegistry::withPaths([]), $this->logger, $this->factory),
-                new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory),
+                new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)),
                 new MetadataProviderTitlesRegistry([FakeMetadataProviderTitles::TYPE => new FakeMetadataProviderTitles()]),
             ),
             new DateFormatterFactory($config, new AutomaticSettings()),

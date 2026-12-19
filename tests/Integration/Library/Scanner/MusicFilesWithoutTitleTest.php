@@ -39,7 +39,8 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 /**
  * In a music library a file that is neither audio nor video makes no title of its own. It joins
  * the album whose folder holds it, and otherwise is a file without a title until a track makes
- * the album. See docs/MEDIA_IDENTITY.md "A file without a title".
+ * the album. See docs/MEDIA_IDENTITY.md "A file without a title". A lyrics file named for a song
+ * goes on the song's line, as a subtitle goes on its video's.
  *
  * The scans are the real {@see LibraryScanner} over the application's container and a migrated
  * database, with the reconcile gate alone, so nothing asks a connection or a provider. A watcher
@@ -291,6 +292,14 @@ final class MusicFilesWithoutTitleTest extends TestCase
         return RowCast::int($this->value("SELECT media_item_id FROM media_files WHERE deleted_at IS NULL AND filename = '" . $fileName . "'"));
     }
 
+    /** The line of the song a side file names, or null where it names none. */
+    private function songOf(string $fileName): ?int
+    {
+        $song = $this->value("SELECT i.video_item_id FROM media_files f JOIN media_items i ON i.id = f.media_item_id WHERE f.deleted_at IS NULL AND f.filename = '" . $fileName . "'");
+
+        return $song === null ? null : RowCast::int($song);
+    }
+
     private function writeText(string $relative, string $text): void
     {
         $path = $this->music . '/' . $relative;
@@ -298,6 +307,37 @@ final class MusicFilesWithoutTitleTest extends TestCase
             mkdir(dirname($path), 0777, true);
         }
         file_put_contents($path, $text);
+    }
+
+    /**
+     * A lyrics file whose name begins with its song's file name names the song's line, whether the
+     * scan finds the song first, both at once, or the lyrics first, and the album's cover names none.
+     */
+    public function testALyricsFileGoesOnItsSongsLine(): void
+    {
+        $this->openLibrary();
+        $this->write('Kelp/Surface (2020)/01 - Tide.flac');
+        $this->write('Kelp/Surface (2020)/02 - Tide Pool.flac');
+        $this->write('Kelp/Surface (2020)/01 - Tide.lrc');
+        $this->write('Kelp/Surface (2020)/02 - Tide Pool.en.lrc');
+        $this->write('Kelp/Surface (2020)/cover.jpg');
+        $this->write('Kelp/Depth (2021)/03 - Reef.lrc');
+
+        $this->scan();
+
+        self::assertSame($this->lineOf('01 - Tide.flac'), $this->songOf('01 - Tide.lrc'));
+        self::assertSame($this->lineOf('02 - Tide Pool.flac'), $this->songOf('02 - Tide Pool.en.lrc'));
+        self::assertNull($this->songOf('cover.jpg'));
+
+        $this->write('Kelp/Depth (2021)/03 - Reef.mp3');
+        $this->write('Kelp/Surface (2020)/03 - Current.ogg');
+        $this->scan();
+        $this->write('Kelp/Surface (2020)/03 - Current.lrc');
+        $this->scan();
+
+        self::assertSame($this->lineOf('03 - Reef.mp3'), $this->songOf('03 - Reef.lrc'));
+        self::assertSame($this->lineOf('03 - Current.ogg'), $this->songOf('03 - Current.lrc'));
+        self::assertSame($this->lineOf('01 - Tide.flac'), $this->songOf('01 - Tide.lrc'));
     }
 
     /** A loose track at artist level makes its own title, as before. */

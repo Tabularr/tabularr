@@ -89,7 +89,7 @@ final class V360MusicEditionsTest extends TestCase
         self::assertSame([[50]], $this->rows('SELECT media_entry_id FROM media_entry_items WHERE media_item_id = 10'), 'the standard song keeps the track');
         self::assertSame([['Opening', '']], $this->rows('SELECT e.name, v.edition FROM media_entries e JOIN media_volumes v ON v.id = e.media_volume_id WHERE e.id = 50'), 'the track takes back its own title');
         self::assertSame([[$entry]], $this->rows('SELECT media_entry_id FROM media_entry_items WHERE media_item_id = 21'), 'the lyrics follow the demo');
-        self::assertSame([[50, 20], [50, 21]], $this->rows('SELECT media_entry_id, media_item_id FROM media_entry_item_spans ORDER BY media_item_id'), 'the links they left are kept');
+        self::assertSame([], $this->rows('SELECT media_entry_id, media_item_id FROM media_entry_item_spans ORDER BY media_item_id'), 'the links they left were a wrong merge, so History keeps none');
         self::assertSame([[$entry]], $this->rows("SELECT media_entry_id FROM mediaserver_entries WHERE remote_id = 'r200'"));
         self::assertSame([[50]], $this->rows('SELECT media_entry_id FROM mediamanager_entries'), 'Lidarr reads the album\'s own edition');
         self::assertSame(

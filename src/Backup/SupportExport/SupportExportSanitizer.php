@@ -129,7 +129,7 @@ final class SupportExportSanitizer
         ['jobs', 'latest_log_line', '1'],
         ['jobs', 'progress_stages_json', '1'],
         ['jobs', 'result_snapshot_json', '1'],
-        ['mediamanager_owed_paths', 'last_error', '1'],
+        ['scan_owed_work_items', 'detail', "reason = 'media-manager-path'"],
         ['metadataprovider_episode_orders', 'failure', '1'],
         ['metadataprovider_titles', 'failure', '1'],
         ['metadataprovider_titles', 'episodes_failure', '1'],

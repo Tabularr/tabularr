@@ -29,6 +29,7 @@ final class WaitingMediaInfo
         'video'   => 'mediainfo_video_tracks',
         'audio'   => 'mediainfo_audio_tracks',
         'text'    => 'mediainfo_text_tracks',
+        'music'   => 'mediainfo_music_tags',
     ];
 
     /** A track field whose filter reads the language code beside the tag, as {@see \App\Core\Utils\LanguageMatcher} does. */

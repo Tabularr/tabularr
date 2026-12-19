@@ -4922,7 +4922,7 @@ final class PlexSyncServiceTest extends TestCase
                 $entries,
                 $files,
                 $targets,
-                new \App\MediaServer\Repositories\MediaServerAnotherWorkRepository($libDb, $factory, $logger, new \App\Library\Identity\PeopleRepository($libDb, $factory, $logger), self::createStub(\App\MetadataProvider\MetadataProviderIdChanges::class), new \App\Library\Merge\MediaTitleOwedMergeRepository($libDb, $logger, $factory)),
+                new \App\MediaServer\Repositories\MediaServerAnotherWorkRepository($libDb, $factory, $logger, new \App\Library\Identity\PeopleRepository($libDb, $factory, $logger), self::createStub(\App\MetadataProvider\MetadataProviderIdChanges::class), new \App\Library\Merge\MediaTitleOwedMergeRepository($libDb, $logger, $factory, new \App\Library\Owed\OwedWorkLedger($libDb, $logger, $factory))),
                 $transaction,
                 $resultHandler,
                 $logger,

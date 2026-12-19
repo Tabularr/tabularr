@@ -138,9 +138,9 @@ final class MergeAfterConnectionOffAndOnTest extends LibraryMutationDatabaseTest
             new ConnectionRepository($this->main, $this->factory, $this->logger, self::createStub(ConnectionTypeChangePurge::class), self::createStub(ConnectionDataClearRepository::class)),
             new ResultHandler($this->logger),
             new MetadataProviderTitlesRegistry([FakeMetadataProviderTitles::TYPE => new FakeMetadataProviderTitles()]),
-            new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory)),
+            new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory))),
             new MetadataProviderConversionAbsenceRepository($this->main, $this->logger, $this->factory),
-            new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory),
+            new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)),
         );
     }
 }

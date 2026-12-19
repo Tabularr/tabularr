@@ -76,13 +76,15 @@ final class MediaComparisonRepository
             "SELECT mf.id, mf.file_path, mf.filename, mf.file_size, mf.file_mtime,
                     mv.number AS volume_number, me.number AS entry_number, COALESCE(me.name, '') AS entry_name,
                     COALESCE(me.release_date, '') AS release_date,
-                    CASE WHEN mi.media_title_extra_id IS NOT NULL THEN 'extra' ELSE mi.kind END AS item_kind, COALESCE(mt.title_path, '') AS title_path
+                    CASE WHEN mi.media_title_extra_id IS NOT NULL THEN 'extra' ELSE mi.kind END AS item_kind, COALESCE(mt.title_path, '') AS title_path,
+                    COALESCE(mv.edition, '') AS release_edition, COALESCE(mmt.album, '') AS album_tag, COALESCE(mmt.musicbrainz_release_id, '') AS release_id
                FROM media_files mf
                JOIN media_items mi ON mi.id = mf.media_item_id
                JOIN media_titles mt ON mt.id = mi.media_title_id
                LEFT JOIN media_entry_items mei ON mei.media_item_id = mf.media_item_id
                LEFT JOIN media_entries me ON me.id = mei.media_entry_id
                LEFT JOIN media_volumes mv ON mv.id = me.media_volume_id
+               LEFT JOIN mediainfo_music_tags mmt ON mmt.media_file_id = mf.id
               WHERE mi.media_title_id = :title_id
                 AND mf.deleted_at IS NULL
                 AND (:library_id = 0 OR mf.library_id = :library_id)
@@ -96,10 +98,34 @@ final class MediaComparisonRepository
             return $rows;
         }
 
-        return $this->filesFromRows(array_values(array_filter(
+        return $this->filesFromRows(self::withReleaseNames(array_values(array_filter(
             $rows->getValue(),
             static fn(array $row): bool => self::isAtOrUnder(RowCast::string($row['file_path'] ?? null), $folder),
-        )));
+        ))));
+    }
+
+    /**
+     * Gives each row of a song on a disc of another release than the album's own the name of that
+     * release: the first album tag its songs hold, else the first MusicBrainz release ID, else the key
+     * of its discs, so every row of one release carries one name even where a song lacks the tag.
+     *
+     * @param list<array<string, mixed>> $rows
+     * @return list<array<string, mixed>>
+     */
+    private static function withReleaseNames(array $rows): array
+    {
+        $names = [];
+        foreach ([['album_tag'], ['release_id'], ['release_edition']] as [$column]) {
+            foreach ($rows as $row) {
+                $edition = RowCast::string($row['release_edition'] ?? null);
+                $value = RowCast::string($row[$column] ?? null);
+                if ($edition !== '' && $value !== '' && !isset($names[$edition])) {
+                    $names[$edition] = $value;
+                }
+            }
+        }
+
+        return array_map(static fn(array $row): array => ['release' => $names[RowCast::string($row['release_edition'] ?? null)] ?? ''] + $row, $rows);
     }
 
     /**
@@ -247,6 +273,8 @@ final class MediaComparisonRepository
                 quality: $read['releases'][$id]['quality'] ?? '',
                 service: $read['releases'][$id]['service'] ?? '',
                 edition: $read['releases'][$id]['edition'] ?? '',
+                release: RowCast::string($file['row']['release'] ?? null),
+                releaseEdition: RowCast::string($file['row']['release_edition'] ?? null),
             );
         }
 

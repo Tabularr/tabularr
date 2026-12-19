@@ -18,6 +18,7 @@ use App\Library\Files\OwedTrashRecordSettler;
 use App\Library\Files\TrashCopyRepository;
 use App\Library\Files\TrashCopyRole;
 use App\Library\Files\TrashRecordHint;
+use App\Library\Owed\OwedWorkLedger;
 use App\Tasks\Staging\StagedOutputRepository;
 use App\Tasks\System\OwedTrashMovesOfFileRecorder;
 use App\Tasks\System\OwedTrashRecordOwners;
@@ -51,7 +52,7 @@ final class TrashedWithMovesRecordedByTheRunTest extends LibraryMutationDatabase
         $this->trash = $root . '/trash';
         mkdir($this->library . '/Film (2020)', 0777, true);
         mkdir($this->trash . '/MoveToTrash/Film (2020)', 0777, true);
-        $this->records = new OwedTrashRecords($this->main, $this->factory, $this->logger);
+        $this->records = new OwedTrashRecords($this->main, $this->factory, $this->logger, new OwedWorkLedger($this->main, $this->logger, $this->factory));
         $this->seedTrack();
         $this->exec("UPDATE media_files SET file_path = '{$this->library}/Film (2020)/Film (2020).mkv' WHERE id = 1");
     }
@@ -80,7 +81,7 @@ final class TrashedWithMovesRecordedByTheRunTest extends LibraryMutationDatabase
         );
         self::assertSame([['deleted_reason' => 'trashed']], $this->rows('SELECT deleted_reason FROM media_files WHERE id = 2 AND deleted_at IS NOT NULL'));
         self::assertSame([], $this->rows('SELECT media_file_id FROM media_file_trash_entries'), 'Each copy has one record, the one of the video it went with.');
-        self::assertSame([], $this->rows('SELECT id FROM media_owed_trash_records'));
+        self::assertSame([], $this->rows('SELECT id FROM owed_trash_records'));
     }
 
     /**
@@ -101,12 +102,12 @@ final class TrashedWithMovesRecordedByTheRunTest extends LibraryMutationDatabase
         self::assertSucceeded($this->records->owe($videoCopy, $video, $video, new TrashRecordHint(mediaFileId: 1, jobId: 7)));
         $other = $this->library . '/Film (2020)/Film (2020).nfo';
         $otherCopy = $this->trashedWith($other);
-        $this->exec("UPDATE media_owed_trash_records SET owner_pid = owner_pid + 1 WHERE trash_path = '{$otherCopy}'");
+        $this->exec("UPDATE owed_trash_records SET owner_pid = owner_pid + 1 WHERE trash_path = '{$otherCopy}'");
 
         $this->recorder()->recordMovedHere();
 
         self::assertSame([], $this->rows('SELECT id FROM task_trash_copies'));
-        self::assertCount(3, $this->rows('SELECT id FROM media_owed_trash_records'));
+        self::assertCount(3, $this->rows('SELECT id FROM owed_trash_records'));
     }
 
     /**
@@ -128,7 +129,7 @@ final class TrashedWithMovesRecordedByTheRunTest extends LibraryMutationDatabase
             [['media_file_id' => 1, 'role' => TrashCopyRole::TRASHED_WITH, 'trash_path' => $copy, 'job_id' => 7]],
             $this->rows('SELECT media_file_id, role, trash_path, job_id FROM task_trash_copies'),
         );
-        self::assertSame([], $this->rows('SELECT id FROM media_owed_trash_records'));
+        self::assertSame([], $this->rows('SELECT id FROM owed_trash_records'));
     }
 
     /** The NFO file's move, made by this process for the run 7 as Move to Trash makes it, with its copy in the trash. */

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\MetadataProvider\Repositories;
 
 use App\Library\Merge\MediaTitleOwedMergeRepository;
+use App\Library\Owed\OwedWorkLedger;
 use App\MetadataProvider\Models\ProviderRecordFacts;
 use App\MetadataProvider\Repositories\MetadataProviderTitleRepository;
 use Tests\Support\LibraryMutationDatabaseTest;
@@ -114,6 +115,6 @@ final class MetadataProviderRecordFactsTest extends LibraryMutationDatabaseTest
 
     private function repository(): MetadataProviderTitleRepository
     {
-        return new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory));
+        return new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)));
     }
 }

@@ -26,6 +26,7 @@ use App\Web\Repositories\MediaManagerLookupRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Connections\ClearsConnectionData;
+use Tests\Support\OwedWorkViews;
 use Tests\Support\Tasks\CreatesMigratedJobDatabase;
 
 /** Verifies connection deletion and revival against the migrated SQLite schema. */
@@ -37,7 +38,7 @@ final class DeletedConnectionPurgeTest extends TestCase
     private const array REBUILDABLE_TABLES = [
         'mediamanager_titles', 'mediamanager_volumes', 'mediamanager_entries',
         'mediamanager_files', 'media_title_names', 'mediamanager_tags',
-        'mediamanager_auto_tag_rules', 'mediamanager_custom_formats', 'mediamanager_owed_paths',
+        'mediamanager_auto_tag_rules', 'mediamanager_custom_formats', 'owed_media_manager_paths',
     ];
 
     private SqliteStatementRunner $runner;
@@ -47,6 +48,7 @@ final class DeletedConnectionPurgeTest extends TestCase
         $this->createJobDatabase();
         $this->db->enableExceptions(false);
         $this->runner = (new SqliteRunnerFactory())->createStatementRunner($this->db, $this->logger);
+        OwedWorkViews::create($this->db);
         $this->seed();
     }
 
@@ -207,8 +209,10 @@ final class DeletedConnectionPurgeTest extends TestCase
     {
         $trash = $this->rows('SELECT * FROM media_file_unmonitored_items ORDER BY media_file_id');
         self::assertTrue($this->repository()->syncFromConfig([$this->connection(2)], ['sonarr_a'])->isSuccess());
+        // The folders a media manager owes are rows of the owed work ledger, which the view reads.
+        $denied = $failingTable === 'owed_media_manager_paths' ? 'scan_owed_work_items' : $failingTable;
         $this->db->setAuthorizer(static fn(int $action, ?string $table): int
-            => $action === \SQLite3::DELETE && $table === $failingTable ? \SQLite3::DENY : \SQLite3::OK);
+            => $action === \SQLite3::DELETE && $table === $denied ? \SQLite3::DENY : \SQLite3::OK);
         $failed = $this->runOwedClears($this->library, $this->logger);
         self::assertNotNull($failed);
         self::assertTrue($failed->isDatabaseFailure(), $failed->getMessage());
@@ -326,7 +330,7 @@ final class DeletedConnectionPurgeTest extends TestCase
             "INSERT INTO mediamanager_custom_formats (id, connection_id, remote_id, name) VALUES (1, 1, 5, 'x265'), (2, 2, 5, 'x265')",
             'INSERT INTO mediamanager_file_custom_formats (mediamanager_file_id, mediamanager_custom_format_id, position) VALUES (1, 1, 0), (2, 2, 0)',
             'INSERT INTO mediamanager_title_absences (media_title_id, probed_at) VALUES (11, :now)',
-            "INSERT INTO mediamanager_owed_paths (media_title_id, connection_id, remote_id, from_path, owed_at) VALUES (10, 1, '7', '/tv/Old', :now), (11, 2, '8', '/tv/Older', :now)",
+            "INSERT INTO owed_media_manager_paths (media_title_id, connection_id, remote_id, from_path, owed_at) VALUES (10, 1, '7', '/tv/Old', :now), (11, 2, '8', '/tv/Older', :now)",
             "INSERT INTO media_file_unmonitored_items (media_file_id, connection_id, target, remote_id, unmonitored_at) VALUES (40, 1, 'episode', 58, :now), (41, 2, 'episode', 58, :now)",
         ];
         foreach ($statements as $sql) {
