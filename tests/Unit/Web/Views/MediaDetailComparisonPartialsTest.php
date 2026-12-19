@@ -51,6 +51,41 @@ final class MediaDetailComparisonPartialsTest extends TestCase
         self::assertStringContainsString('<td>E03</td>', $html);
     }
 
+    /**
+     * Above the songs of each release other than the album's own, a row that spans the table names
+     * the release, and two releases of one name each have their own row.
+     */
+    public function testTheSongsOfAnotherReleaseHaveARowThatNamesIt(): void
+    {
+        $songs = [
+            self::song(1, '', ''),
+            self::song(2, '', ''),
+            self::song(3, 'deluxe-id', 'Surface <Deluxe> & "More"'),
+            self::song(4, 'deluxe-id', 'Surface <Deluxe> & "More"'),
+            self::song(5, 'demo-id', 'demo-id'),
+            self::song(6, 'live-id', 'Surface'),
+            self::song(7, 'other-id', 'Surface'),
+        ];
+        $html = self::render('comparison.php', [
+            'files' => $songs,
+            'columns' => MediaComparisonTable::chosenColumns('runtime,size'),
+            'currentFileId' => 1,
+            'kind' => MediaKind::Music,
+            'volumes' => [],
+            'volume' => '1',
+            'source' => '/partials/title/12/files?file=1&kind=music',
+        ]);
+
+        self::assertSame(4, substr_count($html, '<tr class="data-table__group">'));
+        self::assertSame(1, preg_match(
+            '#data-file-id="2">.*?</tr>\s*<tr class="data-table__group">\s*<th scope="colgroup" colspan="4"><bdi>Surface &lt;Deluxe&gt; &amp; &quot;More&quot;</bdi></th>\s*</tr>\s*<tr data-file-id="3">#s',
+            $html,
+        ));
+        self::assertSame(1, preg_match('#data-file-id="4">.*?</tr>\s*<tr class="data-table__group">\s*<th scope="colgroup" colspan="4"><bdi>demo-id</bdi></th>\s*</tr>\s*<tr data-file-id="5">#s', $html));
+        self::assertSame(1, preg_match('#data-file-id="6">.*?</tr>\s*<tr class="data-table__group">\s*<th scope="colgroup" colspan="4"><bdi>Surface</bdi></th>\s*</tr>\s*<tr data-file-id="7">#s', $html));
+        self::assertSame(1, preg_match('#<tbody>\s*<tr class="is-selected" aria-current="true" data-file-id="1">#', $html), 'the album\'s own songs come first with no row above them');
+    }
+
     /** A title's comparison opens each row's file, and the row's title takes the keyboard. */
     public function testATitlesComparisonOpensEachRowsFile(): void
     {
@@ -341,6 +376,11 @@ final class MediaDetailComparisonPartialsTest extends TestCase
         }
 
         return new MediaComparisonFile($id, '/f' . $id . '.mkv', 'f' . $id . '.mkv', 1, 0, $volume, [['number' => $id, 'name' => 'Episode ' . $id]], '', null, null, '', $tracks);
+    }
+
+    private static function song(int $id, string $edition, string $release): MediaComparisonFile
+    {
+        return new MediaComparisonFile($id, '/s' . $id . '.flac', 's' . $id . '.flac', 1, 0, 1, [['number' => $id, 'name' => 'Song ' . $id]], '', null, null, '', [], release: $release, releaseEdition: $edition);
     }
 
     /** @param array<string, mixed> $vars */

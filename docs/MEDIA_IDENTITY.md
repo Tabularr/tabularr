@@ -1572,7 +1572,11 @@ release that holds a place of its own stays on the album's own edition. A track 
 release's edition takes back the staying song's title and MusicBrainz IDs where it had taken the
 leaving song's. Lidarr reads the album's own edition, and a song's media server rows follow it to its
 track. The schema step V360 gives each song of another release that shared a track before a track of
-its own on its release's edition, keeping the link it leaves in the link history, as a scan places it.
+its own on its release's edition, as a scan places it. Such a move keeps no link history for the song
+or its side files, in V360 and in the scan, because the track it leaves was the merge of every release
+onto the album's tracks rather than a track the song was on, so the song's History lists only its own
+release's track. Every other move keeps the link it leaves, as [History by identity](#history-by-identity)
+says, and V364 takes out the links an install built between V360 and V364 kept for such a move.
 
 A third caller uses the same episode-aware path. `OutputFileReconciler` uses it when a task
 declares an `OutputKind::AddIndependent` output. A produced file that is a distinct piece of

@@ -13,6 +13,7 @@ use App\MediaServer\Repositories\MediaServerEntryRepository;
 use App\MediaServer\Repositories\MediaServerVolumeRepository;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Library\BootsTheAppOnItsOwnRoot;
+use Tests\Support\OwedWorkViews;
 
 /**
  * A title forgets what a media server item gave it once a merge finds that item matched another
@@ -34,6 +35,7 @@ final class AnotherWorkMergeTest extends TestCase
         // Plex matched the folder to another show, and is the only source at first.
         $db->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, title, year, tvdb_id, tmdb_id, imdb_id, studio, created_at, updated_at)
                    VALUES (1, 4, 'plex', '77', 'Dark Matter', 2015, 100, 300, 'tt0000300', 'Syfy', '" . self::NOW . "', '" . self::NOW . "')");
+        OwedWorkViews::create($db);
     }
 
     protected function tearDown(): void
@@ -70,12 +72,12 @@ final class AnotherWorkMergeTest extends TestCase
 
         // The judge runs, and the process stops before its merge writes anything.
         self::assertTrue($this->service(MediaServerAnotherWorkRepository::class)->judgeTitles([1])->isSuccess());
-        self::assertSame(1, (int) $this->appDb()->querySingle('SELECT data_went FROM media_title_owed_merges WHERE media_title_id = 1'), 'The debt is written with the verdict.');
+        self::assertSame(1, (int) $this->appDb()->querySingle('SELECT data_went FROM owed_title_merges WHERE media_title_id = 1'), 'The debt is written with the verdict.');
 
         $this->bootTheApp(null);
         self::assertTrue($this->service(MediaTitleOwedMerges::class)->repay()->isSuccess());
         self::assertSame(['tmdb_id' => null, 'imdb_id' => null, 'release_year' => 2017], $this->ids());
-        self::assertSame(0, (int) $this->appDb()->querySingle('SELECT COUNT(*) FROM media_title_owed_merges'));
+        self::assertSame(0, (int) $this->appDb()->querySingle('SELECT COUNT(*) FROM owed_title_merges'));
     }
 
     /**

@@ -24,6 +24,11 @@ final readonly class MediaComparisonFile
      * @param string $quality such as `WEBDL-1080p`
      * @param string $service the streaming service's code in capitals, such as `AMZN`
      * @param string $edition such as `Director's Cut`
+     * @param string $release the name of the release a song's disc is of, where that is another
+     *        release than the album's own: the album tag of its songs, else its MusicBrainz release
+     *        ID, or empty for the album's own songs and every other file
+     * @param string $releaseEdition the key of that release's discs, which tells two releases of one
+     *        name apart, or empty where `$release` is
      */
     public function __construct(
         public int $id,
@@ -44,6 +49,8 @@ final readonly class MediaComparisonFile
         public string $quality = '',
         public string $service = '',
         public string $edition = '',
+        public string $release = '',
+        public string $releaseEdition = '',
     ) {}
 
     /** @return list<MediaComparisonTrack> */

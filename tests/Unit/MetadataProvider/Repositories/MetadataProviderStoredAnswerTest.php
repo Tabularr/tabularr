@@ -11,6 +11,7 @@ use App\Connections\Tvdb\TvdbTitleMapper;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
+use App\Library\Owed\OwedWorkLedger;
 use App\MetadataProvider\Details\MetadataProviderTitleDetails;
 use App\MetadataProvider\Details\ProviderRelease;
 use App\MetadataProvider\Models\ExternalIdScheme;
@@ -57,7 +58,7 @@ final class MetadataProviderStoredAnswerTest extends LibraryMutationDatabaseTest
         foreach ([1, 2] as $id) {
             $this->exec("INSERT INTO media_titles (id, title_path, kind, created_at, updated_at) VALUES ({$id}, '/library/T{$id}', 'movie', '2026-01-01', '2026-01-01')");
         }
-        $this->titles = new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory));
+        $this->titles = new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)));
         $this->details = new MetadataProviderDetailRepository($this->main, $this->logger, $this->factory);
     }
 

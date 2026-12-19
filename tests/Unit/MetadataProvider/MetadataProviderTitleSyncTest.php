@@ -342,8 +342,8 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
     public function testEachAnswerToAnNfoFilesIdOwesItsTitlesAMerge(): void
     {
         $owed = function (): array {
-            $titles = array_map(static fn(array $row): array => [$row['media_title_id'], $row['data_went']], $this->rows('SELECT media_title_id, data_went FROM media_title_owed_merges ORDER BY media_title_id'));
-            $this->exec('DELETE FROM media_title_owed_merges');
+            $titles = array_map(static fn(array $row): array => [$row['media_title_id'], $row['data_went']], $this->rows('SELECT media_title_id, data_went FROM owed_title_merges ORDER BY media_title_id'));
+            $this->exec('DELETE FROM owed_title_merges');
 
             return $titles;
         };
@@ -359,7 +359,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         self::assertSame([], $this->rows('SELECT * FROM runtime.metadataprovider_conversion_absences'));
 
         unset($this->provider->failures['movie:551']);
-        $this->exec("CREATE TRIGGER away BEFORE INSERT ON media_title_owed_merges BEGIN SELECT RAISE(ABORT, 'away'); END");
+        $this->exec("CREATE TRIGGER away BEFORE INSERT ON scan_owed_work_items WHEN NEW.reason = 'title-merge' BEGIN SELECT RAISE(ABORT, 'away'); END");
         $this->sync([1]);
         self::assertSame([], $this->rows('SELECT * FROM runtime.metadataprovider_conversion_absences'), 'An answer whose merges were not owed is asked for again.');
         $this->exec('DROP TRIGGER away');
@@ -2886,7 +2886,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         self::assertNotNull($this->row(2)['failed_at']);
         self::assertCount(1, $this->rows('SELECT id FROM media_title_names WHERE media_title_id = 2'));
         self::assertEqualsCanonicalizing([1, 2], $stats->failedTitleIds(), 'Both failed titles are merged again after the pass.');
-        self::assertSame([['media_title_id' => 1]], $this->rows('SELECT media_title_id FROM media_title_owed_merges'), 'The cleared title owes its merge in the database.');
+        self::assertSame([['media_title_id' => 1]], $this->rows('SELECT media_title_id FROM owed_title_merges'), 'The cleared title owes its merge in the database.');
     }
 
     public function testASeriesIsFetchedWithItsSeasonsAndEpisodesInSonarrsOrder(): void
@@ -3373,13 +3373,13 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         $this->sonarr(1, ['tmdb_id' => 10]);
         $this->provider->titles['movie:10'] = new MetadataProviderTitle('10', MediaKind::Movie, 'Film', 'Film', 2020, 'en', externalIds: ['tmdb' => '10'], facts: new MetadataProviderTitleFacts(voteCount: 5));
         $this->sync([1]);
-        $this->exec('DELETE FROM media_title_owed_merges');
+        $this->exec('DELETE FROM owed_title_merges');
         $this->provider->titles['movie:10'] = new MetadataProviderTitle('10', MediaKind::Movie, 'Film', 'Film', 2020, 'en', externalIds: ['tmdb' => '10'], facts: new MetadataProviderTitleFacts(voteCount: 6));
 
         $this->sync([1], true);
 
         self::assertSame([['vote_count' => 6]], $this->rows('SELECT vote_count FROM metadataprovider_titles'), 'The new count is stored.');
-        self::assertSame([['n' => 0]], $this->rows('SELECT COUNT(*) AS n FROM media_title_owed_merges'), 'No merge reads the vote count, so the title owes none.');
+        self::assertSame([['n' => 0]], $this->rows('SELECT COUNT(*) AS n FROM owed_title_merges'), 'No merge reads the vote count, so the title owes none.');
     }
 
     public function testTheBuildsKeyIsRecordedAsNotTheUsersOwn(): void
@@ -3905,7 +3905,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         $this->provider->titles['series:30'] = FakeMetadataProviderTitles::title('30', MediaKind::Series, 'Asked In French');
         $this->sync([1, 3, 4]);
         $this->exec("UPDATE metadataprovider_titles SET asked_language = 'fr-FR' WHERE media_title_id = 3");
-        $rows = new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory));
+        $rows = new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)));
 
         self::assertSame([2 => false, 3 => true, 4 => true], $rows->dueTitles(3, [1, 2, 3, 4, 5], 'en-US', 'US')->getValue());
         self::assertSame([1 => true, 2 => false, 3 => true, 4 => true], $rows->dueTitles(3, [1, 2, 3, 4, 5], 'en-US', 'US', true)->getValue());
@@ -4212,7 +4212,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         $ledger = self::createStub(ConnectionHealthLedger::class);
         $ledger->method('outages')->willReturn(Result::successWithArray($this->outages));
 
-        $owedMerges = new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory);
+        $owedMerges = new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory));
         $choices = new MetadataProviderTitleChoiceRepository($this->main, $this->logger, $this->factory);
         $sourceIds = new MetadataProviderSourceIdRepository($this->main, $this->logger, $this->factory);
         $libraries = self::createStub(LibraryRegistry::class);
@@ -4261,7 +4261,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
             new MetadataProviderConversionAbsenceRepository($this->main, $this->logger, $this->factory),
             new MetadataProviderPassRepository($this->main, $this->logger, $this->factory),
             new TitleNameRepository($this->main, $this->logger, $this->factory),
-            new MetadataProviderCredits(new PeopleRepository($this->main, $this->factory, $this->logger), new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory)),
+            new MetadataProviderCredits(new PeopleRepository($this->main, $this->factory, $this->logger), new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory))),
             $this->episodeIds($handler),
             $precedence,
             $connections,

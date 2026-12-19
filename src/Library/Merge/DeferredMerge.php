@@ -16,7 +16,7 @@ namespace App\Library\Merge;
  * A sync handed none merges at once, which is what a caller outside the scan wants.
  *
  * A title whose metadata provider data a fetch deleted is not held here. The delete records it in
- * `media_title_owed_merges` in its own transaction, so the debt survives a stopped scan.
+ * the owed work ledger in its own transaction, so the debt survives a stopped scan.
  */
 final class DeferredMerge
 {

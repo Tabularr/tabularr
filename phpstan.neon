@@ -357,6 +357,9 @@ services:
                 # they share its exact connection by construction. See
                 # docs/DATABASE.md "Schema and migrations".
                 - App\Core\Database\Migration\SchemaMigrator
+                # FileLineageSplit, which the steps build with their own connection's runner,
+                # builds FileLineageSplitPages with that runner for an item too large to read whole.
+                - App\Core\Database\Migration\FileLineageSplit
                 # Migration steps receive their connection at apply time, outside DI.
                 # V148, V151, V159, V161, V193, V196, V200, V207, V238, V251, V256, V260, V263, V265, V275, V277, V302, V304, V305, V306, V324, V348, and V349 build their runner and handler for that connection only.
                 - App\Core\Database\Migration\Steps\V148UniqueTaskPresetNames
@@ -402,6 +405,7 @@ services:
                 - App\Core\Database\Migration\Steps\V358SideFileLines
                 - App\Core\Database\Migration\Steps\V359SongIdentities
                 - App\Core\Database\Migration\Steps\V360MusicEditions
+                - App\Core\Database\Migration\Steps\V362LyricsFilesOnTheirSongsLines
                 # Per-domain DI definition providers — composition-root data that
                 # Bootstrap merges. Building products is their job, exactly like the
                 # Bootstrap closures they were split out of. See

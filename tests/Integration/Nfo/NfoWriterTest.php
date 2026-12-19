@@ -390,7 +390,7 @@ final class NfoWriterTest extends NfoWriterDatabaseTest
 
         self::assertSame([['title' => 'Firefly', 'is_winner' => 0]], $this->rows('SELECT title, is_winner FROM nfo_titles'));
         self::assertSame([['id' => 1, 'mine' => 1, 'status_json' => '["written"]', 'deleted_at' => null]], $this->rows('SELECT id, written_hash = content_hash AS mine, status_json, deleted_at FROM nfo_files'));
-        self::assertSame([['media_title_id' => 1]], $this->rows('SELECT media_title_id FROM media_title_owed_merges'));
+        self::assertSame([['media_title_id' => 1]], $this->rows('SELECT media_title_id FROM owed_title_merges'));
     }
 
     public function testTextThatIsNotXmlIsWrittenAsItCanBeRead(): void

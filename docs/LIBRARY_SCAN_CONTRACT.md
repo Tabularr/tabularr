@@ -1087,7 +1087,7 @@ library to a full walk again.
 ### The owed work ledger
 
 The ledger lives as long as one scan, so work done outside a scan, or a scan that stops, owes the
-next scan through a record. Four kinds of that record are rows of one table of the main database,
+next scan through a record. Most kinds of that record are rows of one table of the main database,
 `scan_owed_work_items`, which their writers append to and the scan and the background tasks drain. A row
 names a reason, a source where more than one drains it, a subject that is a title folder or an ID,
 a detail, the tries that failed, the time the next try may run, the time it was written, and the
@@ -1102,13 +1102,15 @@ sequence.
 | `subtitle-track-listing` | A listing of a video's subtitle tracks for the New Subtitles page | `EmbeddedTrackChecks::oweListing()` | The gap fill that reads the video's MediaInfo |
 | `canonical-merge` | A merge of the canonical columns, by the scan whose merge did not commit | `ScanOwedMergeRepository` | The next scan, or Rebuild Canonical Metadata |
 | `provider-fetch` | An answer from a metadata provider connection for a title | `MetadataProviderOwedFetchRepository` | The provider pass of a scan or of a task |
+| `title-merge` | A merge of a title whose source data went or gained values, with the detail `1` when data went | `MediaTitleOwedMergeRepository` | The final merge of the next scan, Clear Connection Data, or Prune History and Logs |
+| `connection-title-merges` | The merges of every title a connection turned on or off, deleted, marked missing, or brought back holds a row of | `ConnectionUseOwedMerges` | `MediaTitleOwedMergeRepository::oweRecordedConnections()`, which turns it into `title-merge` rows |
+| `file-added-dates` | The File Added dates of the files of a media server turned on or off, or deleted, with the last file ID dated as the detail | The trigger `connections_file_added_in_use` | Rebuild File Added Dates, through `FileAddedDatesOwed` |
+| `media-manager-path` | A title's new folder that Sonarr or Radarr has not taken yet, with the folder the service held it at | `ServarrProcessor::syncTitleFolderPath()` | `ServarrOwedPathSender`, the first time the service answers a check or a media manager sync |
+| `trash-record` | A move into the trash that the trash ledger does not record yet, written before the move | `OwedTrashRecords` | The trash ledger's own record of the copy, through three triggers, or `OwedTrashRecordSettler` |
 
-The owed records that name media items or entries, and the per-source read states that decide a
-rescan request to another app, keep tables of their own: `scan_owed_handovers`,
-`media_title_owed_merges`, `connection_owed_title_merges`, `mediamanager_owed_paths`,
-`mediamanager_owed_reads`, `mediaserver_owed_reads`, `media_owed_trash_records`,
-`media_file_owed_sidecar_moves`, `media_file_owed_speech_profiles`, and
-`connection_owed_file_dates`.
+The owed records that runtime.db holds keep tables of their own: `scan_owed_handovers`,
+`mediamanager_owed_reads`, `mediaserver_owed_reads`, `media_file_owed_sidecar_moves`, and
+`media_file_owed_speech_profiles`.
 
 ## A scan over selected paths stays inside them
 
@@ -3350,7 +3352,7 @@ merge. [METADATA_PROVIDERS.md](METADATA_PROVIDERS.md) is the role's contract bey
   day's slice of the oldest titles, so no day refetches a library fetched in one day.
   [METADATA_PROVIDERS.md "What the daily refresh fetches"](METADATA_PROVIDERS.md#what-the-daily-refresh-fetches)
   sizes the slice.
-- The final merge repays every owed merge in `media_title_owed_merges` through
+- The final merge repays every owed merge, the `title-merge` rows of the ledger, through
   `mergeTitlesAfterSourceRemoval()`, because a failed fetch can clear the data that was a title's
   only source of a value. The clear writes the row in its own transaction, so a scan stopped before
   its final merge leaves the debt for the next scan or the daily sweep.
@@ -3622,7 +3624,7 @@ MediaInfo and the force passes that do not walk keep the calibrated weights.
 | A metadata provider | every new series at its `ConnectionScanWeights::$seriesTitleMicroseconds`, 174 ms for TMDB and an unmeasured provider and 123 ms for TheTVDB, every other new title that is not music at its `$titleMicroseconds`, 45 ms for TMDB and 63 ms for TheTVDB and an unmeasured provider, and 220 µs every other title it holds. A deep scan's pass asks about every movie and series in scope, the database's too, so it is priced at its requests a title at the rate limiter's 20 a second, which `ConnectionScanWeights` holds: 1 request a movie for both, and 3.42 a series for TMDB and 3.67 for TheTVDB, measured on the lab's large copy, where a movie took 50 ms and a series about 200 ms |
 | Companions and the unlisted check | 18 µs a title and 56 µs a file |
 | The merge | every title in scope after a forced pass and the walk's new titles otherwise, at 1.13 ms a title no source changed, and 5 ms a title a source changed plus 25 µs for each of its files. Until the scan counts the changed titles as the merge starts, the largest share any provider's pass has found changed so far stands for them. Guest 941 merged 938 series whose provider data had all changed, 34,923 files, in about 5.5 s |
-| The merges owed | 1.13 ms for each title `media_title_owed_merges` holds, which the merge step repays after its own titles and counts as part of its step. A connection turned on or off owes a merge of every title it touches, which the scan owes before it counts them when the save recorded the connection alone, and on guest 941 the repayment of about 69,500 of them took 84 s of a Deep Scan & Update's 296 s while the bar stood at 99% |
+| The merges owed | 1.13 ms for each title the ledger owes a merge, which the merge step repays after its own titles and counts as part of its step. A connection turned on or off owes a merge of every title it touches, which the scan owes before it counts them when the save recorded the connection alone, and on guest 941 the repayment of about 69,500 of them took 84 s of a Deep Scan & Update's 296 s while the bar stood at 99% |
 | Media info beside the media servers' lanes | 4 times its cost while their first pass runs, which takes 20 s and 30 ms a title of the largest server lane's own list |
 | A media manager's owed reads in wave 2 | each owed title at its type's cost, 139 ms for Lidarr, which the lab measured for 14 albums whose artist Tabularr stored, in 1.62 and 2.26 s, and 21 ms for Radarr, Sonarr, and an unmeasured type. A pass that holds an album with no stored artist also reads Lidarr's artist list once, priced once at 1.45 s, the gap the lab measured between 1.59 s an album with the list and 139 ms without it. Those costs were measured on a Lidarr of 3,160 artists and stand only for a Lidarr connection that has no pace of its own yet. Each pass that walks a Lidarr connection's artists times it in three parts, the artist list, the tracks of each album, and the rest, which is the artists' part, and `MediaManagerReadPaces` keeps that pace in `runtime.mediamanager_read_paces`. The next scan prices the connection's owed reads at it: one artist for each stored artist of an owed album and one for each album with none, each album, and the list once when an album has no stored artist, at the slowest pace of the type's connections. A walk that failed keeps no pace |
 | The fixed reads after the group | 1.23 s for each media server the unlisted check reads, and 3.5 s for each metadata provider, before their first unit |

@@ -20,6 +20,7 @@ use App\Scheduling\ScheduleRepository;
 use App\Scheduling\TitleTagSyncSchedules;
 use App\Tasks\Execution\TaskRegistry;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\OwedWorkViews;
 
 /**
  * A Sonarr connection revived as Radarr loses its media manager satellites, title names, tags,
@@ -50,6 +51,7 @@ final class MediaManagerConnectionPurgeTest extends TestCase
             $this->mainDatabase,
             new SchemaDdlOperations($this->mainDatabase, self::createStub(LoggerInterface::class)),
         ))->create();
+        OwedWorkViews::create($this->db);
         $this->seed();
     }
 
@@ -179,7 +181,7 @@ final class MediaManagerConnectionPurgeTest extends TestCase
             'INSERT INTO mediamanager_file_custom_formats (mediamanager_file_id, mediamanager_custom_format_id, position)
              VALUES (1, 1, 0), (2, 2, 0)',
             "INSERT INTO mediamanager_title_absences (media_title_id, probed_at) VALUES (11, '{$now}')",
-            "INSERT INTO mediamanager_owed_paths (media_title_id, connection_id, remote_id, from_path, owed_at)
+            "INSERT INTO owed_media_manager_paths (media_title_id, connection_id, remote_id, from_path, owed_at)
              VALUES (10, 1, '7', '/media/old-10', '{$now}'), (10, 2, '7', '/media/old-10', '{$now}')",
             "INSERT INTO media_file_unmonitored_items (media_file_id, connection_id, target, remote_id, unmonitored_at)
              VALUES (40, 1, 'episode', 58, '{$now}'), (41, 2, 'episode', 58, '{$now}')",

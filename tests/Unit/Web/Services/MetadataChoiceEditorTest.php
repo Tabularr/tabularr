@@ -639,7 +639,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         $titleChoices = new MetadataProviderTitleChoiceRepository($this->main, $this->logger, $this->factory);
 
         return new EpisodeOrderChoices(
-            new MetadataProviderEpisodeRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory)),
+            new MetadataProviderEpisodeRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory))),
             $titleChoices,
             new EpisodeOrderChain($titleChoices, new MetadataProviderSourceIdRepository($this->main, $this->logger, $this->factory), self::createStub(LibraryRegistry::class), $this->providers(), new EpisodeOrderRepository($this->main, $this->logger, $this->factory)),
             new MetadataProviderEpisodesRegistry(['themoviedb' => new FakeMetadataProviderEpisodes(), 'thetvdb' => new FakeMetadataProviderEpisodes()]),
@@ -734,7 +734,7 @@ final class MetadataChoiceEditorTest extends LibraryMutationDatabaseTest
         $titleChoices = new MetadataProviderTitleChoiceRepository($this->main, $this->logger, $this->factory);
 
         return new MetadataChoiceOrders(
-            new MetadataProviderEpisodeRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory)),
+            new MetadataProviderEpisodeRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory))),
             $titleChoices,
             new EpisodeOrderChain($titleChoices, new MetadataProviderSourceIdRepository($this->main, $this->logger, $this->factory), self::createStub(LibraryRegistry::class), $this->providers(), new EpisodeOrderRepository($this->main, $this->logger, $this->factory)),
             $this->precedence(),

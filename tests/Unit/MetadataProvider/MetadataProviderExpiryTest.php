@@ -14,6 +14,7 @@ use App\Library\Merge\MediaTitleOwedMergeRepository;
 use App\Library\Merge\MediaTitleOwedMerges;
 use App\Library\Merge\MetadataMergeService;
 use App\Library\Merge\MetadataSourcePrecedence;
+use App\Library\Owed\OwedWorkLedger;
 use App\Library\Scanner\TitleMetadataParser;
 use App\MetadataProvider\Calibration\CalibrationAnswerRepository;
 use App\MetadataProvider\Calibration\CalibrationRunRepository;
@@ -162,7 +163,7 @@ final class MetadataProviderExpiryTest extends LibraryMutationDatabaseTest
         self::assertTrue($first->isFailure(), 'The merge after the delete failed.');
         self::assertSame([], $this->rows('SELECT id FROM metadataprovider_titles WHERE media_title_id = 1'), 'The delete committed.');
         self::assertSame('Tagalog', $this->language(1), 'The deleted row\'s value is still merged.');
-        self::assertSame([['media_title_id' => 1]], $this->rows('SELECT media_title_id FROM media_title_owed_merges'), 'The merge is owed in the database, not in memory.');
+        self::assertSame([['media_title_id' => 1]], $this->rows('SELECT media_title_id FROM owed_title_merges'), 'The merge is owed in the database, not in memory.');
 
         $second = $this->expiry()->run();
 
@@ -170,7 +171,7 @@ final class MetadataProviderExpiryTest extends LibraryMutationDatabaseTest
         self::assertSame(0, $second->getValue(), 'Nothing was left to delete.');
         self::assertNull($this->language(1), 'A fresh process repaid the owed merge.');
         self::assertSame(['title' => 'Old', 'release_year' => null, 'imdb_id' => null], $this->identity(1));
-        self::assertSame([], $this->rows('SELECT media_title_id FROM media_title_owed_merges'));
+        self::assertSame([], $this->rows('SELECT media_title_id FROM owed_title_merges'));
     }
 
     public function testOldSeasonsAndEpisodesGoWithTheirMergedNamesWhileTheTitleRowStays(): void
@@ -240,7 +241,7 @@ final class MetadataProviderExpiryTest extends LibraryMutationDatabaseTest
 
     private function expiry(?MetadataMergeService $merge = null): MetadataProviderExpiry
     {
-        $owed = new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory);
+        $owed = new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory));
 
         return new MetadataProviderExpiry(
             new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, $owed),

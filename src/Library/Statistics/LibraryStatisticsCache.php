@@ -42,10 +42,12 @@ class LibraryStatisticsCache
     /**
      * The shape of a stored payload. A payload of another version is a miss for both reads, so a
      * change to what a payload holds is bumped here and every library's statistics are computed
-     * again. It is 12 since a payload counts how many titles each metadata provider matched, which
-     * the Sources section of Explore Library shows, because a payload of 11 holds no such count.
+     * again. It is 13 since a file's File Added date follows the earlier versions of its line, so a
+     * file a task rewrote keeps the date it was first added on, because a payload of 12 counts such a
+     * file in the month of its rewrite in the Files and Storage views of the Added chart and among
+     * the files added recently.
      */
-    private const int PAYLOAD_VERSION = 12;
+    private const int PAYLOAD_VERSION = 13;
 
     /**
      * Set on a stored payload by {@see markAllStale()}. {@see load()} treats it as a miss

@@ -16,6 +16,7 @@ use App\Library\Identity\PeopleRepository;
 use App\Library\Identity\TitleCastEcho;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
 use App\Library\Merge\MetadataMergeService;
+use App\Library\Owed\OwedWorkLedger;
 use App\MediaServer\ProviderSetup\MediaServerProviderSetup;
 use App\MediaServer\ProviderSetup\MediaServerProviderSetups;
 use App\MediaServer\ProviderSetup\ProviderAgentLibraries;
@@ -237,7 +238,7 @@ final class PlexProviderEchoTest extends NfoWriterDatabaseTest
         return new ProviderAgentLibraries(
             new ConnectionRepository($this->main, $this->factory, $this->logger, self::createStub(ConnectionTypeChangePurge::class), new ConnectionDataClearRepository($this->main, $this->logger, $this->factory)),
             new MediaServerTitleRepository($this->main, $this->factory, $this->logger),
-            new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory),
+            new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)),
             $idChanges,
             $registry,
             new MediaServerProviderSetups(['plex' => $setup]),
@@ -248,7 +249,7 @@ final class PlexProviderEchoTest extends NfoWriterDatabaseTest
     /** @return list<list<mixed>> each owed title and its generation */
     private function owed(): array
     {
-        return array_map(array_values(...), $this->rows('SELECT media_title_id, generation FROM media_title_owed_merges ORDER BY media_title_id'));
+        return array_map(array_values(...), $this->rows('SELECT media_title_id, generation FROM owed_title_merges ORDER BY media_title_id'));
     }
 
     /** Plex's row of the show, in library 1, whose agent holds the provider. */

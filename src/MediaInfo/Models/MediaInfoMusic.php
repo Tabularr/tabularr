@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaInfo\Models;
 
+use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 
 /**
@@ -70,6 +71,14 @@ final readonly class MediaInfoMusic
         public ?int    $id = null,
         public ?string $createdAt = null,
         public ?string $updatedAt = null,
+        /**
+         * The music tags MediaInfo gave, each lowercased tag name the rules read with its values,
+         * from which {@see \App\MediaInfo\MediaInfoDerivation} works the columns out again when
+         * a rule changes. Empty for a row stored before Tabularr kept them.
+         *
+         * @var array<string, list<string>>
+         */
+        public array $given = [],
     ) {}
 
     /** @param array<string, mixed> $row */
@@ -127,6 +136,25 @@ final readonly class MediaInfoMusic
             id                         : RowCast::nullableInt($row['id'] ?? null),
             createdAt                  : RowCast::nullableString($row['created_at'] ?? null),
             updatedAt                  : RowCast::nullableString($row['updated_at'] ?? null),
+            given                      : self::givenOf($row['given_json'] ?? null),
         );
+    }
+
+    /**
+     * The music tags MediaInfo gave as the row keeps them, every name with its values as text.
+     *
+     * @return array<string, list<string>>
+     */
+    private static function givenOf(mixed $json): array
+    {
+        $decoded = Json::decodeStoredArrayOrEmpty(RowCast::nullableString($json) ?? '');
+        $given = [];
+        foreach ($decoded as $name => $values) {
+            if (is_string($name) && is_array($values)) {
+                $given[$name] = array_values(array_map(static fn(mixed $value): string => RowCast::string($value), $values));
+            }
+        }
+
+        return $given;
     }
 }

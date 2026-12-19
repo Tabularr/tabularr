@@ -837,7 +837,7 @@ connection is on changes nothing in the Media Table until the title is merged ag
 `ConnectionRepository::syncFromConfig()` therefore names every connection that a save took into use
 or out of it, by turning it on or off, deleting it, or bringing it back, to the
 `ConnectionUseChange` port, and `ConnectionUseOwedMerges` records each of them in
-`connection_owed_title_merges`, in the same transaction as the save. The record names the
+the owed work ledger as a `connection-title-merges` row, in the same transaction as the save. The record names the
 connection alone, because reading every title a media server holds took over 4 seconds on a large
 library, too long for the save to wait. `MediaTitleOwedMergeRepository::oweRecordedConnections()`,
 which every repayment of owed merges and every scan calls first, then owes a plain merge of every
@@ -2994,7 +2994,7 @@ fields merge as any source's do.
 
 A database from before this rule holds the date a search match gave some titles. The update owes
 each title that holds a date and that a search match holds a date for a merge, in
-`media_title_owed_merges`, and the next scan of any kind, Clear Connection Data, or Prune History
+the owed work ledger as a `title-merge` row, and the next scan of any kind, Clear Connection Data, or Prune History
 and Logs, which runs every day at 04:00, repays it with no request to a provider. The merge then
 takes the guessed date off the title, and a title whose date an app, a media server, an NFO file,
 or a confirmed match gives keeps that date. An NFO file Tabularr already wrote with such a date

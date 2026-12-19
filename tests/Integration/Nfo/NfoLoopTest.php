@@ -8,6 +8,7 @@ use App\Core\Utils\RowCast;
 use App\Library\Identity\PeopleRepository;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
 use App\Library\Merge\MergeExplanation;
+use App\Library\Owed\OwedWorkLedger;
 use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
 use App\MetadataProvider\Repositories\MetadataProviderSourceIdRepository;
 use App\Nfo\Storage\NfoFileRepository;
@@ -189,10 +190,10 @@ final class NfoLoopTest extends NfoWriterDatabaseTest
         } else {
             $files = new NfoFileRepository($this->main, $this->logger, $this->factory);
             $lost = self::value($files->markGone(array_map(RowCast::int(...), array_column($this->rows('SELECT id FROM nfo_files'), 'id')), self::NOW));
-            $join = new NfoJoin($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory));
+            $join = new NfoJoin($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)));
             self::value($join->chooseWinnersAfter($lost));
         }
-        self::assertSame([['media_title_id' => 1, 'data_went' => 1]], $this->rows('SELECT media_title_id, data_went FROM media_title_owed_merges'));
+        self::assertSame([['media_title_id' => 1, 'data_went' => 1]], $this->rows('SELECT media_title_id, data_went FROM owed_title_merges'));
         self::value($this->merge()->mergeTitlesAfterSourceRemoval([1]));
 
         // What Plex reads of a file somebody edited is theirs and counts.

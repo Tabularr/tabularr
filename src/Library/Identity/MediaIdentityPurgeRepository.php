@@ -271,7 +271,14 @@ class MediaIdentityPurgeRepository
      *
      * @var list<string>
      */
-    public const array TITLE_ROWS = ['tag_definition_titles', 'media_title_tags', 'title_tag_removals', 'tag_mapping_titles', 'tag_connection_items', 'runtime.title_tag_changes', 'media_title_people', 'media_title_names', 'mediamanager_titles', 'mediamanager_released_titles', 'mediamanager_title_absences', 'mediamanager_owed_paths', 'media_title_folder_choices', 'media_title_metadata_choices', 'mediaserver_titles', 'metadataprovider_entries', 'metadataprovider_volumes', 'metadataprovider_episode_orders', 'metadataprovider_title_keywords', 'metadataprovider_title_companies', 'metadataprovider_title_ratings', 'metadataprovider_title_lists', 'metadataprovider_titles', 'metadataprovider_title_choices', 'media_title_owed_merges', 'nfo_entries', 'nfo_volumes', 'nfo_titles', 'nfo_files', 'media_title_split_choices', 'media_title_events', 'media_title_extras'];
+    public const array TITLE_ROWS = ['tag_definition_titles', 'media_title_tags', 'title_tag_removals', 'tag_mapping_titles', 'tag_connection_items', 'runtime.title_tag_changes', 'media_title_people', 'media_title_names', 'mediamanager_titles', 'mediamanager_released_titles', 'mediamanager_title_absences', 'media_title_folder_choices', 'media_title_metadata_choices', 'mediaserver_titles', 'metadataprovider_entries', 'metadataprovider_volumes', 'metadataprovider_episode_orders', 'metadataprovider_title_keywords', 'metadataprovider_title_companies', 'metadataprovider_title_ratings', 'metadataprovider_title_lists', 'metadataprovider_titles', 'metadataprovider_title_choices', 'nfo_entries', 'nfo_volumes', 'nfo_titles', 'nfo_files', 'media_title_split_choices', 'media_title_events', 'media_title_extras'];
+
+    /**
+     * The owed work a purged title takes with it from the owed work ledger: the merge it is owed and
+     * the folders its media managers owe it, whose subject is the title, as the condition before
+     * the list of titles.
+     */
+    public const string TITLE_OWED_WORK = "reason IN ('title-merge', 'media-manager-path') AND subject_id";
 
     /**
      * Deletes the extras among `:ids` that no line names any more. `idx_media_items_title_extra`
@@ -1185,6 +1192,7 @@ class MediaIdentityPurgeRepository
                 $chunk,
                 'deleteOrphanedMediaTitles',
             );
+            $dependentFailure ??= $this->deleteDependentRows(['scan_owed_work_items'], self::TITLE_OWED_WORK, $orphanedTitleSql, $chunk, 'deleteOrphanedMediaTitles');
             $dependentFailure ??= $this->unlinkPlexmatchFiles($orphanedTitleSql, $chunk);
             if ($dependentFailure !== null) {
                 return $dependentFailure;

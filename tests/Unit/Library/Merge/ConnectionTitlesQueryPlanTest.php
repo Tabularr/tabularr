@@ -35,7 +35,7 @@ final class ConnectionTitlesQueryPlanTest extends LibraryMutationDatabaseTest
 
     public function testTheCheckForARecordedConnectionReadsOnlyTheRecords(): void
     {
-        self::assertSame('SCAN connection_owed_title_merges', trim($this->plan('SELECT 1 FROM connection_owed_title_merges')));
+        self::assertStringStartsWith('SEARCH scan_owed_work_items USING', trim($this->plan("SELECT written_seq, subject_id FROM scan_owed_work_items WHERE reason = 'connection-title-merges' ORDER BY written_seq, subject_id")));
     }
 
     /** The plan of each SELECT in turn, as one line per step with the table it reads named first. */

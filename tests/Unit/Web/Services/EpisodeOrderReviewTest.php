@@ -72,6 +72,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\LibraryMutationDatabaseTest;
 use Tests\Support\MetadataProvider\FakeMetadataProviderEpisodes;
 use Tests\Support\MetadataProvider\FakeMetadataProviderTitles;
+use Tests\Support\OwedTablesBeforeTheLedger;
 use Tests\Support\StubConnectionRegistry;
 
 /**
@@ -513,6 +514,8 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertSame([['last_id' => 4201]], $this->rows("SELECT last_id FROM cache_episode_order_group_marks WHERE source = 'media_files'"));
         self::assertSame([], $this->rows('SELECT media_title_id FROM cache_episode_order_groups WHERE owed = 1'));
 
+        // V310 owed its merges in the table V363 later moved into the owed work ledger.
+        OwedTablesBeforeTheLedger::create($this->db);
         $regrouped = (new V310EpisodeOrderGroupRules())->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger);
 
         self::assertTrue($regrouped->isSuccess(), $regrouped->getMessage());
@@ -1960,7 +1963,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
     private function providerRows(): MetadataProviderTitleRepository
     {
-        return new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory));
+        return new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)));
     }
 
     /**

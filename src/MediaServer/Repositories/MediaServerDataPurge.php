@@ -214,7 +214,7 @@ final class MediaServerDataPurge implements ConnectionDataPurge
         if ($others->getValue() && $current->getValue()) {
             return;
         }
-        $owedOnly = $others->getValue() ? ' AND EXISTS (SELECT 1 FROM media_title_owed_merges o WHERE o.media_title_id = c.media_title_id)' : '';
+        $owedOnly = $others->getValue() ? " AND EXISTS (SELECT 1 FROM scan_owed_work_items o WHERE o.reason = 'title-merge' AND o.subject_id = c.media_title_id)" : '';
         while (true) {
             $allocator = new SqlPlaceholderAllocator();
             $roles = SqlFragment::inList('c.role_kind', MediaServerAnotherWorkRepository::CAST_ROLES, $allocator);
