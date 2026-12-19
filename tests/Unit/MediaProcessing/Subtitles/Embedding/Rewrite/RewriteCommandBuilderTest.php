@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Embedding\Rewrite;
 
+use App\MediaProcessing\Subtitles\Embedding\Rewrite\MatroskaCover;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\PlannedTrack;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteCommandBuilder;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\TrackProperties;
@@ -156,24 +157,29 @@ final class RewriteCommandBuilderTest extends TestCase
         ], $argv);
     }
 
-    /** A Matroska file mkvmerge cannot read whole is written with ffmpeg, with the replaced track copied as it is and each attachment mapped after the tracks. */
+    /**
+     * A Matroska file mkvmerge cannot read whole is written with ffmpeg, with the replaced track
+     * copied as it is, each attachment mapped after the tracks, and the cover attached again from
+     * its file under its name and MIME type.
+     */
     public function testAMatroskaFileMkvMergeCannotReadWholeIsWrittenWithFfmpegWithItsAttachments(): void
     {
         $layout = TrackRewriteFixtures::layout('mkv-dvb-ffprobe.before');
         $plan = PlannedTrack::forLayout($layout, [TrackRewrite::atSubtitleOrdinal(2)->withContent('/tmp/new.ass')]);
         $this->assertTrue($plan->isSuccess(), $plan->getMessage());
 
-        $argv = $this->builder->ffmpegMatroskaRemux('/media/in.mkv', $layout, $plan->getValue(), '/media/.tmp/out.mkv')->argv();
+        $argv = $this->builder->ffmpegMatroskaRemux('/media/in.mkv', $layout, $plan->getValue(), '/media/.tmp/out.mkv', [new MatroskaCover('/media/.tmp/out.mkv.cover0.jpg', 'cover.jpg', 'image/jpeg')])->argv();
 
         $this->assertSame([
             'ffmpeg', '-y', '-i', '/media/in.mkv', '-i', '/tmp/new.ass',
-            '-map', '0:0', '-map', '0:1', '-map', '0:2', '-map', '1:0', '-map', '0:4', '-map', '0:5', '-map', '0:6',
+            '-map', '0:0', '-map', '0:1', '-map', '0:2', '-map', '1:0', '-map', '0:4', '-map', '0:5',
             '-map_metadata', '0', '-map_chapters', '0', '-c', 'copy',
             '-metadata:s:1', 'title=Deutsch',
             '-metadata:s:1', 'handler_name=',
             '-metadata:s:3', 'CUSTOM=kept',
             '-metadata:s:3', 'language=eng',
             '-disposition:3', '0',
+            '-attach', '/media/.tmp/out.mkv.cover0.jpg', '-metadata:s:t:1', 'mimetype=image/jpeg', '-metadata:s:t:1', 'filename=cover.jpg',
             '-f', 'matroska', '/media/.tmp/out.mkv',
         ], $argv);
     }

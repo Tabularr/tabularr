@@ -173,21 +173,32 @@ final readonly class RewriteCommandBuilder
 
     /**
      * The ffmpeg call that writes a Matroska file mkvmerge cannot read whole, as the MP4 family is
-     * written, with each attachment after the tracks. A replaced track is copied in the format of
-     * its file, because Matroska carries SRT, ASS, and WebVTT as they are.
+     * written, with each attachment after the tracks, and each cover attached again from the file
+     * {@see MatroskaCovers} took it out to, under its own name and MIME type. A replaced track is
+     * copied in the format of its file, because Matroska carries SRT, ASS, and WebVTT as they are.
      *
      * @param list<PlannedTrack> $plan Every source track, in file order.
+     * @param list<MatroskaCover> $covers
      */
-    public function ffmpegMatroskaRemux(string $sourcePath, ContainerLayout $layout, array $plan, string $outputPath): CommandLine
+    public function ffmpegMatroskaRemux(string $sourcePath, ContainerLayout $layout, array $plan, string $outputPath, array $covers = []): CommandLine
     {
-        return $this->ffmpegRemux($sourcePath, $plan, $outputPath, 'matroska', $layout->attachmentStreams);
+        $attach = [];
+        foreach ($covers as $position => $cover) {
+            $attachment = count($layout->attachmentStreams) + $position;
+            $attach = [...$attach, '-attach', $cover->path,
+                '-metadata:s:t:' . $attachment, 'mimetype=' . $cover->mimetype,
+                '-metadata:s:t:' . $attachment, 'filename=' . $cover->name];
+        }
+
+        return $this->ffmpegRemux($sourcePath, $plan, $outputPath, 'matroska', $layout->attachmentStreams, $attach);
     }
 
     /**
      * @param list<PlannedTrack> $plan Every source track, in file order.
      * @param list<int> $attachmentStreams The source streams that are attachments, mapped after the tracks.
+     * @param list<string> $attach The options that attach each cover again, after every other option.
      */
-    private function ffmpegRemux(string $sourcePath, array $plan, string $outputPath, string $muxer, array $attachmentStreams): CommandLine
+    private function ffmpegRemux(string $sourcePath, array $plan, string $outputPath, string $muxer, array $attachmentStreams, array $attach = []): CommandLine
     {
         $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
             ->with('-y', '-i', $sourcePath);
@@ -224,6 +235,7 @@ final readonly class RewriteCommandBuilder
         return $command
             ->with('-map_metadata', '0', '-map_chapters', '0', '-c', 'copy')
             ->withAll($streamOptions)
+            ->withAll($attach)
             ->with('-f', $muxer, $outputPath);
     }
 

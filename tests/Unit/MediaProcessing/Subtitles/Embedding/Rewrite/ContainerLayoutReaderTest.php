@@ -94,7 +94,8 @@ final class ContainerLayoutReaderTest extends TestCase
         $this->assertSame(['ger', 'Deutsch', true], [$layout->tracks[1]->isoLanguage, $layout->tracks[1]->properties->name, $layout->tracks[1]->properties->forced]);
         $this->assertSame(['CUSTOM' => 'kept', 'language' => 'eng'], $layout->tracks[3]->tags, 'A count of the old track is no tag the new one keeps.');
         $this->assertSame(['Font.ttf (font/ttf)', 'cover.jpg (image/jpeg)'], $layout->attachments);
-        $this->assertSame([5, 6], $layout->attachmentStreams);
+        $this->assertSame([5], $layout->attachmentStreams);
+        $this->assertSame([['index' => 6, 'name' => 'cover.jpg', 'mimetype' => 'image/jpeg']], $layout->covers, 'A cover is attached again from a file, because ffmpeg writes a mapped cover as a track.');
         $this->assertSame(['0.000000 Opening', '30.000000 Harbor'], $layout->chapters);
         $this->assertSame(['COMMENT' => 'Made in the lab', 'title' => 'Harbor Lights'], $layout->tags);
         $this->assertSame(['ffprobe', '-v', 'error', '-show_streams', '-show_chapters', '-show_format', '-of', 'json', '/media/film.mkv'], $commands[2]);

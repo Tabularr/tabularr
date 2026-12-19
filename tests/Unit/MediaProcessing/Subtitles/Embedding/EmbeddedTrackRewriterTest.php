@@ -18,6 +18,7 @@ use App\MediaProcessing\Subtitles\Embedding\EmbeddedTrackRewriter;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerLayout;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerLayoutReader;
+use App\MediaProcessing\Subtitles\Embedding\Rewrite\MatroskaCovers;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteCommandBuilder;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteVerifier;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\TrackProperties;
@@ -71,6 +72,7 @@ final class EmbeddedTrackRewriterTest extends TestCase
             new RewriteVerifier(),
             UnreadSourceFactory::reading(),
             new SubtitleInsertionPlanFactory(),
+            new MatroskaCovers($this->runner, ToolPaths::offPath(), self::createStub(ResultHandler::class), self::createStub(LoggerInterface::class)),
         );
     }
 
@@ -304,7 +306,8 @@ final class EmbeddedTrackRewriterTest extends TestCase
 
     /**
      * A Matroska file mkvmerge cannot read whole, which the reader gives back read with ffprobe, is
-     * written with one ffmpeg run, and its output is read with ffprobe and proved against the plan.
+     * written with one ffmpeg run, after one that takes its cover out to attach it again, and its
+     * output is read with ffprobe and proved against the plan. The cover's file is removed.
      */
     public function testAMatroskaFileMkvMergeCannotReadWholeIsWrittenWithFfmpegAndProvedWithFfprobe(): void
     {
@@ -314,11 +317,11 @@ final class EmbeddedTrackRewriterTest extends TestCase
         $this->reader->expects($this->once())->method('readWithFfprobe')->with($this->outputPath)
             ->willReturn(Result::successWithObject(TrackRewriteFixtures::layout('mkv-dvb-ffprobe.after')));
         $this->tempPaths->method('forSource')->willReturn(Result::successWithString($this->outputPath));
-        $this->runner->expects($this->once())->method('run')
-            ->with($this->callback(static fn(CommandLine $command): bool => $command->program() === 'ffmpeg'
-                && array_slice($command->argv(), -3, 2) === ['-f', 'matroska']))
-            ->willReturnCallback(function (CommandLine $command): Result {
-                file_put_contents((string) array_last($command->argv()), 'mkv');
+        $muxes = [];
+        $this->runner->expects($this->exactly(2))->method('run')
+            ->willReturnCallback(function (CommandLine $command) use (&$muxes): Result {
+                $muxes[] = $command->argv();
+                file_put_contents((string) array_last($command->argv()), 'written');
 
                 return Result::success();
             });
@@ -328,6 +331,10 @@ final class EmbeddedTrackRewriterTest extends TestCase
 
         $this->assertTrue($result->isSuccess(), $result->getMessage());
         $this->assertSame($this->outputPath, $result->getValue());
+        $cover = $this->outputPath . '.cover0.jpg';
+        $this->assertSame(['ffmpeg', '-y', '-i', '/media/film.mkv', '-map', '0:6', '-c', 'copy', '-frames:v', '1', '-f', 'image2', $cover], $muxes[0]);
+        $this->assertSame(['-attach', $cover, '-metadata:s:t:1', 'mimetype=image/jpeg', '-metadata:s:t:1', 'filename=cover.jpg', '-f', 'matroska', $this->outputPath], array_slice($muxes[1], -9));
+        $this->assertFileDoesNotExist($cover);
         $this->assertCount(1, $video->writtenSubtitleTracks());
     }
 

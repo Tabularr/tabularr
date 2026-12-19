@@ -20,6 +20,7 @@ use App\MediaProcessing\Pipeline\Services\UnreadSource;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerLayout;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerLayoutReader;
+use App\MediaProcessing\Subtitles\Embedding\Rewrite\MatroskaCovers;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\PlannedTrack;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteCommandBuilder;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteVerifier;
@@ -61,6 +62,7 @@ class EmbeddedTrackRewriter
         private readonly RewriteVerifier $verifier,
         private readonly UnreadSource $unreadSource,
         private readonly SubtitleInsertionPlanFactory $insertionPlans,
+        private readonly MatroskaCovers $covers,
     ) {}
 
     /** True when the rewrite supports the container of a file with this extension. */
@@ -127,7 +129,7 @@ class EmbeddedTrackRewriter
 
         $this->logger->verbose('Rewriting ' . count($changed) . ' of ' . count($plan) . ' tracks...');
         $written = match (true) {
-            $layout->readWithFfprobe => $this->muxWithFfmpeg($this->commands->ffmpegMatroskaRemux($sourcePath, $layout, $plan, $outputPath), $sourcePath, $outputPath),
+            $layout->readWithFfprobe => $this->muxMatroskaWithFfmpeg($sourcePath, $layout, $plan, $outputPath),
             $format === ContainerFormat::Matroska => $this->muxMatroska($sourcePath, $layout, $plan, $outputPath),
             default => $this->muxMp4($sourcePath, $video->getExtension(), $plan, $outputPath),
         };
@@ -204,7 +206,7 @@ class EmbeddedTrackRewriter
 
         $this->logger->verbose('Adding ' . CountFormatter::withNoun(count($plan->additions), 'subtitle track', 'subtitle tracks') . '...');
         $written = match (true) {
-            $layout->readWithFfprobe => $this->muxWithFfmpeg($this->commands->ffmpegMatroskaRemux($sourcePath, $layout, $plan->tracks, $outputPath), $sourcePath, $outputPath),
+            $layout->readWithFfprobe => $this->muxMatroskaWithFfmpeg($sourcePath, $layout, $plan->tracks, $outputPath),
             $format === ContainerFormat::Matroska => $this->muxWithFfmpeg($this->commands->matroskaInsertSubtitles($sourcePath, $layout, $plan, $outputPath), $sourcePath, $outputPath),
             default => $this->muxMp4($sourcePath, $video->getExtension(), $plan->tracks, $outputPath),
         };
@@ -311,6 +313,26 @@ class EmbeddedTrackRewriter
         $muxer = (string) ContainerFormat::Mp4->ffmpegMuxer($extension);
 
         return $this->muxWithFfmpeg($this->commands->mp4Remux($sourcePath, $plan, $outputPath, $muxer), $sourcePath, $outputPath);
+    }
+
+    /**
+     * Writes a Matroska file mkvmerge cannot read whole with ffmpeg, with each cover attached again
+     * from a file beside the output, which is removed once the mux ends.
+     *
+     * @param list<PlannedTrack> $plan
+     * @return Result<null>
+     */
+    private function muxMatroskaWithFfmpeg(string $sourcePath, ContainerLayout $layout, array $plan, string $outputPath): Result
+    {
+        $covers = $this->covers->extract($sourcePath, $layout, $outputPath)->log($this->resultHandler, __METHOD__);
+        if ($covers->isFailure()) {
+            return $covers;
+        }
+        try {
+            return $this->muxWithFfmpeg($this->commands->ffmpegMatroskaRemux($sourcePath, $layout, $plan, $outputPath, $covers->getValue()), $sourcePath, $outputPath);
+        } finally {
+            $this->covers->remove($covers->getValue());
+        }
     }
 
     /**

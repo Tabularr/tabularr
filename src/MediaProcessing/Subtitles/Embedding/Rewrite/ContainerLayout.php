@@ -31,7 +31,8 @@ final readonly class ContainerLayout
     /**
      * @param list<ContainerTrack> $tracks
      * @param list<string> $attachments Each attachment as `file name (MIME type)`, read with ffprobe only.
-     * @param list<int> $attachmentStreams The ffprobe stream index of each attachment, which ffmpeg maps.
+     * @param list<int> $attachmentStreams The ffprobe stream index of each attachment that is no cover picture, which ffmpeg maps.
+     * @param list<array{index: int, name: string, mimetype: string}> $covers Each picture attached as a cover, which ffmpeg attaches again from a file.
      * @param list<string> $chapters Each chapter as `start time title`, read with ffprobe only.
      * @param array<string, string> $tags The file's tags, read with ffprobe only, without those {@see WRITTEN_BY_THE_MUXER}.
      */
@@ -44,6 +45,7 @@ final readonly class ContainerLayout
         public bool $readWithFfprobe = false,
         public array $attachments = [],
         public array $attachmentStreams = [],
+        public array $covers = [],
         public array $chapters = [],
         public array $tags = [],
     ) {}
@@ -51,7 +53,8 @@ final readonly class ContainerLayout
     /**
      * The layout ffprobe reports for a Matroska file mkvmerge cannot read whole. An attachment,
      * which ffprobe lists as a stream, and a picture attached as a cover, which it lists as a video
-     * stream, are attachments and no tracks.
+     * stream, are attachments and no tracks. A cover is kept apart, because ffmpeg writes it back
+     * as a track when it is mapped, so {@see MatroskaCovers} takes it out to attach it again.
      *
      * @param array<mixed> $json The decoded output of `ffprobe -show_streams -show_chapters -show_format`.
      * @return Result<ContainerLayout>
@@ -64,15 +67,23 @@ final readonly class ContainerLayout
         $tracks = [];
         $attachments = [];
         $attachmentStreams = [];
+        $covers = [];
         foreach ($json['streams'] as $stream) {
             if (!is_array($stream)) {
                 continue;
             }
             $disposition = is_array($stream['disposition'] ?? null) ? $stream['disposition'] : [];
-            if (Cast::toString($stream['codec_type'] ?? '') === 'attachment' || Cast::toInt($disposition['attached_pic'] ?? 0) === 1) {
+            $isCover = Cast::toInt($disposition['attached_pic'] ?? 0) === 1;
+            if (Cast::toString($stream['codec_type'] ?? '') === 'attachment' || $isCover) {
                 $tags = is_array($stream['tags'] ?? null) ? $stream['tags'] : [];
-                $attachments[] = Cast::toString($tags['filename'] ?? '') . ' (' . Cast::toString($tags['mimetype'] ?? '') . ')';
-                $attachmentStreams[] = Cast::toInt($stream['index'] ?? -1, -1);
+                $name = Cast::toString($tags['filename'] ?? '');
+                $mimetype = Cast::toString($tags['mimetype'] ?? '');
+                $attachments[] = $name . ' (' . $mimetype . ')';
+                if ($isCover) {
+                    $covers[] = ['index' => Cast::toInt($stream['index'] ?? -1, -1), 'name' => $name, 'mimetype' => $mimetype];
+                } else {
+                    $attachmentStreams[] = Cast::toInt($stream['index'] ?? -1, -1);
+                }
                 continue;
             }
             $tracks[] = self::ffprobeStream($stream, false, [], true);
@@ -94,6 +105,7 @@ final readonly class ContainerLayout
             readWithFfprobe: true,
             attachments: $attachments,
             attachmentStreams: $attachmentStreams,
+            covers: $covers,
             chapters: $chapters,
             tags: self::keptTags(is_array($format['tags'] ?? null) ? $format['tags'] : []),
         ));

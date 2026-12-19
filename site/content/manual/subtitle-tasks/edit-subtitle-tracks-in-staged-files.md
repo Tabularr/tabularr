@@ -3,12 +3,12 @@ title: Edit Subtitle Tracks in Staged Files
 description: Edit Subtitle Tracks in Staged Files writes the cues you changed by hand in the Edit step of Edit Subtitles into a subtitle track of a copy that waits in Staged Files, and the video in your library stays as it is.
 order: 27
 covers:
-  - task:c4e71a39
+  - task:c0729c4a
   - src/Tasks/User/Subtitles/EditSubtitleTracksInStagedFiles.php
   - src/Tasks/Staging/StagedVideoTracks.php
   - src/Tasks/Staging/StagedCopyReplacer.php
 help:
-  - task:c4e71a39
+  - task:c0729c4a
 ---
 
 ## When to use it
@@ -21,7 +21,7 @@ It corrects a track before you accept it, such as a line Tesseract read wrong fr
 
 ## How it works
 
-<!-- task:summary c4e71a39 -->
+<!-- task:summary c0729c4a -->
 
 1. It takes the copy the *Edit* step names, with every cue of each track as you left it. A copy that changed since the *Edit* step read it, by its size or modified time, is skipped, and the task monitor and the toast name it and tell you to open it in *Edit Subtitles* again, so your changes never land on text you did not see. A copy that you accepted or rejected in the meantime is skipped too.
 2. It reads each track out of the copy in the format the run wrote it in, and a track whose cues are as the copy holds them needs no change.
@@ -37,25 +37,25 @@ The video in your library is not touched, so there is nothing to undo there. *Ac
 
 ## What it needs
 
-<!-- task:needs c4e71a39 -->
+<!-- task:needs c0729c4a -->
 
 It needs FFmpeg to read the tracks out of the copy, and MKVToolNix to write a new MKV copy. It needs the cues of the *Edit* step of *Edit Subtitles*, so it runs only from there.
 
 ## Options
 
-<!-- task:options c4e71a39 -->
+<!-- task:options c0729c4a -->
 
 The task takes no options of its own, because the *Edit* step holds every change.
 
 ## What it skips
 
-<!-- task:skips c4e71a39 -->
+<!-- task:skips c0729c4a -->
 
 A skipped copy keeps its tracks, and keeps waiting in *Staged Files*.
 
 ## What overrides it
 
-<!-- task:overrides c4e71a39 -->
+<!-- task:overrides c0729c4a -->
 
 The options every other task shares are hidden, because the *Edit* step names the copy and each cue, and a copy that waits in *Staged Files* is no file your media manager or media server knows.
 

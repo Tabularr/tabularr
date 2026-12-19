@@ -18,6 +18,7 @@ use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerLayout;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerLayoutReader;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerTrack;
+use App\MediaProcessing\Subtitles\Embedding\Rewrite\MatroskaCovers;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteCommandBuilder;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteVerifier;
 use App\MediaProcessing\Subtitles\Embedding\SubtitleInsertionPlanFactory;
@@ -100,6 +101,7 @@ final class BlankForcedSubtitleInserterTest extends TestCase
             self::createStub(LoggerInterface::class),
             new SubtitleInsertionPlanFactory(),
             UnreadSourceFactory::reading(),
+            new MatroskaCovers($runner, ToolPaths::offPath(), self::createStub(ResultHandler::class), self::createStub(LoggerInterface::class)),
         );
         $video = new TaskRunFile('/media/episode.mkv');
         $result = $subject->insert($video, $layout, BlankSubtitleFormat::Srt, 'Forced', 'eng');
@@ -129,6 +131,7 @@ final class BlankForcedSubtitleInserterTest extends TestCase
             self::createStub(LoggerInterface::class),
             new SubtitleInsertionPlanFactory(),
             UnreadSourceFactory::reading(),
+            new MatroskaCovers($runner, ToolPaths::offPath(), self::createStub(ResultHandler::class), self::createStub(LoggerInterface::class)),
         );
         $result = $subject->insert(new TaskRunFile('/media/episode.mov'), TrackRewriteFixtures::layout('mp4-mov-text.before'), BlankSubtitleFormat::Srt, 'Forced', 'eng');
         self::assertTrue($result->isFailure());

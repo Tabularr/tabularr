@@ -66,7 +66,7 @@ use App\Tasks\SubtitleApply\SkipsFilesOffThePlan;
  * longer holds.
  */
 #[Task(
-    key                  : 'c4e71a39',
+    key                  : 'c0729c4a',
     label                : 'Edit Subtitle Tracks in Staged Files',
     writesFiles          : true,
     schedulable          : Schedulable::NeedsAPlan,

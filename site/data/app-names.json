@@ -2217,6 +2217,11 @@
             "description": "Embedded subtitle cues that extend past the video duration in MKV files are trimmed.",
             "icon": "fa-crop-simple"
         },
+        "c0729c4a": {
+            "label": "Edit Subtitle Tracks in Staged Files",
+            "description": "Subtitle tracks of copies that wait in Staged Files are written with the cues edited in Edit Subtitles, and the videos in the library stay as they are.",
+            "icon": "fa-pen"
+        },
         "c15d4521": {
             "label": "Find Upgradable Format Score",
             "description": "Lists files whose custom format score falls below the target by at least the minimum score gap.",

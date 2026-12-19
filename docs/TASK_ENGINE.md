@@ -2327,7 +2327,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Cover Burned-in Subtitles](../site/content/manual/subtitle-tasks/cover-burned-in-subtitles.md) | `cover-burned-in-subtitles` | `47b73511` | `CoverBurnedInSubtitles` |
 | [Delete Title](../site/content/manual/manage-tasks/delete-title.md) | `delete-title` | `b03d51b3` | `DeleteTitle` |
 | [Edit Subtitle Files](../site/content/manual/subtitle-tasks/edit-subtitle-files.md) | `edit-subtitle-files` | `364c2758` | `EditSubtitleFiles` |
-| [Edit Subtitle Tracks in Staged Files](../site/content/manual/subtitle-tasks/edit-subtitle-tracks-in-staged-files.md) | `edit-subtitle-tracks-in-staged-files` | `c4e71a39` | `EditSubtitleTracksInStagedFiles` |
+| [Edit Subtitle Tracks in Staged Files](../site/content/manual/subtitle-tasks/edit-subtitle-tracks-in-staged-files.md) | `edit-subtitle-tracks-in-staged-files` | `c0729c4a` | `EditSubtitleTracksInStagedFiles` |
 | [Edit Tracks](../site/content/manual/edit-tasks/edit-tracks.md) | `edit-tracks` | `c89a360c` | `EditTracks` |
 | [Embed Cover Art in Music Files](../site/content/manual/metadata-tasks/embed-cover-art-in-music-files.md) | `embed-cover-art-in-music-files` | `67054a09` | `EmbedCoverArtInMusicFiles` |
 | [Embed Subtitles](../site/content/manual/subtitle-tasks/embed-subtitles.md) | `embed-subtitles` | `22da6dcb` | `EmbedSubtitles` |
