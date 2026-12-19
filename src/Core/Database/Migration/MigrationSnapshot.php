@@ -62,6 +62,13 @@ final readonly class MigrationSnapshot
          * the database recorded none.
          */
         public string          $previousVersion = '',
+        /**
+         * Why the last try at the step this update is on failed, which every later write of the
+         * same update keeps until a step finishes, so the update that stops after its tries gives
+         * that reason, though each start records the update as running first. '' when no try at
+         * this step has failed with a reason.
+         */
+        public string          $lastTryError = '',
     ) {}
 
     /** The default reading when no state file exists, meaning nothing has ever migrated here. */
@@ -142,6 +149,7 @@ final readonly class MigrationSnapshot
             'backupSkipped'  => $this->backupSkipped,
             'tries'          => $this->tries,
             'previousVersion' => $this->previousVersion,
+            'lastTryError'   => $this->lastTryError,
         ];
     }
 
@@ -160,7 +168,7 @@ final readonly class MigrationSnapshot
         $public['updateBackup'] = basename(str_replace('\\', '/', $this->updateBackup));
         // The version a visitor would go back to tells which build ran here, which the page shows
         // only to a visitor who may read the text of a failure.
-        unset($public['error'], $public['previousVersion']);
+        unset($public['error'], $public['previousVersion'], $public['lastTryError']);
 
         return $public;
     }
