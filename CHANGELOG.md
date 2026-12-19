@@ -1074,6 +1074,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A file a task settles on its own keeps its result on its own row.** In a run of more
+  than one batch, the series file of Write NFO Files, `tvshow.nfo`, could have its result written
+  on the row of a video of the batch before, so its own row said it was skipped with no reason and
+  the video's row showed what the series file got. A run in batches of a folder, which only
+  `--batch-mode` on the command line sets, did it most often. Each such file's result now lands on
+  its own row in every batch mode.
+- **Tasks — A run on a folder typed in another case finds its files on a Linux disk that ignores
+  case.** An ext4 folder with the casefold attribute, a CIFS share, and an NTFS disk mounted on
+  Linux find a folder in any case, but a run that named such a folder in another case than the disk
+  holds read the library under the spelling it was given and found none of the files the library
+  stores. Such a folder now takes the spelling its parent folder lists, when the parent lists no
+  folder of the exact spelling and exactly one that differs only in case.
 - **Tasks — Staged Files counts a file a task adds beside its original as added.** A row of
   Convert Embedded Picture Subtitles to SRT Files read like 3.58 GB to 69.35 KB, 0%, and the page's
   Originals and Change counted every video as replaced, although Accept adds the SRT file beside its

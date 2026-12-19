@@ -415,9 +415,10 @@ class BatchFileDiscoverer
 
     /**
      * Give each named folder a library holds the spelling its rows carry, so the queries that
-     * scope by the run's folders read the files a walk of them would. On Windows and macOS a
-     * folder named in another case or Unicode form is the same folder on disk, and another
-     * range of the path index. See {@see LibraryPathSpelling::storedFolder()}.
+     * scope by the run's folders read the files a walk of them would. On Windows, on macOS, and
+     * on a Linux disk that finds names in any case, a folder named in another case is the same
+     * folder on disk, and another range of the path index. See
+     * {@see LibraryPathSpelling::storedFolder()}.
      */
     private function spellFoldersAsStored(): void
     {
