@@ -40,7 +40,7 @@ final readonly class InstallInstructionPresenter
             . '<span class="command-block"><span class="command-block__lines">' . $lines . '</span>'
             . '<button type="button" class="btn btn--sm command-block__copy" data-action="clipboard.copy"'
             . ' data-copy-text="' . ViewEscape::escape(implode("\n", $instruction->commands)) . '"'
-            . ' aria-label="Copy the commands">Copy</button></span>';
+            . ' aria-label="' . ($several ? 'Copy the commands' : 'Copy the command') . '">Copy</button></span>';
     }
 
     /** @param list<string> $notes */

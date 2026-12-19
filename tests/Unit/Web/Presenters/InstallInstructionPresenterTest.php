@@ -35,6 +35,7 @@ final class InstallInstructionPresenterTest extends TestCase
         $xpath = self::xpath(InstallInstructionPresenter::html(new InstallInstruction('Run', ['sudo apt install mkvtoolnix'], '')));
 
         self::assertSame(['Run this command:'], self::texts($xpath, '//span[@class="command-lead"]/span[@class="command-lead__text"]'));
+        self::assertSame('Copy the command', self::element($xpath, '//span[@class="command-block"]/button')->getAttribute('aria-label'));
     }
 
     /** The Copy button copies every command, each on a line of its own, so a pasted block runs them in order. */
