@@ -463,7 +463,7 @@ class WatchPutBackService
         }
         $scanned = false;
         $told = false;
-        $savedSplit = $this->savedInTwoOrders($save);
+        $savedSplit = $this->savedInTwoOrders($save, $history, $connection, $baseUrl, $accounts);
 
         return function () use ($part, $save, $connection, $history, $baseUrl, $accounts, $titlePaths, $since, $files, $stop, $say, $pause, $savedSplit, &$scanned, &$told, &$notes): Result {
             $waited = $this->awaitFiles($history, $connection, $baseUrl, $accounts, $save->seriesIds, $part, $titlePaths, $since, $stop, $say, $pause, $scanned);
@@ -507,28 +507,51 @@ class WatchPutBackService
      * held a mark under one key in one library and under another key in another. The save holds only
      * what was watched, so this is the sign it can show, and it is the one that matters, because
      * those two marks would meet on the file. A save made before the key and the library of each mark
-     * were kept tells none.
+     * were kept, as one 0.2.0 made, tells neither. The library of each item it names is read from
+     * the server where the item is still there, because an item stays in its library, and the
+     * episode is told by the mark's label, the series title, the number, and the episode title the
+     * library showed, because Plex gives an item the episode of its number when the library's order
+     * changes, so the item may name another episode now.
      *
+     * @param list<WatchAccount> $accounts
      * @return list<string>
      */
-    private function savedInTwoOrders(WatchHistorySave $save): array
+    private function savedInTwoOrders(WatchHistorySave $save, MediaServerWatchHistory $history, Connection $connection, string $baseUrl, array $accounts): array
     {
         // A series has an id of its own in each library, so the files are compared across series.
         /** @var array<string, array<string, array<string, true>>> $keys keys by file and library */
         $keys = [];
         /** @var array<string, array<string, true>> $seriesOf series by file */
         $seriesOf = [];
-        $read = $this->store->readMarks($save, static function (SavedWatchMark $mark) use (&$keys, &$seriesOf): void {
-            if ($mark->seriesId === '' || $mark->stateKey === '' || $mark->libraryId === '') {
+        /** @var array<string, array<string, array{paths: list<string>, seriesId: string, key: string}>> $unkept the marks saved without their library, by item */
+        $unkept = [];
+        $read = $this->store->readMarks($save, static function (SavedWatchMark $mark) use (&$keys, &$seriesOf, &$unkept): void {
+            $key = $mark->stateKey !== '' ? $mark->stateKey : $mark->label;
+            if ($mark->seriesId === '' || $key === '') {
+                return;
+            }
+            if ($mark->libraryId === '') {
+                if ($mark->remoteId !== '') {
+                    $unkept[$mark->remoteId][$mark->seriesId . "\0" . $key . "\0" . implode("\0", $mark->paths)] = ['paths' => $mark->paths, 'seriesId' => $mark->seriesId, 'key' => $key];
+                }
+
                 return;
             }
             foreach ($mark->paths as $path) {
-                $keys[$path][$mark->libraryId][$mark->stateKey] = true;
+                $keys[$path][$mark->libraryId][$key] = true;
                 $seriesOf[$path][$mark->seriesId] = true;
             }
         })->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
             return [];
+        }
+        foreach ($this->itemsNow($history, $connection, $baseUrl, $accounts, array_map(strval(...), array_keys($unkept))) as $item) {
+            foreach ($unkept[$item->remoteId] ?? [] as $mark) {
+                foreach ($mark['paths'] as $path) {
+                    $keys[$path][$item->libraryId][$mark['key']] = true;
+                    $seriesOf[$path][$mark['seriesId']] = true;
+                }
+            }
         }
         $split = [];
         foreach ($keys as $path => $libraries) {
@@ -544,6 +567,32 @@ class WatchPutBackService
         }
 
         return array_map(strval(...), array_keys($split));
+    }
+
+    /**
+     * The items of a save made before the library of each mark was kept, as the server shows them
+     * now, read in batches, for the library each is in. An item the server no longer has is left
+     * out, and a read that fails leaves out the rest, so those marks go back by file as before.
+     *
+     * @param list<WatchAccount> $accounts
+     * @param list<string> $remoteIds
+     * @return list<WatchItem>
+     */
+    private function itemsNow(MediaServerWatchHistory $history, Connection $connection, string $baseUrl, array $accounts, array $remoteIds): array
+    {
+        if ($remoteIds === [] || !isset($accounts[0])) {
+            return [];
+        }
+        $started = $this->clock->now();
+        $read = $history->readItems($connection, $baseUrl, $accounts[0], $remoteIds)->log($this->resultHandler, __METHOD__);
+        $this->logger->debug(sprintf(
+            'Read the library of %d items of a save made before the library of each mark was kept from %s in %.1f seconds, to find the libraries that showed its series in two episode orders.',
+            count($remoteIds),
+            LogText::name($connection->name),
+            $this->clock->now() - $started,
+        ), LogCategory::forClass(self::class));
+
+        return $read->isSuccess() ? $read->getValue() : [];
     }
 
     /**

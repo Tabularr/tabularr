@@ -1014,6 +1014,29 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
     }
 
     /**
+     * A save made before the key and the library of each mark were kept, as one that 0.2.0 made and a
+     * put-back took up after the update, tells nothing of two orders by itself. The library and the
+     * key of each saved item are read from the server before the put-back, where the item is still
+     * there, so two libraries that showed two orders when the save was made and one order now still
+     * put each mark back on its own episode, and Bushwhacked does not get the two plays of The Train
+     * Job, as it did on the lab under 0.2.0 (801).
+     */
+    public function testASaveFrom020ReadsTheLibraryOfEachItemAndPutsEachMarkOnItsOwnEpisode(): void
+    {
+        $ledger = $this->renamedInTwoOrders(agreeAfter: true);
+        $this->withoutInSaves('key', 'lib');
+        $ledger->release();
+
+        $outcome = $this->putBack();
+
+        self::assertSame([[], false], [$outcome->problems, $outcome->again]);
+        self::assertSame([true, 2, 0], [$this->server->state('1', 'train-job')->watched, $this->server->state('1', 'train-job')->plays, $this->server->state('1', 'train-job')->positionMs]);
+        self::assertTrue($this->server->state('1', 'bushwhacked')->isEmpty(), 'Robin never watched Bushwhacked.');
+        self::assertSame([false, 0, 600_000], [$this->server->state('2', 'bushwhacked')->watched, $this->server->state('2', 'bushwhacked')->plays, $this->server->state('2', 'bushwhacked')->positionMs], 'Sam stopped Bushwhacked at ten minutes.');
+        self::assertTrue($this->server->state('2', 'train-job')->isEmpty(), 'Sam never watched The Train Job.');
+    }
+
+    /**
      * A save made before the key was kept goes by the item each mark was saved from, but an item that
      * shows another episode now takes nothing, because Plex keeps an item for each number of a
      * library and gives it the episode of that number when the library's order changes (801).
