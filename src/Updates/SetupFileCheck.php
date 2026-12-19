@@ -12,7 +12,7 @@ use App\Core\ReleaseFile;
  * Whether a downloaded Windows Setup is the one the signed update feed lists for a version.
  *
  * The tray of a Windows service whose account is not an administrator runs this, through
- * `bin/check-update-file.php`, before it starts the Setup the service downloaded, because the
+ * `deploy/windows/check-update-file.php`, before it starts the Setup the service downloaded, because the
  * person's Yes at Windows' prompt gives that file administrator rights and the service's account
  * could have written it. It trusts the keys in the program folder and nothing the service says:
  * the feed must be signed by one of them, list the version on the channel, list a Windows

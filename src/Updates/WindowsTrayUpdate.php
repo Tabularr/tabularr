@@ -27,7 +27,7 @@ use Closure;
  * Each tray that sees the request writes an answer file: `asked` while it checks and asks, `waiting`
  * while another person's tray asks, and then `no`, `failed` with the reason, or `started`. The trays
  * ask one at a time, the first holding a claim file, so two Setups never start. A tray checks the
- * file against the signed update feed itself before it asks, through bin/check-update-file.php, and
+ * file against the signed update feed itself before it asks, through deploy/windows/check-update-file.php, and
  * trusts nothing this process wrote but the names it looks up.
  *
  * docs/SECURITY.md "Updates from a service that is not an administrator" describes both halves.

@@ -34,7 +34,6 @@ enum LogOrigin: string
         'background-runner.log',
         'backup-copy.log',
         'check-downgrade.log',
-        'check-update-file.log',
         'check-port.log',
         'clean-retired-task-files.log',
         'disk-answer.log',

@@ -2287,7 +2287,7 @@ check someone pressed for ends red.
 - A service on an account that is not an administrator holds no elevated token and runs in no
   person's session, so it has no prompt to show. `WindowsTrayUpdate` writes a request into the
   update folder's `tray` folder, and the tray icon of each signed-in person, `TrayUpdate.cs`,
-  checks the file with `bin/check-update-file.php` and starts it through the prompt, one person at
+  checks the file with `deploy/windows/check-update-file.php` and starts it through the prompt, one person at
   a time. post-install.ps1 lets INTERACTIVE read the update folder and add its own files to the
   `tray` folder, for the Service shape only. When nobody starts Setup, the task names the checked
   file by path, with each person's answer. SECURITY.md "Updates from a service that is not an

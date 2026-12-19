@@ -32,6 +32,9 @@ parameters:
         - feedback/templates
         # The example script task, which ScriptTaskApiOnlyRule holds to the public set.
         - examples
+        # The script the Windows tray runs to check a downloaded Setup, an entry point outside bin/
+        # because it is no process of the app and writes no log.
+        - deploy/windows/check-update-file.php
     excludePaths:
         - vendor
         # RuleTestCase fixture intentionally contains an unhandled Result.

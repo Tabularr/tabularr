@@ -3513,7 +3513,7 @@ runs in each signed-in person's session and starts it there, with that person's 
 - The tray reads names from the request, each held to a pattern, and joins them to the data root
   it was started with, so the request can point it at no other file. It opens the installer so
   nobody can change or remove it, checks it with the program folder's own `php.exe`, run with no
-  php.ini because the data root's is the service's to change, `bin/check-update-file.php`, the
+  php.ini because the data root's is the service's to change, `deploy/windows/check-update-file.php`, the
   release keys, and the certificate list, and starts it through the prompt while still holding it.
   The check takes the feed's address from the request, and passes only a feed one of the program's
   release keys signed that lists that version on that channel, newer than the installed one, with a

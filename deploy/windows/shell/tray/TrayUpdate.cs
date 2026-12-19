@@ -22,7 +22,7 @@ namespace Tabularr.Tray
     ///
     /// What it trusts: names alone from the request, each matched to a pattern and joined to the data root
     /// this icon was started with, and nothing else the service wrote. It opens the installer so that no one
-    /// can change or remove it, checks it against the signed update feed itself with bin\check-update-file.php
+    /// can change or remove it, checks it against the signed update feed itself with deploy\windows\check-update-file.php
     /// and the program folder's own php.exe, keys, and certificate list, and only then starts it through
     /// Windows' administrator prompt, still holding it open. So the Setup a person allows is one the feed
     /// lists, from a folder the person cannot write.
@@ -242,13 +242,13 @@ namespace Tabularr.Tray
             }
         }
 
-        /// <summary>Runs bin\check-update-file.php with the program folder's own php.exe and no php.ini.</summary>
+        /// <summary>Runs deploy\windows\check-update-file.php with the program folder's own php.exe and no php.ini.</summary>
         private static bool Check(string appRoot, string setup, string version, string channel, string feed, out string reason)
         {
             string runtime = Path.Combine(appRoot, @"runtime\frankenphp");
             ProcessStartInfo info = new ProcessStartInfo(Path.Combine(runtime, "php.exe"));
             info.Arguments = "-n -d extension_dir=ext -d extension=php_curl.dll -d extension=php_openssl.dll -d extension=php_mbstring.dll"
-                + " " + Quote(Path.Combine(appRoot, @"bin\check-update-file.php"))
+                + " " + Quote(Path.Combine(appRoot, @"deploy\windows\check-update-file.php"))
                 + " " + Quote(setup) + " " + version + " " + channel + " " + Quote(feed)
                 + " " + Quote(Path.Combine(runtime, "cacert.pem"));
             info.WorkingDirectory = runtime;

@@ -13,10 +13,11 @@ declare(strict_types=1);
  * whether the file is the Windows installer the feed lists for that version.
  *
  * It prints one sentence. Exit 0 means the file passed, 1 that it did not, and 2 that the feed
- * could not be read.
+ * could not be read. It lives beside the other Windows scripts rather than in bin/, because it is
+ * no process of the app and writes no log of its own.
  */
 
-require dirname(__DIR__) . '/vendor/autoload.php';
+require dirname(__DIR__, 2) . '/vendor/autoload.php';
 
 use App\Core\AppVersion;
 use App\Updates\SetupFileCheck;

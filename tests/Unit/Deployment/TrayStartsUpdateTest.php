@@ -48,7 +48,7 @@ final class TrayStartsUpdateTest extends TestCase
 
         self::assertStringContainsString('new FileStream(setup, FileMode.Open, FileAccess.Read, FileShare.Read)', $tray);
         self::assertStringContainsString('info.Arguments = "-n ', $tray, 'No php.ini is read, because the service could change the one in the data root.');
-        self::assertStringContainsString('bin\check-update-file.php', $tray);
+        self::assertStringContainsString('deploy\windows\check-update-file.php', $tray);
         self::assertStringContainsString('info.Verb = "runas";', $tray);
         self::assertStringContainsString('FileMode.CreateNew', $tray, 'One tray asks at a time.');
         self::assertLessThan(strpos($tray, 'info.Verb = "runas";'), strpos($tray, 'if (!Check(appRoot, setup'), 'The check comes before the start.');

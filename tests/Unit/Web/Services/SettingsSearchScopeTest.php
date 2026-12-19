@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Services;
 
+use App\Backup\SetAsideFiles;
 use App\Config\Config;
 use App\Config\Model\Library;
 use App\Config\Model\LibraryKind;
@@ -15,6 +16,7 @@ use App\Web\Models\SettingsSearchEntry;
 use App\Web\Services\SettingsSearchScope;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * Which entries of the settings search an install draws.
@@ -24,6 +26,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class SettingsSearchScopeTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     /** @var array<string, string|false> What the two variables a Desktop Server is known by held before the test. */
     private array $before = [];
 
@@ -85,6 +89,19 @@ final class SettingsSearchScopeTest extends TestCase
         self::assertSame(!$drawnWhileOn, $this->scope()->draws($entry));
     }
 
+    /** Settings → Backups draws its Set-Aside Files section only while a set-aside file is there to list. */
+    public function testSetAsideFilesIsDrawnWhileAFileIsSetAside(): void
+    {
+        $entry = self::entry('backups', 'set-aside');
+        $folder = $this->createTemporaryDirectory('search-scope-set-aside');
+
+        self::assertFalse($this->scope(dataFolder: $folder)->draws($entry));
+
+        file_put_contents($folder . '/tabularr.db.set-aside-20261219-120000', 'a newer version\'s database');
+
+        self::assertTrue($this->scope(dataFolder: $folder)->draws($entry));
+    }
+
     /** A key is one page's, so the same key on another page is not judged by the rule. */
     public function testARuleSpeaksForItsOwnPage(): void
     {
@@ -92,18 +109,21 @@ final class SettingsSearchScopeTest extends TestCase
     }
 
     /** @param list<Library> $workFolders */
-    private function scope(bool $tasksOutside = false, array $workFolders = [], bool $scriptTasks = false): SettingsSearchScope
+    private function scope(bool $tasksOutside = false, array $workFolders = [], bool $scriptTasks = false, ?string $dataFolder = null): SettingsSearchScope
     {
+        $dataFolder ??= $this->createTemporaryDirectory('search-scope');
         $config = self::createStub(Config::class);
         $config->method('fileSettingBool')->willReturnCallback(static fn(string $key): bool => match ($key) {
             'tasks_outside_libraries' => $tasksOutside,
             'script_tasks_enabled' => $scriptTasks,
             default => false,
         });
+        $config->method('getDbDir')->willReturn($dataFolder);
+        $config->method('getConfigJsonPath')->willReturn($dataFolder . '/config.json');
         $libraries = self::createStub(LibraryRegistry::class);
         $libraries->method('getWorkFolders')->willReturn($workFolders);
 
-        return new SettingsSearchScope($config, $libraries, new ScriptTaskMasterSwitch($config));
+        return new SettingsSearchScope($config, $libraries, new ScriptTaskMasterSwitch($config), new SetAsideFiles($config));
     }
 
     private static function entry(string $page, string $key): SettingsSearchEntry
