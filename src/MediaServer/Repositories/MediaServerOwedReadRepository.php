@@ -6,14 +6,12 @@ namespace App\MediaServer\Repositories;
 
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
-use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\SqlBoundList;
 use App\Core\Database\SqlBoundValues;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
-use App\Core\Database\SqliteTransactionRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
@@ -22,16 +20,20 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DueTime;
 use App\Core\Utils\RowCast;
+use App\Library\Owed\OwedWorkLedger;
 
 /**
  * The files a scan changed that a media server had not listed when the scan read their titles,
- * in `runtime.mediaserver_owed_reads`.
+ * the rows of the reason {@see OwedWorkLedger::MEDIA_SERVER_READ} in the owed work ledger.
  *
- * A row names one file and one media-server connection, the title to read again, and when.
- * A clock row falls due at `next_read_at`. A library row names a server library and waits on
- * its next scan, and `reads` counts the scans it saw. The row goes when the server lists the
- * file, when the file is no longer live, or when its reads run out. The rows live in
- * runtime.db, because the app produces them and losing them loses only a read.
+ * A row names one file and one media-server connection, the title to read again, and when: the
+ * connection is its source, the file its subject, and the title folder its path. A clock row falls
+ * due at its due time. A library row names a server library in its detail and waits on its next
+ * scan, and the row's attempts count the reads, or the scans a library row saw. The row goes when
+ * the server lists the file, when the file is no longer live, or when its reads run out. One file
+ * and one connection hold one row, so a write that finds the pair under another title folder keeps
+ * that row. A statement that reads a partial index of the ledger names the reason in its text,
+ * because SQLite reads a partial index only for a condition written in the statement.
  *
  * @phpstan-type OwedRead = array{connection_id: int, media_file_id: int, title_path: string, reads: int, app_change: bool, owed_at: string}
  * @phpstan-type LibraryWait = array{connection_id: int, media_file_id: int, title_path: string, reads: int, owed_at: string, remote_library_id: string, library_mark: string, scan_mark: string, first_fill: bool, file_mtime: int}
@@ -43,21 +45,23 @@ class MediaServerOwedReadRepository
     /** How many rows {@see record()} and {@see recordLibraryWaits()} write in one transaction. */
     private const int ROWS_PER_TRANSACTION = 500;
 
-    private readonly SqliteStatementRunner $sqliteStatementRunner;
+    /** The columns of a clock row as the caller takes it, from the ledger row `p`. */
+    private const string OWED_READ = "CAST(p.source AS INTEGER) AS connection_id, p.subject_id AS media_file_id, p.subject_path AS title_path,
+                    p.attempts AS reads, json_extract(p.detail, '$.app_change') AS app_change, p.written_at AS owed_at";
 
-    private readonly SqliteTransactionRunner $sqliteTransactionRunner;
+    private readonly SqliteStatementRunner $sqliteStatementRunner;
 
     public function __construct(
         MainDatabase        $mainDatabase,
         SqliteRunnerFactory $sqliteRunnerFactory,
         LoggerInterface     $logger,
+        private readonly OwedWorkLedger $ledger,
     ) {
         $this->sqliteStatementRunner = $sqliteRunnerFactory->createStatementRunner(
             $mainDatabase->getDb(),
             $logger,
             SqliteRetryPolicy::defaultWrite(),
         );
-        $this->sqliteTransactionRunner = $sqliteRunnerFactory->createTransactionRunner($mainDatabase->getDb(), $logger);
     }
 
     /**
@@ -230,66 +234,84 @@ class MediaServerOwedReadRepository
      */
     public function record(int $connectionId, array $files, string $now, string $firstReadAt, bool $appChange): Result
     {
-        return $this->writeInBatches($files, fn(array $file): Result => $this->sqliteStatementRunner->execute(
-            'INSERT INTO "runtime"."mediaserver_owed_reads"
-                    (connection_id, media_file_id, title_path, owed_at, reads, next_read_at, app_change)
-             VALUES (:cid, :fid, :title_path, :now, 0, :next, :app_change)
-             ON CONFLICT(connection_id, media_file_id) DO UPDATE SET app_change = 1
-                WHERE excluded.app_change = 1 AND app_change = 0',
-            [
-                ':cid'        => [$connectionId, SQLITE3_INTEGER],
+        // A file a row holds under another title folder keeps that row, as one row of each file and
+        // connection did when the pair was the key, and takes the change Tabularr made.
+        return $this->writeInBatches($files, function (array $file, int $seq) use ($connectionId, $now, $firstReadAt, $appChange): Result {
+            $params = [
+                ':reason'     => [OwedWorkLedger::MEDIA_SERVER_READ, SQLITE3_TEXT],
+                ':cid'        => [(string) $connectionId, SQLITE3_TEXT],
                 ':fid'        => [$file['media_file_id'], SQLITE3_INTEGER],
                 ':title_path' => [$file['title_path'], SQLITE3_TEXT],
                 ':now'        => [$now, SQLITE3_TEXT],
                 ':next'       => [$firstReadAt, SQLITE3_TEXT],
                 ':app_change' => [$appChange ? 1 : 0, SQLITE3_INTEGER],
-            ],
-            'record',
-            LogCategory::forClass(self::class),
-        ), 'record', 'pending media-server read(s)');
+                ':seq'        => [$seq, SQLITE3_INTEGER],
+            ];
+            $marked = $appChange ? $this->sqliteStatementRunner->execute(
+                "UPDATE scan_owed_work_items SET detail = json_set(detail, '$.app_change', 1), written_seq = :seq
+                  WHERE reason = :reason AND source = :cid AND subject_id = :fid AND json_extract(detail, '$.app_change') = 0",
+                [':reason' => $params[':reason'], ':cid' => $params[':cid'], ':fid' => $params[':fid'], ':seq' => $params[':seq']],
+                'record',
+                LogCategory::forClass(self::class),
+            ) : Result::successWithInt(0);
+            if ($marked->isFailure()) {
+                return $marked;
+            }
+            $added = $this->sqliteStatementRunner->execute(
+                "INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, detail, attempts, due_at, written_at, written_seq)
+                 SELECT :reason, :cid, :fid, :title_path,
+                        json_object('rescan_asked_at', NULL, 'app_change', :app_change, 'remote_library_id', NULL, 'library_mark', NULL, 'scan_mark', NULL, 'first_fill', 0),
+                        0, :next, :now, :seq
+                  WHERE NOT EXISTS (SELECT 1 FROM scan_owed_work_items WHERE reason = :reason AND source = :cid AND subject_id = :fid)",
+                $params,
+                'record',
+                LogCategory::forClass(self::class),
+            );
+
+            return $added->isFailure() ? $added : Result::successWithInt($marked->getValue() + $added->getValue());
+        }, 'record', 'pending media-server read(s)');
     }
 
     /**
      * Writes one row for each of `$rows` through `$write`, which returns the rows it changed,
-     * {@see self::ROWS_PER_TRANSACTION} rows to a transaction that takes runtime.db's write lock
-     * alone, and returns how many rows changed in all.
+     * {@see self::ROWS_PER_TRANSACTION} rows to a transaction that takes one number of the ledger's
+     * sequence, and returns how many rows changed in all.
      *
      * A scan records a row for each changed file and media server it has not listed, and a lab
      * scan of a large library's copy recorded 296,295 rows for one Emby in 24.7 s with a commit
      * for each row, and in 1.9 s in batches, on a guest running the package. A transaction of
-     * every row would hold runtime.db's lock for the whole write, which the task's own progress
+     * every row would hold the write lock for the whole write, which the task's own progress
      * waits on, so the rows go in batches.
      *
      * @template T
      * @param list<T> $rows
-     * @param \Closure(T): Result<int> $write
+     * @param \Closure(T, int): Result<int> $write Takes the row and the number of the ledger's write.
      * @return Result<int>
      */
     private function writeInBatches(array $rows, \Closure $write, string $context, string $noun): Result
     {
         $written = 0;
         foreach (array_chunk($rows, self::ROWS_PER_TRANSACTION) as $batch) {
-            $failed = null;
-            $applied = $this->sqliteTransactionRunner->runImmediateOnKey(RuntimeDatabase::SCHEMA_ALIAS, 'mediaserver_owed_reads', 'media_file_id', function () use ($batch, $write, &$failed): int|false {
+            $applied = $this->ledger->write(function (int $seq) use ($batch, $write): Result {
                 $changed = 0;
                 foreach ($batch as $row) {
-                    $result = $write($row);
+                    $result = $write($row, $seq);
                     if ($result->isFailure()) {
-                        $failed = $result;
-                        return false;
+                        return $result;
                     }
                     $changed += $result->getValue();
                 }
 
-                return $changed;
+                return Result::successWithInt($changed);
             }, 'MediaServerOwedReadRepository::' . $context);
-            if ($failed instanceof Result) {
-                return $failed;
+            if ($applied->isFailure()) {
+                return $applied;
             }
-            if (!is_int($applied)) {
+            $value = $applied->getValue();
+            if (!is_int($value)) {
                 return Result::databaseFailure('Could not record ' . count($batch) . ' ' . $noun . '.');
             }
-            $written += $applied;
+            $written += $value;
         }
 
         return Result::successWithInt($written, 'Recorded ' . $written . ' ' . $noun . '.', LogLevel::Debug);
@@ -309,12 +331,13 @@ class MediaServerOwedReadRepository
     public function due(string $now, ?string $clockNow = null): Result
     {
         $fetch = $this->sqliteStatementRunner->fetchAll(
-            'SELECT connection_id, media_file_id, title_path, reads, app_change, owed_at
-               FROM "runtime"."mediaserver_owed_reads"
-              WHERE (next_read_at <= :now OR ' . DueTime::setBack('next_read_at', ':clock_now', max(SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS))->sql . ')
-                AND remote_library_id IS NULL AND reads < :most
-              ORDER BY next_read_at, connection_id, media_file_id',
-            [':now' => [$now, SQLITE3_TEXT], ':clock_now' => [$clockNow ?? $now, SQLITE3_TEXT], ':most' => [self::timedReads(), SQLITE3_INTEGER]],
+            'SELECT ' . self::OWED_READ . "
+               FROM scan_owed_work_items p
+              WHERE p.reason = :reason
+                AND (p.due_at <= :now OR " . DueTime::setBack('p.due_at', ':clock_now', max(SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS))->sql . ")
+                AND json_extract(p.detail, '$.remote_library_id') IS NULL AND p.attempts < :most
+              ORDER BY p.due_at, CAST(p.source AS INTEGER), p.subject_id",
+            [':reason' => [OwedWorkLedger::MEDIA_SERVER_READ, SQLITE3_TEXT], ':now' => [$now, SQLITE3_TEXT], ':clock_now' => [$clockNow ?? $now, SQLITE3_TEXT], ':most' => [self::timedReads(), SQLITE3_INTEGER]],
             'due',
             LogCategory::forClass(self::class),
         );
@@ -365,7 +388,7 @@ class MediaServerOwedReadRepository
             return Result::successWithArray($outcome);
         }
 
-        $applied = $this->sqliteTransactionRunner->runImmediateOnKey(RuntimeDatabase::SCHEMA_ALIAS, 'mediaserver_owed_reads', 'media_file_id', function () use ($rows, $readable, $nextReadAt, &$outcome): bool {
+        $applied = $this->ledger->write(function (int $seq) use ($rows, $readable, $nextReadAt, &$outcome): Result {
             $outcome = ['listed' => 0, 'dropped' => 0, 'waiting' => 0, 'spent' => [], 'unread' => []];
             foreach ($rows as $row) {
                 $connectionId = $row['connection_id'];
@@ -383,21 +406,23 @@ class MediaServerOwedReadRepository
                     $outcome['spent'][] = $row;
                     continue;
                 } else {
-                    if ($this->postpone($connectionId, $fileId, $reads, $nextReadAt[$reads])->isFailure()) {
-                        return false;
+                    $postponed = $this->postpone($connectionId, $fileId, $reads, $nextReadAt[$reads], $seq);
+                    if ($postponed->isFailure()) {
+                        return $postponed;
                     }
                     $outcome['waiting']++;
                     continue;
                 }
-                if ($this->forget($connectionId, $fileId)->isFailure()) {
-                    return false;
+                $forgotten = $this->forget($connectionId, $fileId);
+                if ($forgotten->isFailure()) {
+                    return $forgotten;
                 }
             }
 
-            return true;
+            return Result::successWithBool(true);
         }, 'MediaServerOwedReadRepository::settle');
 
-        if ($applied !== true) {
+        if ($applied->isFailure()) {
             return Result::databaseFailure('Could not settle ' . count($rows) . ' pending media-server read(s).');
         }
 
@@ -413,8 +438,8 @@ class MediaServerOwedReadRepository
     public function forgetConnection(int $connectionId): Result
     {
         return $this->sqliteStatementRunner->execute(
-            'DELETE FROM "runtime"."mediaserver_owed_reads" WHERE connection_id = :cid',
-            [':cid' => [$connectionId, SQLITE3_INTEGER]],
+            'DELETE FROM scan_owed_work_items WHERE reason = :reason AND source = :cid',
+            [':reason' => [OwedWorkLedger::MEDIA_SERVER_READ, SQLITE3_TEXT], ':cid' => [(string) $connectionId, SQLITE3_TEXT]],
             'forgetConnection',
             LogCategory::forClass(self::class),
         );
@@ -430,8 +455,8 @@ class MediaServerOwedReadRepository
     public function anyWaiting(): Result
     {
         $fetch = $this->sqliteStatementRunner->fetchScalarInt(
-            'SELECT EXISTS (SELECT 1 FROM "runtime"."mediaserver_owed_reads" WHERE remote_library_id IS NULL)',
-            [],
+            "SELECT EXISTS (SELECT 1 FROM scan_owed_work_items WHERE reason = :reason AND json_extract(detail, '$.remote_library_id') IS NULL)",
+            [':reason' => [OwedWorkLedger::MEDIA_SERVER_READ, SQLITE3_TEXT]],
             'anyWaiting',
             LogCategory::forClass(self::class),
         );
@@ -458,9 +483,9 @@ class MediaServerOwedReadRepository
     {
         $readable = self::readable($anyIds, $appOnlyIds);
         $fetch = $this->sqliteStatementRunner->fetchOne(
-            'SELECT MIN(next_read_at) AS first_due FROM "runtime"."mediaserver_owed_reads"
-              WHERE remote_library_id IS NULL AND reads < :most AND ' . $readable->sql,
-            [':most' => [self::timedReads(), SQLITE3_INTEGER]] + $readable->bindings,
+            "SELECT MIN(p.due_at) AS first_due FROM scan_owed_work_items p
+              WHERE p.reason = :reason AND json_extract(p.detail, '$.remote_library_id') IS NULL AND p.attempts < :most AND " . $readable->sql,
+            [':reason' => [OwedWorkLedger::MEDIA_SERVER_READ, SQLITE3_TEXT], ':most' => [self::timedReads(), SQLITE3_INTEGER]] + $readable->bindings,
             'firstReadableDue',
             LogCategory::forClass(self::class),
         );
@@ -485,12 +510,13 @@ class MediaServerOwedReadRepository
     {
         $readable = self::readable($anyIds, $appOnlyIds);
         $fetch = $this->sqliteStatementRunner->fetchOne(
-            'SELECT MAX(title_due) AS last_due FROM (
-                SELECT MIN(next_read_at) AS title_due FROM "runtime"."mediaserver_owed_reads"
-                 WHERE remote_library_id IS NULL AND reads < :most AND next_read_at <= :limit AND ' . $readable->sql . '
-                 GROUP BY connection_id, app_change, title_path
-             )',
-            [':limit' => [$limit, SQLITE3_TEXT], ':most' => [self::timedReads(), SQLITE3_INTEGER]] + $readable->bindings,
+            "SELECT MAX(title_due) AS last_due FROM (
+                SELECT MIN(p.due_at) AS title_due FROM scan_owed_work_items p
+                 WHERE p.reason = :reason AND json_extract(p.detail, '$.remote_library_id') IS NULL AND p.attempts < :most
+                   AND p.due_at <= :limit AND " . $readable->sql . "
+                 GROUP BY p.source, json_extract(p.detail, '$.app_change'), p.subject_path
+             )",
+            [':reason' => [OwedWorkLedger::MEDIA_SERVER_READ, SQLITE3_TEXT], ':limit' => [$limit, SQLITE3_TEXT], ':most' => [self::timedReads(), SQLITE3_INTEGER]] + $readable->bindings,
             'lastTitleDueBy',
             LogCategory::forClass(self::class),
         );
@@ -514,8 +540,8 @@ class MediaServerOwedReadRepository
     {
         $where = self::dueAndReadable($anyIds, $appOnlyIds, $now, $clockNow);
         $connections = $this->sqliteStatementRunner->fetchColumnList(
-            'SELECT connection_id FROM "runtime"."mediaserver_owed_reads" WHERE ' . $where->sql . '
-              GROUP BY connection_id ORDER BY MIN(next_read_at), connection_id',
+            'SELECT CAST(p.source AS INTEGER) AS connection_id FROM scan_owed_work_items p WHERE ' . $where->sql . '
+              GROUP BY p.source ORDER BY MIN(p.due_at), CAST(p.source AS INTEGER)',
             $where->bindings,
             'dueCounts',
             LogCategory::forClass(self::class),
@@ -524,8 +550,8 @@ class MediaServerOwedReadRepository
             return $connections;
         }
         $counts = $this->sqliteStatementRunner->fetchOne(
-            'SELECT COUNT(DISTINCT media_file_id) AS files, COALESCE(MAX(reads), 0) AS reads
-               FROM "runtime"."mediaserver_owed_reads" WHERE ' . $where->sql,
+            'SELECT COUNT(DISTINCT p.subject_id) AS files, COALESCE(MAX(p.attempts), 0) AS reads
+               FROM scan_owed_work_items p WHERE ' . $where->sql,
             $where->bindings,
             'dueCounts',
             LogCategory::forClass(self::class),
@@ -555,7 +581,7 @@ class MediaServerOwedReadRepository
         $where = self::dueAndReadable($anyIds, $appOnlyIds, $now, $clockNow);
         $paths = [];
         $fetch = $this->sqliteStatementRunner->fetchUntil(
-            'SELECT DISTINCT title_path FROM "runtime"."mediaserver_owed_reads" WHERE ' . $where->sql . ' ORDER BY title_path',
+            'SELECT DISTINCT p.subject_path AS title_path FROM scan_owed_work_items p WHERE ' . $where->sql . ' ORDER BY p.subject_path',
             $where->bindings,
             'dueTitlePaths',
             static function (array $row) use (&$paths): bool {
@@ -584,9 +610,9 @@ class MediaServerOwedReadRepository
         $readable = self::readable($anyIds, $appOnlyIds);
 
         return new SqlFragment(
-            '(next_read_at <= :now OR ' . DueTime::setBack('next_read_at', ':clock_now', max(SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS))->sql . ')
-                AND remote_library_id IS NULL AND reads < :most AND ' . $readable->sql,
-            [':now' => [$now, SQLITE3_TEXT], ':clock_now' => [$clockNow, SQLITE3_TEXT], ':most' => [self::timedReads(), SQLITE3_INTEGER]] + $readable->bindings,
+            'p.reason = :reason AND (p.due_at <= :now OR ' . DueTime::setBack('p.due_at', ':clock_now', max(SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS))->sql . ")
+                AND json_extract(p.detail, '$.remote_library_id') IS NULL AND p.attempts < :most AND " . $readable->sql,
+            [':reason' => [OwedWorkLedger::MEDIA_SERVER_READ, SQLITE3_TEXT], ':now' => [$now, SQLITE3_TEXT], ':clock_now' => [$clockNow, SQLITE3_TEXT], ':most' => [self::timedReads(), SQLITE3_INTEGER]] + $readable->bindings,
         );
     }
 
@@ -606,11 +632,11 @@ class MediaServerOwedReadRepository
     public function clockRowsPastTheirReads(): Result
     {
         $fetch = $this->sqliteStatementRunner->fetchAll(
-            'SELECT connection_id, media_file_id, title_path, reads, app_change, owed_at
-               FROM "runtime"."mediaserver_owed_reads"
-              WHERE remote_library_id IS NULL AND reads >= :most
-              ORDER BY connection_id, media_file_id',
-            [':most' => [self::timedReads(), SQLITE3_INTEGER]],
+            'SELECT ' . self::OWED_READ . "
+               FROM scan_owed_work_items p
+              WHERE p.reason = :reason AND json_extract(p.detail, '$.remote_library_id') IS NULL AND p.attempts >= :most
+              ORDER BY CAST(p.source AS INTEGER), p.subject_id",
+            [':reason' => [OwedWorkLedger::MEDIA_SERVER_READ, SQLITE3_TEXT], ':most' => [self::timedReads(), SQLITE3_INTEGER]],
             'clockRowsPastTheirReads',
             LogCategory::forClass(self::class),
         );
@@ -631,10 +657,10 @@ class MediaServerOwedReadRepository
     private static function readable(array $anyIds, array $appOnlyIds): SqlFragment
     {
         $allocator = new SqlPlaceholderAllocator('r');
-        $any = SqlFragment::inList('connection_id', $anyIds, $allocator);
-        $appOnly = SqlFragment::inList('connection_id', $appOnlyIds, $allocator);
+        $any = SqlFragment::inList('p.source', array_map(strval(...), $anyIds), $allocator);
+        $appOnly = SqlFragment::inList('p.source', array_map(strval(...), $appOnlyIds), $allocator);
 
-        return new SqlFragment('(' . $any->sql . ' OR (app_change = 1 AND ' . $appOnly->sql . '))', $any->bindings + $appOnly->bindings);
+        return new SqlFragment('(' . $any->sql . " OR (json_extract(p.detail, '$.app_change') = 1 AND " . $appOnly->sql . '))', $any->bindings + $appOnly->bindings);
     }
 
     /**
@@ -661,30 +687,30 @@ class MediaServerOwedReadRepository
         if ($ready->isFailure()) {
             return $ready;
         }
-        $titles = SqlBoundList::in('p.title_path', $titlePaths, new SqlPlaceholderAllocator());
+        $titles = SqlFragment::inList('p.subject_path', $titlePaths, new SqlPlaceholderAllocator());
         /* sql-identifier: seenSince() names a literal table and alias over the bound :read_at */
         $fetch = $this->sqliteStatementRunner->fetchAll(
             'WITH read_now AS MATERIALIZED (
                  SELECT t.media_title_id, t.tvdb_id, t.tmdb_id, t.imdb_id FROM mediaserver_titles t
                   WHERE t.connection_id = :cid AND ' . MediaServerSeenRows::seenSince('mediaserver_titles', 't', ':read_at') . '
              )
-             SELECT p.title_path AS title_path
-               FROM "runtime"."mediaserver_owed_reads" p
-               JOIN media_files mf ON mf.id = p.media_file_id
+             SELECT /* bulk-read-allow: one row for each title folder the caller names, which GROUP BY holds */ p.subject_path AS title_path
+               FROM scan_owed_work_items p
+               JOIN media_files mf ON mf.id = p.subject_id
                JOIN media_items mi ON mi.id = mf.media_item_id
                JOIN media_titles mt ON mt.id = mi.media_title_id
-              WHERE p.connection_id = :cid AND p.remote_library_id IS NULL AND ' . $titles->sql . '
-              GROUP BY p.title_path
-             HAVING MAX(p.rescan_asked_at IS NOT NULL) = 0
+              WHERE p.reason = :reason AND p.source = CAST(:cid AS TEXT) AND json_extract(p.detail, \'$.remote_library_id\') IS NULL AND ' . $titles->sql . '
+              GROUP BY p.subject_path
+             HAVING MAX(json_extract(p.detail, \'$.rescan_asked_at\') IS NOT NULL) = 0
                 AND MAX(EXISTS (SELECT 1 FROM mediaserver_files f
-                                 WHERE f.media_file_id = p.media_file_id AND f.connection_id = :cid)) = 0
+                                 WHERE f.media_file_id = p.subject_id AND f.connection_id = :cid)) = 0
                 AND MAX(EXISTS (SELECT 1 FROM read_now r
                                  WHERE r.media_title_id = mt.id
                                     OR (mt.tvdb_id > 0 AND r.tvdb_id = mt.tvdb_id)
                                     OR (mt.tmdb_id > 0 AND r.tmdb_id = mt.tmdb_id)
                                     OR (mt.imdb_id <> \'\' AND r.imdb_id = mt.imdb_id))) = 1
-              ORDER BY p.title_path',
-            [':cid' => [$connectionId, SQLITE3_INTEGER], ':read_at' => [$readAt, SQLITE3_TEXT], ...$titles->bindings],
+              ORDER BY p.subject_path',
+            [':reason' => [OwedWorkLedger::MEDIA_SERVER_READ, SQLITE3_TEXT], ':cid' => [$connectionId, SQLITE3_INTEGER], ':read_at' => [$readAt, SQLITE3_TEXT], ...$titles->bindings],
             'titlesListingNoWaitingFile',
             LogCategory::forClass(self::class),
         );
@@ -718,30 +744,30 @@ class MediaServerOwedReadRepository
         if ($ready->isFailure()) {
             return $ready;
         }
-        $titles = SqlBoundList::in('p.title_path', $titlePaths, new SqlPlaceholderAllocator());
+        $titles = SqlFragment::inList('p.subject_path', $titlePaths, new SqlPlaceholderAllocator());
         /* sql-identifier: seenSince() names a literal table and alias over the bound :read_at */
         $fetch = $this->sqliteStatementRunner->fetchAll(
             'WITH read_now AS MATERIALIZED (
                  SELECT t.media_title_id, t.tvdb_id, t.tmdb_id, t.imdb_id FROM mediaserver_titles t
                   WHERE t.connection_id = :cid AND ' . MediaServerSeenRows::seenSince('mediaserver_titles', 't', ':read_at') . '
              )
-             SELECT p.title_path AS title_path
-               FROM "runtime"."mediaserver_owed_reads" p
-               JOIN media_files mf ON mf.id = p.media_file_id
+             SELECT /* bulk-read-allow: one row for each title folder the caller names, which GROUP BY holds */ p.subject_path AS title_path
+               FROM scan_owed_work_items p
+               JOIN media_files mf ON mf.id = p.subject_id
                JOIN media_items mi ON mi.id = mf.media_item_id
                JOIN media_titles mt ON mt.id = mi.media_title_id
-              WHERE p.connection_id = :cid AND p.remote_library_id IS NULL AND ' . $titles->sql . '
-              GROUP BY p.title_path
-             HAVING MAX(p.rescan_asked_at IS NOT NULL) = 0
+              WHERE p.reason = :reason AND p.source = CAST(:cid AS TEXT) AND json_extract(p.detail, \'$.remote_library_id\') IS NULL AND ' . $titles->sql . '
+              GROUP BY p.subject_path
+             HAVING MAX(json_extract(p.detail, \'$.rescan_asked_at\') IS NOT NULL) = 0
                 AND MAX(EXISTS (SELECT 1 FROM mediaserver_files f
-                                 WHERE f.media_file_id = p.media_file_id AND f.connection_id = :cid)) = 0
+                                 WHERE f.media_file_id = p.subject_id AND f.connection_id = :cid)) = 0
                 AND MAX(EXISTS (SELECT 1 FROM read_now r
                                  WHERE r.media_title_id = mt.id
                                     OR (mt.tvdb_id > 0 AND r.tvdb_id = mt.tvdb_id)
                                     OR (mt.tmdb_id > 0 AND r.tmdb_id = mt.tmdb_id)
                                     OR (mt.imdb_id <> \'\' AND r.imdb_id = mt.imdb_id))) = 0
-              ORDER BY p.title_path',
-            [':cid' => [$connectionId, SQLITE3_INTEGER], ':read_at' => [$readAt, SQLITE3_TEXT], ...$titles->bindings],
+              ORDER BY p.subject_path',
+            [':reason' => [OwedWorkLedger::MEDIA_SERVER_READ, SQLITE3_TEXT], ':cid' => [$connectionId, SQLITE3_INTEGER], ':read_at' => [$readAt, SQLITE3_TEXT], ...$titles->bindings],
             'titlesTheServerDoesNotHold',
             LogCategory::forClass(self::class),
         );
@@ -769,13 +795,13 @@ class MediaServerOwedReadRepository
         if ($titlePaths === []) {
             return Result::successWithInt(0);
         }
-        $titles = SqlFragment::inList('title_path', $titlePaths, new SqlPlaceholderAllocator());
+        $titles = SqlFragment::inList('subject_path', $titlePaths, new SqlPlaceholderAllocator());
 
         return $this->sqliteStatementRunner->execute(
-            'UPDATE "runtime"."mediaserver_owed_reads"
-                SET rescan_asked_at = :now
-              WHERE connection_id = :cid AND ' . $titles->sql,
-            [':cid' => [$connectionId, SQLITE3_INTEGER], ':now' => [$now, SQLITE3_TEXT], ...$titles->bindings],
+            "UPDATE scan_owed_work_items
+                SET detail = json_set(detail, '$.rescan_asked_at', :now)
+              WHERE reason = :reason AND source = :cid AND " . $titles->sql,
+            [':reason' => [OwedWorkLedger::MEDIA_SERVER_READ, SQLITE3_TEXT], ':cid' => [(string) $connectionId, SQLITE3_TEXT], ':now' => [$now, SQLITE3_TEXT], ...$titles->bindings],
             'markRescanRequested',
             LogCategory::forClass(self::class),
         );
@@ -791,13 +817,17 @@ class MediaServerOwedReadRepository
      */
     public function recordLibraryWaits(int $connectionId, array $files, string $now, bool $appChange): Result
     {
-        return $this->writeInBatches($files, fn(array $file): Result => $this->sqliteStatementRunner->execute(
-            'INSERT INTO "runtime"."mediaserver_owed_reads"
-                    (connection_id, media_file_id, title_path, owed_at, reads, next_read_at, app_change, remote_library_id, library_mark, scan_mark, first_fill)
-             VALUES (:cid, :fid, :title_path, :now, 0, :now, :app_change, :library, :mark, :scan, :first_fill)
-             ON CONFLICT(connection_id, media_file_id) DO NOTHING',
+        return $this->writeInBatches($files, fn(array $file, int $seq): Result => $this->sqliteStatementRunner->execute(
+            "INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, detail, attempts, due_at, written_at, written_seq)
+             SELECT :reason, :cid, :fid, :title_path,
+                    json_object('rescan_asked_at', NULL, 'app_change', :app_change, 'remote_library_id', :library, 'library_mark', :mark,
+                                'scan_mark', :scan, 'first_fill', :first_fill),
+                    0, :now, :now, :seq
+              WHERE NOT EXISTS (SELECT 1 FROM scan_owed_work_items WHERE reason = :reason AND source = :cid AND subject_id = :fid)",
             [
-                ':cid'        => [$connectionId, SQLITE3_INTEGER],
+                ':reason'     => [OwedWorkLedger::MEDIA_SERVER_READ, SQLITE3_TEXT],
+                ':seq'        => [$seq, SQLITE3_INTEGER],
+                ':cid'        => [(string) $connectionId, SQLITE3_TEXT],
                 ':fid'        => [$file['media_file_id'], SQLITE3_INTEGER],
                 ':title_path' => [$file['title_path'], SQLITE3_TEXT],
                 ':now'        => [$now, SQLITE3_TEXT],
@@ -822,31 +852,39 @@ class MediaServerOwedReadRepository
      */
     public function waitOnLibraryScans(array $rows, string $now): Result
     {
-        $tied = 0;
-        foreach ($rows as $row) {
-            $result = $this->sqliteStatementRunner->execute(
-                'UPDATE "runtime"."mediaserver_owed_reads"
-                    SET remote_library_id = :library, library_mark = :mark, scan_mark = :scan, reads = 0, next_read_at = :now,
-                        rescan_asked_at = NULL
-                  WHERE connection_id = :cid AND media_file_id = :fid',
-                [
-                    ':library' => [$row['remote_library_id'], SQLITE3_TEXT],
-                    ':mark'    => [$row['library_mark'], SQLITE3_TEXT],
-                    ':scan'    => [$row['scan_mark'], SQLITE3_TEXT],
-                    ':now'     => [$now, SQLITE3_TEXT],
-                    ':cid'     => [$row['connection_id'], SQLITE3_INTEGER],
-                    ':fid'     => [$row['media_file_id'], SQLITE3_INTEGER],
-                ],
-                'waitOnLibraryScans',
-                LogCategory::forClass(self::class),
-            );
-            if ($result->isFailure()) {
-                return $result;
-            }
-            $tied += $result->getValue();
+        if ($rows === []) {
+            return Result::successWithInt(0);
         }
 
-        return Result::successWithInt($tied);
+        return $this->ledger->write(function (int $seq) use ($rows, $now): Result {
+            $tied = 0;
+            foreach ($rows as $row) {
+                $result = $this->sqliteStatementRunner->execute(
+                    "UPDATE scan_owed_work_items
+                        SET detail = json_set(detail, '$.remote_library_id', :library, '$.library_mark', :mark, '$.scan_mark', :scan, '$.rescan_asked_at', NULL),
+                            attempts = 0, due_at = :now, written_seq = :seq
+                      WHERE reason = :reason AND source = :cid AND subject_id = :fid",
+                    [
+                        ':reason'  => [OwedWorkLedger::MEDIA_SERVER_READ, SQLITE3_TEXT],
+                        ':library' => [$row['remote_library_id'], SQLITE3_TEXT],
+                        ':mark'    => [$row['library_mark'], SQLITE3_TEXT],
+                        ':scan'    => [$row['scan_mark'], SQLITE3_TEXT],
+                        ':now'     => [$now, SQLITE3_TEXT],
+                        ':cid'     => [(string) $row['connection_id'], SQLITE3_TEXT],
+                        ':fid'     => [$row['media_file_id'], SQLITE3_INTEGER],
+                        ':seq'     => [$seq, SQLITE3_INTEGER],
+                    ],
+                    'waitOnLibraryScans',
+                    LogCategory::forClass(self::class),
+                );
+                if ($result->isFailure()) {
+                    return $result;
+                }
+                $tied += $result->getValue();
+            }
+
+            return Result::successWithInt($tied);
+        }, 'waitOnLibraryScans');
     }
 
     /**
@@ -858,7 +896,8 @@ class MediaServerOwedReadRepository
     public function anyLibraryWaits(): Result
     {
         $fetch = $this->sqliteStatementRunner->fetchScalarInt(
-            'SELECT EXISTS (SELECT 1 FROM "runtime"."mediaserver_owed_reads" WHERE remote_library_id IS NOT NULL)',
+            "SELECT EXISTS (SELECT 1 FROM scan_owed_work_items
+                             WHERE reason = 'media-server-read' AND json_extract(detail, '$.remote_library_id') IS NOT NULL)",
             [],
             'anyLibraryWaits',
             LogCategory::forClass(self::class),
@@ -883,15 +922,15 @@ class MediaServerOwedReadRepository
         if ($connectionIds === []) {
             return Result::successWithArray([]);
         }
-        $in = SqlBoundValues::of($connectionIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $in = SqlBoundValues::of(array_map(strval(...), $connectionIds), new SqlPlaceholderAllocator(), SQLITE3_TEXT);
         $fetch = $this->sqliteStatementRunner->fetchAll(
-            'SELECT /* bulk-read-allow: one row per connection */ p.connection_id, COUNT(1) AS waiting FROM "runtime"."mediaserver_owed_reads" p
-               JOIN media_files mf ON mf.id = p.media_file_id AND mf.deleted_at IS NULL
-              WHERE p.remote_library_id IS NOT NULL
-                AND p.connection_id IN (' . $in->sql . ')
+            "SELECT /* bulk-read-allow: one row per connection */ CAST(p.source AS INTEGER) AS connection_id, COUNT(1) AS waiting FROM scan_owed_work_items p
+               JOIN media_files mf ON mf.id = p.subject_id AND mf.deleted_at IS NULL
+              WHERE p.reason = 'media-server-read' AND json_extract(p.detail, '$.remote_library_id') IS NOT NULL
+                AND p.source IN (" . $in->sql . ')
                 AND NOT EXISTS (SELECT 1 FROM mediaserver_files f
-                                 WHERE f.media_file_id = p.media_file_id AND f.connection_id = p.connection_id)
-              GROUP BY p.connection_id',
+                                 WHERE f.media_file_id = p.subject_id AND f.connection_id = CAST(p.source AS INTEGER))
+              GROUP BY p.source',
             $in->bindings,
             'unansweredLibraryWaits',
             LogCategory::forClass(self::class),
@@ -919,15 +958,15 @@ class MediaServerOwedReadRepository
         if ($connectionIds === []) {
             return Result::successWithInt(0);
         }
-        $in = SqlFragment::placeholders($connectionIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $in = SqlFragment::placeholders(array_map(strval(...), $connectionIds), new SqlPlaceholderAllocator(), SQLITE3_TEXT);
 
         return $this->sqliteStatementRunner->fetchScalarInt(
-            'SELECT COUNT(DISTINCT p.media_file_id) FROM "runtime"."mediaserver_owed_reads" p
-               JOIN media_files mf ON mf.id = p.media_file_id AND mf.deleted_at IS NULL
-              WHERE p.remote_library_id IS NOT NULL
-                AND p.connection_id IN (' . $in->sql . ')
+            "SELECT COUNT(DISTINCT p.subject_id) FROM scan_owed_work_items p
+               JOIN media_files mf ON mf.id = p.subject_id AND mf.deleted_at IS NULL
+              WHERE p.reason = 'media-server-read' AND json_extract(p.detail, '$.remote_library_id') IS NOT NULL
+                AND p.source IN (" . $in->sql . ')
                 AND NOT EXISTS (SELECT 1 FROM mediaserver_files f
-                                 WHERE f.media_file_id = p.media_file_id AND f.connection_id = p.connection_id)',
+                                 WHERE f.media_file_id = p.subject_id AND f.connection_id = CAST(p.source AS INTEGER))',
             $in->bindings,
             'unansweredLibraryWaitFiles',
             LogCategory::forClass(self::class),
@@ -943,13 +982,13 @@ class MediaServerOwedReadRepository
     public function forgetAnsweredLibraryWaits(): Result
     {
         return $this->sqliteStatementRunner->execute(
-            'DELETE FROM "runtime"."mediaserver_owed_reads"
-              WHERE remote_library_id IS NOT NULL
+            "DELETE FROM scan_owed_work_items
+              WHERE reason = 'media-server-read' AND json_extract(detail, '$.remote_library_id') IS NOT NULL
                 AND (EXISTS (SELECT 1 FROM mediaserver_files f
-                              WHERE f.media_file_id = mediaserver_owed_reads.media_file_id
-                                AND f.connection_id = mediaserver_owed_reads.connection_id)
+                              WHERE f.media_file_id = scan_owed_work_items.subject_id
+                                AND f.connection_id = CAST(scan_owed_work_items.source AS INTEGER))
                      OR NOT EXISTS (SELECT 1 FROM media_files mf
-                                     WHERE mf.id = mediaserver_owed_reads.media_file_id AND mf.deleted_at IS NULL))',
+                                     WHERE mf.id = scan_owed_work_items.subject_id AND mf.deleted_at IS NULL))",
             [],
             'forgetAnsweredLibraryWaits',
             LogCategory::forClass(self::class),
@@ -958,18 +997,22 @@ class MediaServerOwedReadRepository
 
     /**
      * Every row that waits on a library scan, by connection and library, with its file's mtime.
+     * The connections come in the order of their IDs as text, which the ledger's index of the
+     * library waits holds, so the read needs no sort of its own.
      *
      * @return Result<list<LibraryWait>>
      */
     public function libraryWaits(): Result
     {
         $fetch = $this->sqliteStatementRunner->fetchAll(
-            'SELECT /* bulk-read-allow: one row per file a media server owes a read of, read by a scan or a sync task, whose memory limit is sized for a whole library */ p.connection_id, p.media_file_id, p.title_path, p.reads, p.owed_at, p.remote_library_id,
-                    p.library_mark, p.scan_mark, p.first_fill, COALESCE(mf.file_mtime, 0) AS file_mtime
-               FROM "runtime"."mediaserver_owed_reads" p
-               LEFT JOIN media_files mf ON mf.id = p.media_file_id
-              WHERE p.remote_library_id IS NOT NULL
-              ORDER BY p.connection_id, p.remote_library_id, p.media_file_id',
+            "SELECT /* bulk-read-allow: one row per file a media server owes a read of, read by a scan or a sync task, whose memory limit is sized for a whole library */ CAST(p.source AS INTEGER) AS connection_id,
+                    p.subject_id AS media_file_id, p.subject_path AS title_path, p.attempts AS reads, p.written_at AS owed_at,
+                    json_extract(p.detail, '$.remote_library_id') AS remote_library_id, json_extract(p.detail, '$.library_mark') AS library_mark,
+                    json_extract(p.detail, '$.scan_mark') AS scan_mark, json_extract(p.detail, '$.first_fill') AS first_fill, COALESCE(mf.file_mtime, 0) AS file_mtime
+               FROM scan_owed_work_items p
+               LEFT JOIN media_files mf ON mf.id = p.subject_id
+              WHERE p.reason = 'media-server-read' AND json_extract(p.detail, '$.remote_library_id') IS NOT NULL
+              ORDER BY p.source, json_extract(p.detail, '$.remote_library_id'), p.subject_id",
             [],
             'libraryWaits',
             LogCategory::forClass(self::class),
@@ -1005,21 +1048,24 @@ class MediaServerOwedReadRepository
      */
     public function markLibraryScan(int $connectionId, int $mediaFileId, string $libraryId, int $reads, string $mark, string $scanMark): Result
     {
-        return $this->sqliteStatementRunner->execute(
-            'UPDATE "runtime"."mediaserver_owed_reads"
-                SET reads = :reads, remote_library_id = :library, library_mark = :mark, scan_mark = :scan, first_fill = 0
-              WHERE connection_id = :cid AND media_file_id = :fid AND remote_library_id IS NOT NULL',
+        return $this->ledger->write(fn(int $seq): Result => $this->sqliteStatementRunner->execute(
+            "UPDATE scan_owed_work_items
+                SET attempts = :reads, detail = json_set(detail, '$.remote_library_id', :library, '$.library_mark', :mark, '$.scan_mark', :scan, '$.first_fill', 0),
+                    written_seq = :seq
+              WHERE reason = :reason AND source = :cid AND subject_id = :fid AND json_extract(detail, '$.remote_library_id') IS NOT NULL",
             [
+                ':reason'  => [OwedWorkLedger::MEDIA_SERVER_READ, SQLITE3_TEXT],
+                ':seq'     => [$seq, SQLITE3_INTEGER],
                 ':reads'   => [$reads, SQLITE3_INTEGER],
                 ':library' => [$libraryId, SQLITE3_TEXT],
                 ':mark'    => [$mark, SQLITE3_TEXT],
                 ':scan'    => [$scanMark, SQLITE3_TEXT],
-                ':cid'   => [$connectionId, SQLITE3_INTEGER],
+                ':cid'   => [(string) $connectionId, SQLITE3_TEXT],
                 ':fid'   => [$mediaFileId, SQLITE3_INTEGER],
             ],
             'markLibraryScan',
             LogCategory::forClass(self::class),
-        );
+        ), 'markLibraryScan');
     }
 
     /**
@@ -1050,16 +1096,22 @@ class MediaServerOwedReadRepository
      */
     public function retry(array $rows, string $retryAt): Result
     {
-        $moved = 0;
-        foreach ($rows as $row) {
-            $result = $this->postpone($row['connection_id'], $row['media_file_id'], $row['reads'], $retryAt);
-            if ($result->isFailure()) {
-                return $result;
-            }
-            $moved += $result->getValue();
+        if ($rows === []) {
+            return Result::successWithInt(0);
         }
 
-        return Result::successWithInt($moved);
+        return $this->ledger->write(function (int $seq) use ($rows, $retryAt): Result {
+            $moved = 0;
+            foreach ($rows as $row) {
+                $result = $this->postpone($row['connection_id'], $row['media_file_id'], $row['reads'], $retryAt, $seq);
+                if ($result->isFailure()) {
+                    return $result;
+                }
+                $moved += $result->getValue();
+            }
+
+            return Result::successWithInt($moved);
+        }, 'retry');
     }
 
     /**
@@ -1092,9 +1144,10 @@ class MediaServerOwedReadRepository
     private function forget(int $connectionId, int $mediaFileId): Result
     {
         return $this->sqliteStatementRunner->execute(
-            'DELETE FROM "runtime"."mediaserver_owed_reads" WHERE connection_id = :cid AND media_file_id = :fid',
+            'DELETE FROM scan_owed_work_items WHERE reason = :reason AND source = :cid AND subject_id = :fid',
             [
-                ':cid' => [$connectionId, SQLITE3_INTEGER],
+                ':reason' => [OwedWorkLedger::MEDIA_SERVER_READ, SQLITE3_TEXT],
+                ':cid' => [(string) $connectionId, SQLITE3_TEXT],
                 ':fid' => [$mediaFileId, SQLITE3_INTEGER],
             ],
             'forget',
@@ -1103,16 +1156,18 @@ class MediaServerOwedReadRepository
     }
 
     /** @return Result<int> */
-    private function postpone(int $connectionId, int $mediaFileId, int $reads, string $nextReadAt): Result
+    private function postpone(int $connectionId, int $mediaFileId, int $reads, string $nextReadAt, int $seq): Result
     {
         return $this->sqliteStatementRunner->execute(
-            'UPDATE "runtime"."mediaserver_owed_reads"
-                SET reads = :reads, next_read_at = :next
-              WHERE connection_id = :cid AND media_file_id = :fid',
+            'UPDATE scan_owed_work_items
+                SET attempts = :reads, due_at = :next, written_seq = :seq
+              WHERE reason = :reason AND source = :cid AND subject_id = :fid',
             [
+                ':reason' => [OwedWorkLedger::MEDIA_SERVER_READ, SQLITE3_TEXT],
+                ':seq'   => [$seq, SQLITE3_INTEGER],
                 ':reads' => [$reads, SQLITE3_INTEGER],
                 ':next'  => [$nextReadAt, SQLITE3_TEXT],
-                ':cid'   => [$connectionId, SQLITE3_INTEGER],
+                ':cid'   => [(string) $connectionId, SQLITE3_TEXT],
                 ':fid'   => [$mediaFileId, SQLITE3_INTEGER],
             ],
             'postpone',

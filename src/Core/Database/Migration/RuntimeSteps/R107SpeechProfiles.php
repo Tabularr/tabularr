@@ -33,8 +33,8 @@ final class R107SpeechProfiles implements RuntimeMigrationStep
     public function apply(SqliteConnection $main, RuntimeDdlOperations $ddl, LoggerInterface $logger): Result
     {
         $category = LogCategory::forClass(self::class);
-        foreach (RuntimeSchema::speechProfileStatements() as $sql) {
-            /* sql-identifier: speechProfileStatements() returns only literal DDL */
+        foreach ([...RuntimeSchema::speechProfileStatements(), ...RuntimeSchema::owedSpeechProfileStatements()] as $sql) {
+            /* sql-identifier: speechProfileStatements() and owedSpeechProfileStatements() return only literal DDL */
             if (!$main->exec($sql)) {
                 return Result::databaseFailure('Could not create runtime.cache_speech_profiles: ' . $main->lastErrorMsg())->withCategory($category);
             }

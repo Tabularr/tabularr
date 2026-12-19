@@ -28,7 +28,7 @@ final class MediaServerOwedReadRepositoryWaitsTest extends LibraryMutationDataba
         $this->exec("UPDATE media_files SET deleted_at = '2026-11-29 00:00:00' WHERE id = 4");
         // File 1 waits for both servers, file 2 for Emby, which lists it now, file 3 for Jellyfin
         // on the clock, and file 4 is gone.
-        $this->exec("INSERT INTO runtime.mediaserver_owed_reads (connection_id, media_file_id, title_path, owed_at, next_read_at, remote_library_id) VALUES
+        $this->exec("INSERT INTO owed_media_server_reads (connection_id, media_file_id, title_path, owed_at, next_read_at, remote_library_id) VALUES
             (5, 1, '/music/Album 1', '2026-11-29 00:00:00', '2026-11-29 00:00:00', 'jf-lib'),
             (6, 1, '/music/Album 1', '2026-11-29 00:00:00', '2026-11-29 00:00:00', '7'),
             (6, 2, '/music/Album 2', '2026-11-29 00:00:00', '2026-11-29 00:00:00', '7'),
@@ -40,7 +40,7 @@ final class MediaServerOwedReadRepositoryWaitsTest extends LibraryMutationDataba
 
     public function testTheWaitsAreCountedByServerAndEachFileOnce(): void
     {
-        $repository = new MediaServerOwedReadRepository($this->main, $this->factory, $this->logger);
+        $repository = new MediaServerOwedReadRepository($this->main, $this->factory, $this->logger, new \App\Library\Owed\OwedWorkLedger($this->main, $this->logger, $this->factory));
 
         self::assertSame([5 => 1, 6 => 1], $repository->unansweredLibraryWaits([5, 6])->getValue());
         self::assertSame(1, $repository->unansweredLibraryWaitFiles([5, 6])->getValue(), 'File 1 waits for both servers and is one file.');

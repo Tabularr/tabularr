@@ -982,7 +982,7 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
         $start = function (): void {
             $this->forgetWrittenRows();
             $this->storeRemoteId(1, 101);
-            $this->db->exec('DELETE FROM runtime.mediamanager_owed_reads');
+            $this->db->exec("DELETE FROM scan_owed_work_items WHERE reason = 'media-manager-read'");
             $this->oweReads($this->titlePaths(6));
             $this->requests = [];
             $this->unansweredFrom = 0;

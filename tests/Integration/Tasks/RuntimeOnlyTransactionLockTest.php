@@ -11,7 +11,6 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SystemMonotonicClock;
-use App\MediaServer\Repositories\MediaServerOwedReadRepository;
 use App\Tasks\Execution\TaskCatalogTable;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
@@ -42,11 +41,6 @@ final class RuntimeOnlyTransactionLockTest extends TestCase
         self::assertTrue($this->db->exec('INSERT INTO runtime.job_listed_files (job_id, seq, media_file_id, job_file_id)
             VALUES (1, 1, 10, 1), (1, 2, 11, 2), (1, 3, 12, 3)'));
         self::assertTrue($this->db->exec("INSERT INTO runtime.job_data_groups (job_id, group_key, data_json) VALUES (1, 'group', '{}')"));
-        self::assertTrue($this->db->exec("INSERT INTO runtime.mediaserver_owed_reads
-            (connection_id, media_file_id, title_path, owed_at, next_read_at)
-            VALUES (1, 10, '/title', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-                (1, 11, '/title', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-                (1, 12, '/title', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"));
     }
 
     protected function tearDown(): void
@@ -180,43 +174,6 @@ final class RuntimeOnlyTransactionLockTest extends TestCase
         }
     }
 
-    /** A main change after settlement's read is observed when the postponed row is checked again. */
-    #[DataProvider('settlementChanges')]
-    public function testNextSettlementObservesConcurrentMainChange(string $change): void
-    {
-        $other = new SqliteConnection($this->directory . '/tabularr.db');
-        $other->busyTimeout(0);
-        self::assertTrue($this->db->createFunction('change_main', static function () use ($other, $change): int {
-            self::assertTrue($other->exec($change));
-            return 1;
-        }, 0));
-        self::assertTrue($this->db->exec('CREATE TRIGGER runtime.change_main BEFORE UPDATE OF reads ON mediaserver_owed_reads
-            WHEN NEW.media_file_id = 10 BEGIN SELECT change_main(); END'));
-        $repository = new MediaServerOwedReadRepository($this->library, new SqliteRunnerFactory(), $this->logger);
-
-        try {
-            $first = self::assertSucceeded($repository->settle($this->pendingRows(), [1 => true], [1 => '2099-01-01 00:00:00']));
-            self::assertSame(3, $first['waiting']);
-            $row = $this->pendingRows()[0];
-            $row['reads'] = 1;
-            $outcome = self::assertSucceeded($repository->settle([$row], [1 => true], [2 => '2099-01-02 00:00:00']));
-            self::assertSame(['listed' => 1, 'dropped' => 0, 'waiting' => 0, 'spent' => [], 'unread' => []], $outcome);
-            self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_owed_reads WHERE media_file_id = 10'));
-        } finally {
-            $other->close();
-        }
-    }
-
-    /** @return array<string, array{string}> */
-    public static function settlementChanges(): array
-    {
-        return [
-            'file removed' => ["UPDATE media_files SET deleted_at = CURRENT_TIMESTAMP WHERE id = 10"],
-            'file listed' => ["INSERT INTO mediaserver_files (connection_id, media_file_id, service, created_at, updated_at)
-                VALUES (1, 10, 'plex', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"],
-        ];
-    }
-
     /** @return array<string, array{string, string, string}> */
     public static function callers(): array
     {
@@ -227,14 +184,13 @@ final class RuntimeOnlyTransactionLockTest extends TestCase
             'file paths' => ['paths', 'INSERT', 'job_files'],
             'result cleanup' => ['results', 'UPDATE OF data_json', 'job_files'],
             'task catalog' => ['catalog', 'INSERT', 'tasks'],
-            'owed reads' => ['settle', 'UPDATE OF reads', 'mediaserver_owed_reads'],
         ];
     }
 
     /** @return iterable<string, array{string, bool}> */
     public static function contentionCases(): iterable
     {
-        foreach (['ids', 'catalog', 'logs', 'claim', 'results', 'settle'] as $caller) {
+        foreach (['ids', 'catalog', 'logs', 'claim', 'results'] as $caller) {
             foreach ([false, true] as $exceptions) {
                 yield $caller . ($exceptions ? ' throws' : ' returns false') => [$caller, $exceptions];
             }
@@ -257,7 +213,6 @@ final class RuntimeOnlyTransactionLockTest extends TestCase
             'paths' => $lifecycle->seedJobFiles(2, array_map(static fn(string $path): array => ['mediaFileId' => 0, 'path' => $path], ['/five.mkv', '/four.mkv', '/six.mkv'])),
             'results' => (new TaskResultRepository($this->library, $factory, $logger, new \App\Tasks\Execution\History\JobListedFileRepository($this->library, $factory, $logger)))->deleteForJob(1),
             'catalog' => (new TaskCatalogTable($this->library, $factory, $logger, $registry))->sync(),
-            'settle' => (new MediaServerOwedReadRepository($this->library, $factory, $logger))->settle($this->pendingRows(), [1 => true], [1 => '2099-01-01 00:00:00']),
             default => self::fail('Unknown runtime caller: ' . $caller),
         };
     }
@@ -283,15 +238,6 @@ final class RuntimeOnlyTransactionLockTest extends TestCase
             case 'catalog':
                 self::assertSame(count((new TaskRegistry())->all()), $this->db->querySingle('SELECT COUNT(*) FROM runtime.tasks'));
                 break;
-            case 'settle':
-                self::assertSame(3, $this->db->querySingle("SELECT COUNT(*) FROM runtime.mediaserver_owed_reads WHERE reads = 1 AND next_read_at = '2099-01-01 00:00:00'"));
-                break;
         }
-    }
-
-    /** @return list<array{connection_id: int, media_file_id: int, title_path: string, reads: int, app_change: bool, owed_at: string}> */
-    private function pendingRows(): array
-    {
-        return array_map(static fn(int $id): array => ['connection_id' => 1, 'media_file_id' => $id, 'title_path' => '/title', 'reads' => 0, 'app_change' => false, 'owed_at' => '2026-11-15 00:00:00'], [10, 11, 12]);
     }
 }

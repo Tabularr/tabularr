@@ -343,10 +343,11 @@ loudest level in `top_db`. `SpeechProfileStore` gives a row back only while the 
 still match, and Prune History and Logs drops the rows no sync used for `speech_profiles.keep_days`
 and then, with `AudioReadingSpace`, the profiles and the waveforms used longest ago, counted
 together, until both fit in `speech_profiles.max_mb`.
-`media_file_owed_speech_profiles` holds the videos a sync asked for that Read Audio for Subtitle Checks has not
-read yet, with the reason it refused one, such as a video whose audio is only dubbed. `RuntimeSchema`
-creates both, and R107 adds them to an existing `runtime.db`. Both are safe to empty, because a sync
-that finds no profile asks for it again.
+The videos a sync asked for that Read Audio for Subtitle Checks has not read yet are the
+`speech-profile` rows of the owed work ledger `scan_owed_work_items` in the main database, with the
+reason it refused one, such as a video whose audio is only dubbed. `RuntimeSchema` creates the
+profiles, and R107 added them to an existing `runtime.db`. The profiles are safe to empty, because a
+sync that finds no profile asks for it again.
 
 `cache_waveforms` in `runtime.db` holds the waveform of each video whose Edit step in Edit Subtitles
 showed one, one row for each media file, with the file's size and modification time when it was
@@ -716,6 +717,27 @@ row is such a link when the line now holds a track of a release other than the a
 names a track of another release of the same album, and the row ended when the release's disc was
 made or later, so a link the song left before its release had a disc stays. One statement covers
 it.
+
+`V366OwedWorkFromRuntimeIndexes` gives `scan_owed_work_items` the indexes of the owed work it takes
+from runtime.db, and `R125OwedWorkFromRuntimeIntoTheLedger` moves that work in after it, because the
+main database is brought current before runtime.db. `idx_scan_owed_work_items_speech` holds the
+`speech-profile` asks by their attempts, which tell a waiting ask from a refused one, and the time of
+the ask, `idx_scan_owed_work_items_due` holds each row by its reason and the time its next try may
+run, which the media manager and media server reads read, and
+`idx_scan_owed_work_items_server_library` holds the `media-server-read` rows that wait on a server
+library's next scan by the connection and the library. `app_table_changes` counts the ledger's writes,
+because the count of the albums whose media manager has not answered reads the `media-manager-read`
+rows. One transaction covers the step, and a second run changes nothing.
+
+R125 moves five runtime tables into the ledger, each as a reason `OwedWorkLedger` names, all under
+one new number of the ledger's sequence: `scan_owed_handovers` becomes `item-handover`,
+`mediamanager_owed_reads` becomes `media-manager-read`, `mediaserver_owed_reads` becomes
+`media-server-read`, `media_file_owed_sidecar_moves` becomes `sidecar-move`, and
+`media_file_owed_speech_profiles` becomes `speech-profile`. A table's reads become the row's attempts,
+its next read the due time, and its other columns the detail. A sidecar row keeps its ID as its
+subject, and the ledger's sequence moves past the highest ID, because a new sidecar row takes the
+number of its write as its ID. The step then drops the five tables with their indexes, and the count
+runtime.db kept of the media manager reads. A second run finds no table to move.
 
 ### Change journal
 

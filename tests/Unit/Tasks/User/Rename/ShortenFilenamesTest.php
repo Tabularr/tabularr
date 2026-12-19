@@ -212,7 +212,7 @@ final class ShortenFilenamesTest extends TestCase
         self::assertSame(1, $owed->count(), 'the sidecars were written down before the video moved');
 
         // The worker that wrote the row is gone, as one a person ends is.
-        self::assertTrue($owed->db->exec('UPDATE runtime.media_file_owed_sidecar_moves SET worker_pid = 0'));
+        self::assertTrue($owed->db->exec('UPDATE owed_sidecar_moves SET worker_pid = 0'));
         $results = self::createStub(TaskResultRepository::class);
         $results->method('groupListItemsStartingWith')->willReturn(Result::successWithArray([]));
         $logger = new SpyLogger();

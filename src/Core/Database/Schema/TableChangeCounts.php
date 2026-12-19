@@ -116,6 +116,10 @@ final class TableChangeCounts
         'nfo_files' => ['columns' => null, 'inserts' => false],
         'nfo_titles' => ['columns' => null, 'inserts' => false],
         'nfo_volumes' => ['columns' => null, 'inserts' => false],
+        // The Unplaced Albums warning reads the owed media manager reads by their title folder and
+        // their reads. Each read sets a due time and a detail, which nothing counted reads. See
+        // V366OwedWorkFromRuntimeIndexes.
+        'scan_owed_work_items' => ['columns' => ['reason', 'subject_path', 'attempts'], 'inserts' => true, 'changed' => true],
     ];
 
     /**
@@ -126,8 +130,6 @@ final class TableChangeCounts
     public const array RUNTIME = [
         'metadataprovider_match_attempts' => ['columns' => null, 'inserts' => true],
         'metadataprovider_conversion_absences' => ['columns' => null, 'inserts' => true],
-        // Each read sets read_at and next_read_at, which nothing counted reads.
-        'mediamanager_owed_reads' => ['columns' => ['title_path', 'reads'], 'inserts' => true, 'changed' => true],
     ];
 
     /**

@@ -637,8 +637,8 @@ class MediaManagerSatelliteRepository
             . ' AND NOT EXISTS (SELECT 1 FROM mediamanager_titles s'
             . ' WHERE s.media_title_id = mt.id AND s.connection_id = :connection_id)'
             . ' AND NOT EXISTS (SELECT 1 FROM mediamanager_title_absences p WHERE p.media_title_id = mt.id)'
-            . ' AND NOT EXISTS (SELECT 1 FROM "runtime"."mediamanager_owed_reads" o'
-            . ' WHERE o.title_path = mt.title_path AND o.reads = 0)',
+            . ' AND NOT EXISTS (SELECT 1 FROM scan_owed_work_items o'
+            . " WHERE o.reason = 'media-manager-read' AND o.subject_path = mt.title_path AND o.attempts = 0)",
             $scope->bindings + [
                 ':album_kind'    => [MediaKind::Music->titleKind(), SQLITE3_TEXT],
                 ':connection_id' => [$connectionId, SQLITE3_INTEGER],

@@ -660,7 +660,7 @@ final class ServarrSyncPersistenceTest extends RecordedSyncDatabaseTest
         self::assertSame([1], $stats->getUpdatedTitleIds());
         self::assertSame('1', $this->db->querySingle('SELECT group_concat(media_title_id) FROM mediamanager_titles'));
         self::assertSame('2', $this->db->querySingle('SELECT group_concat(media_title_id) FROM mediamanager_title_absences'));
-        self::assertSame(0, $this->db->querySingle('SELECT count(*) FROM runtime.mediamanager_owed_reads'), 'the answered read retires the debt');
+        self::assertSame(0, $this->db->querySingle("SELECT count(*) FROM scan_owed_work_items WHERE reason = 'media-manager-read'"), 'the answered read retires the debt');
         $before = $this->writes();
         $this->requests = [];
         $service->syncOwedTitles($product, ScanFence::everyLibrary());

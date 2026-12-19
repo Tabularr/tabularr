@@ -1107,10 +1107,11 @@ sequence.
 | `file-added-dates` | The File Added dates of the files of a media server turned on or off, or deleted, with the last file ID dated as the detail | The trigger `connections_file_added_in_use` | Rebuild File Added Dates, through `FileAddedDatesOwed` |
 | `media-manager-path` | A title's new folder that Sonarr or Radarr has not taken yet, with the folder the service held it at | `ServarrProcessor::syncTitleFolderPath()` | `ServarrOwedPathSender`, the first time the service answers a check or a media manager sync |
 | `trash-record` | A move into the trash that the trash ledger does not record yet, written before the move | `OwedTrashRecords` | The trash ledger's own record of the copy, through three triggers, or `OwedTrashRecordSettler` |
-
-The owed records that runtime.db holds keep tables of their own: `scan_owed_handovers`,
-`mediamanager_owed_reads`, `mediaserver_owed_reads`, `media_file_owed_sidecar_moves`, and
-`media_file_owed_speech_profiles`.
+| `item-handover` | The hand-over of an emptied title's matches, for a pair of items a relink moved files between, with the start of the scan as the source, the second item's ID as the subject path, and the count of files as the detail | `OwedHandoverRepository::note()`, in the transaction of the relink | `EmptiedTitleHandover`, in the scan that wrote it or the next one |
+| `media-manager-read` | A read of a title folder by its media manager after a scan changed a file of it, with the reads that did not answer as the attempts | `MediaManagerOwedReadRepository` | `syncOwedTitles()` in each media manager pass |
+| `media-server-read` | A read of a file's title folder by a media server connection that did not list the file, with the reads as the attempts and the library it waits on in the detail | `MediaServerOwedReads` | The media-server phases of a plain scan |
+| `sidecar-move` | The sidecar moves that follow a video a task moves, written before the video moves, with the number of the write as the subject | `SidecarFiles::writeDown()` | The run itself, or the next run of a task that writes files, through `StoppedSidecarMoves` |
+| `speech-profile` | The speech profile of a video a subtitle sync asked for, with one attempt when it cannot be read | `SpeechProfileAsks::ask()` | Read Audio for Subtitle Checks |
 
 ## A scan over selected paths stays inside them
 
@@ -1300,7 +1301,7 @@ run, which asks a source again about what it already answered.
    `subtitle-track-listing` row of the owed work ledger, and the gap fill that reads it later lists its
    subtitle tracks. The owed row adds no read: it is taken only for a file the gap fill reads
    anyway, so a video whose MediaInfo an earlier scan filled in is never read again for it.
-2. The owed media manager reads, `runtime.mediamanager_owed_reads`, which `syncOwedTitles()`
+2. The owed media manager reads, the `media-manager-read` rows of the ledger, which `syncOwedTitles()`
    reads in each media manager pass. The walk owes a title folder before it writes the file
    that changed it. A read retires the row once the service has answered for the title: it
    holds the title with a fresh stamp and lists every live media file of it that it can list, or
@@ -1386,8 +1387,8 @@ rescanned, so a renamed or new file's row matches nothing on the server. Nothing
 again, so no later plain scan would read that title, and the row stayed undecorated until a
 [Scan & Update](../site/content/manual/system-tasks/scan-update.md).
 
-`MediaServerOwedReads` keeps a row per file and server in
-`runtime.mediaserver_owed_reads` for each changed file a server that covers it did not
+`MediaServerOwedReads` keeps a `media-server-read` row of the ledger per file and server
+for each changed file a server that covers it did not
 list. A server covers a file when a library path that names it holds the file and one of its
 library folders, read through `ConnectionRootFolders` and its path mappings, holds it too.
 A server whose folders cannot be read covers by the library path alone. A plain scan's
@@ -1624,8 +1625,8 @@ added 20 episode files under 9 titles of one library. With the library's root in
 plain scan's dispatch found about 1,080 titles there and walked it on Plex, Jellyfin, and Emby,
 699 of its 824 s. By the title folders, the same dispatch fetches the 9 titles by ID.
 
-A relink that takes a file to another item writes the pair of items down in
-`runtime.scan_owed_handovers` in the transaction that moves the file, so a scan killed after its
+A relink that takes a file to another item writes the pair of items down as an
+`item-handover` row of the ledger in the transaction that moves the file, so a scan killed after its
 relinks and before the hand-over of an emptied title's matches leaves the hand-over to the next
 scan, which works it before its connections read. A walk of the folders that changed during the
 scan writes its relinks down too, and the scan hands them over once the walk returns.

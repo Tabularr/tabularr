@@ -93,6 +93,7 @@ final class PlainScanFillsWhatItFindsTest extends RecordedSyncDatabaseTest
 
         self::assertTrue($this->db->exec("ATTACH DATABASE ':memory:' AS runtime"));
         (new RuntimeSchema())->ensure($this->db);
+        \Tests\Support\RuntimeOwedWorkViews::create($this->db);
     }
 
     public function testAPlainLidarrPassPlacesANewAlbumAndAnswersOneLidarrLacksInOneScan(): void
@@ -149,7 +150,7 @@ final class PlainScanFillsWhatItFindsTest extends RecordedSyncDatabaseTest
         $watch = self::createStub(FolderWatchStatusStore::class);
         $watch->method('statuses')->willReturn(['plex_main' => FolderWatchStatus::No]);
         $factory = new SqliteRunnerFactory();
-        $pendingRepository = new MediaServerOwedReadRepository($this->main, $factory, $this->logger);
+        $pendingRepository = new MediaServerOwedReadRepository($this->main, $factory, $this->logger, new \App\Library\Owed\OwedWorkLedger($this->main, $this->logger, $factory));
         $misses = new MediaServerUnmatchedSyncRepository($this->main, $factory, $this->logger);
         $libraries = static fn(int $stamp): array => [new MediaServerLibrary('1', 'Movies', 'Plex/Movies', MediaKind::Movie, 'movie', ['/media'], [], new MediaServerLibraryState('1', 'u1', 'Movies', 'movie', $stamp, $stamp, $stamp))];
         $pipeline = new MediaServerSyncPipeline(
@@ -184,7 +185,7 @@ final class PlainScanFillsWhatItFindsTest extends RecordedSyncDatabaseTest
         );
 
         self::assertSame(1, $reads(new FakeMediaServerSyncAdapter($libraries(100)))->recordMisses([3], [MediaServerService::from('plex')], false));
-        self::assertSame('1', $this->db->querySingle('SELECT remote_library_id FROM runtime.mediaserver_owed_reads'), 'The scan that found the file leaves a record tied to the library holding it.');
+        self::assertSame('1', $this->db->querySingle('SELECT remote_library_id FROM owed_media_server_reads'), 'The scan that found the file leaves a record tied to the library holding it.');
 
         $unscanned = new FakeMediaServerSyncAdapter($libraries(100));
         self::assertSame([], $reads($unscanned)->due(libraryScans: true)->titlePathsByConnection(MediaServerService::from('plex')), 'A library the server has not scanned since reads nothing.');
@@ -196,7 +197,7 @@ final class PlainScanFillsWhatItFindsTest extends RecordedSyncDatabaseTest
         $this->execute("INSERT INTO mediaserver_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES (3, 4, 'plex', '9', '2026-11-15', '2026-11-15')");
         $listed = new FakeMediaServerSyncAdapter($libraries(102));
         $reads($listed)->due(libraryScans: true);
-        self::assertSame(0, $this->db->querySingle('SELECT count(*) FROM runtime.mediaserver_owed_reads'), 'The listing is the answer, and it ends the record.');
+        self::assertSame(0, $this->db->querySingle('SELECT count(*) FROM owed_media_server_reads'), 'The listing is the answer, and it ends the record.');
         self::assertSame([], $listed->calls, 'An answered record costs no request.');
     }
 

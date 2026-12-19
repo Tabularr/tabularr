@@ -1228,6 +1228,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A library scan that changes no title still makes the title merges Tabularr owes.** When
+  a source's data for a title goes, such as after Clear Connection Data, the title waits for a merge
+  of what its other sources say. A scan that changed no title and read no NFO files left that merge
+  waiting, so the title kept the value of the source that was gone until a later scan changed a
+  title. Every library scan now makes the merges that wait.
 - **Library — A file a task rewrote keeps the File Added date it was first added on.** A file that
   Edit Tracks, Embed Subtitles, a conversion, a rename, or a move replaced with a new version took
   the new version's modified time as its File Added date when no media server dates it, so the

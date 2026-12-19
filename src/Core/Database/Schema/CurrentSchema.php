@@ -1482,7 +1482,12 @@ final class CurrentSchema
         foreach (self::PROVIDER_FETCHED_COLUMNS as $column => $definition) {
             $this->ddl->addGeneratedColumnIfMissing('metadataprovider_titles', $column, $definition);
         }
-        // The writes to each table a kept count reads. See V279TableChangeCounts, V280FilterTableChangeCounts, V284FetchTimesCountedWhenSet, V286FileSignaturesCounted, and V288LibrariesCounted.
+        // The owed work ledger is one of the tables a kept count reads, so it is made before its count.
+        foreach (self::owedWorkStatements() as $sql) {
+            /* sql-identifier: owedWorkStatements() returns only literal DDL */
+            $this->db->exec($sql);
+        }
+        // The writes to each table a kept count reads. See V279TableChangeCounts, V280FilterTableChangeCounts, V284FetchTimesCountedWhenSet, V286FileSignaturesCounted, V288LibrariesCounted, and V366OwedWorkFromRuntimeIndexes.
         foreach (TableChangeCounts::statements(TableChangeCounts::MAIN) as $sql) {
             /* sql-identifier: TableChangeCounts::statements() builds its DDL from its own constants */
             $this->db->exec($sql);
@@ -1627,6 +1632,11 @@ final class CurrentSchema
         // V363OwedTablesIntoTheLedger.
         foreach (self::movedOwedWorkStatements() as $sql) {
             /* sql-identifier: movedOwedWorkStatements() returns only literal DDL */
+            $this->db->exec($sql);
+        }
+        // The indexes of the owed work the ledger took from runtime.db. See V366OwedWorkFromRuntimeIndexes.
+        foreach (self::runtimeOwedWorkStatements() as $sql) {
+            /* sql-identifier: runtimeOwedWorkStatements() returns only literal DDL */
             $this->db->exec($sql);
         }
     }
@@ -2455,6 +2465,34 @@ END",
 BEGIN
     DELETE FROM scan_owed_work_items WHERE reason = {$trashRecord} AND subject_path = NEW.trash_path;
 END",
+        ];
+    }
+
+    /**
+     * The indexes of the owed work the ledger took from runtime.db, which
+     * V366OwedWorkFromRuntimeIndexes gives the ledger and R125OwedWorkFromRuntimeIntoTheLedger moves the
+     * rows of, see {@see \App\Library\Owed\OwedWorkLedger} for each reason.
+     *
+     * The waiting asks for a speech profile are read the latest first through an index of the asks
+     * that starts with their attempts, which tells a waiting ask from a refused one. The media server
+     * reads due by the clock are read by their reason and due time, and the reads that wait on a
+     * server library's next scan by the connection, the library, and the file, as the indexes of
+     * `mediaserver_owed_reads` read them. Both partial indexes start with a column the statements
+     * that read them test, the attempts or the reason, because without one the planner prefers the
+     * index on the reason when it has no statistics of the ledger. The rest are found through the
+     * index on the reason and the subject, or the reason and the subject path. Each partial index
+     * names its reason, so a statement that reads it writes the reason in its text.
+     *
+     * @return list<string>
+     */
+    public static function runtimeOwedWorkStatements(): array
+    {
+        return [
+            "CREATE INDEX IF NOT EXISTS idx_scan_owed_work_items_speech ON scan_owed_work_items(attempts, written_at, subject_id)
+                WHERE reason = 'speech-profile'",
+            'CREATE INDEX IF NOT EXISTS idx_scan_owed_work_items_due ON scan_owed_work_items(reason, due_at)',
+            "CREATE INDEX IF NOT EXISTS idx_scan_owed_work_items_server_library ON scan_owed_work_items(reason, source, json_extract(detail, '$.remote_library_id'), subject_id)
+                WHERE reason = 'media-server-read' AND json_extract(detail, '$.remote_library_id') IS NOT NULL",
         ];
     }
 

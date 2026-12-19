@@ -29,24 +29,24 @@ final class MediaServerOwedReadRepositoryRecordTest extends LibraryMutationDatab
 
             return 1;
         }, 0);
-        $this->exec('CREATE TEMP TRIGGER noted_owed_read AFTER INSERT ON runtime.mediaserver_owed_reads BEGIN SELECT noted_in_transaction(); END');
+        $this->exec('CREATE TEMP TRIGGER noted_owed_read AFTER INSERT ON main.scan_owed_work_items BEGIN SELECT noted_in_transaction(); END');
     }
 
     public function testTheTimedRowsAreWrittenInsideTransactions(): void
     {
-        $repository = new MediaServerOwedReadRepository($this->main, $this->factory, $this->logger);
+        $repository = new MediaServerOwedReadRepository($this->main, $this->factory, $this->logger, new \App\Library\Owed\OwedWorkLedger($this->main, $this->logger, $this->factory));
         $files = array_map(static fn(int $id): array => ['media_file_id' => $id, 'title_path' => '/music/Album ' . intdiv($id, 10)], range(1, 1_200));
 
         $written = $repository->record(5, $files, '2026-12-05 12:00:00', '2026-12-05 12:05:00', false);
 
         self::assertSame(1_200, $written->getValue());
-        self::assertSame(1_200, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_owed_reads'));
+        self::assertSame(1_200, (int) $this->db->querySingle('SELECT COUNT(*) FROM owed_media_server_reads'));
         self::assertSame([true], array_values(array_unique($this->inTransaction)), 'Every row is written inside a transaction, not as a commit of its own.');
     }
 
     public function testTheRowsWaitingOnALibraryScanAreWrittenInsideTransactions(): void
     {
-        $repository = new MediaServerOwedReadRepository($this->main, $this->factory, $this->logger);
+        $repository = new MediaServerOwedReadRepository($this->main, $this->factory, $this->logger, new \App\Library\Owed\OwedWorkLedger($this->main, $this->logger, $this->factory));
         $files = array_map(static fn(int $id): array => [
             'media_file_id'     => $id,
             'title_path'        => '/music/Album ' . intdiv($id, 10),
@@ -64,12 +64,12 @@ final class MediaServerOwedReadRepositoryRecordTest extends LibraryMutationDatab
 
     public function testARowAlreadyRecordedKeepsItsReadsAndCountsAsUnchanged(): void
     {
-        $repository = new MediaServerOwedReadRepository($this->main, $this->factory, $this->logger);
-        $this->exec("INSERT INTO runtime.mediaserver_owed_reads (connection_id, media_file_id, title_path, owed_at, reads, next_read_at) VALUES (5, 1, '/music/Album 0', '2026-12-04 00:00:00', 2, '2026-12-04 00:05:00')");
+        $repository = new MediaServerOwedReadRepository($this->main, $this->factory, $this->logger, new \App\Library\Owed\OwedWorkLedger($this->main, $this->logger, $this->factory));
+        $this->exec("INSERT INTO owed_media_server_reads (connection_id, media_file_id, title_path, owed_at, reads, next_read_at) VALUES (5, 1, '/music/Album 0', '2026-12-04 00:00:00', 2, '2026-12-04 00:05:00')");
 
         $written = $repository->record(5, [['media_file_id' => 1, 'title_path' => '/music/Album 0'], ['media_file_id' => 2, 'title_path' => '/music/Album 0']], '2026-12-05 12:00:00', '2026-12-05 12:05:00', false);
 
         self::assertSame(1, $written->getValue());
-        self::assertSame(2, (int) $this->db->querySingle('SELECT reads FROM runtime.mediaserver_owed_reads WHERE media_file_id = 1'));
+        self::assertSame(2, (int) $this->db->querySingle('SELECT reads FROM owed_media_server_reads WHERE media_file_id = 1'));
     }
 }

@@ -162,7 +162,7 @@ class TitleDetailsRepository
         // A title still owed a read may yet have its files listed, and one no longer owed will not.
         $owed = $unlisted->getValue() === [] ? Result::successWithInt(0) : $this->runner->fetchScalarInt(
             'SELECT EXISTS (SELECT 1 FROM media_titles t
-                              INNER JOIN runtime.mediamanager_owed_reads o ON o.title_path = t.title_path
+                              INNER JOIN scan_owed_work_items o ON o.reason = \'media-manager-read\' AND o.subject_path = t.title_path
                              WHERE t.id = :title_id)',
             $bind,
             'fetchSummary.owedRead',

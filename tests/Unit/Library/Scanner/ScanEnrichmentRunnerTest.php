@@ -2404,6 +2404,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
         $db = $this->db();
         self::assertTrue($db->exec("ATTACH DATABASE ':memory:' AS runtime"));
         (new \App\Core\Database\Schema\RuntimeSchema())->ensure($db);
+        \Tests\Support\RuntimeOwedWorkViews::createWithLedger($db);
         $path = '/media/TV-MAIN/Scrubs (2026) (2026) {tvdb-465690}';
         $oldPath = '/media/TV-MAIN-4K/Scrubs (2026) {tvdb-465690}';
         $this->seedTitleChain(50, $path, $path . '/S01E01.mkv');
@@ -2440,7 +2441,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
         $targets = new \App\MediaServer\Repositories\MediaServerTargetRepository($main, $factory, $logger, self::createStub(\App\Library\Exclusions\ScanExclusionPolicyFactory::class));
         $connectionRepo = new \App\Connections\Registry\ConnectionRepository($main, $factory, $logger, $sweeps, new \App\Connections\Registry\ConnectionDataClearRepository($main, $logger, $factory));
         $misses = new \App\MediaServer\Repositories\MediaServerUnmatchedSyncRepository($main, $factory, $logger);
-        $pendingRepo = new \App\MediaServer\Repositories\MediaServerOwedReadRepository($main, $factory, $logger);
+        $pendingRepo = new \App\MediaServer\Repositories\MediaServerOwedReadRepository($main, $factory, $logger, new \App\Library\Owed\OwedWorkLedger($main, $logger, $factory));
         $writer = new \App\MediaServer\Sync\MediaServerSatelliteWriter($titles, new \App\MediaServer\Repositories\MediaServerVolumeRepository($main, $factory, $logger), $entries, $files, $targets, new \App\MediaServer\Repositories\MediaServerAnotherWorkRepository($main, $factory, $logger, new \App\Library\Identity\PeopleRepository($main, $factory, $logger), self::createStub(\App\MetadataProvider\MetadataProviderIdChanges::class), new \App\Library\Merge\MediaTitleOwedMergeRepository($main, $logger, $factory, new \App\Library\Owed\OwedWorkLedger($main, $logger, $factory))), new \App\Library\Files\MediaWriteTransaction($main, $logger, $factory), $handler, $logger, new \Tests\Support\MediaServer\NoKeptOrderReads());
         $pipeline = new \App\MediaServer\Sync\MediaServerSyncPipeline($registry, $connectionRepo, $paths, $libraries, $sweeps, $targets, $this->mergeService, $handler, $logger, $misses, $pendingRepo, self::createStub(\App\Library\Identity\MusicTagIdentityRefiner::class), new \App\MediaServer\Repositories\MediaServerTagRepository($main, $factory, $logger), self::createStub(\App\MediaServer\MediaServerPause::class));
         $plexApi = $this->createMock(\App\Connections\Plex\Clients\PlexApiClient::class);
@@ -2488,7 +2489,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
 
         $this->runEnrichment(ScanGates::scan(), rawDirs: ['/media'], cleanupDirs: ['/media'], state: $state, owedReads: $pending, mediaServerSync: $sync);
 
-        self::assertSame(36, (int) $db->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_owed_reads'));
+        self::assertSame(36, (int) $db->querySingle('SELECT COUNT(*) FROM owed_media_server_reads'));
         self::assertSame(0, (int) $db->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_unmatched_syncs'));
         self::assertSame(0, (int) $db->querySingle('SELECT COUNT(*) FROM mediaserver_libraries'));
         self::assertSame(0, (int) $db->querySingle('SELECT COUNT(*) FROM mediaserver_files'));

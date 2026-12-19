@@ -99,5 +99,6 @@ final class OwedWorkViews
         foreach ($statements as $sql) {
             Assert::assertTrue($db->exec($sql), $db->lastErrorMsg());
         }
+        RuntimeOwedWorkViews::create($db);
     }
 }

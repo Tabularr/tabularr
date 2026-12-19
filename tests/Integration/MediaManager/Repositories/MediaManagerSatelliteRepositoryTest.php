@@ -33,6 +33,7 @@ final class MediaManagerSatelliteRepositoryTest extends TestCase
     {
         $this->createJobDatabase();
         $this->db->enableExceptions(false);
+        \Tests\Support\RuntimeOwedWorkViews::create($this->db);
         $factory = new SqliteRunnerFactory();
         $this->repository = new MediaManagerSatelliteRepository(
             $this->library,
@@ -238,7 +239,7 @@ final class MediaManagerSatelliteRepositoryTest extends TestCase
             (5, '/library/Unanswered', 'album', '2026-10-05 10:00:00', '2026-10-05 10:00:00')");
         $this->db->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, created_at, updated_at) VALUES (3, 2, 'lidarr', '2026-10-05 10:00:00', '2026-10-05 10:00:00')");
         $this->db->exec("INSERT INTO mediamanager_title_absences (media_title_id, probed_at) VALUES (4, '2026-10-05 10:00:00')");
-        $this->db->exec("INSERT INTO runtime.mediamanager_owed_reads (title_path, owed_at, reads, read_at) VALUES ('/library/Read', '2026-10-05 10:00:00', 1, '2026-10-05 10:30:00')");
+        $this->db->exec("INSERT INTO owed_media_manager_reads (title_path, owed_at, reads, read_at) VALUES ('/library/Read', '2026-10-05 10:00:00', 1, '2026-10-05 10:30:00')");
         $logger = $this->logger;
         $memo = $this->sharedCounts($this->library, $logger);
         $reads = 0;
@@ -255,7 +256,7 @@ final class MediaManagerSatelliteRepositoryTest extends TestCase
         $this->db->exec("UPDATE mediamanager_titles SET service = 'lidarr', updated_at = '" . self::LATER . "', remote_updated_at = '" . self::LATER . "'");
         $this->db->exec("INSERT INTO mediamanager_title_absences (media_title_id, probed_at) VALUES (4, '" . self::LATER . "')
             ON CONFLICT(media_title_id) DO UPDATE SET probed_at = excluded.probed_at, held_by_media_title_id = NULL");
-        $this->db->exec("UPDATE runtime.mediamanager_owed_reads SET read_at = '" . self::LATER . "', next_read_at = '" . self::LATER . "'");
+        $this->db->exec("UPDATE owed_media_manager_reads SET read_at = '" . self::LATER . "', next_read_at = '" . self::LATER . "'");
         self::assertSame(2, $count());
         self::assertSame(1, $reads, 'No write of the scan changed what the count reads.');
 
@@ -270,7 +271,7 @@ final class MediaManagerSatelliteRepositoryTest extends TestCase
         $this->db->exec("INSERT INTO media_titles (id, title_path, kind, created_at, updated_at) VALUES
             (3, '/library/Waiting', 'album', '2026-10-05 10:00:00', '2026-10-05 10:00:00'),
             (4, '/library/Missed', 'album', '2026-10-05 10:00:00', '2026-10-05 10:00:00')");
-        $this->db->exec("INSERT INTO runtime.mediamanager_owed_reads (title_path, owed_at, reads, read_at) VALUES
+        $this->db->exec("INSERT INTO owed_media_manager_reads (title_path, owed_at, reads, read_at) VALUES
             ('/library/Changed Extra', '2026-10-05 10:00:00', 0, NULL),
             ('/library/Waiting', '2026-10-05 10:00:00', 0, NULL),
             ('/library/Missed', '2026-10-05 10:00:00', 1, '2026-10-05 10:30:00')");
