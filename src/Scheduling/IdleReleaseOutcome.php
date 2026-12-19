@@ -50,11 +50,6 @@ final readonly class IdleReleaseOutcome
         public int $workersAsked = 0,
         /** How many of those workers handed memory back. */
         public int $workersReleased = 0,
-        /**
-         * Total bytes the allocator trim gave back across those workers before any of them
-         * restarted. It is often nothing, as on Windows, where the restart gives the memory back.
-         */
-        public int $freedBytes = 0,
         /** Calls that failed outright, such as a web tier that is down or a rejected token. */
         public int $errors = 0,
         /**
@@ -68,6 +63,17 @@ final readonly class IdleReleaseOutcome
          * memory the trim cannot, an amount no worker can measure of itself.
          */
         public int $workersRestarting = 0,
+        /**
+         * The web server's memory in bytes before the first probe, or null where it could not be
+         * read. It is the whole process, which holds every worker, so it is the one figure no
+         * worker's own answer can give, because the workers release at the same moment.
+         */
+        public ?int $webBytesBefore = null,
+        /**
+         * The web server's memory in bytes once the workers that restart are back, or null where
+         * it could not be read.
+         */
+        public ?int $webBytesAfter = null,
     ) {}
 
     /** Whether this pass got anything back, which is the one test for something happening. */

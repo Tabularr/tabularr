@@ -56,6 +56,22 @@ final class ProcessBootLatch
     }
 
     /**
+     * The process ID the marker records, which is the web server's, because the web server is the
+     * process that claims the slot when it logs its startup banner, or null when the marker holds
+     * no process ID.
+     */
+    public function claimedPid(): ?int
+    {
+        $recorded = @file_get_contents($this->markerPath);
+        if (!is_string($recorded) || preg_match('/^\d+$/D', trim($recorded)) !== 1) {
+            return null;
+        }
+        $pid = (int) trim($recorded);
+
+        return $pid > 0 ? $pid : null;
+    }
+
+    /**
      * Claims the slot for `$identity`.
      *
      * @return bool True unless the marker already records `$identity`.
