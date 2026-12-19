@@ -1644,11 +1644,6 @@ return [
         'Track {track} is {codec}, and Audio Encoders to Skip lists its encoder {encoder}',
         'Could not read the Detailed MediaInfo',
     ],
-    'src/Tasks/User/Audio/MarkCommentaryTracks.php' => [
-        'The title of the Default track names a commentary, and a Default track is seldom one, so a person marks it with Edit Tracks.',
-        'A Default track\'s title names a commentary',
-        'The title of the only audio track names a commentary, and a file\'s only audio track is seldom one, so a person marks it with Edit Tracks.',
-    ],
     'src/Tasks/User/Audio/RemoveAudioTracks.php' => [
         'Every audio track is outside Audio Languages to Keep, and the task never leaves a file without audio.',
         'Every audio track is kept, because each one is outside Audio Languages to Keep and a file always keeps at least one audio track',
@@ -1924,7 +1919,6 @@ return [
     'src/Tasks/User/Subtitles/ConvertEmbeddedPictureSubtitlesToSrtFiles.php' => [
         'The PGS, VobSub, and DVB subtitle tracks inside a video are read as text and written as SRT files beside it, which wait in Staged Files for a person to check.',
         'Tesseract read the text from pictures and misreads some cues, so the SRT file waits for you to check it in Edit Subtitles.',
-        'Every picture subtitle track of the video is tagged undetermined, so Tabularr does not know which model to read it with. Set Languages of Undetermined Subtitle Tracks reads the language.',
     ],
     'src/Tasks/User/Subtitles/ConvertSubtitles.php' => [
         'It converts each file by one fixed rule, and Edit Subtitles has no step that edits a conversion, so the output holds no choice a person could correct there.',
@@ -1981,10 +1975,6 @@ return [
     'src/Tasks/User/Subtitles/SetLanguagesOfUndeterminedSubtitleFiles.php' => [
         'The text reads as one language, and another file in the folder already has the name the subtitle file would take. Edit Subtitles can keep both files or replace the other one.',
         'To choose its language, select the file and open Edit Subtitles.',
-    ],
-    'src/Tasks/User/Subtitles/SetLanguagesOfUndeterminedSubtitleTracks.php' => [
-        'says how to install it, and Edit Tracks sets a language by hand.',
-        'Each undetermined subtitle track is a picture subtitle of a format that holds no text Tesseract can read. Edit Tracks sets its language by hand.',
     ],
     'src/Tasks/User/Subtitles/SkipsVideosTheConversionLeft.php' => [
         'No track of the video passes the Tracks options, or a run from Edit Subtitles planned none. The details list why each track was left out.',

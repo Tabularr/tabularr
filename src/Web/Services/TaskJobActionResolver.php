@@ -87,10 +87,11 @@ final class TaskJobActionResolver
                 if (JobLifecycle::tryFrom($job->status)?->isActive() === true) {
                     $liveLogs[$job->id] = true;
                 }
-                if ($this->taskRegistry->get($job->taskKey)?->getScope() === TaskDefinition::SCOPE_USER) {
+                $definition = $this->taskRegistry->get($job->taskKey);
+                if ($definition?->getScope() === TaskDefinition::SCOPE_USER) {
                     $perFileTasks[$job->id] = true;
                     if (in_array($job->status, ['canceled', 'completed', 'completed_with_errors', 'failed'], true)) {
-                        $endedByTask[$this->taskRegistry->get($job->taskKey)?->getClassName() ?? ''][] = $job->id;
+                        $endedByTask[$definition->getClassName()][] = $job->id;
                     }
                 }
                 if ($this->renamedFiles($job)) {

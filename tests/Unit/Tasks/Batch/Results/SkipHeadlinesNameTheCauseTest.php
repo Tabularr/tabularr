@@ -18,7 +18,7 @@ use PHPUnit\Framework\TestCase;
  * left and for how many causes.
  *
  * Run #9915 left 2,660 files under "No picture subtitle track of the video can be converted", with
- * the missing English model that was the cause of each in the grey line below it, which is the
+ * the missing English model that was the cause of each in the gray line below it, which is the
  * fault this test keeps out of every task.
  */
 final class SkipHeadlinesNameTheCauseTest extends TestCase

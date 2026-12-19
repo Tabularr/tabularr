@@ -858,7 +858,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                             $blockedFiles = $runLinks->newestRetryOf($job->id) === null ? $jobActions->blockedFiles($job->id) : 0;
                             if ($blockedFiles > 0):
                                 $noRetry = $rowPresenter->retryRefused($job->taskKey, $readOnlyNow, $writingTasks);
-                                $blockedLabel = 'Retry ' . CountFormatter::format($blockedFiles) . ' blocked ' . ($blockedFiles === 1 ? 'file' : 'files');
+                                $blockedLabel = 'Retry ' . CountFormatter::format($blockedFiles) . ' blocked ' . CountFormatter::noun($blockedFiles, 'file', 'files');
                                 ?>
                                 <button class="btn btn--icon<?= $noRetry ? ' is-inert' : '' ?>" type="button" data-row-action="retry-blocked"
                                         <?= $noRetry ? 'disabled' : '' ?>

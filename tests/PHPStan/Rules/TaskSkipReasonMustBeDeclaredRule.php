@@ -202,7 +202,9 @@ final class TaskSkipReasonMustBeDeclaredRule implements Rule
             return $errors;
         }
         $text = $value->value;
-        if (preg_match('/^(\p{Lu}|\p{N}|\{)/u', $text) !== 1 || str_ends_with($text, '.')) {
+        // A name the reason opens with is written between asterisks, which the report turns into
+        // the name's mark, so the capital is the one after the asterisk.
+        if (preg_match('/^\*?(\p{Lu}|\p{N}|\{)/u', $text) !== 1 || str_ends_with($text, '.')) {
             $errors[] = $this->error('%s is shown as a report, so it starts with a capital, a digit or a placeholder and ends with no period.', [$label], 'prose', $line);
         }
 
