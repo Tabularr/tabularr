@@ -721,20 +721,21 @@ class MediaIdentityRepository
             return Result::invalidArgumentFailure('Entry/item link values must be positive.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $stmt = $this->db->prepare(
+        $linked = $this->sqliteStatementRunner->execute(
             'INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at)
              VALUES (:entry_id, :item_id, :title_id, :position, :created_at)',
+            [
+                ':entry_id'   => [$mediaEntryId, SQLITE3_INTEGER],
+                ':item_id'    => [$mediaItemId, SQLITE3_INTEGER],
+                ':title_id'   => [$mediaTitleId, SQLITE3_INTEGER],
+                ':position'   => [$position, SQLITE3_INTEGER],
+                ':created_at' => [$now, SQLITE3_TEXT],
+            ],
+            'linkEntryToItem',
+            LogCategory::forClass(self::class),
         );
-        if ($stmt === false) {
-            return Result::databaseFailure('Could not prepare entry/item link: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
-        }
-        $stmt->bindValue(':entry_id', $mediaEntryId, SQLITE3_INTEGER);
-        $stmt->bindValue(':item_id', $mediaItemId, SQLITE3_INTEGER);
-        $stmt->bindValue(':title_id', $mediaTitleId, SQLITE3_INTEGER);
-        $stmt->bindValue(':position', $position, SQLITE3_INTEGER);
-        $stmt->bindValue(':created_at', $now, SQLITE3_TEXT);
-        if ($stmt->execute() === false) {
-            return Result::databaseFailure('Could not insert entry/item link: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+        if ($linked->isFailure()) {
+            return Result::databaseFailure('Could not insert entry/item link: ' . $linked->getMessage())->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::success('Entry/item link created.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -782,13 +783,14 @@ class MediaIdentityRepository
             if ($kept->isFailure()) {
                 return $kept;
             }
-            $delete = $this->db->prepare('DELETE FROM media_entry_items WHERE media_item_id = :item_id');
-            if ($delete === false) {
-                return Result::databaseFailure('Could not prepare old link deletion: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
-            }
-            $delete->bindValue(':item_id', $mediaItemId, SQLITE3_INTEGER);
-            if ($delete->execute() === false) {
-                return Result::databaseFailure('Could not delete old entry links: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+            $deleted = $this->sqliteStatementRunner->execute(
+                'DELETE FROM media_entry_items WHERE media_item_id = :item_id',
+                [':item_id' => [$mediaItemId, SQLITE3_INTEGER]],
+                'replaceItemEntryLinks delete',
+                LogCategory::forClass(self::class),
+            );
+            if ($deleted->isFailure()) {
+                return Result::databaseFailure('Could not delete old entry links: ' . $deleted->getMessage())->withCategory(LogCategory::forClass(self::class));
             }
             foreach (array_values($orderedEntryIds) as $index => $entryId) {
                 $link = $this->linkEntryToItem($entryId, $mediaItemId, $mediaTitleId, $index + 1, $now);
@@ -1173,19 +1175,27 @@ class MediaIdentityRepository
      */
     private function insertLineWithoutLinks(int $mediaTitleId, int $partNumber, string $now): Result
     {
-        $insert = $this->db->prepare('INSERT INTO media_items (media_title_id, part_number, kind, created_at, updated_at) VALUES (:title_id, :part_number, :kind, :created_at, :updated_at)');
-        if ($insert === false) {
-            return Result::databaseFailure('Could not prepare title item insert: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+        // One SQL text for every new line, which the runner prepares once per connection, because
+        // preparing an insert into media_items compiles every trigger the insert can reach.
+        $inserted = $this->sqliteStatementRunner->executeReturning(
+            'INSERT INTO media_items (media_title_id, part_number, kind, created_at, updated_at)
+             VALUES (:title_id, :part_number, :kind, :created_at, :updated_at) RETURNING id',
+            [
+                ':title_id'    => [$mediaTitleId, SQLITE3_INTEGER],
+                ':part_number' => [$partNumber, SQLITE3_INTEGER],
+                ':kind'        => [MediaItemKind::MEDIA, SQLITE3_TEXT],
+                ':created_at'  => [$now, SQLITE3_TEXT],
+                ':updated_at'  => [$now, SQLITE3_TEXT],
+            ],
+            'insertLineWithoutLinks',
+            LogCategory::forClass(self::class),
+        );
+        if ($inserted->isFailure()) {
+            return Result::databaseFailure('Could not insert a line: ' . $inserted->getMessage())->withCategory(LogCategory::forClass(self::class));
         }
-        $insert->bindValue(':title_id', $mediaTitleId, SQLITE3_INTEGER);
-        $insert->bindValue(':part_number', $partNumber, SQLITE3_INTEGER);
-        $insert->bindValue(':kind', MediaItemKind::MEDIA, SQLITE3_TEXT);
-        $insert->bindValue(':created_at', $now, SQLITE3_TEXT);
-        $insert->bindValue(':updated_at', $now, SQLITE3_TEXT);
-        if ($insert->execute() === false) {
-            return Result::databaseFailure('Could not insert title item: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
-        }
-        return Result::successWithInt((int) $this->db->lastInsertRowID());
+        $id = RowCast::int($inserted->getValue()[0]['id'] ?? null);
+
+        return $id > 0 ? Result::successWithInt($id) : Result::databaseFailure('The insert of a line returned no id.')->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -2502,19 +2512,11 @@ class MediaIdentityRepository
         // line of an episode carrying no link, which reads as a file nothing identified yet.
         $itemId = 0;
         $txn = $this->withSavepoint('sp_create_entry_item', function () use (&$itemId, $mediaTitleId, $orderedEntryIds, $partNumber, $now): Result {
-            $insert = $this->db->prepare('INSERT INTO media_items (media_title_id, part_number, kind, created_at, updated_at) VALUES (:title_id, :part_number, :kind, :created_at, :updated_at)');
-            if ($insert === false) {
-                return Result::databaseFailure('Could not prepare entry item insert: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+            $inserted = $this->insertLineWithoutLinks($mediaTitleId, $partNumber, $now);
+            if ($inserted->isFailure()) {
+                return $inserted;
             }
-            $insert->bindValue(':title_id', $mediaTitleId, SQLITE3_INTEGER);
-            $insert->bindValue(':part_number', $partNumber, SQLITE3_INTEGER);
-            $insert->bindValue(':kind', MediaItemKind::MEDIA, SQLITE3_TEXT);
-            $insert->bindValue(':created_at', $now, SQLITE3_TEXT);
-            $insert->bindValue(':updated_at', $now, SQLITE3_TEXT);
-            if ($insert->execute() === false) {
-                return Result::databaseFailure('Could not insert entry item: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
-            }
-            $itemId = (int) $this->db->lastInsertRowID();
+            $itemId = $inserted->getValue();
             $links = $this->replaceItemEntryLinks($itemId, $mediaTitleId, $orderedEntryIds, $now, keepsDropped: false);
             if ($links->isFailure()) {
                 return Result::databaseFailure('Could not link entry item: ' . $links->getMessage())->withCategory(LogCategory::forClass(self::class));
@@ -2539,26 +2541,12 @@ class MediaIdentityRepository
         // The line and its optional link are one atomic unit, because a failure between them would
         // leave the line of an episode with no link.
         $id = 0;
-        $kind = MediaItemKind::MEDIA;
-        $txn = $this->withSavepoint('sp_create_media_item', function () use (&$id, $mediaTitleId, $mediaEntryId, $kind, $now, $partNumber): Result {
-            $insert = $this->db->prepare(
-                'INSERT INTO media_items (media_title_id, part_number, kind, created_at, updated_at)
-                 VALUES (:media_title_id, :part_number, :kind, :created_at, :updated_at)',
-            );
-            if ($insert === false) {
-                return Result::databaseFailure('createMediaItem insert prepare failed: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+        $txn = $this->withSavepoint('sp_create_media_item', function () use (&$id, $mediaTitleId, $mediaEntryId, $now, $partNumber): Result {
+            $inserted = $this->insertLineWithoutLinks($mediaTitleId, max(1, $partNumber), $now);
+            if ($inserted->isFailure()) {
+                return Result::databaseFailure('createMediaItem insert failed: ' . $inserted->getMessage())->withCategory(LogCategory::forClass(self::class));
             }
-
-            $insert->bindValue(':media_title_id', $mediaTitleId, SQLITE3_INTEGER);
-            $insert->bindValue(':part_number', max(1, $partNumber), SQLITE3_INTEGER);
-            $insert->bindValue(':kind', $kind, SQLITE3_TEXT);
-            $insert->bindValue(':created_at', $now, SQLITE3_TEXT);
-            $insert->bindValue(':updated_at', $now, SQLITE3_TEXT);
-            if ($this->sqliteStatementRunner->executeWrite($insert, 'createMediaItem(insert)', LogCategory::forClass(self::class)) === false) {
-                return Result::databaseFailure('createMediaItem insert failed: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
-            }
-
-            $id = (int) $this->db->lastInsertRowID();
+            $id = $inserted->getValue();
 
             if ($mediaEntryId !== null) {
                 $link = $this->linkEntryToItem($mediaEntryId, $id, $mediaTitleId, 1, $now);
