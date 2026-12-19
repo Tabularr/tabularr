@@ -191,7 +191,7 @@ final class OpenFirstPageScriptTest extends TestCase
         $dir = $this->createTemporaryDirectory('open-first-page-probe');
         file_put_contents($dir . '/probe.ps1', implode("\n", [
             '$ErrorActionPreference = "Stop"',
-            '. ' . "'" . str_replace("'", "''", (string) realpath(dirname(__DIR__, 3) . '/deploy/windows/open-first-page.ps1')) . "'",
+            '. ' . "'" . str_replace("'", "''", (string) realpath(dirname(__DIR__, 3) . '/deploy/windows/app-port.ps1')) . "'",
             '$answer = & {',
             $code,
             '}',
@@ -209,5 +209,26 @@ final class OpenFirstPageScriptTest extends TestCase
 
         /** @var array<string, mixed> $answer */
         return $answer;
+    }
+
+    /**
+     * The step keeps the data root it is given. A version that dot-sourced open-first-page.ps1, whose
+     * parameters then replaced its own with empty ones, returned at once and silently on a Windows 11
+     * lab guest, so no first page was opened.
+     */
+    public function testTheDesktopStepKeepsTheDataRootItIsGiven(): void
+    {
+        if (PHP_OS_FAMILY !== 'Windows') {
+            self::markTestSkipped('Setup and its PowerShell run on Windows.');
+        }
+        $dir = $this->createTemporaryDirectory('open-desktop-first-page-root');
+        $process = new Process(['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File',
+            (string) realpath(dirname(__DIR__, 3) . '/deploy/windows/open-desktop-first-page.ps1'),
+            '-DataDir', $dir, '-TaskName', 'Tabularr Test Task That Does Not Exist ' . bin2hex(random_bytes(4))]);
+        $process->setTimeout(60);
+        $process->run();
+
+        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        self::assertStringStartsWith('Could not start the Server to open its first page:', trim($process->getOutput()));
     }
 }

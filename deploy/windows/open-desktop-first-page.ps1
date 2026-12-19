@@ -33,7 +33,7 @@ param(
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-. (Join-Path $PSScriptRoot 'open-first-page.ps1')
+. (Join-Path $PSScriptRoot 'app-port.ps1')
 
 # Asks run-app.ps1 to stop the Server, as App\Core\Lifecycle\PowerIntentFile and the window do: the
 # action and the time, written under another name and renamed, because the supervisor reads the file

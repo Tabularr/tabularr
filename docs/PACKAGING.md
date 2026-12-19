@@ -1767,7 +1767,8 @@ repair.
   power intent, so nothing is left running, and a Server that was running before is left running. An
   update Tabularr started starts the Desktop Server again in `StartDesktopAgainAfterInAppUpdate()`
   and asks for the page there. Both steps wait until `/api/health` says `idle`, because it answers
-  200 while the app updates its database, with `running` as its status, and a Desktop Server still
+  200 while the app updates its database, with `running` as its status, which
+  `Test-TabularrHealthServesPages` in `app-port.ps1` reads for both, and a Desktop Server still
   updating its database when the step ends is left running, because a stop would end the update
   halfway. No protection changes.
 
