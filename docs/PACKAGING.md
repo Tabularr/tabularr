@@ -1040,7 +1040,7 @@ opens the port, and none ships a firewalld service file, because the port is a s
 service file would open 7676 alone. Its journal lines carry `sudo`, because `journalctl -u`
 shows nothing to an account outside `wheel`, `adm`, and `systemd-journal`, which is every account
 on openSUSE. `bin/tool-report.php` adds the media tools that did not arrive, with `bzip2`, which
-the speech language model needs, and Tesseract, which reads picture subtitles as text. Its lines are
+the speech language model needs, and Tesseract, which reads image-based subtitles as text. Its lines are
 `PackageToolReport`'s, which Settings → Media Tools shares. Where its commands add a repository
 whose key `dnf` asks about, the report gives each key's fingerprint from
 `HostPackageManager::keyFingerprints()`, which pins those of EPEL, RPM Fusion, and MKVToolNix

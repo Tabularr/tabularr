@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Logging;
 
 use App\Core\Models\LogLevel;
+use App\Core\Utils\NameMark;
 
 /**
  * One immutable log event.
@@ -52,17 +53,20 @@ final readonly class LogRecord
         return strtoupper($this->level->value);
     }
 
-    /** A per-script log line, shaped `[LEVEL] 2026-07-11 14:32:05.123 +02:00: message`. */
+    /**
+     * A per-script log line, shaped `[LEVEL] 2026-07-11 14:32:05.123 +02:00: message`. A name the
+     * message carries in a {@see NameMark} is written as plain words, so a search of the file finds it.
+     */
     public function toLine(): string
     {
-        return '[' . $this->levelName() . '] ' . $this->timestamp . ': ' . $this->jobIdentity() . $this->requestIdentity() . $this->renderedMessage();
+        return '[' . $this->levelName() . '] ' . $this->timestamp . ': ' . $this->jobIdentity() . $this->requestIdentity() . NameMark::plain($this->renderedMessage());
     }
 
     /** An app.log line, which adds `[sourceTag:pid]` after the timestamp to name the source. */
     public function toMainLogLine(): string
     {
         return '[' . $this->levelName() . '] ' . $this->timestamp
-            . ' [' . $this->sourceTag . ':' . $this->pid . ']: ' . $this->jobIdentity() . $this->requestIdentity() . $this->renderedMessage();
+            . ' [' . $this->sourceTag . ':' . $this->pid . ']: ' . $this->jobIdentity() . $this->requestIdentity() . NameMark::plain($this->renderedMessage());
     }
 
     /** Identifies the same record in the file log and the stored task capture. */

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Views\Partials;
 
+use App\Core\Utils\NameMark;
 use App\Scheduling\Models\Schedule;
 use App\Web\Templating\ViewRenderer;
 use DOMDocument;
@@ -169,7 +170,7 @@ final class UpdateCardFactsTest extends TestCase
             'state'           => 'available',
             'latestVersion'   => '0.2.0-beta',
             'canApply'        => true,
-            'installSentence' => 'Install Update downloads the installer, checks it against the signed update feed, and runs it.',
+            'installSentence' => NameMark::fromStars('*Install Update* downloads the installer, checks it against the signed update feed, and runs it.'),
         ]));
 
         self::assertSame('Install Update', trim(self::evaluated($xpath, 'string(//button[@data-update-action="apply"])')));
@@ -178,6 +179,8 @@ final class UpdateCardFactsTest extends TestCase
             'Install Update downloads the installer, checks it against the signed update feed, and runs it.',
             trim(self::evaluated($xpath, 'string(//div[contains(@class, "settings-facts-actions")]/p[@data-update-does])')),
         );
+        // The sentence names the button with its mark, so the name stands out as on every page.
+        self::assertSame('Install Update', self::evaluated($xpath, 'string(//p[@data-update-does]/span[@class="option-name"])'));
     }
 
     /** An installation that hands the file over keeps its Download button and its own sentence. */

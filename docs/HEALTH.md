@@ -272,7 +272,11 @@ is the refusal.
 - A task declares the binaries no file of its works without in its `#[Task]` attribute's
   `requiredTools`, and `TaskToolPreflight` refuses a run whose tool is missing, with a message
   naming the tool and where to set its path. `TaskHandler` and `bin/run.php` both ask it. A
-  file that needs a tool of `toolsFor` that cannot run is skipped with the same message.
+  file that needs a tool of `toolsFor` that cannot run is blocked under the tool's name: the reason
+  is the tool's not installed message, or "mkvmerge cannot run" with what is wrong below it, so
+  Retry Blocked offers the file again once the tool runs. A run in which every file needs a tool or
+  a model that cannot run stops before its first file with one sentence that names it, whether a
+  worker or `bin/run.php` runs it.
 - `CommandRunner` names the tool when a command exits 127, for any call site the
   declaration misses.
 - `ExternalToolHealthCheck` shows a missing tool as a warning. The tools of one download that are

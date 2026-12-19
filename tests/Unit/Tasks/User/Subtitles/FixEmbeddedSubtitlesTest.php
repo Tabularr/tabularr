@@ -398,7 +398,7 @@ final class FixEmbeddedSubtitlesTest extends TestCase
     public function testAnMp4ReadsItsTracksFromTheContainerReader(): void
     {
         $this->containerTracks->method('read')->willReturn(Result::successWithObject(new SubtitleTrackCollection([$this->extractedTrack(0, 'en')])));
-        $this->mkvMerge->method('getMetadata')->willThrowException(new \LogicException('An MP4 has no mkvmerge metadata.'));
+        $this->mkvMerge->method('getMetadataResult')->willThrowException(new \LogicException('An MP4 has no mkvmerge metadata.'));
         $this->workflow->expects($this->once())->method('extractFixEmbed')->willReturn(Result::successWithObject(EmbeddedFixOutcome::unchanged([['track' => new SubtitleTrackSummary(2, 'eng', 'srt'), 'reason' => 'Nothing to fix']])));
 
         self::assertTrue($this->task()->processItem(new TaskRunFile('/media/Show - S01E04.mp4'))->isSuccess());
@@ -517,7 +517,7 @@ final class FixEmbeddedSubtitlesTest extends TestCase
     /** @param list<SubtitleTrack> $tracks */
     private function primeMkvTracks(array $tracks): void
     {
-        $this->mkvMerge->method('getMetadata')->willReturn(['tracks' => []]);
+        $this->mkvMerge->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $this->trackProvider->method('getTrackCollection')->willReturn(Result::successWithObject(new SubtitleTrackCollection($tracks)));
     }
 
@@ -557,7 +557,7 @@ final class FixEmbeddedSubtitlesTest extends TestCase
     public function testEachResultCarriesItsReport(string $path, string $summary, bool $changed, bool $dry, bool $failure, array $tags): void
     {
         $source = '/private/Movie.mkv';
-        $this->mkvMerge->method('getMetadata')->willReturn(['tracks' => []]);
+        $this->mkvMerge->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $this->trackProvider->method('getTrackCollection')->willReturn($path === 'read' ? Result::commandFailure('tool detail')
             : Result::successWithObject(new SubtitleTrackCollection($path === 'empty' ? [] : [$this->extractedTrack(2, 'eng')])));
         $left = [['track' => new SubtitleTrackSummary(3, 'fra', 'srt'), 'reason' => 'The fix would leave an empty subtitle']];

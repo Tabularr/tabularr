@@ -183,7 +183,7 @@ final class AddSrtTrackFromImageBasedSubtitlesTest extends TestCase
         $provider = self::createStub(SubtitleTrackProvider::class);
         $provider->method('getTrackCollection')->willReturn(Result::successWithObject(new SubtitleTrackCollection($tracks), 'ok'));
         $mkvMerge = self::createStub(MkvMergeProvider::class);
-        $mkvMerge->method('getMetadata')->willReturn(['tracks' => []]);
+        $mkvMerge->method('getMetadataResult')->willReturn(Result::successWithArray(['tracks' => []]));
         $container = self::createStub(ContainerSubtitleTracks::class);
         $container->method('read')->willReturn(Result::successWithObject(new SubtitleTrackCollection($tracks), 'ok'));
         $catalog = new OcrModelCatalog(['eng' => ['English', hash('sha256', 'english'), 7, OcrModelSet::English]]);

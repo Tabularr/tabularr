@@ -27,6 +27,9 @@ use Override;
 #[ScriptTaskApi('A Matroska file\'s tracks as mkvmerge reads them.')]
 class MkvMergeProvider extends AbstractMetadataProvider
 {
+    /** The fixed first line of a failed read, which a file's report leads with while the tool's own words follow below it. */
+    public const string READ_FAILED = 'Could not read the file with mkvmerge';
+
     public function __construct(
         Config                $config,
         LoggerInterface       $logger,
@@ -85,7 +88,7 @@ class MkvMergeProvider extends AbstractMetadataProvider
         $this->logger->debug('Reading mkvmerge metadata for: ' . LogText::path($taskRunFile->getRealPath()), origin: __METHOD__);
         $execResult = $this->execCommand->run($command, logDebug: false, timeoutSeconds: SettingsRegistry::TOOL_IDENTIFY_TIMEOUT_SECONDS)->log($this->resultHandler, __METHOD__);
         if ($execResult->isFailure() || !$this->execCommand->output()) {
-            $message = 'Could not read the file with mkvmerge: ' . MkvMergeIdentifyProblem::fromOutput($this->execCommand->output(), $execResult->getMessage());
+            $message = self::READ_FAILED . ': ' . MkvMergeIdentifyProblem::fromOutput($this->execCommand->output(), $execResult->getMessage());
 
             return $execResult->isFailure() ? Result::commandFailure($message)->withCause($execResult) : Result::commandFailure($message);
         }

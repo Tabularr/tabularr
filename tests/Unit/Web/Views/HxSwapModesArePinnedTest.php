@@ -805,8 +805,9 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['id=(php)', 'outerHTML'],
             ['id=td-history-search', 'outerHTML'],
             ['id=td-history-results', 'outerHTML'],
-            // Retry, Retry failed files, Read Detailed MediaInfo and Run Again, Undo rename and
-            // Undo Lock post and swap nothing.
+            // Retry, Retry failed files, the retry of blocked files, Read Detailed MediaInfo and Run
+            // Again, Undo rename and Undo Lock post and swap nothing.
+            ['hx-post=(php)', 'none'],
             ['hx-post=(php)', 'none'],
             ['hx-post=(php)', 'none'],
             ['hx-post=(php)', 'none'],
@@ -832,6 +833,10 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         'partials/task-monitor-footer.php' => [
             ['id=task-monitor-footer', 'outerHTML'],
+            // Retry Failed, Retry Blocked, Retry Deferred, Read Detailed MediaInfo and Run Again, and
+            // Run Again post and swap nothing.
+            ['hx-post=(php)', 'none'],
+            ['hx-post=(php)', 'none'],
             ['hx-post=(php)', 'none'],
             ['hx-post=(php)', 'none'],
             ['hx-post=(php)', 'none'],

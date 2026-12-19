@@ -753,6 +753,34 @@ final class TaskMonitorRowViewTest extends TestCase
     }
 
     /**
+     * A blocked row offers Retry where a failed row does, which runs the task again on that file
+     * alone as a blocked file, and once a later task retries it the row names that task instead.
+     */
+    public function testABlockedRowOffersRetryAsAFailedRowDoes(): void
+    {
+        $definition = ['category' => 'files', 'result_profile' => 'mutation', 'class_name' => RepairDurationMismatch::class];
+        $row = [
+            'id' => 908, 'media_file_id' => 908, 'status' => 'skipped',
+            'report_json' => FileReport::summary('The difference of 12.5 s is over the 10 s that is trimmed automatically')->toJson(),
+            'file_path' => '/media/c.mkv', 'filename' => 'c.mkv', 'file_extension' => 'mkv',
+        ];
+
+        $blocked = $this->render($row, $definition);
+        if (preg_match('~<button\b[^>]*class="[^"]*tmr-retry-btn[^"]*"[^>]*>~', $blocked, $match) !== 1) {
+            self::fail('A blocked row offers no Retry.');
+        }
+        self::assertStringContainsString('hx-post="/ui/tasks/1/retry"', $match[0]);
+        self::assertSame(['blocked' => '1', 'media_file_ids' => '908'], json_decode(html_entity_decode((string) preg_replace('~^.*hx-vals="([^"]*)".*$~s', '$1', $match[0]), ENT_QUOTES), true));
+
+        $retried = $this->render(['retried_in_job_id' => 24] + $row, $definition);
+        self::assertStringNotContainsString('tmr-retry-btn', $retried);
+        self::assertStringContainsString('Retried in task #24', $retried);
+
+        $needless = $this->render(['report_json' => FileReport::summary('Nothing to trim')->toJson()] + $row, $definition);
+        self::assertStringNotContainsString('tmr-retry-btn', $needless, 'A file that needed nothing offers Retry.');
+    }
+
+    /**
      * A row that stands for a whole series, as the Plex lock task's rows and the row of a
      * tvshow.nfo do, is named for the series, and its path is the series folder rather than the
      * first file the run was given for it.

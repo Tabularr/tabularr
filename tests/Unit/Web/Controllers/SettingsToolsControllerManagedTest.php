@@ -12,6 +12,7 @@ use App\Core\Platform\HostPlatform;
 use App\Core\Process\ToolLocator;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\MercureSettings;
 use App\Tasks\Execution\TaskHandler;
@@ -111,7 +112,7 @@ final class SettingsToolsControllerManagedTest extends TestCase
                 'actionable' => !$current, 'installedVersion' => $version ?? '', 'availableVersion' => $download->version,
                 'size' => (new ByteFormatter())->format($download->totalBytes()), 'runnable' => $runnable,
                 'resolvedPath' => $firstPath === '' ? '' : str_replace('/', DIRECTORY_SEPARATOR, $firstPath), 'missing' => $runnable ? '' : implode(', ', array_map(static fn(\App\Core\Process\ExternalTool $tool): string => $tool->label(), $package->tools())), 'empty' => [],
-                'providedBySystem' => !$current && $index === 0, 'runsManagedCopy' => false, 'runningVersion' => '', 'homepageUrl' => $package->homepageUrl(),
+                'providedBySystem' => !$current && $index === 0, 'runsManagedCopy' => false, 'version' => '', 'homepageUrl' => $package->homepageUrl(),
                 'optional' => !$package->isMediaTool(), 'optionalPurpose' => $package->optionalPurpose(),
             ];
         }
@@ -185,7 +186,7 @@ final class SettingsToolsControllerManagedTest extends TestCase
         [$tesseract, $languages] = $this->ocrRows();
 
         self::assertSame(['tesseract', 'Tesseract', 'Not installed', true], [$tesseract['package'], $tesseract['label'], $tesseract['badge'][2], $tesseract['actionable']]);
-        self::assertSame('Optional. Convert Embedded Image-Based Subtitles to SRT Files and Add SRT Track from Image-Based Subtitles need it.', $tesseract['desc']);
+        self::assertSame(NameMark::fromStars('Optional. *Convert Embedded Image-Based Subtitles to SRT Files* and *Add SRT Track from Image-Based Subtitles* need it.'), $tesseract['desc']);
         self::assertSame(['sudo apt install tesseract-ocr'], $tesseract['instruction']?->commands);
         self::assertSame((new ByteFormatter())->format(15_400_601), $tesseract['size']);
         self::assertSame(['tesseract-languages', 'Other Subtitle Languages', 'Not installed', true], [$languages['package'], $languages['label'], $languages['badge'][2], $languages['actionable']]);
@@ -242,13 +243,14 @@ final class SettingsToolsControllerManagedTest extends TestCase
         $languages = $this->ocrRows()[1];
 
         self::assertSame(['2 of 3 installed', true], [$languages['badge'][2], $languages['actionable']]);
-        self::assertSame('Reads image-based subtitles in Spanish and French. Install downloads the model of Italian.', $languages['desc']);
+        self::assertSame(NameMark::fromStars('Reads image-based subtitles in Spanish and French. *Install* downloads the model of Italian.'), $languages['desc']);
         self::assertSame((new ByteFormatter())->format(3000), $languages['size']);
 
         $this->rendered = [];
         file_put_contents(OcrModels::directory() . '/ita.traineddata', str_repeat('i', 3000));
         $this->controller(paths: ['tesseract' => $program], ocrCatalog: $catalog)->managedToolsPartial(new Request('GET', '/managed-tools'));
-        self::assertSame(['Ready, installed by Tabularr 4.1.0', false, ''], [$this->ocrRows()[1]['badge'][2], $this->ocrRows()[1]['actionable'], $this->ocrRows()[1]['desc']]);
+        // The models' version is a field of its own, which the row shows beside up to date, so the chip holds no number.
+        self::assertSame(['Ready, installed by Tabularr', false, '', OcrModelCatalog::VERSION], [$this->ocrRows()[1]['badge'][2], $this->ocrRows()[1]['actionable'], $this->ocrRows()[1]['desc'], $this->ocrRows()[1]['version']]);
     }
 
     /** A Tesseract that runs without its English model says what Install beside it downloads. */
@@ -261,7 +263,7 @@ final class SettingsToolsControllerManagedTest extends TestCase
         [$tesseract] = $this->ocrRows();
 
         self::assertSame(
-            ['English model not installed', true, 'Optional. Install downloads the model Tesseract reads English image-based subtitles with.', null],
+            ['English model not installed', true, NameMark::fromStars('Optional. *Install* downloads the model Tesseract reads English image-based subtitles with.'), null],
             [$tesseract['badge'][2], $tesseract['actionable'], $tesseract['desc'], $tesseract['instruction']],
         );
     }
@@ -278,7 +280,7 @@ final class SettingsToolsControllerManagedTest extends TestCase
         self::assertSame('Installing the Tesseract models of other subtitle languages is queued.', $this->rendered[0][1]['message'] ?? null);
     }
 
-    /** @return array{0: array{package: string, label: string, size: string, badge: array{0: mixed, 1: mixed, 2: string, 3: mixed}, desc: string, instruction: ?InstallInstruction, actionable: bool}, 1: array{package: string, label: string, size: string, badge: array{0: mixed, 1: mixed, 2: string, 3: mixed}, desc: string, instruction: ?InstallInstruction, actionable: bool}} */
+    /** @return array{0: array{package: string, label: string, size: string, badge: array{0: mixed, 1: mixed, 2: string, 3: mixed}, desc: string, instruction: ?InstallInstruction, actionable: bool, version: string}, 1: array{package: string, label: string, size: string, badge: array{0: mixed, 1: mixed, 2: string, 3: mixed}, desc: string, instruction: ?InstallInstruction, actionable: bool, version: string}} */
     private function ocrRows(): array
     {
         $rows = self::rows($this->rendered[0][1]['ocrRows'] ?? []);
@@ -291,7 +293,7 @@ final class SettingsToolsControllerManagedTest extends TestCase
      * The rows a view was given, each an array of its fields, so a test reads a label, a size, a
      * badge, a description, or an instruction by name.
      *
-     * @return list<array{package: string, label: string, size: string, badge: array{0: mixed, 1: mixed, 2: string, 3: mixed}, desc: string, instruction: ?InstallInstruction, actionable: bool}>
+     * @return list<array{package: string, label: string, size: string, badge: array{0: mixed, 1: mixed, 2: string, 3: mixed}, desc: string, instruction: ?InstallInstruction, actionable: bool, version: string}>
      */
     private static function rows(mixed $rows): array
     {
@@ -311,6 +313,7 @@ final class SettingsToolsControllerManagedTest extends TestCase
                 'desc' => Cast::toString($row['desc'] ?? ''),
                 'instruction' => $instruction,
                 'actionable' => ($row['actionable'] ?? false) === true,
+                'version' => Cast::toString($row['version'] ?? ''),
             ];
         }
 

@@ -286,7 +286,7 @@ $releaseNotes = $notesUrl !== ''
         </div>
 
         <?php if ($state === 'available' && $canApply && !$byHandOff && $installSentence !== ''): ?>
-            <p class="settings-fact-caption" data-update-does><?= ViewEscape::escape($installSentence) ?></p>
+            <p class="settings-fact-caption" data-update-does><?= OptionName::marked($installSentence) ?></p>
         <?php endif; ?>
 
         <?php if ($state === 'available' && $canApply && $byHandOff): ?>

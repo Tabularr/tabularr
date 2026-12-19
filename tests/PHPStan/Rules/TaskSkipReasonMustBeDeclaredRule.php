@@ -37,6 +37,10 @@ use PHPStan\Type\ObjectType;
  *   processor. The constant is a string carrying `#[SkipReason]` with a
  *   `when` sentence, the text is in sentence case with no trailing period, and the call
  *   names a value for each `{name}` placeholder and for nothing else.
+ * - `TaskSkip::fromNotes()` takes its general reason the same way, and that reason holds the
+ *   `{count}` and `{reasons}` placeholders `fromNotes()` fills, because a general reason stands
+ *   only where the notes give different causes and then says how many parts were left and for
+ *   how many causes (`taskSkip.general`).
  *
  * @implements Rule<ClassMethodsNode>
  */
@@ -44,6 +48,9 @@ final class TaskSkipReasonMustBeDeclaredRule implements Rule
 {
     /** The `ItemResult` methods whose first argument is the reason. */
     private const array ITEM_RESULT_METHODS = ['unchanged', 'skipped', 'skippedReason', 'skippedFile'];
+
+    /** The placeholders `TaskSkip::fromNotes()` fills itself. */
+    private const array FROM_NOTES_PLACEHOLDERS = ['count', 'reasons'];
 
     /** The class names a constant fetch may use, which keep the reason on the task. */
     private const array OWN_CLASS_NAMES = ['self', 'static', 'parent'];
@@ -84,7 +91,7 @@ final class TaskSkipReasonMustBeDeclaredRule implements Rule
             if (!$call instanceof Expr\CallLike || $call->isFirstClassCallable()) {
                 continue;
             }
-            if ($call instanceof StaticCall && $this->isCallTo($call, $this->skipClass, 'of', $callScope)) {
+            if ($call instanceof StaticCall && ($this->isCallTo($call, $this->skipClass, 'of', $callScope) || $this->isCallTo($call, $this->skipClass, 'fromNotes', $callScope))) {
                 if ($inApp) {
                     array_push($errors, ...$this->checkConstruction($call, $callScope, $class, $isTask));
                 }
@@ -195,13 +202,22 @@ final class TaskSkipReasonMustBeDeclaredRule implements Rule
             return $errors;
         }
         $text = $value->value;
-        if (preg_match('/^(\p{Lu}|\p{N}|\{)/u', $text) !== 1 || str_ends_with($text, '.')) {
+        // A name the reason opens with is written between asterisks, which the report turns into
+        // the name's mark, so the capital is the one after the asterisk.
+        if (preg_match('/^\*?(\p{Lu}|\p{N}|\{)/u', $text) !== 1 || str_ends_with($text, '.')) {
             $errors[] = $this->error('%s is shown as a report, so it starts with a capital, a digit or a placeholder and ends with no period.', [$label], 'prose', $line);
         }
 
         $placeholders = preg_match_all('/\{([a-z][a-zA-Z0-9]*)\}/', $text, $matches) > 0 ? array_unique($matches[1]) : [];
         $named = [];
-        foreach (\array_slice($args, 1) as $arg) {
+        $fromNotes = $this->methodName($call->name) === 'fromNotes';
+        if ($fromNotes) {
+            if (array_diff(self::FROM_NOTES_PLACEHOLDERS, $placeholders) !== []) {
+                $errors[] = $this->error('%s is the general reason of TaskSkip::fromNotes(), which stands only where the notes give different causes, so it says how many parts were left and for how many causes with {count} and {reasons}.', [$label], 'general', $line);
+            }
+            $named = array_values(array_intersect(self::FROM_NOTES_PLACEHOLDERS, $placeholders));
+        }
+        foreach (\array_slice($args, $fromNotes ? 2 : 1) as $arg) {
             if ($arg->name === null || $arg->unpack) {
                 $errors[] = $this->error('TaskSkip::of(%s) passes a value without a name. Name each value after its placeholder.', [$label], 'placeholder', $line);
                 continue;

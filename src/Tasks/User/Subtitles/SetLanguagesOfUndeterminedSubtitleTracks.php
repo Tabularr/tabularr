@@ -17,9 +17,11 @@ use App\Core\Process\ToolAvailability;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Core\ValueCatalog;
+use App\MediaInfo\Database\StoredSubtitleTracks;
 use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -39,17 +41,22 @@ use App\MediaProcessing\Subtitles\Ocr\PictureSubtitleOcr;
 use App\MediaProcessing\Subtitles\SubtitleHelper;
 use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
+use App\Tasks\Batch\Contracts\ChecksFileNeedsInterface;
+use App\Tasks\Batch\Models\MissingNeed;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
 use App\Tasks\Batch\Results\ItemResult;
+use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
+use App\Tasks\Batch\Results\SkipNote;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
+use App\Tasks\Contracts\TaskModel;
 use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\TaskRunOptions;
@@ -58,13 +65,14 @@ use App\Tasks\TrackEdit\TrackPropertyRecorder;
 use App\Tools\Provisioning\OcrModel;
 use App\Tools\Provisioning\OcrModelCatalog;
 use App\Tools\Provisioning\OcrModels;
+use App\Tools\Provisioning\OcrModelSet;
 
 /**
  * Sets the language of each text subtitle track inside a video that is tagged undetermined, from
  * the language its text reads as.
  *
  * The text is read by {@see LanguageTagChecker}, the reader Check Actual Subtitle Language uses,
- * and only a reliable reading sets a language. A PGS, VobSub, or DVB picture subtitle is read the
+ * and only a reliable reading sets a language. A PGS, VobSub, or DVB image-based subtitle is read the
  * same way once Tesseract and its language models are installed: {@see PictureSubtitleOcr} reads
  * {@see self::PICTURE_SAMPLE_CUES} cues spread over the track with every installed model at once,
  * and the text goes to the same reader by the same rule, a number measured on 2026-12-17 on
@@ -112,9 +120,11 @@ use App\Tools\Provisioning\OcrModels;
     toolsFor            : [
         ToolFiles::MKV => [ExternalTool::MkvMerge, ExternalTool::MkvExtract, ExternalTool::MkvPropEdit],
         ToolFiles::OTHER_FILE => [ExternalTool::Ffprobe, ExternalTool::Ffmpeg],
+        self::PICTURE_TRACK => [ExternalTool::Tesseract],
     ],
+    models              : [TaskModel::TesseractEnglish],
 )]
-class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
+class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor implements ChecksFileNeedsInterface
 {
     use SkipsStaleMediaInfo;
 
@@ -126,8 +136,17 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
 
     private const string CATEGORY = self::class;
 
+    /** The tracks Tesseract reads the language of, which completes "... needs Tesseract". */
+    public const string PICTURE_TRACK = 'An undetermined PGS, VobSub, or DVB track';
+
+    /** Where a person installs Tesseract, which comes from the system rather than from Tabularr. */
+    private const string INSTALL_TESSERACT = 'The Tesseract line on *' . SettingsPath::Tools->value . '* says how to install it.';
+
+    /** The key of the English model an image-based subtitle waits for, see {@see missingNeeds()}. */
+    private const string MODEL_NEED = 'tesseract-english';
+
     /**
-     * How many cues of a picture subtitle track Tesseract reads for its language. On synthetic
+     * How many cues of an image-based subtitle track Tesseract reads for its language. On synthetic
      * subtitles of every language Tabularr has a model of, read with every model at once, 60 cues
      * set the right language on each of 30 samples and 40 cues left one sample in eight unsure,
      * mostly Russian and Greek, whose letters Tesseract reads as Latin ones beside the other
@@ -146,8 +165,20 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
     #[SkipReason(when: 'Every subtitle track of the video carries a language, or the video has no subtitle track.')]
     private const string NO_UNDETERMINED = 'No subtitle track is undetermined';
 
-    #[SkipReason(when: 'Each undetermined subtitle track is an image-based subtitle Tabularr cannot read yet, because Tesseract or its models are not installed on ' . SettingsPath::Tools->value . '. Edit Tracks sets its language by hand.', blocked: true)]
-    private const string ONLY_PICTURES = 'Every undetermined subtitle track is an image-based subtitle Tabularr cannot read';
+    #[SkipReason(when: 'The undetermined subtitle tracks are left for different reasons, such as one Tabularr is not sure of and an image-based subtitle that waits for Tesseract. A line for each track says which. Where every track gives the same reason, that reason is the result instead.', blocked: true)]
+    private const string LEFT_FOR_REASONS = '{count} undetermined subtitle tracks were left, for {reasons} different reasons';
+
+    #[SkipReason(when: 'Each undetermined subtitle track is an image-based subtitle, which Tabularr reads with Tesseract, and Tesseract is not installed. Its line on *' . SettingsPath::Tools->value . '* says how to install it, and *Edit Tracks* sets a language by hand.', blocked: true)]
+    private const string TESSERACT_NOT_INSTALLED = 'Tesseract is not installed';
+
+    #[SkipReason(when: 'Each undetermined subtitle track is an image-based subtitle, which Tabularr reads with Tesseract, and Tesseract cannot run, such as when no program is at the path set for it. The result says why.', blocked: true)]
+    private const string TESSERACT_CANNOT_RUN = 'Tesseract cannot run';
+
+    #[SkipReason(when: 'Each undetermined subtitle track is an image-based subtitle, which Tesseract reads with a language model, and no model is installed. *Install* beside *Tesseract* on *' . SettingsPath::Tools->value . '* installs the English one.', blocked: true)]
+    private const string MODEL_NOT_INSTALLED = "Tesseract's English model is not installed";
+
+    #[SkipReason(when: 'Each undetermined subtitle track is an image-based subtitle of a format that holds no text Tesseract can read. *Edit Tracks* sets its language by hand.', blocked: true)]
+    private const string NO_TEXT = 'The undetermined image-based subtitles hold no text to read';
 
     #[SkipReason(when: 'Tabularr is not sure of the language of any undetermined text track, because each is too short, holds two languages, reads alike in two close languages, or holds too few words of a language it knows. The lines below the result name each track and why, and Edit Tracks sets the language by hand.', blocked: true)]
     private const string NONE_SURE = 'Tabularr is not sure of the language of any undetermined subtitle track';
@@ -177,6 +208,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
         private readonly OcrModels                      $ocrModels,
         private readonly OcrModelCatalog                $ocrModelCatalog,
         private readonly PictureSubtitleOcr             $pictureOcr,
+        private readonly StoredSubtitleTracks           $storedTracks,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -232,10 +264,9 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
                 continue;
             }
             $format = self::pictureFormat($picture);
-            $notes[] = match (true) {
-                self::isReadable($picture) => self::trackName($picture) . ' is an image-based subtitle (' . $format . '), whose language Tabularr reads once Tesseract and its English model are installed on ' . SettingsPath::Tools->value . ', so it stays undetermined.',
-                default => self::trackName($picture) . ' is an image-based subtitle (' . $format . '), which has no text to read, so it stays undetermined.',
-            };
+            $notes[] = self::isReadable($picture)
+                ? $this->waitsForTesseract(self::trackName($picture) . ' is an image-based subtitle (' . $format . '), whose language Tabularr reads once Tesseract and its English model are installed, so it stays undetermined.')
+                : new SkipNote(TaskSkip::of(self::NO_TEXT), self::trackName($picture) . ' is an image-based subtitle (' . $format . '), which has no text to read, so it stays undetermined.');
         }
 
         $toRead = new SubtitleTrackCollection([...$texts, ...$readable]);
@@ -245,11 +276,16 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
         }
         /** @var array{set: array<int, array{track: SubtitleTrack, code: string}>, unsure: list<string>, leftOut: list<string>} $languages */
         $languages = $read->getValue() + ['set' => [], 'unsure' => [], 'leftOut' => []];
-        array_push($notes, ...$languages['unsure'], ...$languages['leftOut']);
+        foreach ($languages['unsure'] as $line) {
+            $notes[] = new SkipNote(TaskSkip::of(self::NONE_SURE)->withDetail(FileReportDetail::text($line)), $line);
+        }
+        foreach ($languages['leftOut'] as $line) {
+            $notes[] = new SkipNote(TaskSkip::of(self::NONE_CHOSEN)->withDetail(FileReportDetail::text($line)), $line);
+        }
         $toSet = $languages['set'];
 
-        if ($toSet === []) {
-            return $this->nothingSet($languages['unsure'] !== [], $languages['leftOut'] !== [], $notes);
+        if ($toSet === [] && $notes !== []) {
+            return $this->nothingSet($languages['leftOut'] !== [] && $languages['unsure'] === [] && count($notes) === count($languages['leftOut']), $notes);
         }
 
         $report = $this->report($toSet, $notes, $this->runOptions->isDryRun());
@@ -292,12 +328,17 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
         if (!$this->isMatroska($taskRunFile)) {
             return $this->containerTracks->read($taskRunFile, withDvb: true)->log($this->resultHandler, __METHOD__);
         }
-        $data = $this->mkvMergeProvider->getMetadata($taskRunFile);
+        $metadata = $this->mkvMergeProvider->getMetadataResult($taskRunFile)->log($this->resultHandler, __METHOD__);
+        if ($metadata->isFailure()) {
+            // A tool that cannot run is named in this failure's causes, which the file's report reads.
+            return Result::commandFailure(MkvMergeProvider::READ_FAILED)->withCause($metadata);
+        }
         /** @var array{tracks: array<int, array{type: string, id: int, properties: array<string, bool|int|string>}>} $data */
+        $data = $metadata->getValue();
         return $this->subtitleTrackProvider->getTrackCollection($taskRunFile->getRealPath(), $data)->log($this->resultHandler, __METHOD__);
     }
 
-    /** Whether Tesseract reads a picture subtitle once it is installed: a PGS, VobSub, or DVB track of any container. */
+    /** Whether Tesseract reads an image-based subtitle once it is installed: a PGS, VobSub, or DVB track of any container. */
     private static function isReadable(SubtitleTrack $track): bool
     {
         return PictureSubtitleExtractor::isDvb($track)
@@ -308,6 +349,50 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
     private static function isText(SubtitleTrack $track): bool
     {
         return $track->isTextSubtitles() || SubtitleFormat::fromExtension($track->getExtension())->isText();
+    }
+
+    /**
+     * What an image-based subtitle waits for: Tesseract, while it cannot run, or else its English model,
+     * while no model is installed.
+     *
+     * @return list<MissingNeed>
+     */
+    #[\Override]
+    public function missingNeeds(): array
+    {
+        if (!$this->toolAvailability->isAvailable(ExternalTool::Tesseract)) {
+            return [new MissingNeed(
+                ExternalTool::Tesseract->value,
+                rtrim($this->toolAvailability->unavailableReason(ExternalTool::Tesseract), '.'),
+                $this->toolAvailability->isNotInstalled(ExternalTool::Tesseract) ? self::INSTALL_TESSERACT : ToolAvailability::FIX_HINT,
+            )];
+        }
+
+        return $this->readingModels() === [] ? [new MissingNeed(self::MODEL_NEED, self::MODEL_NOT_INSTALLED, OcrModelSet::English->installStep())] : [];
+    }
+
+    /**
+     * The files whose every undetermined subtitle track is a PGS, VobSub, or DVB track, from the
+     * tracks MediaInfo stored, because only Tesseract reads the language of such a track. A file with
+     * an undetermined text track, or with none undetermined, is left to its run.
+     */
+    #[\Override]
+    public function filesWaitingFor(array $paths, array $missing): array
+    {
+        $key = $missing[0]->key ?? '';
+        $stored = $key === '' ? null : $this->storedTracks->byPaths($paths)->log($this->resultHandler, __METHOD__);
+        if ($stored === null || $stored->isFailure()) {
+            return [];
+        }
+        $waiting = [];
+        foreach ($stored->getValue() as $path => $tracks) {
+            $undetermined = array_filter($tracks, static fn(array $track): bool => LanguageTagChecker::isUntagged($track['language']));
+            if ($undetermined !== [] && array_all($undetermined, static fn(array $track): bool => \in_array($track['format'], ['PGS', 'VobSub', 'DVB Subtitle'], true))) {
+                $waiting[$path] = $key;
+            }
+        }
+
+        return $waiting;
     }
 
     #[\Override]
@@ -326,7 +411,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
     }
 
     /**
-     * The installed models Tesseract reads a picture subtitle's language with, or none while
+     * The installed models Tesseract reads an image-based subtitle's language with, or none while
      * Tesseract cannot run, so a picture track is read only where it can be.
      *
      * @return list<OcrModel>
@@ -415,29 +500,41 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
     }
 
     /**
-     * The skip of a video none of whose undetermined tracks takes a language, with a line for
-     * each track and where a person sets the language.
+     * The skip of a video none of whose undetermined tracks takes a language: the cause every track
+     * gives, or the count of tracks and causes with a line for each, and where a person sets the
+     * language, unless every track reads as a language Languages to Set leaves out.
      *
-     * @param list<string> $notes
-     * @return Result<\App\Tasks\Batch\Results\ProcessOutcome>
+     * @param non-empty-list<SkipNote> $notes
+     * @return Result<ProcessOutcome>
      */
-    private function nothingSet(bool $unsure, bool $leftOut, array $notes): Result
+    private function nothingSet(bool $onlyLeftOut, array $notes): Result
     {
-        if ($unsure) {
-            $skip = TaskSkip::of(self::NONE_SURE);
-        } elseif ($leftOut) {
-            $skip = TaskSkip::of(self::NONE_CHOSEN);
-        } else {
-            $skip = TaskSkip::of(self::ONLY_PICTURES);
-        }
-        foreach ($notes as $note) {
-            $skip = $skip->withDetail(FileReportDetail::text($note));
-        }
-        if ($unsure || !$leftOut) {
-            $skip = $skip->withDetail(FileReportDetail::text('To choose a language, select the video and open Edit Tracks.'));
+        $skip = TaskSkip::fromNotes(self::LEFT_FOR_REASONS, $notes);
+        if (!$onlyLeftOut) {
+            $skip = $skip->withDetail(FileReportDetail::text(NameMark::fromStars('To choose a language, select the video and open *Edit Tracks*.')));
         }
 
-        return ItemResult::skipped($skip, 'No subtitle track language was set.', $unsure || !$leftOut ? LogLevel::Info : LogLevel::Verbose);
+        return ItemResult::skipped($skip, 'No subtitle track language was set.', $onlyLeftOut ? LogLevel::Verbose : LogLevel::Info);
+    }
+
+    /**
+     * The note of an image-based subtitle Tesseract would read: Tesseract is not installed, cannot run, or
+     * has no model, each with the step a person takes.
+     */
+    private function waitsForTesseract(string $line): SkipNote
+    {
+        if ($this->toolAvailability->isNotInstalled(ExternalTool::Tesseract)) {
+            return new SkipNote(TaskSkip::of(self::TESSERACT_NOT_INSTALLED), $line, self::INSTALL_TESSERACT);
+        }
+        if (!$this->toolAvailability->isAvailable(ExternalTool::Tesseract)) {
+            return new SkipNote(
+                TaskSkip::of(self::TESSERACT_CANNOT_RUN)->withDetail(FileReportDetail::text($this->toolAvailability->unavailableReason(ExternalTool::Tesseract))),
+                $line,
+                ToolAvailability::FIX_HINT,
+            );
+        }
+
+        return new SkipNote(TaskSkip::of(self::MODEL_NOT_INSTALLED), $line, OcrModelSet::English->installStep());
     }
 
     /**
@@ -445,7 +542,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
      * line for each undetermined track it left as it is.
      *
      * @param array<int, array{track: SubtitleTrack, code: string}> $toSet
-     * @param list<string> $notes
+     * @param list<SkipNote> $notes
      */
     private function report(array $toSet, array $notes, bool $dryRun): FileReport
     {
@@ -456,11 +553,11 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
         }
         $report = FileReport::summary($verb . ' the language of ' . CountFormatter::withNoun(count($items), 'subtitle track', 'subtitle tracks'))
             ->withDetail(FileReportDetail::tags($verb, $items, FileReportTagTone::Changed));
-        foreach ($notes as $note) {
-            $report = $report->withDetail(FileReportDetail::text($note));
+        foreach (SkipNote::details($notes) as $line) {
+            $report = $report->withDetail($line);
         }
 
-        return $notes === [] ? $report : $report->withDetail(FileReportDetail::text('To choose a language Tabularr left, select the video and open Edit Tracks.'));
+        return $notes === [] ? $report : $report->withDetail(FileReportDetail::text(NameMark::fromStars('To choose a language Tabularr left, select the video and open *Edit Tracks*.')));
     }
 
     /**
@@ -550,7 +647,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
         return 'Subtitle ' . (($track->getSourceKindOrder() ?? $track->getId()) + 1);
     }
 
-    /** The format of a picture subtitle as a person knows it, such as PGS for a track mkvmerge writes as a SUP file. */
+    /** The format of an image-based subtitle as a person knows it, such as PGS for a track mkvmerge writes as a SUP file. */
     private static function pictureFormat(SubtitleTrack $track): string
     {
         return match (strtolower($track->getExtension())) {

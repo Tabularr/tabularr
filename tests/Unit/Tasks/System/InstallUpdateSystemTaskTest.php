@@ -12,6 +12,7 @@ use App\Core\Lifecycle\InstallShape;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
 use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Models\TaskOutcome;
@@ -330,10 +331,8 @@ final class InstallUpdateSystemTaskTest extends TestCase
         $result = $this->runTask();
 
         self::assertTrue($result->isFailure());
-        self::assertStringEndsWith(
-            'still running, so the update was not started. Let it finish, or stop it on the Tasks page, and choose Install Update again.',
-            $result->getMessage(),
-        );
+        $ending = NameMark::fromStars('still running, so the update was not started. Let it finish, or stop it on the *Tasks* page, and choose *Install Update* again.');
+        self::assertSame($ending, substr($result->getMessage(), -strlen($ending)));
     }
 
     /**

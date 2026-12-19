@@ -47,6 +47,9 @@ final class ToolAvailability
      */
     public const string FIX_HINT = 'Set its location under ' . SettingsPath::Tools->value . SettingsPath::LATER_ARROW . "Custom\u{00A0}Executable\u{00A0}Paths.";
 
+    /** The diagnosis of a tool that nothing was found for and no path is set for, with the tool's label for `%s`. */
+    public const string NOT_INSTALLED = '%s is not installed, or not on this machine\'s PATH.';
+
     public function __construct(
         private readonly ToolLocator      $toolLocator,
         private readonly ToolPathSettings $toolPaths,
@@ -105,10 +108,7 @@ final class ToolAvailability
      */
     public function unavailableReason(ExternalTool $tool): string
     {
-        return $this->faultReason($tool) ?? sprintf(
-            '%s is not installed, or not on this machine\'s PATH.',
-            $tool->label(),
-        );
+        return $this->faultReason($tool) ?? sprintf(self::NOT_INSTALLED, $tool->label());
     }
 
     /** Whether the tool cannot run because nothing was found and no path is configured, so an install fixes it. */

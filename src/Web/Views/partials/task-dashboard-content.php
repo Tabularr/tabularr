@@ -25,6 +25,7 @@ use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\LibraryAccessLink;
 use App\Web\Presenters\LockUndoButton;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\Progress;
 use App\Web\Presenters\QueuedRunWaits;
 use App\Web\Presenters\RenameUndoButton;
@@ -329,7 +330,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
 
                     <div class="td-run-results">
                         <div class="td-tally">
-                            <span class="td-tally-summary"<?php if ($rowPresenter->liveTallyWord($job, $resultSnapshots) !== null): ?> data-live-tally="<?= ViewEscape::escape((string) $rowPresenter->liveTallyWord($job, $resultSnapshots)) ?>"<?php endif; ?><?= ValueTitle::attribute($rowPresenter->resultSummary($job, $resultSnapshots, $resultPresenter)) ?>><?php foreach ($rowPresenter->resultSummaryLines($job, $resultSnapshots, $resultPresenter) as $summaryLine): ?><span class="td-summary-line"><?= ViewEscape::escape($summaryLine) ?></span><?php endforeach; ?></span>
+                            <span class="td-tally-summary"<?php if ($rowPresenter->liveTallyWord($job, $resultSnapshots) !== null): ?> data-live-tally="<?= ViewEscape::escape((string) $rowPresenter->liveTallyWord($job, $resultSnapshots)) ?>"<?php endif; ?><?= ValueTitle::attribute($rowPresenter->resultSummary($job, $resultSnapshots, $resultPresenter)) ?>><?php foreach ($rowPresenter->resultSummaryLines($job, $resultSnapshots, $resultPresenter) as $summaryLine): ?><span class="td-summary-line"><?= OptionName::marked($summaryLine) ?></span><?php endforeach; ?></span>
                         </div>
                         <?php
                         // A card whose bar the page draws again from each push has its bar from the
@@ -736,7 +737,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                             <?php endif; ?>
                             <?php if ($errText !== ''): ?>
                                 <div class="td-row-error">
-                                    <span class="td-row-error-text"<?= ValueTitle::attribute($errText) ?>><?= ViewEscape::escape($rowPresenter->errorLine($errText)) ?></span>
+                                    <span class="td-row-error-text"<?= ValueTitle::attribute($errText) ?>><?= OptionName::marked($rowPresenter->errorLine($errText)) ?></span>
                                     <?php /* The copy holds the whole error, even past the row's limit, because
                                              the tail an ellipsis drops is where a stack-shaped message says what
                                              failed. */ ?>
@@ -802,7 +803,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                                     if ($jobStaged > 0 && $summaryLine === $stagedLine) {
                                         continue;
                                     }
-                                    ?><span class="td-summary-line"><?= ViewEscape::escape($summaryLine) ?></span><?php endforeach; ?></span><?php
+                                    ?><span class="td-summary-line"><?= OptionName::marked($summaryLine) ?></span><?php endforeach; ?></span><?php
                                 if ($jobStaged > 0): ?><a class="td-summary-line td-staged-link" href="<?= ViewEscape::escape(AppLink::url(AppDestination::Staged, query: ['job' => $job->id])) ?>" data-row-action="staged" data-tooltip="Accept or reject this run's staged files"><?= ViewEscape::escape($stagedLine) ?></a><?php endif; ?></span>
                         </div>
                         <div class="td-row-time">
@@ -810,11 +811,12 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                             <span class="td-row-dur"><?= ViewEscape::escape($dur) ?></span>
                         </div>
                         <div class="td-row-actions">
-                            <?php if ($jobStatus === 'failed' || ($jobStatus === 'completed_with_errors' && isset($systemTasks[$job->taskKey]))): ?>
+                            <?php if ($jobStatus === 'failed' || ($jobStatus === 'canceled' && $runLinks->newestRetryOf($job->id) === null) || ($jobStatus === 'completed_with_errors' && isset($systemTasks[$job->taskKey]))): ?>
                                 <?php
                                 // A failed run retries the whole task, and its answer is the
-                                // dashboard's own toast. So does a system task's run that
-                                // completed with errors, because a system task works on the
+                                // dashboard's own toast. So does a canceled run, until a later
+                                // task retries it and the row links that task, and a system task's
+                                // run that completed with errors, because a system task works on the
                                 // library or on series rather than on files, so it has no failed
                                 // files to retry, and its next run takes what is still left.
                                 $noRetry = $rowPresenter->retryRefused($job->taskKey, $readOnlyNow, $writingTasks);
@@ -844,6 +846,27 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                                         <?php if (!$noRetry): ?>
                                         hx-post="/ui/tasks/<?= (int) $job->id ?>/retry"
                                         hx-vals='{"failed":"1"}'
+                                        hx-swap="none" hx-disabled-elt="this"
+                                        data-hx-after-request="task-monitor.retried"
+                                        <?php endif; ?>>
+                                    <i class="fa-solid fa-rotate-right"></i>
+                                </button>
+                            <?php endif; ?>
+                            <?php
+                            // A canceled or finished run with blocked files runs the task on them
+                            // alone, once the cause is mended, until a later task retries the run.
+                            $blockedFiles = $runLinks->newestRetryOf($job->id) === null ? $jobActions->blockedFiles($job->id) : 0;
+                            if ($blockedFiles > 0):
+                                $noRetry = $rowPresenter->retryRefused($job->taskKey, $readOnlyNow, $writingTasks);
+                                $blockedLabel = 'Retry ' . CountFormatter::format($blockedFiles) . ' blocked ' . CountFormatter::noun($blockedFiles, 'file', 'files');
+                                ?>
+                                <button class="btn btn--icon<?= $noRetry ? ' is-inert' : '' ?>" type="button" data-row-action="retry-blocked"
+                                        <?= $noRetry ? 'disabled' : '' ?>
+                                        data-tooltip="<?= ViewEscape::escape($noRetry ? 'Library Access is read only' : $blockedLabel) ?>"
+                                        aria-label="<?= ViewEscape::escape($blockedLabel) ?>"
+                                        <?php if (!$noRetry): ?>
+                                        hx-post="/ui/tasks/<?= (int) $job->id ?>/retry"
+                                        hx-vals='{"blocked":"1"}'
                                         hx-swap="none" hx-disabled-elt="this"
                                         data-hx-after-request="task-monitor.retried"
                                         <?php endif; ?>>

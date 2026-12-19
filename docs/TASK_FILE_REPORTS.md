@@ -104,7 +104,9 @@ each, and the wording rule.
 - `FileReport::failure()` makes a failure's first line the summary and turns the later lines
   and the cause chain into one `output` detail. A task wraps a shared failure in its own
   cause with `->withCause($inner)`, so the monitor reads "Could not read the subtitle tracks"
-  and Details shows what the tool said. A copy that failed because a share stopped answering
+  and Details shows what the tool said. A read of a file's metadata, such as mkvmerge's, hands
+  its failure on the same way, because a tool that cannot run is named among the causes and the
+  report reads it there. A copy that failed because a share stopped answering
   is the exception: `FileTransfer` gives it `TransferFailure::ShareStoppedAnswering`, and the
   engine finds that reason anywhere in the cause chain and reports `TransferFailure::SUMMARY`,
   with the copy's sentence that names the share and says what to do, and the system's own words
@@ -179,8 +181,8 @@ the run found a fault in and left is blocked even where an option kept the fix f
 `BlockedReasons::contain()` matches the text to the task's declarations, with each placeholder
 standing for any text. A second sentence is advice that names an option, so only the first has to
 match. An earlier run reads the same unless the first sentence has been reworded since, and nothing
-more is stored. `BlockedReasonsTest` holds that no ordinary reason matches. The engine's own blocked reasons and a
-read only refusal hold for every task.
+more is stored. `BlockedReasonsTest` holds that no ordinary reason matches. The engine's own blocked reasons, a
+tool that cannot run, and a read only refusal hold for every task.
 
 The task monitor and the row lane draw a blocked file in the warning tone with
 `Icon::StatusBlocked`, whether its outcome is a skip or unchanged. `BlockedReasons::condition()` is

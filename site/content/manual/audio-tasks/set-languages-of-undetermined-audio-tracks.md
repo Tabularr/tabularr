@@ -87,6 +87,8 @@ An MKV's languages are recorded before the edit, and *Restore* in its [File Hist
 
 A run on a library or a folder looks in the library database for files with an undetermined audio track. A video copied in since the last scan is found only by a run that reads the disk: one that names the file, one a trigger or an API call starts, or one with *File List Source* set to *Disk*.
 
+While the speech language model is not installed, the task's row in *Run Task* says so, with where to install it, and the task still runs with the languages a media manager confirms.
+
 ## Options
 
 <!-- task:options cf3a9da4 -->
@@ -133,6 +135,6 @@ Audio 1  Japanese  AAC  2 channels
 An American film whose one undetermined track Radarr lists in German, because the release was a German dub.
 
 ```text title="Result"
-Left 1 audio track undetermined, for the reason the report gives
+A media manager names another language than the title's original language
 Left Audio 1, AC-3 undetermined. The title's original language is English, but the media manager lists the file in German.
 ```

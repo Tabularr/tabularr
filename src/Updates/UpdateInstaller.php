@@ -19,6 +19,7 @@ use App\Core\Net\UrlRedactor;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\DetachedProcess;
 use App\Core\ReleaseFile;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ProcessUtils;
 use App\Tools\Provisioning\HostPackageManager;
@@ -125,14 +126,14 @@ class UpdateInstaller
         };
 
         return match ($this->route()) {
-            UpdateRoute::WindowsSetup => 'Install Update downloads the installer, checks it against the signed update feed, and runs it.'
-                . ' Tabularr stops while the installer runs and starts again on the new version.',
-            UpdateRoute::WindowsPrompt => 'Install Update downloads the installer and checks it against the signed update feed, and then Windows asks you to allow it.'
-                . ' Tabularr stops while the installer runs and starts again on the new version.',
-            UpdateRoute::LinuxPackage => "Install Update has Tabularr's updater, which runs as root, check the release against the signed update feed and install it with {$manager}."
-                . " Tabularr stops while {$manager} installs it and starts again on the new version.",
-            UpdateRoute::MacApp => "Install Update downloads the disk image, checks it against the signed update feed and Apple's notarization, and replaces this Tabularr app with the new one."
-                . ' Tabularr quits and opens again on the new version.',
+            UpdateRoute::WindowsSetup => NameMark::fromStars('*Install Update* downloads the installer, checks it against the signed update feed, and runs it.'
+                . ' Tabularr stops while the installer runs and starts again on the new version.'),
+            UpdateRoute::WindowsPrompt => NameMark::fromStars('*Install Update* downloads the installer and checks it against the signed update feed, and then Windows asks you to allow it.'
+                . ' Tabularr stops while the installer runs and starts again on the new version.'),
+            UpdateRoute::LinuxPackage => NameMark::fromStars("*Install Update* has Tabularr's updater, which runs as root, check the release against the signed update feed and install it with {$manager}."
+                . " Tabularr stops while {$manager} installs it and starts again on the new version."),
+            UpdateRoute::MacApp => NameMark::fromStars("*Install Update* downloads the disk image, checks it against the signed update feed and Apple's notarization, and replaces this Tabularr app with the new one."
+                . ' Tabularr quits and opens again on the new version.'),
             UpdateRoute::WindowsHandOff, UpdateRoute::None => '',
         };
     }

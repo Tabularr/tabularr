@@ -2025,8 +2025,21 @@ operating systems, which a text writes plain. A text that can show markup is a v
 outside its PHP, a PHP or script literal that holds a tag or that a script shows as HTML, the
 description of a Settings section, which the shell escapes except for the marks that
 `OptionName::html()` wrote into it through `OptionName::keepMarks()`, and a help page. A tooltip, an `aria-label`, a placeholder, a native select's option, a toast shown as
-plain text, a log line, an Events message, the command line, and the API show no markup, so they
-name a control without the mark, and so does a heading or a title, which is a name of its own.
+plain text, a log line, the command line, and the API show no markup, so they name a control
+without the mark, and so does a heading or a title, which is a name of its own.
+
+A text that is stored or passed as plain text and that a page shows, such as a task's reason for
+a file and its notes, a run's closing sentence, a tool's line on Settings → Media Tools, a health
+issue, or an Events message, writes each name between asterisks, as `*Name*`, and carries it in an
+`App\Core\Utils\NameMark` through `NameMark::fromStars()` or `NameMark::of()`. A task's declared
+reason and the step of a `SkipNote` or a `MissingNeed` are read for asterisks when they are built,
+before a value is filled in, so a file name that holds an asterisk stays as it is. The page draws
+the marks through `OptionName::marked()` in a view and `markedHtml()` from `app/core` in a script.
+`ViewEscape::escape()`, `escapeHtml()`, and the log files read the marks as plain words, so an
+attribute, a tooltip, a toast, and a log line show the words alone. `UiNamesAreMarkedTest` reads
+every string literal under src/ outside the views that reads as a sentence, and the texts written
+before the rule wait in `tests/Unit/Web/Views/data/ui-names-not-yet-marked.php`, a list that may
+only lose texts.
 Enforced: `UiNamesAreMarkedTest` fails when any text that can show markup writes a name of the
 list without its mark, except in a long text and in a step of an `<ol>` whose class names its
 steps, such as `modal-steps`, where choosing the names is the author's. A view's text that an `if`
@@ -3257,6 +3270,15 @@ return ItemResult::unchanged(TaskSkip::of(
   and left says `blocked: true` either way. The task monitor and the table's rows draw the two apart.
 - The reason follows "File reports" above: sentence case, no trailing period, one fact. An
   int value prints as a count, and a count with its noun goes through `CountFormatter`.
+- The reason is the cause, because the reason is the line the task monitor highlights. Where
+  every part of a file is left for the same cause, that cause is the reason, with the parts'
+  lines and the step to take below it, which `TaskSkip::fromNotes()` builds from the task's
+  `SkipNote`s. A cause the person can act on, such as a tool, a model, a connection, a key, a
+  setting, or a permission that is missing, is the reason itself, and the step says where to mend
+  it. A general reason stands only where the parts give different causes, and then it says how
+  many parts and how many causes, as "{count} picture subtitle tracks cannot be converted, for
+  {reasons} different reasons". `SkipHeadlinesNameTheCauseTest` reads every declared reason of
+  every task.
 - The constant sits on the task, on a parent the task extends, or in a trait it uses,
   because `tools/export-task-catalog.php` reads the class and its parents with their trait
   constants. A reason a shared service gives, such as the subtitle cleaner's no-op, is

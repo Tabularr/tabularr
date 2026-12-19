@@ -54,6 +54,8 @@ final class TaskCatalogTest extends ControllerDatabaseTest
                     'key', 'label', 'icon', 'task_picker_eligible', 'requires_plan',
                     'supports_multi_select', 'writes_files', 'labels', 'connection_refusal', 'connection_fix',
                     'targets_table_view', 'fixed_target', 'setting_refusal', 'setting_refusal_link',
+                    // A tool that cannot run turns the tile off, and a missing tool or model is named on it.
+                    'tool_refusal', 'tool_fix', 'needs_notice',
                 ]));
                 $expected['has_options'] = $definition['options_schema'] !== [];
                 self::assertSame($expected, $summaries[$index]);

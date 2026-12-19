@@ -101,9 +101,9 @@ final class RemuxOptionsTest extends TestCase
 
         $mkvMergeProvider = self::createStub(MkvMergeProvider::class);
         // Original first, then the rebuilt output.
-        $mkvMergeProvider->method('getMetadata')->willReturnOnConsecutiveCalls(
-            $this->metadataOfDuration($sourceDuration),
-            $this->metadataOfDuration($outputDuration ?? $sourceDuration),
+        $mkvMergeProvider->method('getMetadataResult')->willReturnOnConsecutiveCalls(
+            \App\Core\Models\Result::successWithArray($this->metadataOfDuration($sourceDuration)),
+            \App\Core\Models\Result::successWithArray($this->metadataOfDuration($outputDuration ?? $sourceDuration)),
         );
 
         $taskRunFileFactory = self::createStub(TaskRunFileFactory::class);

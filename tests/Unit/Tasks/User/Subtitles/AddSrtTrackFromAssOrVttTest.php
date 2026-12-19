@@ -156,7 +156,7 @@ final class AddSrtTrackFromAssOrVttTest extends TestCase
     private function primeTracks(array $tracks): void
     {
         $mkvMerge = self::createStub(MkvMergeProvider::class);
-        $mkvMerge->method('getMetadata')->willReturn(['tracks' => []]);
+        $mkvMerge->method('getMetadataResult')->willReturn(Result::successWithArray(['tracks' => []]));
         $this->mkvMerge = $mkvMerge;
         $this->trackProvider->method('getTrackCollection')->willReturn(Result::successWithObject(new SubtitleTrackCollection($tracks)));
     }

@@ -103,6 +103,18 @@ describe("a row's right-click menu", () => {
         expect(el("#run").classList.contains("is-menu-row")).toBe(true);
     });
 
+    it("offers Retry Blocked Files on a run with blocked files, between the failed and the deferred ones", () => {
+        taskRow({paths: false});
+        el("#run").insertAdjacentHTML("beforeend", `
+            <button type="button" data-row-action="retry-deferred" title="Retry 2 deferred files"></button>
+            <button type="button" data-row-action="retry-blocked" title="Retry 1,328 blocked files"></button>
+            <button type="button" data-row-action="retry-failed" title="Retry failed files"></button>`);
+
+        rightClick(el("#run .title"));
+
+        expect(shape()).toEqual(["Convert to MKV #41", "|", "Open Task Monitor", "View Log", "|", "Run Again", "Retry Failed Files", "Retry Blocked Files", "Retry Deferred Files"]);
+    });
+
     it("draws a destroying item red, whether or not what it removes comes back", () => {
         document.body.innerHTML = `
             <div data-row-menu="staged-file" data-row-name="Movie.mkv">

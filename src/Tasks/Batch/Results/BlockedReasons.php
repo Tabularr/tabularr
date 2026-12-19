@@ -7,6 +7,8 @@ namespace App\Tasks\Batch\Results;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Files\WritePolicy;
+use App\Core\Process\ToolAvailability;
+use App\Core\Utils\NameMark;
 
 /**
  * Whether the reason a run gave for leaving a file says that the task could not do its work on
@@ -38,6 +40,13 @@ final class BlockedReasons
     private const array ENGINE_STARTS = [WritePolicy::LIBRARY_READ_ONLY_START, WritePolicy::NOT_WRITABLE_START];
 
     /**
+     * The engine's reasons for a file a tool it needs cannot run for, each with `%s` standing for
+     * the tool's label. The file waits for the tool, as a file a model that is not installed left
+     * waits for the model, so Retry Blocked runs it again once the tool runs.
+     */
+    private const array ENGINE_TOOL_SHAPES = [FileReport::REASON_TOOL_CANNOT_RUN, ToolAvailability::NOT_INSTALLED];
+
+    /**
      * The words a run stored before a blocked reason was reworded, keyed by the reason now.
      * A run keeps the text it stored, so its blocked files still read as blocked. A placeholder
      * stands for any text in both.
@@ -55,6 +64,9 @@ final class BlockedReasons
      */
     private const array NO_LONGER_GIVEN = [
         'The title is not shortened, because the folder name holds no ID a media server reads',
+        'No picture subtitle track of the video can be converted',
+        'Every undetermined subtitle track is a picture subtitle Tabularr cannot read',
+        'A tool it needs cannot run',
     ];
 
     /** @var array<string, array{pattern: string, globs: list<string>, neutral: list<string>}> each task's blocked reasons and its other texts */
@@ -65,6 +77,12 @@ final class BlockedReasons
     {
         if (\in_array($reason, [...self::ENGINE, ...self::NO_LONGER_GIVEN], true) || array_any(self::withEarlier(self::ENGINE_STARTS), static fn(string $start): bool => str_starts_with($reason, $start))) {
             return true;
+        }
+        foreach (self::ENGINE_TOOL_SHAPES as $shape) {
+            [$before, $after] = explode('%s', rtrim($shape, '.'), 2);
+            if (\strlen($reason) > \strlen($before . $after) && str_starts_with($reason, $before) && str_ends_with($reason, $after)) {
+                return true;
+            }
         }
         $declared = self::$declared[$taskClass] ??= self::declared($taskClass);
 
@@ -83,7 +101,10 @@ final class BlockedReasons
         $engine = SqlFragment::merge(
             ' OR ',
             SqlFragment::inList($column, [...self::ENGINE, ...self::NO_LONGER_GIVEN], $allocator),
-            self::anyGlob($column, array_map(static fn(string $start): string => self::globText($start) . '*', self::withEarlier(self::ENGINE_STARTS)), $allocator),
+            self::anyGlob($column, [
+                ...array_map(static fn(string $start): string => self::globText($start) . '*', self::withEarlier(self::ENGINE_STARTS)),
+                ...array_map(static fn(string $shape): string => implode('?*', array_map(self::globText(...), explode('%s', rtrim($shape, '.'), 2))), self::ENGINE_TOOL_SHAPES),
+            ], $allocator),
         );
         if ($declared['globs'] === []) {
             return SqlFragment::merge('', SqlFragment::raw('('), $engine, SqlFragment::raw(')'));
@@ -131,12 +152,14 @@ final class BlockedReasons
                     continue;
                 }
                 if ($declared->blocked) {
-                    foreach (self::withEarlier([$text]) as $spelling) {
-                        $reasons[$spelling] = self::reasonShape($spelling, static fn(string $part): string => preg_quote($part, '/'), '.+');
-                        $globs[$spelling] = self::reasonShape($spelling, self::globText(...), '?*');
+                    foreach (self::withEarlier([$text]) as $earlier) {
+                        foreach (self::markedAndPlain($earlier) as $spelling) {
+                            $reasons[$spelling] = self::reasonShape($spelling, static fn(string $part): string => preg_quote($part, '/'), '.+');
+                            $globs[$spelling] = self::reasonShape($spelling, self::globText(...), '?*');
+                        }
                     }
                 } else {
-                    $neutral[] = $text;
+                    array_push($neutral, ...self::markedAndPlain($text));
                 }
             }
         }
@@ -157,6 +180,20 @@ final class BlockedReasons
         $shape = implode($anyText, array_map($quote, $parts === false ? [$sentences[0]] : $parts));
 
         return count($sentences) > 1 ? $shape . $quote('. ') . $anyText : $shape;
+    }
+
+    /**
+     * The declared text as a run stores it, with each name it writes between asterisks in its
+     * {@see NameMark}, and as a run stored it before the text marked its names, so a file of an
+     * earlier run reads the same.
+     *
+     * @return list<string>
+     */
+    private static function markedAndPlain(string $text): array
+    {
+        $marked = NameMark::fromStars($text);
+
+        return array_values(array_unique([$marked, NameMark::plain($marked)]));
     }
 
     /**
