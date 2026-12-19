@@ -196,7 +196,9 @@ Content checks cover identical parsed events, cue ends beyond the video, reliabl
 mismatches, and forced tracks containing at least 90% of a likely full reference's dialogue.
 Dialogue matches are one-to-one text matches within 500 ms of both cue endpoints.
 Ambiguous ASS/SSA segmentation remains unavailable. Styled duplicate signatures preserve
-rendering differences. Only byte-verified app-generated blank subtitles establish placeholder identity.
+rendering differences. A track is blank when it has no cue, or when every cue holds only spaces,
+zero-width spaces, or markup, whichever program wrote it, by `CueList::isBlank()`, the one rule
+Check Actual Subtitle Language reads too, so a blank track is never checked for its language.
 Pending language edits change the verdict without changing the cached detection.
 
 The editor subscribes while analysis is pending and accepts completion only for the current

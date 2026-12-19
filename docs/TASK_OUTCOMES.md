@@ -194,7 +194,11 @@ The task runner handles the unit, and no task groups its own rows.
 - A unit takes the state of its worst file, in this order: Failed, Blocked, Deferred, Staged,
   Changed or Would Change, Unchanged, Skipped. `ReportUnitState` stores it, with Blocked and
   Deferred as a unit's own states, so a unit's tab is its state alone and the chips count units
-  without reading the run's files.
+  without reading the run's files. A unit that changed a file and ended skipped or deferred, as a
+  title whose video went to the trash while its NFO file was in use, is counted apart in the run's
+  `unit_counts_json` as `also_changed`, so the run's line reads "1 title changed; 1 file deferred
+  because it is recently modified." and its row "1 title deleted; 1 deferred" rather than say that
+  nothing was processed.
 - A task gives a unit its report with `AbstractBatchProcessor::reportUnit()`. A season finder
   records the season's values with `recordGroupResult()` under the unit's own key, so they land on
   the unit's row, and reports a mixed season as "The season's episodes have 3 release groups".
