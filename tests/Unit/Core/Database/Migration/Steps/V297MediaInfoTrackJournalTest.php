@@ -59,7 +59,7 @@ final class V297MediaInfoTrackJournalTest extends LibraryMutationDatabaseTest
     public function testAChangeOfATrackWritesItsFile(): void
     {
         $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (1, 'A', '/m/A', 'movie', 'now', 'now')");
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (5, 1, 'title', 'now', 'now')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (5, 1, 'media', 'now', 'now')");
         $this->exec("INSERT INTO media_files (id, media_item_id, library_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (9, 5, NULL, '/m/A/a.mkv', 'a.mkv', 'mkv', 1, 1, 'now')");
         $this->exec('DELETE FROM media_changes');
 
