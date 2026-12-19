@@ -25,7 +25,6 @@ use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Core\ValueCatalog;
-use App\MediaInfo\Database\StoredSubtitleTracks;
 use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -39,7 +38,6 @@ use App\MediaProcessing\Subtitles\SubtitleHelper;
 use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
 use App\Tasks\Batch\Contracts\ChecksFileNeedsInterface;
-use App\Tasks\Batch\Models\MissingNeed;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
@@ -141,7 +139,6 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor i
      */
     public const array DEFAULT_INCLUDE_EXTS = ['mkv', 'm2ts', 'mts', 'ts', 'mp4', 'm4v', 'mov', 'vob', 'mpg', 'mpeg'];
 
-    /** The files whose VobSub tracks need FFmpeg and mkvextract, which completes "... needs FFmpeg". */
     /**
      * The MPEG program streams, a DVD's VOB files and their kin, which hold neither a track's
      * language nor a VobSub track's colors, because a DVD keeps both in its IFO files.
@@ -150,6 +147,7 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor i
      */
     private const array PROGRAM_STREAMS = ['vob', 'mpg', 'mpeg'];
 
+    /** The files whose VobSub tracks need FFmpeg and mkvextract, which completes "... needs FFmpeg". */
     public const string VOBSUB_OUTSIDE_MKV = 'A VobSub track of a file other than an MKV';
 
     /** The tracks FFmpeg copies for the DVB reader, which completes "... needs FFmpeg". */
@@ -210,7 +208,7 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor i
         private readonly FileTransfer $transfer,
         private readonly LiveFileQuery $liveFileQuery,
         private readonly TaskRunOptions $taskRunOptions,
-        private readonly StoredSubtitleTracks $storedTracks,
+        private readonly ImageBasedModelNeeds $modelNeeds,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -297,83 +295,18 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor i
         );
     }
 
-    /**
-     * Each set of models that is not wholly installed: the English model, and the models of the
-     * other languages, each with the button that installs it.
-     *
-     * @return list<MissingNeed>
-     */
+    /** The sets of Tesseract models that are not wholly installed, each with the button that installs it. */
     #[\Override]
     public function missingNeeds(): array
     {
-        $missing = [];
-        foreach (OcrModelSet::cases() as $set) {
-            if (!$this->models->setInstalled($set)) {
-                $missing[] = new MissingNeed($set->value, $set === OcrModelSet::English ? "Tesseract's English model is not installed" : 'The Tesseract models of other subtitle languages are not installed', $set->installStep());
-            }
-        }
-
-        return $missing;
+        return $this->modelNeeds->missing();
     }
 
-    /**
-     * The files no picture track of which an installed model reads, while one waits for a model
-     * that is not installed, from the tracks MediaInfo stored. A track tagged undetermined, a VobSub
-     * track of a VOB or an MPG file, and a language Track Languages to Convert leaves out wait for no
-     * model, and a file the library stores no track of is left to its run.
-     */
+    /** The files of `$paths` that wait for a model that is not installed, judged from the tracks MediaInfo stored. */
     #[\Override]
     public function filesWaitingFor(array $paths, array $missing): array
     {
-        $stored = $this->storedTracks->byPaths($paths)->log($this->resultHandler, __METHOD__);
-        if ($stored->isFailure()) {
-            return [];
-        }
-        $waitedFor = array_map(static fn(MissingNeed $need): string => $need->key, $missing);
-        $chosen = $this->taskRunOptions->getList('languages', self::DEFAULT_LANGUAGES);
-        $waiting = [];
-        foreach ($stored->getValue() as $path => $tracks) {
-            $wants = null;
-            foreach ($tracks as $track) {
-                $model = $this->modelOf($path, $track['format'], $track['language'], $chosen);
-                if ($model === null) {
-                    continue;
-                }
-                $set = $this->modelCatalog->setOf($model->code) ?? OcrModelSet::English;
-                if ($this->models->isInstalled($model) || !\in_array($set->value, $waitedFor, true)) {
-                    $wants = null;
-                    break;
-                }
-                $wants ??= $set->value;
-            }
-            if ($wants !== null) {
-                $waiting[$path] = $wants;
-            }
-        }
-
-        return $waiting;
-    }
-
-    /**
-     * The model a stored picture track of the video at `$path` is read with, or null for a track no
-     * model reads: text, undetermined, a VobSub track of a program stream, a language left out, or a
-     * language Tabularr has no model of.
-     *
-     * @param list<string> $chosen
-     */
-    private function modelOf(string $path, string $format, string $language, array $chosen): ?OcrModel
-    {
-        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-        if (!\in_array($format, ['PGS', 'VobSub', 'DVB Subtitle'], true)
-            || ($format === 'VobSub' && \in_array($extension, self::PROGRAM_STREAMS, true))
-            || LanguageTagChecker::isUntagged($language)) {
-            return null;
-        }
-        $code = strtolower($this->languageUtils->normalizeToIso2($language) ?? '');
-        if ($chosen !== [] && !$this->languageMatcher->matches($code, $chosen)) {
-            return null;
-        }
-        return $this->modelCatalog->forLanguage($code);
+        return $this->modelNeeds->filesWaitingFor($paths, $missing, $this->taskRunOptions->getList('languages', self::DEFAULT_LANGUAGES));
     }
 
     #[\Override]

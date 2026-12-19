@@ -99,7 +99,7 @@ use App\Tools\Provisioning\OcrModelSet;
     triggerable         : Triggerable::Yes,
     keepsNoCopy         : true,
     fileHistoryRestores : true,
-    description         : 'A subtitle track tagged undetermined, text or picture, is tagged with the language its text reads as.',
+    description         : 'A subtitle track tagged undetermined, text or image-based, is tagged with the language its text reads as.',
     icon                : 'fa-earth-americas',
     category            : 'subtitles',
     defaults            : [
