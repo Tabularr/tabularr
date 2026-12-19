@@ -92,6 +92,7 @@ final class MigrationState
             backupSkipped: Cast::toBool($decoded['backupSkipped'] ?? false),
             tries: Cast::toInt($decoded['tries'] ?? 0),
             previousVersion: Cast::toString($decoded['previousVersion'] ?? ''),
+            lastTryError: Cast::toString($decoded['lastTryError'] ?? ''),
         );
     }
 
@@ -292,14 +293,18 @@ final class MigrationState
     /**
      * Writes `$snapshot` with the tries and the version to go back to that the file holds for the
      * same update, wherever `$tries` or `$previousVersion` is null. A file of another update, or of
-     * none, carries nothing.
+     * none, carries nothing. The reason the last try failed is the snapshot's own error when it
+     * records a failure, and otherwise is carried while the tries at the same step go on, so a
+     * first try, or a step that finished, which `$tries` of 1 says, starts without one.
      *
      * @return Result<null>
      */
     private function writeCarrying(?int $tries, ?string $previousVersion, MigrationSnapshot $snapshot): Result
     {
-        $held = $tries === null || $previousVersion === null ? $this->read() : null;
+        $held = $tries === null || $tries > 1 || $previousVersion === null ? $this->read() : null;
         $same = $held !== null && $held->status !== MigrationStatus::Idle && $held->targetVersion === $snapshot->targetVersion;
+        $failure = in_array($snapshot->status, [MigrationStatus::Failed, MigrationStatus::NotBackedUp], true) ? $snapshot->error : '';
+        $lastTryError = $failure !== '' ? $failure : ($same && ($tries === null || $tries > 1) ? $held->lastTryError : '');
 
         return $this->write(new MigrationSnapshot(
             status: $snapshot->status,
@@ -314,6 +319,7 @@ final class MigrationState
             backupSkipped: $snapshot->backupSkipped,
             tries: $tries ?? ($same ? $held->tries : 0),
             previousVersion: $previousVersion ?? ($same ? $held->previousVersion : ''),
+            lastTryError: $lastTryError,
         ));
     }
 

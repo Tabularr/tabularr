@@ -984,13 +984,17 @@ class SchemaMigrator
 
     /**
      * Stops an update that failed at one step on every one of its tries, so nothing starts it
-     * again until a person chooses Try Again or goes back to the version they had.
+     * again until a person chooses Try Again or goes back to the version they had. The reason is
+     * the one the last failed try recorded, which the record keeps though each start records the
+     * update as running before the runner takes it.
      */
     private function stopUpdate(MigrationSnapshot $last, int $tries): void
     {
-        $reason = $last->error !== ''
-            ? $last->error
-            : 'Each try ended without a word, as a process does when the system stops it, for example for using too much memory.';
+        $reason = match (true) {
+            $last->error !== ''        => $last->error,
+            $last->lastTryError !== '' => $last->lastTryError,
+            default                    => 'Each try ended without a word, as a process does when the system stops it, for example for using too much memory.',
+        };
         $this->logger->error(sprintf(
             'The database update stopped after %d tries at %s, with the database at schema v%d, and it does not start again by itself: %s',
             $tries,

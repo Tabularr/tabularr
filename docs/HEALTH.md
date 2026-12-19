@@ -434,7 +434,10 @@ A step that fails `SettingsRegistry::MIGRATION_TRIES` times in a row stops the u
 step that fails each time, as one that runs out of memory does, otherwise started again for ever
 and held every page at the same step. `SchemaMigrator` counts the tries in the state file, counts
 a run that ended without recording anything as a try too, and after the last one records
-`stopped`, which `handOff()` never retries. The page then says at which step the update stopped
+`stopped`, which `handOff()` never retries. The state file keeps the reason the last failed try
+gave as `lastTryError`, because each start is announced as `running` before the runner takes it,
+so the stop gives that reason rather than the plain error, which the announcement clears. A step
+that finishes starts the tries and that reason afresh. The page then says at which step the update stopped
 and what went wrong, and the way back: the version the database last opened with, which the
 migrator reads from `app.last_seen_version` and records as `previousVersion`, the command or steps
 that install it on this kind of install from `App\Tools\Provisioning\GoingBack`, which also builds the table of
