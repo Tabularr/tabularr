@@ -1011,6 +1011,18 @@ has not listed, 60 s after a library scan, moved Emby's read of two returned alb
 195 s after the first request when it asked for each album again. The evidence is in the private
 `verify/review-put-back-across-libraries-2026-12-19/`.
 
+Jellyfin waits its Library Monitor Delay, `LibraryMonitorDelay` in `/System/Configuration`, 60 s by
+default, and Emby its `LibraryMonitorDelaySeconds`, 90 s by default, after the last library scan
+request before it reads, and a server set to wait longer reads later. `JellyfinFamilyFolderReadWait`
+reads the delay of each Jellyfin and Emby connection when the connection monitor reaches it, no more
+than once an hour (`MEDIASERVER_FOLDER_READ_WAIT_ASK_SECONDS`), and keeps it in the connection's
+`mediaserver.folder_read_wait` property. `ServerFolderReadWait` adds
+`MEDIASERVER_FOLDER_READ_MARGIN_SECONDS`, 30 s, so the first owed read of a file a server has not
+listed, each owed read after it, the settle a put-back of watch history waits before it compares
+again, and its second library scan request come no sooner than the server's own wait and the margin.
+Before this, the first owed read 60 s after the request restarted the wait of a server set to wait
+longer, as it restarted Emby's 90 s.
+
 An analyze is neither and is never sent: an analyze of a moved show, or of each moved episode, ran
 one analysis per request in 0.06 to 0.24 s per item on already analyzed files and changed no
 subtitle.
@@ -1031,9 +1043,19 @@ Jellyfin and Emby notify client and NFO reader, which hold it for the end of a r
 
 - A library scan of a path that is or holds the folder of any library on the server is sent only for
   a rescan a person asked for, `MediaServerNotifier::rescanOnRequest()`, or as the one library scan
-  of the whole library a run sends at its end. The folder of another
-  library counts, because a library scan in one library of a folder that is another library's folder
-  walks all of that library's files.
+  of the whole library a run sends at its end. Jellyfin and Emby judge a path by the folders of every
+  library on the server, because a library scan there reads every library that holds the path. Plex
+  reads a library scan only in the section it is sent to, so `PlexFolderRefresh` judges a path by the
+  folders of that section, and another section's folder counts only where the path is that folder
+  itself: a library scan of a title folder sent to section 21 scanned section 21 alone for about 2 s,
+  and section 23, whose folder is the title's Season 01 folder, not at all (lab guest 1547,
+  2026-12-19).
+- A Plex section whose own folder lies inside a changed title folder, as a library over one season
+  folder of a series, is reached by no library scan of the title folder, because Plex reads that scan
+  in the sections it is sent to. `PlexNotifyClient` sends that section one library scan of its own
+  folder, which walks only that folder, once per run however many changes lie over it, and leaves out
+  the library scan of the title folder in that section, which Plex would turn down for the section's
+  own folder. A title folder that is gone sends the section nothing, as it sends no other section.
 - A changed file that lies directly in a library's own folder, with no title folder around it, as
   a loose film in a library of movies or any change in a library whose own folder is one series'
   folder, is reached by no library scan of a folder below it. Plex is sent one library scan of that
@@ -1347,12 +1369,23 @@ library database it was made from.
 
 A server keeps what was watched by the episode, so a file that takes another number takes the marks
 of that number. A run that gives files other numbers saves the series' history before its first
-rename, and Restore Watch History After Renames makes each file's marks those of the save.
+rename, and Restore Watch History After Renames makes each file's marks those of the save. Rename
+Title Folders from Template and Rename Title Folders to Match Media Manager do the same with Keep
+Watch History on, because Jellyfin and Emby take a renamed title folder as a new series with new
+items.
 
 - `WatchPutBackLedger` is a file under `watch-history-owed` in the runtime folder that names the
   saves and, before each rename, its two paths. The run holds its lock, and the operating system
   gives the lock up when the run ends, however it ends. The background runner queues the task for a
   ledger whose lock is free. A run that cannot write its ledger renames nothing.
+- A renamed folder is one line, `WatchPutBackLedger::movingFolder()`, which the ledger reads as the
+  rename of each file the server listed under the folder when the history was saved, at the path it
+  has by then, and a renamed title folder's new path becomes a title of the run, so the put-back's
+  library scan asks for it. Rename Title Folders from Template writes the line before it moves a
+  title folder or a season folder. Sonarr or Radarr moves the folder of Rename Title Folders to Match
+  Media Manager, which writes the line once it took the request, and takes it back when it finished
+  with the folder still at its old path. A move it had not finished in time keeps the line, because it
+  can still make it.
 - A last rename whose new name is not on disk did not happen.
 - The task waits until the server lists every file it listed before, where the file is now, no
   library of the server lists a file under a name the file left, and several answers in a row are
@@ -1362,8 +1395,9 @@ rename, and Restore Watch History After Renames makes each file's marks those of
   the library that read the rename first. A server that shows no change, or still lists an old name,
   is sent one more library scan of the series' folder. Emby acts
   90 s after the last request, and Jellyfin reads a series again a minute later and gives its
-  episodes other keys, so the marks are compared again after `WATCH_PUT_BACK_SETTLE_SECONDS`.
-  Measured on 2026-11-25.
+  episodes other keys, so the marks are compared again after `WATCH_PUT_BACK_SETTLE_SECONDS`, or
+  after the server's own wait and its margin where it waits longer, as "Library scans and metadata
+  refreshes" says. Measured on 2026-11-25.
 - A server that goes by an NFO file with the old number may show two files as one episode and list one
   of them. After `WATCH_PUT_BACK_PARTIAL_SECONDS` it is enough that it lists some of the files, and
   the marks of a file it does not list are counted as not found. Seen on Emby on 2026-11-25.
@@ -1386,7 +1420,12 @@ rename, and Restore Watch History After Renames makes each file's marks those of
   Bushwhacked the two plays of The Train Job there. A mark saved before the key was kept goes to the item it
   was saved from, but only while that item shows the same episode, because Plex keeps an item for each
   number of a library, its `ratingKey`, which is never used again, and gives it another episode when
-  the library's order changes. The other series of the run are put back by file, as above. The closing line names the libraries
+  the library's order changes. A save that 0.2.0 made keeps neither the key nor the library of a
+  mark, so before the put-back the task reads from the server the library of each item the save
+  names, where the item is still there, in batches of `PLEX_METADATA_BATCH_SIZE`, and tells the
+  episode by the mark's label, the series title, number, and episode title the library showed then,
+  because the item may show another episode now. The other series of the run are put back by file,
+  as above. The closing line names the libraries
   and how many marks each got back. Measured on Plex 1.43.6 on 2026-12-19, where before this each of
   three tries waited 30 minutes and put nothing back. Jellyfin 10.11.11 and Emby 4.9.5 cannot show a
   series in two orders in two libraries over one folder, because both libraries hold the same series

@@ -36,7 +36,8 @@ A folder named by a download, a rip, or a copy carries whatever name it came wit
 6. A new name that drops an ID tag a media server matches the folder by, such as `{tvdb-371980}` for Plex, is refused, because the media server would then match the folder by its name and could match another work. The result says how to add the ID to the folder format. Jellyfin reads more tags since 12.0, so the version of your Jellyfin decides for its libraries. A folder that had no ID tag loses nothing and is renamed.
 7. When another task is changing a file in the folder, such as a conversion of the whole library that has reached this title, the run waits for that file, up to {setting:tasks.file_lock_timeout_seconds}, and keeps every other file of the title free of other tasks until the folder has moved. When the file is not done by then, every file of the title is deferred with a reason that names it, and nothing moves.
 8. Every file in the folder is checked for use by another program, the files outside the run's selection included, because the whole folder moves. When one is in use, every file of the title is deferred with a reason that names it, and nothing moves. *Retry Deferred* moves the folder once the file is free.
-9. It renames the folder on the disk. Tabularr's records of the title and its files follow the folder, so each file keeps its history, and then Plex is sent a library scan of the new folder. Jellyfin and Emby reach a renamed folder only through a library scan of the whole library, so each library that holds one is sent that library scan once, when the task ends.
+9. With *Keep Watch History* on, the watch history of the run's series was saved before the first folder moved, and {task:6f3d725e} puts it back once the media servers list the new folders.
+10. It renames the folder on the disk. Tabularr's records of the title and its files follow the folder, so each file keeps its history, and then Plex is sent a library scan of the new folder. Jellyfin and Emby reach a renamed folder only through a library scan of the whole library, so each library that holds one is sent that library scan once, when the task ends.
 
 ### Undo
 
@@ -73,6 +74,10 @@ With both options on, the special characters are replaced first, so the length c
 ### Rename Kept Folder Names
 
 This option is in the *Advanced* section and starts off. Turned on, a folder whose name you kept on purpose in [Find Renamed Title Folders](/manual/find-tasks/find-renamed-title-folders), that {task:180674e4} shortened, or that an option of this task gave its name, is renamed like any other.
+
+### Keep Watch History
+
+This option starts on. Before the first folder moves, it saves the watched state, play count, and position of every account Tabularr can read on each media server that shows a series of the run, and the save stays under *Watch History* on {page:Settings.Backups}. Jellyfin and Emby take a series whose folder was renamed as a new series, so its episodes lose their marks there. Once each media server lists the episodes in the new folder, {task:6f3d725e} puts each mark back on its own episode. Nothing is renamed when a media server that shows a series of the run does not answer, or when an account that can normally be read could not be this time, such as when plex.tv is unreachable, and the result names the account. A movie is not saved, because a media server finds a movie by its IDs after its folder moves.
 
 ## What it skips
 

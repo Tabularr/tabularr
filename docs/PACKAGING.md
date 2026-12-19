@@ -2126,6 +2126,11 @@ Settings → Media Tools queue the [Install External Tools](../site/content/manu
   is never one that runs.
 - Installing all three skips a package the system already provides, because a managed copy
   would shadow it. A named package installs regardless.
+- The script asks `ToolDownloadCatalog::downloadOnThisHost()`, which answers a download only where
+  the catalog offers the package on this system, as the Install External Tools task asks
+  `offersOnThisHost()`. On Linux and macOS it downloads no FFmpeg, MediaInfo, MKVToolNix, or
+  Tesseract program, and says "install-tool: Tabularr downloads no MediaInfo; install it with this
+  system's own packages" and exits 0, because the catalog pins only their Windows builds.
 
 `App\Core\Process\ToolLocator` resolves a blank `tools.*_path` by looking in the managed
 directory, then on `PATH`, then in the well-known Windows folders. A managed copy whose program
