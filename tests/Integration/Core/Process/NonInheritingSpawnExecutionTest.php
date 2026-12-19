@@ -202,6 +202,9 @@ final class NonInheritingSpawnExecutionTest extends TestCase
     {
         yield 'spaces' => ['with two  spaces'];
         yield 'an apostrophe' => ["it's here"];
+        // PowerShell reads the typographic single quotes as quote marks too.
+        yield 'a typographic apostrophe' => ['Pat’s films'];
+        yield 'typographic single quotes' => ['the ‘best’ a‚b‛c'];
         yield 'accented letters' => ['Café Señor'];
         yield 'Japanese' => ['映画 データ'];
         yield 'Cyrillic' => ['Фильмы'];

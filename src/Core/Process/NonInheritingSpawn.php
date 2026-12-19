@@ -365,15 +365,15 @@ final class NonInheritingSpawn
     }
 
     /**
-     * A PowerShell single-quoted literal.
+     * A PowerShell single-quoted literal, which {@see PowerShellLiteral} writes.
      *
      * Single quotes suppress every expansion PowerShell would otherwise apply, including
      * `$`, a backtick and `@(`, which matters because these command lines carry media
-     * filenames. The only escape a literal needs is a doubled quote.
+     * file names.
      */
     private static function quote(string $value): string
     {
-        return "'" . str_replace("'", "''", $value) . "'";
+        return PowerShellLiteral::quote($value);
     }
 
     /**

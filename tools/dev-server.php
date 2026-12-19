@@ -88,7 +88,7 @@ function devServerPowerShell(string $outDir, string $name, string $script): stri
 /** The value as a PowerShell single-quoted literal. */
 function devServerQuote(string $value): string
 {
-    return "'" . str_replace("'", "''", $value) . "'";
+    return \App\Core\Process\PowerShellLiteral::quote($value);
 }
 
 /** Stops every FrankenPHP whose command line names this Caddyfile. */
