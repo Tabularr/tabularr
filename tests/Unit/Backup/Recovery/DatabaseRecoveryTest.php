@@ -13,6 +13,9 @@ use App\Core\Database\DatabaseDamageMarker;
 use App\Core\Database\DatabaseFileInspector;
 use App\Core\Database\DatabaseRecoveryLock;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\Migration\MigrationState;
+use App\Core\Database\Migration\MigrationStatus;
+use App\Core\Database\Migration\SchemaMigrator;
 use App\Core\Database\NewDatabaseConsent;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteFileSwap;
@@ -135,6 +138,37 @@ final class DatabaseRecoveryTest extends TestCase
         self::assertNull($this->marker->read());
         self::assertFalse($this->consent->granted());
         self::assertSame([], glob(SqliteFileSwap::stagingGlob($this->databasePath)) ?: [], 'No staging copy is left.');
+    }
+
+    /**
+     * A backup from an older schema is the backup of everything the update that brings it up to
+     * date changes, so that update starts from it and makes no copy of its own, as after the
+     * restore on Settings, Backups.
+     */
+    public function testTheUpdateAfterARestoreOfAnOlderBackupStartsFromThatBackup(): void
+    {
+        DatabaseFileFixtures::schemaDamaged($this->databasePath);
+        $backup = $this->writeBackup('backup_older.db', SchemaMigrator::SCHEMA_VERSION - 3);
+
+        $result = $this->recovery()->restore('backup_older.db');
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $state = (new MigrationState($this->dir . '/runtime/' . MigrationState::FILE_NAME))->read();
+        self::assertSame(
+            [MigrationStatus::Running, SchemaMigrator::SCHEMA_VERSION - 3, SchemaMigrator::SCHEMA_VERSION, $backup, 0],
+            [$state->status, $state->fromVersion, $state->targetVersion, $state->updateBackup, $state->tries],
+        );
+    }
+
+    /** A backup at this version's schema has nothing to update, so no update is recorded. */
+    public function testARestoreOfABackupAtThisSchemaRecordsNoUpdate(): void
+    {
+        DatabaseFileFixtures::schemaDamaged($this->databasePath);
+        $this->writeBackup('backup_good.db');
+
+        self::assertTrue($this->recovery()->restore('backup_good.db')->isSuccess());
+
+        self::assertSame(MigrationStatus::Idle, (new MigrationState($this->dir . '/runtime/' . MigrationState::FILE_NAME))->read()->status);
     }
 
     /**
@@ -295,7 +329,7 @@ final class DatabaseRecoveryTest extends TestCase
     }
 
     /** A backup the staging judge accepts: this app's two marker tables and a row to find. */
-    private function writeBackup(string $name): string
+    private function writeBackup(string $name, int $schema = SchemaMigrator::SCHEMA_VERSION): string
     {
         $path = $this->backupDir . '/' . $name;
         $db = new SqliteConnection($path);
@@ -303,7 +337,7 @@ final class DatabaseRecoveryTest extends TestCase
         $db->exec('CREATE TABLE media_files(id INTEGER PRIMARY KEY, path TEXT)');
         $db->exec('CREATE TABLE app_settings(key TEXT PRIMARY KEY, value TEXT)');
         // A backup always has a schema version, and a restore refuses a file without one.
-        $db->exec('PRAGMA user_version = ' . \App\Core\Database\Migration\SchemaMigrator::SCHEMA_VERSION);
+        $db->exec('PRAGMA user_version = ' . $schema);
         $db->exec("INSERT INTO app_settings(key, value) VALUES ('marker', 'restored')");
         $db->close();
 
@@ -327,6 +361,7 @@ final class DatabaseRecoveryTest extends TestCase
             new DatabaseFileInspector($logger),
             DatabaseRecoveryLock::in($this->dir . '/runtime'),
             new BackupFileProbe(new DatabaseFileInspector($logger)),
+            new MigrationState($this->dir . '/runtime/' . MigrationState::FILE_NAME),
         );
     }
 }

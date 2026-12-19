@@ -50,6 +50,48 @@ final class GateToolsTest extends TestCase
         }
     }
 
+    /**
+     * The tests of the package-php group run a second time with each child under the Linux
+     * package's PHP when the machine names it, and a machine that names none says so in the report,
+     * because a run that did not happen must not read as one that passed.
+     */
+    public function testThePackagePhpGroupRunsWhenTheMachineNamesThePackagesPhp(): void
+    {
+        foreach (['tests/Unit/AFatalTest.php' => "#[Group(ChildPhp::GROUP)]\nfinal class AFatalTest {}", 'tests/Unit/PlainTest.php' => 'final class PlainTest {}'] as $path => $text) {
+            @mkdir(dirname($this->tree . '/' . $path), 0o777, true);
+            file_put_contents($this->tree . '/' . $path, $text);
+        }
+        $files = ['tests/Unit/AFatalTest.php', 'tests/Unit/PlainTest.php'];
+        $runtime = $this->tree . '/frankenphp-linux-x86_64';
+        file_put_contents($runtime, '');
+        $base = new \ReflectionProperty(\GateEnvironment::class, 'base');
+        $kept = $base->getValue();
+        try {
+            $base->setValue(null, ['PATH' => (string) getenv('PATH')]);
+            $tools = new \GateTools($this->tree, $this->tree . '/work', $this->tree . '/state');
+            self::assertNull($tools->packagePhp($files));
+            self::assertSame(['The 1 test files of the package-php group did not run their children under the Linux package\'s PHP, because GATE_PACKAGE_PHP is not set on this machine.'], $tools->notSetUp($files));
+
+            $base->setValue(null, ['PATH' => (string) getenv('PATH'), 'GATE_PACKAGE_PHP' => $runtime, 'GATE_PACKAGE_PHP_WSL' => 'Debian']);
+            $tools = new \GateTools($this->tree, $this->tree . '/work', $this->tree . '/state');
+            $unit = $tools->packagePhp($files);
+
+            self::assertNotNull($unit);
+            self::assertSame(\GateTools::PACKAGE_PHP, $unit->name);
+            self::assertSame(['tests/Unit/AFatalTest.php'], $unit->files);
+            self::assertContains('package-php', $unit->command);
+            self::assertSame([$runtime, 'Debian'], [$unit->environment['TABULARR_TEST_CHILD_PHP'], $unit->environment['TABULARR_TEST_CHILD_PHP_WSL']]);
+            self::assertSame([], $tools->notSetUp($files));
+            self::assertTrue(\GateTools::runsUnderAnotherPhp($unit->name));
+
+            $base->setValue(null, ['GATE_PACKAGE_PHP' => $this->tree . '/missing']);
+            $this->expectException(\GateRefusal::class);
+            (new \GateTools($this->tree, $this->tree . '/work', $this->tree . '/state'))->packagePhp($files);
+        } finally {
+            $base->setValue(null, $kept);
+        }
+    }
+
     public function testACheckRunsTheToolsOnTheChangedFilesTheyRead(): void
     {
         file_put_contents($this->tree . '/phpstan.neon', "parameters:\n    paths:\n        - src\n        # A comment.\n        - site/src\n    excludePaths:\n        - src/data/*\n    parallel:\n        maximumNumberOfProcesses: 8\n");
