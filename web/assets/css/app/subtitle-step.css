@@ -981,20 +981,26 @@ td.sm-ep {
     color: var(--warning);
 }
 
-.sm-edit-time {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    white-space: nowrap;
-}
-
 .sm-edit-time-input {
     width: 13ch;
 }
 
-/* A cue's text box fills its column and is as tall as its lines, where a form's text box
-   starts at 80px. */
+/* The table of cues takes the width its columns need and sits at the left, so a cue's times and
+   its text stand close together and the room a wider panel adds stays at the right. */
+.sm-edit-cues > .sm-edit-table {
+    width: auto;
+}
+
+/* A measure past its limit is tinted, and its tooltip says which limit. */
+.data-table tbody tr > td.sm-edit-over {
+    background: var(--warning-bg);
+    color: var(--warning-text);
+}
+
+/* A cue's text box is as wide as a line of 42 characters, the longest line subtitle guides
+   allow, whatever the panel's width, and as tall as its lines, where a form's text box starts
+   at 80px. */
 [data-edit-table] textarea.sm-edit-text {
-    width: 100%;
+    width: 44ch;
     min-height: 0;
 }

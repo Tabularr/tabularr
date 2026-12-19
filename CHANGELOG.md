@@ -343,6 +343,16 @@ All notable changes to this project are documented here. The format follows
   size and modified time are what the dialog read, so a second save a moment after the first is
   written at once, and a file another program changed is left as it is, with a message that names
   it and tells you to open it again.
+- **UI — The Edit step of Edit Subtitles measures each cue, selects rows by a click, and sets a
+  cue's start and end from the video.** Three new columns show how long each cue shows, the gap to
+  the next cue, and the cue's reading speed in characters a second, each tinted past the limits of
+  Netflix's subtitle guide, and they change as you type. The table takes only the width it needs,
+  at the left. A click on a row selects it, Ctrl and Shift add a row or a range as in the other
+  tables of Edit Subtitles, and a selected row is a checked row. A double-click on a row moves the
+  video to the cue's start. Set In and Set Out, or Alt+I and Alt+O, set the start or the end of the
+  selected cue to the video's time, in place of the button beside each time. Up and Down in a time
+  change the hours, minutes, seconds, or milliseconds the cursor is on, and Left and Right move the
+  cursor between them.
 
 - **Tasks — A finished dry run runs for real on the files it found.** The task monitor of a dry
   run that found files offers Run for Real on 5 Files, which runs the task only on the files the dry
