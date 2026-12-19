@@ -20,6 +20,7 @@ use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\Tasks\Batch\Contracts\ComparesSeasonFilesInterface;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
@@ -105,7 +106,7 @@ use App\Tasks\Logging\BatchLogPresenter;
         'A file MediaInfo reads no tracks from' => [ExternalTool::Ffprobe],
     ],
 )]
-class FindAbnormalEpisodeDuration extends AbstractBatchProcessor
+class FindAbnormalEpisodeDuration extends AbstractBatchProcessor implements ComparesSeasonFilesInterface
 {
     /** Half an episode away from the season average. */
     public const float DEFAULT_DEVIATION_RATIO = 0.5;
