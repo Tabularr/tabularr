@@ -124,28 +124,28 @@ final class WorkerActivityTest extends TestCase
 
     public function testOrdinaryPageAndPartialTrafficCountsAsActivity(): void
     {
-        self::assertTrue(WorkerActivity::countsAsActivity('/', null));
-        self::assertTrue(WorkerActivity::countsAsActivity('/folders', null));
+        self::assertTrue(WorkerActivity::countsAsActivity('/', null, null));
+        self::assertTrue(WorkerActivity::countsAsActivity('/folders', null, null));
         // Session-authed /ui/* endpoints (widget polls, HTMX partials) are browser
         // traffic. Someone has a tab open, so the worker really is in use.
-        self::assertTrue(WorkerActivity::countsAsActivity('/ui/settings/memory', null));
-        self::assertTrue(WorkerActivity::countsAsActivity('/login', null));
+        self::assertTrue(WorkerActivity::countsAsActivity('/ui/settings/memory', null, null));
+        self::assertTrue(WorkerActivity::countsAsActivity('/login', null, null));
     }
 
     public function testTheReleaseProbeItselfDoesNotCountAsActivity(): void
     {
         // Otherwise the first call of a fanout marks the answering worker busy and no
         // second worker could ever be released.
-        self::assertFalse(WorkerActivity::countsAsActivity(WorkerActivity::RELEASE_PROBE_PATH, null));
-        self::assertFalse(WorkerActivity::countsAsActivity('/ui/system/memory/idle-release', null));
+        self::assertFalse(WorkerActivity::countsAsActivity(WorkerActivity::RELEASE_PROBE_PATH, null, null));
+        self::assertFalse(WorkerActivity::countsAsActivity('/ui/system/memory/idle-release', null, null));
     }
 
     public function testScriptsAndWebhooksDoNotCountAsActivity(): void
     {
         // Their work runs in task subprocesses rather than in this worker's caches.
-        self::assertFalse(WorkerActivity::countsAsActivity('/api/v1/jobs', null));
-        self::assertFalse(WorkerActivity::countsAsActivity('/hooks/triggers/12', null));
-        self::assertFalse(WorkerActivity::countsAsActivity('/hooks/stats', null));
+        self::assertFalse(WorkerActivity::countsAsActivity('/api/v1/jobs', null, null));
+        self::assertFalse(WorkerActivity::countsAsActivity('/hooks/triggers/12', null, null));
+        self::assertFalse(WorkerActivity::countsAsActivity('/hooks/stats', null, null));
     }
 
     public function testTheUptimeProbeDoesNotCountAsActivity(): void
@@ -153,25 +153,25 @@ final class WorkerActivityTest extends TestCase
         // /api/health exists to be polled by a monitor around the clock. If polling it
         // stamped the worker, a 30-second uptime check would keep every worker
         // permanently "active" and the idle release would never fire at all.
-        self::assertFalse(WorkerActivity::countsAsActivity('/api/health', null));
+        self::assertFalse(WorkerActivity::countsAsActivity('/api/health', null, null));
         // ...but only that exact path: a hypothetical sibling is not the probe.
-        self::assertTrue(WorkerActivity::countsAsActivity('/api/healthcheck', null));
+        self::assertTrue(WorkerActivity::countsAsActivity('/api/healthcheck', null, null));
     }
 
     public function testTheTrayPollDoesNotCountAsActivity(): void
     {
         // The Windows tray asks every few seconds for as long as it runs, so counting it would
         // keep the idle release from ever firing on a machine with the tray open.
-        self::assertFalse(WorkerActivity::countsAsActivity('/ui/system/tray-activity', null));
+        self::assertFalse(WorkerActivity::countsAsActivity('/ui/system/tray-activity', null, null));
     }
 
     public function testThePageRenewingItsLiveUpdatesTokenDoesNotCountAsActivity(): void
     {
         // An open page renews its hub cookie every 20 minutes whether anybody looks at it, so
         // counting it would keep every worker active for as long as a tab stays open.
-        self::assertFalse(WorkerActivity::countsAsActivity(MercureHubIdentity::RENEW_PATH, null));
-        self::assertFalse(WorkerActivity::countsAsActivity('/ui/session/live-updates-token', null));
-        self::assertTrue(WorkerActivity::countsAsActivity('/ui/session/csrf-token', null));
+        self::assertFalse(WorkerActivity::countsAsActivity(MercureHubIdentity::RENEW_PATH, null, null));
+        self::assertFalse(WorkerActivity::countsAsActivity('/ui/session/live-updates-token', null, null));
+        self::assertTrue(WorkerActivity::countsAsActivity('/ui/session/csrf-token', null, null));
     }
 }
 

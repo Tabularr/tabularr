@@ -1020,7 +1020,7 @@ All notable changes to this project are documented here. The format follows
 
 - **Settings — An open tab no longer keeps the web workers from Release Idle Memory.** A page that
   refreshes itself, such as the task activity during a running task or the library figures' timer,
-  no longer counts as use, so the web workers restart and give their memory back once nobody has
+  and the pictures a page loads no longer count as use, so the web workers restart and give their memory back once nobody has
   opened a page, clicked, or typed for the idle time, even with tabs left open. Each release that
   gives memory back writes its "Idle release" line to the log at the info level, where it was at
   the debug level before.

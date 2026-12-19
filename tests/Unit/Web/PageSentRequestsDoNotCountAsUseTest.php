@@ -56,11 +56,42 @@ final class PageSentRequestsDoNotCountAsUseTest extends TestCase
         self::assertFalse($worker->hasReleasedSinceLastRequest());
     }
 
+    /**
+     * A picture a page loads, such as a title's fanart in a row the live update drew again, is part
+     * of that page and cannot carry the page's mark, so it is not use. On a Debian 13 guest the
+     * fanart a refreshed Media Table asked for moved the stamp with nobody at the tab. Every browser
+     * asks for an image with an Accept header that begins with `image/`, while the same address
+     * opened as a page asks for HTML and counts.
+     */
+    public function testAPictureThePageLoadsIsNotUseAndTheSameAddressOpenedAsAPageIs(): void
+    {
+        $pictures = [
+            'Chrome and Edge' => 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
+            'Firefox'         => 'image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5',
+            'Safari'          => 'image/webp,image/avif,image/jxl,image/heic,image/heic-sequence,video/*;q=0.8,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5',
+        ];
+        foreach ($pictures as $browser => $accept) {
+            [$stamp, $worker] = $this->idleTier();
+            $this->serve(new Request('GET', '/media/28615/artwork', ['type' => 'fanart'], ['Accept' => $accept]), $stamp, $worker);
+
+            self::assertNull($stamp->lastActivityAt(), $browser . ' loading a picture is not use.');
+            self::assertTrue($worker->hasReleasedSinceLastRequest(), $browser . ' loading a picture leaves the worker released.');
+        }
+
+        [$stamp, $worker] = $this->idleTier();
+        $this->serve(new Request('GET', '/media/28615/artwork', ['type' => 'fanart'], ['Accept' => 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8']), $stamp, $worker);
+        self::assertNotNull($stamp->lastActivityAt(), 'The picture opened in a tab of its own is a person opening it.');
+
+        [$stamp, $worker] = $this->idleTier();
+        $this->serve(new Request('GET', '/media/28615/stream', [], ['Accept' => '*/*', 'Range' => 'bytes=0-']), $stamp, $worker);
+        self::assertNotNull($stamp->lastActivityAt(), 'A playing video is use.');
+    }
+
     /** An empty header is no mark, because only the page's own `1` says nobody started it. */
     public function testAnEmptyMarkCountsAsUse(): void
     {
-        self::assertTrue(WorkerActivity::countsAsActivity('/media', ''));
-        self::assertFalse(WorkerActivity::countsAsActivity('/media', '1'));
+        self::assertTrue(WorkerActivity::countsAsActivity('/media', '', null));
+        self::assertFalse(WorkerActivity::countsAsActivity('/media', '1', null));
     }
 
     /**
@@ -73,7 +104,8 @@ final class PageSentRequestsDoNotCountAsUseTest extends TestCase
 
         self::assertMatchesRegularExpression(
             '/if \(\\\\App\\\\Core\\\\Diagnostics\\\\WorkerActivity::countsAsActivity\(\s*\$request->getPath\(\),\s*'
-            . '\$request->getHeader\(\\\\App\\\\Core\\\\Diagnostics\\\\WorkerActivity::SENT_BY_PAGE_HEADER\),\s*\)\) \{\s*'
+            . '\$request->getHeader\(\\\\App\\\\Core\\\\Diagnostics\\\\WorkerActivity::SENT_BY_PAGE_HEADER\),\s*'
+            . '\$request->getHeader\(\'Accept\'\),\s*\)\) \{\s*'
             . '\$this->resolve\(\$container, \\\\App\\\\Core\\\\Diagnostics\\\\WorkerActivity::class\)->stampRequest\(\);\s*'
             . '\$this->resolve\(\$container, \\\\App\\\\Core\\\\Diagnostics\\\\WebTierActivityStamp::class\)->stamp\(\);\s*\}/',
             $kernel,
@@ -110,7 +142,7 @@ final class PageSentRequestsDoNotCountAsUseTest extends TestCase
     /** What the kernel does with a request past the guard, as the pinned line above does it. */
     private function serve(Request $request, WebTierActivityStamp $stamp, WorkerActivity $worker): void
     {
-        if (WorkerActivity::countsAsActivity($request->getPath(), $request->getHeader(WorkerActivity::SENT_BY_PAGE_HEADER))) {
+        if (WorkerActivity::countsAsActivity($request->getPath(), $request->getHeader(WorkerActivity::SENT_BY_PAGE_HEADER), $request->getHeader('Accept'))) {
             $worker->stampRequest();
             $stamp->stamp();
         }

@@ -955,7 +955,12 @@ parts fit in. It tells a person's request from the page's own by what the person
 by a list of requests, so a refresh added later is marked without anyone listing it, and
 `tests/js/page-sent-requests.test.js` fails when a request leaves the page another way. A request
 without the header counts, which keeps a browser that sends none, a beacon, and a playing video
-counted as use. `WorkerActivity::countsAsActivity()` decides it from the path and the header, and
+counted as use. A picture a page loads does not count, such as a title's fanart in a row a live
+update drew again, because it cannot carry the header and the page it belongs to counted when a
+person opened it: every browser asks for an image with an Accept header that begins with
+`image/`, over plain HTTP too, while the same address opened in a tab of its own asks for HTML.
+On a Debian 13 guest the fanart a refreshed Media Table asked for had moved the activity stamp
+with nobody at the tab. `WorkerActivity::countsAsActivity()` decides it from the path and the header, and
 both the activity stamp and the worker's own idle clock follow it, so a worker that served only
 refreshes is released too. It also excludes `/api/v1/`, `/hooks/`, `/api/health`, the Plex
 metadata provider's address, the tray's poll, an open page's live-update token renewal, and the

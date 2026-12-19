@@ -27,21 +27,31 @@ Scans and tasks run in processes of their own, so more web workers make neither 
 
 Until the restart, a sentence under the setting says how many web workers Tabularr is running now and how many it runs after it restarts. The sentence is gone once Tabularr has restarted with the new number.
 
-Any number from 1 to 32 can be saved. On Linux, try 4, use Tabularr as you usually do, and go back to 2 if nothing feels quicker. On Windows, keep 2, the quickest number in the table below.
+Any number from 1 to 32 can be saved. Keep 2 on Linux unless pages wait behind slow ones, as the next section says. On Windows, 4 loaded pages a little quicker than 2 in the measurements below.
 
 ## What it costs
 
-Each worker keeps its own database connection and its own memory. A new worker uses little memory, about 12 MB, until it answers pages. Once it has answered pages of a large library it uses up to about 100 MB. When Tabularr sits idle for the time set in *Idle Timeout* under *Memory* on the same page, each worker restarts and gives most of that back to the system: on Linux, four workers that had grown by 73 MB gave back 56 MB, and 57 MB in the Docker image, on Windows four workers that had grown by 75 MB gave back 76 MB, and the memory stayed down until pages were asked for again. A page that loads during the restart is answered. So count about 100 MB for each worker you add while Tabularr is in use. The processor is the other limit: workers that run at once share its cores with the scan and the tasks.
+Each worker keeps its own database connection and its own memory. A new worker uses about 17 MB to 25 MB once it has started, and more once it has answered pages of a large library: about 40 MB for each worker while six tabs loaded pages, and up to about 100 MB with a scan, a video check, and searches beside the tabs. When Tabularr sits idle for the time set in *Idle Timeout* under *Memory* on the same page, each worker restarts and gives most of that back to the system: on Linux with 167,267 files, 2 workers gave back 39 MB of the 73 MB the pages added, 4 workers 83 MB of 131 MB, and 8 workers 135 MB of 173 MB. A tab you leave open does not count as use while it refreshes itself, and each release writes a line that begins with "Idle release" to the log, which {page:Settings.Logs} shows, with the web server's memory before the release and after it. A page that loads during the restart is answered. The processor is the other limit: workers that run at once share its cores with the scan and the tasks.
 
-The table gives the median time until the *Media Table*'s page is whole, with a scan and a video check running, on a computer with four cores. Each tab loads the page again a second after its last load, and two searches run one after the other beside the six tabs.
+The tables give the web server's memory after it started and while six tabs loaded pages, and the median time until the *Media Table*'s page is whole while each tab loaded the *Media Table*, a title's details, and *Settings* one after the other, with nothing between the loads. Both libraries are the same copy of 167,267 files. The memory on Linux counts each shared page once for the processes that share it, and on Windows it is the working set.
 
-| Web workers | Memory on Linux | 1 tab | 6 tabs | Memory on Windows | 1 tab | 6 tabs |
-|---|---|---|---|---|---|---|
-| 2 | 315 MB | 106 ms | 202 ms | 312 MB | 335 ms | 559 ms |
-| 4 | 515 MB | 103 ms | 134 ms | 528 MB | 372 ms | 1,247 ms |
-| 8 | 875 MB | 104 ms | 136 ms | 955 MB | 348 ms | 1,231 ms |
+On Debian 13:
 
-The Linux library held 137,800 files and the Windows one 12,000. One tab is no quicker with more workers. Six tabs at once are quicker with four on Linux, and eight add nothing there. On Windows more workers make six tabs slower, so leave it at 2 there. A computer with more cores is not in the table.
+| Web workers | 2 cores: memory | 2 cores: Media Table | 8 cores: memory | 8 cores: Media Table |
+|---|---|---|---|---|
+| 2 | 227 MB, 308 MB with six tabs | 136 ms | 235 MB, 311 MB with six tabs | 135 ms |
+| 4 | 264 MB, 401 MB with six tabs | 146 ms | 288 MB, 423 MB with six tabs | 141 ms |
+| 8 | 331 MB, 530 MB with six tabs | 146 ms | 383 MB, 570 MB with six tabs | 150 ms |
+
+On Windows 11:
+
+| Web workers | 2 cores: memory | 2 cores: Media Table | 8 cores: memory | 8 cores: Media Table |
+|---|---|---|---|---|
+| 2 | 140 MB, 221 MB with six tabs | 537 ms | 142 MB, 226 MB with six tabs | 362 ms |
+| 4 | 180 MB, 324 MB with six tabs | 493 ms | 188 MB, 339 MB with six tabs | 307 ms |
+| 8 | 244 MB, 459 MB with six tabs | 511 ms | 279 MB, 474 MB with six tabs | 317 ms |
+
+On Linux more workers made no page quicker, at 2 cores or at 8, and with a library scan beside the six tabs on 8 cores, 8 workers made the slowest loads of the *Media Table* slower: one load in twenty took 580 ms or more, against 149 ms with 2 workers. On Windows 4 workers were a little quicker than 2, and 8 added nothing more. More workers help most where some pages are slow on their own, such as the subfolder check of a folder on a slow network share, because the other pages then do not wait behind them: on a server with 48 cores where that check took about 4.7 seconds, the details of a title waited up to 4.6 seconds with 2 workers and not at all with 8 once they had started.
 
 ## Set it where Tabularr is started
 

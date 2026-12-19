@@ -75,11 +75,18 @@ final class WorkerActivity
 
     /**
      * Whether a request to `$path` counts as activity for the idle clock, where `$sentByPage` is
-     * the request's {@see SENT_BY_PAGE_HEADER}, or null when it carries none.
+     * the request's {@see SENT_BY_PAGE_HEADER} and `$accept` its Accept header, each null when the
+     * request carries none.
      *
      * A request a page sent by itself is excluded, because nobody started it. The page's own
      * opening, a click, and the other things a person does send their requests without the
-     * header, so they count.
+     * header, so they count. A picture a page loads is excluded too, such as a title's fanart in
+     * a row a live update drew again, because it is part of a page and cannot carry the header,
+     * and the page it belongs to already counted when a person opened it. Every browser asks for
+     * an image with an Accept header that begins with `image/`, over plain HTTP as well, while
+     * the same address opened in a tab of its own asks for HTML and a playing video asks for
+     * anything, so both of those count. `Sec-Fetch-Dest` would name the image too, but a browser
+     * sends it only to a secure origin, and most installs are reached over plain HTTP.
      *
      * Machines calling rather than people using the app are excluded too:
      *
@@ -99,9 +106,10 @@ final class WorkerActivity
      *
      * It is static so the kernel can ask without resolving the singleton on an excluded path.
      */
-    public static function countsAsActivity(string $path, ?string $sentByPage): bool
+    public static function countsAsActivity(string $path, ?string $sentByPage, ?string $accept): bool
     {
         return ($sentByPage === null || $sentByPage === '')
+            && !str_starts_with(strtolower(ltrim((string) $accept)), 'image/')
             && !str_starts_with($path, '/api/v1/')
             && !str_starts_with($path, '/hooks/')
             && $path !== '/api/health'

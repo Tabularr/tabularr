@@ -1275,8 +1275,9 @@ class WebKernel
         // unauthenticated poller keep every cache alive indefinitely. Machine polling never
         // counts, which covers `/api/v1/*`, `/hooks/*`, the release probe itself, and
         // `/api/health`, the uptime probe, and neither does a request an open page sent by
-        // itself, such as a live update's refresh, which carries the sent-by-page header. The
-        // policy and its reasons live on WorkerActivity::countsAsActivity().
+        // itself, such as a live update's refresh, which carries the sent-by-page header, or a
+        // picture a page loads, which asks for an image. The policy and its reasons live on
+        // WorkerActivity::countsAsActivity().
         //
         // The stamp is the same fact where another process can read it. The scheduler
         // decides a pass on it, and a worker's own clock is not visible outside the
@@ -1284,6 +1285,7 @@ class WebKernel
         if (\App\Core\Diagnostics\WorkerActivity::countsAsActivity(
             $request->getPath(),
             $request->getHeader(\App\Core\Diagnostics\WorkerActivity::SENT_BY_PAGE_HEADER),
+            $request->getHeader('Accept'),
         )) {
             $this->resolve($container, \App\Core\Diagnostics\WorkerActivity::class)->stampRequest();
             $this->resolve($container, \App\Core\Diagnostics\WebTierActivityStamp::class)->stamp();
