@@ -1248,7 +1248,7 @@ All notable changes to this project are documented here. The format follows
 - **Connections — Restore Watch History After Renames says it asks for a library scan only when it
   asked.** The line "Asking Plex for a library scan of the renamed series again." was written also
   when no request went out, as for a folder Plex is not asked about.
-- **Tools — `bin/install-tool.php` downloads FFmpeg, MediaInfo, and MKVToolNix only on Windows.** On
+- **Deploy — `bin/install-tool.php` downloads FFmpeg, MediaInfo, and MKVToolNix only on Windows.** On
   Linux it fetched the Windows download, and it now says to install them with the system's own
   packages, as it does for Tesseract.
 - **UI — A dialog opened from a menu gives the focus back to the menu's button.** Closing a dialog

@@ -9,6 +9,7 @@ use App\MediaServer\WatchHistory\PutBack\WatchPutBackLedgers;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * A title folder renamed whole takes every file in it to the new folder, so the ledger takes it as
@@ -17,21 +18,19 @@ use Tests\Support\Logging\SpyLogger;
 #[CoversClass(WatchPutBackLedger::class)]
 final class WatchPutBackLedgerFolderTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     private string $directory;
 
     private string $root;
 
     protected function setUp(): void
     {
-        $this->root = str_replace('\\', '/', sys_get_temp_dir()) . '/ledger-folder-' . bin2hex(random_bytes(4));
+        $this->root = str_replace('\\', '/', $this->createTemporaryDirectory('ledger-folder'));
         $this->directory = $this->root . '/owed';
         mkdir($this->directory, 0o777, true);
     }
 
-    protected function tearDown(): void
-    {
-        $this->remove($this->root);
-    }
 
     public function testEachFileTheServerListedUnderTheFolderMovesWithIt(): void
     {
@@ -92,18 +91,4 @@ final class WatchPutBackLedgerFolderTest extends TestCase
         return $ledger;
     }
 
-    private function remove(string $path): void
-    {
-        if (is_dir($path)) {
-            foreach (scandir($path) ?: [] as $name) {
-                if ($name !== '.' && $name !== '..') {
-                    $this->remove($path . '/' . $name);
-                }
-            }
-            @rmdir($path);
-
-            return;
-        }
-        @unlink($path);
-    }
 }

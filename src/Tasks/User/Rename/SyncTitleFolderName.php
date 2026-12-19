@@ -118,7 +118,7 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
     #[SkipReason(when: 'Watch history could not be saved, so no folder is renamed. The cause follows the reason.', blocked: true)]
     private const string NOT_SAVED = 'Watch history could not be saved';
 
-    #[SkipReason(when: 'Set Episode Order in Media Servers, a .plexmatch task, or a rename to an order works on the series. Which one follows the reason.', blocked: true)]
+    #[SkipReason(when: '*Set Episode Order in Media Servers*, a .plexmatch task, or a rename to an order works on the series. Which one follows the reason.', blocked: true)]
     private const string BUSY = 'Another task is working on the series';
 
     #[SkipReason(when: 'The run is over several series, and the marks of this one could not be read again right before its turn, so its folder keeps its name. The cause follows the reason.', blocked: true)]

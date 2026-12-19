@@ -13521,7 +13521,7 @@
                 },
                 {
                     "reason": "Another task is working on the series",
-                    "when": "Set Episode Order in Media Servers, a .plexmatch task, or a rename to an order works on the series. Which one follows the reason."
+                    "when": "*Set Episode Order in Media Servers*, a .plexmatch task, or a rename to an order works on the series. Which one follows the reason."
                 },
                 {
                     "reason": "Its watch history could not be read again",
@@ -21195,7 +21195,7 @@
                 },
                 {
                     "reason": "Another task is working on the series",
-                    "when": "Set Episode Order in Media Servers, a .plexmatch task, or a rename to an order works on the series. Which one follows the reason."
+                    "when": "*Set Episode Order in Media Servers*, a .plexmatch task, or a rename to an order works on the series. Which one follows the reason."
                 },
                 {
                     "reason": "Its watch history could not be read again",

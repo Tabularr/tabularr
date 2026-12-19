@@ -358,7 +358,7 @@ final class PlexNotifyClientTest extends TestCase
         $api = $this->createMock(PlexApiClient::class);
         $api->method('getSections')->willReturn(Result::successWithArray([
             ['key' => '21', 'Location' => [['path' => '/media/Series/P783']]],
-            ['key' => '22', 'Location' => [['path' => '/media/Series/P783'], ['path' => '/media/Series/TV-SHOW']]],
+            ['key' => '22', 'Location' => [['path' => '/media/Series/P783'], ['path' => '/media/Series/Archive']]],
             ['key' => '23', 'Location' => [['path' => '/media/Series/P783/Firefly (2002)/Season 01']]],
         ]));
         $sent = [];

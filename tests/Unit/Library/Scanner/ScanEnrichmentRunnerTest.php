@@ -2476,6 +2476,10 @@ final class ScanEnrichmentRunnerTest extends TestCase
             $sync,
             new \App\MediaServer\Sync\MediaServerLibraryFills(new \App\MediaServer\Repositories\MediaServerLibraryFillRepository($main, $factory, $logger), self::createStub(\App\Library\Libraries\LibraryRepository::class), $handler, $logger, self::createStub(\App\Connections\Registry\ConnectionRegistry::class)),
             new \App\MediaServer\Repositories\MediaServerTitleAbsenceRepository($main, $factory, $logger),
+            new \App\MediaServer\Notify\ServerFolderReadWait(
+                new \App\Connections\Registry\ConnectionRepository($main, $factory, $logger, self::createStub(\App\Connections\Registry\ConnectionTypeChangePurge::class), self::createStub(\App\Connections\Registry\ConnectionDataClearRepository::class)),
+                $handler,
+            ),
         );
 
         $this->runEnrichment(ScanGates::scan(), rawDirs: ['/media'], cleanupDirs: ['/media'], state: $state, owedReads: $pending, mediaServerSync: $sync);

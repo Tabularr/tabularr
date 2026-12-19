@@ -1282,12 +1282,6 @@ class MediaServerOwedReads
     }
 
     /**
-     * Every enabled media-server connection the no-match check does not hold, by its
-     * `connections`-table id.
-     *
-     * @return array<int, ReadableServer>
-     */
-    /**
      * The time each later read falls due, by its read count, from now: the fixed delay of
      * {@see SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS}, and for a connection whose
      * server waits longer before it reads a folder, past that wait, because the read before may
@@ -1317,6 +1311,12 @@ class MediaServerOwedReads
         return ['each' => $each, 'by connection' => $byConnection];
     }
 
+    /**
+     * Every enabled media-server connection the no-match check does not hold, by its
+     * `connections`-table id.
+     *
+     * @return array<int, ReadableServer>
+     */
     private function readableServicesById(): array
     {
         $held = $this->unmatchedSyncs->listMisses()->log($this->resultHandler, __METHOD__);
