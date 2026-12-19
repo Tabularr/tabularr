@@ -1253,6 +1253,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Run Task names a missing model beside a tool that cannot run.** The tile of Add SRT Track
+  from Image-Based Subtitles, or of another task that reads pictures, with Tesseract's path wrong and
+  its English model removed named only the path, so the model's line showed only after the path was
+  set. The tile names both, so one visit to Media Tools mends them.
 - **Connections — A Plex library over one season folder of a series no longer stops the library
   scans of the series' other libraries.** A rename in a series whose season folder is the folder of
   a library of its own asked no library for a library scan of the series' folder, so every library
