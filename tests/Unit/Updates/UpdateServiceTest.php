@@ -354,6 +354,26 @@ final class UpdateServiceTest extends TestCase
         self::assertSame('', $status->refusal);
     }
 
+    /** What Install Update does here is said before anyone chooses it, and only where it can be chosen. */
+    public function testTheStatusSaysWhatInstallUpdateDoesWhereItCanBeChosen(): void
+    {
+        $this->installer->method('installSentence')->willReturn('Install Update downloads the installer.');
+        $this->respondWith($this->manifest('999.0.0-beta'));
+        self::assertFalse($this->service()->check()->isFailure());
+
+        self::assertSame('Install Update downloads the installer.', $this->service()->status()->installSentence);
+    }
+
+    /** With nothing newer to install, nothing describes installing it. */
+    public function testNoSentenceWhereThereIsNothingToInstall(): void
+    {
+        $this->installer->method('installSentence')->willReturn('Install Update downloads the installer.');
+        $this->respondWith($this->manifest(AppVersion::full()));
+        self::assertFalse($this->service()->check()->isFailure());
+
+        self::assertSame('', $this->service()->status()->installSentence);
+    }
+
     /** Why Setup did not install the last update is part of the answer the card renders. */
     public function testTheLastSetupRefusalIsPartOfTheStatus(): void
     {
@@ -443,6 +463,65 @@ final class UpdateServiceTest extends TestCase
 
         self::assertFalse($this->service()->check()->isFailure(), 'The check should not fail here.');
         self::assertSame(UpdateAvailability::UpToDate, $this->service()->status()->state);
+    }
+
+    /**
+     * A build newer than every release, such as one made from a checkout after the last release,
+     * is said to be newer than the newest release, because calling it the newest release names a
+     * release that does not exist.
+     */
+    public function testABuildNewerThanEveryReleaseIsNotCalledARelease(): void
+    {
+        $this->respondWith($this->manifest('0.0.1-beta'));
+
+        $checked = $this->service()->check();
+
+        self::assertTrue($checked->isSuccess(), $checked->getMessage());
+        self::assertSame(
+            AppVersion::full() . ' is newer than 0.0.1-beta, the newest release on the beta channel.',
+            $checked->getMessage(),
+        );
+    }
+
+    /**
+     * The card shows what each version between this one and the release asks before an update,
+     * oldest first, and nothing of a version this installation already runs.
+     */
+    public function testTheStatusNamesWhatTheSkippedVersionsAskBeforeYouUpdate(): void
+    {
+        $list = json_decode($this->manifest('9.9.9-beta'), true);
+        self::assertIsArray($list);
+        $channels = $list['channels'] ?? null;
+        self::assertIsArray($channels);
+        $beta = $channels['beta'] ?? null;
+        self::assertIsArray($beta);
+        $beta['before_you_update'] = [
+            ['version' => '9.9.9-beta', 'items' => ['Change your scripts first.']],
+            ['version' => '0.1.0-beta', 'items' => ['Already installed.']],
+            ['version' => '9.0.0-beta', 'items' => ['Sign in again after the update.']],
+            ['version' => '10.0.0-beta', 'items' => ['Not in this release.']],
+        ];
+        $channels['beta'] = $beta;
+        $list['channels'] = $channels;
+        $this->respondWith((string) json_encode($list));
+
+        self::assertTrue($this->service()->check()->isSuccess());
+
+        self::assertSame(
+            ['Sign in again after the update.', 'Change your scripts first.'],
+            $this->service()->status()->beforeYouUpdate,
+        );
+    }
+
+    /** The running version that is the newest release is called that. */
+    public function testTheNewestReleaseIsCalledTheNewestRelease(): void
+    {
+        $this->respondWith($this->manifest(AppVersion::full()));
+
+        self::assertSame(
+            AppVersion::full() . ' is the newest release on the beta channel.',
+            $this->service()->check()->getMessage(),
+        );
     }
 
     /**

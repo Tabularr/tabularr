@@ -64,7 +64,7 @@ The fix runs its steps in this order. The Fix step of *Edit Subtitles* names the
 
 | Step | Option | What it does |
 |---|---|---|
-| Text repairs | *Repair Text Errors* | Repairs what no correct subtitle holds: characters and music notes a wrong encoding broke, such as `â€™` for an apostrophe and `â€¦` for an ellipsis, escape codes such as `&amp;` and `\N`, an italic tag left open or left empty, blank rows inside a cue, and empty brackets. In an English subtitle or one with no language, it also repairs the letters that OCR misreads, which the section on English OCR repairs below lists, and it turns back into music notes the question marks that a wrong encoding left in their place, as the section on lost music notes below explains |
+| Text repairs | *Repair Text Errors* | Repairs what no correct subtitle holds: characters and music notes a wrong encoding broke, such as `â€™` for an apostrophe and `â€¦` for an ellipsis, escape codes such as `&amp;` and `\N`, an italic tag left open or left empty, blank rows inside a cue, and empty brackets. In an English, French, Swedish, or Spanish subtitle, it also repairs the letters that OCR misreads in that language, which the section on OCR repairs below lists, and in an English subtitle it turns back into music notes the question marks that a wrong encoding left in their place, as the section on lost music notes below explains |
 | Restyling | *Restyle Punctuation and Capitals* | Rewrites correct text into one style: straightens curly quotes and apostrophes, removes font, bold, and underline tags, adds a space after punctuation and removes one before it, writes a speaker dash with a space and removes it from a cue of one speaker, capitalizes the first word of a sentence, and puts a cue of three rows or more on one row |
 | Removing empty cues | *Merge and Split Cues*, and always for a cue with no text at all | Drops a cue with no words, such as a lone `♪`, so no step times another cue around it. A cue with no text at all is dropped whatever the switches say, because it would be written as a block that players read as broken |
 | Timing repairs | *Repair Timing Mistakes* | Puts cues out of order back in order, gives a cue whose end is not after its start an end at the next cue or after its reading time, and ends a cue where the next one starts when it runs into a cue shown at the same place for less than half of its own time. Two cues meant to show at once, such as a sign at the top during dialogue, keep their times |
@@ -193,9 +193,9 @@ With *Merge Fast Cues* and *Split Long Cues* both on, a cue that reads too fast 
 
 *Standard Fix* keeps your line breaks and leaves the switches that reshape a subtitle off, such as *Merge and Split Cues*, *Extend Short Cues*, *Unwrap Short Lines*, and the moves to the top. So two cues meant to show at once stay two cues, and a cue too short to read keeps its time. A subtitle that looks crowded or blinks past after a run may need *Advanced One-Line Reshape*, which turns them on.
 
-### The English OCR repairs follow the language of the subtitle
+### The OCR repairs follow the language of the subtitle
 
-*Repair Text Errors* repairs the letters and signs that OCR misreads in English text, the same repairs [Convert Embedded Picture Subtitles to SRT Files](/manual/subtitle-tasks/convert-embedded-picture-subtitles-to-srt-files) makes when it reads a picture subtitle, so a subtitle that a person or another program read with OCR gets them too. Each repair changes only text that no correct subtitle holds:
+*Repair Text Errors* repairs the letters and signs that OCR misreads in English, French, Swedish, and Spanish text, the same repairs [Convert Embedded Picture Subtitles to SRT Files](/manual/subtitle-tasks/convert-embedded-picture-subtitles-to-srt-files) makes when it reads a picture subtitle, so a subtitle that a person or another program read with OCR gets them too. Each repair changes only text that no correct subtitle holds:
 
 | Read as | Written as |
 |---|---|
@@ -211,13 +211,28 @@ With *Merge Fast Cues* and *Split Long Cues* both on, a cue that reads too fast 
 | `Dont`, `Didnt`, `didn . t` | `Don't`, `Didn't`, `didn't` |
 | `lan` | `Ian` |
 
-Words that look like a misreading stay as they are, such as `li'l`, `Hell!`, the name `McOwen`, a season such as `S0 E1`, the name `Iam` before a capital, and `cant`, `wont`, `Ill`, and `Id`, which are words without their apostrophe.
+Words that look like a misreading stay as they are, such as `li'l`, `Hell!`, the name `McOwen`, a season such as `S0 E1`, the name `Iam` before a capital, the king `Nicolas VIII` written `Vlll`, and `cant`, `wont`, `Ill`, and `Id`, which are words without their apostrophe.
 
-These repairs run only in English text. A subtitle whose name says English, such as `.en.srt`, gets them, and so does one named `.enm.srt`, the code for Middle English, which some releases give English subtitles. One whose name says another language, such as `.it.srt`, does not. When the name says no language, Tabularr reads the subtitle's text, and repairs it only when the text reads as English or is too short to tell, so an Italian subtitle named `Show - S01E01.srt` keeps `i ragazzi` as it is.
+French, Swedish, and Spanish text get the repairs of their own language:
+
+| Language | Read as | Written as |
+|---|---|---|
+| French | `ll est`, `\|! fait`, `lls sont` | `Il est`, `Il fait`, `Ils sont` |
+| French | `Ily a`, `s'ily a` | `Il y a`, `s'il y a` |
+| French | `lci`, `lmpossible`, `ltalie` | `Ici`, `Impossible`, `Italie` |
+| French | `Je I'ai vu`, `I'homme` | `Je l'ai vu`, `l'homme` |
+| French | `Ca va`, `comme ca` | `Ça va`, `comme ça` |
+| French | `Ft alors` | `Et alors` |
+| Swedish | `SOm` | `Som` |
+| Swedish, Spanish | `g0tt`, `s0y` | `gott`, `soy` |
+
+French text keeps `Louis II`, `5 lbs`, an English `I'm` inside a French line, and `CA` in capitals, and Spanish keeps a `¡` that OCR read as `i`, because a word such as `iPhone` starts the same way.
+
+Each subtitle gets the repairs of the language its text reads as, whatever its name says, so an English subtitle named `.fr.srt` gets the English repairs and never the French ones. When the text is too short to tell its language, the name decides: a subtitle named `.en.srt` gets the English repairs, and so does one named `.enm.srt`, the code for Middle English, which some releases give English subtitles. A subtitle in a language with no list, such as an Italian one, keeps `i ragazzi` as it is, and a subtitle too short to tell whose name says no language gets no repairs.
 
 ### Lost music notes come back as notes
 
-A subtitle saved in an encoding that has no music note, such as Windows-1252, gets a question mark wherever a `♪` was, so its sung cues read `?if it told that i love` or `?Boys and things that come dime a dozen ?`. *Repair Text Errors* writes those question marks as `♪` again, in an English subtitle or one with no language that reads as English, and only when the whole subtitle shows that its notes were lost: at least three lines start with a question mark before a word, no cue holds a music note, though a lyric written between `#` signs may, and no question mark stands inside a word, as one does in `don?t` when the apostrophes were lost too. It turns a question mark that starts a word, one that stands alone after a space at the end of a line or between words, and a line of two or more question marks alone into notes. A real question mark stays, such as the first one in `doing to me? ?`, the one in `What?!`, and a cue that holds a single `?`. A subtitle in another language keeps every question mark, because in Spanish a question mark at the start of a line is more likely a lost `¿`, and in French a lost capital with an accent, such as `?a` for `Ça`.
+A subtitle saved in an encoding that has no music note, such as Windows-1252, gets a question mark wherever a `♪` was, so its sung cues read `?if it told that i love` or `?Boys and things that come dime a dozen ?`. *Repair Text Errors* writes those question marks as `♪` again, in a subtitle whose text reads as English, or whose name says English where the text is too short to tell, and only when the whole subtitle shows that its notes were lost: at least three lines start with a question mark before a word, no cue holds a music note, though a lyric written between `#` signs may, and no question mark stands inside a word, as one does in `don?t` when the apostrophes were lost too. It turns a question mark that starts a word, one that stands alone after a space at the end of a line or between words, and a line of two or more question marks alone into notes. A real question mark stays, such as the first one in `doing to me? ?`, the one in `What?!`, and a cue that holds a single `?`. A subtitle in another language keeps every question mark, because in Spanish a question mark at the start of a line is more likely a lost `¿`, and in French a lost capital with an accent, such as `?a` for `Ça`.
 
 ### Restyle Punctuation and Capitals changes correct text
 

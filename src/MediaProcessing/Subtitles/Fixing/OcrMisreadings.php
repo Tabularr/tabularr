@@ -19,6 +19,18 @@ namespace App\MediaProcessing\Subtitles\Fixing;
 final class OcrMisreadings
 {
     /**
+     * An o read as a zero inside a word, as in everyb0dy or s0y, which is a capital O before a
+     * capital. A zero that ends an override code, such as \u0 or \s0 in a tag left open before a
+     * word, stays. No word of the languages that take it holds a zero between two letters.
+     *
+     * @var array<non-empty-string, string>
+     */
+    private const array ZERO_INSIDE_A_WORD = [
+        '/(?<=\p{L})(?<!\\\\\p{L})(?<!\\\\\p{L}\p{L})0(?=\p{Lu})/u' => 'O',
+        '/(?<=\p{L})(?<!\\\\\p{L})(?<!\\\\\p{L}\p{L})0(?=\p{L})/u' => 'o',
+    ];
+
+    /**
      * The repairs of English text, in the order they run. They run only on English text, because
      * French and Italian write l' and a lone i, which the first repairs would change.
      *
@@ -56,11 +68,11 @@ final class OcrMisreadings
             '/(?<![\p{L}\p{N}\'’\-])l(?=sn[\'’]t(?![\p{L}\p{N}]))/u' => 'I',
         ],
         // A lone small i, as in i think or i'm. The i of Hawai'i and of i.e. stays, and so does an i cut off by a dash, as in Nicole, i--, which may start any word.
-        FixRule::LowercaseI->value => ['/(?<![\p{L}\p{N}<\/\-\'’.])i(?=[\'’](?:ll|m|d|ve)\b|(?![\p{L}\p{N}\'’\-]|\.\p{L}))/u' => 'I'],
-        // The ll of a contraction read as one l after a pronoun, as in I'l, or as three, as in I'lll, and three l at the end of a word, as in willl. Li'l, which writes one l, stays.
+        FixRule::LowercaseI->value => ['/(?<![\p{L}\p{N}<\/\-\'’.])(?<!\{\p{L}:)i(?=[\'’](?:ll|m|d|ve)\b|(?![\p{L}\p{N}\'’\-]|\.\p{L}))/u' => 'I'],
+        // The ll of a contraction read as one l after a pronoun, as in I'l, or as three, as in I'lll, and three l at the end of a word, as in willl. Li'l, which writes one l, stays, and so does a Roman numeral read with l, as in Vlll.
         FixRule::DoubleLMisread->value => [
             '/(?<![\p{L}\p{N}\'’])(I|[Yy]ou|[Hh]e|[Ss]he|[Ii]t|[Ww]e|[Tt]hey|[Tt]hat|[Tt]here|[Ww]ho|[Ww]hat|[Tt]his)([\'’])l(?![\p{L}\p{N}])/u' => '$1$2ll',
-            '/(?<=\p{L}|[\'’])lll(?![\p{L}\p{N}])/u' => 'll',
+            '/(?<=\p{Ll}|[\'’])lll(?![\p{L}\p{N}])/u' => 'll',
         ],
         // An exclamation mark read as a one, a small L, or a pipe right after another, as in Hey!1l, because a written line holds 1! but not !1, and one read as a small L after you, no, go, or off, as in youl!, before another, the end of the line, or a sentence that starts, because those words with an l are no word.
         FixRule::ExclamationMarkReadAsLetter->value => [
@@ -71,11 +83,10 @@ final class OcrMisreadings
         ],
         // A capital O inside a short word of small letters, as in yOu, yOur, or yOu're. A word that starts with a capital, such as McOwen, and a longer word, which two words joined by a lost space may be, as in modelOldsmobile, stay.
         FixRule::CapitalOInsideAWord->value => ['/(?<![\p{L}\p{N}\'’])(\p{Ll}{1,2})O(?=\p{Ll}{0,4}(?![\p{L}\p{N}]))/u' => '$1o'],
-        // An o read as a zero: in So, No, Go, Do, or To, as in S0 or SO0, before a word, a punctuation mark, or the end of the line, so a season such as S0 E1 stays, and between two letters, as in everyb0dy, where it is a capital O between two capitals. A zero that ends an override code, such as \u0 or \s0 in a tag left open before a word, stays.
+        // An o read as a zero: in So, No, Go, Do, or To, as in S0 or SO0, before a word, a punctuation mark, or the end of the line, so a season such as S0 E1 stays, and between two letters, as in everyb0dy, where it is a capital O before a capital. A zero that ends an override code, such as \u0 or \s0 in a tag left open before a word, stays.
         FixRule::ZeroForO->value => [
             '/(?<![\p{L}\p{N}\\\\])([SsNnGgDdTt])O?0(?=\h+(?:I\b|\p{Ll})|[,.!?]|$)/mu' => '$1o',
-            '/(?<=\p{Lu})(?<!\\\\\p{L})(?<!\\\\\p{L}\p{L})0(?=\p{Lu})/u' => 'O',
-            '/(?<=\p{L})(?<!\\\\\p{L})(?<!\\\\\p{L}\p{L})0(?=\p{L})/u' => 'o',
+            ...self::ZERO_INSIDE_A_WORD,
         ],
         // A one read after the word I, as in l1 think or |1 think.
         FixRule::OneAfterI->value => ['/(?<![\p{L}\p{N}\'’])[Il|]1(?=\h+\p{L}|[\'’](?:m|ll|d|ve)\b)/u' => 'I'],
@@ -102,6 +113,54 @@ final class OcrMisreadings
     ];
 
     /**
+     * The repairs of French text, in the order they run. A French l' is never read as I', and the
+     * words Il, Ils, Ici, and Ça are written as French writes them. Pounds after a number, as in
+     * 5 lbs, and Louis II stay.
+     *
+     * @var array<string, array<non-empty-string, string>>
+     */
+    public const array FRENCH = [
+        // Il read as ll, a capital I and a one, a pipe and an exclamation mark, or two pipes before a word, and Ils read as lls.
+        FixRule::FrenchIlMisread->value => [
+            '/(?<![\p{L}\p{N}\'’|])(?:I1|\|!|ll|\|\|)(?=\h+\p{L})/u' => 'Il',
+            '/(?<![\p{L}\p{N}\'’])lls(?![\p{L}\p{N}])/u' => 'Ils',
+        ],
+        // Il y read as one word, as in Ily or s'ily.
+        FixRule::FrenchIlYReadAsOne->value => ['/(?<![\p{L}\p{N}])([Ii])ly(?![\p{L}\p{N}])/u' => '$1l y'],
+        // A capital I read as a small L at the start of a word, before a consonant, as in lci, lmpossible, or ltalie. No French word starts with l and a consonant other than l.
+        FixRule::LetterLForCapitalI->value => ['/(?<![\p{L}\p{N}\'’\-])(?<!\d\h)l(?=[bcdfgkmnprstvz]\p{L})/u' => 'I'],
+        // The l of l' read as a capital I before a vowel or an h, as in I'homme. An English I'm or I'll inside French text stays.
+        FixRule::CapitalIForLetterL->value => ['/(?<![\p{L}\p{N}])I(?=[\'’][aeiouyhéèêàâîôû])/u' => 'l'],
+        // Ça written without its cedilla, as in Ca va. The abbreviation ca. before a year, and CA in capitals, stay.
+        FixRule::LostCedilla->value => [
+            '/(?<![\p{L}\p{N}])Ca(?![\p{L}\p{N}\'’]|\.\h?\d)/u' => 'Ça',
+            '/(?<![\p{L}\p{N}])ca(?![\p{L}\p{N}\'’]|\.\h?\d)/u' => 'ça',
+        ],
+        // Et read as Ft. Feet after a number, as in 6 Ft, stays.
+        FixRule::FtReadForEt->value => ['/(?<![\p{L}\p{N}])(?<!\d\h)Ft(?![\p{L}\p{N}])/u' => 'Et'],
+    ];
+
+    /**
+     * The repairs of Swedish text, in the order they run.
+     *
+     * @var array<string, array<non-empty-string, string>>
+     */
+    public const array SWEDISH = [
+        // A small o read as a capital after the capital that starts a word, as in SOm. A word in capitals, such as SOS, stays.
+        FixRule::CapitalOAfterACapital->value => ['/(?<![\p{L}\p{N}\'’])(\p{Lu})O(?=\p{Ll}+(?![\p{L}\p{N}]))/u' => '$1o'],
+        FixRule::ZeroForO->value => self::ZERO_INSIDE_A_WORD,
+    ];
+
+    /**
+     * The repairs of Spanish text, in the order they run.
+     *
+     * @var array<string, array<non-empty-string, string>>
+     */
+    public const array SPANISH = [
+        FixRule::ZeroForO->value => self::ZERO_INSIDE_A_WORD,
+    ];
+
+    /**
      * The repairs of one language, by the code of its Tesseract model, such as eng, each with its
      * rule, in the order they run. A language with none gives an empty list.
      *
@@ -111,6 +170,9 @@ final class OcrMisreadings
     {
         $repairs = match ($language) {
             'eng' => self::ENGLISH,
+            'fra' => self::FRENCH,
+            'swe' => self::SWEDISH,
+            'spa' => self::SPANISH,
             default => [],
         };
         $list = [];

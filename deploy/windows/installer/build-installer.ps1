@@ -883,6 +883,7 @@ foreach ($junk in @(
         'run-app.sh',               # the Linux supervisor; systemd runs it, Windows never does
         'php.posix.ini',            # the php.ini run-app.sh names; Windows renders php.windows.ini
         'notify-status.php',        # run-app.sh's status line sender for an older systemd
+        'tabularr-update.php',      # the Linux packages' root updater
         'windows\service',          # rendered per machine at install time
         'windows\tray-icons',       # compiled into TabularrTray.exe
         'git-hooks',                # tooling belonging to the repository, not the app

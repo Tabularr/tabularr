@@ -26,17 +26,20 @@ use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskDeadline;
 use App\Updates\Release;
 use App\Updates\UpdateInstaller;
+use App\Updates\UpdateRoute;
 use App\Updates\UpdateService;
 use Override;
 
 /**
- * Downloads the newest release's installer, verifies it, and starts it.
+ * Installs the newest release by the route this installation has: it downloads and verifies
+ * the Windows installer or the Mac app's disk image and starts it, or asks a Linux package's
+ * root updater, which downloads, checks, and installs the package itself.
  *
  * The last thing this task does is launch a program that stops the service this task is
  * running inside. Everything about its shape follows from that.
  *
- * The ordering matters. setup.exe checks the machine first, and a refusal there is this task's
- * failure with Setup's reason. Once it has checked, it stops the service within seconds, so
+ * The ordering matters. setup.exe, the Mac app's update script, and the root updater check
+ * first, and a refusal there is this task's failure with its reason. Once it has checked, it stops the service within seconds, so
  * this process is killed mid-sentence. The final progress emit and the returned outcome
  * therefore happen as soon as Setup says it checked and before anything else. An orphaned
  * `running` job row is the failure mode here. Nothing is attempted after that except a
@@ -44,9 +47,9 @@ use Override;
  *
  * It refuses four things.
  *
- * It refuses to run on anything but Windows. Debian updates through apt and Docker by
- * pulling a tag, so there is no setup.exe to run and pretending otherwise would fail late
- * and confusingly.
+ * It refuses to run where the installation has no way to update itself, such as a container,
+ * which updates by pulling an image, and the Homebrew server, which updates with brew.
+ * {@see UpdateInstaller::route()} names the routes.
  *
  * It refuses to install without a fresh hash. The release is re-read from the feed at press
  * time rather than taken from the check's recorded state. See
@@ -146,12 +149,16 @@ class InstallUpdateSystemTask implements ExecutableTask
 
         /** @var Release $release */
         $release = $found->getValue();
-        $artifact = $release->file(ReleaseFile::Windows);
+        $route = $this->installer->route();
+        if ($route === UpdateRoute::LinuxPackage) {
+            return $this->askTheRootUpdater($release, $reporter);
+        }
+        $artifact = $release->file($route === UpdateRoute::MacApp ? ReleaseFile::MacApp : ReleaseFile::Windows);
         if ($artifact === null) {
             // releaseToApply() already excluded this. It is restated because the type says
             // the value can be null and a null dereference here would happen on someone
             // else's machine.
-            $message = 'Release ' . $release->version . ' publishes no Windows installer.';
+            $message = 'Release ' . $release->version . ' publishes no ' . ($route === UpdateRoute::MacApp ? 'disk image of the Mac app.' : 'Windows installer.');
             $reporter->emit('failed', 100, $message, null, 'error');
 
             return Result::unexpectedValueFailure($message)->withCategory(LogCategory::forClass(self::class));
@@ -217,7 +224,7 @@ class InstallUpdateSystemTask implements ExecutableTask
 
         // The launch is never stopped partway, so no deadline may reach its command.
         $this->deadline->endRun();
-        $launch = $this->installer->launch($installerPath)->log($this->resultHandler, __METHOD__);
+        $launch = $this->installer->launch($installerPath, $release->version)->log($this->resultHandler, __METHOD__);
         if ($launch->isFailure()) {
             $reporter->emit('failed', 100, ReaderMessage::of($launch), null, 'error');
 
@@ -245,6 +252,51 @@ class InstallUpdateSystemTask implements ExecutableTask
         // Best-effort, and last. A stack of 45 MB installers in the data root is untidy,
         // and failing an update over tidiness would be absurd.
         $this->installer->pruneStaging($installerPath);
+
+        return Result::successWithObject(new SystemTaskOutcome($summary), $summary)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Asks a Linux package's root updater for the release and waits until it says it checked it.
+     *
+     * The updater runs as root, reads the signed feed itself, downloads and checks the package,
+     * and runs the package manager, which stops this service. It trusts nothing this process
+     * hands it but the channel, so nothing is downloaded here. Its `checked` comes before the
+     * package manager runs, which leaves this run the seconds it needs to write its closing state.
+     *
+     * @return Result<TaskOutcome|null>
+     */
+    private function askTheRootUpdater(Release $release, TaskProgressReporter $reporter): Result
+    {
+        $stopped = $this->deadline->runLimitFailure();
+        if ($stopped !== null) {
+            return $stopped;
+        }
+        $reporter->emit('running', 10, sprintf("Tabularr's updater is downloading and checking %s...", $release->version), null, 'info');
+
+        // Once asked, the updater finishes whatever this run does, so no deadline may stop the wait.
+        $this->deadline->endRun();
+        $asked = $this->installer->requestRootUpdate($release->channel)->log($this->resultHandler, __METHOD__);
+        if ($asked->isFailure()) {
+            $reporter->emit('failed', 100, ReaderMessage::of($asked), null, 'error');
+
+            return $asked;
+        }
+
+        $checked = $this->installer->awaitRootUpdate(Cast::toString($asked->getValue()))->log($this->resultHandler, __METHOD__);
+        if ($checked->isFailure()) {
+            $reporter->emit('failed', 100, ReaderMessage::of($checked), null, 'error');
+
+            return $checked;
+        }
+
+        $summary = sprintf(
+            "Tabularr's updater checked %s and is installing it (this installation runs %s). Tabularr restarts on the new version, so reload the page in a moment.",
+            Cast::toString($checked->getValue()),
+            AppVersion::full(),
+        );
+        $reporter->emit('running', 100, $summary, null, 'info');
+        $this->logger->warning($summary, LogCategory::forClass(self::class));
 
         return Result::successWithObject(new SystemTaskOutcome($summary), $summary)->withCategory(LogCategory::forClass(self::class));
     }
@@ -302,11 +354,13 @@ class InstallUpdateSystemTask implements ExecutableTask
             return Result::success('Nothing else is running.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
+        // The reason stays out of the message, because an update replaces the program files a
+        // running task works from and would leave the installation half old and half new.
         return Result::commandFailure(sprintf(
-            '%s still running, so the update was not started. Updating replaces '
-            . 'the program files those tasks are executing from, which would leave the installation '
-            . 'half-updated. Let them finish (or cancel them) and press Update again.',
+            '%s still running, so the update was not started. Let %s finish, or stop %s on the Tasks page, and choose Install Update again.',
             $this->runningTasks->describe($labels),
+            count($labels) === 1 ? 'it' : 'them',
+            count($labels) === 1 ? 'it' : 'them',
         ), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
     }
 

@@ -37,13 +37,12 @@ final class HostPackageTest extends TestCase
     }
 
     /**
-     * The Linux package report asks about every binary but fswatch, which only a Mac uses, and
-     * Tesseract, which only the task that reads picture subtitles needs, so a server without it is
-     * not short of anything the report would name.
+     * The Linux package report asks about every binary but fswatch, which only a Mac uses, so its
+     * command installs everything the install guides list, Tesseract included.
      */
     public function testTheBinariesAreTheOnesTheReportAsksPathAbout(): void
     {
-        $linuxPackages = array_values(array_filter(HostPackage::cases(), static fn(HostPackage $package): bool => $package !== HostPackage::Fswatch && $package !== HostPackage::Tesseract));
+        $linuxPackages = array_values(array_filter(HostPackage::cases(), static fn(HostPackage $package): bool => $package !== HostPackage::Fswatch));
 
         self::assertSame(
             PackageToolReport::BINARIES,

@@ -13,6 +13,9 @@ remove | deconfigure)
         # unit is sized for that wait. deb-systemd-invoke asks /usr/sbin/policy-rc.d first, as
         # postinst does for a start.
         deb-systemd-invoke stop tabularr.service || true
+        # The root updater's watch. Its one-shot service is not stopped, because a remove never
+        # runs inside it.
+        deb-systemd-invoke stop tabularr-update.path >/dev/null 2>&1 || true
     fi
     ;;
 upgrade | failed-upgrade)

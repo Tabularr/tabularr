@@ -31,6 +31,9 @@ final class SystemRoutes
         // `system:memory` token, which no user can mint. It is the app's own housekeeping,
         // so it is private and reached over HTTP like any other request.
         $router->post(WorkerActivity::RELEASE_PROBE_PATH, fn(Request $r): Response => $systemMemoryApiController->release($r));
+        // The presence note an open page sends while a person acts in it and sends nothing else,
+        // which the kernel counts as use before it gets here, so Release Idle Memory waits.
+        $router->get(WorkerActivity::PRESENCE_PATH, fn(Request $r): Response => new Response('', 204, ['Cache-Control' => 'no-store']));
 
         // The Status settings page, holding the health list and the version details.
         $router->get('/settings/status', fn(Request $r): Response => $settingsStatusController->index($r));

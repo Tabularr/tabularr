@@ -124,6 +124,13 @@ install -D -m 0644 "$APP_ROOT/deploy/linux/tabularr.service" \
 # writes it only where systemd is 243 or newer, as the spec's %post says.
 install -D -m 0644 "$APP_ROOT/deploy/linux/tabularr.service.d/oom-policy.conf" \
     "$STAGE/usr/lib/systemd/system/tabularr.service.d/oom-policy.conf"
+
+# The root updater's two units: the path unit that watches for the request Install Update writes,
+# and the one-shot service that installs the newest signed release as root. deploy/tabularr-update.php
+# says what the updater trusts.
+for unit in tabularr-update.path tabularr-update.service; do
+    install -D -m 0644 "$APP_ROOT/deploy/linux/$unit" "$STAGE/usr/lib/systemd/system/$unit"
+done
 install -D -m 0644 "$ARCH_DIR/tabularr.sysusers" "$STAGE/usr/lib/sysusers.d/tabularr.conf"
 install -D -m 0644 "$ARCH_DIR/tabularr.tmpfiles" "$STAGE/usr/lib/tmpfiles.d/tabularr.conf"
 install -D -m 0644 "$APP_ROOT/LICENSE" \
@@ -184,7 +191,7 @@ mv "$BUILT" "$PKG_OUT"
 log "built $PKG_OUT ($(du -h "$PKG_OUT" | cut -f1))"
 
 LEAKED="$(grep '^/opt/tabularr/deploy/' "$OUT/files.txt" \
-    | grep -Ev '/deploy/?$|/deploy/run-app\.sh$|/deploy/php\.posix\.ini$|/deploy/check-runtime-extensions\.php$|/deploy/notify-status\.php$' || true)"
+    | grep -Ev '/deploy/?$|/deploy/run-app\.sh$|/deploy/php\.posix\.ini$|/deploy/check-runtime-extensions\.php$|/deploy/notify-status\.php$|/deploy/tabularr-update\.php$' || true)"
 if [ -n "$LEAKED" ]; then
     echo "[build-arch] warning: unexpected deploy/ entries in the package:" >&2
     echo "$LEAKED" >&2

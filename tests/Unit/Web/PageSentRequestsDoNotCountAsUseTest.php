@@ -113,6 +113,36 @@ final class PageSentRequestsDoNotCountAsUseTest extends TestCase
         self::assertSame(1, substr_count($kernel, '->stampRequest()'), 'No other line stamps the worker.');
     }
 
+    /**
+     * A person who types a long text into a dialog's form, or watches a video the browser has
+     * already loaded, sends nothing for minutes, so the page sends a presence note once a minute
+     * while the person acts. The note moves both clocks as any request of a person's does.
+     */
+    public function testThePresenceNoteMovesTheStampAndTheWorkersClock(): void
+    {
+        [$stamp, $worker] = $this->idleTier();
+        $this->serve(new Request('GET', WorkerActivity::PRESENCE_PATH, [], ['Accept' => '*/*']), $stamp, $worker);
+
+        self::assertNotNull($stamp->lastActivityAt());
+        self::assertFalse($worker->hasReleasedSinceLastRequest());
+    }
+
+    /**
+     * The page sends its note to the path the server answers, and the server answers it with a
+     * GET that does nothing else, so a note costs one empty answer.
+     */
+    public function testThePageSendsItsPresenceNoteToTheRouteTheServerAnswers(): void
+    {
+        $module = (string) file_get_contents(self::ROOT . '/web/assets/js/app/page-sent-requests.js');
+        self::assertStringContainsString('export const PRESENCE_PATH = "' . WorkerActivity::PRESENCE_PATH . '";', $module);
+
+        $routes = (string) file_get_contents(self::ROOT . '/src/Web/Routing/SystemRoutes.php');
+        self::assertStringContainsString(
+            "\$router->get(WorkerActivity::PRESENCE_PATH, fn(Request \$r): Response => new Response('', 204, ['Cache-Control' => 'no-store']));",
+            $routes,
+        );
+    }
+
     /** The page sets the header the server reads, by the same name. */
     public function testThePageSetsTheHeaderTheServerReads(): void
     {

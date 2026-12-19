@@ -70,6 +70,13 @@ final class UpdateManifestParser
 
     private const int MAX_URL_LENGTH = 512;
 
+    /** The most versions and entries a release's Before You Update list is read for, and the longest entry. */
+    private const int MAX_BEFORE_VERSIONS = 50;
+
+    private const int MAX_BEFORE_ITEMS = 20;
+
+    private const int MAX_BEFORE_LENGTH = 600;
+
     /** @return Result<UpdateManifest|null> */
     public function parse(string $json): Result
     {
@@ -191,7 +198,37 @@ final class UpdateManifestParser
             releasedOn: preg_match('/^\d{4}-\d{2}-\d{2}$/D', $releasedOn) === 1 ? $releasedOn : '',
             notesUrl: $this->httpsUrl($entry['notes_url'] ?? ''),
             files: $files,
+            beforeYouUpdate: $this->beforeYouUpdate($entry['before_you_update'] ?? null),
         );
+    }
+
+    /**
+     * What each version asks before an update, by the version, from a list of blocks that each
+     * name a version and the titles of its entries. A block or an entry that is not one is left out.
+     *
+     * @return array<string, list<string>>
+     */
+    private function beforeYouUpdate(mixed $blocks): array
+    {
+        $versions = [];
+        foreach (is_array($blocks) ? array_slice($blocks, 0, self::MAX_BEFORE_VERSIONS) : [] as $block) {
+            $version = is_array($block) ? trim(Cast::toString($block['version'] ?? '')) : '';
+            if (strlen($version) > self::MAX_VERSION_LENGTH || preg_match(self::VERSION_PATTERN, $version) !== 1) {
+                continue;
+            }
+            $items = [];
+            foreach (is_array($block['items'] ?? null) ? array_slice($block['items'], 0, self::MAX_BEFORE_ITEMS) : [] as $item) {
+                $text = is_string($item) ? trim($item) : '';
+                if ($text !== '' && mb_strlen($text) <= self::MAX_BEFORE_LENGTH) {
+                    $items[] = $text;
+                }
+            }
+            if ($items !== []) {
+                $versions[$version] = $items;
+            }
+        }
+
+        return $versions;
     }
 
     /**

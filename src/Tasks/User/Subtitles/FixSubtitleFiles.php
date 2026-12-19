@@ -250,7 +250,7 @@ class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInte
         // rule under one of them. The first changes no correct text, so a subtitle from a disc
         // or a streaming service passes through it unchanged, and FixRuleTierTest holds it so.
         ['key'         => 'normalize_text', 'type' => 'checkbox', 'label' => 'Repair Text Errors',
-            'description' => 'Mistakes that no correct subtitle holds are repaired: characters that a wrong encoding broke, escape codes such as &amp; and \N, italic tags that are never closed or are empty, and letters that OCR misread in English, such as l\'m for I\'m, yOu for you, and Dont for Don\'t. A subtitle from a disc or a streaming service stays as it is.',
+            'description' => 'Mistakes that no correct subtitle holds are repaired: characters that a wrong encoding broke, escape codes such as &amp; and \N, italic tags that are never closed or are empty, and letters that OCR misread in English, French, Swedish, or Spanish, such as l\'m for I\'m, yOu for you, Dont for Don\'t, and lci for Ici. A subtitle from a disc or a streaming service stays as it is.',
             'heading'     => 'Text Rewrites'],
         ['key'         => 'restyle_text', 'type' => 'checkbox', 'label' => 'Restyle Punctuation and Capitals',
             'description' => 'The punctuation, quotation marks, capital letters, dialogue dashes, and spacing of every cue are rewritten into one style, which suits a subtitle read from images or written by fans. It also changes correct text, such as the curly quotation marks of a streaming service, the small letters of a sound description, and a sentence that continues from the cue before, so it is off by default.',
@@ -508,7 +508,7 @@ class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInte
         // The fixer reads the cleaned copy, and its lost music notes are told by the cues before
         // the clean, because the clean turns a lyric between # signs into one between notes. The
         // copy's name holds a unique segment where the language was, so the fixer reads the
-        // subtitle's own name for the language of its English repairs.
+        // subtitle's own name for the language of its OCR repairs where the text cannot tell it.
         $originalLines = $cleanedFile?->getOriginalLines() ?? [];
         $textBeforeClean = $originalLines === [] ? null : implode("\n", array_map(static fn(SubtitleLine $line): string => $line->getText(), $originalLines));
         $fixResult = $this->subFixerRunner->fixFile($tempPath, $this->optionsMapper->map($taskOptions), $textBeforeClean, $realPath)

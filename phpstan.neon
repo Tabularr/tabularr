@@ -46,6 +46,9 @@ parameters:
         - tools/phpstan-bootstrap.php
     scanFiles:
         - tools/data-consistency.php
+        # RootUpdaterTest requires the Linux packages' root updater, which runs on its own as root
+        # and so stays outside the architecture rules written for application code.
+        - deploy/tabularr-update.php
         # `tests/bootstrap.php` calls lower_cpu_priority() from this file.
         - tools/cpu-priority.php
         # `tools/` is not analyzed, but IconCatalogConsistencyTest require_once's this
@@ -984,6 +987,9 @@ services:
                 # Tesseract never reads half of one.
                 - App\Tools\Provisioning\OcrModelInstaller
                 - App\Updates\UpdateInstaller
+                # The update request is renamed into place in the service's own runtime folder,
+                # so the root updater never reads half of one. It moves no media.
+                - App\Updates\LinuxRootUpdate
         tags:
             - phpstan.rules.rule
     -
@@ -1066,8 +1072,8 @@ services:
                 # only the resolver gives, the receipts of the address check's codes, a person's request that
                 # the background runner release its memory, the background runner's first start that the
                 # startup wait counts from, the marker that names
-                # the checkout whose code owns a development data root's database copy, and the data root's
-                # own folders.
+                # the checkout whose code owns a development data root's database copy, the markers of the
+                # work a launch runs once, and the data root's own folders.
                 - App\Backup\Recovery\NewerDataRestore
                 - App\Backup\Recovery\BackgroundRestore
                 - App\Backup\Recovery\BackgroundRestoreLauncher
@@ -1094,6 +1100,7 @@ services:
                 - App\Core\Diagnostics\RunnerReleaseRequest
                 - App\Core\Diagnostics\WebTierActivityStamp
                 - App\Core\Files\SilentShares
+                - App\Core\Lifecycle\LaunchLatch
                 - App\Core\Lifecycle\PowerIntentFile
                 # A php -S server's answers between its requests, one small file of its own under the
                 # system temp folder, which no library and no other account reads.
@@ -1138,6 +1145,8 @@ services:
                 - App\Tools\Provisioning\ToolInstaller
                 - App\Tools\Provisioning\OcrModelInstaller
                 - App\Updates\UpdateInstaller
+                # The update request in /run/tabularr, which only root reads.
+                - App\Updates\LinuxRootUpdate
                 - App\Web\PlexProvider\PlexProviderActivity
                 - App\Web\PlexProvider\PlexProviderHostAddresses
                 - App\Web\Query\FolderCountLock

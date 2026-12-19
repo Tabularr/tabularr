@@ -808,6 +808,36 @@ final class PrepareReleaseTest extends TestCase
         self::assertSame(['1.1.0.13100-beta', '1.0.0.13000'], $feed('1.1.0.13100-beta'));
     }
 
+    /** The release carries what each released version asks before an update, which the app shows before it installs. */
+    public function testTheFeedCarriesWhatEachVersionAsksBeforeYouUpdate(): void
+    {
+        $writer = new ReleaseWriter($this->facts(), new ReleaseInputs($this->facts(), [$this->folder])->found, '2026-12-01', false, [
+            '0.1.0-beta' => ['Sign in again after the update.'],
+            '0.2.0-beta' => ['Change your scripts first.'],
+        ]);
+        $manifest = new UpdateManifestParser()->parse($writer->feed(self::served('{"schema":1,"channels":{}}')))->getValue();
+
+        self::assertInstanceOf(UpdateManifest::class, $manifest);
+        self::assertSame(
+            ['0.1.0-beta' => ['Sign in again after the update.'], '0.2.0-beta' => ['Change your scripts first.']],
+            $manifest->forChannel('beta')?->beforeYouUpdate,
+        );
+    }
+
+    /** Each released version's Before You Update titles are read from CHANGELOG.md, oldest first, and Unreleased is left out. */
+    public function testBeforeYouUpdateIsReadFromEachReleasedVersion(): void
+    {
+        $changelog = "# Changelog\n\n## [Unreleased]\n\n### Before You Update\n\n- **Tasks — Not released yet.** Text.\n\n"
+            . "## [0.2.0-beta] - 2026-12-12\n\nThe second beta.\n\n### Before You Update\n\n- **Library — Shorten Long Filenames is now Shorten Long Paths,\n  and it keeps characters.** Set it again.\n\n### Fixed\n\n- **UI — A fix.** Text.\n\n"
+            . "## [0.1.5-beta] - 2026-12-08\n\nA fix.\n\n### Fixed\n\n- **UI — Nothing to do.** Text.\n\n"
+            . "## [0.1.0-beta] - 2026-12-03\n\nThe first beta.\n\n### Before You Update\n\n- **Security — you sign in once more.** Text.\n";
+
+        self::assertSame(
+            ['0.1.0-beta' => ['You sign in once more.'], '0.2.0-beta' => ['Shorten Long Filenames is now Shorten Long Paths, and it keeps characters.']],
+            ReleasePost::beforeYouUpdate($changelog),
+        );
+    }
+
     /** @return iterable<string, array{string}> */
     public static function unreadableFeeds(): iterable
     {

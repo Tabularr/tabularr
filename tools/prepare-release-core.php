@@ -1986,12 +1986,15 @@ final readonly class ReleaseWriter
 
     /**
      * @param array<string, ReleaseInput> $inputs
+     * @param array<string, list<string>> $beforeYouUpdate What each released version asks before an
+     *                                                     update, from {@see ReleasePost::beforeYouUpdate()}.
      */
     public function __construct(
         private ReleaseFacts $facts,
         private array $inputs,
         private string $date,
         private bool $dryRun,
+        private array $beforeYouUpdate = [],
     ) {}
 
     /**
@@ -2092,6 +2095,13 @@ final readonly class ReleaseWriter
             'notes_url' => $this->facts->notesUrl(),
             'files'     => $entries,
         ];
+        $asked = [];
+        foreach ($this->beforeYouUpdate as $version => $items) {
+            $asked[] = ['version' => $version, 'items' => $items];
+        }
+        if ($asked !== []) {
+            $entry['before_you_update'] = $asked;
+        }
         $channels[$this->facts->channel] = $entry;
         foreach ($this->facts->channel === AppVersion::STABLE_CHANNEL ? $channels : [] as $channel => $other) {
             $version = is_array($other) && is_string($other['version'] ?? null) ? $other['version'] : '';
@@ -2395,6 +2405,29 @@ final readonly class ReleasePost
         }
 
         return array_values(array_filter($highlights, is_string(...)));
+    }
+
+    /**
+     * The titles of each released version's Before You Update entries, by the release, oldest
+     * first, which the feed carries so an install shows what the versions it skips ask before it
+     * updates. Unreleased has no date in its heading, so it is left out.
+     *
+     * @return array<string, list<string>>
+     */
+    public static function beforeYouUpdate(string $changelog): array
+    {
+        $changelog = str_replace("\r\n", "\n", $changelog);
+        preg_match_all('/^## \[([^\]]+)\] - \d{4}-\d{2}-\d{2}$/m', $changelog, $headings);
+        $versions = [];
+        foreach (array_reverse($headings[1]) as $release) {
+            // The app shows the titles as plain text, where a code span's backticks would stand as they are.
+            $titles = str_replace('`', '', self::titles(self::sections($release, $changelog)['Before You Update'] ?? ''));
+            if ($titles !== []) {
+                $versions[$release] = $titles;
+            }
+        }
+
+        return $versions;
     }
 
     /** @return list<string> The titles of a section's entries, without those that tell a user nothing. */

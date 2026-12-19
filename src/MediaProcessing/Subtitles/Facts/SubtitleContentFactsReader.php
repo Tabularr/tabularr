@@ -30,14 +30,15 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
  *
  * The checks that Fix Subtitles answers, such as lines longer than the wrap length, are counted by
  * {@see SubtitleFixChecks} in the same read, so a subtitle is read once when it arrives and never
- * while the page draws. The fixer repairs letters that a scan of English text misread only in a
- * subtitle whose name claims English or no language. The facts know no name, so the reader gives
- * the checks the language the detector names, and a correct subtitle in Italian or Polish, which
- * write "i" as a word, raises no text error. The checks take the language even when the detector
- * is not sure of it, because Croatian and Serbian read too alike to tell apart and neither is
- * English, and a text too short to name one counts as one whose name claims no language, through
- * {@see \App\MediaProcessing\Subtitles\Analysis\Language\LanguageDetection::nameableLanguage()},
- * which Fix Subtitle Files reads a nameless subtitle with too.
+ * while the page draws. The fixer repairs the letters that OCR misreads with the list of the
+ * language the subtitle's text reads as, and with the list of the language its name claims where
+ * the text is too short to tell. The facts know no name, so the reader gives the checks the
+ * language the detector names in place of a name, and a correct subtitle in Italian or Polish,
+ * which write "i" as a word, raises no text error. The checks take the language even when the
+ * detector is not sure of it, because Croatian and Serbian read too alike to tell apart and neither
+ * is English, and a text too short to name one counts as one whose name claims no language, which
+ * gets no list, through
+ * {@see \App\MediaProcessing\Subtitles\Analysis\Language\LanguageDetection::nameableLanguage()}.
  *
  * The language of the cues' text is read as the task that checks subtitle languages reads it,
  * through {@see LanguageTagChecker::cueText()} and the same {@see TextLanguageDetector}, so the

@@ -120,6 +120,10 @@ final class UpdateService
             default                                                    => UpdateAvailability::UpToDate,
         };
 
+        // Offered only when there is something to apply, this platform can apply it, and the
+        // release publishes a file for it.
+        $applicable = $canApply && $state === UpdateAvailability::Available && $recorded->fileUrl !== '';
+
         return new UpdateStatus(
             state: $state,
             currentVersion: $current,
@@ -128,14 +132,34 @@ final class UpdateService
             checkedAt: $recorded->checkedAt,
             notesUrl: $recorded->notesUrl,
             error: $recorded->error,
-            // Offered only when there is something to apply, this platform can apply it, and
-            // the release publishes a file for it.
-            canApply: $canApply && $state === UpdateAvailability::Available && $recorded->fileUrl !== '',
+            canApply: $applicable,
             appliesByHandOff: $byHandOff,
             refusal: $this->installer->lastRefusal(),
             fileUrl: $recorded->fileUrl,
             fileSha256: $recorded->fileSha256,
+            beforeYouUpdate: $state === UpdateAvailability::Available ? self::askedBefore($recorded->beforeYouUpdate, $current, $recorded->latestVersion) : [],
+            installSentence: $applicable ? $this->installer->installSentence() : '',
         );
+    }
+
+    /**
+     * What the versions after the running one, up to the release, ask before an update, oldest
+     * version first, because a person who skips versions meets each of their changes.
+     *
+     * @param array<string, list<string>> $versions
+     * @return list<string>
+     */
+    private static function askedBefore(array $versions, string $current, string $latest): array
+    {
+        uksort($versions, AppVersion::compare(...));
+        $asked = [];
+        foreach ($versions as $version => $items) {
+            if (AppVersion::isNewerThan($version, $current) && !AppVersion::isNewerThan($version, $latest)) {
+                array_push($asked, ...$items);
+            }
+        }
+
+        return $asked;
     }
 
     /**
@@ -211,7 +235,7 @@ final class UpdateService
             $release->version,
         ), LogCategory::forClass(self::class));
 
-        return Result::successWithObject($status, $this->summary($status), LogLevel::Info);
+        return Result::successWithObject($status, $status->checkSummary(), LogLevel::Info);
     }
 
     /**
@@ -237,6 +261,7 @@ final class UpdateService
             $release === null ? '' : $release->version,
             $release === null ? '' : $release->notesUrl,
             $release?->file($this->packageManager->releaseFile()),
+            $release === null ? [] : $release->beforeYouUpdate,
         )->log($this->resultHandler, __METHOD__);
 
         if ($release !== null) {
@@ -302,10 +327,20 @@ final class UpdateService
             ), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
-        if ($release->file(ReleaseFile::Windows) === null) {
+        // The file this host installs, which the Linux root updater downloads itself and the other
+        // routes here. A release that publishes none for this host has nothing to install on it.
+        $file = $this->packageManager->releaseFile() ?? ReleaseFile::Windows;
+        if ($release->file($file) === null) {
             return Result::unexpectedValueFailure(sprintf(
-                'Release %s publishes no Windows installer.',
+                'Release %s publishes no %s.',
                 $release->version,
+                match ($file) {
+                    ReleaseFile::MacApp => 'disk image of the Mac app',
+                    ReleaseFile::Deb    => '.deb package',
+                    ReleaseFile::Rpm    => '.rpm package',
+                    ReleaseFile::Arch   => 'Arch Linux package',
+                    default             => 'Windows installer',
+                },
             ), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -315,22 +350,5 @@ final class UpdateService
     private function now(): string
     {
         return (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d H:i:s');
-    }
-
-    private function summary(UpdateStatus $status): string
-    {
-        return match ($status->state) {
-            UpdateAvailability::Available => sprintf(
-                'Update available: %s (running %s).',
-                $status->latestVersion,
-                $status->currentVersion,
-            ),
-            UpdateAvailability::UpToDate => sprintf(
-                '%s is the newest release on the %s channel.',
-                $status->currentVersion,
-                $status->channel,
-            ),
-            default => 'Update check completed.',
-        };
     }
 }

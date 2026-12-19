@@ -41,6 +41,7 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryRepository;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckKind;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckRow;
 use App\MediaProcessing\Subtitles\Speech\SpeechChecks;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting;
@@ -644,7 +645,10 @@ readonly class NewSubtitleRows implements NewSubtitleReads
         // its row is drawn again when MediaInfo's read of the video is stored.
         $namedByFile = $video !== null && NewSubtitleRowText::episode($listing) === ''
             && NewSubtitleRowText::release($video['quality'], $video['resolution']) === '' && $video['fileName'] !== '';
-        $facts = SubtitleRowFacts::describe($content, $video['lengthMs'] ?? null, $video['fps'] ?? null, SubtitleLineCoverage::runsTheWholeVideo($forced, $trackTitle), $comparison, $this->textLanguage($content, $languageCode), $readFailed);
+        // A check against the audio that has run, whatever it found, answers what a comparison
+        // that is not sure leaves open, so the row says nothing of such a comparison.
+        $audioChecked = $speech !== null && $speech->check->kind() !== SpeechCheckKind::Waiting;
+        $facts = SubtitleRowFacts::describe($content, $video['lengthMs'] ?? null, $video['fps'] ?? null, SubtitleLineCoverage::runsTheWholeVideo($forced, $trackTitle), $comparison, $this->textLanguage($content, $languageCode), $readFailed, $audioChecked);
         $alerts = NewSubtitleAlerts::of($listing->reason, $facts, $speech?->check, $speechSetting, $comparedVideo !== null && !$unreadable, $video !== null);
         // Whether the timing of the subtitle is in question: a comparison found it off, or could
         // not say, or had nothing to compare with. Such a row also links to the setting that

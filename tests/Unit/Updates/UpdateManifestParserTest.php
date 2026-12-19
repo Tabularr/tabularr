@@ -559,4 +559,29 @@ final class UpdateManifestParserTest extends TestCase
         }
     }
 
+    /**
+     * A release names what each version asks a person to do before they update, so an install
+     * shows the entries of the versions it skips before it installs the release.
+     */
+    public function testAReleaseNamesWhatEachVersionAsksBeforeYouUpdate(): void
+    {
+        $channel = $this->betaChannel();
+        $channel['before_you_update'] = [
+            ['version' => '0.1.0-beta', 'items' => ['Sign in again after the update.', 5]],
+            ['version' => 'not a version', 'items' => ['Dropped.']],
+            ['version' => '0.2.0-beta', 'items' => ['Change your scripts first.', str_repeat('x', 601)]],
+            'not a block',
+        ];
+
+        self::assertSame(
+            ['0.1.0-beta' => ['Sign in again after the update.'], '0.2.0-beta' => ['Change your scripts first.']],
+            $this->betaRelease(['beta' => $channel])->beforeYouUpdate,
+        );
+    }
+
+    /** A release without the list asks nothing before an update. */
+    public function testAReleaseWithoutTheListAsksNothing(): void
+    {
+        self::assertSame([], $this->betaRelease(['beta' => $this->betaChannel()])->beforeYouUpdate);
+    }
 }

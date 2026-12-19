@@ -35,6 +35,7 @@ final class FailedSystemRunLinesTest extends TestCase
         'InstallUpdateSystemTask.php ReaderMessage::of($downloaded)' => 'The download\'s sentence for a reader.',
         'InstallUpdateSystemTask.php ReaderMessage::of($launch)' => 'The installer\'s sentence for a reader.',
         'InstallUpdateSystemTask.php ReaderMessage::of($checked)' => 'The update check\'s sentence for a reader.',
+        'InstallUpdateSystemTask.php ReaderMessage::of($asked)' => 'The sentence that says the root updater could not be asked and what to do.',
         'MatcherCalibrationSystemTask.php ReaderMessage::of($run)' => 'A development tool\'s line, which a developer reads.',
         'UpdateCheckSystemTask.php ReaderMessage::of($result)' => 'The update check\'s sentence for a reader.',
     ];

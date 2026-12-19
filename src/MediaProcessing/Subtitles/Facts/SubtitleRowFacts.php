@@ -23,6 +23,12 @@ use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagVerdict;
  * of the timing comparison's note that it has too few lines, which May be forced says already. It
  * never says that lines are missing, because a forced subtitle has none in most of the video.
  *
+ * A timing comparison that is not sure, Too few lines or Timing unclear, is a note only until the
+ * audio has checked the subtitle. Once a check against the audio has run, whatever it found, the
+ * row says nothing of the comparison, because the check against the audio answers what the note
+ * leaves open, and its own alert or the green check says what it found. A comparison that found
+ * an offset or a speed change stays, because it names a change Basic Sync makes.
+ *
  * A check of the text that did not run, or that could not decide, is a fact too, drawn muted,
  * because the row's green check says that every check ran and found nothing: Not all checked
  * where the cleaner did not run, as on a track whose text is not read yet or a picture subtitle,
@@ -88,6 +94,7 @@ final readonly class SubtitleRowFacts
         public ?int $videoMs = null,
         public bool $wholeVideo = true,
         public string $readFailed = '',
+        public bool $audioChecked = false,
     ) {}
 
     /**
@@ -97,11 +104,12 @@ final readonly class SubtitleRowFacts
      * @param SubtitleComparison|null $comparison how the timing compares with a track inside the video, or null when it is not compared, as for a subtitle with no readable cues
      * @param SubtitleTextLanguage|null $language how the language of the text compares with the tag's, or null when the text was not read, as for an image subtitle
      * @param string $readFailed why the cues or the lines are not read, and when they are read again, after a read that failed and comes again, or ''
+     * @param bool $audioChecked whether a check against the audio has run on the subtitle, whatever it found, which a check that waits has not
      */
-    public static function describe(?SubtitleContentFacts $facts, ?int $videoMs, ?float $videoFps, bool $wholeVideo = true, ?SubtitleComparison $comparison = null, ?SubtitleTextLanguage $language = null, string $readFailed = ''): self
+    public static function describe(?SubtitleContentFacts $facts, ?int $videoMs, ?float $videoFps, bool $wholeVideo = true, ?SubtitleComparison $comparison = null, ?SubtitleTextLanguage $language = null, string $readFailed = '', bool $audioChecked = false): self
     {
         if ($facts === null) {
-            return new self(false, null, null, readFailed: $readFailed);
+            return new self(false, null, null, readFailed: $readFailed, audioChecked: $audioChecked);
         }
         $counts = $comparison?->lines;
         $mayBeForced = $wholeVideo && $counts !== null && $facts->unreadable === '' && $facts->cueCount > 0
@@ -113,7 +121,7 @@ final readonly class SubtitleRowFacts
             $timing = new SubtitleTimingReading($timing->kind, $timing->label, $timing->sentence);
         }
 
-        return new self($comparison === null || !$comparison->isPending(), $timing, $facts, $comparison, $language, $mayBeForced, $videoMs, $wholeVideo, $readFailed);
+        return new self($comparison === null || !$comparison->isPending(), $timing, $facts, $comparison, $language, $mayBeForced, $videoMs, $wholeVideo, $readFailed, $audioChecked);
     }
 
     /**
@@ -142,9 +150,10 @@ final readonly class SubtitleRowFacts
         )];
         $comparison = $this->comparison;
         // A subtitle that may be forced shows no note that the comparison found too few lines,
-        // because May be forced says that already.
+        // because May be forced says that already, and a comparison that is not sure says nothing
+        // once the audio has checked the subtitle.
         if ($comparison !== null && $comparison->shows() && $timing->kind !== SubtitleTimingKind::Unreadable && $timing->kind !== SubtitleTimingKind::NoCues
-            && !($this->mayBeForced && $comparison->hadTooFewLines())) {
+            && !($this->mayBeForced && $comparison->hadTooFewLines()) && !($this->audioChecked && $comparison->isNote())) {
             $sync = $comparison->basicSync();
             $facts[] = self::fact(self::COMPARE_KIND, $comparison->label(), $comparison->sentence(), $comparison->warns(), $comparison->isPending(), $sync['speed']->value ?? null, $comparison->isNote(), $sync['offset'] ?? null);
         }
