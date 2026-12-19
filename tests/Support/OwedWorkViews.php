@@ -24,9 +24,10 @@ final class OwedWorkViews
     /** The views this class creates, which a test that takes the ledger away drops first. */
     public const array VIEWS = ['owed_title_merges', 'owed_connection_title_merges', 'owed_file_dates', 'owed_media_manager_paths', 'owed_trash_records'];
 
+    /** Drops these views and those of {@see RuntimeOwedWorkViews}, which {@see create()} makes too. */
     public static function drop(SqliteConnection $db): void
     {
-        foreach (self::VIEWS as $view) {
+        foreach ([...self::VIEWS, ...RuntimeOwedWorkViews::VIEWS] as $view) {
             Assert::assertTrue($db->exec('DROP VIEW IF EXISTS temp.' . $view), $db->lastErrorMsg());
         }
     }
