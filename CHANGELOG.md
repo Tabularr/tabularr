@@ -149,8 +149,9 @@ All notable changes to this project are documented here. The format follows
   broadcast sends again or fades through its colors is one cue, and the first pages of a recording,
   which name colors the broadcast sent before the recording began, are read in the colors the track
   sends later. It repairs a music note that Tesseract read as another sign in every language, Io
-  read as lo in Italian, and a hyphen read as a dash in a DVB track, and English text takes the
-  repairs of a capital I that Fix Subtitles makes and six more measured on real subtitles. A line
+  read as lo in Italian, and a hyphen read as a dash in a DVB track, and English text takes every
+  repair of letters OCR misreads that Fix Subtitles makes, such as yOu for you and Dont for
+  Don't, and three more that only text read from a picture gets. A line
   between asterisks, as German subtitles write a sound, stays as it is, and Greek read with the
   accents of the polytonic form is written in the monotonic form Greek subtitles use. Every file
   waits in Staged Files, because Tesseract misreads some cues, and Open in Edit Subtitles on its
@@ -554,6 +555,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Processing — Repair Text Errors repairs more of what OCR misreads in English.** Fix Subtitle
+  Files, Fix Embedded Subtitles, and the New Subtitles page's Text errors alert now take the same
+  list of repairs as Convert Embedded Picture Subtitles to SRT Files, from one place, so a subtitle
+  that a person or another program read with OCR gets them too: `[ON TVI:` becomes `[ON TV]:`,
+  `I'l` and `I'lll` become `I'll`, `Hey!1l` and `youl!` get their exclamation marks back, `yOu`
+  becomes `you`, `S0` becomes `So`, `l1` and `1t` become `I` and `It`, `I'am` becomes `I'm`,
+  `itis` and `ofthe` are two words again, `Dont` and `didn . t` get their apostrophe, and `lcan't`
+  becomes `I can't`. Each changes only text that no correct subtitle holds, so `li'l`, `Hell!`,
+  `McOwen`, `S0 E1`, `cant`, and `Ill` stay as they are.
 - **Tasks — Staged Files opens each SRT file that Tesseract read from its own row, and copies where
   a waiting file is.** Under Outputs of a Convert Embedded Picture Subtitles to SRT Files row, Edit
   Cues sits in the row of each SRT file and opens that file in the Edit step of Edit Subtitles, in
@@ -1070,6 +1080,14 @@ All notable changes to this project are documented here. The format follows
   video and the video stays. Such a row now shows the size it adds, such as +69.35 KB Added, with no
   share or bar, the totals and the sorts by size and by share count only what Accept replaces, and
   the page and the Accept button say that a new file is put beside its original.
+- **Connections — Restore Watch History After Renames puts the marks back where two libraries
+  show a series in two episode orders.** Two Plex libraries over one folder that number a series in
+  two orders, such as the aired order and the DVD order, show a renamed file as a different episode
+  in each for good. The task waited 30 minutes in each of its three tries, put no mark back, and
+  asked you to refresh the series, which changes nothing. It now sends the series one library scan,
+  and when both libraries still disagree it puts each mark back on the episode it belongs to in
+  every library that shows that episode, and its closing line names the libraries and says how many
+  marks each one got back. No metadata refresh is sent.
 - **UI — The Status column of Edit Subtitles shows every chip whole.** The column takes the width of
   its widest chips, such as Waiting in Staged Files, where it cut a chip at its left, and two chips
   of one subtitle stack within the column.
