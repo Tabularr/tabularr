@@ -542,7 +542,8 @@ All notable changes to this project are documented here. The format follows
   Blocked, and the language of its text is not read. Beside other subtitles, a blank one leaves the
   result the others give and gets a line of its own, such as "Track 2: The track is blank, so it has
   no language to check". The Track Editor counts a blank track any tool made as it counts the one
-  Tabularr adds.
+  Tabularr adds, and New Subtitles shows such a subtitle as Blank subtitle in place of Language
+  unclear.
 
 - **Settings — Your libraries and connections are kept in one place, the database.** A change on
   the Settings → Libraries or Settings → Connections page is saved at once and stays saved, and a

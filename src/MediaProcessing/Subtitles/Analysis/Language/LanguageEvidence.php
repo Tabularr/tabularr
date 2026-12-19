@@ -27,6 +27,9 @@ enum LanguageEvidence: string
     /** Few words match any known language of the script, so the text may be in a language the detector does not know. */
     case Unrecognized = 'unrecognized';
 
+    /** The subtitle has no visible text, by {@see \App\MediaProcessing\Subtitles\Cues\CueList::isBlank()}, so no language was read. */
+    case Blank = 'blank';
+
     /** Why a detection could not be trusted, as a phrase for a run log. */
     public function reason(): string
     {
@@ -36,6 +39,7 @@ enum LanguageEvidence: string
             self::Mixed => 'two languages share the lines',
             self::Close => 'two close languages score alike',
             self::Unrecognized => 'too few words of any known language',
+            self::Blank => 'no visible text',
         };
     }
 
@@ -52,6 +56,7 @@ enum LanguageEvidence: string
             self::Mixed => 'two languages share the lines',
             self::Close => 'two close languages read alike in it',
             self::Unrecognized => 'too few of its words belong to a language Tabularr knows',
+            self::Blank => 'it has no visible text',
         };
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\MediaProcessing\Subtitles\Analysis\Language;
 
 use App\Core\Utils\LanguageUtils;
+use App\MediaProcessing\Subtitles\Analysis\Language\LanguageEvidence;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagChecker;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagVerdict;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageVocabulary;
@@ -94,7 +95,7 @@ final class LanguageTagCheckerTest extends TestCase
         foreach (['eng', 'und', 'swa'] as $tag) {
             $check = $this->checker->checkCues($blank, $tag);
             self::assertSame(LanguageTagVerdict::Blank, $check->verdict, $tag);
-            self::assertNull($check->detection, 'The language detection ran on a blank subtitle.');
+            self::assertSame(LanguageEvidence::Blank, $check->detection?->evidence, 'The language detection ran on a blank subtitle.');
             self::assertFalse($check->verdict->isFlagged());
         }
         $spoken = new CueList([new Cue(1, 0, 3000, 'Hello there.', 'Hello there.', false, false, false)]);

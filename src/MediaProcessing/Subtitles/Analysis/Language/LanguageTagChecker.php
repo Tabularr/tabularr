@@ -83,7 +83,7 @@ final readonly class LanguageTagChecker
     public function checkCues(CueList $cues, string $tag): LanguageTagCheck
     {
         if ($cues->isBlank()) {
-            return new LanguageTagCheck(LanguageTagVerdict::Blank, $tag);
+            return $this->checkDetection(LanguageDetection::blank(), $tag);
         }
 
         return $this->check(self::cueText($cues), $tag);
@@ -110,6 +110,9 @@ final readonly class LanguageTagChecker
     /** Applies the same tag policy to a detection retained after extracted text eviction. */
     public function checkDetection(LanguageDetection $detection, string $tag): LanguageTagCheck
     {
+        if ($detection->evidence === LanguageEvidence::Blank) {
+            return new LanguageTagCheck(LanguageTagVerdict::Blank, $tag, $detection);
+        }
         if (self::isUntagged($tag)) {
             return new LanguageTagCheck($detection->isReliable() ? LanguageTagVerdict::Untagged : LanguageTagVerdict::Undetermined, $tag, $detection);
         }
