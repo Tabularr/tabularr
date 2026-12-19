@@ -22,11 +22,15 @@ use App\Core\Utils\Json;
  *
  * A file's checksum is the one on its own row, or else the newest one on a row of an earlier
  * version of the same file. A rename, a move, and a change at the file's own path each give the
- * file a new `media_files` row that keeps its `media_item_id`, and the old row is closed with a
- * reason that says a newer version took its place, which
- * {@see CurrentSchema::ADDED_DATE_SUCCEEDED_REASONS} lists. So a renamed file keeps its
- * checksum, and a file changed in the ordinary way finds the checksum of the version before,
- * whose size or modified time differs, which tells the change apart from damage.
+ * file a new `media_files` row, and the old row is closed with a reason that says a newer version
+ * took its place, which {@see CurrentSchema::ADDED_DATE_SUCCEEDED_REASONS} lists. The new row
+ * continues the file's line of versions, its `media_item_id`, except where a task moves the file
+ * into another title or renames it to other episodes, which gives it a line there, and then the
+ * task's `media_file_events` row from the old row to the new one names the version before. So a
+ * renamed or moved file keeps its checksum, and a file changed in the ordinary way finds the
+ * checksum of the version before, whose size or modified time differs, which tells the change
+ * apart from damage. A line holds the versions of one physical file, so a copy of the same episode
+ * lends nothing. See docs/MEDIA_IDENTITY.md "A line per file".
  */
 final class FileChecksumRepository
 {
@@ -63,15 +67,26 @@ final class FileChecksumRepository
         }
 
         $reasons = Json::encodeValue(CurrentSchema::ADDED_DATE_SUCCEEDED_REASONS) ?? '[]';
+        // The versions before are walked back from the file, each step to an earlier row of the same
+        // line closed for a newer version or to the closed row a task's event names as the row before,
+        // so a version a task moved to another line is reached together with the versions before it.
         $earlier = $this->runner->fetchOne(
-            'SELECT ' . self::COLUMNS . '
-             FROM media_files f
-             JOIN media_files earlier ON earlier.media_item_id = f.media_item_id
-                                     AND earlier.id < f.id
-                                     AND earlier.deleted_reason IN (SELECT value FROM json_each(:reasons))
-             JOIN media_file_checksums c ON c.media_file_id = earlier.id
-             WHERE f.id = :id AND f.media_item_id IS NOT NULL
-             ORDER BY earlier.id DESC',
+            'WITH RECURSIVE versions(id, item) AS (
+                 SELECT f.id, f.media_item_id FROM media_files f WHERE f.id = :id
+                 UNION
+                 SELECT earlier.id, earlier.media_item_id FROM versions v
+                   JOIN media_files earlier ON earlier.media_item_id = v.item AND earlier.id < v.id
+                                           AND earlier.deleted_reason IN (SELECT value FROM json_each(:reasons))
+                 UNION
+                 SELECT earlier.id, earlier.media_item_id FROM versions v
+                   JOIN media_file_events e ON e.new_media_file_id = v.id AND e.media_file_id < v.id
+                   JOIN media_files earlier ON earlier.id = e.media_file_id AND earlier.deleted_at IS NOT NULL
+             )
+             SELECT ' . self::COLUMNS . '
+             FROM versions v
+             JOIN media_file_checksums c ON c.media_file_id = v.id
+             WHERE v.id <> :id
+             ORDER BY v.id DESC',
             [':id' => [$mediaFileId, SQLITE3_INTEGER], ':reasons' => [$reasons, SQLITE3_TEXT]],
             'checksum of an earlier version of a file',
             $category,
