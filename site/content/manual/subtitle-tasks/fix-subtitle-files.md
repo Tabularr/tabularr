@@ -103,7 +103,7 @@ Unless *Finished Output* is *Always Wait*, the task copies the original subtitle
 
 <!-- task:needs dca621c0 -->
 
-The fixer is part of Tabularr. It reads SRT and WebVTT files, which *Required Extensions* names, `srt` alone at the default, so a WebVTT file is fixed once `vtt` is added there. {task:a5f62764} turns any other format into SRT first.
+The fixer is part of Tabularr. It reads SRT and WebVTT files, which *Required Extensions* names, `srt` and `vtt` at the default. A preset or a schedule saved with its own list of extensions keeps that list, so one saved with `srt` alone fixes a WebVTT file once `vtt` is added to it. {task:a5f62764} turns any other format into SRT first.
 
 A Sonarr or Radarr import names the video it imported, so a trigger on import fixes the subtitle that came with the episode, such as `Show - S01E01.en.srt` beside `Show - S01E01.mkv`.
 

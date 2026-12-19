@@ -15,9 +15,7 @@ namespace App\MediaProcessing\Subtitles\Conversion;
  * `embeddedFile` is the rewritten video, and null when nothing was embedded.
  * `thresholdRemovals` holds each cue the cleaner removed with a score of exactly the Removal
  * Score Threshold, as {@see \App\MediaProcessing\Subtitles\Cleaning\ThresholdRemovalWords::entry()}
- * gives it, which a task that waits when unsure holds the video for. `addedTracks` holds each SRT
- * track an add beside its source wrote, where it stands among the subtitle tracks of the video
- * and where its source stands, which the task monitor and Staged Files open it by.
+ * gives it, which a task that waits when unsure holds the video for.
  */
 final readonly class SubtitleConversionOutcome
 {
@@ -26,7 +24,6 @@ final readonly class SubtitleConversionOutcome
      * @param list<SubtitleTrackSummary> $cleaned
      * @param list<array{track: SubtitleTrackSummary, reason: TrackLeftReason}> $left
      * @param list<array{at: float, text: string, track: string}> $thresholdRemovals
-     * @param list<array{ordinal: int, sourceOrdinal: int, name: string, sourceFormat: string}> $addedTracks
      */
     private function __construct(
         public array   $converted,
@@ -35,7 +32,6 @@ final readonly class SubtitleConversionOutcome
         public ?string $embeddedFile,
         private bool   $dryRun,
         public array   $thresholdRemovals = [],
-        public array   $addedTracks = [],
     ) {}
 
     /**
@@ -76,7 +72,7 @@ final readonly class SubtitleConversionOutcome
      */
     public function withLeft(array $left): self
     {
-        return new self($this->converted, $this->cleaned, [...$this->left, ...$left], $this->embeddedFile, $this->dryRun, $this->thresholdRemovals, $this->addedTracks);
+        return new self($this->converted, $this->cleaned, [...$this->left, ...$left], $this->embeddedFile, $this->dryRun, $this->thresholdRemovals);
     }
 
     public function isDryRun(): bool
@@ -97,16 +93,6 @@ final readonly class SubtitleConversionOutcome
      */
     public function withThresholdRemovals(array $removals): self
     {
-        return new self($this->converted, $this->cleaned, $this->left, $this->embeddedFile, $this->dryRun, $removals, $this->addedTracks);
-    }
-
-    /**
-     * The same outcome with where each added SRT track stands in the video.
-     *
-     * @param list<array{ordinal: int, sourceOrdinal: int, name: string, sourceFormat: string}> $addedTracks
-     */
-    public function withAddedTracks(array $addedTracks): self
-    {
-        return new self($this->converted, $this->cleaned, $this->left, $this->embeddedFile, $this->dryRun, $this->thresholdRemovals, $addedTracks);
+        return new self($this->converted, $this->cleaned, $this->left, $this->embeddedFile, $this->dryRun, $removals);
     }
 }

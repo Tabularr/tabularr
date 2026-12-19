@@ -19,7 +19,7 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
  */
 final readonly class SubtitleSourceLocator
 {
-    private const string KEY_PATTERN = '/^(?:external|embedded):(\d+):./s';
+    private const string KEY_PATTERN = '/^(?:external|embedded|staged):(\d+):./s';
 
     public function __construct(
         private SubtitleInventoryService $inventory,

@@ -134,7 +134,9 @@ final class TaskDefinitionPresenter
         $required = $this->taskNeeds?->requiredMissing($definition) ?? [];
         $payload['tool_refusal'] = implode('. ', array_map(static fn(MissingNeed $need): string => $need->cause, $required));
         $payload['tool_fix'] = implode(' ', array_values(array_unique(array_map(static fn(MissingNeed $need): string => $need->step, $required))));
-        $payload['needs_notice'] = $required !== [] ? '' : self::needsNotice($this->taskNeeds?->missing($definition) ?? []);
+        // The other needs are named beside a tool that keeps the task from launching, which they
+        // never repeat, so one visit to Media Tools mends every one of them.
+        $payload['needs_notice'] = self::needsNotice($this->taskNeeds?->missing($definition) ?? []);
         $schema = $payload['options_schema'] ?? [];
         $payload['options_schema'] = TaskOptionNames::marked(array_map($this->withConnectedChoices(...), array_values(array_filter(
             is_array($schema) ? $schema : [],

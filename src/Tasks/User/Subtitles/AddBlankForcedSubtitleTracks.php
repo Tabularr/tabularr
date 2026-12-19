@@ -206,7 +206,7 @@ class AddBlankForcedSubtitleTracks extends AbstractBatchProcessor implements Sch
         $format = BlankSubtitleFormat::tryFrom($this->formatOption());
         $languageKey = (string) $this->languageKey();
         $language = (string) $this->languages->iso639Code($languageKey);
-        $read = $this->layouts->read($taskRunFile->getRealPath(), $container)->log($this->resultHandler, __METHOD__);
+        $read = $this->layouts->read($taskRunFile->getRealPath(), $container, ffmpegWrites: true)->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
             return Result::dependencyFailure('Could not read the tracks')->withCause($read);
         }

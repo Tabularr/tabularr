@@ -86,6 +86,41 @@ final readonly class SubtitleInventoryFactory
     }
 
     /**
+     * A track a run wrote into a copy of the video that waits in Staged Files, dated by the copy, as
+     * {@see WaitingVideoTrack} lists it. Its flags and language are those the run left on it.
+     */
+    public function waitingTrack(WaitingVideoTrack $track): SubtitleSource
+    {
+        $title = trim($track->title);
+        $format = SubtitleFormat::fromExtension($track->format);
+
+        return new SubtitleSource(
+            origin: SubtitleOrigin::Embedded,
+            videoId: $track->videoId,
+            path: $track->copyPath,
+            fileName: '',
+            nameSuffix: '',
+            uniqueId: null,
+            streamOrder: null,
+            title: $title,
+            language: strtolower($track->language) === 'und' ? '' : $track->language,
+            languageCode: $track->languageCode,
+            forced: $track->forced,
+            hearingImpaired: preg_match(SubtitleInventoryService::HEARING_IMPAIRED_TITLE, $title) === 1,
+            commentary: preg_match(SubtitleInventoryService::COMMENTARY_TITLE, $title) === 1,
+            default: $track->default,
+            format: $format,
+            formatName: strtoupper($track->format),
+            cueCount: null,
+            fingerprint: $track->fingerprint,
+            evidence: null,
+            subtitleFileId: null,
+            stagedId: $track->stagedId,
+            stagedTrack: $track->track,
+        );
+    }
+
+    /**
      * A text or image track inside the video, read from its stored MediaInfo record.
      *
      * `hearingImpaired` may come from the title, and `hearingImpairedFlag` is the track's
@@ -163,6 +198,7 @@ final readonly class SubtitleInventoryFactory
             $source->original,
             $source->fileLanguages,
             $source->stagedId,
+            $source->stagedTrack,
         );
     }
 

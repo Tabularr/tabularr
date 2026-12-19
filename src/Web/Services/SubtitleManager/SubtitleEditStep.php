@@ -18,7 +18,8 @@ use App\Tasks\SubtitleApply\SubtitleApplyRouting;
 
 /**
  * Builds the Edit panel of Edit Subtitles: the cues of the focused subtitle file as the file holds
- * them, which the page's editor changes in the browser and sends back with the Apply.
+ * them, or of a track of a copy that waits in Staged Files as the run left it, which the page's
+ * editor changes in the browser and sends back with the Apply.
  *
  * The editor keeps a person's cues in the page, so a redraw draws the person's list over the
  * file's own. The panel reads the file each time, so a list from an earlier version of the file
@@ -92,14 +93,15 @@ final readonly class SubtitleEditStep
             return ['panel' => $panel, 'results' => $results, 'focus' => $focus];
         }
 
-        $read = $this->textReader->readExternal($source);
+        $read = $this->textReader->readEditable($source);
         if (!$read->isRead()) {
             $panel['state'] = 'failed';
             $panel['reason'] = $read->reason;
 
             return ['panel' => $panel, 'results' => $results, 'focus' => $focus];
         }
-        $cues = $this->cueEditor->cues($read->text, $source->path)->log($this->resultHandler, __METHOD__);
+        // A track is named by its format, because its path is the video that holds it.
+        $cues = $this->cueEditor->cues($read->text, $source->isWaitingTrack() ? 'track.' . $read->extension : $source->path)->log($this->resultHandler, __METHOD__);
         if ($cues->isFailure()) {
             $this->logger->notice(NameMark::fromStars('*Edit Subtitles* could not read the cues of ') . $source->key() . ': ' . $cues->getMessage(), LogChannel::SUBTITLE_MANAGER);
             $panel['state'] = 'failed';

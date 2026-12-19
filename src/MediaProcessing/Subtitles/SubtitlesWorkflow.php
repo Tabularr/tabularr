@@ -358,7 +358,6 @@ class SubtitlesWorkflow
         $left = [];
         /** @var list<SubtitleTrackAddition> $additions */
         $additions = [];
-        $sourceFormats = [];
         $isMkv = strtolower($taskRunFile->getExtension()) === 'mkv';
         foreach ($extractResult->getValue() as $track) {
             $summary = SubtitleTrackSummary::of($track);
@@ -398,7 +397,6 @@ class SubtitlesWorkflow
             }
 
             $converted[] = $summary;
-            $sourceFormats[] = $from;
             $additions[] = new SubtitleTrackAddition(
                 $isMkv ? TrackRewrite::atStreamIndex($track->getId(), $track->getUid()) : TrackRewrite::atSubtitleOrdinal($track->getId()),
                 $track->getSubtitleFile()->getRealPath(),
@@ -419,10 +417,6 @@ class SubtitlesWorkflow
             return $added;
         }
         $embeddedTempFile = $added->getValue()->path;
-        $addedTracks = [];
-        foreach ($added->getValue()->placements as $index => $placement) {
-            $addedTracks[] = $placement + ['name' => $additions[$index]->name, 'sourceFormat' => $sourceFormats[$index] ?? ''];
-        }
         if ($finalize) {
             $finalizeResult = $this->finalize($taskRunFile, $tracks, $embeddedTempFile)->log($this->resultHandler, __METHOD__);
             if ($finalizeResult->isFailure()) {
@@ -430,7 +424,7 @@ class SubtitlesWorkflow
             }
         }
 
-        return Result::successWithObject(SubtitleConversionOutcome::embedded($converted, [], $embeddedTempFile, $left)->withAddedTracks($addedTracks), 'SRT tracks added.');
+        return Result::successWithObject(SubtitleConversionOutcome::embedded($converted, [], $embeddedTempFile, $left), 'SRT tracks added.');
     }
 
     /**

@@ -116,7 +116,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     // queue in TaskHandler::launch.
     allowDuplicateWhileRunning: true,
     defaults                  : [
-        'include_extensions'   => ['srt'],
+        'include_extensions'   => ['srt', 'vtt'],
         'skip_processed' => false,
         ...self::FIX_DEFAULTS,
     ],

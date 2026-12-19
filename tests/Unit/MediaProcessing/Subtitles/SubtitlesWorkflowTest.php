@@ -824,7 +824,6 @@ final class SubtitlesWorkflowTest extends TestCase
         self::assertInstanceOf(SubtitleConversionOutcome::class, $outcome);
         self::assertEquals([new SubtitleTrackSummary(3, 'eng', 'vtt', 'English')], $outcome->converted);
         self::assertSame('/media/.tmp/show.abcd1234.mkv', $outcome->embeddedFile);
-        self::assertSame([['ordinal' => 1, 'sourceOrdinal' => 0, 'name' => 'English (Converted from WebVTT)', 'sourceFormat' => 'vtt']], $outcome->addedTracks);
         self::assertNull($item->getItemDataValue('__trash_files'));
     }
 

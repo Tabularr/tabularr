@@ -20,10 +20,15 @@ use App\MediaProcessing\Pipeline\Services\UnreadSource;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerLayout;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerLayoutReader;
+use App\MediaProcessing\Subtitles\Embedding\Rewrite\MatroskaCovers;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteCommandBuilder;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteVerifier;
 
-/** Muxes a blank forced track and verifies the complete output before installation. */
+/**
+ * Muxes a blank forced track and verifies the complete output before installation, and records
+ * the track on the video once the output is proved, as {@see WrittenSubtitleTrack}. A Matroska
+ * file mkvmerge cannot read whole is written with ffmpeg, as {@see EmbeddedTrackRewriter} writes it.
+ */
 class BlankForcedSubtitleInserter
 {
     /** MOV output from ffmpeg does not retain the forced subtitle disposition. */
@@ -40,6 +45,7 @@ class BlankForcedSubtitleInserter
         private readonly LoggerInterface $logger,
         private readonly SubtitleInsertionPlanFactory $plans,
         private readonly UnreadSource $unreadSource,
+        private readonly MatroskaCovers $covers,
     ) {}
 
     /** @return Result<string> The verified output path beside the source video. */
@@ -63,11 +69,19 @@ class BlankForcedSubtitleInserter
             $outputPath = $temp->getValue();
             $plan = $this->plans->blankForced($layout, $subtitlePath, $title, $language);
             $this->logger->info('Adding a blank forced subtitle track in ' . $language . '.', LogCategory::forClass(self::class));
-            $command = $container === ContainerFormat::Matroska
-                ? $this->commands->matroskaInsertSubtitles($video->getRealPath(), $layout, $plan, $outputPath)
-                : $this->commands->mp4Remux($video->getRealPath(), $plan->tracks, $outputPath, (string) $container->ffmpegMuxer($video->getExtension()));
+            $extracted = $layout->readWithFfprobe ? $this->covers->extract($video->getRealPath(), $layout, $outputPath)->log($this->resultHandler, __METHOD__) : Result::successWithArray([]);
+            if ($extracted->isFailure()) {
+                return $extracted;
+            }
+            $covers = $extracted->getValue();
+            $command = match (true) {
+                $layout->readWithFfprobe => $this->commands->ffmpegMatroskaRemux($video->getRealPath(), $layout, $plan->tracks, $outputPath, $covers),
+                $container === ContainerFormat::Matroska => $this->commands->matroskaInsertSubtitles($video->getRealPath(), $layout, $plan, $outputPath),
+                default => $this->commands->mp4Remux($video->getRealPath(), $plan->tracks, $outputPath, (string) $container->ffmpegMuxer($video->getExtension())),
+            };
             $run = $this->runner->run($command)
                 ->log($this->resultHandler, __METHOD__);
+            $this->covers->remove($covers);
             if ($run->isFailure()) {
                 return Result::commandFailure('Adding the blank track failed: ' . $run->getMessage())->withCause($run);
             }
@@ -75,7 +89,8 @@ class BlankForcedSubtitleInserter
             if ($unread !== null) {
                 return $unread;
             }
-            $written = $this->layouts->read($outputPath, $container)->log($this->resultHandler, __METHOD__);
+            $written = ($layout->readWithFfprobe ? $this->layouts->readWithFfprobe($outputPath) : $this->layouts->read($outputPath, $container))
+                ->log($this->resultHandler, __METHOD__);
             if ($written->isFailure()) {
                 return $written;
             }
@@ -84,6 +99,8 @@ class BlankForcedSubtitleInserter
                 return $proof;
             }
             $verified = true;
+            // The blank track is made from no text, so it has none to compare with.
+            $video->addWrittenSubtitleTracks(WrittenSubtitleTrack::added($plan, madeFromSource: false));
 
             return Result::successWithString($outputPath);
         } finally {

@@ -18,6 +18,7 @@ use App\MediaProcessing\Pipeline\Processors\MkvMergeProcessor;
 use App\MediaProcessing\Pipeline\Utils\RemuxProcessorResolver;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerLayout;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerLayoutReader;
+use App\MediaProcessing\Subtitles\Embedding\WrittenSubtitleTrack;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportTagTone;
@@ -85,7 +86,7 @@ final class FixAssSubtitlePlaybackTest extends TestCase
         return ContainerLayout::fromMkvMergeJson([
             'container' => ['type' => 'Matroska'],
             'tracks' => [
-                ['id' => 0, 'type' => 'subtitles'],
+                ['id' => 0, 'type' => 'subtitles', 'properties' => ['codec_id' => 'S_TEXT/ASS', 'track_name' => 'Signs']],
                 ['id' => 1, 'type' => 'video'],
                 ['id' => 2, 'type' => 'audio'],
             ],
@@ -180,6 +181,21 @@ final class FixAssSubtitlePlaybackTest extends TestCase
         self::assertSame(FileReportTagTone::Changed, $tags->tone);
         self::assertSame(['Track 0 HEVC', 'Track 1 AAC', 'Track 2 ASS'], array_column($tags->items, 'text'));
         self::assertSame('Written by ' . self::APP, $outcome->report->details[1]->text);
+    }
+
+    /**
+     * The remux writes every ASS track again in its place, so the run lists each one with the same
+     * track of the video it read as its text before, which View, Compare, and Edit open.
+     */
+    public function testTheRemuxedAssTracksAreRecordedOnTheVideo(): void
+    {
+        $this->ffprobe->method('streamData')->willReturnOnConsecutiveCalls(self::streams(true), self::streams(false));
+        $this->remuxingProcessor();
+        $video = new TaskRunFile('/library/Show/S01E03.mkv');
+
+        self::outcome($this->task()->processItem($video));
+
+        self::assertEquals([new WrittenSubtitleTrack(0, 'Signs', 'ass', 0, 'ass', true)], $video->writtenSubtitleTracks());
     }
 
     /** The query preselects by muxer version only, so query mode still reads the file. */

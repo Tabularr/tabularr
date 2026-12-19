@@ -48,7 +48,8 @@ final readonly class PlannedTrack
             if (!$track->isSubtitle()) {
                 return Result::invalidArgumentFailure(ucfirst($rewrite->describe()) . ' is not a subtitle track: ' . $track->describe() . '.', LogLevel::Error);
             }
-            if ($rewrite->expectedUid !== '' && $rewrite->expectedUid !== $track->uid) {
+            // ffprobe reads no UID, so a layout it read is checked by the index and the file's fingerprint alone.
+            if ($rewrite->expectedUid !== '' && !$layout->readWithFfprobe && $rewrite->expectedUid !== $track->uid) {
                 return Result::invalidArgumentFailure(
                     ucfirst($rewrite->describe()) . ' has UID ' . $track->uid . ', and the change was made for UID ' . $rewrite->expectedUid . '.',
                     LogLevel::Error,

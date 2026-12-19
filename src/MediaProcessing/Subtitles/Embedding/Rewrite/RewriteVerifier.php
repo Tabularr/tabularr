@@ -14,9 +14,17 @@ use App\Core\Models\Result;
  * on Matroska every track keeps its UID and a subtitle keeps its compression. Attachments,
  * chapters and the segment UID are unchanged. An MP4 chapter track is left out of the
  * comparison, because ffmpeg writes it again from the chapter list.
+ *
+ * A Matroska file mkvmerge cannot read whole is written with ffmpeg, which keeps no mkvmerge
+ * property by itself, so its proof also compares each attachment by its file name and MIME type,
+ * each chapter by its start and title, each file tag, and each track's tags, and the refusal says
+ * that the file would lose what differs.
  */
 final class RewriteVerifier
 {
+    /** The first line of the refusal of a Matroska file ffmpeg wrote that lost something. */
+    public const string FFMPEG_WOULD_LOSE = 'The MKV would lose what ffmpeg could not copy, so nothing was changed';
+
     /**
      * @param list<PlannedTrack> $plan Every source track, in file order.
      * @return Result<null>
@@ -35,14 +43,22 @@ final class RewriteVerifier
             }
         }
 
-        if ($output->attachmentCount !== $source->attachmentCount) {
+        // A layout ffprobe read names each attachment and chapter, which {@see ffprobeProblems()} compares one by one.
+        if (!$source->readWithFfprobe && $output->attachmentCount !== $source->attachmentCount) {
             $problems[] = 'it has ' . $output->attachmentCount . ' attachments where the source has ' . $source->attachmentCount;
         }
-        if ($output->chapterCount !== $source->chapterCount) {
+        if (!$source->readWithFfprobe && $output->chapterCount !== $source->chapterCount) {
             $problems[] = 'it has ' . $output->chapterCount . ' chapters where the source has ' . $source->chapterCount;
         }
         if ($source->segmentUid !== '' && $output->segmentUid !== $source->segmentUid) {
             $problems[] = 'its segment UID is ' . $output->segmentUid . ' where the source has ' . $source->segmentUid;
+        }
+        if ($source->readWithFfprobe) {
+            $problems = [...$problems, ...$this->ffprobeProblems($source, $planned, $written, $output)];
+            if ($problems !== []) {
+                return Result::unexpectedValueFailure(self::FFMPEG_WOULD_LOSE . "\n" . ucfirst(implode('; ', $problems)) . '.')
+                    ->withCategory(LogCategory::forClass(self::class));
+            }
         }
 
         if ($problems !== []) {
@@ -51,6 +67,78 @@ final class RewriteVerifier
         }
 
         return Result::success();
+    }
+
+    /**
+     * What a file ffmpeg wrote lost or gained beyond the tracks' properties.
+     *
+     * @param list<PlannedTrack> $planned
+     * @param list<ContainerTrack> $written
+     * @return list<string>
+     */
+    private function ffprobeProblems(ContainerLayout $source, array $planned, array $written, ContainerLayout $output): array
+    {
+        $problems = [];
+        foreach ([['attachment', $source->attachments, $output->attachments], ['chapter', $source->chapters, $output->chapters]] as [$noun, $before, $after]) {
+            foreach (array_diff($before, $after) as $lost) {
+                $problems[] = 'it would lose the ' . $noun . ' ' . $lost;
+            }
+            foreach (array_diff($after, $before) as $gained) {
+                $problems[] = 'it would gain the ' . $noun . ' ' . $gained;
+            }
+        }
+        $problems = [...$problems, ...$this->tagProblems('the file', self::byName($source->tags), self::byName($output->tags))];
+        if (count($planned) === count($written)) {
+            foreach ($planned as $position => $track) {
+                $problems = [...$problems, ...$this->tagProblems('track ' . $position, self::byName($track->source->tags, ['TITLE', 'LANGUAGE', 'HANDLER_NAME']), self::byName($written[$position]->tags, ['TITLE', 'LANGUAGE', 'HANDLER_NAME']))];
+            }
+        }
+
+        return $problems;
+    }
+
+    /**
+     * @param array<string, string> $before
+     * @param array<string, string> $after
+     * @return list<string>
+     */
+    private function tagProblems(string $owner, array $before, array $after): array
+    {
+        $problems = [];
+        foreach ($before as $name => $value) {
+            if (!array_key_exists($name, $after)) {
+                $problems[] = $owner . ' would lose its tag ' . $name;
+            } elseif ($after[$name] !== $value) {
+                $problems[] = $owner . ' would have its tag ' . $name . ' changed from ' . $value . ' to ' . $after[$name];
+            }
+        }
+        foreach (array_diff_key($after, $before) as $name => $value) {
+            $problems[] = $owner . ' would gain the tag ' . $name;
+        }
+
+        return $problems;
+    }
+
+    /**
+     * Tags by their names in capitals, because ffmpeg writes a Matroska tag name in capitals, without
+     * the names left out. A track leaves out its title and language, which its properties compare.
+     *
+     * @param array<string, string> $tags
+     * @param list<string> $without
+     * @return array<string, string>
+     */
+    private static function byName(array $tags, array $without = []): array
+    {
+        $named = [];
+        foreach ($tags as $name => $value) {
+            $key = strtoupper($name);
+            if (!in_array($key, $without, true)) {
+                $named[$key] = $value;
+            }
+        }
+        ksort($named);
+
+        return $named;
     }
 
     /** @return list<string> */

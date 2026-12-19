@@ -42,8 +42,6 @@ use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipNote;
 use App\Tasks\Batch\Results\SkipReason;
-use App\Tasks\Batch\Results\SubtitleOutput;
-use App\Tasks\Batch\Results\SubtitleOutputName;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\StagedAdjustment;
@@ -122,7 +120,7 @@ class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor implemen
     use SkipsStaleMediaInfo;
 
     /** Why every video waits, which the Staged Files page shows on its row. */
-    public const string WAITS = 'Tesseract read the text from image-based subtitles and misreads some cues, so the video waits for you to check its new SRT tracks.';
+    public const string WAITS = 'Tesseract can misread a cue of an image-based subtitle, so the video waits for you to check its new SRT tracks.';
 
     #[SkipReason(when: 'The video has no image-based subtitle track, a PGS, VobSub, or DVB track.')]
     private const string NO_IMAGE_BASED = 'The video has no image-based subtitle track';
@@ -281,14 +279,10 @@ class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor implemen
         if ($held->isFailure()) {
             return Result::fileSystemFailure('Could not hold the new video for you to accept')->withCause($held);
         }
-        // A track read from pictures has no text before it, so it names no track to compare with.
-        $outputs = [];
-        foreach ($added->getValue()->placements as $index => $placement) {
-            $outputs[] = new SubtitleOutput($placement['ordinal'], SubtitleOutputName::of($placement['ordinal'], $additions[$index]->name));
-        }
-
+        // The rewriter recorded each new track on the video, with no text before it, because
+        // Tesseract read it from pictures, and the run's report lists them.
         return Result::successWithObject(
-            (new ProcessOutcomeBuilder())->markChanged()->report(self::report($planned, $read, $notes, false)->withSubtitleOutputs($outputs))->build()->needingALook(self::WAITS),
+            (new ProcessOutcomeBuilder())->markChanged()->report(self::report($planned, $read, $notes, false))->build()->needingALook(self::WAITS),
         );
     }
 

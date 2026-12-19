@@ -1486,6 +1486,7 @@ function toolRefusal(d) {
  * The tile's line naming a tool or a model the task needs that is not installed, with the step that
  * installs it and the Media Tools page linked, or "" when nothing is missing. A tool every file needs
  * refuses the task, and the rest leave it launchable, because a run may hold no file that needs them.
+ * The rest are named after such a tool too, so the reader learns everything that is missing at once.
  *
  * @param {Record<string, unknown>} d
  * @returns {string}
@@ -1494,7 +1495,8 @@ function missingNeedsHtml(d) {
     const tool = toolRefusal(d);
     const fix = typeof d.tool_fix === "string" ? d.tool_fix : "";
     const notice = typeof d.needs_notice === "string" ? d.needs_notice : "";
-    const sentence = tool !== "" ? `${tool}.${fix === "" ? "" : ` ${fix}`}` : notice;
+    const refusal = tool !== "" ? `${tool}.${fix === "" ? "" : ` ${fix}`}` : "";
+    const sentence = [refusal, notice].filter((part) => part !== "").join(" ");
     if (sentence === "") {
         return "";
     }

@@ -83,7 +83,13 @@ class PlaybackSubjects
         };
     }
 
-    private function libraryFile(int $mediaFileId, string $context): HlsSubject|Response
+    /**
+     * Library file `$mediaFileId`, or the trashed copy of its row, found as its serve route finds
+     * it, or the refusal to send.
+     *
+     * @param string $context The caller, for the log line of a refusal.
+     */
+    public function libraryFile(int $mediaFileId, string $context): HlsSubject|Response
     {
         $located = $this->playableFiles->locate($mediaFileId, $context);
         if ($located instanceof Response) {

@@ -609,24 +609,34 @@ class StagedOutputRepository implements HeldOutputTemps
 
     /**
      * Writes a row's files again, as {@see StagedInstallPreparer} brought them up to date before
-     * the install, so a run that stops partway leaves a row that names every file it moves.
+     * the install, so a run that stops partway leaves a row that names every file it moves, and as
+     * {@see StagedCopyReplacer} puts an edited copy in the place of the one that waited. `$bytes`
+     * is the size of the row's outputs once a file of another size took the place of one, or null
+     * when the files kept their sizes.
      *
      * @param list<StagedFile> $files
      * @return Result<int> The rows changed.
      */
-    public function replaceFiles(int $id, array $files): Result
+    public function replaceFiles(int $id, array $files, ?int $bytes = null): Result
     {
         $outputsJson = StagedOutput::filesToJson($files);
         if ($outputsJson === null) {
             return Result::invalidJsonFailure('Could not encode staged_outputs.outputs_json as JSON: ' . json_last_error_msg());
         }
 
-        return $this->sqliteStatementRunner->execute(
-            'UPDATE staged_outputs SET outputs_json = :outputs WHERE id = :id',
-            [':outputs' => [$outputsJson, SQLITE3_TEXT], ':id' => [$id, SQLITE3_INTEGER]],
-            'replaceFiles',
-            LogCategory::forClass(self::CATEGORY),
-        );
+        return $bytes === null
+            ? $this->sqliteStatementRunner->execute(
+                'UPDATE staged_outputs SET outputs_json = :outputs WHERE id = :id',
+                [':outputs' => [$outputsJson, SQLITE3_TEXT], ':id' => [$id, SQLITE3_INTEGER]],
+                'replaceFiles',
+                LogCategory::forClass(self::CATEGORY),
+            )
+            : $this->sqliteStatementRunner->execute(
+                'UPDATE staged_outputs SET outputs_json = :outputs, bytes = :bytes WHERE id = :id',
+                [':outputs' => [$outputsJson, SQLITE3_TEXT], ':bytes' => [$bytes, SQLITE3_INTEGER], ':id' => [$id, SQLITE3_INTEGER]],
+                'replaceFiles',
+                LogCategory::forClass(self::CATEGORY),
+            );
     }
 
     /**
@@ -734,6 +744,51 @@ class StagedOutputRepository implements HeldOutputTemps
         }
 
         return Result::successWithNullableObject($decoded->getValue(), StagedOutput::class, 'Staged output read.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::CATEGORY));
+    }
+
+    /**
+     * The waiting rows of these library files whose report names subtitle tracks the run wrote,
+     * oldest first, which Edit Subtitles lists with each video. The table holds only what the user
+     * has left undecided, as {@see listWaiting()} says, so it is read whole, and only the rows that
+     * name such tracks are decoded.
+     *
+     * @param list<int> $mediaFileIds
+     * @return Result<list<StagedOutput>>
+     */
+    public function findWaitingWithSubtitleOutputs(array $mediaFileIds): Result
+    {
+        if ($mediaFileIds === []) {
+            return Result::successWithArray([], 'No files asked about.', LogLevel::Debug);
+        }
+        $idsJson = Json::encodeValue(array_values($mediaFileIds));
+        if ($idsJson === null) {
+            return Result::invalidJsonFailure('Could not encode IDs as JSON: ' . json_last_error_msg());
+        }
+
+        $rowsResult = $this->sqliteStatementRunner->fetchAll(
+            "SELECT * FROM staged_outputs
+              WHERE media_file_id IN (SELECT value FROM json_each(:ids))
+                AND json_extract(report_json, '$.subtitle_outputs') IS NOT NULL
+              ORDER BY staged_at, id",
+            [':ids' => [$idsJson, SQLITE3_TEXT]],
+            'findWaitingWithSubtitleOutputs',
+            LogCategory::forClass(self::CATEGORY),
+        );
+        if ($rowsResult->isFailure()) {
+            return $rowsResult;
+        }
+
+        $outputs = [];
+        foreach ($rowsResult->getValue() as $row) {
+            $decoded = StagedOutput::fromRow($row)->log($this->resultHandler, __METHOD__);
+            if ($decoded->isFailure()) {
+                return $decoded;
+            }
+            $outputs[] = $decoded->getValue();
+        }
+
+        return Result::successWithArray($outputs, 'Staged outputs with subtitle tracks read.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::CATEGORY));
     }
 
