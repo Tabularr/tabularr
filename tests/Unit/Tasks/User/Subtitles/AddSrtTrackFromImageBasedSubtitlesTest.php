@@ -104,7 +104,7 @@ final class AddSrtTrackFromImageBasedSubtitlesTest extends TestCase
         self::assertSame(['Subtitle 3 became the SRT track English (Converted from PGS), which holds 1 cue.'], self::lines($outcome));
         self::assertEquals(
             [new SubtitleOutput(1, 'Subtitle 2, English (Converted from PGS)')],
-            $outcome->report?->subtitleOutputs,
+            $outcome->report->subtitleOutputs,
             'The report names the new track by where it stands, and a track read from pictures has no text to compare with.',
         );
     }

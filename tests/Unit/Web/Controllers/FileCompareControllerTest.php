@@ -214,6 +214,7 @@ final class FileCompareControllerTest extends TestCase
         $reader = $this->createMock(SubtitleOutputCompareReader::class);
         $reader->expects($this->once())->method('compare')->with('/media/.tmp/Movie.mkv', 2, 'ass', 3)
             ->willReturn(Result::commandFailure('The Before track, subtitle 3 of the video, could not be read.'));
+        /** @param array<string, mixed> $query */
         $request = static fn(array $query): Request => (new Request('GET', '/partials/staged/8/outputs/0/subtitle-tracks/compare', $query))->withRouteParams(['id' => '8', 'index' => '0']);
 
         $body = (string) $this->controller(subjects: $subjects, outputCompare: $reader)

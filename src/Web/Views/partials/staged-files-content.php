@@ -326,7 +326,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                     <?php // Each subtitle track the run wrote into the video, read out of the staged video.?>
                     <?php foreach ($row['subtitleOutputs'] as $control): ?>
                         <div class="sf-out-row sf-out-row--subtitle">
-                            <span class="sf-out-subtitle"><i class="<?= Icon::SubtitleFile->classes() ?>" aria-hidden="true"></i><span class="sf-out-name"<?= ValueTitle::attribute($control['name']) ?>><?= ViewEscape::escape($control['name']) ?></span></span>
+                            <span class="sf-out-subtitle"><i class="<?= Icon::SubtitleFile->classes() ?>" aria-hidden="true"></i><span class="sf-out-name"<?= ValueTitle::attribute($control['name']) ?>><?= ViewEscape::name($control['name']) ?></span></span>
                             <span></span>
                             <span></span>
                             <span></span>

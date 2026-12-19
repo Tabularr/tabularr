@@ -761,18 +761,18 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
                                 data-tooltip="<?= ViewEscape::escape($viewTitle) ?>" aria-label="<?= ViewEscape::escape($viewTitle) ?>"
                                 data-action="preview.open-subtitle-track" data-url="<?= ViewEscape::escape($control['viewUrl']) ?>" data-label="<?= ViewEscape::escape($control['name']) ?>">
                             <i class="<?= Icon::previewControl(false)->classes() ?> tmr-files-icon" aria-hidden="true"></i>
-                            <span class="menu-item-label tmr-files-role">View <span class="tmr-files-state"><?= ViewEscape::escape($control['name']) ?></span></span>
+                            <span class="menu-item-label tmr-files-role">View <span class="tmr-files-state"><?= ViewEscape::name($control['name']) ?></span></span>
                         </button>
                         <?php if ($control['compareUrl'] !== ''): ?>
                             <button class="menu-item" type="button" role="menuitem"
                                     hx-get="<?= ViewEscape::escape($control['compareUrl']) ?>" hx-target="#task-monitor-stack-anchor" hx-swap="innerHTML">
                                 <?= Icon::CompareVersions->html('tmr-files-icon') ?>
-                                <span class="menu-item-label tmr-files-role">Compare <span class="tmr-files-state">with the track it was made from</span></span>
+                                <span class="menu-item-label">Compare with Original Track</span>
                             </button>
                         <?php endif; ?>
                         <?php if ($control['editFileId'] > 0): ?>
                             <button class="menu-item" type="button" role="menuitem"
-                                    data-action="subtitle-output.edit" data-file-id="<?= $control['editFileId'] ?>">
+                                    data-action="subtitle-output.edit" data-file-id="<?= (int) $control['editFileId'] ?>">
                                 <?= Icon::EditSubtitles->html('tmr-files-icon') ?>
                                 <span class="menu-item-label tmr-files-role">Edit <span class="tmr-files-state">in Edit Subtitles</span></span>
                             </button>

@@ -780,6 +780,8 @@ final class HxSwapModesArePinnedTest extends TestCase
         // picker, which reaches the same endpoint through htmx.ajax with the same
         // target and the same outerHTML swap. JS this source scan cannot see.
         'partials/staged-files-content.php' => [
+            // Compare of a subtitle track a run wrote opens the compare dialog in the page's modal anchor.
+            ['hx-target=#task-log-modal-anchor', 'innerHTML'],
             // The pager's page size and its pages reload the page's content in place.
             ['hx-target=#staged-files', 'innerHTML'],
             ['hx-target=#staged-files', 'innerHTML'],
@@ -837,6 +839,8 @@ final class HxSwapModesArePinnedTest extends TestCase
             // A written file's view button and its Files menu entry open the Written File dialog above the monitor.
             ['hx-target=#task-monitor-stack-anchor', 'innerHTML'],
             ['hx-post=(php)', 'none'],
+            // Compare of a subtitle track the run wrote opens the compare dialog above the monitor.
+            ['hx-target=#task-monitor-stack-anchor', 'innerHTML'],
             ['hx-target=#task-monitor-stack-anchor', 'innerHTML'],
             ['hx-post=(php)', 'none'],
             ['hx-post=(php)', 'none'],
