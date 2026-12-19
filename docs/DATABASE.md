@@ -342,6 +342,14 @@ ffprobe, which a step does not run. It is safe to
 empty, because a lost check is asked for again. SUBTITLE_MANAGER.md
 "Sync to Audio" describes it.
 
+`cache_embedded_subtitle_analyses` in `runtime.db` holds the analysis of each embedded subtitle track
+that the Track Editor's subtitle content checks read, one row for each media file and track, with the
+cache key of the video's size and modification time it was read at and the analysis itself in
+`payload_json`, which `EmbeddedSubtitleAnalysis` reads. An analysis names a track with no visible text
+`blank`, and R122 gives each analysis an earlier version saved that name in place of its
+`placeholder`, so an update keeps them. It is safe to empty, because Check Subtitle Content reads a
+lost track again.
+
 `cache_subtitle_timing_comparisons` in `runtime.db` keeps, beside each timing comparison of New
 Subtitles, what the comparison counted of the subtitle's lines: `spoken_lines` and `track_lines`,
 each -1 when not counted, and `line_gaps`, a JSON list of the stretches without lines, each
