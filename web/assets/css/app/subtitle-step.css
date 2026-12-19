@@ -1117,6 +1117,7 @@ td.sm-ep {
     line-height: 22px;
     white-space: nowrap;
     cursor: grab;
+    -webkit-user-select: none;
     user-select: none;
 }
 
