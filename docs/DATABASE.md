@@ -204,7 +204,10 @@ IDs bounds it or the class has an entry with its reason, and `SchemaStepMemoryTe
 step in a child process under that limit on two generated databases, one four times the size of
 the other, and fails a step whose peak heap grows with the library. The runner logs each step's
 time and peak heap beside the limit, and a step that passes half the limit writes a warning that
-becomes a row on the Events page, while the update goes on.
+becomes a row on the Events page, while the update goes on. A step's peak heap is the most memory
+the update's values held while it ran, not the memory PHP holds for them, because PHP keeps the
+pages of a step's freed rows while a few values made beside them live on, so that figure stays
+at the size of the largest step and would name every later step too.
 
 A step's `describe()` is its name, which says what Tabularr is doing while the step runs. The
 Updating the Database page shows it after "Step N of M:" while the step runs and after "Failed
@@ -234,7 +237,10 @@ apart. Before the first step of an upgrade changes the database, `SchemaMigrator
 `UpdateBackup` port, which `App\Backup\PreUpdateBackup` implements, for a backup in the backup
 folder named `pre_update_`, which `App\Backup\Recovery\PreUpdateBackupName` spells and reads
 back, because an older version offers the newest one when it finds this database newer than it
-reads. The backup stays uncompressed while the update runs, and the Compress Update Backups task
+reads. Beside it, under the same name with `.config.json` in place of `.db`, it keeps
+`config.json` as it was, because a released version's installer stops at a `config.json` a newer
+version wrote, so a person who goes back puts that copy in place first, as the manual's "Go back
+to an older version" says, and retention deletes the copy with its backup. The backup stays uncompressed while the update runs, and the Compress Update Backups task
 compresses it once the update has finished, as HEALTH.md "The migration gate" says. A backup that cannot be made runs no step and records
 `not_backed_up`, and a retry of a failed step or an upgrade that follows a restore makes no
 second one. An update that stopped before its first step and whose backup is gone since makes
