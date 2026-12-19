@@ -609,7 +609,10 @@ Show Waveform draws the video's sound above the cues, in `subtitle-step-waveform
 until a person presses it, because the first time the server reads the whole video for it.
 `GET /ui/subtitles/waveform?media_file_id=N&language=L&page=P` answers one byte for each
 hundredth of a second, on a scale of decibels from 60 below full scale to full scale, since on a
-straight scale the quiet speech of a film draws as a flat line. The track is the audio track in
+straight scale the quiet speech of a film draws as a flat line. The strip draws nothing up to 42 dB
+below full scale and grows the height by the power 1.7 above it, in `heightAt()`, so speech stands
+out over music and a loud scene keeps its shape, and the kept bytes keep the whole 60 dB, so that
+look changes with nothing read again. The track is the audio track in
 the subtitle's language, else the one marked default, else the first, as `WaveformReader` picks it.
 `Waveforms` gives back the copy `WaveformStore` keeps in `runtime.cache_waveforms` while the file
 keeps its size and modified time. Otherwise the request records that page `P` waits for the

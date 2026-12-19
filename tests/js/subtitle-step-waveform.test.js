@@ -25,7 +25,7 @@ vi.mock('app/csrf', async (original) => ({...(await original()), postFormBeacon:
 const {onMercureEvent, onMercureOpen, addMercureTopicsFromUrl} = await import('app/mercure-stream');
 const {postFormBeacon} = await import('app/csrf');
 const {paintEdit, resetEdit} = await import('app/subtitle-step-edit');
-const {SHORTEST, SPANS, cueRows, clampStart, dragged, levelAt, resetStrip, rulerLabel, spanAt} = await import('app/subtitle-step-waveform');
+const {SHORTEST, SPANS, cueRows, clampStart, dragged, heightAt, levelAt, resetStrip, rulerLabel, spanAt} = await import('app/subtitle-step-waveform');
 const {beginStep, setFocus} = await import('app/subtitle-step-table');
 const {installActionDelegation} = await import('app/actions');
 
@@ -101,6 +101,15 @@ describe('the view', () => {
     it('keeps its start inside the sound', () => {
         expect(clampStart(-500, 12000, 600000)).toBe(0);
         expect(clampStart(595000, 12000, 600000)).toBe(588000);
+    });
+
+    it('draws nothing up to 42 dB below full scale, and a height that grows faster near the top', () => {
+        // A stored level is 60 dB below full scale at 0 and full scale at 1.
+        const level = (db) => (db + 60) / 60;
+        expect(heightAt(level(-60))).toBe(0);
+        expect(heightAt(level(-42))).toBe(0);
+        expect(heightAt(level(-21))).toBeCloseTo(Math.pow(0.5, 1.7));
+        expect(heightAt(level(0))).toBe(1);
     });
 
     it('draws the loudest level of each stretch', () => {

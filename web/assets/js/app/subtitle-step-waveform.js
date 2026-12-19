@@ -133,6 +133,27 @@ export function cueRows(cues) {
     });
 }
 
+/** The level drawn as no height, in decibels below full scale. */
+const FLOOR_DB = -42;
+
+/** How much faster the height grows near the top than at the floor. */
+const GROWTH = 1.7;
+
+/**
+ * The height a level is drawn at, from 0 to 1. A kept level runs from 60 dB below full scale at 0
+ * to full scale at 1, and the strip draws nothing up to 42 dB below full scale and grows the
+ * height faster near the top, so speech stands out over music and a loud scene keeps its shape.
+ * The kept levels stay as they are, so a waveform already kept draws this way with nothing read
+ * again.
+ *
+ * @param {number} level from 0 to 1, as {@link levelAt} gives it
+ * @returns {number}
+ */
+export function heightAt(level) {
+    const db = -60 + level * 60;
+    return Math.pow(Math.min(1, Math.max(0, (db - FLOOR_DB) / -FLOOR_DB)), GROWTH);
+}
+
 /**
  * The loudest level from one time to another, from 0 for silence to 1 for full scale.
  *
@@ -644,7 +665,7 @@ function paintSound(canvas, levels, from, to, cues, look) {
     pen.fillStyle = look.ink;
     const middle = top + room / 2;
     for (let x = 0; x < width; x++) {
-        const half = Math.max(0.5, levelAt(levels, from + x * per, from + (x + 1) * per) * room / 2);
+        const half = Math.max(0.5, heightAt(levelAt(levels, from + x * per, from + (x + 1) * per)) * room / 2);
         pen.fillRect(x, middle - half, 1, half * 2);
     }
     if (!look.ticks) {
