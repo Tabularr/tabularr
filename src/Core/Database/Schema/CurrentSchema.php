@@ -1618,6 +1618,9 @@ final class CurrentSchema
         // the same disc and number, and the unique key of a disc that names it. See V360MusicEditions.
         $this->ddl->addColumnIfMissing('media_volumes', 'edition', self::MEDIA_VOLUME_EDITION);
         $this->db->exec(self::MEDIA_VOLUMES_TITLE_NUMBER_INDEX);
+        // The music tags MediaInfo gave, which the rules work a song's music values out of. See
+        // V361MusicTagsKeepWhatMediaInfoGave.
+        $this->ddl->addColumnIfMissing('mediainfo_music_tags', 'given_json', 'TEXT');
     }
 
     /**

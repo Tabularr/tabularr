@@ -197,67 +197,135 @@ final class MusicTagNormalizer
      */
     public function normalize(array $topLevel, array $extra, int $mediaFileId): ?MediaInfoMusic
     {
-        $index = $this->buildIndex($topLevel, $extra);
+        return self::fromGiven(self::given($topLevel, $extra), $mediaFileId);
+    }
+
+    /**
+     * The music tags MediaInfo gave that the rules read, each lowercased tag name with its values
+     * from the General track's top level and its extra map, which the music row keeps, so a later
+     * version of the rules works the columns out again from them without a read.
+     *
+     * @param array<string, mixed> $topLevel
+     * @param array<string, mixed> $extra
+     * @return array<string, list<string>>
+     */
+    public static function given(array $topLevel, array $extra): array
+    {
+        return array_intersect_key(self::buildIndex($topLevel, $extra), array_flip(self::readNames()));
+    }
+
+    /**
+     * The music tags a row stored before Tabularr kept MediaInfo's own, as the tags its values stand
+     * for, each column under a name the rules read for it, so the present rules work out its values
+     * from what it holds, as they do for the other values of such a row.
+     *
+     * @return array<string, list<string>>
+     */
+    public static function givenOfStored(MediaInfoMusic $music): array
+    {
+        $values = get_object_vars($music);
+        $given = [];
+        foreach ([...self::SINGLE_FIELDS, ...self::MULTI_FIELDS] as $column => $names) {
+            $given[$names[0]] = $values[self::property($column)];
+        }
+        foreach (['track_position', 'track_position_total', 'part_position', 'part_position_total', 'original_year', 'cover'] as $column) {
+            $given[$column] = $values[self::property($column)];
+        }
+
+        return array_map(static fn(mixed $value): array => [Cast::toString($value)], array_filter($given, static fn(mixed $value): bool => $value !== null && $value !== ''));
+    }
+
+    /**
+     * The music row the rules work out of the tags MediaInfo gave, which keeps those tags, or null
+     * when they hold no music tag.
+     *
+     * @param array<string, list<string>> $index
+     */
+    public static function fromGiven(array $index, int $mediaFileId): ?MediaInfoMusic
+    {
 
         // Positions arrive as "5" or as a combined "5/12" in the Vorbis TRACKNUMBER style.
         // The "/total" tail folds into the total column when the totals are not tagged
         // separately.
-        [$trackPos, $trackTotal] = $this->position($index, ['track_position', 'tracknumber'], ['track_position_total', 'totaltracks']);
-        [$partPos, $partTotal] = $this->position($index, ['part_position', 'part', 'discnumber'], ['part_position_total', 'totaldiscs']);
-        $originalReleasedDate = $this->single($index, 'original_released_date');
+        [$trackPos, $trackTotal] = self::position($index, ['track_position', 'tracknumber'], ['track_position_total', 'totaltracks']);
+        [$partPos, $partTotal] = self::position($index, ['part_position', 'part', 'discnumber'], ['part_position_total', 'totaldiscs']);
+        $originalReleasedDate = self::single($index, 'original_released_date');
 
         $music = new MediaInfoMusic(
             mediaFileId                : $mediaFileId,
-            album                      : $this->single($index, 'album'),
-            albumPerformer             : $this->multi($index, 'album_performer'),
-            albumPerformerSort         : $this->multi($index, 'album_performer_sort'),
-            trackTitle                 : $this->single($index, 'track_title'),
+            album                      : self::single($index, 'album'),
+            albumPerformer             : self::multi($index, 'album_performer'),
+            albumPerformerSort         : self::multi($index, 'album_performer_sort'),
+            trackTitle                 : self::single($index, 'track_title'),
             trackPosition              : $trackPos,
             trackPositionTotal         : $trackTotal,
             partPosition               : $partPos,
             partPositionTotal          : $partTotal,
-            performer                  : $this->multi($index, 'performer'),
-            performerSort              : $this->multi($index, 'performer_sort'),
-            composer                   : $this->multi($index, 'composer'),
-            composerSort               : $this->multi($index, 'composer_sort'),
-            conductor                  : $this->multi($index, 'conductor'),
-            lyricist                   : $this->multi($index, 'lyricist'),
-            arranger                   : $this->multi($index, 'arranger'),
-            producer                   : $this->multi($index, 'producer'),
-            mixer                      : $this->multi($index, 'mixer'),
-            remixer                    : $this->multi($index, 'remixer'),
-            label                      : $this->multi($index, 'label'),
-            genre                      : $this->multi($index, 'genre'),
-            recordedDate               : $this->single($index, 'recorded_date'),
+            performer                  : self::multi($index, 'performer'),
+            performerSort              : self::multi($index, 'performer_sort'),
+            composer                   : self::multi($index, 'composer'),
+            composerSort               : self::multi($index, 'composer_sort'),
+            conductor                  : self::multi($index, 'conductor'),
+            lyricist                   : self::multi($index, 'lyricist'),
+            arranger                   : self::multi($index, 'arranger'),
+            producer                   : self::multi($index, 'producer'),
+            mixer                      : self::multi($index, 'mixer'),
+            remixer                    : self::multi($index, 'remixer'),
+            label                      : self::multi($index, 'label'),
+            genre                      : self::multi($index, 'genre'),
+            recordedDate               : self::single($index, 'recorded_date'),
             originalReleasedDate       : $originalReleasedDate,
-            originalYear               : $this->originalYear($index, $originalReleasedDate),
-            work                       : $this->single($index, 'work'),
-            isrc                       : $this->multi($index, 'isrc'),
-            barcode                    : $this->single($index, 'barcode'),
-            catalogNumber              : $this->single($index, 'catalog_number'),
-            media                      : $this->single($index, 'media'),
-            script                     : $this->single($index, 'script'),
-            releaseStatus              : $this->single($index, 'release_status'),
-            releaseCountry             : $this->single($index, 'release_country'),
-            releaseType                : $this->releaseType($index),
-            cover                      : $this->cover($index),
-            coverType                  : $this->single($index, 'cover_type'),
-            coverMime                  : $this->single($index, 'cover_mime'),
-            musicbrainzArtistId        : $this->single($index, 'musicbrainz_artist_id'),
-            musicbrainzAlbumArtistId   : $this->single($index, 'musicbrainz_album_artist_id'),
-            musicbrainzReleaseId       : $this->single($index, 'musicbrainz_release_id'),
-            musicbrainzReleaseGroupId  : $this->single($index, 'musicbrainz_release_group_id'),
-            musicbrainzRecordingId     : $this->single($index, 'musicbrainz_recording_id'),
-            musicbrainzTrackId         : $this->single($index, 'musicbrainz_track_id'),
-            musicbrainzWorkId          : $this->single($index, 'musicbrainz_work_id'),
-            musicbrainzDiscId          : $this->single($index, 'musicbrainz_disc_id'),
-            musicbrainzOriginalArtistId: $this->single($index, 'musicbrainz_original_artist_id'),
-            musicbrainzOriginalAlbumId : $this->single($index, 'musicbrainz_original_album_id'),
-            discSubtitle               : $this->single($index, 'disc_subtitle'),
-            acoustidId                 : $this->single($index, 'acoustid_id'),
+            originalYear               : self::originalYear($index, $originalReleasedDate),
+            work                       : self::single($index, 'work'),
+            isrc                       : self::multi($index, 'isrc'),
+            barcode                    : self::single($index, 'barcode'),
+            catalogNumber              : self::single($index, 'catalog_number'),
+            media                      : self::single($index, 'media'),
+            script                     : self::single($index, 'script'),
+            releaseStatus              : self::single($index, 'release_status'),
+            releaseCountry             : self::single($index, 'release_country'),
+            releaseType                : self::releaseType($index),
+            cover                      : self::cover($index),
+            coverType                  : self::single($index, 'cover_type'),
+            coverMime                  : self::single($index, 'cover_mime'),
+            musicbrainzArtistId        : self::single($index, 'musicbrainz_artist_id'),
+            musicbrainzAlbumArtistId   : self::single($index, 'musicbrainz_album_artist_id'),
+            musicbrainzReleaseId       : self::single($index, 'musicbrainz_release_id'),
+            musicbrainzReleaseGroupId  : self::single($index, 'musicbrainz_release_group_id'),
+            musicbrainzRecordingId     : self::single($index, 'musicbrainz_recording_id'),
+            musicbrainzTrackId         : self::single($index, 'musicbrainz_track_id'),
+            musicbrainzWorkId          : self::single($index, 'musicbrainz_work_id'),
+            musicbrainzDiscId          : self::single($index, 'musicbrainz_disc_id'),
+            musicbrainzOriginalArtistId: self::single($index, 'musicbrainz_original_artist_id'),
+            musicbrainzOriginalAlbumId : self::single($index, 'musicbrainz_original_album_id'),
+            discSubtitle               : self::single($index, 'disc_subtitle'),
+            acoustidId                 : self::single($index, 'acoustid_id'),
+            given                      : $index,
         );
 
-        return $this->hasMusicSignal($music) ? $music : null;
+        return self::hasMusicSignal($music) ? $music : null;
+    }
+
+    /**
+     * Every lowercased tag name the rules read.
+     *
+     * @return list<string>
+     */
+    private static function readNames(): array
+    {
+        $names = ['track_position', 'tracknumber', 'track_position_total', 'totaltracks', 'part_position', 'part', 'discnumber',
+            'part_position_total', 'totaldiscs', 'original_year', 'originalyear', 'original_released_year', 'cover'];
+        foreach ([...self::SINGLE_FIELDS, ...self::MULTI_FIELDS] as $spellings) {
+            array_push($names, ...$spellings);
+        }
+
+        return array_values(array_unique($names));
+    }
+
+    /** The property of {@see MediaInfoMusic} that holds a column. */
+    private static function property(string $column): string
+    {
+        return lcfirst(str_replace('_', '', ucwords($column, '_')));
     }
 
     /**
@@ -268,12 +336,12 @@ final class MusicTagNormalizer
      *
      * @param array<string, list<string>> $index
      */
-    private function releaseType(array $index): ?string
+    private static function releaseType(array $index): ?string
     {
-        return ReleaseKindVocabulary::canonical($this->single($index, 'release_type'));
+        return ReleaseKindVocabulary::canonical(self::single($index, 'release_type'));
     }
 
-    private function hasMusicSignal(MediaInfoMusic $music): bool
+    private static function hasMusicSignal(MediaInfoMusic $music): bool
     {
         $map = [
             'album' => $music->album,
@@ -307,7 +375,7 @@ final class MusicTagNormalizer
      * @param array<string, mixed> $extra
      * @return array<string, list<string>>
      */
-    private function buildIndex(array $topLevel, array $extra): array
+    private static function buildIndex(array $topLevel, array $extra): array
     {
         $index = [];
         foreach ([$topLevel, $extra] as $map) {
@@ -333,9 +401,9 @@ final class MusicTagNormalizer
      *
      * @param array<string, list<string>> $index
      */
-    private function single(array $index, string $column): ?string
+    private static function single(array $index, string $column): ?string
     {
-        return $this->resolveSingle($index, self::SINGLE_FIELDS[$column] ?? []);
+        return self::resolveSingle($index, self::SINGLE_FIELDS[$column] ?? []);
     }
 
     /**
@@ -343,16 +411,16 @@ final class MusicTagNormalizer
      *
      * @param array<string, list<string>> $index
      */
-    private function multi(array $index, string $column): ?string
+    private static function multi(array $index, string $column): ?string
     {
-        return $this->resolveMulti($index, self::MULTI_FIELDS[$column] ?? []);
+        return self::resolveMulti($index, self::MULTI_FIELDS[$column] ?? []);
     }
 
     /**
      * @param array<string, list<string>> $index
      * @param list<string> $spellings
      */
-    private function resolveSingle(array $index, array $spellings): ?string
+    private static function resolveSingle(array $index, array $spellings): ?string
     {
         foreach ($spellings as $spelling) {
             foreach ($index[$spelling] ?? [] as $value) {
@@ -373,7 +441,7 @@ final class MusicTagNormalizer
      * @param array<string, list<string>> $index
      * @param list<string> $spellings
      */
-    private function resolveMulti(array $index, array $spellings): ?string
+    private static function resolveMulti(array $index, array $spellings): ?string
     {
         $raws = [];
         foreach ($spellings as $spelling) {
@@ -411,23 +479,23 @@ final class MusicTagNormalizer
      * @param list<string> $totalSpellings
      * @return array{0: int|null, 1: int|null}
      */
-    private function position(array $index, array $positionSpellings, array $totalSpellings): array
+    private static function position(array $index, array $positionSpellings, array $totalSpellings): array
     {
-        $rawPosition = $this->resolveSingle($index, $positionSpellings);
-        $rawTotal = $this->resolveSingle($index, $totalSpellings);
+        $rawPosition = self::resolveSingle($index, $positionSpellings);
+        $rawTotal = self::resolveSingle($index, $totalSpellings);
 
-        $position = $this->leadingInt($rawPosition);
-        $total = $this->leadingInt($rawTotal);
+        $position = self::leadingInt($rawPosition);
+        $total = self::leadingInt($rawTotal);
 
         if ($total === null && $rawPosition !== null && str_contains($rawPosition, '/')) {
             $tail = substr($rawPosition, strpos($rawPosition, '/') + 1);
-            $total = $this->leadingInt($tail);
+            $total = self::leadingInt($tail);
         }
 
         return [$position, $total];
     }
 
-    private function leadingInt(?string $value): ?int
+    private static function leadingInt(?string $value): ?int
     {
         if ($value === null) {
             return null;
@@ -442,23 +510,23 @@ final class MusicTagNormalizer
     /**
      * @param array<string, list<string>> $index
      */
-    private function originalYear(array $index, ?string $originalReleasedDate): ?int
+    private static function originalYear(array $index, ?string $originalReleasedDate): ?int
     {
-        $rawYear = $this->resolveSingle($index, ['original_year', 'originalyear', 'original_released_year']);
-        $year = $this->leadingInt($rawYear);
+        $rawYear = self::resolveSingle($index, ['original_year', 'originalyear', 'original_released_year']);
+        $year = self::leadingInt($rawYear);
         if ($year !== null) {
             return $year;
         }
         // Falls back to the leading year of the original release date, such as "1997-05-06".
-        return $this->leadingInt($originalReleasedDate);
+        return self::leadingInt($originalReleasedDate);
     }
 
     /**
      * @param array<string, list<string>> $index
      */
-    private function cover(array $index): ?int
+    private static function cover(array $index): ?int
     {
-        $raw = $this->resolveSingle($index, ['cover']);
+        $raw = self::resolveSingle($index, ['cover']);
         if ($raw === null) {
             return null;
         }
