@@ -1210,7 +1210,8 @@ All notable changes to this project are documented here. The format follows
   an update from 0.2.0.** A save that 0.2.0 made did not say which library each mark came from, so
   where two Plex libraries showed a series in two episode orders, one episode could get the marks of
   another, as Bushwhacked got the two plays of The Train Job. The library of each saved episode is
-  now read from Plex first.
+  now read from Plex first, and a mark of an episode that Plex gave a new item in the rename, as
+  Jaynestown's play, goes to that item rather than being left out.
 - **Connections — Restore Watch History After Renames says it asks for a library scan only when it
   asked.** The line "Asking Plex for a library scan of the renamed series again." was written also
   when no request went out, as for a folder Plex is not asked about.
