@@ -629,6 +629,17 @@ line from then on. `CurrentSchema::newSubtitlesFollowFileTrigger()` is still the
 steps before it call, and `currentNewSubtitlesFollowFileTrigger()` is the one a database holds now.
 MEDIA_IDENTITY.md "A side file has a line of its own" covers the rest.
 
+`V359SongIdentities` gives each video or audio file a task added beside its source a line of
+versions of its own. It sets aside the trigger `media_new_subtitles_follow_file` and runs
+`FileLineageSplit` over every item with the side files apart, the first file of an item keeping the
+item's ID, so the task's source keeps its line and each copy takes a new line with the same links,
+and makes the trigger again. It then names the video of each side file's line that names no video,
+whatever it links, by the scan's rule, comparing the file names without case on a folder that ignores
+case, and links
+each whole-album file that a cue sheet describes to every track the sheet lists, inserting the missing
+volume, tracks, and links and deleting none. One transaction covers it. MEDIA_IDENTITY.md "A line per
+file", "A side file has a line of its own", and "A whole album in one file" cover the rest.
+
 ### Change journal
 
 `Schema\MediaChangeJournal` keeps `media_changes` in the main database, where triggers write

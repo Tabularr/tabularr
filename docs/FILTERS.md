@@ -935,8 +935,8 @@ through `SharedCountRefresher` as its task ends, as a task run from the command 
 ends, and a page counts a stale row and stores it when no run is running, so a run that stopped
 partway or a restart never leaves a count wrong. The web
 kernel counts the stale rows again after a request whose own writes moved a change count, through
-`OwnWrites`, so a decision a person makes, such as Keep Both on a moved title, shows on the next
-page and in the top bar. It counts again only the rows that read a table the request's own
+`OwnWrites`, so a decision a person makes, such as a match confirmed on Metadata Matches, shows on
+the next page and in the top bar. It counts again only the rows that read a table the request's own
 statements wrote, which `ConnectionChangeProbe::writtenBy()` learns from SQLite's authorizer as
 `readsOf()` learns the reads, and asks no source at all when no stored row read one, so a
 decision made while a scan runs counts only what it changed, and the rows the scan left stale wait
@@ -947,11 +947,6 @@ CODING_STANDARDS "Scheduling" says. The counts of Title Matching are stored unde
 the settings and the connections they follow, so a change to either reads and stores a row of its
 own. A value whose read touched no counted table is never stored, because no change count could
 say when it changed.
-The open state of the moved title pairs, which the count of moved titles reads, is written from a
-read of the pairs' files only in a write transaction in which no table that read touched has
-changed since, the pairs themselves included, so a Keep Both or a pair a scan records while another
-worker reads is never written over, and the stored read is dropped instead so the next page reads
-again.
 
 `ConnectionChangeProbe::changeCounts()` reads the change counts of both databases in about a
 millisecond on a large library, and a page asks for them once for every value it keeps or checks.

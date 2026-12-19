@@ -3456,7 +3456,7 @@
         },
         "20c92dd9": {
             "label": "Lock Titles and Summaries in Media Servers",
-            "description": "Plex, Jellyfin, and Emby keep the title and the summary they show now for each episode and movie, through every refresh and every change of episode order. It suits a series that has ended and whose episodes are right today, and a movie whose title is right today.",
+            "description": "Plex, Jellyfin, and Emby keep the title and the summary they show now for each episode and movie, through every metadata refresh and every change of episode order. It suits a series that has ended and whose episodes are right today, and a movie whose title is right today.",
             "notice": "Plex still changes images, cast, directors, and IDs. An image stays only when it was uploaded to Plex by hand.",
             "category": "metadata",
             "labels": [
@@ -3501,14 +3501,14 @@
                     "key": "lock_titles",
                     "label": "Lock Titles",
                     "type": "checkbox",
-                    "description": "Each media server keeps the title it shows now, through every refresh and change of order.",
+                    "description": "Each media server keeps the title it shows now, through every metadata refresh and change of order.",
                     "default": true
                 },
                 {
                     "key": "lock_summaries",
                     "label": "Lock Summaries",
                     "type": "checkbox",
-                    "description": "Each media server keeps the summary it shows now, through every refresh and change of order.",
+                    "description": "Each media server keeps the summary it shows now, through every metadata refresh and change of order.",
                     "default": true
                 },
                 {
@@ -12844,7 +12844,7 @@
         },
         "748b6b6d": {
             "label": "Prune History and Logs",
-            "description": "Maintenance prunes per-run task and event history from runtime.db, prunes old task metadata, expired sign-in attempts, and expired MediaInfo History from the main database, deletes expired metadata provider data, images, and credits, people no credit names, and overviews and encoder settings nothing uses, compresses rotated log files, deletes expired logs, refreshes Automatic Sonarr/Radarr filename layouts, and rebuilds query planner statistics. Running tasks and media identity stay unchanged.",
+            "description": "Maintenance prunes per-run task and event history from runtime.db, prunes old task metadata, expired sign-in attempts, and expired MediaInfo History from the main database, deletes expired metadata provider data, images, and credits, people no credit names, and overviews and encoder settings nothing uses, compresses rotated log files, deletes expired logs, refreshes the Automatic naming formats from Sonarr and Radarr, and rebuilds query planner statistics. Running tasks and media identity stay unchanged.",
             "notice": "",
             "category": "system",
             "labels": [],
@@ -13003,7 +13003,7 @@
                     "key": "refresh_media_servers",
                     "label": "Refresh Media Servers",
                     "type": "checkbox",
-                    "description": "Once the run is over, Plex refreshes each movie and series it wrote for in a library on an NFO agent, and Jellyfin and Emby read the changed folders. A server whose Scan Requests is Off is not asked.",
+                    "description": "Once the run is over, Plex is asked for a metadata refresh of each movie and series it wrote for in a library on an NFO agent, and Jellyfin and Emby for a library scan of the changed folders. A server whose Scan Requests is Off is not asked.",
                     "default": true,
                     "folded": true
                 },
@@ -17801,7 +17801,7 @@
         },
         "bc2eaf70": {
             "label": "Look for New Orders",
-            "description": "The orders of series are fetched from TMDB and TVDB again, and the media server is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Media Servers dialog starts this task and reads the series again when it ends.",
+            "description": "The orders of series are fetched from TMDB and TVDB again, and the media server is asked for a metadata refresh of each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Media Servers dialog starts this task and reads the series again when it ends.",
             "notice": "",
             "category": "system",
             "labels": [],
@@ -17831,7 +17831,7 @@
                     "key": "connection_ids",
                     "label": "Media Server Connection",
                     "type": "tag-input",
-                    "description": "The Plex, Jellyfin, or Emby connection that is asked to refresh the series.",
+                    "description": "The Plex, Jellyfin, or Emby connection that is asked for a metadata refresh of the series.",
                     "default": []
                 },
                 {
@@ -24844,7 +24844,7 @@
         },
         "f716a4f8": {
             "label": "Unlock Titles and Summaries in Media Servers",
-            "description": "Titles and summaries are unlocked in Plex, Jellyfin, and Emby, whose next refresh fetches them again. Only the locks that Tabularr set are taken away, unless Keep Other Locks is off.",
+            "description": "Titles and summaries are unlocked in Plex, Jellyfin, and Emby, whose next metadata refresh fetches them again. Only the locks that Tabularr set are taken away, unless Keep Other Locks is off.",
             "notice": "",
             "category": "metadata",
             "labels": [
@@ -24889,14 +24889,14 @@
                     "key": "unlock_titles",
                     "label": "Unlock Titles",
                     "type": "checkbox",
-                    "description": "The media server's next refresh fetches the title again.",
+                    "description": "The media server's next metadata refresh fetches the title again.",
                     "default": true
                 },
                 {
                     "key": "unlock_summaries",
                     "label": "Unlock Summaries",
                     "type": "checkbox",
-                    "description": "The media server's next refresh fetches the summary again.",
+                    "description": "The media server's next metadata refresh fetches the summary again.",
                     "default": true
                 },
                 {
