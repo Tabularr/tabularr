@@ -532,7 +532,7 @@ second record is two installs clobbering each other and fails.
 | `TrashConsumed` | An auxiliary file the item's change absorbed, such as a sidecar embedded into its video. Its trash path is recorded, so it can be restored. |
 | `TrashJoined` | A file whose content went into the item's new version, such as a later part or a part's subtitle in Join Video Parts. Its trash path is recorded, so it can be restored. |
 | `MoveAuxiliary` | An auxiliary file the item's rename took along |
-| `Add` | A new file of the same media item, such as an extracted subtitle |
+| `Add` | A new file of the source's identity: a subtitle a task extracts gets a line that names the source's video, and an audio track Extract Audio writes beside its video gets a line of its own on the same episodes |
 | `AddIndependent` | A new file with its own identity, such as one episode split out of a multi-episode file. One that names the file it was cut from in `fromPath`, such as a part's subtitle cut from the original's, is no part of the split, and its fact carries the ID of that file. |
 | `AddUntracked` | A file written outside every library, which no row records |
 
