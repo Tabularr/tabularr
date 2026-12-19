@@ -412,6 +412,35 @@ final class PlexNotifyClientTest extends TestCase
         self::assertSame([], array_filter($this->logger->entries, static fn(array $entry): bool => $entry['level'] === LogLevel::Warning));
     }
 
+    /**
+     * A changed file that lies in a library's own folder touches no folder inside it, so a library
+     * over a season folder below is asked nothing, as on lab guest 1558, where it was sent a library
+     * scan of its own folder for a video that changed beside the series folders (806).
+     */
+    public function testAFileInALibrarysOwnFolderAsksNothingOfALibraryInsideIt(): void
+    {
+        $api = self::createStub(PlexApiClient::class);
+        $api->method('getSections')->willReturn(Result::successWithArray([
+            ['key' => '21', 'Location' => [['path' => '/media/Series/P806']]],
+            ['key' => '23', 'Location' => [['path' => '/media/Series/P806/Firefly (2002)/Season 01']]],
+        ]));
+        $sent = [];
+        $api->method('refreshSectionPath')->willReturnCallback(static function (string $baseUrl, string $token, string $sectionKey, string $path) use (&$sent): Result {
+            $sent[] = [$sectionKey, $path];
+
+            return Result::success();
+        });
+
+        $requests = $this->client($api)->requests($this->connection(), 'http://plex', [
+            ['path' => '/media/Series/P806', 'type' => MediaServerUpdateType::Modified],
+        ], MediaServerSender::LibraryScan);
+        foreach ([...$requests->now, ...$requests->atRunEnd] as $request) {
+            $request();
+        }
+
+        self::assertSame([['21', '/media/Series/P806']], $sent);
+    }
+
     /** A folder that is gone holds no library's folder any more, so a library over a folder that was inside it is asked nothing. */
     public function testALibraryInsideAGoneFolderIsAskedNothing(): void
     {

@@ -132,11 +132,16 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
         }
         // A section whose own folder lies inside a changed title folder, as one over a season folder
         // of a series, is not read by the title folder's library scan in another section, so it is
-        // sent one library scan of its own folder, which holds that title's files alone.
+        // sent one library scan of its own folder, which holds that title's files alone. A changed
+        // path that is a section's own folder names a file lying directly in that folder, which
+        // touches no folder inside it, so no section inside it is asked.
         /** @var array<string, array{sectionKey: string, location: string}> $inside */
         $inside = [];
         $holdsASection = [];
         foreach ($changed as $update) {
+            if (array_any($sections, static fn(array $section): bool => self::locationAt($update['path'], $sections, $section['key']) !== null)) {
+                continue;
+            }
             foreach ($sections as $section) {
                 foreach (LibraryFolderGuard::foldersInside($update['path'], $section['locations']) as $location) {
                     $inside[self::refreshKey($section['key'], $location)] = ['sectionKey' => $section['key'], 'location' => $location];
