@@ -960,19 +960,21 @@ in one scan no server was sent anything, as for files a scan finds new. The evid
 private `verify/tray-wash-gone-file-lyric-notes-pool-2026-12-19/`.
 
 Jellyfin seemed there to keep an episode gone from a season folder after a library scan of its
-series folder, so Jellyfin 10.11.11 and 12.4 were measured again on lab guest 1534 on 2026-12-19, in
-a library of 22 series and 1,147 to 1,186 episodes, with each server's own folder watching off,
-five minutes between cases, and what Jellyfin listed read 120 s and 300 s after each request. An episode gone from
-a season folder, a whole season folder gone, and a file gone from a series folder with no season
-folders were each dropped, and no other title changed, whether the request named the series folder,
-the season folder, or the gone file's own path, and so were two series' folders in one request and a
-series folder followed 5 s later by a library scan of the whole library, which is how a run sends
-them. Jellyfin takes a gone episode away only once its library queue reaches the refresh, though,
-and on the sealed lab guest that queue was held by metadata provider calls that waited 100 s each
-for a host the guest could not reach, so a removal came up to six minutes late, at the next refresh,
-for a series folder and for a file's own path alike. With those calls failing at once, every
-removal came in the second Jellyfin refreshed the folder, 60 s after the request. So Tabularr sends
-Jellyfin the series folder, as it sends Plex and Emby. The evidence is in the private
+series folder, so Jellyfin was measured again on lab guest 1534 on 2026-12-19, in a library of 22
+series and 1,147 to 1,186 episodes, with each server's own folder watching off, five minutes between
+cases, and what Jellyfin listed read 120 s and 300 s after each request. On Jellyfin 10.11.11 an
+episode gone from a season folder, a whole season folder gone, and a file gone from a series folder
+with no season folders were each dropped, and no other title changed, whether the request named the
+series folder, the season folder, or the gone file's own path, and so were two series' folders in
+one request and a series folder followed 5 s later by a library scan of the whole library, which is
+how a run sends them. On Jellyfin 12.4.0 an episode gone from a season folder was dropped in the same
+way for the series folder, the season folder, and the file's own path. Jellyfin takes a gone episode
+away only once its library queue reaches the refresh, though, and on the sealed lab guest that queue
+was held by metadata provider calls that waited 100 s each for a host the guest could not reach, so
+a removal came up to six minutes late, at the next refresh, for a series folder and for a file's own
+path alike. With those calls failing at once, every removal came in the second Jellyfin refreshed
+the folder, 60 s after the request. So Tabularr sends Jellyfin the series folder, as it sends Plex
+and Emby. The evidence is in the private
 `verify/deferred-count-gone-episode-cli-scan-lyrics-emby-dv7-2026-12-19/`.
 
 An analyze is neither and is never sent: an analyze of a moved show, or of each moved episode, ran
