@@ -186,7 +186,7 @@ class MediaServerItemCopyRepository
                JOIN media_items oi ON ' . $others->sql . ' AND ' . MediaItemKind::holdsItsEntriesSql('oi') . '
                JOIN media_entry_items ol ON ol.media_item_id = oi.id
                JOIN media_entries oe ON oe.id = ol.media_entry_id AND oe.number = e.number
-               JOIN media_volumes ov ON ov.id = oe.media_volume_id AND ov.number IS v.number
+               JOIN media_volumes ov ON ov.id = oe.media_volume_id AND ov.number IS v.number AND ov.edition = v.edition
                JOIN media_files g ON g.media_item_id = oi.id AND g.deleted_at IS NULL
               WHERE ' . $files->sql,
             [...$files->bindings, ...$others->bindings],

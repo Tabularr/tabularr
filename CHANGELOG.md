@@ -656,6 +656,12 @@ All notable changes to this project are documented here. The format follows
   album showed one song. The file now links each track the sheet lists, in order, the tracks the
   sheet adds take their titles from it, and the cue sheet goes with the file. A cue sheet beside one
   file per track changes nothing. The update links the whole-album files already in the library.
+- **Library — Two releases of an album in one folder each keep their own songs.** When an album
+  folder holds two releases of the album, such as the original and a deluxe edition, two songs with
+  the same disc and track number shared one track, which showed one title for both. The song of the
+  release that holds most of the album keeps the track, and the other song gets a track of its own
+  with its own title, so the Tracklist lists both. Lidarr still reads the album's own release. The
+  update gives each such song its track.
 - **Performance — A filter on an episode field that most files match loads faster in Folder
   view.** A rule such as Episode Number is not empty read every episode link again for each folder
   of the page, in an order that made each read slower as later files of old episodes arrived. It
@@ -1042,6 +1048,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — The rows of a tab under the title band no longer cover the path bar.** While the sheet
+  under the band opened, and for as long as a browser left a tab in the background undrawn, a tab's
+  rows reached past the media panel and drew over the path bar and the files under it. They now
+  scroll inside the sheet at every window size.
 - **UI — The Status column of Edit Subtitles shows every chip whole.** The column takes the width of
   its widest chips, such as Waiting in Staged Files, where it cut a chip at its left, and two chips
   of one subtitle stack within the column.

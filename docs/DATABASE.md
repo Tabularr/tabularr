@@ -634,6 +634,15 @@ each whole-album file that a cue sheet describes to every track the sheet lists,
 volume, tracks, and links and deleting none. One transaction covers it. MEDIA_IDENTITY.md "A line per
 file", "A side file has a line of its own", and "A whole album in one file" cover the rest.
 
+`V360MusicEditions` adds `media_volumes.edition`, empty for every disc and season the version
+before held, and makes `idx_media_volumes_title_number` again with the same name and condition on
+the title, the edition, and the number, which the owner allowed by name on 2026-12-19, removing no
+index. It then reads each album that has a track two songs share and gives each song of another
+release a track at the same disc and number on its release's edition, as `AlbumEditions` decides for
+a scan, keeping the links it moves in `media_entry_item_spans` and moving its media server rows, while
+the Lidarr rows stay on the album's own edition. One transaction covers it. MEDIA_IDENTITY.md "Two
+releases in one album folder" covers the rest.
+
 ### Change journal
 
 `Schema\MediaChangeJournal` keeps `media_changes` in the main database, where triggers write
