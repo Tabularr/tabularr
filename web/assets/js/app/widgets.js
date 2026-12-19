@@ -171,7 +171,7 @@ import {setValueTitle} from "app/value-title";
             // An unmeasured release has no figure, so its note stands alone.
             releaseResult = body === null || body === undefined
                 ? "Released, but the response could not be read."
-                : (body.measured === false ? String(body.note) : (body.freed || "0 B") + " released. " + body.note);
+                : (body.measured === false ? String(body.note) : "The web server gave back " + (body.freed || "0 B") + ". " + body.note);
         } else {
             releaseResult = "The release request failed. The server log has the reason.";
         }

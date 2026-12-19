@@ -279,10 +279,11 @@
 			# it. The worker boot line reports whether it arrived.
 			env APP_FRANKENPHP_WORKER 1
 			# Each worker is an independent PHP interpreter with its own container, and
-			# therefore its OWN library SQLite connection and page cache. Measured on a
-			# production server, a busy worker settles at ~220 MB of page cache, so the worker count
-			# multiplies the app's largest allocation: at 4 the web process idled at 649 MB
-			# and reached 902 MB under a scan. This bounds concurrent HTTP requests only. Web
+			# therefore its own library SQLite connection and page cache, so every worker adds
+			# memory. On a Debian 13 guest with 167,267 files and 8 cores, the web process held
+			# 235 MB at rest with 2 workers, 288 MB with 4, and 383 MB with 8, about 25 MB for each
+			# added worker, and 311 MB, 423 MB, and 570 MB while six tabs loaded pages, about 45 MB
+			# for each. This bounds concurrent HTTP requests only. Web
 			# Workers on Settings → General sets it. It does NOT affect mediainfo
 			# throughput, which is its own pool of mediainfo processes sized by
 			# `mediainfo_workers` and run by the scan, nor task execution, which runs in

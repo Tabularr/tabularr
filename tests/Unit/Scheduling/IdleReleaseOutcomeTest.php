@@ -14,7 +14,7 @@ final class IdleReleaseOutcomeTest extends TestCase
     public function testAnEmptyOutcomeReportsNoWorkOrErrors(): void
     {
         $outcome = new IdleReleaseOutcome(IdleReleaseOutcome::REASON_DISABLED);
-        self::assertSame([0, 0, 0, 0, 0], [$outcome->workersAsked, $outcome->workersReleased, $outcome->freedBytes, $outcome->errors, $outcome->probes]);
+        self::assertSame([0, 0, 0, 0, null, null], [$outcome->workersAsked, $outcome->workersReleased, $outcome->errors, $outcome->probes, $outcome->webBytesBefore, $outcome->webBytesAfter]);
         self::assertFalse($outcome->didRelease());
         self::assertTrue((new IdleReleaseOutcome(IdleReleaseOutcome::REASON_FANNED_OUT, workersReleased: 1))->didRelease());
     }

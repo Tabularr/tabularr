@@ -21,11 +21,15 @@ use App\Core\Utils\MonotonicClock;
  * worker that just served a folder view refuses the release however confidently the caller
  * asserts the app is idle.
  *
- * Activity counts only for a request that could have filled something worth releasing.
- * {@see countsAsActivity()} holds the policy, and {@see \App\Web\WebKernel} consults it
- * before calling {@see stampRequest()}. Machine polling is excluded: the release probe at
- * {@see RELEASE_PROBE_PATH} and the uptime probe at `/api/health` would each keep workers
- * active without anyone using the app.
+ * Activity is a person using the app: opening or reloading a page, a click, typing, a dialog
+ * that opens, a scroll that loads rows, or an action. {@see countsAsActivity()} holds the
+ * policy, and {@see \App\Web\WebKernel} consults it before calling {@see stampRequest()}.
+ * Machines calling are excluded, such as the release probe at {@see RELEASE_PROBE_PATH} and
+ * the uptime probe at `/api/health`, and so is every request a page sends by itself, which
+ * carries {@see SENT_BY_PAGE_HEADER}: a live update's refresh, a timer's request, and any other
+ * request no person started. Each would keep the workers active without anyone using the app,
+ * and an open tab whose task activity refreshes with every live update would keep them so for
+ * as long as a task runs.
  *
  * A release marker records more than a timestamp could. Idleness is monotonic, so once a
  * worker crosses the threshold it stays across it until traffic returns, and a caller
@@ -59,13 +63,25 @@ final class WorkerActivity
      */
     public const string RELEASE_PROBE_PATH = '/ui/system/memory/idle-release';
 
+    /**
+     * The request header a page sets on a request it sends by itself, with no person acting in
+     * it just before. `web/assets/js/app/page-sent-requests.js` sets it on every request HTMX
+     * sends and every `fetch()` the page makes, so a request without it is a person's.
+     */
+    public const string SENT_BY_PAGE_HEADER = 'X-Tabularr-Sent-By-Page';
+
     /** How many bytes of randomness the worker id carries, which tells a handful of workers apart. */
     private const int WORKER_ID_BYTES = 8;
 
     /**
-     * Whether a request to `$path` counts as activity for the idle clock.
+     * Whether a request to `$path` counts as activity for the idle clock, where `$sentByPage` is
+     * the request's {@see SENT_BY_PAGE_HEADER}, or null when it carries none.
      *
-     * Machines calling rather than people using the app are excluded:
+     * A request a page sent by itself is excluded, because nobody started it. The page's own
+     * opening, a click, and the other things a person does send their requests without the
+     * header, so they count.
+     *
+     * Machines calling rather than people using the app are excluded too:
      *
      *  - {@see RELEASE_PROBE_PATH}. Counting it would make the first call of a fanout mark
      *    whichever worker answered as busy, and no second worker could be released;
@@ -83,9 +99,10 @@ final class WorkerActivity
      *
      * It is static so the kernel can ask without resolving the singleton on an excluded path.
      */
-    public static function countsAsActivity(string $path): bool
+    public static function countsAsActivity(string $path, ?string $sentByPage): bool
     {
-        return !str_starts_with($path, '/api/v1/')
+        return ($sentByPage === null || $sentByPage === '')
+            && !str_starts_with($path, '/api/v1/')
             && !str_starts_with($path, '/hooks/')
             && $path !== '/api/health'
             && $path !== '/ui/system/tray-activity'

@@ -16,6 +16,7 @@ use App\Core\Diagnostics\RunnerReleaseRequest;
 use App\Core\Diagnostics\WebTierActivityStamp;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\MonotonicClock;
@@ -204,7 +205,7 @@ final class RunnerMemoryReleaseDuty implements BackgroundDuty, DutyThatRecyclesT
 
         if ($asked) {
             $this->answeredRequest = $latest;
-            $this->release('Release Cached Memory', $busy);
+            $this->release('Release Cached Memory', $busy, true);
 
             return Result::success();
         }
@@ -219,7 +220,7 @@ final class RunnerMemoryReleaseDuty implements BackgroundDuty, DutyThatRecyclesT
 
         $this->releasedAt = $now;
         $this->activityAtRelease = $activityAt;
-        $this->release('Idle release', false);
+        $this->release('Idle release', false, false);
 
         return Result::success();
     }
@@ -298,8 +299,12 @@ final class RunnerMemoryReleaseDuty implements BackgroundDuty, DutyThatRecyclesT
      * Lets go of the runner's cache, and asks for the restart when the runner is idle, has worked
      * since it started, and still holds the margin more of its own memory than at its first look,
      * which is read after the release so the pages and blocks it let go of are not counted.
+     *
+     * The line is at info when the runner restarts, gave back memory, or answers a person's
+     * Release Cached Memory, because those are what a person looks for in the log, and at debug
+     * when an idle release found nothing to give back, as the web tier's idle release line is.
      */
-    private function release(string $cause, bool $busy): void
+    private function release(string $cause, bool $busy, bool $asked): void
     {
         $result = $this->memoryReclaimer->reclaim();
         $memory = $this->ownMemory();
@@ -322,7 +327,8 @@ final class RunnerMemoryReleaseDuty implements BackgroundDuty, DutyThatRecyclesT
             return;
         }
 
-        $this->logger->info(sprintf(
+        $gaveBack = $result->allocatorTrimmed === true || ($result->wasMeasured() && $result->freedBytes() > 0);
+        $this->logger->log($asked || $gaveBack ? LogLevel::Info : LogLevel::Debug, sprintf(
             '%s: the background runner let go of its cache%s. %s, so it does not restart%s.',
             $cause,
             $this->freed($result),

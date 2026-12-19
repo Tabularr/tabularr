@@ -8,7 +8,9 @@ use App\Config\SettingsRegistry;
 use App\Core\Utils\MonotonicClock;
 
 /**
- * When the web tier last served a request that counts as activity, as one file's mtime.
+ * When the web tier last served a request that counts as activity, a person using the app
+ * rather than a page refreshing itself, as {@see WorkerActivity::countsAsActivity()} decides,
+ * as one file's mtime.
  *
  * {@see WorkerActivity} answers that for one process and cannot be read from another. A
  * worker's idle clock reaches the outside only through a release probe, and that probe is

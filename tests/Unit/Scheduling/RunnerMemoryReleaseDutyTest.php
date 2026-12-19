@@ -12,6 +12,7 @@ use App\Core\Diagnostics\ProcessMemoryReader;
 use App\Core\Diagnostics\RunnerReleaseRequest;
 use App\Core\Diagnostics\SqliteMemoryReleaser;
 use App\Core\Diagnostics\WebTierActivityStamp;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\ResultHandler;
@@ -20,6 +21,7 @@ use App\Tasks\Jobs\TaskJobRepository;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\FileTransferFactory;
+use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -59,8 +61,12 @@ final class RunnerMemoryReleaseDutyTest extends TestCase
     /** The private memory the process reports where Windows gives it, or null for a host that does not. */
     private ?int $privateBytes = null;
 
+    /** What the duty wrote to the log. */
+    private SpyLogger $logger;
+
     protected function setUp(): void
     {
+        $this->logger = new SpyLogger();
         $this->clock = new SettableMonotonicClock();
         $directory = $this->createTemporaryDirectory('runner-release');
         $this->requestPath = $directory . '/' . RunnerReleaseRequest::FILE_NAME;
@@ -286,6 +292,51 @@ final class RunnerMemoryReleaseDutyTest extends TestCase
         self::assertSame(1, $this->releases);
         self::assertNotNull($duty->recycleReason());
         self::assertStringContainsString('restarts to give its memory back', (string) $duty->recycleReason());
+    }
+
+    /**
+     * The line a person looks for in the log is at info: a restart, and a person's Release Cached
+     * Memory. An idle release that gave nothing back repeats nothing a person needs, so it is at debug.
+     */
+    public function testTheReleaseLineIsAtInfoWhenTheRunnerRestartsAndAtDebugWhenItGaveNothingBack(): void
+    {
+        $duty = $this->duty();
+        $this->passAfter($duty, 0);
+        $this->newestJobId++;
+        $this->passAfter($duty, 10);
+        $this->passAfter($duty, self::IDLE_MINUTES * 60 + 10);
+        self::assertSame(['Idle release' => LogLevel::Debug], $this->releaseLines());
+
+        $this->logger->entries = [];
+        $this->heap += RunnerMemoryReleaseDuty::RESTART_MARGIN_BYTES;
+        $this->newestJobId++;
+        $this->passAfter($duty, 10);
+        $this->passAfter($duty, self::IDLE_MINUTES * 60 + 10);
+        self::assertSame(['Idle release' => LogLevel::Info], $this->releaseLines());
+
+        $this->logger->entries = [];
+        $this->activeJobs = 1;
+        (new RunnerReleaseRequest($this->requestPath))->ask();
+        $this->passAfter($duty, 10);
+        self::assertSame(['Release Cached Memory' => LogLevel::Info], $this->releaseLines());
+    }
+
+    /**
+     * The level of each release line the duty wrote, by its cause.
+     *
+     * @return array<string, LogLevel>
+     */
+    private function releaseLines(): array
+    {
+        $lines = [];
+        foreach ($this->logger->entries as $entry) {
+            $message = is_string($entry['message']) ? $entry['message'] : '';
+            if (preg_match('/^(Idle release|Release Cached Memory): the background runner/', $message, $match) === 1) {
+                $lines[$match[1]] = $entry['level'];
+            }
+        }
+
+        return $lines;
     }
 
     /** A runner that holds less than the margin more than when it started only lets go of its cache. */
@@ -523,7 +574,7 @@ final class RunnerMemoryReleaseDutyTest extends TestCase
             [$backlog],
             new ByteFormatter(),
             new ResultHandler(FileTransferFactory::silentLogger()),
-            FileTransferFactory::silentLogger(),
+            $this->logger,
             new ProcessMemoryReader($this->procRoot ?? ''),
             new WebTierActivityStamp($this->stampPath, $this->clock),
             fn(): int => $this->heap,

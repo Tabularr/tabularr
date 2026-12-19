@@ -965,6 +965,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Settings — An open tab no longer keeps the web workers from Release Idle Memory.** A page that
+  refreshes itself, such as the task activity during a running task or the library figures' timer,
+  no longer counts as use, so the web workers restart and give their memory back once nobody has
+  opened a page, clicked, or typed for the idle time, even with tabs left open. Each release that
+  gives memory back writes its "Idle release" line to the log at the info level, where it was at
+  the debug level before.
+- **Settings — The "Idle release" line in the log says how much memory the release gave back.** It
+  gives the web server's memory before the release and after the web workers restart. Before, it
+  added up one reading of the whole web server once for each worker, so four workers that gave back
+  82 MB read as 251.80 MB.
 - **Library — The library band says a library is not counted yet before its first count.** Until
   Update Library Statistics first counts a library, its Recently Added shelf says "Not counted yet"
   rather than "Nothing in the last 30 days", which stated the result of a count that had not run.
