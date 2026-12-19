@@ -138,7 +138,7 @@ $ podman exec tabularr cat /data/runtime/database-recovery-code
 
 When no backup from before the update is left, the page says so. Install the newer version again, which opens everything as it was.
 
-Once the older version works as you expect, you can delete the files whose names contain `.set-aside-` from the `databases` folder and from the data folder.
+Once the older version works as you expect, you can delete the files it set aside on {page:Settings.Backups}, where *Backup History* lists each one with *Delete*. Tabularr never deletes them itself, because a file set aside can be the only copy of what the newer version recorded.
 
 ## Pitfalls
 

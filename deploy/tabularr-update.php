@@ -44,7 +44,7 @@ final class TabularrRootUpdater
 
     public const string FEED = 'https://tabularr.com/updates.json';
 
-    private const string NAMESPACE = 'tabularr-update-feed';
+    private const string SIGNATURE_NAMESPACE = 'tabularr-update-feed';
 
     private const string KEY_TYPE = 'ssh-ed25519';
 
@@ -322,7 +322,7 @@ final class TabularrRootUpdater
         $fields = is_string($bytes) && str_starts_with($bytes, $start) ? self::fields(substr($bytes, strlen($start))) : [];
         $inner = count($fields) === 5 ? self::fields($fields[4]) : [];
         if (count($inner) !== 2 || $inner[0] !== self::KEY_TYPE || strlen($inner[1]) !== 64 || !hash_equals($key, $fields[0])
-            || $fields[1] !== self::NAMESPACE || !in_array($fields[3], ['sha256', 'sha512'], true)) {
+            || $fields[1] !== self::SIGNATURE_NAMESPACE || !in_array($fields[3], ['sha256', 'sha512'], true)) {
             return false;
         }
         $field = static fn(string $value): string => pack('N', strlen($value)) . $value;
@@ -506,7 +506,7 @@ final class TabularrRootUpdater
         }
         $output = (string) stream_get_contents($pipes[1]);
         fclose($pipes[1]);
-        fwrite(STDOUT, $output);
+        fwrite(STDOUT, $output === '' || str_ends_with($output, "\n") ? $output : $output . "\n");
 
         return [proc_close($process), $output];
     }

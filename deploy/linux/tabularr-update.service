@@ -19,6 +19,8 @@ Environment="TABULARR_DATA_DIR=/var/lib/tabularr"
 EnvironmentFile=-/etc/default/tabularr
 EnvironmentFile=-/etc/sysconfig/tabularr
 Environment="PHPRC=/opt/tabularr/deploy/php.posix.ini"
+# FrankenPHP looks for a configuration folder under the home folder, which a system service has none of.
+Environment="HOME=/root"
 
 # /run/tabularr-update, which every account can read and only root can write. The updater writes
 # its outcome there for the app to read, so it is kept after the updater ends.

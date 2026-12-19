@@ -74,6 +74,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Backup — Settings → Backups lists the files Tabularr set aside, each with Delete.** Going back
+  to an older version, and a restore or a new database chosen when Tabularr stops at its database,
+  move the replaced library database, `runtime.db`, or `config.json` aside under a `.set-aside-`
+  name rather than delete it. Under the backups, a list now shows each such file with its date and
+  its size, its `-wal`, `-shm`, and journal files counted with it, and Delete asks first and
+  deletes only that file and its own `-wal`, `-shm`, and journal files. Tabularr still never deletes
+  one itself, and the list does not show while there are none.
 - **Deploy — Install Update installs a new release on the Mac app and the Linux packages.** The
   .deb, the .rpm, and the Arch Linux package install a small updater that runs as root only when
   Tabularr asks it to. It reads the signed release list itself, installs only the newest release on
