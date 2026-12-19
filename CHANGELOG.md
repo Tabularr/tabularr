@@ -1188,6 +1188,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — The New Subtitles page shows the Alerts counts and the other rows of a checked video as
+  they are now.** The counts in the Alerts menu were read once with the list, so after a subtitle
+  arrived or a row was checked they stayed as they were until a reload, such as Audio Not Checked
+  at 1 after the check had run. The menu now counts again each time it opens. When a check against
+  the audio ends, the page also draws every other row of that video again, because a track the
+  check found in sync is the others' reference, so a row of the same video that now says Timing
+  unclear says it without a reload.
 - **UI — The strip of Edit Subtitles shows what the check against the audio found as soon as it
   ends.** With Edit Subtitles open from New Subtitles, the strip above the steps kept saying Audio
   not checked after the check of its subtitle had ended, until the dialog moved to another subtitle,

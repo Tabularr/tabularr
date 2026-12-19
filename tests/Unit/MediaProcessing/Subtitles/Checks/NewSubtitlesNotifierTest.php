@@ -67,6 +67,15 @@ final class NewSubtitlesNotifierTest extends TestCase
         self::assertSame(MercureTopics::tasks(), $this->published[0][0]);
         self::assertInstanceOf(NewSubtitlesReadEvent::class, $this->published[0][1]);
         self::assertSame([4, 9], $this->published[0][1]->toArray()['rows']);
+        self::assertFalse($this->published[0][1]->toArray()['checked']);
+    }
+
+    /** The rows read again after a check against the speech ended say so, so a page draws every one of them again. */
+    public function testTheRowsReadAfterACheckSayACheckEnded(): void
+    {
+        $this->notifier([])->subtitlesRead([4, 9], checked: true);
+
+        self::assertTrue($this->published[0][1]->toArray()['checked']);
     }
 
     public function testARowThatIsGoneRaisesNoToast(): void

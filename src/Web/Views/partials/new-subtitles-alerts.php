@@ -17,7 +17,9 @@ use App\Web\Presenters\ViewEscape;
  * counting the kinds of alert of a large list takes a few tenths of a second nobody should wait
  * for. It names itself as the target, because it stands inside the toolbar's form, whose target
  * is the whole list, and htmx gives an element the target of the nearest one above it that names
- * one. An item whose count is null shows none.
+ * one. An item whose count is null shows none. `data-counts-url` names the same address, which the
+ * page asks again each time the menu opens, so its counts follow the live updates and the row
+ * actions without a reload.
  *
  * @param list<array{value: string, label: string, count: int|null, title: string}> $alerts
  * @param NewSubtitlesQuery $query The filters shown, whose menu this is.
@@ -44,4 +46,4 @@ $alertCombo = ViewEscape::jsonAttribute([
     'registryId' => 'ns-alerts',
 ]);
 ?>
-<div id="ns-alerts" data-combo="<?= $alertCombo ?>"<?php if ($lazy) : ?> hx-get="<?= ViewEscape::escape($query->alertsUrl()) ?>" hx-trigger="load" hx-target="this" hx-swap="outerHTML"<?php endif; ?>></div>
+<div id="ns-alerts" data-combo="<?= $alertCombo ?>" data-counts-url="<?= ViewEscape::escape($query->alertsUrl()) ?>"<?php if ($lazy) : ?> hx-get="<?= ViewEscape::escape($query->alertsUrl()) ?>" hx-trigger="load" hx-target="this" hx-swap="outerHTML"<?php endif; ?>></div>
