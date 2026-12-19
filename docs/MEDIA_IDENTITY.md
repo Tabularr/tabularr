@@ -95,9 +95,9 @@ on its title's item, apart from its video's, so the step then gives each side fi
 no video and links nothing the video of its series or movie title, in its folder or the folder above
 a `Subs` folder, whose name starts its own, the longest such name, as a scan names a side file's
 video, and no video where two copies' names are as long. A track's cover beside its music file stays
-with the album, as a scan leaves it. The batch of the split holds whole
-titles of about 4,000 items, so the step's memory stays the size of a batch on a library of any
-size.
+with the album, as a scan leaves it. The split reads about 5,000 file rows at a time and lists the
+rest of its work in temporary tables, which SQLite keeps out of PHP's memory, so the step's memory
+stays the size of a batch on a library of any size.
 
 ### Film extras
 
