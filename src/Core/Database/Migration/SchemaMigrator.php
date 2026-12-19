@@ -42,6 +42,7 @@ use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteFreeSpace;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -985,7 +986,7 @@ class SchemaMigrator
         $this->logger->error(sprintf(
             'The database update stopped after %d tries at %s, with the database at schema v%d, and it does not start again by itself: %s',
             $tries,
-            $last->stepLabel === '' ? 'its first step' : $last->stepLabel,
+            $last->stepLabel === '' ? 'its first step' : LogText::name($last->stepLabel),
             $last->currentVersion,
             $reason,
         ), LogCategory::forClass(self::class));

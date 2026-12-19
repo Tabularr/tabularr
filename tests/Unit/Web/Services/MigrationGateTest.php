@@ -446,7 +446,7 @@ final class MigrationGateTest extends TestCase
         self::assertNotNull($response);
         self::assertSame(503, $response->getStatusCode());
         $text = $this->visibleText((string) $response->getBody());
-        self::assertStringContainsString('The database update stopped The update failed at the same step 3 times, so Tabularr stopped trying.', $text);
+        self::assertStringContainsString('The Database Update Stopped The update failed at the same step 3 times, so Tabularr stopped trying.', $text);
         self::assertStringContainsString('Stopped at Step 2 of 10: Giving each file its own line of versions', $text);
         self::assertStringContainsString('The update ran out of the 128 MB of memory that PHP lets it use', $text);
         self::assertStringContainsString('Go back to Tabularr 0.2.0-beta, the version that last opened this database.', $text);
@@ -462,7 +462,7 @@ final class MigrationGateTest extends TestCase
 
         $text = $this->visibleText((string) $this->gate()->blockingResponse($this->pageRequest('/'), 'test-nonce', static fn(): bool => false)?->getBody());
 
-        self::assertStringContainsString('The database update stopped', $text);
+        self::assertStringContainsString('The Database Update Stopped', $text);
         self::assertStringNotContainsString('0.2.0-beta', $text);
         self::assertStringNotContainsString('128 MB', $text);
         self::assertStringNotContainsString('Try Again', $text);

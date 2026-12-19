@@ -227,7 +227,7 @@ else refuses the renumbering.
 A step holds its memory to a batch of rows, because an update runs under the package's PHP
 memory limit of 128 MB whatever the size of the library, and a step that runs out of memory stops
 every update of that library until a person goes back to the older version. Read a batch at a time
-with a `LIMIT` keyed on the last id read, or over a batch of ids, or stream the rows with
+with a `LIMIT` keyed on the last ID read, or over a batch of IDs, or stream the rows with
 `fetchUntil()` or a `fetchArray()` loop, and never read a whole table into PHP with `fetchAll()`.
 Enforced: `SchemaStepReadMustBeBoundedRule`, for every class in `App\Core\Database\Migration`,
 with the shipped steps that read a whole result of rows a person makes listed with their reasons,
@@ -3612,7 +3612,7 @@ other in both directions, plus the count above.
 | `SettingReadMustUseRegistryDefaultRule` | No inline default restated for a registered settings key, because the registry owns defaults |
 | `FetchOneMustNotIncludeLimitRule` | No `LIMIT` in SQL handed to `fetchOne()`, which appends its own and refuses a second |
 | `BulkReadMustBeBoundedRule` | `fetchAll()` or `fetchColumnList()` over a library-sized table carries a bound (`LIMIT`, `=` or `IN` of a row-identifying column with a value or a bound list, a bare aggregate) or `/* bulk-read-allow */` |
-| `SchemaStepReadMustBeBoundedRule` | A schema step, and a class in `App\Core\Database\Migration` a step calls, reads a whole result only when a `LIMIT` or a batch of ids bounds it or the class is in the rule's `ALLOWED` with its reason |
+| `SchemaStepReadMustBeBoundedRule` | A schema step, and a class in `App\Core\Database\Migration` a step calls, reads a whole result only when a `LIMIT` or a batch of IDs bounds it or the class is in the rule's `ALLOWED` with its reason |
 | `MutatingTaskMustClaimRule` | A `mutatesFiles` task with its own `processItem()` calls `claimFileForMutation()` |
 | `TaskResultMustCarryReportRule` | A user task's results carry a `FileReport`: no bare no-op, dry-run no-op, reportless outcome, or passed-up failure, and a failure's first line is fixed text |
 | `TaskSkipReasonMustBeDeclaredRule` | A task's own reason for leaving a file as it was is a `TaskSkip` built from a constant carrying `#[SkipReason]` on the task, with every placeholder filled |

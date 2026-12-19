@@ -95,17 +95,17 @@ final class MigrationStateTest extends TestCase
     }
 
     /**
-     * Only a failed step, a database below the floor, one from a newer release, and an update
-     * whose backup could not be made wait for a person.
+     * Only a failed step, an update that stopped after its tries, a database below the floor, one
+     * from a newer release, and an update whose backup could not be made wait for a person.
      */
-    public function testOnlyFailedTooOldTooNewAndNotBackedUpNeedAction(): void
+    public function testOnlyFailedStoppedTooOldTooNewAndNotBackedUpNeedAction(): void
     {
         $needsAction = [];
         foreach (MigrationStatus::cases() as $status) {
             $needsAction[$status->value] = $status->needsAction();
         }
 
-        self::assertSame(['idle' => false, 'running' => false, 'failed' => true, 'too_old' => true, 'too_new' => true, 'not_backed_up' => true], $needsAction);
+        self::assertSame(['idle' => false, 'running' => false, 'failed' => true, 'too_old' => true, 'too_new' => true, 'not_backed_up' => true, 'stopped' => true], $needsAction);
     }
 
     /**

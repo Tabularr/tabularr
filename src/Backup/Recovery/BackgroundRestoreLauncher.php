@@ -55,7 +55,7 @@ class BackgroundRestoreLauncher
         $command = implode(' ', [PhpCliCommand::shellPrefix(), ...array_map(escapeshellarg(...), [$scriptPath, ...self::arguments($kind, $backup)])]);
         $runtimeDir = AppDataRoot::runtimeDir();
         if (!is_dir($runtimeDir) && !@mkdir($runtimeDir, 0o775, true) && !is_dir($runtimeDir)) {
-            return Result::fileSystemFailure('Cannot create runtime directory: ' . LogText::path($runtimeDir))->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('Cannot create the runtime folder: ' . LogText::path($runtimeDir))->withCategory(LogCategory::forClass(self::class));
         }
         $logFile = $runtimeDir . DIRECTORY_SEPARATOR . self::LOG_FILE_NAME;
         $this->logger->info('Starting the restore of ' . LogText::name($backup) . ' in the background.', LogCategory::forClass(self::class));

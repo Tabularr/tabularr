@@ -202,7 +202,7 @@ require __DIR__ . '/../partials/_path-display.php';
 
         <p class="gate-foot">This page refreshes itself and opens Tabularr once the update finishes.</p>
     <?php elseif ($stopped): ?>
-        <h1 class="gate-title">The database update stopped</h1>
+        <h1 class="gate-title">The Database Update Stopped</h1>
         <p class="gate-lead">
             The update failed at the same step <?= ViewEscape::escape(CountFormatter::withNoun($tries, 'time', 'times')) ?>, so Tabularr
             stopped trying. That step changed nothing, and Tabularr waits here until you go back to the

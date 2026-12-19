@@ -197,10 +197,10 @@ memory limit of 128 MB on a library of any size, and a step that runs out of mem
 fatal error that leaves the app unable to open. The step that gave each file its own line of
 versions once read every item with more than one file in one `fetchAll()`, which took 466 MB on a
 library of four million files and stopped every update of it. A step reads a batch at a time,
-keyed on the last id it read or over a batch of ids, or streams its rows with `fetchUntil()` or a
+keyed on the last ID it read or over a batch of IDs, or streams its rows with `fetchUntil()` or a
 `fetchArray()` loop, and keeps in PHP only what the batch needs. `SchemaStepReadMustBeBoundedRule`
 refuses a read of a whole result in `App\Core\Database\Migration` unless a `LIMIT` or a batch of
-ids bounds it or the class has an entry with its reason, and `SchemaStepMemoryTest` runs each
+IDs bounds it or the class has an entry with its reason, and `SchemaStepMemoryTest` runs each
 step in a child process under that limit on two generated databases, one four times the size of
 the other, and fails a step whose peak heap grows with the library. The runner logs each step's
 time and peak heap beside the limit, and a step that passes half the limit writes a warning that
