@@ -503,7 +503,7 @@ class SettingsStatusController
             'error'          => $status->error,
             'refusal'        => $status->refusal,
             'canApply'       => $status->canApply,
-            'byHandOff'      => $status->appliesByHandOff,
+            'throughTray'      => $status->appliesThroughTray,
             'runsNewer'      => $status->runsNewerThanTheNewestRelease(),
             'beforeYouUpdate' => $status->beforeYouUpdate,
             'installSentence' => $status->installSentence,

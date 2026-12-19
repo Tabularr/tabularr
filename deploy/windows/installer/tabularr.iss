@@ -784,7 +784,9 @@ end;
 // [Run] entry: Inno Setup runs those before ssPostInstall, when the task does not exist yet. The
 // task runs as the account it was registered for, whichever administrator approved Windows'
 // prompt, and the tray starts through explorer.exe as the person who started the update, as the
-// finish page's entry does, and only where the person kept it.
+// finish page's entry does, and only where the person kept it. Before the tray, Setup asks the
+// Server for its first page through open-first-page.ps1, which stops after 90 seconds, so
+// Defender reads the new files that page needs now rather than in front of the person.
 procedure StartDesktopAgainAfterInAppUpdate();
 var
   ResultCode: Integer;
@@ -792,7 +794,11 @@ begin
   if not IsInAppDesktopUpdate() then
     Exit;
   if not Exec(ExpandConstant('{sys}\schtasks.exe'), '/Run /TN "{#TaskName}"', '', SW_HIDE, ewNoWait, ResultCode) then
-    Log('Could not start the task {#TaskName} again: ' + SysErrorMessage(ResultCode));
+    Log('Could not start the task {#TaskName} again: ' + SysErrorMessage(ResultCode))
+  else if not Exec('powershell.exe', '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'
+      + ExpandConstant('{app}\deploy\windows\open-first-page.ps1') + '" -DataDir "' + DataRootPath() + '"',
+      '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    Log('Could not ask {#AppName} for its first page: ' + SysErrorMessage(ResultCode));
   if WizardIsTaskSelected('trayicon') then
     if not ExecAsOriginalUser(ExpandConstant('{win}\explorer.exe'), '"' + ExpandConstant('{commonstartup}\{#AppName} Tray.lnk') + '"',
         '', SW_SHOWNORMAL, ewNoWait, ResultCode) then
@@ -1103,6 +1109,33 @@ begin
       InteractiveUser := SessionUser(SessionId);
   end;
   Result := InteractiveUser;
+end;
+
+// Whether this Setup runs in a person's session rather than in session 0, where a service runs.
+function RunsInAPersonsSession(): Boolean;
+var
+  SessionId: Cardinal;
+begin
+  SessionId := 0;
+  Result := (ProcessIdToSessionId(GetCurrentProcessId(), SessionId) <> 0) and (SessionId <> 0);
+end;
+
+// A Windows service whose account is not an administrator has the tray icon of a signed-in person
+// start its update's Setup through Windows' prompt, so this Setup runs silently in that person's
+// session. Like every Setup it closes the tray icons first, and the finish page's entry that starts
+// the icon again is skipped in a silent run, so this starts it again for that person, where the
+// person kept it. The service's own Setup, on an account that may start it, runs in session 0,
+// where no icon belongs.
+procedure StartTrayAgainAfterTrayUpdate();
+var
+  ResultCode: Integer;
+begin
+  if ShapeIsDesktop() or (ExpandConstant('{param:UPDATEOUTCOME|}') = '') or not RunsInAPersonsSession() then
+    Exit;
+  if WizardIsTaskSelected('trayicon') then
+    if not ExecAsOriginalUser(ExpandConstant('{win}\explorer.exe'), '"' + ExpandConstant('{commonstartup}\{#AppName} Tray.lnk') + '"',
+        '', SW_SHOWNORMAL, ewNoWait, ResultCode) then
+      Log('Could not start the tray icon again: ' + SysErrorMessage(ResultCode));
 end;
 
 // The person signed in at the computer's own screen, qualified, or '' when nobody is.
@@ -3488,7 +3521,10 @@ begin
   end;
 
   if ResultCode = 0 then
+  begin
     StartDesktopAgainAfterInAppUpdate();
+    StartTrayAgainAfterTrayUpdate();
+  end;
 
   if ResultCode <> 0 then
   begin

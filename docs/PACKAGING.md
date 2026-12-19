@@ -1040,7 +1040,7 @@ opens the port, and none ships a firewalld service file, because the port is a s
 service file would open 7676 alone. Its journal lines carry `sudo`, because `journalctl -u`
 shows nothing to an account outside `wheel`, `adm`, and `systemd-journal`, which is every account
 on openSUSE. `bin/tool-report.php` adds the media tools that did not arrive, with `bzip2`, which
-the speech language model needs, and Tesseract, which reads picture subtitles as text. Its lines are
+the speech language model needs, and Tesseract, which reads image-based subtitles as text. Its lines are
 `PackageToolReport`'s, which Settings → Media Tools shares. Where its commands add a repository
 whose key `dnf` asks about, the report gives each key's fingerprint from
 `HostPackageManager::keyFingerprints()`, which pins those of EPEL, RPM Fusion, and MKVToolNix
@@ -1133,6 +1133,27 @@ install, because after an upgrade the old server may still run.
   signal on each user's session bus, as that user, which empties KDE's icon caches. The
   package's changed desktop entry then makes the panel ask for the icon again. GNOME Shell
   rereads the theme by itself.
+
+### Going back to an older package
+
+An older version stops in its package script at a `config.json` whose settings schema is newer
+than it reads, so a package being replaced by an older one puts back the copy of `config.json`
+that the update to it kept beside its backup, `pre_update_…config.json` in the backup folder,
+before the older version reads the file. `deploy/put-back-settings.php` does it as the service
+account: it reads the schema the program now in `/opt/tabularr` reads from its `ConfigSchema.php`,
+and when `config.json` is newer, it renames it to the dated `config.json.set-aside-` name that the
+Set-Aside Files section of Settings, Backups lists and copies the newest kept copy that the older
+version reads in its place. It changes nothing when the older version reads `config.json` or when
+no such copy is kept, and says so in the second case.
+
+Each package manager runs the scripts of the two packages in its own order, so each kind runs it
+where it can:
+
+| Package | Order on going back | Where the script runs |
+|---|---|---|
+| `.deb` | The newer `prerm`, the older `preinst`, the older files, the newer `postrm`, then the older `postinst`, which reads `config.json` | The newer `prerm` copies it to `/run/tabularr-put-back`, because the older files replace the program folder, and the newer `postrm` runs it before the older `postinst`. |
+| `.rpm` | The older `%pre`, the older files, the older `%post`, which reads `config.json` and stops, then the newer `%preun` and `%postun` | The newer `%preun`, after the older `%post`. When it put the copy back, it starts the service, whose start provisions as the older `%post` would have, says that the error above no longer applies, and `%posttrans` reports the install as it is. dnf has shown the older `%post`'s error by then and ends with exit status 1, so the manual keeps the hand step for `.rpm` and this is what happens when it was skipped. |
+| Arch | Only the older package's `pre_upgrade` and `post_upgrade` | Nowhere, because pacman runs no script of the package it replaces, so the manual's command puts the copy back by hand before the older package is installed. |
 
 ### The Arch package
 
@@ -1381,7 +1402,7 @@ the file at each release.
   creates, and an unrecognized directory is taken over only under 1,000 entries.
   `ContainerUidRemapTest` holds the allowlist against the app's sources.
 - The image installs `ffmpeg`, `mediainfo`, `mkvtoolnix`, `inotify-tools`, and `tesseract-ocr` from
-  Debian, so it carries the media tools and the program that reads picture subtitles, and `THIRD-PARTY-NOTICES.txt` has a section for them.
+  Debian, so it carries the media tools and the program that reads image-based subtitles, and `THIRD-PARTY-NOTICES.txt` has a section for them.
 - The program under `/app` is read-only to the app. Every `COPY` from the build context sets
   mode 755, because a context on a Windows folder reads as 0777 in WSL, and the build fails
   when a file under `/app` is writable by group or others.
@@ -2179,7 +2200,7 @@ route `UpdateInstaller::route()` names for the installation:
 |---|---|---|
 | `WindowsSetup` | The Windows Service shape on an administrator's or Windows' own account | Downloads and checks `setup.exe` and runs it silently. |
 | `WindowsPrompt` | The Windows Desktop shape | Downloads and checks `setup.exe` and starts it through Windows' administrator prompt, with `deploy/windows/start-update.ps1`. |
-| `WindowsHandOff` | A Windows service on an account that is not an administrator | Downloads and checks `setup.exe` and names the file for the person to run. |
+| `WindowsTray` | A Windows service on an account that is not an administrator | Downloads and checks `setup.exe` and asks the Tabularr tray icon of a signed-in person to check it and start it through Windows' administrator prompt, or names the file for the person to run when nobody does. |
 | `LinuxPackage` | The .deb, the .rpm, and the Arch package | Asks the root updater, `deploy/tabularr-update.php`, which downloads, checks, and installs the package itself. |
 | `MacApp` | The Mac app | Downloads and checks the disk image and starts `deploy/macos/update-app.sh`, which checks the app's signature and notarization and swaps the app. |
 | `None` | A container, the Homebrew server, and a Linux package without the root updater's watch | Shows this host's commands. |
@@ -2264,8 +2285,13 @@ check someone pressed for ends red.
   the Desktop task again, `StartDesktopAgainAfterInAppUpdate()` starts it and the tray, because
   Inno Setup runs `[Run]` entries before `ssPostInstall`.
 - A service on an account that is not an administrator holds no elevated token and runs in no
-  person's session, so it has no prompt to show. `UpdateInstaller::launch()` hands over the
-  verified file by path instead.
+  person's session, so it has no prompt to show. `WindowsTrayUpdate` writes a request into the
+  update folder's `tray` folder, and the tray icon of each signed-in person, `TrayUpdate.cs`,
+  checks the file with `deploy/windows/check-update-file.php` and starts it through the prompt, one person at
+  a time. post-install.ps1 lets INTERACTIVE read the update folder and add its own files to the
+  `tray` folder, for the Service shape only. When nobody starts Setup, the task names the checked
+  file by path, with each person's answer. SECURITY.md "Updates from a service that is not an
+  administrator" has the rest.
 - A Linux package installs `tabularr-update.path` and `tabularr-update.service` with the root
   updater, `deploy/tabularr-update.php`, run by the package's own FrankenPHP. The path unit
   watches for `/run/tabularr/update-request`, which only the service account and root may write,

@@ -233,7 +233,7 @@ abstract class AbstractTrackRemovalTask extends AbstractBatchProcessor
 
     private function withNotice(FileReport $report, TrackRemovalSelection $selection): FileReport
     {
-        $report = new FileReport($report->summary, [...$report->details, ...$selection->details], $report->code);
+        $report = $report->withDetails([...$report->details, ...$selection->details]);
         return $selection->notice === null ? $report : $report->withDetail(FileReportDetail::text($selection->notice));
     }
 

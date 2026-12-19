@@ -148,7 +148,7 @@ final class FixSubtitleFilesTest extends TestCase
         );
         $this->outputTempPathProvider = self::createStub(OutputTempPathProvider::class);
         $this->outputTempPathProvider->method('forSource')->willReturnCallback(
-            fn(): Result => Result::successWithString($this->tempDir . '/staged.srt'),
+            fn(string $source, ?string $extension = null): Result => Result::successWithString($this->tempDir . ($extension === null ? '/staged.srt' : '/working.' . $extension)),
         );
         $this->subtitleCleaner = self::createStub(SubtitleCleaner::class);
         $this->planAdmission = SubtitleFilePlanAdmissionFactory::withoutPlan();
@@ -699,6 +699,56 @@ final class FixSubtitleFilesTest extends TestCase
         self::assertStringContainsString('empty subtitle', FileReport::failure($result)->details[0]->text);
         self::assertStringEqualsFile($path, $before);
         self::assertSame([], glob($this->trashDir . '/*') ?: []);
+    }
+
+    /**
+     * A WebVTT file is fixed and written back as WebVTT: its header and the lines below it, its
+     * STYLE, REGION, and NOTE blocks, and a cue's identifier and settings stay, and its times keep
+     * their dots. Fixed as SRT text, it lost its header and its players.
+     */
+    public function testAWebVttFileIsWrittenBackAsWebVtt(): void
+    {
+        $path = $this->tempDir . '/show.en.vtt';
+        file_put_contents($path, "WEBVTT - Show\nKind: captions\nLanguage: en\n\n"
+            . "STYLE\n::cue { color: yellow; }\n\n"
+            . "REGION\nid:top\nwidth:40%\n\n"
+            . "NOTE Made for the test.\n\n"
+            . "intro\n00:00:01.000 --> 00:00:03.000 align:start line:10%\nl'm here.\n\n"
+            . "00:00:05.000 --> 00:00:07.500\nWe stay & wait.\n\n"
+            . "NOTE The last cue follows.\n\n"
+            . "outro\n00:01:05.000 --> 00:01:07.000 region:top\nGoodbye.\n");
+        $this->givenTaskOptions(['clean_first' => false]);
+
+        $result = $this->newTask()->processItem(new TaskRunFile($path));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame("WEBVTT - Show\nKind: captions\nLanguage: en\n\n"
+            . "STYLE\n::cue { color: yellow; }\n\n"
+            . "REGION\nid:top\nwidth:40%\n\n"
+            . "NOTE Made for the test.\n\n"
+            . "intro\n00:00:01.000 --> 00:00:03.000 align:start line:10%\nI'm here.\n\n"
+            . "00:00:05.000 --> 00:00:07.500\nWe stay &amp; wait.\n\n"
+            . "NOTE The last cue follows.\n\n"
+            . "outro\n00:01:05.000 --> 00:01:07.000 region:top\nGoodbye.\n", file_get_contents($path));
+    }
+
+    /**
+     * A subtitle that is neither SRT nor WebVTT, such as an ASS file a person added to the
+     * extensions, is left with the sentence that says what Fix works on and which task converts
+     * it, rather than the refusal of a fix that would leave an empty subtitle.
+     */
+    public function testAnAssFileIsLeftWithTheFormatsFixWorksOn(): void
+    {
+        $path = $this->tempDir . '/show.en.ass';
+        $before = "[Script Info]\nScriptType: v4.00+\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+            . "Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,Hello there.\n";
+        file_put_contents($path, $before);
+
+        $this->assertSkippedWith(
+            $this->newTask()->processItem(new TaskRunFile($path)),
+            NameMark::fromStars('*Fix Subtitle Files* works on SRT and WebVTT files, so the ASS file was left as it is. *Convert Subtitle Files* makes an SRT file of it'),
+        );
+        self::assertStringEqualsFile($path, $before);
     }
 
     /** A fix that keeps 5 of 12 cues is refused by count, and the file stays as it was. */

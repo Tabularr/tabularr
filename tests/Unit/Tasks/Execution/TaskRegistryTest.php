@@ -88,6 +88,8 @@ use App\Tasks\User\Rename\RenameTemporaryEpisodeNames;
 use App\Tasks\User\Rename\ShortenFilenames;
 use App\Tasks\User\Rename\StripSpecialCharacters;
 use App\Tasks\User\Rename\SyncTitleFolderName;
+use App\Tasks\User\Subtitles\AddSrtTrackFromAssOrVtt;
+use App\Tasks\User\Subtitles\AddSrtTrackFromImageBasedSubtitles;
 use App\Tasks\User\Subtitles\CleanSubtitleFiles;
 use App\Tasks\User\Subtitles\ConvertAssToSrt;
 use App\Tasks\User\Subtitles\ConvertEmbeddedPictureSubtitlesToSrtFiles;
@@ -471,6 +473,8 @@ final class TaskRegistryTest extends TestCase
  */
     private const array MUTATION_TASK_VERBS = [
         AcceptStagedOutput::class              => 'accepted',
+        AddSrtTrackFromAssOrVtt::class       => 'edited',
+        AddSrtTrackFromImageBasedSubtitles::class => 'edited',
         CleanSubtitleFiles::class            => 'cleaned',
         ConvertAssToSrt::class      => 'converted',
         ConvertEmbeddedPictureSubtitlesToSrtFiles::class => 'converted',

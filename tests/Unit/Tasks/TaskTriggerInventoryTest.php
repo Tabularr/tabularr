@@ -27,6 +27,8 @@ final class TaskTriggerInventoryTest extends TestCase
         'Add AC3 Track from DTS or TrueHD'              => Triggerable::Yes,
         'Add Blank Forced Subtitle Tracks'              => Triggerable::Yes,
         'Add Stereo AAC Track'                          => Triggerable::Yes,
+        'Add SRT Track from ASS or VTT'                 => Triggerable::Yes,
+        'Add SRT Track from Image-Based Subtitles'      => Triggerable::Yes,
         'Mark Commentary Tracks'                        => Triggerable::Yes,
         'Set Languages of Undetermined Audio Tracks'    => Triggerable::Yes,
         'Add Release Group Tags'                        => Triggerable::Yes,
@@ -50,7 +52,7 @@ final class TaskTriggerInventoryTest extends TestCase
         'Clear Connection Data'                         => null,
         'Compress Update Backups'                       => Triggerable::WorksOnAFixedTarget,
         'Convert Embedded ASS to SRT'                   => Triggerable::Yes,
-        'Convert Embedded Picture Subtitles to SRT Files' => Triggerable::Yes,
+        'Convert Embedded Image-Based Subtitles to SRT Files' => Triggerable::Yes,
         'Convert Embedded VTT to SRT'                   => Triggerable::Yes,
         'Convert Subtitle Files'                        => Triggerable::Yes,
         'Convert to MKV'                                => Triggerable::Yes,
@@ -231,7 +233,7 @@ final class TaskTriggerInventoryTest extends TestCase
         sort($yes, SORT_STRING | SORT_FLAG_CASE);
 
         self::assertSame($yes, $offered);
-        self::assertCount(105, $offered);
+        self::assertCount(107, $offered);
     }
 
     public function testARefusalNamesTheTaskAndItsReason(): void

@@ -15,12 +15,10 @@ use App\Core\AppVersion;
  * new image, and there is no setup.exe to run, so the button must not appear. Folding the two would
  * mean choosing between misreporting availability and offering a button that cannot work.
  *
- * `appliesByHandOff` is a third, separate thing. The install can act, and what it can do is
- * download and verify rather than install. That is the Windows user-session mode, which
- * runs when the user logs in, is unelevated on purpose, and cannot start an installer that
- * requires elevation. Folding it into `canApply` hides a working action behind an
- * instruction to install it the way it was installed. Leaving it out entirely makes the
- * card promise a restart it cannot deliver and then fail the task for behaving as designed.
+ * `appliesThroughTray` is a third, separate thing. The install can act, but only with a person's
+ * Yes: a Windows service whose account is not an administrator cannot start the installer
+ * itself, so it asks the Tabularr tray icon of the people signed in to Windows, and gives the
+ * checked file to run when nobody allows it. The card says so before the button is pressed.
  */
 final readonly class UpdateStatus
 {
@@ -33,7 +31,7 @@ final readonly class UpdateStatus
         public string $notesUrl,
         public string $error,
         public bool $canApply,
-        public bool $appliesByHandOff = false,
+        public bool $appliesThroughTray = false,
         /** Why Setup did not install the last update the app started, '' otherwise. */
         public string $refusal = '',
         public string $fileUrl = '',

@@ -17,15 +17,16 @@ final class FolderListing
 {
     /**
      * The names `scandir()` gives in `$order`, `.` and `..` among them where the folder lists
-     * them, without the empty name, or false when the folder cannot be listed. A caller that
-     * wants the warning silenced calls it with `@`, as it would `scandir()`.
+     * them, without the empty name, or false when the folder cannot be listed, which an empty
+     * path cannot, where `scandir()` throws. A caller that wants the warning silenced calls it
+     * with `@`, as it would `scandir()`.
      *
      * @param int<0, 2> $order One of the `SCANDIR_SORT_*` constants.
      * @return list<string>|false
      */
     public static function scan(string $directory, int $order = SCANDIR_SORT_ASCENDING): array|false
     {
-        $names = scandir($directory, $order);
+        $names = $directory === '' ? false : scandir($directory, $order);
         if ($names === false) {
             return false;
         }

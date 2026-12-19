@@ -74,6 +74,22 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Add SRT Track from ASS or VTT adds an SRT track and keeps the original.** It converts
+  each ASS or VTT subtitle track inside an MKV or MP4 to SRT, as Convert Embedded ASS to SRT and
+  Convert Embedded VTT to SRT do, and adds the SRT track right after it, with its language and a
+  title that says it was converted, so a TV that shows only SRT and a player that draws ASS both
+  have a subtitle. The new track is not the Default unless Use as Default Track is on, and a second
+  run adds nothing twice. The two Convert tasks keep replacing the track.
+- **Tasks — Add SRT Track from Image-Based Subtitles puts the text of a PGS, VobSub, or DVB track
+  inside the video.** It reads each image-based track as text with Tesseract, as Convert Embedded
+  Image-Based Subtitles to SRT Files does, and adds it as an SRT track beside the image-based track,
+  which stays. The new video always waits in Staged Files for you to check the new tracks, and it
+  takes the video's disk space a second time until you accept or reject it.
+- **UI — A subtitle track a task wrote into a video has View, Compare, and Edit.** The Files menu of
+  the Task Monitor and the Outputs panel of Staged Files list each SRT track the two Add SRT Track
+  tasks wrote. View shows its text, and Compare shows it beside the ASS or VTT track it was made
+  from. Edit opens Edit Subtitles on the video once it is in your library, and says so while the
+  video waits.
 - **Tasks — Run Task names a tool or a model a task needs that is not installed, and a run that
   would be blocked on every file stops at its start.** A task's row in Run Task names a tool or a
   model it needs that cannot run here, with where to install it, as it names a connection with no
@@ -93,7 +109,8 @@ All notable changes to this project are documented here. The format follows
   name rather than delete it. Under the backups, a list now shows each such file with its date and
   its size, its `-wal`, `-shm`, and journal files counted with it, and Delete asks first and
   deletes only that file and its own `-wal`, `-shm`, and journal files. Tabularr still never deletes
-  one itself, and the list does not show while there are none.
+  one itself. The list is a section of its own, Set-Aside Files, which On This Page names, and the
+  page has it only while there are such files.
 - **Deploy — Install Update installs a new release on the Mac app and the Linux packages.** The
   .deb, the .rpm, and the Arch Linux package install a small updater that runs as root only when
   Tabularr asks it to. It reads the signed release list itself, installs only the newest release on
@@ -101,8 +118,12 @@ All notable changes to this project are documented here. The format follows
   on and otherwise from the checked package file, with apt, dnf, zypper, or pacman, and refuses
   while `updates.feed_url` in config.json is `off`. Removing the package removes what it made. The
   Mac app downloads the disk image, checks that Tabularr's developer signed the app in it and that
-  Apple notarized it, replaces itself, and opens the new version. Docker, Podman, and Homebrew keep
-  their commands, and the Podman guide says how Podman can update Tabularr by itself.
+  Apple notarized it, replaces itself, and opens the new version. A Windows service whose account is
+  not an administrator, such as the one Windows gives a new service, asks the Tabularr tray icon of
+  a person signed in to Windows to check the installer against the signed release list and start it
+  after Windows asks them, one person at a time, and when nobody does, it says what each person
+  answered and names the checked file. Docker, Podman, and Homebrew keep their commands, and the
+  Podman guide says how Podman can update Tabularr by itself.
 - **Deploy — The Updates card lists what the versions you skip ask before you update.** When a
   version between yours and the new release has a Before You Update entry in its release notes, the
   card lists its title above the install button, oldest version first, and the confirmation asks
@@ -111,8 +132,9 @@ All notable changes to this project are documented here. The format follows
   anything, Tabularr keeps a copy of config.json in the backup folder, beside the backup of the
   database, with the same name and `.config.json` at its end, and removes the copy with that backup.
   An older version stops partway through its install when it finds a config.json that a newer
-  version wrote, so the manual's Go Back to an Older Version now says to put that copy back first,
-  with the commands for each kind of install.
+  version wrote. Installing an older .deb now sets the newer config.json aside and puts that copy
+  back by itself, and the manual's Go Back to an Older Version gives the commands that put it back
+  first for every other kind of install.
 
 - **Deploy — An update that fails at the same step three times stops and says how to go back.**
   The Updating the Database page no longer tries the same step again and again. After the third try
@@ -173,7 +195,7 @@ All notable changes to this project are documented here. The format follows
   gives.** When the file runs much shorter than the runtimes Tabularr stores for its episodes, and
   also about as long as fewer of the series' files that hold one episode each, the file's row says
   how many episodes it may hold. The sentence changes no cut.
-- **Tasks — Convert Embedded Picture Subtitles to SRT Files.** The task reads the PGS subtitle
+- **Tasks — Convert Embedded Image-Based Subtitles to SRT Files.** The task reads the PGS subtitle
   tracks of a Blu-ray copy, the VobSub subtitle tracks of a DVD copy, and the DVB subtitle tracks
   of a TV recording with Tesseract and writes each as an SRT file beside the video, in English,
   Spanish, French, German, Italian, Portuguese, Dutch, Swedish, Polish, Russian, Greek, and Korean.
@@ -311,7 +333,7 @@ All notable changes to this project are documented here. The format follows
   `Show - S01E04.en.srt`. Set Languages of Undetermined Subtitle Tracks tags each text subtitle track
   of an MKV, MP4, or M4V that is tagged undetermined with the language its text reads as. Both write
   a language only when the text reads clearly as one, and list a subtitle they are not sure of, and
-  a picture subtitle such as PGS, so you choose its language in Edit Subtitles or Edit Tracks. Name
+  an image-based subtitle such as PGS, so you choose its language in Edit Subtitles or Edit Tracks. Name
   Tracks from MediaInfo titles the audio and subtitle tracks from what MediaInfo reads, such as
   English 5.1 DTS-HD MA and English SDH, from templates you can change. Set File Titles from Media
   Titles sets the title stored inside a video file, which often holds a release name, to its episode
@@ -598,6 +620,9 @@ All notable changes to this project are documented here. The format follows
   Settings → Media Tools → Custom Executable Paths after a tool that cannot run. A tooltip, the
   settings search, a log file, and the command line write the same words plain, and the search of
   Run Task finds a description by the words a person reads.
+- **Tasks — Picture subtitles are called image-based subtitles.** Every page and guide that said
+  picture subtitle, such as the manual pages of Convert to MP4 and Repair Duration Mismatch, says
+  image-based subtitle, as Edit Subtitles already did.
 - **UI — The waveform of Edit Subtitles reads the sound in the background, in the subtitle's
   language, and says how far it has got.** The first read of a video's sound runs in a process of
   its own, so every other page of Tabularr answers while a long film is read. It reads the audio
@@ -649,7 +674,7 @@ All notable changes to this project are documented here. The format follows
   button copies all of them, and the notes about them open from the help icon beside them.
 - **Processing — Repair Text Errors repairs more of what OCR misreads in English.** Fix Subtitle
   Files, Fix Embedded Subtitles, and the New Subtitles page's Text errors alert now take the same
-  list of repairs as Convert Embedded Picture Subtitles to SRT Files, from one place, so a subtitle
+  list of repairs as Convert Embedded Image-Based Subtitles to SRT Files, from one place, so a subtitle
   that a person or another program read with OCR gets them too: `[ON TVI:` becomes `[ON TV]:`,
   `I'l` and `I'lll` become `I'll`, `Hey!1l` and `youl!` get their exclamation marks back, `yOu`
   becomes `you`, `S0` becomes `So`, `l1` and `1t` become `I` and `It`, `I'am` becomes `I'm`,
@@ -658,6 +683,14 @@ All notable changes to this project are documented here. The format follows
   `McOwen`, `S0 E1`, `cant`, and `Ill` stay as they are.
 - **Processing — Repair Text Errors repairs what OCR misreads in French, Swedish, and Spanish, and
   follows the language a subtitle reads as.** Fix Subtitle Files, Fix Embedded Subtitles, the New
+  Subtitles page's Text errors alert, and Convert Embedded Image-Based Subtitles to SRT Files now write
+  the French `ll` and `lls` as `Il` and `Ils`, `Ily a` as `Il y a`, `lci` as `Ici`, `I'ai` as
+  `l'ai`, `Ca va` as `Ça va`, which also restores a cedilla a person left out, and `Ft` as `Et`, the
+  Swedish `SOm` as `Som`, and a zero inside a Swedish or Spanish word, as in `s0y`, as an o. A
+  subtitle gets the repairs of the language its
+  text reads as, whatever its name says, so an English subtitle named `.fr.srt` gets the English
+  repairs, and the name decides only where the text is too short to tell. A short subtitle whose
+  name says no language gets no repairs of what OCR misreads, where it got the English ones.
   Subtitles page's Text errors alert, and Convert Embedded Picture Subtitles to SRT Files now write
   the French `ll` and `lls` as `il` and `ils`, with a capital where they open a sentence, `Ily a`
   as `Il y a`, `lci` as `Ici`, `Je I'ai vu` as `Je l'ai vu`, `Ca va` as `Ça va`, and `Ft` as
@@ -676,7 +709,7 @@ All notable changes to this project are documented here. The format follows
   check has not run, as when Check New Subtitles Against the Audio is When Asked, the note stays,
   and a comparison that found an offset or a change of speed stays either way.
 - **Tasks — Staged Files opens each SRT file that Tesseract read from its own row, and copies where
-  a waiting file is.** Under Outputs of a Convert Embedded Picture Subtitles to SRT Files row, Edit
+  a waiting file is.** Under Outputs of a Convert Embedded Image-Based Subtitles to SRT Files row, Edit
   Cues sits in the row of each SRT file and opens that file in the Edit step of Edit Subtitles, in
   place of Open in Edit Subtitles in the header, while Clean, Fix, Retime, and Cover keep theirs.
   The copy button of a file that waits copies the path where it is now, in the hidden .tmp folder,
@@ -730,7 +763,7 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — A task writes a small file on a nearly full disk, and the message about free space
   gives sizes you can read.** Tabularr keeps 256 MB free beside each output a task writes, but an
   output whose estimate is under a hundredth of that, about 2.6 MB, such as the SRT file of
-  Convert Embedded Picture Subtitles to SRT Files or the cover of Cover Burned-in Subtitles, now
+  Convert Embedded Image-Based Subtitles to SRT Files or the cover of Cover Burned-in Subtitles, now
   needs only its own size free. An output that holds more than its source is estimated at all it
   holds, such as a song with the cover Embed Cover Art in Music Files adds or a video with the
   subtitles Embed Subtitles adds, so a small estimate never lets a larger output fill the disk. A
@@ -1204,6 +1237,26 @@ All notable changes to this project are documented here. The format follows
   a VobSub index with no .sub file beside it, and counts the reasons with a line for each when
   they differ. A run from an earlier version that Embed Subtitles blocked can still be retried
   with Retry Blocked.
+- **UI — A dialog opened from a menu gives the focus back to the menu's button.** Closing a dialog
+  that a row of a menu opened, such as an entry of the Task Monitor's Files menu, put the focus on
+  the dialog under it or the first control of the area, because the menu had closed. The focus now
+  goes to the button that opens the menu.
+- **Processing — Fix Subtitle Files writes a WebVTT file back as WebVTT.** With `vtt` added to
+  Required Extensions, a fixed WebVTT file was written as SRT text under its `.vtt` name, with no
+  WEBVTT header and commas in its times, which a player that reads WebVTT refuses, and a cue
+  identifier or a NOTE ended up in the text of the cue before it. The file now keeps its header,
+  its STYLE, REGION, and NOTE blocks, its times with a dot, and the identifier and the settings of
+  each cue the fix kept.
+- **Processing — Fix Subtitle Files names the formats it works on when it leaves a file.** A file
+  that is neither SRT nor WebVTT, such as an ASS file added to Required Extensions, failed with "The
+  fix would leave an empty subtitle". It is now left with "Fix Subtitle Files works on SRT and
+  WebVTT files, so the ASS file was left as it is. Convert Subtitle Files makes an SRT file of it".
+- **Processing — A subtitle task no longer drops a track of an MKV that mkvmerge cannot read.** A
+  task that changes or adds a subtitle track inside an MKV wrote the video again without any track
+  mkvmerge cannot read, such as a DVB subtitle track that ffmpeg wrote, because mkvmerge leaves such
+  a track out of its list and says so only in a warning. Tabularr now counts the video's tracks with
+  ffprobe as well and leaves a video that holds such a track as it is, with a result that says how
+  many tracks mkvmerge does not list.
 - **UI — The New Subtitles page shows the Alerts counts and the other rows of a checked video as
   they are now.** The counts in the Alerts menu were read once with the list, so after a subtitle
   arrived or a row was checked they stayed as they were until a reload, such as Audio Not Checked
@@ -1229,7 +1282,7 @@ All notable changes to this project are documented here. The format follows
   showed for less than 0.833 seconds.
 
 - **Tasks — Staged Files counts a file a task adds beside its original as added.** A row of
-  Convert Embedded Picture Subtitles to SRT Files read like 3.58 GB to 69.35 KB, 0%, and the page's
+  Convert Embedded Image-Based Subtitles to SRT Files read like 3.58 GB to 69.35 KB, 0%, and the page's
   Originals and Change counted every video as replaced, although Accept adds the SRT file beside its
   video and the video stays. Such a row now shows the size it adds, such as +69.35 KB Added, with no
   share or bar. Originals, Outputs, and Change at the top count only the rows that replace a file,
@@ -1237,6 +1290,17 @@ All notable changes to this project are documented here. The format follows
   replaces, and the page and the Accept button say that a new file is put beside its original.
   share or bar, the totals and the sorts by size and by share count only what Accept replaces, and
   the page and the Accept button say that a new file is put beside its original.
+- **Deploy — After an install or an update on Windows, the first page opens without the wait.**
+  Microsoft Defender reads each new program file the first time it is opened, which made the first
+  page after an install or an update take about 15 seconds on a computer with two cores. Setup now
+  opens that page itself before it finishes, for up to 90 seconds, so Defender reads the files then.
+- **Deploy — The install log of a Windows service no longer says the server did not stay up when
+  it is still starting.** Setup gave each request to the new server 5 seconds and stopped asking
+  after 30, which a first start on a computer with two cores did not meet, so the log pointed at
+  the server's error output although the server was running. Setup now waits up to 90 seconds.
+- **Deploy — Install Update does not install while a task that started during the download runs.**
+  It reads the running tasks again before Setup starts on Windows and before the package manager
+  runs on Linux, and stops the update when one is running.
 - **Deploy — A step of an update that is tried again keeps its number.** The Updating the
   Database page and the page of an update that stopped give a step the number its first try gave
   it, such as Step 34 of 37, where a later try counted only the steps left.
@@ -1464,7 +1528,7 @@ All notable changes to this project are documented here. The format follows
   starts and why, such as "Part 2 starts 24 seconds after its cut, on the first keyframe after it,
   because no keyframe lies within 15 seconds of the cut."
 - **Tasks — The pictures that Tesseract reads have room in the temp folder, and Stop deletes them.**
-  Convert Embedded Picture Subtitles to SRT Files and Set Languages of Undetermined Subtitle Tracks
+  Convert Embedded Image-Based Subtitles to SRT Files and Set Languages of Undetermined Subtitle Tracks
   check the temp folder's free space for the pictures of the cues before Tesseract reads them, and
   say how much the pictures need when the disk is too full, where the read failed partway. Stop
   deletes the pictures at once, where they stayed until Clean Up Tabularr Data found them a day
@@ -1476,8 +1540,8 @@ All notable changes to this project are documented here. The format follows
   conversions, and the NFO writer check the trash disk too, and a copy that is only kept for you to
   read is left out when the disk is full while the task goes on. A refusal names the video whose
   track was copied, and says "1.62 MB free, less than the 1.79 MB" where both figures read 2 MB.
-- **Tasks — A refused copy of a picture subtitle track is logged once.** "Could not extract the
-  picture subtitles" appears once on the Events page and in the log, where it appeared twice.
+- **Tasks — A refused copy of an image-based subtitle track is logged once.** "Could not extract the
+  image-based subtitles" appears once on the Events page and in the log, where it appeared twice.
 - **Library — A scan pairs a subtitle with its video in other letters on a drive that ignores
   case.** On NTFS, on an ext4 folder that ignores case, and on other drives that ignore case, a scan
   gives `GOEDAM - S01E02.en.srt` to the video `Goedam - S01E02.mkv` that Sonarr placed, as the
@@ -1494,7 +1558,7 @@ All notable changes to this project are documented here. The format follows
   make the drive writable or choose another trash folder on Settings → Trash, and a folder whose
   owner or permissions refuse keeps advice of its own kind.
 
-- **Processing — A subtitle read from pictures has fewer wrong cues.** Convert Embedded Picture
+- **Processing — A subtitle read from pictures has fewer wrong cues.** Convert Embedded Image-Based
   Subtitles to SRT Files writes the star a French broadcaster sets before a line to show who speaks
   as the star, where Tesseract read an x before a capital, a small letter, or a dash, and keeps a
   cue that shows only dots as "...". The name
@@ -1507,8 +1571,8 @@ All notable changes to this project are documented here. The format follows
   Edit Subtitle Files, and every other task that writes a changed subtitle in place, or keeps a copy
   of the original in the trash, checks the disk first, as an output written beside its file
   does, and says how much space it needs when the disk is too full, instead of failing partway.
-- **Tasks — The copy of a picture subtitle track has room in the temp folder.** Convert Embedded
-  Picture Subtitles to SRT Files and Set Languages of Undetermined Subtitle Tracks check the temp
+- **Tasks — The copy of an image-based subtitle track has room in the temp folder.** Convert Embedded
+  Image-Based Subtitles to SRT Files and Set Languages of Undetermined Subtitle Tracks check the temp
   folder's free space before they copy a VobSub or DVB track there, and Stop deletes the copy at
   once, where it stayed until Clean Up Tabularr Data found it a day later.
 - **Settings — An install that fails on a certificate says so.** A tool or a language model on the

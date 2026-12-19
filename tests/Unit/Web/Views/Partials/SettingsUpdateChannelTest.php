@@ -128,7 +128,7 @@ final class SettingsUpdateChannelTest extends TestCase
             'notesUrl'       => '',
             'error'          => '',
             'canApply'       => false,
-            'byHandOff'      => false,
+            'throughTray'      => false,
             'configured'     => true,
             'channelPin'     => '',
             'csrfToken'      => 'csrf-token',

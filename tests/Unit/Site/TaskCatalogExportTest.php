@@ -190,7 +190,9 @@ final class TaskCatalogExportTest extends TestCase
 
         self::assertSame(
             [
-                'The subtitle needs no fix', 'The file holds no subtitles', 'Not named by the plan',
+                'The subtitle needs no fix', 'The file holds no subtitles',
+                '*Fix Subtitle Files* works on SRT and WebVTT files, so the {format} file was left as it is. *Convert Subtitle Files* makes an SRT file of it',
+                'Not named by the plan',
                 'Could not be read to compare with its preview', '{file} changed after *Edit Subtitles* read it, so it was left as it is. Open it in *Edit Subtitles* again',
                 'Cue choices are not accepted by this task',
             ],

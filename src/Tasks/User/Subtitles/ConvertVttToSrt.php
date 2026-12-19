@@ -313,6 +313,15 @@ class ConvertVttToSrt extends AbstractBatchProcessor
         return $count === 1 ? TaskSkip::of(self::TRACK_STYLED) : TaskSkip::of(self::TRACKS_STYLED, count: $count);
     }
 
+    /**
+     * A conversion replaces each track and adds none, so the workflow never leaves a track for
+     * having its SRT track, and the reason falls back to the one for nothing to convert.
+     */
+    private function alreadyAddedSkip(int $count, string $tracks): TaskSkip
+    {
+        return TaskSkip::of(self::NO_TRACK_TO_CONVERT, tracks: $tracks);
+    }
+
     #[\Override]
     public function processItemCleanup(TaskRunFile $taskRunFile): void
     {

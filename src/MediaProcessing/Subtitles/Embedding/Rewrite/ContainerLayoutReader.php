@@ -11,6 +11,8 @@ use App\Core\Models\Result;
 use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolPathResolver;
+use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Metadata\MkvMergeIdentifyProblem;
@@ -19,6 +21,13 @@ use App\MediaProcessing\Pipeline\Services\Mp4TrackTitles;
 /**
  * Reads a container's track layout from the file itself, with `mkvmerge -J` for Matroska,
  * and ffprobe for the MP4 family, whose track titles only MediaInfo reads.
+ *
+ * mkvmerge leaves a track it cannot read out of its list and says so only in a warning, such as a
+ * DVB track whose codec data has no headers, which is how ffmpeg writes one. A mux it writes from
+ * that list would lose the track, and the proof that compares the output with the list would not
+ * see it, so the streams of a Matroska file are also counted with ffprobe, and a layout that lists
+ * fewer video, audio, or subtitle tracks than ffprobe finds is refused. A cover picture and an
+ * attached font are no tracks, because mkvmerge lists them as attachments.
  *
  * It never reads a cache, because it reads a temp output a moment after the mux wrote it.
  */
@@ -54,7 +63,9 @@ class ContainerLayoutReader
         }
 
         if ($format === ContainerFormat::Matroska) {
-            return ContainerLayout::fromMkvMergeJson($json);
+            $layout = ContainerLayout::fromMkvMergeJson($json);
+
+            return $layout->isFailure() ? $layout : $this->withEveryTrack($path, $layout->getValue());
         }
         $titles = $this->mp4TrackTitles->read($path)->log($this->resultHandler, __METHOD__);
         if ($titles->isFailure()) {
@@ -63,5 +74,49 @@ class ContainerLayoutReader
         }
 
         return ContainerLayout::fromFfprobeJson($json, $titles->getValue());
+    }
+
+    /**
+     * The Matroska layout, or a failure when ffprobe finds a video, audio, or subtitle track that
+     * mkvmerge does not list.
+     *
+     * @return Result<ContainerLayout>
+     */
+    private function withEveryTrack(string $path, ContainerLayout $layout): Result
+    {
+        $command = $this->toolPaths->commandLine(ExternalTool::Ffprobe)
+            ->with('-v', 'error', '-show_entries', 'stream=codec_type:stream_disposition=attached_pic', '-of', 'json', $path);
+        $run = $this->commandRunner->run($command, logDebug: true, timeoutSeconds: SettingsRegistry::TOOL_IDENTIFY_TIMEOUT_SECONDS)
+            ->log($this->resultHandler, __METHOD__);
+        $output = $this->commandRunner->output();
+        $json = $run->isFailure() ? null : Json::decodeValue($output, $jsonError, true);
+        if (!is_array($json) || !is_array($json['streams'] ?? null)) {
+            return Result::commandFailure("Could not count the tracks of the MKV with ffprobe, so nothing was changed\n"
+                . ($run->isFailure() ? $run->getMessage() : 'ffprobe printed no stream list') . ': ' . LogText::path($path))
+                ->withCategory(LogCategory::forClass(self::class))->withCause($run);
+        }
+
+        $found = [TrackKind::Video->value => 0, TrackKind::Audio->value => 0, TrackKind::Subtitles->value => 0];
+        foreach ($json['streams'] as $stream) {
+            $disposition = is_array($stream) && is_array($stream['disposition'] ?? null) ? $stream['disposition'] : [];
+            $kind = is_array($stream) ? TrackKind::fromToolType(Cast::toString($stream['codec_type'] ?? '')) : TrackKind::Data;
+            if (isset($found[$kind->value]) && Cast::toInt($disposition['attached_pic'] ?? 0) === 0) {
+                $found[$kind->value]++;
+            }
+        }
+        $missing = [];
+        foreach ($found as $kind => $count) {
+            $listed = count(array_filter($layout->tracks, static fn(ContainerTrack $track): bool => $track->kind->value === $kind));
+            if ($count > $listed) {
+                $noun = TrackKind::from($kind) === TrackKind::Subtitles ? 'subtitle' : $kind;
+                $missing[] = CountFormatter::withNoun($count - $listed, $noun . ' track', $noun . ' tracks');
+            }
+        }
+
+        return $missing === []
+            ? Result::successWithObject($layout)
+            : Result::commandFailure("The MKV would lose a track mkvmerge cannot read, so nothing was changed\nmkvmerge does not list "
+                . implode(' and ', $missing) . ' of the video that ffprobe finds: ' . LogText::path($path))
+                ->withCategory(LogCategory::forClass(self::class));
     }
 }

@@ -67,7 +67,7 @@ class OutputRoom
     /**
      * "the output of" a file, as the refusal names an output that replaces or sits beside it, of
      * the kind of `$path`, or of a file with the extension `$extension` when the output is written
-     * in another format, as a subtitle file read from a video's picture track is.
+     * in another format, as a subtitle file read from a video's image-based track is.
      */
     public static function outputOf(string $path, ?string $extension = null): WrittenFile
     {
@@ -112,10 +112,10 @@ class OutputRoom
         );
     }
 
-    /** The copy of a video's picture subtitle tracks that a task reads, which are subtitles. */
+    /** The copy of a video's image-based subtitle tracks that a task reads, which are subtitles. */
     public static function pictureSubtitlesOf(string $video): WrittenFile
     {
-        return new WrittenFile('the copy of the picture subtitles of ' . LogText::path($video), RoomKind::Small);
+        return new WrittenFile('the copy of the image-based subtitles of ' . LogText::path($video), RoomKind::Small);
     }
 
     /** The folder of the cue pictures Tesseract reads for a video's subtitles, which are pictures. */

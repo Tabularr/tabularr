@@ -96,7 +96,7 @@ final class OutputRoomTest extends TestCase
 
     /**
      * A subtitle file written from a video's picture track is a subtitle, so it needs only its own
-     * size, as the picture subtitles copied out of the video and the pictures Tesseract reads do.
+     * size, as the image-based subtitles copied out of the video and the pictures Tesseract reads do.
      */
     public function testWhatASubtitleIsMadeFromNeedsOnlyItsOwnSize(): void
     {
@@ -111,7 +111,7 @@ final class OutputRoomTest extends TestCase
         }
         self::assertTrue($room->check(sys_get_temp_dir(), 5 * 1024 * 1024, OutputRoom::outputOf('/media/Movie.mkv'))->isFailure());
         self::assertStringStartsWith('the folder of pictures that Tesseract reads for ', OutputRoom::picturesTesseractReadsFor('/media/Movie.mkv')->what);
-        self::assertStringStartsWith('the copy of the picture subtitles of ', OutputRoom::pictureSubtitlesOf('/media/Movie.mkv')->what);
+        self::assertStringStartsWith('the copy of the image-based subtitles of ', OutputRoom::pictureSubtitlesOf('/media/Movie.mkv')->what);
     }
 
     public function testASmallFileNeedsOnlyItsOwnSize(): void

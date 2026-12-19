@@ -79,6 +79,21 @@ remove)
     server_still_runs
     ;;
 
+upgrade)
+    # The incoming version's files are in place now, and its postinst, which runs next, stops at a
+    # config.json a newer version wrote when it is older. prerm copied the script that puts back the
+    # copy kept from before the update, which runs as the service account, because root writes
+    # nothing below the data root, and does nothing when the incoming version reads config.json.
+    APP_DIR=/opt/tabularr
+    export PHPRC="$APP_DIR/deploy/php.posix.ini"
+    PUT_BACK=/run/tabularr-put-back/put-back-settings.php
+    if [ -f "$PUT_BACK" ] && [ -x "$APP_DIR/runtime/frankenphp/frankenphp" ] && id tabularr >/dev/null 2>&1; then
+        runuser -u tabularr -- env TABULARR_DATA_DIR="$DATA_ROOT" PHPRC="$PHPRC" \
+            "$APP_DIR/runtime/frankenphp/frankenphp" php-cli "$PUT_BACK" "$APP_DIR" || true
+    fi
+    rm -rf /run/tabularr-put-back
+    ;;
+
 purge)
     # Drop the recorded enablement state, then unmask. A purge is the one point where the
     # admin's decision stops being true of anything, so a later install starts from the

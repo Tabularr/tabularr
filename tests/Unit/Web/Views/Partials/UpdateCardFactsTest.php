@@ -183,13 +183,21 @@ final class UpdateCardFactsTest extends TestCase
         self::assertSame('Install Update', self::evaluated($xpath, 'string(//p[@data-update-does]/span[@class="option-name"])'));
     }
 
-    /** An installation that hands the file over keeps its Download button and its own sentence. */
-    public function testAHandOffKeepsItsDownloadButton(): void
+    /**
+     * A Windows service that is not an administrator installs with a person's Yes at the tray icon,
+     * so its button is Install Update and its confirmation says who allows the installer.
+     */
+    public function testAnInstallThroughTheTrayHasInstallUpdateAndSaysWhoAllowsIt(): void
     {
-        $xpath = $this->xpath($this->render(['state' => 'available', 'latestVersion' => '0.2.0-beta', 'canApply' => true, 'byHandOff' => true]));
+        $xpath = $this->xpath($this->render(['state' => 'available', 'latestVersion' => '0.2.0-beta', 'canApply' => true, 'throughTray' => true,
+            'installSentence' => 'Install Update downloads the installer.']));
 
-        self::assertSame('Download 0.2.0-beta', trim(self::evaluated($xpath, 'string(//button[@data-update-action="apply"])')));
-        self::assertSame(0, $this->countNodes($xpath, '//p[@data-update-does]'));
+        self::assertSame('Install Update', trim(self::evaluated($xpath, 'string(//button[@data-update-action="apply"])')));
+        self::assertSame(
+            'Download and install 0.2.0-beta? A person signed in to Windows allows the installer at the Tabularr tray icon, and then Tabularr stops, updates, and restarts.',
+            self::evaluated($xpath, 'string(//button[@data-update-action="apply"]/@hx-confirm)'),
+        );
+        self::assertSame(1, $this->countNodes($xpath, '//p[@data-update-does]'));
     }
 
     /** A release that asks nothing shows no such list. */
@@ -216,7 +224,7 @@ final class UpdateCardFactsTest extends TestCase
             'notesUrl'       => 'https://example.test/notes',
             'error'          => '',
             'canApply'       => false,
-            'byHandOff'      => false,
+            'throughTray'      => false,
             'configured'     => true,
             'feedHost'       => 'example.test',
             'channelPin'     => '',
