@@ -158,6 +158,17 @@ class UpdateInstaller
     }
 
     /**
+     * Asks a Linux package's root updater to stop before it installs the release it checked, as the
+     * Install Update task does when a task started while the updater downloaded it.
+     *
+     * @return Result<null>
+     */
+    public function cancelRootUpdate(#[\SensitiveParameter] string $token): Result
+    {
+        return $this->linuxRoot->cancel($token);
+    }
+
+    /**
      * Why this process cannot start an installer that needs administrator rights, as the start
      * of a sentence, or null when it can.
      *

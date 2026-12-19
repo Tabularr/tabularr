@@ -151,7 +151,7 @@ class InstallUpdateSystemTask implements ExecutableTask
         $release = $found->getValue();
         $route = $this->installer->route();
         if ($route === UpdateRoute::LinuxPackage) {
-            return $this->askTheRootUpdater($release, $reporter);
+            return $this->askTheRootUpdater($release, $reporter, $context);
         }
         $artifact = $release->file($route === UpdateRoute::MacApp ? ReleaseFile::MacApp : ReleaseFile::Windows);
         if ($artifact === null) {
@@ -220,6 +220,15 @@ class InstallUpdateSystemTask implements ExecutableTask
             return $stopped;
         }
 
+        // Read again, because a task that started during the download would still be running
+        // from the program files Setup replaces.
+        $busy = $this->refuseIfOtherTasksAreRunning($context);
+        if ($busy->isFailure()) {
+            $reporter->emit('failed', 100, ReaderMessage::of($busy), null, 'error');
+
+            return $busy;
+        }
+
         $reporter->emit('running', 95, 'Verified. Starting the installer - Tabularr will restart.', null, 'info');
 
         // The launch is never stopped partway, so no deadline may reach its command.
@@ -262,11 +271,12 @@ class InstallUpdateSystemTask implements ExecutableTask
      * The updater runs as root, reads the signed feed itself, downloads and checks the package,
      * and runs the package manager, which stops this service. It trusts nothing this process
      * hands it but the channel, so nothing is downloaded here. Its `checked` comes before the
-     * package manager runs, which leaves this run the seconds it needs to write its closing state.
+     * package manager runs, which leaves this run the seconds it needs to read the tasks again
+     * and write its closing state.
      *
      * @return Result<TaskOutcome|null>
      */
-    private function askTheRootUpdater(Release $release, TaskProgressReporter $reporter): Result
+    private function askTheRootUpdater(Release $release, TaskProgressReporter $reporter, TaskExecutionContext $context): Result
     {
         $stopped = $this->deadline->runLimitFailure();
         if ($stopped !== null) {
@@ -283,11 +293,22 @@ class InstallUpdateSystemTask implements ExecutableTask
             return $asked;
         }
 
-        $checked = $this->installer->awaitRootUpdate(Cast::toString($asked->getValue()))->log($this->resultHandler, __METHOD__);
+        $token = Cast::toString($asked->getValue());
+        $checked = $this->installer->awaitRootUpdate($token)->log($this->resultHandler, __METHOD__);
         if ($checked->isFailure()) {
             $reporter->emit('failed', 100, ReaderMessage::of($checked), null, 'error');
 
             return $checked;
+        }
+
+        // A task that started while the updater downloaded is read now, in the seconds the updater
+        // waits after its checks, and the updater is asked to stop before the package manager runs.
+        $busy = $this->refuseIfOtherTasksAreRunning($context);
+        if ($busy->isFailure()) {
+            $this->installer->cancelRootUpdate($token)->log($this->resultHandler, __METHOD__);
+            $reporter->emit('failed', 100, ReaderMessage::of($busy), null, 'error');
+
+            return $busy;
         }
 
         $summary = sprintf(

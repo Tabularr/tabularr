@@ -337,6 +337,68 @@ final class InstallUpdateSystemTaskTest extends TestCase
     }
 
     /**
+     * A task that starts while the installer downloads is in the way as much as one that ran before,
+     * so the tasks are read again just before Setup starts, and Setup does not start.
+     */
+    public function testATaskThatStartsDuringTheDownloadKeepsSetupFromStarting(): void
+    {
+        putenv(InstallShape::ENV);
+        $running = [TaskKeys::of(InstallUpdateSystemTask::class) => 1];
+        $this->taskQueue = self::createStub(TaskQueueRepository::class);
+        $this->taskQueue->method('summarizeRunningByTaskKey')->willReturnCallback(
+            static function () use (&$running): Result {
+                return Result::successWithArray($running, 'running counts');
+            },
+        );
+        $this->installer->method('download')->willReturnCallback(static function () use (&$running): Result {
+            $running[TaskKeys::scan('scan')] = 1;
+
+            return Result::successWithString('C:\\staged\\setup.exe', 'ok');
+        });
+        $this->installer->expects(self::never())->method('launch');
+
+        $result = $this->runTask();
+
+        self::assertTrue($result->isFailure());
+        self::assertStringEndsWith(
+            'still running, so the update was not started. Let it finish, or stop it on the Tasks page, and choose Install Update again.',
+            $result->getMessage(),
+        );
+    }
+
+    /**
+     * A task that starts while the root updater downloads keeps it from installing too: the task
+     * reads the tasks again when the updater says it checked the release, and asks it to stop.
+     */
+    public function testATaskThatStartsWhileTheRootUpdaterDownloadsStopsTheInstall(): void
+    {
+        $this->route = UpdateRoute::LinuxPackage;
+        $running = [TaskKeys::of(InstallUpdateSystemTask::class) => 1];
+        $this->taskQueue = self::createStub(TaskQueueRepository::class);
+        $this->taskQueue->method('summarizeRunningByTaskKey')->willReturnCallback(
+            static function () use (&$running): Result {
+                return Result::successWithArray($running, 'running counts');
+            },
+        );
+        $this->installer->method('requestRootUpdate')->willReturn(Result::successWithString(str_repeat('ab', 16), 'asked'));
+        $this->installer->method('awaitRootUpdate')->willReturnCallback(static function () use (&$running): Result {
+            $running[TaskKeys::scan('scan')] = 1;
+
+            return Result::successWithString('9.9.9-beta', 'checked');
+        });
+        $this->installer->expects(self::once())->method('cancelRootUpdate')->with(str_repeat('ab', 16))
+            ->willReturn(Result::success('asked to stop'));
+
+        $result = $this->runTask();
+
+        self::assertTrue($result->isFailure());
+        self::assertStringEndsWith(
+            'still running, so the update was not started. Let it finish, or stop it on the Tasks page, and choose Install Update again.',
+            $result->getMessage(),
+        );
+    }
+
+    /**
  * The running task is NAMED, not counted.
  *
  * "1 task is running" sends the user to the dashboard to find out which one; the label is
