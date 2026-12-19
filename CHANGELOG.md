@@ -1063,6 +1063,12 @@ All notable changes to this project are documented here. The format follows
   `bin/library-scan.php` sends Plex, Jellyfin, and Emby a library scan of each folder it found
   changed, by the rules the Library Scan task follows, for files added and files gone alike, where
   it sent none before. No metadata refresh is sent.
+- **Connections — Tabularr keeps knowing that a server holds a title whose files are gone.** A
+  read of Plex, Jellyfin, or Emby, such as the one Scan & Update makes, kept the title's row only
+  through a file Tabularr still tracks, so a movie whose video went away, or a series whose folder
+  went away, lost its row while the server still listed it, and the library scan Tabularr sent that
+  server next named the whole library where it could have named the title's folder. The row now stays
+  until the server no longer lists the title. No metadata refresh is sent.
 - **Tasks — A title run that deferred every file counts the files.** A season or title run in which
   nothing changed and every title was deferred reads "Nothing was processed: 5 files were deferred
   because they are recently modified." for two titles that deferred five files, where it read "2

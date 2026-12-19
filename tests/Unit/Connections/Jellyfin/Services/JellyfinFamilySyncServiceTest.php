@@ -232,6 +232,52 @@ final class JellyfinFamilySyncServiceTest extends TestCase
     }
 
     /**
+     * A movie whose video a library scan found gone keeps its title row while the server still
+     * lists the movie, because the row records that the server holds the title, which the request
+     * after the scan reads to send the server a library scan of the movie's folder alone. A pass
+     * that refreshes finds no tracked file under the item, and the title its stored row names keeps
+     * the row. A row of an item the server no longer lists still goes.
+     */
+    public function testARefreshKeepsTheRowOfAMovieTheServerStillListsAfterItsVideoWentAway(): void
+    {
+        $db = $this->db();
+        $db->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, library_type, title, created_at, updated_at)
+                   VALUES (1, 1, 'jellyfin', '" . self::LIBRARY_ID . "', 'jf-1', 'movie', 'A Movie', '{$this->old}', '{$this->old}')");
+        $db->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, library_type, created_at, updated_at)
+                   VALUES (1, 1, 'jellyfin', '" . self::LIBRARY_ID . "', 'jf-dropped', 'movie', '{$this->old}', '{$this->old}')");
+        $db->exec("UPDATE media_files SET deleted_at = '{$this->old}' WHERE id = 1");
+
+        $stats = $this->syncAll($this->apiWithMovies([$this->movieItem('jf-1', '/media/Movies/Movie/movie.mkv')]), sweep: true);
+
+        self::assertSame(1, $stats->getUnmatchedFiles(), 'the video is gone, so the file matches nothing');
+        self::assertSame(1, $this->rowCount("SELECT COUNT(*) FROM mediaserver_titles WHERE remote_id = 'jf-1' AND media_title_id = 1"), 'the server still lists the movie');
+        self::assertNotSame($this->old, $this->scalar("SELECT updated_at FROM mediaserver_titles WHERE remote_id = 'jf-1'"), 'the pass wrote the row again');
+        self::assertSame(0, $this->rowCount("SELECT COUNT(*) FROM mediaserver_titles WHERE remote_id = 'jf-dropped'"), 'the server no longer lists that item');
+        self::assertSame(1, $this->rowCount('SELECT COUNT(*) FROM media_titles WHERE id = 1'));
+    }
+
+    /**
+     * A series whose every episode a library scan found gone, as when its folder went, keeps its
+     * title row while the server still lists the series, also when it is the only series of its
+     * library, so no episode of the library matched. A series the server no longer lists loses its
+     * row as before.
+     */
+    public function testARefreshKeepsTheRowOfASeriesTheServerStillListsAfterItsEpisodesWentAway(): void
+    {
+        $this->seedShow(3, 'series-a', ['ep-a1'], leafCount: 1);
+        $this->seedShow(4, 'series-b', ['ep-b1'], leafCount: 1);
+        $this->db()->exec('UPDATE media_files SET deleted_at = \'' . $this->old . '\' WHERE id IN (301, 401)');
+        $calls = [];
+        $api = $this->apiWithShows(probedTotal: 1, shows: ['series-a' => ['ep-a1']], calls: $calls);
+
+        $this->syncConnection($this->service($api), $this->connection(), null, true, false, null, true);
+
+        self::assertSame(1, $this->rowCount("SELECT COUNT(*) FROM mediaserver_titles WHERE remote_id = 'series-a' AND media_title_id = 3"), 'the server still lists the series');
+        self::assertSame(0, $this->rowCount("SELECT COUNT(*) FROM mediaserver_titles WHERE remote_id = 'series-b'"), 'the server no longer lists that series');
+        self::assertSame(2, $this->rowCount('SELECT COUNT(*) FROM media_titles WHERE id IN (3, 4)'));
+    }
+
+    /**
      * `library_type` is the title kind of the item's MediaKind. A Series lands as the series
      * title kind, which Plex writes too and `MediaServerWinningRow::kindMatchCase()` matches.
      * A wrong value is invisible to every other test: rows still write, counts still match,
@@ -832,6 +878,30 @@ final class JellyfinFamilySyncServiceTest extends TestCase
 
         self::assertSame(0, $stats->getTitles());
         self::assertSame(0, $this->rowCount("SELECT COUNT(*) FROM mediaserver_titles WHERE library_type = 'album'"));
+    }
+
+    /**
+     * An album whose every track a library scan found gone keeps its title row while the server
+     * still lists the album, also when no track of the library matched, and the row of an album
+     * the server no longer lists goes.
+     */
+    public function testARefreshKeepsTheRowOfAnAlbumTheServerStillListsAfterItsTracksWentAway(): void
+    {
+        $db = $this->db();
+        $db->exec("UPDATE media_files SET deleted_at = '{$this->old}' WHERE id = 2");
+        $db->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, library_type, created_at, updated_at)
+                   VALUES (2, 1, 'jellyfin', '" . self::LIBRARY_ID . "', 'alb-1', 'album', '{$this->old}', '{$this->old}')");
+        $db->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, library_type, created_at, updated_at)
+                   VALUES (2, 1, 'jellyfin', '" . self::LIBRARY_ID . "', 'alb-dropped', 'album', '{$this->old}', '{$this->old}')");
+        $api = $this->apiWithMusic(
+            tracks: [$this->trackItem('trk-1', 'alb-1', '/media/Music/An Artist/An Album/01 A Track.flac')],
+            albums: [$this->albumItem('alb-1')],
+        );
+
+        $this->syncConnection($this->service($api), $this->connection());
+
+        self::assertSame(1, $this->rowCount("SELECT COUNT(*) FROM mediaserver_titles WHERE remote_id = 'alb-1' AND media_title_id = 2"), 'the server still lists the album');
+        self::assertSame(0, $this->rowCount("SELECT COUNT(*) FROM mediaserver_titles WHERE remote_id = 'alb-dropped'"), 'the server no longer lists that album');
     }
 
     /**

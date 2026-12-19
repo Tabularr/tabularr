@@ -1131,7 +1131,8 @@ final class PlexSyncService implements MediaServerSyncAdapter
      *   2. Artists: each matched artist's `Genre[]` is collected, because album listings omit
      *      it. Read-only, because an artist is not a canonical title.
      *   3. Albums: every album with a matched track gets one title row carrying the artist's
-     *      genres and the album's labels, so each album is upserted once.
+     *      genres and the album's labels, so each album is upserted once. An album with no
+     *      matched track whose row already links it to a title keeps that row.
      */
     private function syncMusicSection(MediaServerSyncRun $run, PlexSectionContext $ctx): void
     {
@@ -1145,8 +1146,9 @@ final class PlexSyncService implements MediaServerSyncAdapter
             $this->processTrackLeaf($run, $ctx, $leaf, $titleIdByAlbumKey, $artistKeyByAlbumKey);
         }, batchPageWrites: true);
 
-        // Nothing under this section belongs to the app.
-        if ($titleIdByAlbumKey === []) {
+        // Nothing under this section belongs to the app, unless a row links an album of it to a
+        // title whose tracks a scan found gone, which the album pass below writes again.
+        if ($titleIdByAlbumKey === [] && !$this->writer->holdsTitlesIn($run, (string) $ctx->libraryId())) {
             return;
         }
 
@@ -1173,7 +1175,9 @@ final class PlexSyncService implements MediaServerSyncAdapter
         // Batched, because an album row carries no people.
         $this->eachItem($run, $ctx, 9, function (array $album) use ($run, $ctx, $titleIdByAlbumKey, $genresByArtistKey, $labelsByAlbumKey): void {
             $albumKey = Cast::toInt($album['ratingKey'] ?? 0);
-            $mediaTitleId = $albumKey > 0 ? ($titleIdByAlbumKey[$albumKey] ?? null) : null;
+            // An album with no matched track keeps the row that links it to a title while Plex
+            // lists it, as after a scan found its tracks gone.
+            $mediaTitleId = $albumKey > 0 ? ($titleIdByAlbumKey[$albumKey] ?? $this->writer->storedTitleOf($run, (string) $albumKey)) : null;
             if ($mediaTitleId === null || $mediaTitleId < 1) {
                 return;
             }
@@ -1181,8 +1185,9 @@ final class PlexSyncService implements MediaServerSyncAdapter
             $data = PlexItemMapper::albumTitleData($album, $genres, $ctx->libraryId());
             // The listing carries no labels, so they come from the reads above. An album those
             // reads did not finish keeps the labels its row holds, and one Plex did not name
-            // among the labeled albums carries none.
-            $data['labels'] = $labelsByAlbumKey === null ? null
+            // among the labeled albums carries none. The reads cover matched albums alone, so an
+            // album with no matched track keeps the labels its row holds too.
+            $data['labels'] = $labelsByAlbumKey === null || !isset($titleIdByAlbumKey[$albumKey]) ? null
                 : (array_key_exists($albumKey, $labelsByAlbumKey) ? $labelsByAlbumKey[$albumKey] : []);
             $this->writer->writeTitle($run, $mediaTitleId, $data);
         }, batchPageWrites: true);
@@ -1750,11 +1755,13 @@ final class PlexSyncService implements MediaServerSyncAdapter
             return;
         }
 
-        // The canonical title comes from the first matched file's chain.
+        // The canonical title comes from the first matched file's chain, and otherwise from the
+        // row that already links this item to a title, as for a movie whose video a scan found
+        // gone while Plex still lists it, so the row stays until Plex no longer lists the movie.
         $targets = $this->writer->writeFiles($run, PlexItemMapper::files($item, PlexItemMapper::editionTitle($item), $ctx->libraryId()));
-        $mediaTitleId = $targets[0]['media_title_id'] ?? null;
-        // Matched-only: a movie whose file the app does not track gets no title row. The
-        // sync decorates the library rather than mirroring Plex.
+        $mediaTitleId = $targets[0]['media_title_id'] ?? $this->writer->storedTitleOf($run, (string) $ratingKey);
+        // Matched-only: a movie whose file the app does not track and that no row links to a
+        // title gets no title row. The sync decorates the library rather than mirroring Plex.
         if ($mediaTitleId === null) {
             return;
         }
@@ -1854,10 +1861,10 @@ final class PlexSyncService implements MediaServerSyncAdapter
     }
 
     /**
-     * Processes one show item. The canonical title comes from its own leaves first, and by
-     * external guid otherwise: the leaves are files Plex listed under this show, matched by
-     * path, where the guid query has no path clause and binds the show to whichever title
-     * holds that id in any library.
+     * Processes one show item. The canonical title comes from its own leaves first, by
+     * external guid next, and last from the row that already links the show to a title: the
+     * leaves are files Plex listed under this show, matched by path, where the guid query has no
+     * path clause and binds the show to whichever title holds that id in any library.
      *
      * `$collectForEnrichment` has the meaning {@see processMovieLeaf()} gives it.
      *
@@ -1872,8 +1879,11 @@ final class PlexSyncService implements MediaServerSyncAdapter
         }
         $ids = PlexItemMapper::extractExternalIds($title);
         $mediaTitleId = ($titleIdByTitleKey[$ratingKey] ?? null)
-            ?? $this->targetRepository->resolveTitleIdByGuids($ids['tmdb_id'], $ids['tvdb_id'], $ids['imdb_id'], $run->servedPaths);
-        // Matched-only: a show with neither a tracked leaf nor a guid match gets no row.
+            ?? $this->targetRepository->resolveTitleIdByGuids($ids['tmdb_id'], $ids['tvdb_id'], $ids['imdb_id'], $run->servedPaths)
+            ?? $this->writer->storedTitleOf($run, (string) $ratingKey);
+        // Matched-only: a show with no tracked leaf, no guid match, and no row that links it to a
+        // title gets no row. A show whose episodes a scan found gone keeps the row it had while
+        // Plex still lists the show.
         if ($mediaTitleId === null || $mediaTitleId < 1) {
             return;
         }
