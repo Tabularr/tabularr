@@ -267,13 +267,13 @@ final class V358SideFileLines implements MigrationStep
         $given = 0;
         /** @var Result<int>|null $failed */
         $failed = null;
-        $give = static function (array $named) use ($runner, $category, &$given): ?Result {
-            if ($named['side'] === 0 || count($named['videos']) !== 1) {
+        $give = static function (int $side, int $video) use ($runner, $category, &$given): ?Result {
+            if ($side === 0 || $video === 0) {
                 return null;
             }
             $pointed = $runner->execute(
                 'UPDATE media_items SET video_item_id = :video WHERE id = :side AND video_item_id IS NULL',
-                [':video' => [array_key_first($named['videos']), SQLITE3_INTEGER], ':side' => [$named['side'], SQLITE3_INTEGER]],
+                [':video' => [$video, SQLITE3_INTEGER], ':side' => [$side, SQLITE3_INTEGER]],
                 'V358SideFileLines lone side file',
                 $category,
             );
@@ -303,7 +303,7 @@ final class V358SideFileLines implements MigrationStep
             static function (array $row) use (&$named, &$failed, $give): bool {
                 $side = RowCast::int($row['side_line'] ?? null);
                 if ($side !== $named['side']) {
-                    $failed = $give($named);
+                    $failed = $give($named['side'], self::onlyVideo($named['videos']));
                     if ($failed !== null) {
                         return false;
                     }
@@ -335,11 +335,22 @@ final class V358SideFileLines implements MigrationStep
         if ($failed !== null) {
             return $failed;
         }
-        $failed = $give($named);
+        $failed = $give($named['side'], self::onlyVideo($named['videos']));
         if ($failed !== null) {
             return $failed;
         }
 
         return Result::successWithInt($given);
+    }
+
+    /**
+     * The line of the one video a side file's name begins with, or 0 when no video's name or more
+     * than one as long begins it, because then the step cannot tell which video the side file is of.
+     *
+     * @param array<int, true> $videos the lines of the videos whose names are the longest that begin the side file's
+     */
+    private static function onlyVideo(array $videos): int
+    {
+        return count($videos) === 1 ? array_key_first($videos) : 0;
     }
 }
