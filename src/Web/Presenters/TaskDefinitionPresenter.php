@@ -145,20 +145,14 @@ final class TaskDefinitionPresenter
     }
 
     /**
-     * The sentences that name each missing tool or model and then each step that installs one, once
-     * each, or "" when nothing is missing.
+     * The sentences that name each missing tool or model with the step that installs it, or "" when
+     * nothing is missing. See {@see MissingNeed::sentences()}.
      *
      * @param list<MissingNeed> $needs
      */
     private static function needsNotice(array $needs): string
     {
-        if ($needs === []) {
-            return '';
-        }
-        $causes = array_map(static fn(MissingNeed $need): string => $need->cause . '.', $needs);
-        $steps = array_values(array_unique(array_map(static fn(MissingNeed $need): string => $need->step, $needs)));
-
-        return implode(' ', [...$causes, ...$steps]);
+        return MissingNeed::sentences($needs);
     }
 
     /** @return array<string, mixed> */

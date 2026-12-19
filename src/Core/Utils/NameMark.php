@@ -55,6 +55,28 @@ final class NameMark
         return str_replace([self::OPEN, self::CLOSE], '', $text);
     }
 
+    /**
+     * The value with every string in it as plain words, at any depth of a list or a map, for a
+     * value that leaves Tabularr as JSON, such as a notification's body or an answer of the API,
+     * whose reader draws each text as it is. A key is left as it is, because no key holds a mark.
+     */
+    public static function plainIn(mixed $value): mixed
+    {
+        if (is_string($value)) {
+            return str_contains($value, self::OPEN) || str_contains($value, self::CLOSE) ? self::plain($value) : $value;
+        }
+        if (!is_array($value)) {
+            return $value;
+        }
+        foreach ($value as $key => $item) {
+            if (is_string($item) || is_array($item)) {
+                $value[$key] = self::plainIn($item);
+            }
+        }
+
+        return $value;
+    }
+
     /** The text with each marked name written between asterisks again, as a guide or a manual page writes it. */
     public static function stars(string $text): string
     {
