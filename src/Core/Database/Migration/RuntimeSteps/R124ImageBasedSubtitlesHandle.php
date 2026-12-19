@@ -20,7 +20,7 @@ use App\Core\Models\Result;
  * `GeneratedNameSync` gives the new name to what Tabularr named after the old one. An event's
  * message stays as it was written.
  */
-final class R123ImageBasedSubtitlesHandle implements RuntimeMigrationStep
+final class R124ImageBasedSubtitlesHandle implements RuntimeMigrationStep
 {
     /** @var array<string, string> */
     public const array HANDLES = [
@@ -29,7 +29,7 @@ final class R123ImageBasedSubtitlesHandle implements RuntimeMigrationStep
 
     public function targetVersion(): int
     {
-        return 123;
+        return 124;
     }
 
     public function describe(): string
