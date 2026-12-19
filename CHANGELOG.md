@@ -548,7 +548,10 @@ All notable changes to this project are documented here. The format follows
   subtitle track of the video can be converted". A general reason now stands only where the tracks
   were left for different causes, and it says how many. A file skipped because a tool cannot run
   names the tool, such as "mkvmerge is not installed, or not on this machine's PATH", in place of "A
-  tool it needs cannot run". Convert Embedded Picture Subtitles to SRT Files, Set Languages of
+  tool it needs cannot run", and it is blocked, so Retry Blocked runs it again once the tool runs. A
+  subtitle task whose mkvmerge has no file at the path Settings → Media Tools gives for it blocks each
+  MKV file as "mkvmerge cannot run" with that reason below, where it failed the file as "Could not
+  read the subtitle tracks". Convert Embedded Picture Subtitles to SRT Files, Set Languages of
   Undetermined Subtitle Tracks, Set Languages of Undetermined Audio Tracks, and Mark Commentary
   Tracks read this way.
 - **Tasks — Names in a task's reasons and in the Tool Status lines are set in semibold.** The

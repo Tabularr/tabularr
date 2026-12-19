@@ -401,7 +401,7 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
         $provider = self::createStub(SubtitleTrackProvider::class);
         $provider->method('getTrackCollection')->willReturn(Result::successWithObject(new SubtitleTrackCollection($tracks), 'ok'));
         $mkvMerge = self::createStub(MkvMergeProvider::class);
-        $mkvMerge->method('getMetadata')->willReturn(['tracks' => []]);
+        $mkvMerge->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $extractor = self::createStub(PictureSubtitleExtractor::class);
         $extractor->method('extract')->willReturnCallback(function (): Result {
             $this->extractions++;

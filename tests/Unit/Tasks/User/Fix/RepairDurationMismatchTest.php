@@ -210,6 +210,8 @@ final class RepairDurationMismatchTest extends TestCase
  */
     public function testASuccessfulFastTrimEmitsChangedAndNeedsUpdate(): void
     {
+        // mkvmerge lists no tracks, so the subtitle-first attempt finds none to trim.
+        $this->mkvMergeProvider->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         // Original / re-read / post-subtitle reads: still 30s short (subtitle attempt did nothing).
         $this->mediainfoService->method('getMediaInfoWithInMemoryFallback')
             ->willReturn(Result::successWithObject($this->record(3600.0, 3570.0), 'ok'));
@@ -240,6 +242,8 @@ final class RepairDurationMismatchTest extends TestCase
     /** A trim keeps what could be read, and says how long that is. */
     public function testATrimThatCouldNotReadTheWholeSourceSaysHowMuchItKept(): void
     {
+        // mkvmerge lists no tracks, so the subtitle-first attempt finds none to trim.
+        $this->mkvMergeProvider->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $this->mediainfoService->method('getMediaInfoWithInMemoryFallback')
             ->willReturn(Result::successWithObject($this->record(3600.0, 3570.0), 'ok'));
         $this->mediainfoService->method('getMediaInfoForPathInMemory')
@@ -258,6 +262,8 @@ final class RepairDurationMismatchTest extends TestCase
     /** Failed duration checks allow retries below the original video duration. */
     public function testTheLastRetryCanFinalizeFourSecondsBeforeTheOriginalVideoEnd(): void
     {
+        // mkvmerge lists no tracks, so the subtitle-first attempt finds none to trim.
+        $this->mkvMergeProvider->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $this->mediainfoService->method('getMediaInfoWithInMemoryFallback')
             ->willReturn(Result::successWithObject($this->record(3600.0, 3570.0), 'ok'));
         $failedCheck = Result::successWithObject($this->record(3600.0, 3570.0), 'ok');
@@ -300,6 +306,8 @@ final class RepairDurationMismatchTest extends TestCase
  */
     public function testTheRunOptionsAndTheStagingDecisionReachTheFastTrimProcessor(): void
     {
+        // mkvmerge lists no tracks, so the subtitle-first attempt finds none to trim.
+        $this->mkvMergeProvider->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $this->mediainfoService->method('getMediaInfoWithInMemoryFallback')
             ->willReturn(Result::successWithObject($this->record(3600.0, 3570.0), 'ok'));
         $this->mediainfoService->method('getMediaInfoForPathInMemory')
@@ -333,9 +341,9 @@ final class RepairDurationMismatchTest extends TestCase
         $this->subtitleTrackProvider->method('getTrackCollection')
             ->willReturn(Result::successWithObject($this->englishSrtTracks()));
         $this->subtitleTrackProvider->method('hasTracks')->willReturn(true);
-        $this->mkvMergeProvider->method('getMetadata')->willReturn(['tracks' => [
+        $this->mkvMergeProvider->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => [
             ['type' => 'video', 'id' => 0, 'properties' => ['duration' => 3_570_000_000_000]],
-        ]]);
+        ]]));
         $this->subtitlesWorkflow->expects($this->once())->method('extractTrimEmbed')
             ->with(self::anything(), self::anything(), 3570.0, null, null, false)
             ->willReturn(Result::successWithObject(new \App\MediaProcessing\Subtitles\Trimming\SubtitleTrimOutcome(), 'No subtitles were trimmed.', LogLevel::Verbose));
@@ -349,6 +357,8 @@ final class RepairDurationMismatchTest extends TestCase
     /** The subtitle-first attempt looks for SRT and ASS tracks in every language. */
     public function testTheSubtitleFirstAttemptLooksForTextTracksInEveryLanguage(): void
     {
+        // mkvmerge lists no tracks, so the subtitle-first attempt finds none to trim.
+        $this->mkvMergeProvider->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $this->mediainfoService->method('getMediaInfoWithInMemoryFallback')
             ->willReturn(Result::successWithObject($this->record(3600.0, 3570.0), 'ok'));
         $this->mediainfoService->method('getMediaInfoForPathInMemory')
@@ -419,9 +429,9 @@ final class RepairDurationMismatchTest extends TestCase
         $this->subtitleTrackProvider->method('getTrackCollection')
             ->willReturn(Result::successWithObject($this->englishSrtTracks()));
         $this->subtitleTrackProvider->method('hasTracks')->willReturn(true);
-        $this->mkvMergeProvider->method('getMetadata')->willReturn(['tracks' => [
+        $this->mkvMergeProvider->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => [
             ['type' => 'video', 'id' => 0, 'properties' => ['duration' => 3_570_000_000_000]],
-        ]]);
+        ]]));
 
         $this->subtitlesWorkflow->method('extractTrimEmbed')
             ->willReturn(Result::successWithObject(new \App\MediaProcessing\Subtitles\Trimming\SubtitleTrimOutcome(), 'No subtitles were trimmed.', LogLevel::Verbose));
@@ -468,9 +478,9 @@ final class RepairDurationMismatchTest extends TestCase
         $this->subtitleTrackProvider->method('getTrackCollection')
             ->willReturn(Result::successWithObject($this->englishSrtTracks()));
         $this->subtitleTrackProvider->method('hasTracks')->willReturn(true);
-        $this->mkvMergeProvider->method('getMetadata')->willReturn(['tracks' => [
+        $this->mkvMergeProvider->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => [
             ['type' => 'video', 'id' => 0, 'properties' => ['duration' => 3_570_000_000_000]],
-        ]]);
+        ]]));
 
         $this->subtitlesWorkflow->expects($this->never())->method('extractTrimEmbed');
         $this->mkvMergeProcessor->expects($this->never())->method('remux');
@@ -542,9 +552,9 @@ final class RepairDurationMismatchTest extends TestCase
         $this->subtitleTrackProvider->method('getTrackCollection')
             ->willReturn(Result::successWithObject($this->englishSrtTracks()));
         $this->subtitleTrackProvider->method('hasTracks')->willReturn(true);
-        $this->mkvMergeProvider->method('getMetadata')->willReturn(['tracks' => [
+        $this->mkvMergeProvider->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => [
             ['type' => 'video', 'id' => 0, 'properties' => ['duration' => 3_570_000_000_000]],
-        ]]);
+        ]]));
 
         $this->subtitlesWorkflow->method('extractTrimEmbed')
             ->willReturn(Result::commandFailure('mkvmerge died'));
@@ -769,6 +779,8 @@ final class RepairDurationMismatchTest extends TestCase
      */
     public function testACutIsCheckedAgainstEveryTrackAndNotOnlyTheContainer(): void
     {
+        // mkvmerge lists no tracks, so the subtitle-first attempt finds none to trim.
+        $this->mkvMergeProvider->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $this->mediainfoService->method('getMediaInfoWithInMemoryFallback')
             ->willReturn(Result::successWithObject($this->longTracks(3605.0, 3570.0)));
         $this->mediainfoService->method('getMediaInfoForPathInMemory')->willReturn(
@@ -805,9 +817,9 @@ final class RepairDurationMismatchTest extends TestCase
         );
         $this->subtitleTrackProvider->method('getTrackCollection')->willReturn(Result::successWithObject($this->englishSrtTracks()));
         $this->subtitleTrackProvider->method('hasTracks')->willReturn(true);
-        $this->mkvMergeProvider->method('getMetadata')->willReturn(['tracks' => [
+        $this->mkvMergeProvider->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => [
             ['type' => 'video', 'id' => 0, 'properties' => ['duration' => 3_570_000_000_000]],
-        ]]);
+        ]]));
         $this->subtitlesWorkflow->method('extractTrimEmbed')->willReturn(Result::successWithObject(new \App\MediaProcessing\Subtitles\Trimming\SubtitleTrimOutcome(
             [new \App\MediaProcessing\Subtitles\Conversion\SubtitleTrackSummary(2, 'fre', 'srt')],
             embeddedFile: $staged,
@@ -958,7 +970,7 @@ final class RepairDurationMismatchTest extends TestCase
         $tracks = $this->englishSrtTracks();
         $this->mediainfoService->method('getMediaInfoWithInMemoryFallback')->willReturn(Result::successWithObject($this->record(3600.0, 3570.0)));
         $this->mediainfoService->method('getMediaInfoForPathInMemory')->willReturn(Result::successWithObject($this->record(3570.0, 3570.0)));
-        $this->mkvMergeProvider->method('getMetadata')->willReturn($metadata);
+        $this->mkvMergeProvider->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray($metadata));
         $this->subtitleTrackProvider->method('getTrackCollection')->willReturn(Result::successWithObject($tracks));
         $this->subtitleTrackProvider->method('hasTracks')->willReturn(true);
         $this->subtitlesWorkflow->expects(self::once())->method('extractTrimEmbed')
@@ -1070,9 +1082,9 @@ final class RepairDurationMismatchTest extends TestCase
         $tracks = $stage === 'no tracks' ? new SubtitleTrackCollection([]) : $this->englishSrtTracks();
         $this->subtitleTrackProvider->method('getTrackCollection')->willReturn(Result::successWithObject($tracks));
         $this->subtitleTrackProvider->method('hasTracks')->willReturn($stage !== 'no English');
-        $this->mkvMergeProvider->method('getMetadata')->willReturn(['tracks' => [
+        $this->mkvMergeProvider->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => [
             ['type' => 'video', 'id' => 0, 'properties' => ['duration' => 3_570_000_000_000]],
-        ]]);
+        ]]));
         $one = new \App\MediaProcessing\Subtitles\Conversion\SubtitleTrackSummary(2, 'eng', 'srt', 'English');
         $two = new \App\MediaProcessing\Subtitles\Conversion\SubtitleTrackSummary(3, 'eng', 'ass', 'Signs');
         $trim = new \App\MediaProcessing\Subtitles\Trimming\SubtitleTrimOutcome(
