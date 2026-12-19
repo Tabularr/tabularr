@@ -60,10 +60,39 @@ final class StepWatchInAChildProcessTest extends TestCase
         self::assertSame('The update ran out of the 32 MB of memory that PHP lets it use, so PHP stopped it and the step changed nothing.', $snapshot->error);
     }
 
-    /** @return array{int, list<array{level: string, message: string}>} */
-    private function child(string $mode, string $statePath): array
+    /** A step that asks for far more than the limit at once is named as one that ran out. */
+    public function testAStepThatAsksForFarMoreThanTheLimitIsRecorded(): void
     {
-        [$command, $environment] = ChildPhp::command(dirname(__DIR__, 4) . '/Support/Migration/run_step_watch.php', [$mode, $statePath], ['memory_limit' => '32M']);
+        $statePath = $this->createTemporaryDirectory('step-watch') . '/state.json';
+
+        [$exit] = $this->child('far', $statePath);
+
+        self::assertNotSame(0, $exit);
+        $snapshot = (new MigrationState($statePath))->read();
+        self::assertSame(MigrationStatus::Failed, $snapshot->status);
+        self::assertSame('The update ran out of the 32 MB of memory that PHP lets it use, so PHP stopped it and the step changed nothing.', $snapshot->error);
+    }
+
+    /**
+     * A step that PHP stops for another reason than memory is recorded with that reason, also
+     * under no memory_limit, where the room after running out has no limit to raise.
+     */
+    public function testAStepThatPhpStopsForAnotherReasonIsRecordedUnderNoLimit(): void
+    {
+        $statePath = $this->createTemporaryDirectory('step-watch') . '/state.json';
+
+        [$exit, $lines] = $this->child('time', $statePath, '-1');
+
+        self::assertNotSame(0, $exit);
+        $snapshot = (new MigrationState($statePath))->read();
+        self::assertSame(MigrationStatus::Failed, $snapshot->status, json_encode($lines) ?: '');
+        self::assertSame('The update ran longer than PHP lets it run, so PHP stopped it and the step changed nothing.', $snapshot->error);
+    }
+
+    /** @return array{int, list<array{level: string, message: string}>} */
+    private function child(string $mode, string $statePath, string $memoryLimit = '32M'): array
+    {
+        [$command, $environment] = ChildPhp::command(dirname(__DIR__, 4) . '/Support/Migration/run_step_watch.php', [$mode, $statePath], ['memory_limit' => $memoryLimit]);
         $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $environment);
         self::assertIsResource($process);
         $out = (string) stream_get_contents($pipes[1]);

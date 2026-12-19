@@ -17,8 +17,9 @@ use Tests\Support\Logging\SpyLogger;
 
 /**
  * Runs one step under the real {@see StepWatch} in a child process, as the update runs a schema
- * step: `half` holds a little more than half of the memory_limit and lets it go, and `out` holds
- * memory until PHP stops the process. The watch's failure goes to a {@see MigrationState} file,
+ * step: `half` holds a little more than half of the memory_limit and lets it go, `out` holds
+ * memory until PHP stops the process, `far` asks for four times the limit at once, and `time`
+ * runs until PHP's time limit stops it. The watch's failure goes to a {@see MigrationState} file,
  * and the log lines are printed as JSON lines, the last one from PHP's shutdown.
  */
 final class StepWatchRuns
@@ -52,6 +53,19 @@ final class StepWatchRuns
             /** @return Result<null> */
             public function apply(SqliteConnection $db, SchemaDdlOperations $ddl, LoggerInterface $logger): Result
             {
+                if ($this->mode === 'far') {
+                    // One allocation four times the limit, which PHP refuses at once.
+                    $held = str_repeat('x', 4 * (int) ini_get('memory_limit') * 1024 * 1024);
+                    unset($held);
+                }
+                if ($this->mode === 'time') {
+                    // A fatal error that is not memory: PHP's time limit ends the step.
+                    set_time_limit(1);
+                    $until = microtime(true) + 30;
+                    while (microtime(true) < $until) {
+                        $spin = hash('sha256', (string) microtime(true));
+                    }
+                }
                 $held = [];
                 $limit = (int) ini_get('memory_limit') * 1024 * 1024;
                 while ($this->mode === 'out' || memory_get_usage(true) < $limit * 0.6) {
