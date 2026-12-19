@@ -18,6 +18,7 @@ final class SubFixerPipelines
         return new SubFixerPipelineFactory(
             new SubtitleLanguageFromName(new LanguageUtils(), new LanguageMatcher(new LanguageUtils())),
             TextLanguageDetectorFactory::real(),
+            new LanguageUtils(),
         );
     }
 }

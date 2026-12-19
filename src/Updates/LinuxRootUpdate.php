@@ -1,0 +1,152 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Updates;
+
+use App\Core\AppVersion;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Platform\HostPlatform;
+use App\Core\Utils\NameMark;
+
+/**
+ * Asks the root updater of a Linux package for an update, and reads its answer.
+ *
+ * The .deb, the .rpm, and the Arch package install `deploy/tabularr-update.php` with a path unit,
+ * `tabularr-update.path`, that starts it as root when {@see REQUEST} appears. The service account
+ * may write that file, in the runtime folder its own unit owns, and nothing more: the updater reads
+ * the signed feed itself, installs only the newest signed release newer than the installed one, and
+ * runs the package manager, so this process never gains a right to change the program.
+ *
+ * The request names the channel and a random token. The updater writes how far it came into
+ * {@see OUTCOMES}, a folder only root can write, under the installed version's name, and carries the
+ * token back, so an answer to an earlier request is never read as this one's. `checked` means the
+ * release passed every check and the package manager runs next, which stops this service.
+ *
+ * docs/PACKAGING.md "Updates" and docs/SECURITY.md "The root updater" describe both halves.
+ */
+final readonly class LinuxRootUpdate
+{
+    public const string REQUEST = '/run/tabularr/update-request';
+
+    public const string OUTCOMES = '/run/tabularr-update';
+
+    /** The path unit the packages install, whose presence says this install can ask. */
+    public const string WATCH = '/usr/lib/systemd/system/tabularr-update.path';
+
+    /** How long the updater has to write `started`. systemd starts it at once, so this is generous. */
+    private const int START_WAIT_SECONDS = 60;
+
+    /** How long the updater has after `started` to download and check, which a slow connection makes long. */
+    private const int CHECK_WAIT_SECONDS = 5400;
+
+    private const int POLL_MICROSECONDS = 250_000;
+
+    /**
+     * @param bool|null $linux Whether this is Linux, or null to ask this host.
+     */
+    public function __construct(
+        private string $request = self::REQUEST,
+        private string $outcomes = self::OUTCOMES,
+        private string $watch = self::WATCH,
+        private ?bool $linux = null,
+        private int $startWaitSeconds = self::START_WAIT_SECONDS,
+    ) {}
+
+    /** Whether this is a Linux package with the root updater's watch installed. */
+    public function isInstalled(): bool
+    {
+        return ($this->linux ?? HostPlatform::current() === HostPlatform::Linux) && is_file($this->watch);
+    }
+
+    /**
+     * Writes the request, under another name first so the updater never reads half of it.
+     *
+     * @return Result<string|null> The request's token, which {@see awaitOutcome()} takes.
+     */
+    public function request(string $channel): Result
+    {
+        $folder = dirname($this->request);
+        $token = bin2hex(random_bytes(16));
+        $written = is_dir($folder)
+            && @file_put_contents($this->request . '.new', $channel . "\n" . $token . "\n") !== false
+            && @rename($this->request . '.new', $this->request);
+        if (!$written) {
+            @unlink($this->request . '.new');
+
+            return Result::fileSystemFailure(
+                'Tabularr could not write its update request to ' . LogText::path($folder) . ', so the updater could not be asked.'
+                . NameMark::fromStars(' Restart Tabularr and choose *Install Update* again.'),
+                LogLevel::Warning,
+            )->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::successWithString($token, 'Asked the updater for the newest release on the ' . $channel . ' channel.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Waits until the updater says it checked the release, or why it stopped.
+     *
+     * @param string $token The token {@see request()} returned.
+     * @return Result<string|null> The version it installs next.
+     */
+    public function awaitOutcome(#[\SensitiveParameter] string $token): Result
+    {
+        $started = false;
+        $deadline = hrtime(true) + $this->startWaitSeconds * 1_000_000_000;
+        do {
+            $outcome = $this->outcome();
+            if ($outcome !== null && $token !== '' && $outcome['token'] === $token) {
+                if ($outcome['state'] === 'checked' || $outcome['state'] === 'installed') {
+                    return Result::successWithString($outcome['detail'], 'The updater checked ' . $outcome['detail'] . '.', LogLevel::Debug)
+                        ->withCategory(LogCategory::forClass(self::class));
+                }
+                if ($outcome['state'] === 'refused' || $outcome['state'] === 'failed') {
+                    return Result::commandFailure($outcome['detail'], LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+                }
+                if (!$started) {
+                    $started = true;
+                    $deadline = hrtime(true) + self::CHECK_WAIT_SECONDS * 1_000_000_000;
+                }
+            }
+            if (hrtime(true) >= $deadline) {
+                break;
+            }
+            usleep(self::POLL_MICROSECONDS);
+        } while (true);
+
+        return Result::commandFailure($started
+            ? 'Tabularr\'s updater did not finish its checks within ' . intdiv(self::CHECK_WAIT_SECONDS, 60) . ' minutes, so Tabularr stopped waiting for it.'
+            : 'Tabularr\'s updater did not start within ' . $this->startWaitSeconds . ' seconds, so nothing was installed. Its watch may be turned off,'
+                . ' which sudo systemctl enable --now tabularr-update.path turns on.', LogLevel::Warning)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** Why the last update the updater ran for this version did not install, or ''. */
+    public function lastRefusal(): string
+    {
+        $outcome = $this->outcome();
+
+        return $outcome !== null && in_array($outcome['state'], ['refused', 'failed'], true)
+            ? 'The updater did not install the update. ' . $outcome['detail']
+            : '';
+    }
+
+    /** @return array{state: string, detail: string, token: string}|null */
+    private function outcome(): ?array
+    {
+        $file = $this->outcomes . '/outcome-' . preg_replace('/[^A-Za-z0-9._-]/', '_', AppVersion::full()) . '.txt';
+        clearstatcache(true, $file);
+        $text = is_file($file) ? @file_get_contents($file) : false;
+        if ($text === false) {
+            return null;
+        }
+        [$state, $detail, $token] = array_pad(array_map(trim(...), explode("\n", $text, 4)), 3, '');
+
+        return ['state' => $state, 'detail' => $detail, 'token' => $token];
+    }
+}

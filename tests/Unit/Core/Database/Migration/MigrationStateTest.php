@@ -178,6 +178,59 @@ final class MigrationStateTest extends TestCase
         self::assertSame('Step 3 of 10', $failed->toArray()['stepLine'], 'The polling page reads the same line.');
     }
 
+    /**
+     * Every try of one update counts its steps from the schema version the update started at, so
+     * a step keeps the number its first try gave it while it is tried again, when the update
+     * stops, and after Try Again. The writes are the ones the migrator makes: the web tier's
+     * announcement with no tries, each try's start with its count of tries, and its failure.
+     */
+    public function testEveryTryOfAnUpdateCountsFromTheVersionTheUpdateStartedAt(): void
+    {
+        $backup = '/backups/pre_update_v0.2.0_from_v323.db';
+        $label = 'Giving each file its own line of versions';
+        $lines = [];
+
+        self::assertSucceeded($this->state()->markRunning(323, 359, 'Backing up the database before the update', '', true, false, 1, '0.1.0'));
+        self::assertSucceeded($this->state()->markStepComplete(323, 355, 359, $label, $backup, true));
+        self::assertSucceeded($this->state()->markFailed(323, 355, 359, $label, 'locked', $backup, true));
+        $lines['first try failed'] = $this->state()->read()->stepLine();
+
+        self::assertSucceeded($this->state()->markRunning(355, 359, $label, $backup, true));
+        $lines['announced again'] = $this->state()->read()->stepLine();
+        self::assertSucceeded($this->state()->markRunning(355, 359, $label, $backup, true, false, 2, '0.1.0'));
+        $lines['tried again'] = $this->state()->read()->stepLine();
+        self::assertSucceeded($this->state()->markFailed(355, 355, 359, $label, 'locked', $backup, true));
+        self::assertSucceeded($this->state()->markStopped($this->state()->read(), 'locked'));
+        $stopped = $this->state()->read();
+        $lines['stopped'] = $stopped->stepLine();
+
+        self::assertTrue($this->state()->tryAgain());
+        self::assertSucceeded($this->state()->markRunning(355, 359, $label, $backup, true, false, 1, '0.1.0'));
+        $lines['after Try Again'] = $this->state()->read()->stepLine();
+        self::assertSucceeded($this->state()->markStepComplete(355, 356, 359, 'the next step', $backup, true));
+        $lines['next step'] = $this->state()->read()->stepLine();
+
+        self::assertSame([
+            'first try failed' => 'Step 34 of 37',
+            'announced again'  => 'Step 34 of 37',
+            'tried again'      => 'Step 34 of 37',
+            'stopped'          => 'Step 34 of 37',
+            'after Try Again'  => 'Step 34 of 37',
+            'next step'        => 'Step 35 of 37',
+        ], $lines);
+        self::assertSame(323, $stopped->fromVersion, 'The stopped page names the schema the update started at.');
+    }
+
+    /** A restore starts an update of its own, which counts from the version it restored. */
+    public function testARestoreCountsFromTheVersionItRestored(): void
+    {
+        self::assertSucceeded($this->state()->markFailed(323, 355, 359, 'a step', 'locked', '/backups/pre_update.db', true));
+        self::assertSucceeded($this->state()->startFromRestoredBackup(340, 359, '/backups/scheduled.db'));
+        self::assertSucceeded($this->state()->markRunning(340, 359, 'a step', '/backups/scheduled.db', false, false, 1, '0.1.0'));
+
+        self::assertSame('Step 1 of 19', $this->state()->read()->stepLine());
+    }
+
     /** The line groups thousands as every count does, and the last step stays the last once every step is done. */
     public function testTheStepLineGroupsThousandsAndStopsAtTheLastStep(): void
     {

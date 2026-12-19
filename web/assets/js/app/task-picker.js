@@ -3,7 +3,7 @@ import {dom, taskKey as roleKey} from "app/dom";
 import {csrfToken} from "app/csrf";
 import {countText, formatCount} from "app/count-formatter";
 import {registerActions} from "app/actions";
-import {escapeHtml, extractErrorMessage, isMediaTablePage, liveUpdateLog, nameHtml, pathHtml, settingsLinkHtml, settingsPath} from "app/core";
+import {escapeHtml, extractErrorMessage, isMediaTablePage, liveUpdateLog, markedHtml, nameHtml, optionNameHtml, pathHtml, settingsLinkHtml, settingsPath} from "app/core";
 import {badgeHtml} from "app/badge";
 import {calloutHtml} from "app/callout";
 import {confirmDialog} from "app/confirm";
@@ -1403,6 +1403,10 @@ function taskRefusalReason(d) {
     if (connection !== "") {
         return connection;
     }
+    const tool = toolRefusal(d);
+    if (tool !== "") {
+        return tool;
+    }
     const setting = settingRefusal(d);
     if (setting !== "") {
         return setting;
@@ -1472,6 +1476,42 @@ function connectionRefusal(d) {
 }
 
 /**
+ * Why a task whose every file needs a tool that cannot run here is refused, such as "Tesseract is
+ * not installed, or not on this machine's PATH", or "" when every such tool can run.
+ *
+ * @param {Record<string, unknown>} d
+ * @returns {string}
+ */
+function toolRefusal(d) {
+    return typeof d.tool_refusal === "string" ? d.tool_refusal : "";
+}
+
+/**
+ * The tile's line naming a tool or a model the task needs that is not installed, with the step that
+ * installs it and the Media Tools page linked, or "" when nothing is missing. A tool every file needs
+ * refuses the task, and the rest leave it launchable, because a run may hold no file that needs them.
+ *
+ * @param {Record<string, unknown>} d
+ * @returns {string}
+ */
+function missingNeedsHtml(d) {
+    const tool = toolRefusal(d);
+    const fix = typeof d.tool_fix === "string" ? d.tool_fix : "";
+    const notice = typeof d.needs_notice === "string" ? d.needs_notice : "";
+    const sentence = tool !== "" ? `${tool}.${fix === "" ? "" : ` ${fix}`}` : notice;
+    if (sentence === "") {
+        return "";
+    }
+    // The names the sentence carries are drawn marked, and the Media Tools page, marked or not,
+    // becomes the link to it, which is a name of its own.
+    const html = markedHtml(sentence);
+    const path = escapeHtml(settingsPath("Media Tools"));
+    const markedPath = optionNameHtml(settingsPath("Media Tools"));
+    const link = settingsLinkHtml("Media Tools", "/settings/tools");
+    return html.includes(markedPath) ? html.replace(markedPath, link) : html.includes(path) ? html.replace(path, link) : html;
+}
+
+/**
  * Where a missing connection or API key is added, as the tile tells the reader.
  *
  * @param {Record<string, unknown>} d
@@ -1515,11 +1555,15 @@ function buildTileHtml(d, pinnedSet, options = {}) {
     const isPinned = pinnedSet.has(String(d.key || ""));
     // A missing connection is stated on the tile itself, because no notice above the tiles
     // says it and the reader needs to know where to add one.
+    // A tool or a model the task needs that is not installed is stated there too, with where to
+    // install it.
     const missingConnection = connectionRefusal(d);
     const settingHtml = settingRefusalHtml(d);
+    const needsHtml = missingNeedsHtml(d);
+    const otherHtml = needsHtml !== "" ? needsHtml : settingHtml;
     const connectionHtml = missingConnection !== ""
         ? `<span class="task-picker-tile-refusal">${escapeHtml(missingConnection)}. ${connectionFixHtml(d)}</span>`
-        : settingHtml === "" ? "" : `<span class="task-picker-tile-refusal">${settingHtml}</span>`;
+        : otherHtml === "" ? "" : `<span class="task-picker-tile-refusal">${otherHtml}</span>`;
     // A refused task keeps its tile and loses its action, so the reader sees what the app
     // can do and why it will not do it now. Pinning still works, because a pin is not a
     // file change.
@@ -2599,6 +2643,7 @@ export {
     closeTaskPicker,
     connectionRefusal,
     settingRefusal,
+    toolRefusal,
     collectPickerOptions,
     filterTaskPicker,
     getEligibleTasks,

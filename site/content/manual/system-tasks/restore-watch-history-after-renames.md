@@ -23,7 +23,7 @@ Plex, Jellyfin, and Emby remember what people watched per episode number. When a
 
 <!-- task:summary 6f3d725e -->
 
-1. It asks the media server about the series every five seconds, until the server lists each file under its new name and gives the same answer several times in a row. If the files are still missing after two and a half minutes, it asks the server to scan the series.
+1. It asks the media server about the series every five seconds, until the server lists each file under its new name, no library of the server lists a file under the name it had before, and the server gives the same answer several times in a row. If the files are still missing after two and a half minutes, or a library still lists an old file name, it sends the server a library scan of the series' folder.
 2. It compares each account's marks with the ones saved before the change, file by file.
 3. It writes what differs. A mark on a file that did not have one before is removed, but only in the run's own series.
 4. It reads each change back and names anything the server did not keep.
@@ -59,6 +59,8 @@ An account that cannot be read or written is named in the closing line, and the 
 
 Canceling it ends it for good, and nothing is tried again. The save is still there for you to restore by hand.
 
+A run that stops because Tabularr stopped, as for an update or a restart, is not a cancel, so the task runs again once Tabularr is back.
+
 ## Pitfalls and quirks
 
 ### A server that does not list the files
@@ -75,7 +77,9 @@ Emby, and Jellyfin before version 10.11, keep a single mark for a series that is
 
 ### Two libraries that show a series in two episode orders
 
-Two libraries can hold the same folder and number a series in two different episode orders, such as one library in the aired order and another in the DVD order. After a rename, each library then shows a renamed file as a different episode, and no scan or refresh changes that, because each library keeps its own order. When the task sees this, it asks the server once to scan the series, and when both libraries still show the files as different episodes, it puts back each mark on the episode it belongs to, in every library that shows that episode. A library that no longer shows an episode gets nothing of it. The closing line names the libraries and says how many marks each one got back.
+Two libraries can hold the same folder and number a series in two different episode orders, such as one library in the aired order and another in the DVD order. After a rename, each library then shows a renamed file as a different episode, and no library scan changes that, because each library keeps its own order. When the task sees this, it sends the server one library scan of the series' folder, and when both libraries still show the files as different episodes, it puts back each mark on the episode it belongs to, in every library that shows that episode. A library that no longer shows an episode gets nothing of it. The closing line names the libraries and says how many marks each one got back.
+
+The task also puts the marks back by episode where the libraries showed the series in two orders at the time the history was saved and show it in one order now, because before the rename one file held the marks of one episode in one library and of another episode in the other.
 
 This happens on Plex, which keeps one mark for an episode in every library. To have both libraries show the files as the same episodes, give the series the same episode order in both libraries, for example with {task:79e7bc1a}.
 

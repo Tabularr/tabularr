@@ -496,7 +496,7 @@ final class PackageToolReportTest extends TestCase
     {
         $manager = new HostPackageManager(HostDistribution::El9, 'Rocky Linux 9.8 (Blue Onyx)');
         $lines = new PackageToolReport($manager, PackageToolReport::BINARIES)->lines();
-        $instruction = $manager->instruction([HostPackage::Ffmpeg, HostPackage::MediaInfo, HostPackage::MkvToolNix, HostPackage::InotifyTools, HostPackage::Bzip2]);
+        $instruction = $manager->instruction([HostPackage::Ffmpeg, HostPackage::MediaInfo, HostPackage::MkvToolNix, HostPackage::InotifyTools, HostPackage::Bzip2, HostPackage::Tesseract]);
 
         $printed = [];
         foreach ($lines as $line) {
@@ -613,6 +613,24 @@ final class PackageToolReportTest extends TestCase
             TEXT;
 
         self::assertSame($expected, self::text(HostDistribution::Debian, ['bzip2']));
+    }
+
+    /** With every tool missing on Debian 13, the one command installs Tesseract too, as the Debian and Ubuntu guide quotes it. */
+    public function testDebianMissingEverythingInstallsTesseractWithTheOtherTools(): void
+    {
+        $lines = self::text(HostDistribution::Debian, PackageToolReport::BINARIES);
+
+        self::assertStringContainsString("    tesseract    reading picture subtitles as text\n", $lines);
+        self::assertStringContainsString("    sudo apt install ffmpeg mediainfo mkvtoolnix inotify-tools bzip2 tesseract-ocr\n", $lines);
+    }
+
+    /** Tesseract is in the AppStream repository of EL8 and EL9, so it alone adds no repository. */
+    public function testEl9MissingOnlyTesseractAddsNoRepository(): void
+    {
+        $lines = self::text(HostDistribution::El9, ['tesseract']);
+
+        self::assertStringContainsString("This command installs it:\n\n    sudo dnf install tesseract\n", $lines);
+        self::assertStringNotContainsString('epel', $lines);
     }
 
     /** bzip2 is in the base repositories of EL8 and EL9, so it alone adds no repository. */

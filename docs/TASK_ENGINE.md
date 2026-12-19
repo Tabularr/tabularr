@@ -2584,9 +2584,16 @@ to a script too, except that a script cannot declare `stagesOutput`.
    works without the tool, such as one with nothing to fix or one read from a stored reading,
    declares it in `toolsFor` instead, keyed by the files that need it, such as `ToolFiles::MKV`,
    so the task's manual page names every tool a run can reach. A file that needs a tool that
-   cannot run is skipped with `FileReport::REASON_TOOL_UNAVAILABLE`, because `CommandRunner`
-   gives the refused command the tool as its failure reason and the batch processor finds it in
-   the cause chain. A wrapper of a command's failure keeps it with `withCause()`. `TaskManualPagesTest` fails a task page that names a
+   cannot run is skipped with the tool's own diagnosis as its reason, such as "mkvmerge is not
+   installed, or not on this machine's PATH", and the step that mends it below, because
+   `CommandRunner` gives the refused command the tool as its failure reason and the batch
+   processor finds it in the cause chain. A wrapper of a command's failure keeps it with
+   `withCause()`. Run Task names a `toolsFor` tool that cannot run, and a model of `models` that
+   is not installed, on the task's row while the task stays launchable, and a run whose every file
+   needs one stops before its first file with one sentence that names it and where to install it,
+   which `TaskNeeds` and `RunStartNeeds` decide. A task whose files need a model for only some of
+   their tracks, as Convert Embedded Picture Subtitles to SRT Files needs a Tesseract model per
+   language, implements `ChecksFileNeedsInterface`, which reads the stored tracks of each file. `TaskManualPagesTest` fails a task page that names a
    tool its task declares neither way. Declare `stagesOutput` when the task produces a file
    that replaces or splits the original.
 6. Emit progress through the reporter, and check `isCancelRequested()` in a long loop that

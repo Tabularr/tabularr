@@ -15,7 +15,7 @@ It runs by itself every day at 06:00. Press *Check Now* on {page:Settings.Status
 
 ## What it does
 
-It asks the release feed whether a newer version of Tabularr is out, and the update card on {page:Settings.Status} shows the answer. When a newer version is out, the badge in the top bar also shows a reminder on every page. It runs as a task rather than from the page, because waiting on the feed while the page loads would freeze every other tab of Tabularr in that browser.
+It asks the release feed whether a newer version of Tabularr is out, and the update card on {page:Settings.Status} shows the answer. When a newer version is out, the badge in the top bar also shows a reminder on every page, and the card shows the *Install Update* button where your installation can update itself, which {task:a41edb3f} describes, or the commands that update it. When a version you would skip asks you to do something before you update, the card lists it above the button. It runs as a task rather than from the page, because waiting on the feed while the page loads would freeze every other tab of Tabularr in that browser.
 
 ## How it works
 
@@ -68,4 +68,5 @@ The lines a run can close with.
 | No feed to ask | No update feed is configured, so there is nothing to check. |
 | A newer release | Update available: 0.2.0 (this installation runs 0.1.0). |
 | Nothing newer | 0.1.0 is the newest release on the beta channel. |
+| A build newer than every release | 0.2.0.24000-beta is newer than 0.1.0, the newest release on the beta channel. |
 | Nothing on the channel | The update feed lists no release on the beta channel. |

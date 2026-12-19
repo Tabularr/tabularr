@@ -9,7 +9,8 @@ namespace Tests\Support\Prose;
  *
  * A few cases are no finding, because the guard cannot tell a name there from a plain word. A
  * name of one word that opens a sentence is capitalized as every first word is, a name inside a
- * quotation copies another text, and a name that a capitalized word, a number, an ampersand, or
+ * quotation copies another text, a name that a hyphen opens is a switch of a command line, and a
+ * name that a capitalized word, a number, an ampersand, or
  * an arrow joins is part of a longer name, such as Media Server in Plex Media Server. Every other
  * plain use of a name is an exception, which allows the name in the texts that hold its words, or
  * on one help page that is about another app, and says why.
@@ -59,6 +60,7 @@ final class UnmarkedNames
         foreach ($found as $match) {
             $single = !str_contains($match['name'], ' ');
             if (($single && self::opensSentence($scan, $match['offset']))
+                || self::isASwitch($scan, $match['offset'])
                 || self::isQuoted($scan, $match['offset'])
                 || $this->isPartOfALongerName($scan, $match)) {
                 continue;
@@ -117,6 +119,15 @@ final class UnmarkedNames
         }
 
         return false;
+    }
+
+    /**
+     * Whether a hyphen opens the word at `$offset` after a space or at the start of the text, so it
+     * is a switch of a command line, such as -File of powershell.exe, which names no control.
+     */
+    private static function isASwitch(string $text, int $offset): bool
+    {
+        return preg_match('/(?:^|[ \x{00A0}])--?$/u', substr($text, 0, $offset)) === 1;
     }
 
     /**

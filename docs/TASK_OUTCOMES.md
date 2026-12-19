@@ -242,8 +242,8 @@ ellipsis runs into what follows, as "Learned t…: Season 01". The row's result 
 under it counts the mix of its files, as "20 files: 19 renamed, 1 failed". A unit the task gave no
 report reads that count alone as its result line. The row is closed until the reader opens it, and it then lists its files, each with its
 own report. A search finds a unit by its own name or by its files' names. An action that picks
-files of a unit run takes whole units: Retry of a failed unit, Retry Deferred, and Read Detailed
-MediaInfo and Run Again run every file of each unit they pick, Run for Real takes
+files of a unit run takes whole units: Retry of a failed or blocked unit, Retry Blocked, Retry
+Deferred, and Read Detailed MediaInfo and Run Again run every file of each unit they pick, Run for Real takes
 everything the dry run ran on, and the Run for Real button that counts found units takes every file of each
 unit the dry run would change, failed on, or put off. A unit's own actions sit on its row, and a file's actions on the file's row inside it.
 A file's own task history, on its page, stays one entry per file.
@@ -304,8 +304,10 @@ its one closing sentence.
 
 `failed` is never derived from counts. It belongs to a run that could not reach normal
 finalization: a failure `Result` from `execute()`, a failed validation, a worker that never
-started, a run time limit that stopped or skipped a file, or a list of the run's files that could
-not be saved, which stops the run before its first file. A run that finalized normally
+started, a run time limit that stopped or skipped a file, a list of the run's files that could
+not be saved, which stops the run before its first file, or a run whose every file needs a tool or
+a model that cannot run here, which stops before its first file too, with one sentence that names
+what is missing and where to install it, because every file would be blocked for the same cause. A run that finalized normally
 is never wholly `failed` for a few failed files.
 
 `TaskTerminalVerdict::fromOutcome()` turns the outcome into the status, the sentence, and
@@ -466,6 +468,17 @@ title group callbacks and the direct file operation tasks. A row activates for e
 can activate again for a later title, and a row whose update was never needed is skipped
 when processing ends. The observer is cleared after the batch run so a later task cannot
 inherit its checklist.
+
+A finished or canceled run offers to run its files again from the monitor's footer and from its
+row on the Tasks page. Retry Failed takes the failed files, Retry Blocked the blocked ones, which
+the task could not do its work on for a reason the file or the setup holds, such as a model that is
+not installed, Retry Deferred the deferred ones, and Read Detailed MediaInfo and Run Again the files
+that wait for their Detailed MediaInfo, each with its count. A failed row and a blocked row offer
+Retry for their own file. A canceled run offers Run Again, the whole task on the same files and
+options, as a failed run does on the Tasks page. Once a later run retries a run, the footer and the
+row open that run instead, and Read Only Library Access turns the retries of a task that changes
+files off. A retry whose cause is still missing meets the check at the start of its run, so it stops
+at once and says what is missing.
 
 ### Row status
 

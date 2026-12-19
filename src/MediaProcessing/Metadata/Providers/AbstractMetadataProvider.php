@@ -32,24 +32,6 @@ abstract class AbstractMetadataProvider implements MetadataProviderInterface
 
 
     /**
-     * Legacy array API kept for existing callers.
-     *
-     * @param TaskRunFile $taskRunFile
-     * @return array<string, mixed>
-     */
-    public function getMetadata(TaskRunFile $taskRunFile): array
-    {
-        $getResult = $this->getMetadataResult($taskRunFile)->log($this->resultHandler, __METHOD__);
-        if ($getResult->isFailure()) {
-            return [];
-        }
-
-        /** @var array<string, mixed> $value */
-        $value = $getResult->getValue();
-        return $value;
-    }
-
-    /**
      * @param TaskRunFile $taskRunFile
      * @return Result<array<mixed>>
      */

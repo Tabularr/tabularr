@@ -1555,6 +1555,25 @@ cue sheet beside several audio files, one per track, lists one track for each fi
 nothing and the files' tags decide their tracks as before. A sheet that names a file the album does
 not hold, that lists fewer than two tracks, or that lists one track number twice links nothing.
 
+#### Two releases in one album folder
+
+A track is the song, told apart by its edition as well as its disc and number. An album folder can
+hold two releases of the album, such as the original and a deluxe edition, whose songs share track
+numbers, so each disc has an edition, `media_volumes.edition`. It is empty for every season and film
+and for the release that holds most of an album's songs, and the unique key of a disc,
+`idx_media_volumes_title_number`, is its title, its edition, and its number. When two songs that
+`AlbumTrackNumbers` gives one disc and number come from different releases, `AlbumEditions` keeps
+the song of the release that holds most of the album's songs on the album's own edition, a tie going
+to the release found first, and gives each other song a track at the same disc and number on its
+release's edition, named by its MusicBrainz release ID, else by its album tag. Songs are told apart
+by their release IDs when every song at the place has one, else by their album tags compared without
+case, and are left together otherwise, so two copies of one release share a track. A song of another
+release that holds a place of its own stays on the album's own edition. A track a song left for its
+release's edition takes back the staying song's title and MusicBrainz IDs where it had taken the
+leaving song's. Lidarr reads the album's own edition, and a song's media server rows follow it to its
+track. The schema step V360 gives each song of another release that shared a track before a track of
+its own on its release's edition, keeping the link it leaves in the link history, as a scan places it.
+
 A third caller uses the same episode-aware path. `OutputFileReconciler` uses it when a task
 declares an `OutputKind::AddIndependent` output. A produced file that is a distinct piece of
 media, such as the per-episode files `SplitMultiEpisodeFile` cuts out of one multi-episode

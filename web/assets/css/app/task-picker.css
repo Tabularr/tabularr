@@ -511,7 +511,8 @@
     overflow: hidden;
 }
 
-/* Why a task cannot run while the connection it works through is missing. */
+/* Why a task cannot run while the connection it works through is missing, or a tool or a model it
+   needs that is not installed. */
 .task-picker-tile-refusal {
     font-size: var(--text-label);
     color: var(--warning-text);

@@ -819,6 +819,42 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
      */
     public function testLibrariesInTwoOrdersGetEachMarkBackOnItsOwnEpisodeAfterOneLibraryScan(): void
     {
+        $ledger = $this->renamedInTwoOrders();
+        $ledger->release();
+        $scans = 0;
+        $notifier = self::createStub(MediaServerNotifier::class);
+        $notifier->method('rescanTitlesFor')->willReturnCallback(static function (string $connectionId, array $titlePaths) use (&$scans): array {
+            $scans++;
+
+            return $titlePaths;
+        });
+        $this->notifier = $notifier;
+        $began = $this->clock->now();
+
+        $outcome = $this->putBack();
+
+        self::assertSame([[], false], [$outcome->problems, $outcome->again]);
+        self::assertSame(1, $scans, 'The series is sent one library scan, and no metadata refresh.');
+        self::assertLessThan(SettingsRegistry::WATCH_PUT_BACK_WAIT_SECONDS / 4, $this->clock->now() - $began, 'No try waits out its time on libraries that never agree.');
+        self::assertSame([true, 2], [$this->server->state('1', 'train-job')->watched, $this->server->state('1', 'train-job')->plays], 'The Train Job is watched again where a library shows it.');
+        self::assertTrue($this->server->state('1', 'reynolds')->isEmpty(), 'Our Mrs. Reynolds, which nobody watched, loses the mark the rename gave it.');
+        self::assertSame(600_000, $this->server->state('2', 'bushwhacked')->positionMs, 'A partial play stays on its own episode.');
+        self::assertTrue($this->server->state('1', '7005')->watched, 'A series whose libraries agree is put back by its file, as before.');
+        self::assertNotContains('Robin 5102', $this->server->writes, 'Bushwhacked, which Robin never watched, takes no mark.');
+        self::assertSame(['Plex shows Some Show in one episode order in the library Library 1 and in another in the library Library 2, so each mark was put back on its own episode wherever a library shows that episode: 1 mark in Library 2 and none in Library 1.'], $outcome->notes);
+    }
+
+    /**
+     * The case of 796: library 1 numbers the series in the aired order and library 2 in the DVD order,
+     * which puts Serenity first, and a run renames the files to the DVD order and the other series'
+     * file to another number. Each library keeps its episodes and gives each the file of its number
+     * in that library's order, and Our Mrs. Reynolds takes a mark from the rename, as Plex showed on
+     * the lab. The ledger is returned still held, so a test can change the save or the server first.
+     * With $agreeAfter, library 1 takes the DVD order too, as Plex did on the lab for a series whose
+     * order was set in the other library, so both libraries show each file as the same episode.
+     */
+    private function renamedInTwoOrders(bool $agreeAfter = false): WatchPutBackLedger
+    {
         $this->server->items = [];
         $this->server->libraries = ['1', '2'];
         // Library 1 numbers the series in the aired order, library 2 in the DVD order, which puts Serenity first.
@@ -845,31 +881,177 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         $this->server->add('6102', '/data/Some Show/S01E02.mkv', 1, 2, 'The Train Job', 'train-job', '901', '2');
         $this->server->add('6103', '/data/Some Show/S01E03.mkv', 1, 3, 'Bushwhacked', 'bushwhacked', '901', '2');
         $this->server->add('7005', '/data/Other/S01E05.mkv', 1, 5, 'Pilot', '', '950', '1');
+        if ($agreeAfter) {
+            $this->server->add('5102', '/data/Some Show/S01E02.mkv', 1, 2, 'The Train Job', 'train-job', '900', '1');
+            $this->server->add('5103', '/data/Some Show/S01E03.mkv', 1, 3, 'Bushwhacked', 'bushwhacked', '900', '1');
+
+            return $ledger;
+        }
         // What Plex showed on the lab after such a rename: The Train Job lost its mark, and Our Mrs. Reynolds took one.
         unset($this->server->states['1']['train-job']);
         $this->server->mark('1', 'reynolds', new WatchState(true, 1, 100));
-        $ledger->release();
-        $scans = 0;
-        $notifier = self::createStub(MediaServerNotifier::class);
-        $notifier->method('rescanTitlesFor')->willReturnCallback(static function (string $connectionId, array $titlePaths) use (&$scans): array {
-            $scans++;
 
-            return $titlePaths;
-        });
-        $this->notifier = $notifier;
-        $began = $this->clock->now();
+        return $ledger;
+    }
+
+    /** Takes these fields out of every mark of every save, as a save made before they were kept lacks them. */
+    private function withoutInSaves(string ...$fields): void
+    {
+        foreach (glob(AppDataRoot::watchHistoryDir() . '/*/' . WatchHistoryStore::MARKS) ?: [] as $marks) {
+            $lines = array_filter(explode("\n", (string) gzdecode((string) file_get_contents($marks))));
+            $older = array_map(static function (string $line) use ($fields): string {
+                $row = json_decode($line, true, flags: JSON_THROW_ON_ERROR);
+                self::assertIsArray($row);
+                foreach ($fields as $field) {
+                    self::assertArrayHasKey($field, $row);
+                    unset($row[$field]);
+                }
+
+                return json_encode($row, JSON_THROW_ON_ERROR);
+            }, $lines);
+            file_put_contents($marks, gzencode(implode("\n", $older) . "\n"));
+        }
+    }
+
+    /**
+     * Two libraries that showed the series in two episode orders when the history was saved, and in
+     * one order after the rename, as Plex did on the lab, put each mark back on its own episode. By
+     * file, the file that was Bushwhacked in one library and The Train Job in the other gave
+     * Bushwhacked the two plays of The Train Job, and 0.2.0 did that on the lab (801).
+     */
+    public function testLibrariesThatShowedTwoOrdersWhenSavedAndOneNowGetEachMarkBackOnItsOwnEpisode(): void
+    {
+        $ledger = $this->renamedInTwoOrders(agreeAfter: true);
+        $ledger->release();
 
         $outcome = $this->putBack();
 
         self::assertSame([[], false], [$outcome->problems, $outcome->again]);
-        self::assertSame(1, $scans, 'The series is sent one library scan, and no metadata refresh.');
-        self::assertLessThan(SettingsRegistry::WATCH_PUT_BACK_WAIT_SECONDS / 4, $this->clock->now() - $began, 'No try waits out its time on libraries that never agree.');
-        self::assertSame([true, 2], [$this->server->state('1', 'train-job')->watched, $this->server->state('1', 'train-job')->plays], 'The Train Job is watched again where a library shows it.');
-        self::assertTrue($this->server->state('1', 'reynolds')->isEmpty(), 'Our Mrs. Reynolds, which nobody watched, loses the mark the rename gave it.');
-        self::assertSame(600_000, $this->server->state('2', 'bushwhacked')->positionMs, 'A partial play stays on its own episode.');
-        self::assertTrue($this->server->state('1', '7005')->watched, 'A series whose libraries agree is put back by its file, as before.');
+        self::assertSame([true, 2, 0], [$this->server->state('1', 'train-job')->watched, $this->server->state('1', 'train-job')->plays, $this->server->state('1', 'train-job')->positionMs]);
+        self::assertTrue($this->server->state('1', 'bushwhacked')->isEmpty(), 'Robin never watched Bushwhacked.');
+        self::assertSame([false, 0, 600_000], [$this->server->state('2', 'bushwhacked')->watched, $this->server->state('2', 'bushwhacked')->plays, $this->server->state('2', 'bushwhacked')->positionMs], 'Sam stopped Bushwhacked at ten minutes.');
+        self::assertTrue($this->server->state('2', 'train-job')->isEmpty(), 'Sam never watched The Train Job.');
+        self::assertSame([], $outcome->notes, 'The libraries show one order now, so nothing is said of two.');
+    }
+
+    /**
+     * A save made before the key was kept goes by the item each mark was saved from, but an item that
+     * shows another episode now takes nothing, because Plex keeps an item for each number of a
+     * library and gives it the episode of that number when the library's order changes (801).
+     */
+    public function testAMarkSavedWithoutItsKeyTakesNoItemThatShowsAnotherEpisodeNow(): void
+    {
+        $ledger = $this->renamedInTwoOrders();
+        $this->withoutInSaves('key', 'lib');
+        // Library 1's S01E02, from which Sam's Bushwhacked was saved, shows Our Mrs. Reynolds now, and
+        // the two libraries still show the series in two orders.
+        $this->server->add('5102', '/data/Some Show/S01E02.mkv', 1, 2, 'Our Mrs. Reynolds', 'reynolds', '900', '1');
+        $this->server->add('5103', '/data/Some Show/S01E03.mkv', 1, 3, 'The Train Job', 'train-job', '900', '1');
+        $ledger->release();
+
+        $this->putBack();
+
+        self::assertTrue($this->server->state('2', 'reynolds')->isEmpty(), 'Sam\'s mark of Bushwhacked does not go to Our Mrs. Reynolds.');
+        self::assertNotContains('Sam 5102', $this->server->writes);
+    }
+
+    /**
+     * A save made before the key of each mark's episode was kept, as one a put-back that waited across
+     * an update holds, goes by the item each mark was saved from. Plex keeps an episode's item when
+     * its file changes, so the item names the same episode, and a mark whose item lost its file is
+     * put back through the item of the other library that shows the same episode (801).
+     */
+    public function testASaveMadeBeforeTheKeyWasKeptGoesByTheItemEachMarkWasSavedFrom(): void
+    {
+        $ledger = $this->renamedInTwoOrders();
+        $this->withoutInSaves('key', 'lib');
+        $ledger->release();
+
+        $outcome = $this->putBack();
+
+        self::assertSame([[], false], [$outcome->problems, $outcome->again]);
+        self::assertSame([true, 2], [$this->server->state('1', 'train-job')->watched, $this->server->state('1', 'train-job')->plays], 'The Train Job is watched, through the item of library 2 that still shows it.');
+        self::assertSame(600_000, $this->server->state('2', 'bushwhacked')->positionMs);
+        self::assertTrue($this->server->state('1', 'reynolds')->isEmpty());
         self::assertNotContains('Robin 5102', $this->server->writes, 'Bushwhacked, which Robin never watched, takes no mark.');
-        self::assertSame(['Plex shows Some Show in one episode order in the library Library 1 and in another in the library Library 2, so each mark was put back on its own episode wherever a library shows that episode: 1 mark in Library 2 and none in Library 1.'], $outcome->notes);
+    }
+
+    /**
+     * A put-back by episode clears only a mark the rename gave: one a person set after the rename
+     * stays, and so does the mark of a file the run did not move and the save did not list (801).
+     */
+    public function testAPutBackByEpisodeKeepsAMarkAPersonSetAfterTheRenameAndOneOnAFileTheRunDidNotTouch(): void
+    {
+        $ledger = $this->renamedInTwoOrders();
+        $this->server->mark('1', 'reynolds', new WatchState(true, 1, $this->server->clock + 60));
+        $this->server->add('5109', '/data/Some Show/S01E09 - Trash.mkv', 1, 9, 'Trash', 'trash', '900', '1');
+        $this->server->mark('1', 'trash', new WatchState(true, 1, 100));
+        $ledger->release();
+
+        $outcome = $this->putBack();
+
+        self::assertSame([[], false], [$outcome->problems, $outcome->again]);
+        self::assertTrue($this->server->state('1', 'reynolds')->watched, 'Our Mrs. Reynolds, watched after the rename, stays watched.');
+        self::assertTrue($this->server->state('1', 'trash')->watched, 'A file the run did not move and the save did not list keeps its mark.');
+        self::assertSame([true, 2], [$this->server->state('1', 'train-job')->watched, $this->server->state('1', 'train-job')->plays]);
+        self::assertNotContains('Robin 5103', $this->server->writes);
+        self::assertNotContains('Robin 5109', $this->server->writes);
+    }
+
+    /**
+     * A library that has not read the rename yet, as one whose library scan waits behind a long
+     * scan of its other series, still lists the files under the names they left. The other library
+     * lists every file where it is now, so the files are all listed, but nothing tells yet whether
+     * the two libraries show the series in two episode orders. The put-back waits until no library
+     * lists a name the files left, and so finds the two orders and puts each mark on its own
+     * episode, rather than putting the marks back by file through the library that read the rename
+     * first, which gave Bushwhacked the watched mark of The Train Job (801).
+     */
+    public function testALibraryThatHasNotReadTheRenameYetIsWaitedForBeforeAnyMarkIsPutBack(): void
+    {
+        $this->server->items = [];
+        $this->server->libraries = ['1', '2'];
+        // Library 1 numbers the series in the aired order, library 2 in the DVD order, which puts Serenity first.
+        $this->server->add('5101', '/data/Some Show/S01E01 - The Train Job.mkv', 1, 1, 'The Train Job', 'train-job', '900', '1');
+        $this->server->add('5102', '/data/Some Show/S01E02 - Bushwhacked.mkv', 1, 2, 'Bushwhacked', 'bushwhacked', '900', '1');
+        $this->server->add('6101', '/data/Some Show/S01E01 - The Train Job.mkv', 1, 1, 'Serenity', 'serenity', '901', '2');
+        $this->server->add('6102', '/data/Some Show/S01E02 - Bushwhacked.mkv', 1, 2, 'The Train Job', 'train-job', '901', '2');
+        $this->server->mark('1', 'train-job', new WatchState(true, 2, 100));
+        $this->server->mark('1', 'bushwhacked', new WatchState(positionMs: 600_000));
+        $begun = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show', '901' => 'Some Show']], 'Rename Files to Episode Order');
+        self::assertTrue($begun->isSuccess(), $begun->getMessage());
+        $ledger = $begun->getValue()->ledger;
+        self::assertNotNull($ledger);
+        $ledger->moving(self::SHOW . '/S01E02 - Bushwhacked.mkv', self::SHOW . '/S01E03 - Bushwhacked.mkv');
+        $ledger->moving(self::SHOW . '/S01E01 - The Train Job.mkv', self::SHOW . '/S01E02 - The Train Job.mkv');
+        // Library 1 reads the rename at once, and Our Mrs. Reynolds takes the mark of the file at its number.
+        unset($this->server->items['5101']);
+        $this->server->add('5102', '/data/Some Show/S01E02 - The Train Job.mkv', 1, 2, 'Bushwhacked', 'bushwhacked', '900', '1');
+        $this->server->add('5103', '/data/Some Show/S01E03 - Bushwhacked.mkv', 1, 3, 'Our Mrs. Reynolds', 'reynolds', '900', '1');
+        $this->server->mark('1', 'reynolds', new WatchState(true, 1, 100));
+        $ledger->release();
+        // Library 2 reads it only after 20 minutes, longer than the first look and the look two minutes after.
+        $began = $this->clock->now();
+        $caughtUp = null;
+        $writesBefore = [];
+
+        $outcome = $this->putBack(pause: function () use ($began, &$caughtUp, &$writesBefore): void {
+            $this->clock->advance(SettingsRegistry::WATCH_PUT_BACK_LOOK_SECONDS);
+            if ($caughtUp === null && $this->clock->now() - $began >= 1200) {
+                $caughtUp = $this->clock->now();
+                $writesBefore = $this->server->writes;
+                unset($this->server->items['6101']);
+                $this->server->add('6102', '/data/Some Show/S01E02 - The Train Job.mkv', 1, 2, 'The Train Job', 'train-job', '901', '2');
+                $this->server->add('6103', '/data/Some Show/S01E03 - Bushwhacked.mkv', 1, 3, 'Bushwhacked', 'bushwhacked', '901', '2');
+            }
+        });
+
+        self::assertNotNull($caughtUp, 'The put-back was still waiting when library 2 read the rename.');
+        self::assertSame([], $writesBefore, 'No mark is written while a library still lists the files under the names they left.');
+        self::assertSame([[], false], [$outcome->problems, $outcome->again]);
+        self::assertSame([true, 2, 0], [$this->server->state('1', 'train-job')->watched, $this->server->state('1', 'train-job')->plays, $this->server->state('1', 'train-job')->positionMs], 'The Train Job is watched.');
+        self::assertSame([false, 0, 600_000], [$this->server->state('1', 'bushwhacked')->watched, $this->server->state('1', 'bushwhacked')->plays, $this->server->state('1', 'bushwhacked')->positionMs], 'Bushwhacked is stopped partway, not watched.');
+        self::assertTrue($this->server->state('1', 'reynolds')->isEmpty(), 'Our Mrs. Reynolds, which nobody watched, loses the mark the rename gave it.');
     }
 
     /**

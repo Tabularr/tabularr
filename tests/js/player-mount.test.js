@@ -18,7 +18,7 @@ vi.mock("app/csrf", () => ({
 // The runtime is shaka, JASSUB and the bitmap shims, which the tests stand in for.
 vi.mock("app/player-runtime", () => ({ensurePlayerRuntime: vi.fn(() => Promise.resolve())}));
 
-import {csrfToken, postFormBeacon} from "app/csrf";
+import {csrfToken, postForm, postFormBeacon} from "app/csrf";
 import {
     activeCueText,
     assertShowableSubtitles,
@@ -100,24 +100,26 @@ describe('preview HLS session cleanup', () => {
 describe('preview HLS still-here requests', () => {
     afterEach(() => {
         vi.mocked(postFormBeacon).mockClear();
+        vi.mocked(postForm).mockClear();
         vi.useRealTimers();
     });
 
-    it('tells the server every minute that an open player is still there, paused or not', () => {
+    it('tells the server every minute by a fetch, which carries the page\'s mark, that an open player is still there, paused or not', () => {
         vi.useFakeTimers();
         const preview = createHlsSessionTracker('/ui/files/42', 'open', '&vcodec=h264&vres=720p');
         preview.track(0);
         preview.track(1, 3, 'preview');
 
         vi.advanceTimersByTime(59_999);
-        expect(postFormBeacon).not.toHaveBeenCalled();
+        expect(postForm).not.toHaveBeenCalled();
         vi.advanceTimersByTime(1);
-        expect(vi.mocked(postFormBeacon).mock.calls.map(([url]) => url)).toEqual([
+        expect(postFormBeacon).not.toHaveBeenCalled();
+        expect(vi.mocked(postForm).mock.calls.map(([url]) => url)).toEqual([
             '/ui/files/42/hls/0/alive?sid=open-1&vcodec=h264&vres=720p',
             '/ui/files/42/hls/1/alive?sid=open-2&sub=3&burn=preview&vcodec=h264&vres=720p',
         ]);
         vi.advanceTimersByTime(60_000);
-        expect(postFormBeacon).toHaveBeenCalledTimes(4);
+        expect(postForm).toHaveBeenCalledTimes(4);
         preview.stopAll();
     });
 
@@ -127,17 +129,17 @@ describe('preview HLS still-here requests', () => {
         preview.track(0);
         preview.track(1);
         preview.stop(0);
-        vi.mocked(postFormBeacon).mockClear();
+        vi.mocked(postForm).mockClear();
 
         vi.advanceTimersByTime(60_000);
-        expect(vi.mocked(postFormBeacon).mock.calls.map(([url]) => url)).toEqual([
+        expect(vi.mocked(postForm).mock.calls.map(([url]) => url)).toEqual([
             '/ui/files/42/hls/1/alive?sid=closing-2',
         ]);
 
         preview.stopAll();
-        vi.mocked(postFormBeacon).mockClear();
+        vi.mocked(postForm).mockClear();
         vi.advanceTimersByTime(600_000);
-        expect(postFormBeacon).not.toHaveBeenCalled();
+        expect(postForm).not.toHaveBeenCalled();
         expect(vi.getTimerCount()).toBe(0);
     });
 });

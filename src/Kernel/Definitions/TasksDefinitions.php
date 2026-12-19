@@ -183,7 +183,8 @@ final class TasksDefinitions
             WorkerBatchProgressListenerFactory::class         => autowire(),
             BatchTaskFinalizer::class                         => autowire(),
             SystemTaskCliExecutor::class                      => autowire(),
-            BatchTaskCliExecutor::class                       => autowire(),
+            BatchTaskCliExecutor::class                       => autowire()
+                ->constructorParameter('taskNeeds', get(\App\Tasks\Execution\TaskNeeds::class)),
             CliTaskRunner::class                              => autowire(),
             LibraryScanCliRunner::class                       => autowire(),
             TaskWorkerRunner::class                           => autowire(),
@@ -191,6 +192,7 @@ final class TasksDefinitions
             BatchTaskAdapter::class                           => autowire()
                 ->constructorParameter('titleTagTaskScope', get(\App\Library\TitleTags\TitleTagTaskScope::class))
                 ->constructorParameter('libraryChangeBroadcaster', get(\App\MediaServer\Notify\LibraryChangeBroadcaster::class))
+                ->constructorParameter('taskNeeds', get(\App\Tasks\Execution\TaskNeeds::class))
                 ->constructorParameter('taskFileHistory', get(\App\Tasks\Execution\History\TaskFileHistoryRepository::class)),
             SyncTitleTagsSystemTask::class                => autowire(),
             // Ask Connections to Rescan asks no media manager the run watch holds back, and PHP-DI

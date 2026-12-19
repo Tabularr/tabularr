@@ -560,3 +560,7 @@ tag, the number the file name starts with, and what each media server listing th
   until the last one, now alone, takes the shared track with it, renumbered, as a song moving
   alone does. Songs that leave it together for one number take it along together. No track is
   left empty and none is deleted.
+- Two songs of different releases at one disc and number each keep a track of their own: the
+  song of the release that holds most of the album stays on the album's own edition, and the
+  other takes a track of its release's edition, as MEDIA_IDENTITY.md "Two releases in one album
+  folder" says.

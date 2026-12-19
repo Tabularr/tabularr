@@ -179,14 +179,14 @@ final class ExtractSubtitlesTest extends TestCase
 
     private function primeTracks(SubtitleTrackCollection $tracks): void
     {
-        $this->mkvMerge->method('getMetadata')->willReturn(['tracks' => []]);
+        $this->mkvMerge->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $this->trackProvider->method('getTrackCollection')
             ->willReturn(Result::successWithObject($tracks));
     }
 
     public function testTrackFailureIsAParsingFailure(): void
     {
-        $this->mkvMerge->method('getMetadata')->willReturn(['tracks' => []]);
+        $this->mkvMerge->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $this->trackProvider->method('getTrackCollection')
             ->willReturn(Result::commandFailure('boom'));
 
@@ -309,7 +309,7 @@ final class ExtractSubtitlesTest extends TestCase
         );
 
         $capturedFilters = null;
-        $this->mkvMerge->method('getMetadata')->willReturn(['tracks' => []]);
+        $this->mkvMerge->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $this->trackProvider->method('getTrackCollection')
             ->willReturnCallback(function ($path, $data, $filters) use (&$capturedFilters, $dir, $french): Result {
                 $capturedFilters = $filters;
@@ -422,7 +422,7 @@ final class ExtractSubtitlesTest extends TestCase
         $reader->method('read')->willReturn(Result::successWithObject(new SubtitleTrackCollection([$this->trackAt($subtitlePath)])));
         $this->containerTracks = $reader;
         $mkvMerge = $this->createMock(MkvMergeProvider::class);
-        $mkvMerge->expects($this->never())->method('getMetadata');
+        $mkvMerge->expects($this->never())->method('getMetadataResult');
         $this->mkvMerge = $mkvMerge;
         $mkvExtract = $this->createMock(SubtitleExtractorUsingMkvMerge::class);
         $mkvExtract->expects($this->never())->method('extractSubtitles');
@@ -708,7 +708,7 @@ final class ExtractSubtitlesTest extends TestCase
         $this->admission = VideoSubtitlePlanAdmissionFactory::forPlan(
             VideoSubtitlePlanAdmissionFactory::planFor($video, [['stream_order' => 3, 'unique_id' => '444']]),
         );
-        $this->mkvMerge->method('getMetadata')->willReturn(['tracks' => []]);
+        $this->mkvMerge->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $this->trackProvider->method('getTrackCollection')
             ->willReturn(Result::successWithObject(new SubtitleTrackCollection([$this->plannedTrack($french, 3, '444', 'fr')])));
         $this->extractor->method('extractSubtitles')->willReturn(Result::success());
@@ -1087,7 +1087,7 @@ final class ExtractSubtitlesTest extends TestCase
         $subtitle = $dir . '/Movie.en.srt';
         $tracks = $path === 'miss' ? new SubtitleTrackCollection() : new SubtitleTrackCollection([$this->trackAt($path === 'place' ? $dir . '/missing.srt' : $subtitle)]);
         $this->config->method('runOptions')->willReturn(\Tests\Support\RunOptionsFactory::with(['dry_run' => $dry]));
-        $this->mkvMerge->method('getMetadata')->willReturn(['tracks' => []]);
+        $this->mkvMerge->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $this->trackProvider->method('getTrackCollection')->willReturn($path === 'read' ? Result::commandFailure('tool detail') : Result::successWithObject($tracks));
         $this->extractor->method('extractSubtitles')->willReturn($path === 'extract' ? Result::commandFailure('tool detail') : Result::success());
         $result = $this->task()->processItem(new TaskRunFile($source));

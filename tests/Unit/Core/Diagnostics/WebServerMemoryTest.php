@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Diagnostics;
 
+use App\Config\AppDataRoot;
 use App\Core\Diagnostics\Kernel32ProcessTable;
 use App\Core\Diagnostics\MemoryMetric;
 use App\Core\Diagnostics\ProcessMemoryReader;
 use App\Core\Diagnostics\WebServerMemory;
+use App\Core\Diagnostics\WindowsProcessSource;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\ProcessBootLatch;
 use PHPUnit\Framework\TestCase;
@@ -45,6 +47,55 @@ final class WebServerMemoryTest extends TestCase
 
         file_put_contents($root . '/boot-banner.pid', '4243');
         self::assertNull($this->memory($root)->read(), 'A process that has ended has no memory to read.');
+    }
+
+    /**
+     * On Windows the web server is the FrankenPHP process that serves this data root's Caddyfile,
+     * because a computer can run a second Tabularr beside it, and a data root's folder may hold a
+     * space or letters beyond ASCII, written in either case, since Windows paths ignore case.
+     */
+    public function testOnWindowsItReadsTheServerOfThisDataRootAmongTwoInstalls(): void
+    {
+        $processes = [
+            ['ProcessId' => 11, 'Name' => 'frankenphp.exe', 'WorkingSetSize' => 111, 'CommandLine' => '"C:\\Program Files\\Tabularr\\runtime\\frankenphp\\frankenphp.exe" php-cli C:\\Program Files\\Tabularr\\bin\\background-runner.php'],
+            ['ProcessId' => 12, 'Name' => 'frankenphp.exe', 'WorkingSetSize' => 500, 'CommandLine' => '"C:\\Program Files\\Tabularr\\runtime\\frankenphp\\frankenphp.exe" run --config C:\\ProgramData\\Tabularr\\runtime\\Caddyfile'],
+            ['ProcessId' => 13, 'Name' => 'frankenphp.exe', 'WorkingSetSize' => 900, 'CommandLine' => '"D:\\Apps\\Tabularr 2\\frankenphp.exe" run --config "D:\\DONNÉES\\Tabularr Été\\runtime\\Caddyfile"'],
+            ['ProcessId' => 14, 'Name' => 'frankenphp.exe', 'WorkingSetSize' => 700, 'CommandLine' => null],
+        ];
+
+        self::assertSame(['bytes' => 500, 'metric' => MemoryMetric::Rss], $this->onWindows('C:\\ProgramData\\Tabularr', $processes));
+        self::assertSame(['bytes' => 900, 'metric' => MemoryMetric::Rss], $this->onWindows('D:/données/tabularr été/', $processes));
+        self::assertNull($this->onWindows('E:\\Tabularr', $processes), 'No server serves this data root.');
+        self::assertNull($this->onWindows('C:\\ProgramData\\Tabularr', null), 'The process table cannot be read here.');
+    }
+
+    /**
+     * The reading for a data root on Windows, from a process table that lists `$processes`.
+     *
+     * @param list<array{ProcessId: int, Name: string, WorkingSetSize: int, CommandLine: string|null}>|null $processes
+     * @return array{bytes: int, metric: MemoryMetric}|null
+     */
+    private function onWindows(string $dataRoot, ?array $processes): ?array
+    {
+        $previous = getenv(AppDataRoot::ENV_VAR);
+        putenv(AppDataRoot::ENV_VAR . '=' . $dataRoot);
+        AppDataRoot::resetForTests();
+        try {
+            $table = new class ($processes) implements WindowsProcessSource {
+                /** @param list<array{ProcessId: int, Name: string, WorkingSetSize: int, CommandLine: string|null}>|null $processes */
+                public function __construct(private readonly ?array $processes) {}
+
+                public function phpProcesses(int $selfPid, string $binaryName): ?array
+                {
+                    return $this->processes;
+                }
+            };
+
+            return (new WebServerMemory(new ProcessBootLatch(sys_get_temp_dir() . '/no-marker-' . bin2hex(random_bytes(4))), new ProcessMemoryReader('/nonexistent'), $table, HostPlatform::Windows))->read();
+        } finally {
+            putenv($previous === false ? AppDataRoot::ENV_VAR : AppDataRoot::ENV_VAR . '=' . $previous);
+            AppDataRoot::resetForTests();
+        }
     }
 
     private function memory(string $root): WebServerMemory

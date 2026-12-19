@@ -423,6 +423,7 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['id=backup-create-btn', 'outerHTML'],
             ['id=backup-restore-latest-btn', 'outerHTML'],
             ['id=backup-list-table', 'innerHTML'],
+            ['id=set-aside-files', 'outerHTML'],
         ],
         'partials/settings/backups/section-library-lists.php' => [
             ['id=library-list-table', 'innerHTML'],
@@ -432,6 +433,9 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         'partials/settings/backups/section-watch-history.php' => [
             ['id=watch-history-table', 'innerHTML'],
+        ],
+        'partials/settings/backups/set-aside-files.php' => [
+            ['hx-target=#set-aside-files', 'outerHTML'],
         ],
         'partials/settings/backups/watch-history-save-dialog.php' => [
             ['id=watch-history-accounts', 'innerHTML'],
@@ -799,8 +803,9 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['id=(php)', 'outerHTML'],
             ['id=td-history-search', 'outerHTML'],
             ['id=td-history-results', 'outerHTML'],
-            // Retry, Retry failed files, Read Detailed MediaInfo and Run Again, Undo rename and
-            // Undo Lock post and swap nothing.
+            // Retry, Retry failed files, the retry of blocked files, Read Detailed MediaInfo and Run
+            // Again, Undo rename and Undo Lock post and swap nothing.
+            ['hx-post=(php)', 'none'],
             ['hx-post=(php)', 'none'],
             ['hx-post=(php)', 'none'],
             ['hx-post=(php)', 'none'],
@@ -826,6 +831,10 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         'partials/task-monitor-footer.php' => [
             ['id=task-monitor-footer', 'outerHTML'],
+            // Retry Failed, Retry Blocked, Retry Deferred, Read Detailed MediaInfo and Run Again, and
+            // Run Again post and swap nothing.
+            ['hx-post=(php)', 'none'],
+            ['hx-post=(php)', 'none'],
             ['hx-post=(php)', 'none'],
             ['hx-post=(php)', 'none'],
             ['hx-post=(php)', 'none'],

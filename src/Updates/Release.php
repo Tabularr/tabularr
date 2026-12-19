@@ -27,6 +27,9 @@ final readonly class Release
      *                                    website's changelog
      * @param array<string, ReleaseArtifact> $files the published files, keyed by
      *                                    {@see ReleaseFile} value
+     * @param array<string, list<string>> $beforeYouUpdate what each released version asks a
+     *                                    person to do before they update to it, as the titles
+     *                                    of its Before You Update entries, by the version
      */
     public function __construct(
         public string $channel,
@@ -34,6 +37,7 @@ final readonly class Release
         public string $releasedOn,
         public string $notesUrl,
         public array $files,
+        public array $beforeYouUpdate = [],
     ) {}
 
     /** The published file of one kind, or null when this release has none. */

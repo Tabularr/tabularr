@@ -1039,8 +1039,8 @@ firewalld that never answers adds at most 21 seconds to an install. The firewall
 opens the port, and none ships a firewalld service file, because the port is a setting and a
 service file would open 7676 alone. Its journal lines carry `sudo`, because `journalctl -u`
 shows nothing to an account outside `wheel`, `adm`, and `systemd-journal`, which is every account
-on openSUSE. `bin/tool-report.php` adds the media tools that did not arrive, and `bzip2` beside
-them, which the speech language model needs. Its lines are
+on openSUSE. `bin/tool-report.php` adds the media tools that did not arrive, with `bzip2`, which
+the speech language model needs, and Tesseract, which reads picture subtitles as text. Its lines are
 `PackageToolReport`'s, which Settings → Media Tools shares. Where its commands add a repository
 whose key `dnf` asks about, the report gives each key's fingerprint from
 `HostPackageManager::keyFingerprints()`, which pins those of EPEL, RPM Fusion, and MKVToolNix
@@ -2172,9 +2172,21 @@ not override it, only refuses to be quiet about the consequences.
 ## Updates
 
 A packaged build follows `https://tabularr.com/updates.json`, `AppVersion::UPDATE_FEED_URL`, a
-signed static file in the website's `public/` folder. On the Windows Service shape the app can
-install what it finds when its service account is an administrator, and hands the checked file over otherwise. `tools/prepare-release.php` writes the release list from the built packages,
-so no hash or size is typed by hand, and the maintainer signs it.
+signed static file in the website's `public/` folder. Install Update installs what it finds by the
+route `UpdateInstaller::route()` names for the installation:
+
+| Route | Installation | What Install Update does |
+|---|---|---|
+| `WindowsSetup` | The Windows Service shape on an administrator's or Windows' own account | Downloads and checks `setup.exe` and runs it silently. |
+| `WindowsPrompt` | The Windows Desktop shape | Downloads and checks `setup.exe` and starts it through Windows' administrator prompt, with `deploy/windows/start-update.ps1`. |
+| `WindowsHandOff` | A Windows service on an account that is not an administrator | Downloads and checks `setup.exe` and names the file for the person to run. |
+| `LinuxPackage` | The .deb, the .rpm, and the Arch package | Asks the root updater, `deploy/tabularr-update.php`, which downloads, checks, and installs the package itself. |
+| `MacApp` | The Mac app | Downloads and checks the disk image and starts `deploy/macos/update-app.sh`, which checks the app's signature and notarization and swaps the app. |
+| `None` | A container, the Homebrew server, and a Linux package without the root updater's watch | Shows this host's commands. |
+
+The Updates card says in one sentence what Install Update does on the installation before anyone
+chooses it. `tools/prepare-release.php` writes the release list from the built packages, so no
+hash or size is typed by hand, and the maintainer signs it.
 [VERSIONING.md "Publish a release"](VERSIONING.md#publish-a-release) has the steps.
 
 The document is `{"payload": "<base64>", "signatures": ["<base64>"]}`. The signatures are
@@ -2196,7 +2208,9 @@ settings import never writes the record. A restored backup brings its own.
 
 The payload is one JSON document with a `schema` number, the time it was `issued`, and one block per
 channel. A block holds the version, the date, the notes URL, and the files, keyed by
-`App\Core\ReleaseFile` value. A release with no file for a platform is still announced there. A
+`App\Core\ReleaseFile` value. `before_you_update` lists, for each version, the titles of its
+CHANGELOG `### Before You Update` entries, which `tools/prepare-release.php` reads, and the card
+shows those of every version it skips above the install button. A release with no file for a platform is still announced there. A
 channel that is not listed has no release, which is how a withdrawn one stops being offered.
 `App\Updates\UpdateManifestParser` still checks every field: a file needs an HTTPS URL of plain
 characters, a 64-hex SHA-256, and a plausible size, or it is dropped while the release is still
@@ -2211,7 +2225,7 @@ check someone pressed for ends red.
 | `updates.feed_url` | Empty follows the website's feed in a packaged build and no feed in any other tree, so a checkout and a test run ask nothing. `off` stops every check. A URL is followed, and it has to serve the signed feed. |
 | `updates.channel`, Update Channel | Empty means the build's own channel, `AppVersion::channelKey()`. It is chosen in the This Install section of Settings → General, which shows it only while a feed is configured. |
 | [Check for Updates](../site/content/manual/system-tasks/check-for-updates.md) | A daily system schedule at 06:00 and a button. It reads the feed and records `updates.state.*` rows. Disabling the schedule row is how an operator turns checking off. |
-| [Install Update](../site/content/manual/system-tasks/install-update.md) | Never scheduled. It re-reads the feed and its signature, refuses while another task runs, downloads to `<data root>/runtime/updates/`, verifies the SHA-256, and launches `setup.exe /VERYSILENT /NORESTART`. |
+| [Install Update](../site/content/manual/system-tasks/install-update.md) | Never scheduled. It re-reads the feed and its signature and refuses while another task runs. On Windows and the Mac app it downloads to `<data root>/runtime/updates/`, verifies the SHA-256, and starts `setup.exe /VERYSILENT /NORESTART` or `update-app.sh`. On a Linux package it asks the root updater and downloads nothing itself. |
 | Settings → Status | One line, one dot beside the version in the settings sidebar, and a dismissable reminder in the top bar's health badge on every page, which `UpdateAvailableHealthCheck` gives with a link to the release's notes, or to the website's changelog when the feed names none. Its fingerprint is the new version, so a dismissal holds until a check finds a newer release, and an installed update clears it. Where the app cannot install the release, `HostPackageManager::appUpdate()` gives this host's commands. An install of the package whose own apt, dnf, or zypper configuration has the package repository turned on, which `AppPackageRepository` reads at each call, gets its package manager's. Any other gets commands that start with `cd "$(mktemp -d)"`, so the download lands in a folder only the person's account can write to and the file that is checked stays the file that is installed, then the exact file the feed names, and a command that compares the download with the SHA-256 the feed names before it installs it, joined to the install by `&&`, so a host that serves another file installs nothing. The last check keeps that SHA-256 in `updates.state.file_sha256`, and a record without one names the download page in place of commands. |
 
 - Both requests pass `secure_transport` to `HttpClient`, which verifies the certificate
@@ -2236,10 +2250,47 @@ check someone pressed for ends red.
   not register the service again.
 - The apply task writes its terminal state immediately after that, because `setup.exe`
   stops the service seconds later. The page reload is the finish signal.
-- The Desktop shape cannot launch `setup.exe`, because its task runs unelevated and Windows
-  refuses an elevation-manifested executable with error 740. `UpdateInstaller::launch()`
-  hands over the verified file by path instead. A service on a non-administrator account is
-  handed off the same way.
+- The Desktop shape's task runs unelevated, and Windows refuses to start an elevation-manifested
+  executable from it with error 740, so `deploy/windows/start-update.ps1` starts the checked
+  `setup.exe` with the `runas` verb, which shows Windows' administrator prompt in the person's
+  session. It does that from a one-time task of the signed-in person, `Tabularr Update`, which
+  removes itself first, because the server runs in `TabularrRun.exe`'s job object, Setup ends
+  `TabularrRun.exe` when it removes the Desktop task, and an elevated Setup started inside the job
+  would end with it, halfway and with the task already removed, as a Windows 11 lab guest showed.
+  The server's copy waits until Setup or the task has written the outcome file, because the app
+  reads that copy's end as Setup's. An answer of No is error 1223, which `Process.Start` reports
+  and Windows PowerShell 5.1's `Start-Process` does not, and the script writes it to the outcome
+  file as a refusal, so the card says nothing was installed. After post-install.ps1 has registered
+  the Desktop task again, `StartDesktopAgainAfterInAppUpdate()` starts it and the tray, because
+  Inno Setup runs `[Run]` entries before `ssPostInstall`.
+- A service on an account that is not an administrator holds no elevated token and runs in no
+  person's session, so it has no prompt to show. `UpdateInstaller::launch()` hands over the
+  verified file by path instead.
+- A Linux package installs `tabularr-update.path` and `tabularr-update.service` with the root
+  updater, `deploy/tabularr-update.php`, run by the package's own FrankenPHP. The path unit
+  watches for `/run/tabularr/update-request`, which only the service account and root may write,
+  in the runtime folder `tabularr.service` owns, and starts the one-shot service as root. The
+  request holds the channel and a random token, and nothing else of it is read. The updater
+  reads `updates.feed_url` from the data root's `config.json` and refuses to run while it is
+  `off` or not HTTPS, reads the signed feed with the package's `release-signing-keys.txt`, refuses
+  it as `UpdateFeedVerifier` does, with its own record of accepted feeds in
+  `/var/lib/tabularr-update/accepted.json`, and takes the channel's release only when it is newer
+  than the installed package. It installs that version from the package repository where apt or
+  dnf offers it, and otherwise downloads the file the feed names into `/var/cache/tabularr-update`,
+  a folder only root can open, checks its SHA-256, and installs it with apt, dnf, zypper, or
+  pacman. It writes `started`, `checked`, `refused`, `failed`, or `installed` with the token to
+  `/run/tabularr-update/outcome-<installed version>.txt`, which `LinuxRootUpdate` reads. It costs
+  nothing at rest, because only the path unit's inotify watch exists between updates, and
+  [SECURITY.md "The root updater"](SECURITY.md#the-root-updater) holds its trust boundary.
+- The Mac app's server finds the app it came from in its copy's `app-location` file. Install
+  Update downloads the disk image the feed names, checks its SHA-256, and starts
+  `deploy/macos/update-app.sh` from the copy in a session of its own. The script refuses an image
+  whose app is not signed by the installed app's Developer ID team, fails
+  `codesign --verify --deep --strict` against that team, is not accepted by `spctl` as notarized,
+  or carries another version than the feed named. Then it copies the new app beside the old one,
+  quits the window, swaps the two folders, and opens the new app, whose first open copies its
+  server and registers the agent again. An app with no Developer ID signature, such as a local
+  build, is refused, because there is nothing to compare with.
 - The `updates.state.*` rows are on the settings bundle's non-portable list.
 
 ### The release signing key

@@ -439,7 +439,7 @@ final class WebRuntimeBootstrapperTest extends TestCase
             new TemplateCopyFollow($presets, new PresetTemplateRepository($this->config, $this->logger), $resultHandler),
             $trackCopies,
             new StarterRuleCopyFollow(
-                new TitleTagRuleRepository(self::createStub(MainDatabase::class), $this->logger, new SqliteRunnerFactory(), $resultHandler),
+                new TitleTagRuleRepository(self::starterRuleDatabase(), $this->logger, new SqliteRunnerFactory(), $resultHandler),
                 new StarterRuleRepository(new IncludedTagSets($this->config, $this->logger)),
                 self::createStub(MediaWriteTransaction::class),
                 $resultHandler,
@@ -449,6 +449,21 @@ final class WebRuntimeBootstrapperTest extends TestCase
             launches: new LaunchLatch($this->runtimeDir),
         );
         $this->request = new Request('GET', '/', [], ['host' => 'bootbox:7676']);
+    }
+
+    /**
+     * A database that holds no saved copy of a starter rule, so the boot's starter rules follow
+     * nothing and finish, as on an install that has none.
+     */
+    private static function starterRuleDatabase(): MainDatabase
+    {
+        $db = new \App\Core\Database\SqliteConnection(':memory:');
+        $db->exec('CREATE TABLE tag_definitions (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, template_json TEXT NOT NULL DEFAULT \'\')');
+        $main = self::createStub(MainDatabase::class);
+        $main->method('getDb')->willReturn($db);
+        $main->method('getDatabasePath')->willReturn(':memory:');
+
+        return $main;
     }
 
     protected function tearDown(): void
@@ -537,6 +552,42 @@ final class WebRuntimeBootstrapperTest extends TestCase
             $this->bootstrapper->bootstrap();
             $this->bootstrapper->bootstrap();
             self::assertCount(4, $this->events, 'A run with no launch id records every boot, as before.');
+        } finally {
+            LaunchId::overrideForTests(null);
+        }
+    }
+
+    /**
+     * The launch work writes to the database, and a worker restarted by Release Idle Memory or a
+     * thread FrankenPHP adds boots again inside the same launch, so only the first boot of a launch
+     * seeds the presets and syncs the task catalog and the built-in task presets. A new launch, which
+     * every start of the service, every update, and every restore is, does it all again, and a run
+     * with no launch id, such as `php -S`, does it at every boot as before.
+     */
+    public function testAWorkerThatRestartsInTheSameLaunchRepeatsNoLaunchWork(): void
+    {
+        $this->csrf->expects(self::never())->method('ensureSessionToken');
+        $this->jobs->expects(self::never())->method('reconcileOrphanedActiveJobs');
+        $this->console->setEnabled(false);
+        $seeds = fn(): int => count(array_filter($this->bootCalls, static fn(mixed $call): bool => $call === ['preset', 'rename']));
+        try {
+            LaunchId::overrideForTests('launch-one');
+            $this->bootstrapper->bootstrap();
+            $this->bootstrapper->bootstrap();
+            self::assertSame(1, $seeds(), 'A worker restarted in the same launch seeds nothing.');
+            self::assertSame(1, $this->catalogSyncs, 'A worker restarted in the same launch syncs no task catalog.');
+            self::assertSame(1, $this->builtInSyncs, 'A worker restarted in the same launch syncs no built-in task presets.');
+
+            LaunchId::overrideForTests('launch-two');
+            $this->bootstrapper->bootstrap();
+            self::assertSame(2, $seeds(), 'A new launch seeds again.');
+            self::assertSame(2, $this->catalogSyncs);
+            self::assertSame(2, $this->builtInSyncs);
+
+            LaunchId::overrideForTests('');
+            $this->bootstrapper->bootstrap();
+            $this->bootstrapper->bootstrap();
+            self::assertSame(4, $this->catalogSyncs, 'A run with no launch id syncs at every boot, as before.');
         } finally {
             LaunchId::overrideForTests(null);
         }

@@ -29,6 +29,7 @@ use App\MediaServer\Notify\MediaServerNotifier;
 use App\MediaServer\WatchHistory\MediaServerWatchHistories;
 use App\MediaServer\WatchHistory\MediaServerWatchHistory;
 use App\MediaServer\WatchHistory\RunWatchAccounts;
+use App\MediaServer\WatchHistory\SavedWatchMark;
 use App\MediaServer\WatchHistory\UnreadWatchAccount;
 use App\MediaServer\WatchHistory\WatchAccount;
 use App\MediaServer\WatchHistory\WatchFileParts;
@@ -438,7 +439,10 @@ class WatchPutBackService
     /**
      * What waits for the files of one save and then makes their marks those of the save. The series
      * whose libraries still show them in two episode orders after the library scan are put back by
-     * episode, and the first such put back adds what it did to the notes.
+     * episode, and the first such put back adds what it did to the notes. So are the series whose
+     * libraries showed them in two episode orders when the history was saved, though they agree now,
+     * because a file then held the marks of one episode in one library and of another in the other,
+     * and putting both back on that file would give one episode the marks of two.
      *
      * @param list<WatchAccount> $accounts
      * @param list<string> $titlePaths
@@ -457,13 +461,15 @@ class WatchPutBackService
         }
         $scanned = false;
         $told = false;
+        $savedSplit = $this->savedInTwoOrders($save);
 
-        return function () use ($part, $save, $connection, $history, $baseUrl, $accounts, $titlePaths, $since, $files, $stop, $say, $pause, &$scanned, &$told, &$notes): Result {
+        return function () use ($part, $save, $connection, $history, $baseUrl, $accounts, $titlePaths, $since, $files, $stop, $say, $pause, $savedSplit, &$scanned, &$told, &$notes): Result {
             $waited = $this->awaitFiles($history, $connection, $baseUrl, $accounts, $save->seriesIds, $part, $titlePaths, $since, $stop, $say, $pause, $scanned);
             if ($waited->isFailure()) {
                 return $waited;
             }
-            $split = $waited->getValue()->seriesIds;
+            $shownSplit = $waited->getValue()->seriesIds;
+            $split = array_values(array_intersect($save->seriesIds, [...$shownSplit, ...$savedSplit]));
             $report = null;
             $lines = [];
             foreach ([[array_values(array_diff($save->seriesIds, $split)), false], [$split, true]] as [$seriesIds, $byEpisode]) {
@@ -485,13 +491,57 @@ class WatchPutBackService
                 }
                 $report = $report === null ? $restored->getValue() : $report->plus($restored->getValue());
             }
-            if ($split !== [] && !$told) {
+            if ($shownSplit !== [] && !$told) {
                 $told = true;
                 $notes[] = $this->byEpisodeNote($history, $connection, $baseUrl, $accounts, $waited->getValue(), $lines);
             }
 
             return Result::successWithObject($report ?? new WatchRestoreReport(), 'Marks put back.', LogLevel::Debug);
         };
+    }
+
+    /**
+     * The series of a save whose libraries showed them in two episode orders when it was made: a file
+     * held a mark under one key in one library and under another key in another. The save holds only
+     * what was watched, so this is the sign it can show, and it is the one that matters, because
+     * those two marks would meet on the file. A save made before the key and the library of each mark
+     * were kept tells none.
+     *
+     * @return list<string>
+     */
+    private function savedInTwoOrders(WatchHistorySave $save): array
+    {
+        // A series has an id of its own in each library, so the files are compared across series.
+        /** @var array<string, array<string, array<string, true>>> $keys keys by file and library */
+        $keys = [];
+        /** @var array<string, array<string, true>> $seriesOf series by file */
+        $seriesOf = [];
+        $read = $this->store->readMarks($save, static function (SavedWatchMark $mark) use (&$keys, &$seriesOf): void {
+            if ($mark->seriesId === '' || $mark->stateKey === '' || $mark->libraryId === '') {
+                return;
+            }
+            foreach ($mark->paths as $path) {
+                $keys[$path][$mark->libraryId][$mark->stateKey] = true;
+                $seriesOf[$path][$mark->seriesId] = true;
+            }
+        })->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return [];
+        }
+        $split = [];
+        foreach ($keys as $path => $libraries) {
+            $sets = array_map(static function (array $held): string {
+                $held = array_map(strval(...), array_keys($held));
+                sort($held);
+
+                return implode("\0", $held);
+            }, $libraries);
+            if (count(array_unique($sets)) > 1) {
+                $split += $seriesOf[$path];
+            }
+        }
+
+        return array_map(strval(...), array_keys($split));
     }
 
     /**
@@ -621,11 +671,14 @@ class WatchPutBackService
     }
 
     /**
-     * Waits until the server lists each file where it is now and several answers in a row are alike.
-     * A server that goes by an NFO file with the old number may show two files as one episode and list
-     * one of them, so after a while it is enough that it lists no name the files left.
-     * A server that shows none of the changes is asked once to scan, since a run that was stopped
-     * asked for nothing.
+     * Waits until the server lists each file where it is now, no library of it lists a file under a
+     * name the file left, and several answers in a row are alike. A library that still lists an old
+     * name has not read the rename yet, as when its library scan waits behind a long scan of its other
+     * series, and until it has, nothing tells whether it shows the series in another episode order
+     * than a library that has. A server that goes by an NFO file with the old number may show two
+     * files as one episode and list one of them, so after a while it is enough that it lists some of
+     * the files. A server that shows none of the changes, or still lists an old name, is sent one
+     * more library scan, since a run that was stopped asked for nothing.
      *
      * Two libraries that hold the same files may show a file as two episodes, and a server keeps
      * marks by the episode, so a file one library shows as the episode another file is in the other
@@ -663,9 +716,10 @@ class WatchPutBackService
             $items = array_merge(...array_values($bySeries));
             $listed = self::paths($items, $mapper);
             $missing = array_diff($expected, $listed);
+            $stale = array_intersect($part->left(), $listed) !== [];
             $split = LibrariesInTwoOrders::of($bySeries, $mapper);
             $elapsed = $this->clock->now() - $began;
-            $enough = $missing === [] || ($this->clock->now() - $since >= SettingsRegistry::WATCH_PUT_BACK_PARTIAL_SECONDS && array_intersect($part->left(), $listed) === [] && array_intersect($expected, $listed) !== []);
+            $enough = !$stale && ($missing === [] || ($this->clock->now() - $since >= SettingsRegistry::WATCH_PUT_BACK_PARTIAL_SECONDS && array_intersect($expected, $listed) !== []));
             $now = self::shape($items);
             $alike = $read->isSuccess() && $enough && $now === $before ? $alike + 1 : 0;
             $before = $now;
@@ -681,7 +735,7 @@ class WatchPutBackService
                 $this->logger->info('Asking ' . LogText::name($connection->name) . ' for a library scan of the series in each library, because it shows some of their files as other episodes in one library than in another.', LogCategory::forClass(self::class));
                 $this->notifier->rescanTitlesFor($connection->id, $titlePaths);
             }
-            if (!$asked && $missing !== [] && $elapsed >= SettingsRegistry::WATCH_PUT_BACK_ASK_AFTER_SECONDS) {
+            if (!$asked && ($missing !== [] || $stale) && $elapsed >= SettingsRegistry::WATCH_PUT_BACK_ASK_AFTER_SECONDS) {
                 $asked = true;
                 $this->logger->info('Asking ' . LogText::name($connection->name) . ' for a library scan of the renamed series again.', LogCategory::forClass(self::class));
                 $this->notifier->rescanTitlesFor($connection->id, $titlePaths);

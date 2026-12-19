@@ -28,6 +28,8 @@ final readonly class UpdateCheckState
      *                              publishes none for it
      * @param string $feedRefusal   why the last feed that was read was refused, or `''`
      * @param string $fileSha256    the SHA-256 that the feed named for that file, or `''`
+     * @param array<string, list<string>> $beforeYouUpdate what each released version asks before
+     *                              an update to it, by the version, as that release's feed named it
      */
     public function __construct(
         public string $checkedAt = '',
@@ -37,6 +39,7 @@ final readonly class UpdateCheckState
         public string $fileUrl = '',
         public string $feedRefusal = '',
         public string $fileSha256 = '',
+        public array $beforeYouUpdate = [],
     ) {}
 
     public function hasEverRun(): bool

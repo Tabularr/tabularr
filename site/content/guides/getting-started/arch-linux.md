@@ -148,6 +148,8 @@ A long answer stops and waits, so press `q` to get back to the prompt. The `Stat
 
 To upgrade, update the system with `sudo pacman -Syu`, download the newer package, and install it with `pacman -U` the same way. It restarts the running service and keeps your data.
 
+You can also choose *Install Update* on {page:Settings.Status} when it shows a new release. Tabularr's updater, which the package installed and which runs as root only when Tabularr asks, then installs the release with `pacman` and keeps your data, as [Install Update](../../manual/system-tasks/install-update.md) describes.
+
 ## If it does not start
 
 Another program may be using port 7676. The install then names that program. A service you start anyway waits and starts by itself once the port is free, so close that program. To give Tabularr another port instead, change its settings file. A new Arch install has no text editor, so the first command adds one. The second opens the settings file. Set `server.port` in `global_config` to another port and save. Save with Ctrl+O and Enter, and leave with Ctrl+X. A service that waits for the port starts on the new port within a few seconds of the save, and the third command is needed only when the service was not waiting, such as after you stopped it. When {page:Setup}'s *Automation* step added webhooks to Sonarr, Radarr, or Bazarr, {page:Settings.Status} then offers *Update Webhooks*, which moves those webhooks to the new port.

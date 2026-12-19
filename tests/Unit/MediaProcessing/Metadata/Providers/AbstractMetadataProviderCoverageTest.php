@@ -41,18 +41,20 @@ final class AbstractMetadataProviderCoverageTest extends TestCase
         self::assertTrue($provider->getMetadataResult($file)->isInvalidJsonFailure());
     }
 
-    public function testLegacyApiReturnsParsedCacheAndPreservesLargeIntegers(): void
+    public function testACachedReadIsParsedAndKeepsLargeIntegers(): void
     {
         [$provider, $file] = $this->cachedProvider('{"id":192495909934631237034160732006261390238,"duration":"12,018"}');
-        self::assertSame(['id' => '192495909934631237034160732006261390238', 'duration' => '12,018'], $provider->getMetadata($file));
+        $result = $provider->getMetadataResult($file);
+        self::assertTrue($result->isSuccess());
+        self::assertSame(['id' => '192495909934631237034160732006261390238', 'duration' => '12,018'], $result->getValue());
     }
 
-    public function testLegacyApiLogsInvalidJsonBeforeReturningEmpty(): void
+    public function testACachedReadThatIsNotJsonFailsWithTheParsersWords(): void
     {
-        $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects(self::once())->method('log')->with(self::anything(), JsonErrorText::of('{'), self::anything(), self::anything(), self::anything());
-        [$provider, $file] = $this->cachedProvider('{', $logger);
-        self::assertSame([], $provider->getMetadata($file));
+        [$provider, $file] = $this->cachedProvider('{');
+        $result = $provider->getMetadataResult($file);
+        self::assertTrue($result->isFailure());
+        self::assertSame(JsonErrorText::of('{'), $result->getMessage());
     }
 
     /** @return iterable<string, array{bool, bool}> */

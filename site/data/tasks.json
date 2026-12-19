@@ -260,8 +260,8 @@
             "when": "*Time Limit Per Run* ran out before the task reached the file."
         },
         "tool": {
-            "reason": "A tool it needs cannot run",
-            "when": "The file needs a tool from What it needs that cannot run on this machine. The task monitor names the tool and where to set it up."
+            "reason": "(tool) cannot run",
+            "when": "The file needs a tool from What it needs that cannot run on this machine. A tool that is not installed reads as such, and the line below says where to install it or set its location. The file is blocked, so Retry Blocked runs it again once the tool runs."
         }
     },
     "tasks": {
@@ -3092,8 +3092,20 @@
                     "when": "Every track whose title names a commentary already carries the commentary flag."
                 },
                 {
-                    "reason": "Each track whose title names a commentary was left, for the reason the report gives",
-                    "when": "Each track whose title names a commentary is one the title alone cannot settle: the Default track, the only audio track, or a title that says the track has no commentary. The report names each one, and a person marks it with Edit Tracks."
+                    "reason": "Left {count} tracks whose titles name a commentary, for {reasons} different reasons",
+                    "when": "Each track whose title names a commentary is one the title alone cannot settle, and the tracks give different reasons: the Default track, the only audio track, or a title that says the track has no commentary. A line for each track says which, and a person marks it with Edit Tracks. Where every track gives the same reason, that reason is the result instead."
+                },
+                {
+                    "reason": "A *Default* track's title names a commentary",
+                    "when": "The title of the *Default* track names a commentary, and a *Default* track is seldom one, so a person marks it with *Edit Tracks*."
+                },
+                {
+                    "reason": "The only audio track's title names a commentary",
+                    "when": "The title of the only audio track names a commentary, and a file's only audio track is seldom one, so a person marks it with *Edit Tracks*."
+                },
+                {
+                    "reason": "A title that names a commentary says the track has none",
+                    "when": "The title of the track names a commentary and says the track has none, such as \"No Commentary\"."
                 }
             ]
         },
@@ -5474,7 +5486,7 @@
                     "key": "normalize_text",
                     "label": "Repair Text Errors",
                     "type": "checkbox",
-                    "description": "Mistakes that no correct subtitle holds are repaired: characters that a wrong encoding broke, escape codes such as &amp; and \\N, italic tags that are never closed or are empty, and letters that OCR misread in English, such as l'm for I'm, yOu for you, and Dont for Don't. A subtitle from a disc or a streaming service stays as it is.",
+                    "description": "Mistakes that no correct subtitle holds are repaired: characters that a wrong encoding broke, escape codes such as &amp; and \\N, italic tags that are never closed or are empty, and letters that OCR misread in English, French, Swedish, or Spanish, such as l'm for I'm, yOu for you, Dont for Don't, and lci for Ici. A subtitle from a disc or a streaming service stays as it is.",
                     "default": true,
                     "heading": "Text Rewrites"
                 },
@@ -6351,8 +6363,36 @@
                     "when": "The video has no picture subtitle track."
                 },
                 {
-                    "reason": "No picture subtitle track of the video can be converted",
-                    "when": "No picture subtitle track of the video can be read: it is a VobSub track of a VOB or an MPG file, its language has no installed model, it is tagged undetermined, *Track Languages to Convert* leaves it out, or an SRT file of its name is already beside the video. A line for each track says which."
+                    "reason": "{count} picture subtitle tracks cannot be converted, for {reasons} different reasons",
+                    "when": "No picture subtitle track of the video can be converted, and the tracks give different reasons, such as one tagged undetermined and one whose language has no installed model. A line for each track says which. Where every track gives the same reason, that reason is the result instead."
+                },
+                {
+                    "reason": "The {container} file holds neither the language nor the colors of its VobSub subtitles, so Tabularr cannot read them",
+                    "when": "Every picture subtitle track of the video is a VobSub track of a VOB or an MPG file, which keeps neither, because a DVD keeps both in its IFO files."
+                },
+                {
+                    "reason": "Every picture subtitle track of the video is tagged undetermined",
+                    "when": "Every picture subtitle track of the video is tagged undetermined, so Tabularr does not know which model to read it with. *Set Languages of Undetermined Subtitle Tracks* reads the language."
+                },
+                {
+                    "reason": "*Track Languages to Convert* leaves out the language of every picture subtitle track",
+                    "when": "*Track Languages to Convert* leaves out the language of every picture subtitle track of the video."
+                },
+                {
+                    "reason": "Tabularr has no model to read {language}",
+                    "when": "Every picture subtitle track of the video is in a language Tabularr has no Tesseract model of."
+                },
+                {
+                    "reason": "Tesseract's {language} model is not installed",
+                    "when": "The model of the language of every picture subtitle track is not installed. The result says which button on Settings → Media Tools installs it."
+                },
+                {
+                    "reason": "A subtitle file of the name the SRT file would take is already beside the video",
+                    "when": "A subtitle file of the name each SRT file would take, such as `Movie.en.srt`, is already beside the video. The result names the file."
+                },
+                {
+                    "reason": "Tesseract read no text in the picture subtitles",
+                    "when": "Tesseract read no text in any picture subtitle track of the video, so no SRT file was written."
                 },
                 {
                     "reason": "The stored media information is older than the file",
@@ -8719,7 +8759,7 @@
                     "key": "normalize_text",
                     "label": "Repair Text Errors",
                     "type": "checkbox",
-                    "description": "Mistakes that no correct subtitle holds are repaired: characters that a wrong encoding broke, escape codes such as &amp; and \\N, italic tags that are never closed or are empty, and letters that OCR misread in English, such as l'm for I'm, yOu for you, and Dont for Don't. A subtitle from a disc or a streaming service stays as it is.",
+                    "description": "Mistakes that no correct subtitle holds are repaired: characters that a wrong encoding broke, escape codes such as &amp; and \\N, italic tags that are never closed or are empty, and letters that OCR misread in English, French, Swedish, or Spanish, such as l'm for I'm, yOu for you, Dont for Don't, and lci for Ici. A subtitle from a disc or a streaming service stays as it is.",
                     "default": true,
                     "heading": "Fix Text Rewrites",
                     "folded": true
@@ -15090,7 +15130,7 @@
         },
         "a41edb3f": {
             "label": "Install Update",
-            "description": "The newest release installer is downloaded, verified against the hash from the release feed, and run on Windows. Tabularr restarts on the new version.",
+            "description": "The newest release is downloaded, checked against the signed release feed, and installed, and Tabularr restarts on the new version.",
             "notice": "",
             "category": "system",
             "labels": [],
@@ -19485,8 +19525,24 @@
                     "when": "Every audio track of the file names its language."
                 },
                 {
-                    "reason": "Left {tracks} undetermined, for the reason the report gives",
-                    "when": "The file has undetermined audio tracks, and none of them takes a language in this run, for the reason the report gives for each one."
+                    "reason": "Left {count} undetermined audio tracks, for {reasons} different reasons",
+                    "when": "The file has undetermined audio tracks, none of them takes a language in this run, and the tracks give different reasons. A line for each track says which. Where every track gives the same reason, that reason is the result instead."
+                },
+                {
+                    "reason": "The language Tabularr heard is not the one the library names",
+                    "when": "Tabularr heard a language in each undetermined audio track, and a media manager or the title's original language names another."
+                },
+                {
+                    "reason": "Tabularr cannot tell the language of the undetermined audio",
+                    "when": "Nothing names a language for any undetermined audio track, such as a commentary, a title with no original language in the library, or several undetermined tracks of which only one can be in the original language."
+                },
+                {
+                    "reason": "A media manager names another language than the title's original language",
+                    "when": "The title's original language is known, and a media manager lists the file in another language, so each undetermined audio track could be a dub."
+                },
+                {
+                    "reason": "Nothing confirms that the undetermined audio is in the title's original language",
+                    "when": "Each undetermined audio track may be in the title's original language, and nothing confirms it: no media manager lists the file in that language, and the speech language model is not installed or heard nothing. *Allow Unconfirmed Languages* sets it."
                 },
                 {
                     "reason": "Track languages are set in MKV, MP4, and M4V files only. Convert this video to MKV first",
@@ -21476,7 +21532,7 @@
                     "key": "normalize_text",
                     "label": "Repair Text Errors",
                     "type": "checkbox",
-                    "description": "Mistakes that no correct subtitle holds are repaired: characters that a wrong encoding broke, escape codes such as &amp; and \\N, italic tags that are never closed or are empty, and letters that OCR misread in English, such as l'm for I'm, yOu for you, and Dont for Don't. A subtitle from a disc or a streaming service stays as it is.",
+                    "description": "Mistakes that no correct subtitle holds are repaired: characters that a wrong encoding broke, escape codes such as &amp; and \\N, italic tags that are never closed or are empty, and letters that OCR misread in English, French, Swedish, or Spanish, such as l'm for I'm, yOu for you, Dont for Don't, and lci for Ici. A subtitle from a disc or a streaming service stays as it is.",
                     "default": true,
                     "heading": "Text Rewrites"
                 },
@@ -21806,6 +21862,15 @@
                                 "setting": "tools.ffmpeg_path"
                             }
                         ]
+                    },
+                    {
+                        "files": "An undetermined PGS, VobSub, or DVB track",
+                        "tools": [
+                            {
+                                "name": "Tesseract",
+                                "setting": "tools.tesseract_path"
+                            }
+                        ]
                     }
                 ],
                 "file_types": [
@@ -21877,8 +21942,24 @@
                     "when": "Every subtitle track of the video carries a language, or the video has no subtitle track."
                 },
                 {
-                    "reason": "Every undetermined subtitle track is a picture subtitle Tabularr cannot read",
-                    "when": "Each undetermined subtitle track is a picture subtitle Tabularr cannot read yet, because Tesseract or its models are not installed on Settings → Media Tools. Edit Tracks sets its language by hand."
+                    "reason": "{count} undetermined subtitle tracks were left, for {reasons} different reasons",
+                    "when": "The undetermined subtitle tracks are left for different reasons, such as one Tabularr is not sure of and a picture subtitle that waits for Tesseract. A line for each track says which. Where every track gives the same reason, that reason is the result instead."
+                },
+                {
+                    "reason": "Tesseract is not installed",
+                    "when": "Each undetermined subtitle track is a picture subtitle, which Tabularr reads with Tesseract, and Tesseract is not installed. Its line on *Settings → Media Tools* says how to install it, and *Edit Tracks* sets a language by hand."
+                },
+                {
+                    "reason": "Tesseract cannot run",
+                    "when": "Each undetermined subtitle track is a picture subtitle, which Tabularr reads with Tesseract, and Tesseract cannot run, such as when no program is at the path set for it. The result says why."
+                },
+                {
+                    "reason": "Tesseract's English model is not installed",
+                    "when": "Each undetermined subtitle track is a picture subtitle, which Tesseract reads with a language model, and no model is installed. *Install* beside *Tesseract* on *Settings → Media Tools* installs the English one."
+                },
+                {
+                    "reason": "The undetermined picture subtitles hold no text to read",
+                    "when": "Each undetermined subtitle track is a picture subtitle of a format that holds no text Tesseract can read. *Edit Tracks* sets its language by hand."
                 },
                 {
                     "reason": "Tabularr is not sure of the language of any undetermined subtitle track",

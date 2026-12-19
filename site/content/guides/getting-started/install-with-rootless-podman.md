@@ -344,6 +344,27 @@ $ podman pull [[<the image from the download page>]]
 $ systemctl --user restart tabularr
 ```
 
+### Let Podman upgrade it
+
+Podman can fetch a newer image and restart Tabularr by itself once a day. Add this line under `[Container]` in the quadlet:
+
+```ini title="tabularr.container"
+AutoUpdate=registry
+```
+
+Then load the changed quadlet and turn on Podman's daily check:
+
+```console title="Terminal"
+$ systemctl --user daemon-reload
+$ systemctl --user enable --now podman-auto-update.timer
+```
+
+Podman then asks the registry once a day whether the image in the `Image` line changed, pulls it when it did, and restarts the service. The `Image` line needs the registry's name, as `ghcr.io/tabularr/tabularr:latest` has, and a tag that moves to each release, such as `latest`, because an image tagged with a version never changes. `podman auto-update --dry-run` shows what the next check would update.
+
+<!-- fold What does the timer do? -->
+A systemd timer starts a service at set times, as a scheduled task does on Windows. `podman-auto-update.timer` comes with Podman and starts `podman auto-update` each day, which looks at every container whose quadlet says `AutoUpdate=registry`. `--user` runs it as your own account, as the Tabularr service runs.
+<!-- /fold -->
+
 ## Remove it
 
 Stop the service and delete the quadlet. Your library files are never touched.

@@ -18,51 +18,38 @@ use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\DetachedProcess;
+use App\Core\ReleaseFile;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ProcessUtils;
 use App\Tools\Provisioning\HostPackageManager;
 
 /**
- * Fetches a release's setup.exe, proves it is the right file, and hands it to Windows.
+ * Installs a release from inside the app, by the route this installation has, which
+ * {@see route()} names.
  *
- * The verification is what makes this safe. It ends with an elevated, unattended installer
- * running on the user's machine, and the only thing between that and an arbitrary
- * executable is the SHA-256 from {@see UpdateFeed}, which reads it from a signed manifest. It
- * downloads to a staging name, hashes it, and only then lets anything else touch the file. A mismatch deletes the
- * file and reports. It is never run, never kept and never retried on its own.
+ * A Windows service runs the release's setup.exe itself, the Windows Desktop shape starts it
+ * through Windows' administrator prompt, a Windows service on an account that is not an
+ * administrator downloads and checks it and hands it over, a Linux package asks its root updater
+ * ({@see LinuxRootUpdate}), and the Mac app replaces itself with the app in the release's disk
+ * image ({@see MacAppUpdate}). A container, the Homebrew server, and a Linux package whose root
+ * updater is not installed are told how to install the release themselves, and
+ * {@see isSupportedOnThisPlatform()} keeps the button away from them.
  *
- * It runs on Windows alone, and specifically on the service install. A Linux package updates
- * through its package manager, from the repository the user added or from a downloaded file,
- * and a Docker install by pulling an image. A Windows installer would be wrong on both, so
- * {@see isSupportedOnThisPlatform()} gates the button rather than letting it fail with a
- * message. Those installs are still told a new version exists. See
- * {@see UpdateStatus::$canApply}.
+ * The verification is what makes this safe. Every route ends with a program that changes the
+ * installation, and the only thing between that and an arbitrary file is the SHA-256 from
+ * {@see UpdateFeed}, which reads it from a signed manifest. {@see download()} writes to a staging
+ * name, hashes it, and only then lets anything else touch the file. A mismatch deletes the file
+ * and reports. It is never run, never kept, and never retried on its own. The Linux route
+ * downloads nothing here, because its root updater reads the signed feed and checks the file
+ * itself and trusts nothing this process hands it but the channel.
  *
- * Windows has two install shapes and only one of them can finish this. The user-session
- * mode, which runs when the user logs in, is unelevated by design and cannot start setup.exe
- * at all, and neither can a service on an account that is not an administrator.
- * {@see handOffReason()} names both, and {@see launch()} refuses there and hands over the
- * verified file. The download half is identical in all of them.
- *
- * The spawned setup.exe first checks whether it may install, and {@see awaitOutcome()} reports
- * what it refused. Then it stops this service, because its `PrepareToInstall` stops the service
- * before replacing files, so the process that called this is about to be killed. Two
- * consequences shape the code below.
- *
- * The caller must write its terminal job state immediately after this returns. An orphaned
- * `running` row is the failure mode, and nothing later can clean it up because there is no
- * later.
- *
- * There is no post-restart verification here and there cannot be. Proving the app came back
- * requires a process that outlives the restart, and the only thing in that position is the
- * supervisor. The user reloading the page is the finish signal, as in every other
- * self-updating app of this shape.
- *
- * One limitation is accepted rather than fixed: the tray icon does not come back. setup.exe
- * stops it before replacing files, and the silent path never restarts it, because the
- * finish-page entry carries `skipifsilent`. A service running as LocalSystem cannot reach
- * into a user's interactive session to relaunch it, so the icon is gone until the next
- * sign-in. See docs/PACKAGING.md "Updates".
+ * The program the launch starts first checks whether it may install, and {@see awaitOutcome()}
+ * reports what it refused. Then it stops this service, so the process that called this is about
+ * to be killed, and the caller must write its terminal job state immediately after this returns.
+ * There is no check here that the app came back, because proving a restart needs a process that
+ * outlives it. The person reloading the page is the finish signal, as in every other
+ * self-updating app of this shape. docs/PACKAGING.md "Updates" describes every route.
  */
 /*
  * This class is deliberately not `final`. {@see UpdateService} asks it one question it
@@ -81,6 +68,9 @@ class UpdateInstaller
     /** Setup's own log, in {@see stagingDirectory()}. */
     private const string LOG_FILE = 'setup.log';
 
+    /** The Mac app update script's log, in {@see stagingDirectory()}. */
+    private const string MAC_LOG_FILE = 'update-app.log';
+
     /** How long to wait for Setup's outcome. Its checks take seconds, or a minute over a very large data folder. */
     private const int OUTCOME_WAIT_SECONDS = 900;
 
@@ -94,27 +84,94 @@ class UpdateInstaller
      */
     private const int SIZE_TOLERANCE_BYTES = 1_048_576;
 
+    /**
+     * @param HostPlatform|null $platform The host this runs on, or null to ask this one.
+     */
     public function __construct(
         private readonly HttpClient         $httpClient,
         private readonly LoggerInterface    $logger,
         private readonly HostPackageManager $packageManager,
         private readonly AdministratorToken   $administrator,
+        private readonly LinuxRootUpdate    $linuxRoot = new LinuxRootUpdate(),
+        private readonly MacAppUpdate       $macApp = new MacAppUpdate(),
+        private readonly ?HostPlatform      $platform = null,
     ) {}
+
+    /** How this installation installs a release when a person chooses Install Update. */
+    public function route(): UpdateRoute
+    {
+        $platform = $this->platform ?? HostPlatform::current();
+
+        return match (true) {
+            $platform->isWindows() && $this->handOffReason() !== null      => UpdateRoute::WindowsHandOff,
+            $platform->isWindows() && InstallShape::current()?->runsUnelevated() === true => UpdateRoute::WindowsPrompt,
+            $platform->isWindows()                                          => UpdateRoute::WindowsSetup,
+            $platform === HostPlatform::Linux && $this->linuxRoot->isInstalled() => UpdateRoute::LinuxPackage,
+            $platform === HostPlatform::MacOs && $this->macApp->isInstalled()    => UpdateRoute::MacApp,
+            default                                                         => UpdateRoute::None,
+        };
+    }
+
+    /**
+     * What Install Update does on this installation, as the sentence the Updates card shows
+     * before anyone chooses it, or '' where it hands the file over or does nothing.
+     */
+    public function installSentence(): string
+    {
+        $manager = match (true) {
+            $this->packageManager->releaseFile() === ReleaseFile::Deb  => 'apt',
+            $this->packageManager->releaseFile() === ReleaseFile::Arch => 'pacman',
+            $this->packageManager->distribution->usesZypper()          => 'zypper',
+            default                                                     => 'dnf',
+        };
+
+        return match ($this->route()) {
+            UpdateRoute::WindowsSetup => NameMark::fromStars('*Install Update* downloads the installer, checks it against the signed update feed, and runs it.'
+                . ' Tabularr stops while the installer runs and starts again on the new version.'),
+            UpdateRoute::WindowsPrompt => NameMark::fromStars('*Install Update* downloads the installer and checks it against the signed update feed, and then Windows asks you to allow it.'
+                . ' Tabularr stops while the installer runs and starts again on the new version.'),
+            UpdateRoute::LinuxPackage => NameMark::fromStars("*Install Update* has Tabularr's updater, which runs as root, check the release against the signed update feed and install it with {$manager}."
+                . " Tabularr stops while {$manager} installs it and starts again on the new version."),
+            UpdateRoute::MacApp => NameMark::fromStars("*Install Update* downloads the disk image, checks it against the signed update feed and Apple's notarization, and replaces this Tabularr app with the new one."
+                . ' Tabularr quits and opens again on the new version.'),
+            UpdateRoute::WindowsHandOff, UpdateRoute::None => '',
+        };
+    }
+
+    /**
+     * Asks a Linux package's root updater for the newest release on the channel.
+     *
+     * @return Result<string|null> The request's token, which {@see awaitRootUpdate()} takes.
+     */
+    public function requestRootUpdate(string $channel): Result
+    {
+        return $this->linuxRoot->request($channel);
+    }
+
+    /**
+     * Waits until the root updater says it checked the release and installs it next, or why it stopped.
+     *
+     * @return Result<string|null> The version it installs.
+     */
+    public function awaitRootUpdate(#[\SensitiveParameter] string $token): Result
+    {
+        return $this->linuxRoot->awaitOutcome($token);
+    }
 
     /**
      * Why this process cannot start an installer that needs administrator rights, as the start
      * of a sentence, or null when it can.
      *
-     * The Desktop shape's task is unelevated by design. A service on an account that is not an
-     * administrator holds no elevated token, and Setup started from it exits without
-     * installing, so the service shape alone does not say whether the launch can work. A
-     * token that cannot be read leaves the launch to try.
+     * A service on an account that is not an administrator holds no elevated token, runs in no
+     * person's session, and so has no administrator prompt to show, and Setup started from it
+     * exits without installing. The Desktop shape's task is unelevated too, but it runs in the
+     * person's own session, where {@see launch()} starts Setup through Windows' administrator
+     * prompt. A token that cannot be read leaves the launch to try.
      */
     public function handOffReason(): ?string
     {
-        $shape = InstallShape::current();
-        if ($shape !== null && $shape->runsUnelevated()) {
-            return 'This installation ' . $shape->selfDescription() . ', which is deliberately not elevated';
+        if (!($this->platform ?? HostPlatform::current())->isWindows() || InstallShape::current()?->runsUnelevated() === true) {
+            return null;
         }
         if ($this->administrator->isAdministrator() === false) {
             $account = getenv('USERNAME');
@@ -132,15 +189,10 @@ class UpdateInstaller
         return null;
     }
 
-    /**
-     * Whether this machine can install an update from inside the app.
-     *
-     * Windows is the whole test. The setup.exe path is the only self-update this app has,
-     * and a Linux install's updates come from its package manager.
-     */
+    /** Whether this installation can install an update from inside the app, by any {@see route()}. */
     public function isSupportedOnThisPlatform(): bool
     {
-        return HostPlatform::current()->isWindows();
+        return $this->route() !== UpdateRoute::None;
     }
 
     /**
@@ -162,6 +214,10 @@ class UpdateInstaller
      */
     public function download(Release $release, ReleaseArtifact $artifact, ?callable $onProgress = null): Result
     {
+        // The root updater downloads and checks its own copy, so nothing here may stand in for it.
+        if ($this->route() === UpdateRoute::LinuxPackage) {
+            return Result::invalidArgumentFailure('A Linux package downloads its update through its root updater.')->withCategory(LogCategory::forClass(self::class));
+        }
         $directory = $this->stagingDirectory();
         if (!is_dir($directory) && !@mkdir($directory, 0o755, true) && !is_dir($directory)) {
             return Result::fileSystemFailure(
@@ -172,7 +228,8 @@ class UpdateInstaller
         // Named for the release, so a directory left behind explains itself, and sanitized
         // because the version arrives from the feed and lands in a path.
         $safeVersion = (string) preg_replace('/[^A-Za-z0-9._-]/', '_', $release->version);
-        $target = $directory . DIRECTORY_SEPARATOR . 'Tabularr-' . $safeVersion . '-setup.exe';
+        $target = $directory . DIRECTORY_SEPARATOR . 'Tabularr-' . $safeVersion
+            . ($this->route() === UpdateRoute::MacApp ? '.dmg' : '-setup.exe');
         $partial = $target . '.part';
 
         // A previous attempt's leftovers. They are removed rather than resumed, because a
@@ -290,7 +347,7 @@ class UpdateInstaller
      *
      * @return Result<int|null> the pid
      */
-    public function launch(string $installerPath): Result
+    public function launch(string $installerPath, string $version = ''): Result
     {
         if (!is_file($installerPath)) {
             return Result::fileNotFoundFailure('The verified installer is gone: ' . LogText::path($installerPath))->withCategory(LogCategory::forClass(self::class));
@@ -308,11 +365,21 @@ class UpdateInstaller
         }
 
         $this->forgetEarlierOutcomes();
+        if ($this->route() === UpdateRoute::MacApp) {
+            return $this->launchOnMac($installerPath, $version);
+        }
         $program = self::resolved($installerPath);
         $directory = dirname($program) . DIRECTORY_SEPARATOR;
-        $command = '"' . $program . '" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
-            . ' /LOG="' . $directory . self::LOG_FILE . '"'
-            . ' /UPDATEOUTCOME="' . $directory . basename($this->outcomePath()) . '"';
+        $log = $directory . self::LOG_FILE;
+        $outcome = $directory . basename($this->outcomePath());
+        // The Desktop shape's server runs in the person's session with no elevated token, so
+        // start-update.ps1 asks Windows for its administrator prompt and starts Setup with the same
+        // arguments once the person answers Yes, or writes the refusal when they answer No.
+        $command = InstallShape::current()?->runsUnelevated() === true
+            ? 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'
+                . AppDataRoot::programRoot() . DIRECTORY_SEPARATOR . 'deploy' . DIRECTORY_SEPARATOR . 'windows' . DIRECTORY_SEPARATOR . 'start-update.ps1"'
+                . ' -Setup "' . $program . '" -Log "' . $log . '" -Outcome "' . $outcome . '"'
+            : '"' . $program . '" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG="' . $log . '" /UPDATEOUTCOME="' . $outcome . '"';
 
         $this->logger->notice(
             'Launching the installer. This service is about to be stopped and '
@@ -321,6 +388,31 @@ class UpdateInstaller
         );
 
         $spawn = DetachedProcess::spawnWindowsReturningPid($command, 'NUL', inheritHandles: false);
+        if ($spawn->isFailure()) {
+            return Result::commandFailure($spawn->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return $spawn;
+    }
+
+    /**
+     * Starts `deploy/macos/update-app.sh` on the checked disk image, in a session of its own,
+     * because the app it replaces stops this server.
+     *
+     * @return Result<int|null> the pid
+     */
+    private function launchOnMac(string $image, string $version): Result
+    {
+        $command = ProcessUtils::detachedShellCommandUnder(
+            $this->macApp->command($image, $version, $this->outcomePath()),
+            $this->stagingDirectory() . DIRECTORY_SEPARATOR . self::MAC_LOG_FILE,
+            MacAppUpdate::SHELL,
+            HostPlatform::MacOs,
+            ownSession: true,
+        );
+        $this->logger->notice('Starting the update script of the Mac app. This server is about to be stopped and replaced.', LogCategory::forClass(self::class));
+
+        $spawn = DetachedProcess::spawnPosix($command);
         if ($spawn->isFailure()) {
             return Result::commandFailure($spawn->getMessage())->withCategory(LogCategory::forClass(self::class));
         }
@@ -346,7 +438,7 @@ class UpdateInstaller
             $alive = ProcessUtils::isAlive($pid);
             $outcome = $this->readOutcome();
             if ($outcome !== null && $outcome->refused) {
-                return Result::commandFailure(self::refusalSentence($outcome->reason), LogLevel::Warning)
+                return Result::commandFailure($this->refusalSentence($outcome->reason), LogLevel::Warning)
                     ->withCategory(LogCategory::forClass(self::class));
             }
             if ($outcome !== null) {
@@ -354,8 +446,8 @@ class UpdateInstaller
             }
             if (!$alive) {
                 return Result::commandFailure(
-                    'Setup ended without installing the update and gave no reason. Its log is '
-                    . LogText::path($this->stagingDirectory() . '/' . self::LOG_FILE),
+                    ($this->route() === UpdateRoute::MacApp ? 'The update script of the Mac app' : 'Setup') . ' ended without installing the update and gave no reason. Its log is '
+                    . LogText::path($this->stagingDirectory() . '/' . ($this->route() === UpdateRoute::MacApp ? self::MAC_LOG_FILE : self::LOG_FILE)),
                     LogLevel::Warning,
                 )->withCategory(LogCategory::forClass(self::class));
             }
@@ -371,8 +463,12 @@ class UpdateInstaller
      */
     public function lastRefusal(): string
     {
+        if ($this->route() === UpdateRoute::LinuxPackage) {
+            return $this->linuxRoot->lastRefusal();
+        }
         $outcome = $this->readOutcome();
-        return $outcome !== null && $outcome->refused ? self::refusalSentence($outcome->reason) : '';
+
+        return $outcome !== null && $outcome->refused ? $this->refusalSentence($outcome->reason) : '';
     }
 
     /**
@@ -392,9 +488,11 @@ class UpdateInstaller
         return $path;
     }
 
-    private static function refusalSentence(string $reason): string
+    private function refusalSentence(string $reason): string
     {
-        return $reason === '' ? 'Setup did not install the update.' : 'Setup did not install the update. ' . $reason;
+        $sentence = $this->route() === UpdateRoute::MacApp ? 'The update script of the Mac app did not install the update.' : 'Setup did not install the update.';
+
+        return $reason === '' ? $sentence : $sentence . ' ' . $reason;
     }
 
     /** Removes every outcome file an earlier Setup wrote, whichever version started it. */
@@ -444,7 +542,7 @@ class UpdateInstaller
         // a caller builds one with a forward slash.
         $keepName = $keep === '' ? '' : basename($keep);
 
-        foreach (['*.exe', '*.part'] as $pattern) {
+        foreach (['*.exe', '*.dmg', '*.part'] as $pattern) {
             foreach (glob($directory . $pattern) ?: [] as $file) {
                 if ($keepName !== '' && basename($file) === $keepName) {
                     continue;
@@ -459,7 +557,7 @@ class UpdateInstaller
     public function unsupportedPlatformFailure(): Result
     {
         return Result::invalidArgumentFailure(
-            'Tabularr installs its own updates only on Windows. '
+            'This installation cannot install its own updates. '
             . $this->packageManager->appUpdate()->sentence() . '.',
             LogLevel::Warning,
         )->withCategory(LogCategory::forClass(self::class));

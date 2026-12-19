@@ -33,14 +33,14 @@ class TitleFoldRepository
 
     /**
      * Each item of the title that holds a file, with what finds its counterpart on another
-     * title: its kind, part, extra key and ordered season and episode numbers.
+     * title: its kind, part, extra key and ordered season and episode numbers, with each disc's edition.
      *
-     * @return Result<list<array{id: int, kind: string, part: int, extraKey: ?string, video: ?int, film: bool, entries: list<array{volume: ?int, entry: int}>}>>
+     * @return Result<list<array{id: int, kind: string, part: int, extraKey: ?string, video: ?int, film: bool, entries: list<array{volume: ?int, edition: string, entry: int}>}>>
      */
     public function findItemsWithFiles(int $titleId): Result
     {
         $read = $this->runner->fetchAll(
-            'SELECT mi.id, mi.kind, mi.part_number, mi.extra_key, mi.video_item_id, mv.number AS volume_number, me.number AS entry_number,
+            'SELECT mi.id, mi.kind, mi.part_number, mi.extra_key, mi.video_item_id, mv.number AS volume_number, mv.edition AS edition, me.number AS entry_number,
                     (SELECT mt.kind FROM media_titles mt WHERE mt.id = mi.media_title_id) AS title_kind
                FROM media_items mi
                LEFT JOIN media_entry_items mei ON mei.media_item_id = mi.id
@@ -57,7 +57,7 @@ class TitleFoldRepository
             return $read;
         }
 
-        /** @var array<int, array{id: int, kind: string, part: int, extraKey: ?string, video: ?int, film: bool, entries: list<array{volume: ?int, entry: int}>}> $items */
+        /** @var array<int, array{id: int, kind: string, part: int, extraKey: ?string, video: ?int, film: bool, entries: list<array{volume: ?int, edition: string, entry: int}>}> $items */
         $items = [];
         foreach ($read->getValue() as $row) {
             $id = RowCast::int($row['id'] ?? null);
@@ -72,7 +72,7 @@ class TitleFoldRepository
             ];
             $entry = RowCast::nullableInt($row['entry_number'] ?? null);
             if ($entry !== null) {
-                $items[$id]['entries'][] = ['volume' => RowCast::nullableInt($row['volume_number'] ?? null), 'entry' => $entry];
+                $items[$id]['entries'][] = ['volume' => RowCast::nullableInt($row['volume_number'] ?? null), 'edition' => RowCast::string($row['edition'] ?? null), 'entry' => $entry];
             }
         }
 
@@ -321,7 +321,7 @@ class TitleFoldRepository
                FROM media_entries fe
                JOIN media_volumes fv ON fv.id = fe.media_volume_id
                JOIN metadataprovider_entry_matches m ON m.media_entry_id = fe.id AND (m.state = 'person' OR m.set_aside_answer_json IS NOT NULL)
-               JOIN media_volumes kv ON kv.media_title_id = :to AND kv.number IS fv.number
+               JOIN media_volumes kv ON kv.media_title_id = :to AND kv.number IS fv.number AND kv.edition = fv.edition
                JOIN media_entries ke ON ke.media_volume_id = kv.id AND ke.number = fe.number
               WHERE fe.media_title_id = :from
              ON CONFLICT (media_entry_id, service) DO UPDATE SET state = excluded.state, provider_id = excluded.provider_id,

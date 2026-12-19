@@ -3329,4 +3329,39 @@ final class AppStartSurfaceDeploymentTest extends TestCase
         self::assertStringNotContainsString('reconciled when it next starts', $tray);
         self::assertStringNotContainsString('hard restart', $tray);
     }
+
+    /**
+     * An update the Desktop shape started from the app runs Setup silently, and the finish page's
+     * entries skip a silent run, so two entries of their own start the Server's task and the tray
+     * icon again once the files are in place. The task runs as the account it was registered for,
+     * whoever approved the administrator prompt, and the tray only where the person kept it.
+     */
+    /**
+     * An in-app update of the Desktop shape starts the Server's task and the tray again after
+     * post-install.ps1 registered the task, and not from [Run], which Inno Setup runs before
+     * ssPostInstall, when the task does not exist yet, as a Windows 11 lab guest showed.
+     */
+    public function testAnInAppDesktopUpdateStartsTheServerAndTheTrayAgain(): void
+    {
+        $iss = $this->read('deploy/windows/installer/tabularr.iss');
+        $run = substr($iss, (int) strpos($iss, "\n[Run]"), (int) strpos($iss, "\n[", (int) strpos($iss, "\n[Run]") + 1) - (int) strpos($iss, "\n[Run]"));
+
+        self::assertStringNotContainsString('IsInAppDesktopUpdate', $run);
+        self::assertMatchesRegularExpression(
+            "/procedure StartDesktopAgainAfterInAppUpdate\\(\\);.*?if not IsInAppDesktopUpdate\\(\\) then\\s+Exit;"
+            . ".*?Exec\\(ExpandConstant\\('\\{sys\\}\\\\schtasks\\.exe'\\), '\\/Run \\/TN \"\\{#TaskName\\}\"'"
+            . ".*?if WizardIsTaskSelected\\('trayicon'\\) then\\s+if not ExecAsOriginalUser\\(ExpandConstant\\('\\{win\\}\\\\explorer\\.exe'\\), '\"' \\+ ExpandConstant\\('\\{commonstartup\\}\\\\\\{#AppName\\} Tray\\.lnk'\\)/s",
+            $iss,
+        );
+
+        $exited = (int) strpos($iss, "Log('post-install.ps1 exited with code '");
+        $call = (int) strpos($iss, "  if ResultCode = 0 then\n    StartDesktopAgainAfterInAppUpdate();");
+        self::assertGreaterThan(0, $exited);
+        self::assertGreaterThan($exited, $call, 'The restart follows post-install.ps1, which registers the task.');
+
+        self::assertMatchesRegularExpression(
+            "/function IsInAppDesktopUpdate\\(\\): Boolean;\nbegin\n\\s+Result := ShapeIsDesktop\\(\\) and \\(ExpandConstant\\('\\{param:UPDATEOUTCOME\\|\\}'\\) <> ''\\);\nend;/",
+            $iss,
+        );
+    }
 }

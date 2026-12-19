@@ -225,6 +225,7 @@ final class IdleMemoryReleaserTest extends TestCase
             function (int $microseconds): void {
                 $this->sleeps[] = $microseconds;
                 $this->readingsAtSleep[] = $this->webReadings;
+                $this->clock->advance($microseconds / 1_000_000);
             },
         );
     }
@@ -505,6 +506,8 @@ final class IdleMemoryReleaserTest extends TestCase
         $this->scriptResponses(
             ['worker_id' => 'w1', 'released' => true, 'freed_bytes' => 33_850_000, 'restarts' => true],
             ['worker_id' => 'w2', 'released' => true, 'freed_bytes' => 33_850_000, 'restarts' => true],
+            ['worker_id' => 'n1', 'released' => false, 'reason' => 'active'],
+            ['worker_id' => 'n2', 'released' => false, 'reason' => 'active'],
         );
         $this->webMemory = [334_000_000, 282_000_000];
         $releaser = $this->releaser(presenceAnswer: false, fileSettings: ['server.worker_count' => 2]);
@@ -519,12 +522,63 @@ final class IdleMemoryReleaserTest extends TestCase
         );
         self::assertSame([334_000_000, 282_000_000], [$result->getValue()->webBytesBefore, $result->getValue()->webBytesAfter]);
         self::assertSame(2, $result->getValue()->workersRestarting);
-        self::assertSame(
-            [SettingsRegistry::IDLE_RELEASE_RESTART_SETTLE_SECONDS * 1_000_000],
-            $this->sleeps,
-            'The second reading waits for the workers that restart.',
+        self::assertSame(2, $this->webReadings, 'The first reading is taken before the probes and the second once the workers are back.');
+    }
+
+    /**
+     * The second reading waits until every worker that restarts answers again, because a worker
+     * that is still starting holds less than it will once it serves. On a Debian 13 guest whose
+     * restarted workers took 9 s to come back, a reading 5 s after the release wrote 229.11 MB,
+     * while the server held 249.1 MB once they were back. A worker that answers is a new one,
+     * because a restarted worker answers with an ID the release has not met.
+     */
+    public function testTheSecondReadingWaitsUntilTheWorkersThatRestartAnswerAgain(): void
+    {
+        $this->scriptResponses(
+            ['worker_id' => 'w1', 'released' => true, 'restarts' => true],
+            ['worker_id' => 'w2', 'released' => true, 'restarts' => true],
+            // The first round after the release meets only one of the restarted workers.
+            ['worker_id' => 'n1', 'released' => false, 'reason' => 'active'],
+            ['worker_id' => 'n1', 'released' => false, 'reason' => 'active'],
+            ['worker_id' => 'n1', 'released' => false, 'reason' => 'active'],
+            ['worker_id' => 'n2', 'released' => false, 'reason' => 'active'],
         );
-        self::assertSame([1], $this->readingsAtSleep, 'The first reading is taken before the probes and the second after the wait.');
+        $this->webMemory = [300_000_000, 250_000_000];
+
+        $outcome = $this->outcomeOf($this->releaser(presenceAnswer: false, fileSettings: ['server.worker_count' => 2]));
+
+        self::assertSame([2, 2, 2], $this->rounds, 'One round releases, and two rounds wait until both new workers answer.');
+        self::assertSame([1], $this->readingsAtSleep, 'Only the round that met one worker is followed by a pause, and nothing is read before both are back.');
+        self::assertSame(2, $this->webReadings);
+        self::assertSame(250_000_000, $outcome->webBytesAfter);
+        foreach (array_slice($this->calls, 2) as $call) {
+            self::assertSame(30 * 60, $call['body']['only_if_idle_seconds'] ?? null, 'A worker that is asked whether it is back is asked with the idle window, so a new worker refuses to release.');
+        }
+    }
+
+    /**
+     * A worker that does not come back within the wait leaves the second reading unknown, because a
+     * reading taken while it starts says less than the server will hold.
+     */
+    public function testWorkersThatDoNotComeBackLeaveTheSecondReadingUnknown(): void
+    {
+        $this->scriptResponses(
+            ['worker_id' => 'w1', 'released' => true, 'restarts' => true],
+            ['worker_id' => 'w2', 'released' => true, 'restarts' => true],
+        );
+        $this->webMemory = [300_000_000, 250_000_000];
+
+        $result = $this->releaser(presenceAnswer: false, fileSettings: ['server.worker_count' => 2])->releaseIfIdle();
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame(1, $this->webReadings, 'No second reading is taken.');
+        self::assertNull($result->getValue()->webBytesAfter);
+        self::assertStringEndsWith('The web server\'s memory could not be read, so what the release gave back is not known.', $result->getMessage());
+        self::assertLessThanOrEqual(
+            SettingsRegistry::IDLE_RELEASE_RESTART_WAIT_SECONDS * 1_000_000,
+            array_sum($this->sleeps),
+            'The pauses together stay within the wait.',
+        );
     }
 
     /** A release without a restart reads the web server again at once, and an unreadable server is named. */

@@ -502,7 +502,9 @@ class MediaIdentityRepository
     }
 
     /**
-     * The media_volumes row for a title id and a number, or null when there is none.
+     * The media_volumes row for a title id, a number, and an edition, or null when there is none. The
+     * edition is empty for every season and film and for an album's own release, and names another
+     * release of an album, as {@see \App\Core\Files\AlbumEditions} decides.
      *
      * NULL is matched explicitly, because SQLite's UNIQUE constraint treats NULLs as distinct,
      * and one shared NULL-number volume per title is what an unknown ordinal resolves to.
@@ -512,7 +514,7 @@ class MediaIdentityRepository
      *
      * @return Result<int|null>
      */
-    public function findMediaVolume(int $mediaTitleId, ?int $number): Result
+    public function findMediaVolume(int $mediaTitleId, ?int $number, string $edition = ''): Result
     {
         if ($mediaTitleId < 1) {
             return Result::successWithNullableInt(null);
@@ -521,10 +523,12 @@ class MediaIdentityRepository
         $fetchResult = $this->sqliteStatementRunner->fetchOne(
             'SELECT id FROM media_volumes
              WHERE media_title_id = :media_title_id
-               AND ((number IS NULL AND :number IS NULL) OR number = :number)',
+               AND ((number IS NULL AND :number IS NULL) OR number = :number)
+               AND edition = :edition',
             [
                 ':media_title_id' => [$mediaTitleId, SQLITE3_INTEGER],
                 ':number'         => [$number, $number === null ? SQLITE3_NULL : SQLITE3_INTEGER],
+                ':edition'        => [$edition, SQLITE3_TEXT],
             ],
             'findMediaVolume',
             LogCategory::forClass(self::class),
@@ -540,11 +544,11 @@ class MediaIdentityRepository
     /**
      * Finds or creates the media_volumes row for a title id and a number, where the number is
      * the season or disc ordinal. NULL means the ordinal is unknown and gives one shared
-     * NULL-number group per title.
+     * NULL-number group per title. The edition is the one {@see findMediaVolume()} names.
      */
-    public function findOrCreateMediaVolume(int $mediaTitleId, ?int $number, string $now): int
+    public function findOrCreateMediaVolume(int $mediaTitleId, ?int $number, string $now, string $edition = ''): int
     {
-        $existing = $this->findMediaVolume($mediaTitleId, $number);
+        $existing = $this->findMediaVolume($mediaTitleId, $number, $edition);
         if ($existing->isFailure()) {
             return 0;
         }
@@ -554,8 +558,8 @@ class MediaIdentityRepository
         }
 
         $insert = $this->db->prepare(
-            'INSERT INTO media_volumes (media_title_id, number, name, created_at, updated_at)
-             VALUES (:media_title_id, :number, NULL, :created_at, :updated_at)',
+            'INSERT INTO media_volumes (media_title_id, number, name, edition, created_at, updated_at)
+             VALUES (:media_title_id, :number, NULL, :edition, :created_at, :updated_at)',
         );
         if ($insert === false) {
             $this->logger->error('findOrCreateMediaVolume insert prepare failed: ' . $this->db->lastErrorMsg(), LogCategory::forClass(self::class));
@@ -563,12 +567,13 @@ class MediaIdentityRepository
         }
         $insert->bindValue(':media_title_id', $mediaTitleId, SQLITE3_INTEGER);
         SqliteBinder::bindIntOrNull($insert, ':number', $number);
+        $insert->bindValue(':edition', $edition, SQLITE3_TEXT);
         $insert->bindValue(':created_at', $now, SQLITE3_TEXT);
         $insert->bindValue(':updated_at', $now, SQLITE3_TEXT);
         if ($this->sqliteStatementRunner->executeWrite($insert, 'findOrCreateMediaVolume insert', LogCategory::forClass(self::class)) === false) {
             // A concurrent creator may have won the unique-key race, so this re-reads before
             // reporting failure and identity creation stays stable.
-            $winner = $this->findMediaVolume($mediaTitleId, $number);
+            $winner = $this->findMediaVolume($mediaTitleId, $number, $edition);
             if ($winner->isFailure()) {
                 return 0;
             }

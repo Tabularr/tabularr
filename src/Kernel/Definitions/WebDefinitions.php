@@ -207,7 +207,8 @@ final class WebDefinitions
                 ->constructorParameter('uiPresetRepository', get(\App\MediaTable\Presets\UiPresetRepository::class))
                 ->constructorParameter('resultHandler', get(ResultHandler::class))
                 ->constructorParameter('connectionPreflight', get(\App\Tasks\Execution\TaskConnectionPreflight::class))
-                ->constructorParameter('config', get(\App\Config\Config::class)),
+                ->constructorParameter('config', get(\App\Config\Config::class))
+                ->constructorParameter('taskNeeds', get(\App\Tasks\Execution\TaskNeeds::class)),
             \App\Web\Presenters\LogViewerToolbar::class        => autowire(),
             TrackEditPreviewService::class                    => autowire(),
             \App\Web\Services\TrackEditor\TrackPresetResultPresenter::class => autowire(),

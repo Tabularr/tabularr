@@ -1385,14 +1385,15 @@ Subtitles to SRT Files repairs what Tesseract read with too, so `TextErrors` cou
 misreading the OCR task repairs and the two never repair differently. A repair joins that list
 only when it changes no line of 400,000 typed subtitle lines of its language, whole or wrapped
 into two lines, and one that changes typed lines stays in `OcrRepairs`, which only the OCR task
-makes. The fixer makes them only in English text, as `EnglishRepairRule` decides: a name that claims English
-gets the repairs, a name that claims another language does not, and a name that claims no
-language gets them when `TextLanguageDetector` reads the cues' text as English or reads too
-little of it to name a language. The rule takes `LanguageDetection::nameableLanguage()`, even
-when `isReliable()` says the detector is not sure, because Croatian and Serbian read too alike to
-tell apart and neither is English. The facts know no name, so `SubtitleContentFactsReader` gives
-the checks the same nameable language, and a correct subtitle in Italian, Polish, or Croatian,
-which write "i" as a word, raises no `TextErrors`, named or not. In a subtitle that gets those
+makes. `OcrMisreadings::of()` holds a list for English, French, Swedish, and Spanish, keyed by the
+ISO 639-2 code Tesseract's models use, and the fixer takes the list of the language
+`RepairLanguageRule` decides: the language `TextLanguageDetector` reads the cues' text as when
+`isReliable()` says it is sure, whatever the name claims, and otherwise the language the name
+claims, with `.enm` read as English. A subtitle neither names gets no list, so a French repair
+never reaches English text, and a correct subtitle in Italian or Polish, which write "i" as a
+word, is never given the English list. The facts know no name, so `SubtitleContentFactsReader`
+gives the checks `LanguageDetection::nameableLanguage()` in place of a name, and a text too short
+to name a language gets no list there, where the fixer reads the name. In a subtitle that gets those
 repairs, the fixer also writes back as music notes the question marks that a code page with no
 music note, such as Windows-1252, left in their place, as in `?if it told that i love`, which
 `LostMusicNotes` decides once for the whole subtitle. It reads the cues as they were before the
@@ -1668,7 +1669,15 @@ it again.
 | `SubtitleComparison::syncNote()` | The note of Basic Sync's step: the found sentence, the sentence that Tabularr is extracting the reference, or nothing for an unsure answer, too few lines, or no reference. |
 
 A found answer replaces the length check's frame rate button, because it names the speed with
-the offset. `Unsure` and too few lines are notes: Neutral alerts that keep the green check.
+the offset. `Unsure` and too few lines are notes: Neutral alerts that keep the green check, and
+only until the subtitle is checked against the audio. `NewSubtitleRows` passes `audioChecked` to
+`SubtitleRowFacts::describe()` when the row's `SpeechCheckRow` holds a check that ran, whatever it
+found, and `facts()` then leaves out a comparison whose `isNote()` is true, so the row's notes,
+every alert's tooltip, the Alerts filter, and a live update all say nothing of it, because the
+audio answers what the comparison left open. While the check waits or has not been asked for, as
+with Check New Subtitles Against the Audio at When Asked, the note stays, and a comparison that
+found an offset or a change of speed stays either way. The row is drawn again when the check ends,
+as `SpeechCheckFollowUp` asks.
 `NoReference` is kept like any answer, so the video is not looked at again on every request, but
 `SubtitleComparison::shows()` is false for it and the row shows no timing fact, because only a
 comparison that ran has something to say. The row's Basic Sync button opens Edit Subtitles with `speed` and `offset` in the

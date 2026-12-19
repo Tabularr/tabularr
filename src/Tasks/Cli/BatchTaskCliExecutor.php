@@ -24,6 +24,7 @@ use App\Tasks\Execution\Models\TaskTerminalVerdict;
 use App\Tasks\Execution\Support\BatchRunStages;
 use App\Tasks\Execution\Support\TaskOptionApplier;
 use App\Tasks\Execution\TaskJobLifecycle;
+use App\Tasks\Execution\TaskNeeds;
 use App\Tasks\Execution\WorkerMemoryLimit;
 use App\Tasks\Scripts\ScriptTaskLoader;
 
@@ -49,6 +50,8 @@ final class BatchTaskCliExecutor
         private readonly JobSettingsRepository $jobSettingsRepository,
         private readonly WorkerMemoryLimit     $memoryLimit,
         private readonly LibraryChangeBroadcaster $libraryChangeBroadcaster,
+        /** What the run checks before its first file, of the tools and models its files need, as a run from the queue does. */
+        private readonly ?TaskNeeds $taskNeeds = null,
     ) {}
 
     /**
@@ -167,7 +170,7 @@ final class BatchTaskCliExecutor
         // Run the BatchProcessor.
         try {
             $this->batchProcessorFactory
-                ->create($processorInterface, $progressListener)
+                ->create($processorInterface, $progressListener, startNeeds: $this->taskNeeds?->forRun($definition, $processorInterface))
                 ->run($taskJobId ?? 0);
             // @phpstan-ignore-next-line (delegated to handleBatchException, which logs + re-throws)
         } catch (\Throwable $e) {

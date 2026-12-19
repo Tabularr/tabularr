@@ -100,6 +100,12 @@ A restore stops if the backup taken before it fails. Turning {setting:backups.au
 
 A restore won't start while a task is running, because what the task does after the restore would be lost. The message names the running tasks. Let them finish, or stop them on the *Tasks* page, and restore again. Tasks that are only waiting in the queue don't stop a restore, because they are part of the database the restore replaces.
 
+### Set-aside files
+
+Going back to an older version, restoring a backup when Tabularr stops at its database, and starting a new database there each move the file they replace aside rather than delete it, with a name that holds `.set-aside-` and the date and time in UTC, such as `tabularr.db.set-aside-20261219-000021`. Under the backups, a second list shows each such file of the library database and `runtime.db` in the `databases` folder, and of `config.json` in the data folder, with its date and its size, which counts the `-wal`, `-shm`, and journal files beside it. The list shows only when there are such files.
+
+Tabularr never deletes a set-aside file itself, because it can be the only copy of what a newer version recorded. *Delete* on a row deletes that file and the files beside it that belong to it, after asking, and nothing else. When the system refuses the delete, for example because the file is read-only, the list says why.
+
 ### Where the libraries and connections are kept
 
 Tabularr keeps your libraries and connections in its database, with everything you set for each of them. After every change, it also writes a copy of them to `libraries-and-connections.json` in the data folder, beside `config.json`. A new database takes them from that copy, so they are still there after you start a new database with *Start New Database* or after the database is lost. The copy holds every connection's API key, so keep it as private as a backup.
