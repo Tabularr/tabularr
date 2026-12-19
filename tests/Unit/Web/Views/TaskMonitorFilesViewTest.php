@@ -27,6 +27,18 @@ final class TaskMonitorFilesViewTest extends TestCase
         }
     }
 
+    /**
+     * A running task shows its list once it has found every file, because the rows of a list that
+     * is still being found are held back, so the state never promises files as they are found.
+     */
+    public function testARunStillFindingFilesSaysTheListAppearsOnceItsFilesAreFound(): void
+    {
+        $html = $this->render($this->createJob(scopeFileCount: 0, total: 0, status: 'running'));
+
+        self::assertStringContainsString('Finding files', $html);
+        self::assertStringContainsString('The file list appears here once the task has found its files.', $html);
+    }
+
     public function testAnEarlyFailureIsNotAnEmptyLibrary(): void
     {
         $html = $this->render($this->createJob(scopeFileCount: 0, total: 0, status: 'failed'));

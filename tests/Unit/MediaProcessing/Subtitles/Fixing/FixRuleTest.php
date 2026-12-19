@@ -26,7 +26,7 @@ use Tests\Support\Subtitles\FixPreviewFactory;
 final class FixRuleTest extends TestCase
 {
     /** The files whose text rules each name a case of FixRule. */
-    private const array RULE_FILES = ['CueTextTransformer.php', 'SrtFile.php'];
+    private const array RULE_FILES = ['CueTextTransformer.php', 'SrtFile.php', 'OcrMisreadings.php'];
 
     private ?FixPreview $preview = null;
 

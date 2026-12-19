@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Config;
 
+use App\Config\Cli\NamedFilePages;
+
 /**
  * The engine baseline for every master run option, which is tier 1 of the precedence chain
  * documented in {@see \App\Config\Cli\RunOptions::applyMasterDefaults()}.
@@ -81,6 +83,9 @@ class CliOptions
     private bool $walksWhereTheLibraryLacksFiles = false;
     /** The dry run a worker run carries out for real, which it keeps its File List Source from, or null. */
     private ?int $realRunOfJobId = null;
+
+    /** The files the run names a page at a time in place of its list of files, or null. */
+    private ?NamedFilePages $namedFilePages = null;
     private bool $showProgress = true;
     /** Collect and print the PerfTrace per-segment breakdown at the end of a run, under `--perf-trace`. */
     private bool $perfTrace = false;
@@ -536,6 +541,16 @@ class CliOptions
     public function setRealRunOfJobId(?int $realRunOfJobId): void
     {
         $this->realRunOfJobId = $realRunOfJobId;
+    }
+
+    public function getNamedFilePages(): ?NamedFilePages
+    {
+        return $this->namedFilePages;
+    }
+
+    public function setNamedFilePages(?NamedFilePages $namedFilePages): void
+    {
+        $this->namedFilePages = $namedFilePages;
     }
 
     public function setShowProgress(bool $showProgress): void
