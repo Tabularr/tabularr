@@ -27,6 +27,7 @@ use App\Tasks\User\Manage\MoveToTrash;
 use App\Tasks\User\Metadata\ExportArtwork;
 use App\Tasks\User\Metadata\WriteNfoFiles;
 use App\Tasks\User\Rename\RenameFromTemplate;
+use App\Tasks\User\Subtitles\AddSrtTrackFromImageBasedSubtitles;
 use App\Tasks\User\Subtitles\ConvertEmbeddedPictureSubtitlesToSrtFiles;
 use App\Tasks\User\Subtitles\SetLanguagesOfUndeterminedSubtitleTracks;
 use App\Tools\Provisioning\OcrModelCatalog;
@@ -217,6 +218,29 @@ final class TaskDefinitionPresenterTest extends TestCase
         self::assertSame("Tesseract's English model is not installed. " . OcrModelSet::English->installStep(), $payload['needs_notice']);
         self::assertSame('', $presenter->present($other)['needs_notice']);
         self::assertContains('needs_notice', array_keys($presenter->presentSummaries([$setLanguages])[0]));
+
+        $addSrt = $registry->get($registry->keyFor(AddSrtTrackFromImageBasedSubtitles::class));
+        self::assertNotNull($addSrt);
+        self::assertSame("Tesseract's English model is not installed. " . OcrModelSet::English->installStep(), $presenter->present($addSrt)['needs_notice'], 'Add SRT Track from Image-Based Subtitles names the model too.');
+    }
+
+    /**
+     * A tile that names a missing tool and a missing model gives each its own step right after it,
+     * so "Set its location" follows the tool it is about and never the model.
+     */
+    public function testEachStepFollowsTheToolOrModelItInstalls(): void
+    {
+        $registry = new TaskRegistry();
+        $setLanguages = $registry->get($registry->keyFor(SetLanguagesOfUndeterminedSubtitleTracks::class));
+        self::assertNotNull($setLanguages);
+        $missingPath = sys_get_temp_dir() . '/no-such-folder-' . bin2hex(random_bytes(4)) . '/mkvmerge';
+        $presenter = $this->presenterWithNeeds(['tesseract' => PHP_BINARY, 'mkvmerge' => $missingPath]);
+
+        self::assertSame(
+            'No executable exists at the path configured for mkvmerge (' . $missingPath . '). ' . ToolAvailability::FIX_HINT
+                . " Tesseract's English model is not installed. " . OcrModelSet::English->installStep(),
+            $presenter->present($setLanguages)['needs_notice'],
+        );
     }
 
     /** @param array<string, string> $toolPaths */

@@ -67,7 +67,10 @@ final class RunStartNeedsTest extends TestCase
         self::assertNull($needs->stopSentence([['/movies/A.mkv', '/movies/B.mp4']]));
     }
 
-    /** Files that need different things name each cause, then each step once. */
+    /**
+     * Files that need different things name each cause with its step right after it, so a step
+     * that says "it" follows the tool or the model it is about.
+     */
     public function testFilesNeedingDifferentThingsNameEachCause(): void
     {
         $mkvmerge = new MissingNeed('mkvmerge', 'mkvmerge is not installed, or not on this machine\'s PATH', 'Settings → Media Tools installs it, or says how to.');
@@ -75,8 +78,8 @@ final class RunStartNeedsTest extends TestCase
 
         self::assertSame(
             'Every file of this run needs a tool or a model that cannot run here, so the run stopped before its first file. '
-            . 'mkvmerge is not installed, or not on this machine\'s PATH. Tesseract\'s English model is not installed. '
-            . 'Settings → Media Tools installs it, or says how to. ' . self::STEP,
+            . 'mkvmerge is not installed, or not on this machine\'s PATH. Settings → Media Tools installs it, or says how to. '
+            . 'Tesseract\'s English model is not installed. ' . self::STEP,
             $needs->stopSentence([['/tv/a.mkv', '/tv/a.mp4']]),
         );
     }

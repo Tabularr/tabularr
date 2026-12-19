@@ -49,6 +49,8 @@ Every new video waits in [Staged Files](/manual/tasks/staged-files), and nothing
 
 It needs Tesseract and the model of each language it reads, which {page:Settings.Tools} installs, as {task:38fe7369} does. It also needs mkvmerge and mkvextract for a Matroska file, FFmpeg for the MP4 family, and both FFmpeg and mkvextract for a VobSub track of a file other than Matroska.
 
+While the English model is not installed, the task's row in *Run Task* says so, with where to install it. A run in which every video waits for a model that is not installed stops before its first video and names the model, and a run in which only some videos wait for it reads the others.
+
 The copy that waits takes the video's disk space a second time until you accept or reject it, because it is the whole video with one more track. A 1080p episode of 217 MB waits as a copy of 217 MB, so a season of such episodes needs as much free space again on the disk that holds it.
 
 ## Options

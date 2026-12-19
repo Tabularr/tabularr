@@ -31,6 +31,7 @@ use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\User\Subtitles\ConvertEmbeddedPictureSubtitlesToSrtFiles;
+use App\Tasks\User\Subtitles\ImageBasedModelNeeds;
 use App\Tools\Provisioning\OcrModel;
 use App\Tools\Provisioning\OcrModelCatalog;
 use App\Tools\Provisioning\OcrModels;
@@ -445,7 +446,7 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
             FileTransferFactory::sameDevice(),
             LiveFileQueryFactory::create(),
             $taskOptions,
-            $storedTracks,
+            new ImageBasedModelNeeds(new OcrModels($catalog), $catalog, $storedTracks, $languageUtils, new LanguageMatcher($languageUtils), new ResultHandler($this->logs ?? FileTransferFactory::silentLogger())),
         );
     }
 

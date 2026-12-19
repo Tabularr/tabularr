@@ -13,6 +13,7 @@ use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
+use App\MediaInfo\Database\StoredSubtitleTracks;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Subtitles\Embedding\AddedSubtitleTracks;
@@ -32,9 +33,11 @@ use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\SubtitleOutput;
+use App\Tasks\Contracts\TaskModel;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\User\Subtitles\AddSrtTrackFromImageBasedSubtitles;
+use App\Tasks\User\Subtitles\ImageBasedModelNeeds;
 use App\Tasks\User\Subtitles\ImageBasedTrackReader;
 use App\Tools\Provisioning\OcrModel;
 use App\Tools\Provisioning\OcrModelCatalog;
@@ -70,6 +73,9 @@ final class AddSrtTrackFromImageBasedSubtitlesTest extends TestCase
 
     /** How many times the output was installed or held. */
     private int $finalized = 0;
+
+    /** @var array<string, list<array{format: string, language: string}>> The subtitle tracks MediaInfo stored of each path. */
+    private array $stored = [];
 
     protected function setUp(): void
     {
@@ -148,6 +154,27 @@ final class AddSrtTrackFromImageBasedSubtitlesTest extends TestCase
             'Subtitle 5 is tagged undetermined, so Tabularr does not know which language to read it in.',
             NameMark::of('Set Languages of Undetermined Subtitle Tracks') . ' reads the language of a track tagged undetermined.',
         ], self::lines($outcome));
+    }
+
+    /**
+     * Without the English model, Run Task names it on the task's tile and a run's check before its
+     * first file finds each video whose English track waits for it, as for Convert Embedded
+     * Image-Based Subtitles to SRT Files.
+     */
+    public function testAVideoWhoseTrackWaitsForTheEnglishModelIsFoundBeforeTheRun(): void
+    {
+        unlink(OcrModels::directory() . '/eng.traineddata');
+        $this->stored = [
+            '/tv/A.mkv' => [['format' => 'PGS', 'language' => 'en']],
+            '/tv/B.mkv' => [['format' => 'UTF-8', 'language' => 'en']],
+            '/tv/C.mp4' => [['format' => 'VobSub', 'language' => 'en'], ['format' => 'PGS', 'language' => 'und']],
+        ];
+        $task = $this->task([], false);
+
+        $missing = $task->missingNeeds();
+        self::assertSame(["Tesseract's English model is not installed"], array_map(static fn($need): string => $need->cause, $missing));
+        self::assertSame(['/tv/A.mkv' => 'tesseract', '/tv/C.mp4' => 'tesseract'], $task->filesWaitingFor(['/tv/A.mkv', '/tv/B.mkv', '/tv/C.mp4'], $missing));
+        self::assertContains(TaskModel::TesseractEnglish, (new TaskRegistry())->get('2cb5ac23')?->getModels() ?? []);
     }
 
     public function testADryRunReadsAndAddsNothing(): void
@@ -229,6 +256,8 @@ final class AddSrtTrackFromImageBasedSubtitlesTest extends TestCase
             return Result::success();
         });
         $resultHandler = new ResultHandler(FileTransferFactory::silentLogger());
+        $storedTracks = self::createStub(StoredSubtitleTracks::class);
+        $storedTracks->method('byPaths')->willReturnCallback(fn(array $paths): Result => Result::successWithArray(array_filter($this->stored, static fn(string $path): bool => in_array($path, $paths, true), ARRAY_FILTER_USE_KEY)));
 
         return new AddSrtTrackFromImageBasedSubtitles(
             $config,
@@ -243,6 +272,7 @@ final class AddSrtTrackFromImageBasedSubtitlesTest extends TestCase
             FileTransferFactory::sameDevice(),
             LiveFileQueryFactory::create(),
             $taskOptions,
+            new ImageBasedModelNeeds(new OcrModels($catalog), $catalog, $storedTracks, $languageUtils, new LanguageMatcher($languageUtils), $resultHandler),
         );
     }
 
