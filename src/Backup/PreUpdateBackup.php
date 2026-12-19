@@ -65,6 +65,7 @@ final readonly class PreUpdateBackup implements UpdateBackup
         // finished, by PreUpdateBackupCompression, so Tabularr is not held back while it is.
         $made = $this->runLock->whileRunning(fn(): WaitingCopyOutcome => $this->copies->make($db, $dbPath, $stem, intoTheFolder: true, compressLater: true));
         if ($made->path !== '') {
+            $this->keepTheSettingsFile($made->backupFolder . '/' . $stem . PreUpdateBackupName::SETTINGS_SUFFIX);
             $this->logger->info('Backed up the database before the update to ' . LogText::path($made->path)
                 . (PathNormalizer::equalsOnDisk(PathNormalizer::normalize(dirname($made->path)), PathNormalizer::normalize($made->backupFolder)) ? '.' : '. Tabularr moves it to ' . LogText::path($made->backupFolder) . ' once the update finishes.'), LogCategory::forClass(self::class));
 
@@ -85,5 +86,36 @@ final readonly class PreUpdateBackup implements UpdateBackup
             ucfirst($because) . '. The copy is made in ' . BackupWorkingFolder::besideDatabase($dbPath) . ' before it moves to the backup folder.',
             LogLevel::Warning,
         )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Keeps config.json as it is before the update, in the backup folder under the name of the
+     * database backup, because an older version refuses to install over a config.json that a
+     * newer version wrote at a newer settings schema, and the start after the update may write it
+     * so. A person who goes back puts this copy in its place first, as the manual's "Go back to an
+     * older version" says. The copy holds what config.json holds, keys included, so it keeps the
+     * file's own permissions. A copy that cannot be made is a warning and no reason to stop the
+     * update, because the database backup is made, and config.json is still there to copy by hand.
+     */
+    private function keepTheSettingsFile(string $copyPath): void
+    {
+        $settingsPath = $this->config->getConfigJsonPath();
+        $contents = @file_get_contents($settingsPath);
+        if ($contents === false) {
+            $this->logger->warning('config.json could not be read, so no copy of it was kept beside the backup before the update: ' . LogText::path($settingsPath), LogCategory::forClass(self::class));
+
+            return;
+        }
+        if (@file_put_contents($copyPath, $contents) !== strlen($contents)) {
+            @unlink($copyPath);
+            $this->logger->warning('The copy of config.json from before the update could not be written to ' . LogText::path($copyPath) . '.', LogCategory::forClass(self::class));
+
+            return;
+        }
+        $mode = @fileperms($settingsPath);
+        if ($mode !== false) {
+            @chmod($copyPath, $mode & 0777);
+        }
+        $this->logger->info('Kept config.json as it was before the update at ' . LogText::path($copyPath) . '.', LogCategory::forClass(self::class));
     }
 }

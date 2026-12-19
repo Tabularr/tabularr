@@ -2114,6 +2114,11 @@ class BackupService
             // A file a row that stays names is that row's backup, so only this row goes.
             if ($backup->backupPath !== '' && is_file($backup->backupPath) && !isset($staying[PathNormalizer::onDiskKey($backup->backupPath)])) {
                 @unlink($backup->backupPath);
+                // The copy of config.json an update kept beside its backup goes with it.
+                $settings = PreUpdateBackupName::settingsBeside($backup->backupPath);
+                if ($settings !== null && is_file($settings)) {
+                    @unlink($settings);
+                }
             }
             $del = $db->prepare('DELETE FROM system_backups WHERE id = :id');
             if ($del !== false) {

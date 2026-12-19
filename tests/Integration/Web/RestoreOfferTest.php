@@ -11,6 +11,8 @@ use App\Config\AppDataRoot;
 use App\Config\ConfigSchema;
 use App\Config\Loading\ConfigDocumentLoader;
 use App\Core\Background\BackgroundSupervisor;
+use App\Core\Database\Migration\MigrationState;
+use App\Core\Database\Migration\MigrationStatus;
 use App\Core\Database\Migration\SchemaMigrator;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteFileSwap;
@@ -252,6 +254,29 @@ final class RestoreOfferTest extends TestCase
         self::assertIsResource($lock);
         self::assertTrue(flock($lock, LOCK_EX | LOCK_NB), 'The restore holds no staging copy from the next start.');
         fclose($lock);
+    }
+
+    /**
+     * The update that brings the restored backup up to date starts from that backup and makes no
+     * copy of its own, as the restore on Settings, Backups hands its backup over, because the
+     * restored file is already the backup of everything the update changes. Before, the update
+     * made a second full copy first, 159 s and 3.2 GB more for a 3.2 GB backup.
+     */
+    public function testTheUpdateAfterTheRestoreStartsFromTheRestoredBackup(): void
+    {
+        $this->writeConfig();
+        $this->backup(self::BACKUP);
+        $kernel = $this->kernel();
+        $token = $this->formToken($kernel->handle(new Request('GET', '/')));
+
+        $kernel->handle($this->post(['form_token' => $token, 'backup' => self::BACKUP, 'understood' => '1']));
+        $this->awaitTheRestore();
+
+        $state = (new MigrationState($this->root . '/runtime/' . MigrationState::FILE_NAME))->read();
+        self::assertSame(
+            [MigrationStatus::Running, 81, SchemaMigrator::SCHEMA_VERSION, PathNormalizer::normalize($this->root . '/backups/' . self::BACKUP), false, 0],
+            [$state->status, $state->fromVersion, $state->targetVersion, PathNormalizer::normalize($state->updateBackup), $state->backupStep, $state->tries],
+        );
     }
 
     /** A settings file a newer version wrote is put back from the backup, and kept. */
