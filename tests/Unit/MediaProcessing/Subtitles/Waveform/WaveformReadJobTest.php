@@ -50,6 +50,26 @@ final class WaveformReadJobTest extends TestCase
         self::assertSame([['/subtitles/waveform/9', MercureEvents::WAVEFORM_READ_ENDED, false]], $published);
     }
 
+    /**
+     * A process that ends on a PHP error or at the memory limit before the read returns tells the
+     * pages from its shutdown function that the read failed, so their strips stop waiting.
+     */
+    public function testAProcessThatEndsBeforeTheReadReturnsTellsThePagesTheReadFailed(): void
+    {
+        $published = [];
+        $publisher = $this->createStub(MercurePublisher::class);
+        $publisher->method('publishEvent')->willReturnCallback(static function (string $topic, MercureEvent $event) use (&$published): Result {
+            $published[] = [$topic, $event->eventType(), $event->toArray()['read'] ?? null, $event->toArray()['audio_stream'] ?? null];
+
+            return Result::success();
+        });
+        $job = new WaveformReadJob($this->createStub(Waveforms::class), $publisher, new ResultHandler($this->createStub(LoggerInterface::class)));
+
+        $job->failed(9, 2);
+
+        self::assertSame([['/subtitles/waveform/9', MercureEvents::WAVEFORM_READ_ENDED, false, 2]], $published);
+    }
+
     public function testAReadNoPageWaitsForOrAnotherProcessRunsTellsNobody(): void
     {
         foreach ([WaveformReadOutcome::stopped(), WaveformReadOutcome::joined()] as $outcome) {

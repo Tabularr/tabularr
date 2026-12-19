@@ -38,7 +38,7 @@ final readonly class WaveformReadJob
             $this->publisher->publishEvent($topic, new WaveformReadProgressEvent($mediaFileId, $audioStream, $minutes, $total))->log($this->resultHandler, __METHOD__);
         })->log($this->resultHandler, __METHOD__);
         if (!$read->isSuccess()) {
-            $this->publisher->publishEvent($topic, new WaveformReadEndedEvent($mediaFileId, $audioStream, false))->log($this->resultHandler, __METHOD__);
+            $this->failed($mediaFileId, $audioStream);
 
             return $read;
         }
@@ -47,5 +47,17 @@ final readonly class WaveformReadJob
         }
 
         return $read;
+    }
+
+    /**
+     * Tells the pages that wait for this audio track that the read failed, so their strips stop
+     * waiting with the line that says the sound could not be read. `bin/waveform-read.php` calls it
+     * from a shutdown function too, for a process that ends on a PHP error or at the memory limit
+     * before {@see run()} returns. A process that is killed runs no shutdown function, so its pages
+     * wait until they are closed.
+     */
+    public function failed(int $mediaFileId, int $audioStream): void
+    {
+        $this->publisher->publishEvent(MercureTopics::waveforms($mediaFileId), new WaveformReadEndedEvent($mediaFileId, $audioStream, false))->log($this->resultHandler, __METHOD__);
     }
 }

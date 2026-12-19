@@ -46,6 +46,17 @@ $resultHandler = $container->get(ResultHandler::class);
 /** @var WaveformReadJob $job */
 $job = $container->get(WaveformReadJob::class);
 
+// A PHP error or the memory limit ends the process before the read returns, and the pages that
+// wait would then wait for an end nobody tells them, so the process tells them the read failed as
+// it shuts down. The boot's own shutdown function runs first and gives a process that ran out of
+// memory room to do it.
+$process = new \ArrayObject(['returned' => false]);
+register_shutdown_function(static function () use ($process, $job, $mediaFileId, $audioStream): void {
+    if ($process['returned'] !== true) {
+        $job->failed((int) $mediaFileId, (int) $audioStream);
+    }
+});
 $read = $job->run((int) $mediaFileId, (int) $audioStream)->log($resultHandler, 'waveform-read');
+$process['returned'] = true;
 fwrite(STDOUT, $read->getMessage() . PHP_EOL);
 exit($read->isFailure() ? 1 : 0);
