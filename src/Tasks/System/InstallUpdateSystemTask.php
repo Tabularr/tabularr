@@ -354,11 +354,13 @@ class InstallUpdateSystemTask implements ExecutableTask
             return Result::success('Nothing else is running.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
+        // The reason stays out of the message, because an update replaces the program files a
+        // running task works from and would leave the installation half old and half new.
         return Result::commandFailure(sprintf(
-            '%s still running, so the update was not started. Updating replaces '
-            . 'the program files those tasks are executing from, which would leave the installation '
-            . 'half-updated. Let them finish (or cancel them) and press Update again.',
+            '%s still running, so the update was not started. Let %s finish, or stop %s on the Tasks page, and choose Install Update again.',
             $this->runningTasks->describe($labels),
+            count($labels) === 1 ? 'it' : 'them',
+            count($labels) === 1 ? 'it' : 'them',
         ), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
     }
 

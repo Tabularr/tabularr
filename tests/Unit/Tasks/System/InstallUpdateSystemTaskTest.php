@@ -330,7 +330,10 @@ final class InstallUpdateSystemTaskTest extends TestCase
         $result = $this->runTask();
 
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString('half-updated', $result->getMessage());
+        self::assertStringEndsWith(
+            'still running, so the update was not started. Let it finish, or stop it on the Tasks page, and choose Install Update again.',
+            $result->getMessage(),
+        );
     }
 
     /**
