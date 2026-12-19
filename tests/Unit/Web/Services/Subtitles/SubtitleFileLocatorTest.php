@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Services\Subtitles;
 
-use App\Web\Http\Response;
 use App\MediaProcessing\Subtitles\Inventory\WaitingSubtitleFile;
 use App\Tasks\Staging\StagedOutputLocator;
+use App\Web\Http\Response;
 use App\Web\Services\Subtitles\SubtitleFileLocator;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Subtitles\BuildsSubtitleCleanStep;

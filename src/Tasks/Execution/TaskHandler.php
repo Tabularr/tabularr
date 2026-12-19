@@ -26,13 +26,12 @@ use App\Library\Access\LibraryPathGuard;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Services\WorkFolderService;
 use App\Library\TitleTags\TitleTagPolicyService;
+use App\MediaProcessing\Subtitles\Inventory\WaitingSubtitleFiles;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Batch\Models\FileSource;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Models\JobLifecycle;
-use App\MediaProcessing\Subtitles\Inventory\WaitingSubtitleFiles;
 use App\Tasks\Execution\Models\TaskDefinition;
-use App\Tasks\User\Subtitles\EditSubtitleFiles;
 use App\Tasks\Execution\Support\TaskRunEventRecorder;
 use App\Tasks\Jobs\FirstScanHold;
 use App\Tasks\Jobs\QueuedJobDeferral;
@@ -50,6 +49,7 @@ use App\Tasks\TrackEdit\TrackEditLaunchPlanner;
 use App\Tasks\TrackEdit\TrackEditPlanAtStart;
 use App\Tasks\TrackEdit\TrackPresetChain;
 use App\Tasks\User\Convert\EditTracks;
+use App\Tasks\User\Subtitles\EditSubtitleFiles;
 
 class TaskHandler
 {
