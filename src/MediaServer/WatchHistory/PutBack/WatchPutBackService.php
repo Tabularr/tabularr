@@ -29,6 +29,7 @@ use App\MediaServer\Notify\MediaServerNotifier;
 use App\MediaServer\WatchHistory\MediaServerWatchHistories;
 use App\MediaServer\WatchHistory\MediaServerWatchHistory;
 use App\MediaServer\WatchHistory\RunWatchAccounts;
+use App\MediaServer\WatchHistory\SavedWatchMark;
 use App\MediaServer\WatchHistory\UnreadWatchAccount;
 use App\MediaServer\WatchHistory\WatchAccount;
 use App\MediaServer\WatchHistory\WatchFileParts;
@@ -438,7 +439,10 @@ class WatchPutBackService
     /**
      * What waits for the files of one save and then makes their marks those of the save. The series
      * whose libraries still show them in two episode orders after the library scan are put back by
-     * episode, and the first such put back adds what it did to the notes.
+     * episode, and the first such put back adds what it did to the notes. So are the series whose
+     * libraries showed them in two episode orders when the history was saved, though they agree now,
+     * because a file then held the marks of one episode in one library and of another in the other,
+     * and putting both back on that file would give one episode the marks of two.
      *
      * @param list<WatchAccount> $accounts
      * @param list<string> $titlePaths
@@ -457,13 +461,15 @@ class WatchPutBackService
         }
         $scanned = false;
         $told = false;
+        $savedSplit = $this->savedInTwoOrders($save);
 
-        return function () use ($part, $save, $connection, $history, $baseUrl, $accounts, $titlePaths, $since, $files, $stop, $say, $pause, &$scanned, &$told, &$notes): Result {
+        return function () use ($part, $save, $connection, $history, $baseUrl, $accounts, $titlePaths, $since, $files, $stop, $say, $pause, $savedSplit, &$scanned, &$told, &$notes): Result {
             $waited = $this->awaitFiles($history, $connection, $baseUrl, $accounts, $save->seriesIds, $part, $titlePaths, $since, $stop, $say, $pause, $scanned);
             if ($waited->isFailure()) {
                 return $waited;
             }
-            $split = $waited->getValue()->seriesIds;
+            $shownSplit = $waited->getValue()->seriesIds;
+            $split = array_values(array_intersect($save->seriesIds, [...$shownSplit, ...$savedSplit]));
             $report = null;
             $lines = [];
             foreach ([[array_values(array_diff($save->seriesIds, $split)), false], [$split, true]] as [$seriesIds, $byEpisode]) {
@@ -485,13 +491,57 @@ class WatchPutBackService
                 }
                 $report = $report === null ? $restored->getValue() : $report->plus($restored->getValue());
             }
-            if ($split !== [] && !$told) {
+            if ($shownSplit !== [] && !$told) {
                 $told = true;
                 $notes[] = $this->byEpisodeNote($history, $connection, $baseUrl, $accounts, $waited->getValue(), $lines);
             }
 
             return Result::successWithObject($report ?? new WatchRestoreReport(), 'Marks put back.', LogLevel::Debug);
         };
+    }
+
+    /**
+     * The series of a save whose libraries showed them in two episode orders when it was made: a file
+     * held a mark under one key in one library and under another key in another. The save holds only
+     * what was watched, so this is the sign it can show, and it is the one that matters, because
+     * those two marks would meet on the file. A save made before the key and the library of each mark
+     * were kept tells none.
+     *
+     * @return list<string>
+     */
+    private function savedInTwoOrders(WatchHistorySave $save): array
+    {
+        // A series has an id of its own in each library, so the files are compared across series.
+        /** @var array<string, array<string, array<string, true>>> $keys keys by file and library */
+        $keys = [];
+        /** @var array<string, array<string, true>> $seriesOf series by file */
+        $seriesOf = [];
+        $read = $this->store->readMarks($save, static function (SavedWatchMark $mark) use (&$keys, &$seriesOf): void {
+            if ($mark->seriesId === '' || $mark->stateKey === '' || $mark->libraryId === '') {
+                return;
+            }
+            foreach ($mark->paths as $path) {
+                $keys[$path][$mark->libraryId][$mark->stateKey] = true;
+                $seriesOf[$path][$mark->seriesId] = true;
+            }
+        })->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return [];
+        }
+        $split = [];
+        foreach ($keys as $path => $libraries) {
+            $sets = array_map(static function (array $held): string {
+                $held = array_map(strval(...), array_keys($held));
+                sort($held);
+
+                return implode("\0", $held);
+            }, $libraries);
+            if (count(array_unique($sets)) > 1) {
+                $split += $seriesOf[$path];
+            }
+        }
+
+        return array_map(strval(...), array_keys($split));
     }
 
     /**
