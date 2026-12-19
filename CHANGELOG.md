@@ -1018,6 +1018,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A library scan started from the command line tells the media servers what it found.**
+  `bin/library-scan.php` sends Plex, Jellyfin, and Emby a library scan of each folder it found
+  changed, by the rules the Library Scan task follows, for files added and files gone alike, where
+  it sent none before. No metadata refresh is sent.
+- **Tasks — A title run that deferred every file counts the files.** A season or title run in which
+  nothing changed and every title was deferred reads "Nothing was processed: 5 files were deferred
+  because they are recently modified." for two titles that deferred five files, where it read "2
+  files were deferred".
 - **Library — A library scan that finds a file gone tells the media servers.** Plex, Jellyfin, and
   Emby are sent the same library scan of the title's folder a scan sends for a file it finds added,
   once per title per run, so a deleted episode or movie no longer stays listed in the server until
