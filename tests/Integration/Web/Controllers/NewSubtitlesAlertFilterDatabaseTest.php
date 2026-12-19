@@ -159,10 +159,11 @@ final class NewSubtitlesAlertFilterDatabaseTest extends ControllerDatabaseTest
 
         self::assertSame([['', 'All', '', false], ['reads_as', 'Reads as Another Language', '', false]], $this->menu($page));
         self::assertSame('reads_as', $this->comboValue($page));
-        self::assertSame(1, preg_match('/<div id="ns-alerts" data-combo="[^"]*" hx-get="([^"]*)" hx-trigger="load" hx-target="this" hx-swap="outerHTML"><\/div>/', $page, $lazy), 'The menu asks for its counts once it is drawn and replaces only itself, not the list that the form of the toolbar targets.');
+        self::assertSame(1, preg_match('/<div id="ns-alerts" data-combo="[^"]*" data-counts-url="[^"]*" hx-get="([^"]*)" hx-trigger="load" hx-target="this" hx-swap="outerHTML"><\/div>/', $page, $lazy), 'The menu asks for its counts once it is drawn and replaces only itself, not the list that the form of the toolbar targets.');
         self::assertSame('/partials/new-subtitles/alerts?alert=reads_as&amp;q=Example%20%26%20%22Friends%22', $lazy[1] ?? null);
         $counted = $this->alerts(['alert' => 'reads_as']);
-        self::assertStringNotContainsString('hx-get', $counted, 'The menu with its counts asks for nothing more.');
+        self::assertStringNotContainsString('hx-get', $counted, 'The menu with its counts asks for nothing more once it is drawn.');
+        self::assertStringContainsString('data-counts-url="/partials/new-subtitles/alerts?alert=reads_as"', $counted, 'The menu reads its counts again from the same address each time it opens.');
         self::assertStringNotContainsString('HX-Push-Url', implode(' ', array_keys($this->controller()->alerts(new Request('GET', '/partials/new-subtitles/alerts', ['alert' => 'reads_as']))->getHeaders())));
         self::assertSame($this->everyKind(2, ['reads_as' => 1, 'audio_not_checked' => 2]), $this->menu($counted));
     }
