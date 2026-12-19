@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Watch;
 
 use App\Config\SettingsRegistry;
+use App\Core\Utils\PathNormalizer;
 
 /**
  * The looks that follow each watch scan, which catch a file the scan read mid-write.
@@ -103,6 +104,23 @@ final class WatchSettleCheck
     public function awaitingPaths(string $folder): array
     {
         return $this->awaiting[$folder] ?? [];
+    }
+
+    /**
+     * Whether an event under a folder named a path below `$path`, which makes `$path` a folder.
+     * A line from a share carries no kind, and this tells the duty a folder it can drop from a
+     * line that names a file, without asking the disk.
+     */
+    public function holdsAPathUnder(string $folder, string $path): bool
+    {
+        $prefix = rtrim(PathNormalizer::normalize($path), '/') . '/';
+        foreach ([...($this->awaiting[$folder] ?? []), ...($this->checks[$folder]['paths'] ?? [])] as $known) {
+            if (str_starts_with(PathNormalizer::normalize($known), $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
