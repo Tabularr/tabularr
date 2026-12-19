@@ -740,7 +740,10 @@ the speech profile, and the waveform do: the times the MKV holds, with `-copyts`
 clock starts far from 0 as `SourceFacts::shift()` tells, those times less that start, with
 `-start_at_zero`. Edit Subtitle Tracks in Staged Files writes the cues back on the copy's own clock
 through `SubtitleCueEditor::onFileClock()`, so a cue the person left keeps the time the copy holds,
-and one they moved takes the start back. Apply of the Edit step routes the track to Edit Subtitle Tracks
+and one they moved takes the start back. Compare reads the track and the track it was made from on the
+copy's own clock and moves both cue lists by the same whole milliseconds, because an ASS time holds
+hundredths of a second and an ASS track read with `-start_at_zero` would sit up to 9 ms from the SRT
+track made from it. Apply of the Edit step routes the track to Edit Subtitle Tracks
 in Staged Files with a `StagedTrackEditPlan`: it writes the cues into the track's text, writes a new
 copy through `EmbeddedTrackRewriter` beside the old one, and `StagedCopyReplacer` puts the new copy
 in the row's place with its probe and size and deletes the old one, so the video in the library is
