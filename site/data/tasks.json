@@ -4026,8 +4026,16 @@
                     "when": "The video is an MP4, *Convert Video to MKV* is off, and every subtitle file beside it that the languages allow is an image format, such as PGS or VobSub."
                 },
                 {
-                    "reason": "No subtitle file beside the video can be embedded",
-                    "when": "*Subtitle Languages to Embed* is blank, and every subtitle file beside the video is left out, such as a VobSub index whose .sub is missing."
+                    "reason": "{count} subtitle files beside the video cannot be embedded, for {reasons} different reasons",
+                    "when": "*Subtitle Languages to Embed* is blank, every subtitle file beside the video is left out, and the files give different reasons, such as a VobSub index whose .sub is missing and one that names no picture. A line for each file says which. Where every file gives the same reason, that reason is the result instead."
+                },
+                {
+                    "reason": "A VobSub index has no .sub file beside it",
+                    "when": "*Subtitle Languages to Embed* is blank, and every subtitle file beside the video is a VobSub index without the .sub file of the same name, which holds its pictures. A line for each file names it."
+                },
+                {
+                    "reason": "A VobSub index names no picture",
+                    "when": "*Subtitle Languages to Embed* is blank, and every subtitle file beside the video is a VobSub index that names no picture, so it has nothing to embed. A line for each file names it."
                 },
                 {
                     "reason": "No subtitle file beside the video has a language matching {languages}",
@@ -10377,6 +10385,14 @@
                 {
                     "reason": "{count} subtitles are already clean",
                     "when": "The video holds no track to convert, and *Clean Subtitles After Conversion* removes no cue and corrects no text in any of its SRT or ASS tracks."
+                },
+                {
+                    "reason": "{count} subtitles were left as they were, for {reasons} different reasons",
+                    "when": "No track changes, and the tracks were left for different reasons, such as one that is empty and one that is already clean. A row of tags for each reason names its tracks. Where every track gives the same reason, that reason is the result instead."
+                },
+                {
+                    "reason": "{count} subtitles were left as they were, for {reasons} different reasons, and some need a look",
+                    "when": "No track changes, the tracks were left for different reasons, and the converter refused one of them or *Clean Subtitles After Conversion* would remove every cue of one, which a person looks at. A row of tags for each reason names its tracks. Where every track gives the same reason, that reason is the result instead."
                 }
             ]
         },
@@ -11686,6 +11702,14 @@
                 {
                     "reason": "{count} subtitles are already clean",
                     "when": "The video holds no track to convert, and *Clean Subtitles After Conversion* removes no cue and corrects no text in any of its SRT or ASS tracks."
+                },
+                {
+                    "reason": "{count} subtitles were left as they were, for {reasons} different reasons",
+                    "when": "No track changes, and the tracks were left for different reasons, such as one that is empty and one that is already clean. A row of tags for each reason names its tracks. Where every track gives the same reason, that reason is the result instead."
+                },
+                {
+                    "reason": "{count} subtitles were left as they were, for {reasons} different reasons, and some need a look",
+                    "when": "No track changes, the tracks were left for different reasons, and the converter refused one of them or *Clean Subtitles After Conversion* would remove every cue of one, which a person looks at. A row of tags for each reason names its tracks. Where every track gives the same reason, that reason is the result instead."
                 }
             ]
         },
@@ -20279,6 +20303,14 @@
                 {
                     "reason": "{count} subtitles are already clean",
                     "when": "Cleaning removes no cue and corrects no text in any selected track. A change only to line endings or the byte order mark does not count."
+                },
+                {
+                    "reason": "{count} subtitles were left as they were, for {reasons} different reasons",
+                    "when": "No selected track changes, and the tracks were left for different reasons, such as one that is empty and one that is already clean. A row of tags for each reason names its tracks. Where every track gives the same reason, that reason is the result instead."
+                },
+                {
+                    "reason": "{count} subtitles were left as they were, for {reasons} different reasons, and some need a look",
+                    "when": "No selected track changes, the tracks were left for different reasons, and cleaning would delete every cue of one of them, which a person looks at. A row of tags for each reason names its tracks. Where every track gives the same reason, that reason is the result instead."
                 },
                 {
                     "reason": "Not named by the plan",

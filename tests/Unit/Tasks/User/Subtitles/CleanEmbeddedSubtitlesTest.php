@@ -766,14 +766,14 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
         yield 'two outside' => [[TrackLeftReason::OutsideCleaningLanguages, TrackLeftReason::OutsideCleaningLanguages], '2 subtitles are outside Subtitle Languages to Clean', ['Outside Subtitle Languages to Clean']];
         yield 'mixed' => [
             [TrackLeftReason::AlreadyClean, TrackLeftReason::AlreadyClean, TrackLeftReason::OutsideCleaningLanguages],
-            '1 subtitle is outside Subtitle Languages to Clean',
+            '3 subtitles were left as they were, for 2 different reasons',
             ['Outside Subtitle Languages to Clean', 'Already clean'],
         ];
         yield 'one of ads alone' => [[TrackLeftReason::EveryCueIsAnAd], '1 subtitle would lose every cue', ['Every cue scores as an ad']];
         yield 'two of ads alone' => [[TrackLeftReason::EveryCueIsAnAd, TrackLeftReason::EveryCueIsAnAd], '2 subtitles would lose every cue', ['Every cue scores as an ad']];
         yield 'ads alone beside a clean track' => [
             [TrackLeftReason::AlreadyClean, TrackLeftReason::EveryCueIsAnAd],
-            '1 subtitle would lose every cue',
+            '2 subtitles were left as they were, for 2 different reasons, and some need a look',
             ['Every cue scores as an ad', 'Already clean'],
         ];
     }

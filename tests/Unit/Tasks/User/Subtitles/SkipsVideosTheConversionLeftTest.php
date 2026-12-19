@@ -47,17 +47,29 @@ final class SkipsVideosTheConversionLeftTest extends TestCase
             '2 ASS subtitles are styled; Convert Styled ASS Tracks is off',
             '2 ASS subtitles are styled; Convert Styled ASS Tracks is off (Styled: Track 2, eng, ASS, Track 3, eng, ASS)',
         ];
-        yield 'a styled track outranks a clean one' => [
+        yield 'a styled and a clean track count their causes' => [
             ConvertAssToSrt::class,
             [TrackLeftReason::AlreadyClean, TrackLeftReason::Styled],
-            '1 ASS subtitle is styled; Convert Styled ASS Tracks is off',
-            '1 ASS subtitle is styled; Convert Styled ASS Tracks is off (Styled: Track 3, eng, ASS; Already clean: Track 2, eng, SRT)',
+            '2 subtitles were left as they were, for 2 different reasons',
+            '2 subtitles were left as they were, for 2 different reasons (Styled: Track 3, eng, ASS; Already clean: Track 2, eng, SRT)',
         ];
-        yield 'a refused conversion outranks everything' => [
+        yield 'a refused conversion beside a styled track says some need a look' => [
             ConvertAssToSrt::class,
             [TrackLeftReason::Styled, TrackLeftReason::ConversionFailed],
-            '1 ASS subtitle could not be converted',
-            '1 ASS subtitle could not be converted (Could not convert: Track 3, eng, ASS; Styled: Track 2, eng, ASS)',
+            '2 subtitles were left as they were, for 2 different reasons, and some need a look',
+            '2 subtitles were left as they were, for 2 different reasons, and some need a look (Could not convert: Track 3, eng, ASS; Styled: Track 2, eng, ASS)',
+        ];
+        yield 'two empty tracks and a refused one count the tracks' => [
+            ConvertVttToSrt::class,
+            [TrackLeftReason::Empty, TrackLeftReason::ConversionFailed, TrackLeftReason::Empty],
+            '3 subtitles were left as they were, for 2 different reasons, and some need a look',
+            '3 subtitles were left as they were, for 2 different reasons, and some need a look (Could not convert: Track 3, eng, ASS; Empty: Track 2, eng, ASS, Track 4, eng, ASS)',
+        ];
+        yield 'an empty track beside a clean one' => [
+            ConvertVttToSrt::class,
+            [TrackLeftReason::Empty, TrackLeftReason::AlreadyClean],
+            '2 subtitles were left as they were, for 2 different reasons',
+            '2 subtitles were left as they were, for 2 different reasons (Empty: Track 2, eng, ASS; Already clean: Track 3, eng, SRT)',
         ];
         yield 'two refused VTT tracks' => [
             ConvertVttToSrt::class,

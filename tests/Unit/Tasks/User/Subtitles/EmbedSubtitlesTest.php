@@ -1011,6 +1011,37 @@ final class EmbedSubtitlesTest extends TestCase
     }
 
     /**
+     * A video whose every subtitle file is left names the cause as its reason when the files give
+     * one, with a line for each file, so the highlighted line is what the person needs to mend.
+     */
+    public function testAVideoWhoseFilesAreLeftForOneCauseNamesIt(): void
+    {
+        $run = $this->embedRun(['subtitle_extensions' => ['idx']], ['Movie.en.idx', 'Movie.fr.idx']);
+
+        $outcome = self::outcome($run['result']);
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame('A VobSub index has no .sub file beside it', $outcome->report?->summary);
+        self::assertSame([
+            'Movie.en.idx has no .sub file of the same name beside it.',
+            'Movie.fr.idx has no .sub file of the same name beside it.',
+        ], self::detailTexts($outcome));
+    }
+
+    /** Files left for different causes count the files and the causes, with a line for each file. */
+    public function testAVideoWhoseFilesAreLeftForDifferentCausesCountsThem(): void
+    {
+        $run = $this->embedRun(['subtitle_extensions' => ['idx']], ['Movie.en.idx', 'Movie.fr.idx', 'Movie.fr.sub'], contents: ['Movie.fr.idx' => self::twoLanguages(0, 0)]);
+
+        $outcome = self::outcome($run['result']);
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame('2 subtitle files beside the video cannot be embedded, for 2 different reasons', $outcome->report?->summary);
+        self::assertSame([
+            'Movie.en.idx has no .sub file of the same name beside it.',
+            'Movie.fr.idx names no picture, so it has nothing to embed.',
+        ], self::detailTexts($outcome));
+    }
+
+    /**
      * A run that takes only the language an earlier run left out gives the video every language of
      * the file, so the file goes to the trash and no language is named as left out. A run that
      * replaces the tracks takes the earlier language out of the video, so the file stays.

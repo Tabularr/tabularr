@@ -67,6 +67,7 @@ final class BlockedReasons
         'No picture subtitle track of the video can be converted',
         'Every undetermined subtitle track is a picture subtitle Tabularr cannot read',
         'A tool it needs cannot run',
+        'No subtitle file beside the video can be embedded',
     ];
 
     /** @var array<string, array{pattern: string, globs: list<string>, neutral: list<string>}> each task's blocked reasons and its other texts */

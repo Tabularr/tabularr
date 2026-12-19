@@ -65,6 +65,7 @@ use App\Tasks\Batch\Results\OutputFile;
 use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
+use App\Tasks\Batch\Results\SkipNote;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
@@ -240,8 +241,14 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
     #[SkipReason(when: 'The video is an MP4, *Convert Video to MKV* is off, and every subtitle file beside it that the languages allow is an image format, such as PGS or VobSub.')]
     private const string MP4_TEXT_ONLY = 'An MP4 takes text subtitles only. Turn on Convert Video to MKV to embed image subtitles';
 
-    #[SkipReason(when: '*Subtitle Languages to Embed* is blank, and every subtitle file beside the video is left out, such as a VobSub index whose .sub is missing.', blocked: true)]
-    private const string NONE_EMBEDDABLE = 'No subtitle file beside the video can be embedded';
+    #[SkipReason(when: '*Subtitle Languages to Embed* is blank, every subtitle file beside the video is left out, and the files give different reasons, such as a VobSub index whose .sub is missing and one that names no picture. A line for each file says which. Where every file gives the same reason, that reason is the result instead.', blocked: true)]
+    private const string NONE_EMBEDDABLE = '{count} subtitle files beside the video cannot be embedded, for {reasons} different reasons';
+
+    #[SkipReason(when: '*Subtitle Languages to Embed* is blank, and every subtitle file beside the video is a VobSub index without the .sub file of the same name, which holds its pictures. A line for each file names it.', blocked: true)]
+    private const string INDEX_WITHOUT_SUB = 'A VobSub index has no .sub file beside it';
+
+    #[SkipReason(when: '*Subtitle Languages to Embed* is blank, and every subtitle file beside the video is a VobSub index that names no picture, so it has nothing to embed. A line for each file names it.', blocked: true)]
+    private const string INDEX_WITHOUT_PICTURE = 'A VobSub index names no picture';
 
     #[SkipReason(when: 'No subtitle file beside the video has a language of *Subtitle Languages to Embed*, with *Missing Subtitle Language* giving a language to the files whose names carry none.')]
     private const string NO_LANGUAGE_MATCHES = 'No subtitle file beside the video has a language matching {languages}';
@@ -375,6 +382,8 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         $languages = $planned === null ? $this->listOption('languages', self::DEFAULT_LANGUAGES) : [];
         $sidecars = [];
         $leftOut = [];
+        // Why each file that gives no track was left, which names the cause when every file is left.
+        $leftNotes = [];
         foreach ($this->sidecarScanner->orderSrtLast($found) as $sidecar) {
             if ($sourceExtension === 'mp4' && !$convertToMkv
                 && !in_array($sidecar['extension'], SubtitleFormat::textFileExtensions(), true)) {
@@ -384,11 +393,17 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
             $companion = $sidecar['extension'] === 'idx' ? $this->vobSubCompanion($sidecar['path']) : '';
             if ($companion === null) {
                 $this->logger->info('Not embedded, because a VobSub index needs its .sub beside it: ' . LogText::name(basename($sidecar['path'])), LogCategory::forClass(self::class));
+                $leftNotes[] = self::leftNote(TaskSkip::of(self::INDEX_WITHOUT_SUB), basename($sidecar['path']) . ' has no .sub file of the same name beside it.');
                 continue;
             }
             $tracks = $this->tracksOf($sidecar + ['companion' => $companion], $planned === null, $languages);
             if ($tracks->isFailure()) {
                 return $tracks;
+            }
+            // With every language asked for, an index gives no track only when it names no picture,
+            // because one whose languages cannot be read fails the video instead.
+            if ($tracks->getValue() === [] && $languages === []) {
+                $leftNotes[] = self::leftNote(TaskSkip::of(self::INDEX_WITHOUT_PICTURE), basename($sidecar['path']) . ' names no picture, so it has nothing to embed.');
             }
             foreach ($tracks->getValue() as $track) {
                 if ($this->matchesLanguage($track['language'], $languages)) {
@@ -405,7 +420,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
                 return $this->skippedItem(TaskSkip::of(self::MP4_TEXT_ONLY), LogCategory::forClass(self::class));
             }
             $skip = match (true) {
-                $languages === [] => TaskSkip::of(self::NONE_EMBEDDABLE),
+                $languages === [] => TaskSkip::fromNotes(self::NONE_EMBEDDABLE, $leftNotes),
                 $this->taskRunOptions->get('unnamed_subtitles', self::DEFAULT_UNNAMED_SUBTITLES) !== self::DEFAULT_UNNAMED_SUBTITLES
                     => TaskSkip::of(self::NO_LANGUAGE_MATCHES, languages: implode(', ', $languages)),
                 default => TaskSkip::of(
@@ -750,6 +765,17 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         }
 
         return $details;
+    }
+
+    /**
+     * The note of a subtitle file left for `$cause`, whose line names the file. The cause carries
+     * the line too, so a report headed by the cause every file shares still names each file.
+     */
+    private static function leftNote(TaskSkip $cause, string $line): SkipNote
+    {
+        $detail = FileReportDetail::text($line);
+
+        return new SkipNote($cause->withDetail($detail), $detail);
     }
 
     /** @param Sidecar $sidecar */
