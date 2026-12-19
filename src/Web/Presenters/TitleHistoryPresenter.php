@@ -21,6 +21,7 @@ use App\Library\TitleHistory\TitleEventAction;
 use App\Library\TitleHistory\TitleHistoryRepository;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
 use App\Tasks\Execution\TaskRegistry;
+use App\Web\ValueCatalogs\ProviderLocaleCatalog;
 
 /**
  * Turns a title's Title History into the lines its dialog shows, newest first: one sentence each,
@@ -36,6 +37,7 @@ final class TitleHistoryPresenter
         private readonly TaskRegistry           $taskRegistry,
         private readonly DateFormatter          $dates,
         private readonly ResultHandler          $resultHandler,
+        private readonly ProviderLocaleCatalog  $locales,
     ) {}
 
     /**
@@ -226,7 +228,7 @@ final class TitleHistoryPresenter
             TitleEventAction::TagOn      => 'Tag “' . ($labels['tags'][(int) $event->value] ?? 'a tag since deleted') . '” turned on.',
             TitleEventAction::TagOff     => 'Tag “' . ($labels['tags'][(int) $event->value] ?? 'a tag since deleted') . '” turned off.',
             TitleEventAction::ProviderChoice => self::providerSentence($value),
-            TitleEventAction::MetadataChoice => self::metadataSentence($value),
+            TitleEventAction::MetadataChoice => $this->metadataSentence($value),
             TitleEventAction::FolderNameKept => match (true) {
                 !is_string($value['n'] ?? null) => 'Folder name no longer kept on purpose.',
                 ($value['r'] ?? null) === MediaTitleFolderChoice::REASON_SHORTENED => 'Folder name shortened to “' . $value['n'] . '” by Shorten Long Paths for Windows, which keeps it.',
@@ -302,8 +304,13 @@ final class TitleHistoryPresenter
         return $parts === [] ? 'Choices on ' . $provider . ' changed.' : implode(' ', $parts);
     }
 
-    /** @param array<array-key, mixed> $value */
-    private static function metadataSentence(array $value): string
+    /**
+     * The sentence of a metadata choice, which names a language and a country as the Provider
+     * Language and Certification Country pickers name them, such as Chinese for `zh`.
+     *
+     * @param array<array-key, mixed> $value
+     */
+    private function metadataSentence(array $value): string
     {
         $old = is_array($value['o'] ?? null) ? $value['o'] : [];
         $new = is_array($value['n'] ?? null) ? $value['n'] : [];
@@ -314,9 +321,11 @@ final class TitleHistoryPresenter
                 continue;
             }
             $shown = RowCast::string($new[$key] ?? null);
-            if ($key === 'fs') {
-                $shown = MetadataSource::tryFrom($shown)?->label() ?? $shown;
-            }
+            $shown = match ($key) {
+                'fs'    => MetadataSource::tryFrom($shown)?->label() ?? $shown,
+                'pl'    => self::pickerLabel($this->locales->languageChoice($shown), $shown),
+                default => self::pickerLabel($this->locales->countryChoice($shown), $shown),
+            };
             $parts[] = $shown === '' ? $name . ' cleared.' : $name . ' set to ' . $shown . '.';
         }
         if (($old['ot'] ?? null) !== ($new['ot'] ?? null)) {
@@ -328,6 +337,22 @@ final class TitleHistoryPresenter
         }
 
         return $parts === [] ? 'Metadata choices changed.' : implode(' ', $parts);
+    }
+
+    /**
+     * A picker's name for a stored value, or the value itself when the picker offers no such choice.
+     *
+     * @param array{options: list<array{value: string, label: string, group: string}>, value: string} $choice
+     */
+    private static function pickerLabel(array $choice, string $stored): string
+    {
+        foreach ($choice['options'] as $option) {
+            if ($stored !== '' && $option['value'] === $stored) {
+                return $option['label'];
+            }
+        }
+
+        return $stored;
     }
 
     /**

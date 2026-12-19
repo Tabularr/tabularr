@@ -36,6 +36,25 @@ final class GateRecoveryTest extends TestCase
         self::assertSame('an edit', file_get_contents($stray['folder'] . '/src/A.php'));
     }
 
+    /**
+     * The checkout is looked for when the landing moves the branch, so one that held another
+     * branch when the landing started, and the target again when it landed, is brought along.
+     */
+    public function testACheckoutThatTookTheTargetBackDuringTheLandingIsBroughtAlong(): void
+    {
+        $this->branch('a', ['src/New.php' => "<?php // landed\n"]);
+        $this->git('branch', 'master');
+        $this->git('checkout', '-q', 'master');
+        $repository = \GateRepository::of($this->root . '/repo');
+        $this->git('checkout', '-q', 'develop');
+        $from = $this->head();
+
+        \GateLanding::move($repository, $from, trim($this->git('rev-parse', 'a')), 'test');
+
+        self::assertSame("<?php // landed\n", @file_get_contents($this->root . '/repo/src/New.php'));
+        self::assertSame('', trim($this->git('status', '--porcelain')));
+    }
+
     public function testAStoppedLandingLeavesNothingAndTheNextOneLands(): void
     {
         $head = $this->head();

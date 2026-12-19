@@ -59,6 +59,9 @@ final readonly class SubtitleNameParser
                 $words[] = strtolower($alias);
             }
         }
+        foreach (array_keys($this->languageUtils->unmappedLanguages()) as $code) {
+            $words[] = $code;
+        }
 
         return array_values(array_unique($words));
     }
@@ -278,6 +281,10 @@ final readonly class SubtitleNameParser
     /**
      * The language a segment names, as the tag and its two-letter code, or an empty array.
      *
+     * A code that stands for a regional tag, such as `pob` for `pt-BR`, reads as that tag, and the
+     * code of a language with no two-letter code, such as `enm` for Middle English, as itself,
+     * as a track's tag reads.
+     *
      * @return array{0: string, 1: string}|array{}
      */
     private function language(string $segment): array
@@ -294,11 +301,20 @@ final readonly class SubtitleNameParser
         $isTag = preg_match('/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/', $word) === 1;
         $lookup = $isTag ? explode('-', $word)[0] : $word;
         $iso2 = $this->languageUtils->normalizeToIso2($lookup);
-        if ($iso2 === null || $this->languageUtils->getNameFromIso2($iso2) === null) {
+        if ($iso2 === null) {
+            $unmapped = $this->languageUtils->unmappedLanguageCode($word);
+
+            return $unmapped === null ? [] : [$unmapped, $unmapped];
+        }
+        if ($this->languageUtils->getNameFromIso2($iso2) === null) {
             return [];
         }
 
         $code = strtolower($iso2);
+        $whole = $isTag && !str_contains($word, '-') ? $this->languageUtils->wholeTag($word) : null;
+        if ($whole !== null && str_contains($whole, '-')) {
+            $word = $whole;
+        }
 
         return [$isTag ? self::formatTag($word) : $code, $code];
     }

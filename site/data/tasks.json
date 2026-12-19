@@ -387,7 +387,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 300,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -469,7 +470,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 0,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -686,7 +688,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 1800,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -882,7 +885,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 0,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -952,7 +956,8 @@
                     "default": 3600,
                     "folded": true,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -1036,7 +1041,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 0,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -1943,7 +1949,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 0,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -2014,7 +2021,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 600,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -2351,7 +2359,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 7200,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -3368,7 +3377,8 @@
                     "description": "Each file is read no faster than this, so a player that streams from the same disk keeps its share of it. 0 reads as fast as the disk allows.",
                     "default": 0,
                     "min": 0,
-                    "unit": "MB/s"
+                    "unit": "MB/s",
+                    "zero_label": "No Limit"
                 },
                 {
                     "key": "record_unchanged_again",
@@ -4339,7 +4349,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 0,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -4383,7 +4394,8 @@
                     "description": "The task stops after this long, and the next run matches the rest. 0 means no limit.",
                     "default": 3600,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -6022,7 +6034,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 0,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -6073,7 +6086,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 1800,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -6383,7 +6397,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 0,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -7040,7 +7055,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 0,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -7652,7 +7668,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 0,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -10350,7 +10367,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 7200,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -10523,7 +10541,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 21600,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -10573,7 +10592,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 0,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -10627,7 +10647,8 @@
                     "default": 0,
                     "folded": true,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -10706,7 +10727,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 43200,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -11936,7 +11958,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 0,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -12237,7 +12260,8 @@
                     "default": 1000,
                     "min": 0,
                     "max": 10000,
-                    "unit": "px"
+                    "unit": "px",
+                    "zero_label": "Original Size"
                 }
             ],
             "run_options": [
@@ -12363,7 +12387,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 120,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -12413,7 +12438,8 @@
                     "description": "The task stops after this long, and the next run fetches the rest. 0 means no limit.",
                     "default": 43200,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -12457,7 +12483,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 43200,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -12797,7 +12824,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 0,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -12841,7 +12869,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 1800,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -13368,7 +13397,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 43200,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -13422,7 +13452,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 0,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -13499,7 +13530,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 0,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -13651,7 +13683,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 1800,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -13703,7 +13736,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 120,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -13766,7 +13800,8 @@
                     "default": 0,
                     "folded": true,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -13990,7 +14025,8 @@
                     "description": "A file a check found intact within this many days is left for a later run, so runs with a time limit work through a large library over several nights. 0 checks every file at every run.",
                     "default": 0,
                     "min": 0,
-                    "unit": "days"
+                    "unit": "days",
+                    "zero_label": "Every Run"
                 },
                 {
                     "key": "read_speed_limit",
@@ -13999,7 +14035,8 @@
                     "description": "Each file is read no faster than this, so a player that streams from the same disk keeps its share of it. 0 reads as fast as the disk allows.",
                     "default": 0,
                     "min": 0,
-                    "unit": "MB/s"
+                    "unit": "MB/s",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [
@@ -14311,7 +14348,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 120,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -14355,7 +14393,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 1800,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -14647,7 +14686,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 3600,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -14729,7 +14769,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 0,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -14978,7 +15019,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 0,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -15028,7 +15070,8 @@
                     "description": "The task stops after this long, and the next run goes on from there. 0 means no limit.",
                     "default": 1800,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -15072,7 +15115,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 3600,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -15116,7 +15160,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 900,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -15361,7 +15406,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 2400,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -15437,7 +15483,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 0,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -15482,7 +15529,8 @@
                     "default": 0,
                     "folded": true,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -15526,7 +15574,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 1800,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -15748,7 +15797,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 7200,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -15975,7 +16025,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 0,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -16288,7 +16339,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 0,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -16742,7 +16794,8 @@
                     "description": "The scanned data of this library is purged. 0 names no library.",
                     "default": 0,
                     "in_picker": false,
-                    "min": 0
+                    "min": 0,
+                    "zero_label": "None"
                 },
                 {
                     "key": "purge_path",
@@ -16827,7 +16880,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 0,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -17452,7 +17506,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 0,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -17785,7 +17840,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 43200,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -18161,7 +18217,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 0,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -19684,7 +19741,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 120,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -20365,7 +20423,8 @@
                     "default": 0,
                     "folded": true,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -21669,7 +21728,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 0,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -21913,7 +21973,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 0,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -22088,7 +22149,7 @@
                     "key": "clean_subtitle_text",
                     "label": "Clean Extracted Subtitles",
                     "type": "checkbox",
-                    "description": "Extracted text subtitles are cleaned before placement. Image subtitles are unchanged.",
+                    "description": "Extracted SRT and ASS subtitles are cleaned before placement. WebVTT and image subtitles are placed as extracted.",
                     "default": false,
                     "heading": "Cleaning"
                 },
@@ -22413,7 +22474,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 7200,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -23100,7 +23162,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 1800,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -23145,7 +23208,8 @@
                     "default": 0,
                     "folded": true,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -23202,7 +23266,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 1800,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -23278,7 +23343,8 @@
                     "default": 7200,
                     "folded": true,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -24101,7 +24167,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 21600,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -24354,7 +24421,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 1800,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
@@ -24996,7 +25064,8 @@
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 0,
                     "min": 0,
-                    "unit": "seconds"
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
                 }
             ],
             "run_options": [],
