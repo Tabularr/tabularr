@@ -932,7 +932,7 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
      * With $agreeAfter, library 1 takes the DVD order too, as Plex did on the lab for a series whose
      * order was set in the other library, so both libraries show each file as the same episode.
      */
-    private function renamedInTwoOrders(bool $agreeAfter = false): WatchPutBackLedger
+    private function renamedInTwoOrders(bool $agreeAfter = false, bool $jaynestown = false): WatchPutBackLedger
     {
         $this->server->items = [];
         $this->server->libraries = ['1', '2'];
@@ -945,6 +945,10 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         $this->server->mark('1', 'train-job', new WatchState(true, 2, 100));
         $this->server->mark('2', 'bushwhacked', new WatchState(positionMs: 600_000));
         $this->server->mark('1', '7001', new WatchState(true, 1, 100));
+        if ($jaynestown) {
+            $this->server->add('5104', '/data/Some Show/S01E04.mkv', 1, 4, 'Jaynestown', 'jaynestown', '900', '1');
+            $this->server->mark('1', 'jaynestown', new WatchState(true, 1, 100));
+        }
         $begun = $this->service()->begin([self::SHOW, self::OTHER], ['plex-1' => ['900' => 'Some Show', '901' => 'Some Show', '950' => 'Other']], 'Rename Files to Episode Order');
         self::assertTrue($begun->isSuccess(), $begun->getMessage());
         $ledger = $begun->getValue()->ledger;
@@ -953,6 +957,9 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         $ledger->moving(self::SHOW . '/S01E02.mkv', self::SHOW . '/S01E03.mkv');
         $ledger->moving(self::SHOW . '/S01E01.mkv', self::SHOW . '/S01E02.mkv');
         $ledger->moving(self::OTHER . '/S01E01.mkv', self::OTHER . '/S01E05.mkv');
+        if ($jaynestown) {
+            $ledger->moving(self::SHOW . '/S01E04.mkv', self::SHOW . '/S01E07.mkv');
+        }
         // Each library keeps its episodes and gives each the file of its number in that library's order.
         $this->server->items = [];
         $this->server->add('5102', '/data/Some Show/S01E02.mkv', 1, 2, 'Bushwhacked', 'bushwhacked', '900', '1');
@@ -960,6 +967,13 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         $this->server->add('6102', '/data/Some Show/S01E02.mkv', 1, 2, 'The Train Job', 'train-job', '901', '2');
         $this->server->add('6103', '/data/Some Show/S01E03.mkv', 1, 3, 'Bushwhacked', 'bushwhacked', '901', '2');
         $this->server->add('7005', '/data/Other/S01E05.mkv', 1, 5, 'Pilot', '', '950', '1');
+        if ($jaynestown) {
+            // Plex took the item of S01E04 away and made a new one for the file at its new number,
+            // and Jaynestown lost its mark.
+            $this->server->add('5107', '/data/Some Show/S01E07.mkv', 1, 7, 'Jaynestown', 'jaynestown', '900', '1');
+            $this->server->add('6107', '/data/Some Show/S01E07.mkv', 1, 7, 'Jaynestown', 'jaynestown', '901', '2');
+            unset($this->server->states['1']['jaynestown']);
+        }
         if ($agreeAfter) {
             $this->server->add('5102', '/data/Some Show/S01E02.mkv', 1, 2, 'The Train Job', 'train-job', '900', '1');
             $this->server->add('5103', '/data/Some Show/S01E03.mkv', 1, 3, 'Bushwhacked', 'bushwhacked', '900', '1');
@@ -1021,6 +1035,25 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
      * put each mark back on its own episode, and Bushwhacked does not get the two plays of The Train
      * Job, as it did on the lab under 0.2.0 (801).
      */
+    /**
+     * A mark of a 0.2.0 save whose item Plex replaced in the rename goes to the item that shows the
+     * same episode now, told by the series title and the episode title of its label, as Jaynestown's
+     * play did on lab guest 1558 after the update from 0.2.0, where it was left out (806).
+     */
+    public function testAMarkFrom020WhoseItemWasReplacedGoesToTheItemOfItsEpisodeNow(): void
+    {
+        $ledger = $this->renamedInTwoOrders(agreeAfter: true, jaynestown: true);
+        $this->withoutInSaves('key', 'lib');
+        $ledger->release();
+
+        $outcome = $this->putBack();
+
+        self::assertSame([[], false], [$outcome->problems, $outcome->again]);
+        self::assertSame([true, 1], [$this->server->state('1', 'jaynestown')->watched, $this->server->state('1', 'jaynestown')->plays]);
+        self::assertTrue($this->server->state('1', 'bushwhacked')->isEmpty());
+        self::assertSame([true, 2], [$this->server->state('1', 'train-job')->watched, $this->server->state('1', 'train-job')->plays]);
+    }
+
     public function testASaveFrom020ReadsTheLibraryOfEachItemAndPutsEachMarkOnItsOwnEpisode(): void
     {
         $ledger = $this->renamedInTwoOrders(agreeAfter: true);
