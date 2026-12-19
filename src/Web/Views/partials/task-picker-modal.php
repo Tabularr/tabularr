@@ -120,8 +120,9 @@ use App\Web\Presenters\SearchField;
                 </div>
                 <div id="task-picker-notices" class="task-picker-notices"></div>
                 <?php /*
-                     Everything inside the frame is what a preset keeps. JS populates the preset
-                     bar and shows the chip when remembered options fill the form.
+                     Everything inside the frame, and the Live and Dry Run switch in the footer, is
+                     what a preset keeps. JS populates the preset bar and shows the chip when
+                     remembered options fill the form.
                 */ ?>
                 <div class="task-picker-frame">
                     <div class="task-picker-preset-row">
@@ -131,7 +132,6 @@ use App\Web\Presenters\SearchField;
                         <?= Badge::html('', BadgeTone::Accent, attributes: ['id' => 'task-picker-saved-banner', 'hidden' => true], tag: 'div') ?>
                         <div class="task-picker-preset-end">
                             <button type="button" class="btn btn--link" id="task-picker-reset-all" data-action="task-picker.reset-saved" hidden>Reset All</button>
-                            <div class="task-picker-run-mode-host" data-run-mode-host></div>
                         </div>
                         <span class="task-picker-preset-says" data-preset-says hidden></span>
                     </div>
@@ -148,6 +148,9 @@ use App\Web\Presenters\SearchField;
                 </button>
                 <div class="modal-footer__actions">
                     <?= InlineStatus::html('', attributes: ['id' => 'task-picker-launch-status', 'role' => 'status', 'aria-live' => 'polite']) ?>
+                    <?php // The Live and Dry Run switch, which `app/task-options-editor` moves here, because whether to
+                          // dry run is decided at the moment of running, beside the buttons that run.?>
+                    <div class="task-picker-footer-run-mode" id="task-picker-run-mode-host"></div>
                     <button type="button" class="btn btn--ghost" data-action="task-picker.close">Cancel</button>
                     <button type="button" class="btn btn--secondary task-picker-launch-btn" id="task-picker-launch-btn"
                             data-action="task-picker.launch">

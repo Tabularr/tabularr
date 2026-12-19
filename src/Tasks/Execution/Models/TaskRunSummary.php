@@ -439,7 +439,16 @@ final readonly class TaskRunSummary implements TaskOutcome
             return trim($this->closingSentence);
         }
         if ($this->units !== null && $this->reportUnit->groupsFiles()) {
-            return $this->countedInUnits()->countsMessage();
+            $inUnits = $this->countedInUnits();
+            // Every unit ended deferred, though some changed a file before another of theirs was
+            // deferred, so the sentence counts those units as changed and the files deferred,
+            // rather than say that nothing was processed. A file run cannot get here, because a
+            // file that changed was evaluated.
+            if ($this->units->alsoChanged > 0 && $inUnits->accomplishedNothingBecauseFilesWereBusy()) {
+                return $this->busySentence($this->words->forUnit($this->reportUnit)->items($this->units->alsoChanged) . ' changed');
+            }
+
+            return $inUnits->countsMessage();
         }
 
         if ($this->failed > 0) {
@@ -452,30 +461,7 @@ final readonly class TaskRunSummary implements TaskOutcome
         // is how a Sonarr import skipping its own target file went unnoticed in
         // production for so long.
         if ($this->accomplishedNothingBecauseFilesWereBusy()) {
-            // A file that waits for its Detailed MediaInfo is free, and what its run does next
-            // follows who started the run and the Detailed MediaInfo setting, which the
-            // sentence on the file's own row says.
-            if (array_keys($this->deferredCauses) === [FileUseCause::DetailedMediaInfo->value]) {
-                return $this->deferred === 1
-                    ? 'Nothing was processed: 1 file waits for its Detailed MediaInfo. The row of the file in this run says what to do.'
-                    : 'Nothing was processed: ' . CountFormatter::format($this->deferred) . ' files wait for their Detailed MediaInfo. The row of each file in this run says what to do.';
-            }
-            if (array_keys($this->deferredCauses) === [FileUseCause::StatisticsWriter->value]) {
-                return $this->deferred === 1
-                    ? 'Nothing was processed: 1 file waits for Tabularr to read which program wrote its statistics tags. The row of the file in this run says what to do.'
-                    : 'Nothing was processed: ' . CountFormatter::format($this->deferred) . ' files wait for Tabularr to read which program wrote their statistics tags. The row of each file in this run says what to do.';
-            }
-            $them = $this->deferred === 1 ? 'it' : 'them';
-            return $this->noted(sprintf(
-                'Nothing was processed: %s deferred %s. %s',
-                CountFormatter::withNoun($this->deferred, 'file was', 'files were'),
-                $this->deferralExplanation(),
-                match (true) {
-                    $this->deferredRetried => 'Tabularr tries ' . $them . ' again by itself once ' . ($this->deferred === 1 ? 'it is' : 'they are') . ' free.',
-                    $this->repeatsAutomatically => 'The next scheduled run retries ' . $them . '.',
-                    default => 'Retry ' . $them . ' from the task list once ' . ($this->deferred === 1 ? 'it is' : 'they are') . ' free.',
-                },
-            ));
+            return $this->busySentence();
         }
 
         // The same reasoning one branch up, for the run that was not allowed to write
@@ -520,6 +506,43 @@ final readonly class TaskRunSummary implements TaskOutcome
         }
 
         return $this->noted(sprintf('Completed: %s.', $this->describeBreakdown()));
+    }
+
+    /**
+     * The sentence of a run whose every file or unit was deferred, as "Nothing was processed: 1
+     * file was deferred because it is recently modified." and what happens to the files next. A
+     * season or title run whose units changed some files before others were deferred leads with
+     * `$changed`, such as "1 title changed", and counts the files deferred after it.
+     */
+    private function busySentence(?string $changed = null): string
+    {
+        $one = $this->deferred === 1;
+        $files = $changed === null ? 'Nothing was processed: ' . CountFormatter::format($this->deferred) . ($one ? ' file' : ' files') : $changed . '; ' . CountFormatter::format($this->deferred) . ($one ? ' file' : ' files');
+        // A file that waits for its Detailed MediaInfo is free, and what its run does next
+        // follows who started the run and the Detailed MediaInfo setting, which the sentence on
+        // the file's own row says.
+        if (array_keys($this->deferredCauses) === [FileUseCause::DetailedMediaInfo->value]) {
+            return $one
+                ? $files . ' waits for its Detailed MediaInfo. The row of the file in this run says what to do.'
+                : $files . ' wait for their Detailed MediaInfo. The row of each file in this run says what to do.';
+        }
+        if (array_keys($this->deferredCauses) === [FileUseCause::StatisticsWriter->value]) {
+            return $one
+                ? $files . ' waits for Tabularr to read which program wrote its statistics tags. The row of the file in this run says what to do.'
+                : $files . ' wait for Tabularr to read which program wrote their statistics tags. The row of each file in this run says what to do.';
+        }
+        $them = $one ? 'it' : 'them';
+
+        return $this->noted(sprintf(
+            '%s deferred %s. %s',
+            $changed === null ? $files . ($one ? ' was' : ' were') : $files,
+            $this->deferralExplanation(),
+            match (true) {
+                $this->deferredRetried => 'Tabularr tries ' . $them . ' again by itself once ' . ($one ? 'it is' : 'they are') . ' free.',
+                $this->repeatsAutomatically => 'The next scheduled run retries ' . $them . '.',
+                default => 'Retry ' . $them . ' from the task list once ' . ($one ? 'it is' : 'they are') . ' free.',
+            },
+        ));
     }
 
     /**

@@ -175,12 +175,16 @@ final class TrackSubtitleIssueEvaluatorTest extends TestCase
         self::assertFalse($this->analysis(2, [$this->cue(1, text: '{\\pos(20,40)}Positioned')], 'ass')->dialogueAvailable);
     }
 
-    public function testOnlyCanonicalInvisibleContentEstablishesPlaceholder(): void
+    /** A track is blank by the rule CueList::isBlank() holds, whichever tool wrote it, and a blank track is never compared. */
+    public function testATrackWithNoVisibleTextIsBlankWhicheverToolMadeIt(): void
     {
         $blank = new Cue(1, 0, 3000, "\u{200B}", "\u{200B}", false, false, false);
         $analysis = $this->analysis(2, [$blank], 'srt', BlankSubtitleFormat::Srt->contents());
-        self::assertTrue($analysis->placeholder);
-        self::assertFalse($this->analysis(2, [$this->cue(1)], 'srt', 'Blank')->placeholder);
+        self::assertTrue($analysis->blank);
+        self::assertNull($analysis->language, 'The language detection ran on a blank track.');
+        $other = $this->analysis(2, [new Cue(1, 0, 3000, ' ', '<i> </i>', true, false, false), new Cue(2, 4000, 5000, '', '{\\an8}', false, false, false)], 'srt', "1\n00:00:00,000 --> 00:00:03,000\n<i> </i>\n");
+        self::assertTrue($other->blank, 'A blank track another tool made is not blank.');
+        self::assertFalse($this->analysis(2, [$this->cue(1)], 'srt', 'Blank')->blank);
         self::assertSame([], $this->evaluate([$this->track(2, true), $this->track(3, true)], [$analysis, $this->analysis(3, [$blank], 'srt', BlankSubtitleFormat::Srt->contents())]));
         self::assertEquals($analysis, EmbeddedSubtitleAnalysis::fromArray($analysis->toArray()));
     }

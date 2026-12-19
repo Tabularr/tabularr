@@ -401,8 +401,8 @@ final class ScanStateTest extends TestCase
         $delta->incrementScanned('/lib/replacement.mkv');
         $delta->queueLiveInsert(9, added: true);
         $delta->incrementNewFiles();
-        $delta->noteMarkedMissing(1);
-        $delta->noteMarkedMissing(3);
+        $delta->noteMarkedMissing(1, '/lib/one.mkv');
+        $delta->noteMarkedMissing(3, '/lib/three.mkv');
         $delta->addMissing(2);
 
         $state->takeInChangesFrom($delta);
@@ -419,13 +419,14 @@ final class ScanStateTest extends TestCase
     public function testAWalkTakenInCarriesTheRowsItMarkedMissing(): void
     {
         $state = new ScanState();
-        $state->noteMarkedMissing(4);
+        $state->noteMarkedMissing(4, '/lib/Show/four.mkv');
         $delta = new ScanState();
-        $delta->noteMarkedMissing(9);
+        $delta->noteMarkedMissing(9, '/lib/Film/nine.mkv');
 
         $state->takeInChangesFrom($delta);
 
         self::assertSame([4, 9], $state->getMarkedMissingFileIds());
+        self::assertSame(['/lib/Show/four.mkv', '/lib/Film/nine.mkv'], $state->getGoneFiles(), 'The files a walk taken in found gone are not told to the media servers.');
     }
 
     public function testAWalkTakenInCountsAFileStillUnreadableOnce(): void
