@@ -1050,7 +1050,7 @@ All notable changes to this project are documented here. The format follows
   that a row of a menu opened, such as an entry of the Task Monitor's Files menu, put the focus on
   the dialog under it or the first control of the area, because the menu had closed. The focus now
   goes to the button that opens the menu.
-- **Subtitles — A subtitle task no longer drops a track of an MKV that mkvmerge cannot read.** A
+- **Processing — A subtitle task no longer drops a track of an MKV that mkvmerge cannot read.** A
   task that changes or adds a subtitle track inside an MKV wrote the video again without any track
   mkvmerge cannot read, such as a DVB subtitle track that ffmpeg wrote, because mkvmerge leaves such
   a track out of its list and says so only in a warning. Tabularr now counts the video's tracks with
