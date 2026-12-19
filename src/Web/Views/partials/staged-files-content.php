@@ -162,7 +162,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
         <span role="columnheader" class="sf-actions-head">Actions</span>
     </div>
     <?php foreach ($staged['rows'] as $row):
-        /** @var array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{original: string, output: string, percent: string, diff: string, state: string, fill: float}, outputs: list<array{index: int, name: string, path: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, placed: bool, subtitles: list<array{name: string, path: string, size: string, missing: bool}>}>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool} $row */
+        /** @var array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{original: string, output: string, percent: string, diff: string, state: string, fill: float}, outputs: list<array{index: int, name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, placed: bool, editCues: bool, subtitles: list<array{name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, size: string, missing: bool}>}>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool} $row */
         $id = $row['id'];
         $size = $row['size'];
         $accepting = $row['accepting'] ? ' disabled' : '';
@@ -294,11 +294,16 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                         ?>
                         <div class="sf-out-row">
                             <span class="copy-slot"><span class="sf-out-name"<?= ValueTitle::attribute($output['name']) ?>><?= ViewEscape::name($output['name']) ?></span><button type="button" class="copy-slot__button" data-action="clipboard.copy"
-                                    data-copy-text="<?= ViewEscape::escape($output['path']) ?>" data-tooltip="Copy the full path" aria-label="Copy the full path of <?= ViewEscape::escape($output['name']) ?>"><?= Icon::CopyOutline->html() ?></button></span>
+                                    data-copy-text="<?= ViewEscape::escape($output['copyPath']) ?>" data-tooltip="<?= ViewEscape::escape($output['copyTip']) ?>" aria-label="<?= ViewEscape::escape($output['copyLabel']) ?>"><?= Icon::CopyOutline->html() ?></button></span>
                             <span><?= ViewEscape::escape($output['start']) ?></span>
                             <span><?= ViewEscape::escape($output['length']) ?></span>
                             <span<?= $output['missing'] ? ' class="sf-out-missing"' : '' ?>><?= ViewEscape::escape($output['size']) ?></span>
                             <span class="sf-out-play">
+                                <?php if ($output['editCues']): ?>
+                                    <?php $editTip = 'Edit the cues of ' . $output['name'] . ' in Edit Subtitles'; ?>
+                                    <button type="button" class="btn btn--sm" data-action="staged.adjust" data-id="<?= ViewEscape::escape($id) ?>" data-kind="open-editor" data-editor="edit-subtitles" data-file="<?= ViewEscape::escape($output['index']) ?>"
+                                            data-tooltip="<?= ViewEscape::escape($editTip) ?>" aria-label="<?= ViewEscape::escape($editTip) ?>"><i class="<?= Icon::StagedAdjust->classes() ?>" aria-hidden="true"></i> Edit Cues</button>
+                                <?php endif; ?>
                                 <?php if ($playable && $output['isPart'] && $partNumber === 0): ?>
                                     <?= $play(0.0, $part, Icon::StagedPlay, 'Play ' . strtolower($part)) ?>
                                     <?php // Ten seconds show whether the part ends well at its cut, and fewer often fall inside the silence after the last line.?>
@@ -314,7 +319,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                         <?php foreach ($output['subtitles'] as $subtitle): ?>
                             <div class="sf-out-row sf-out-row--subtitle">
                                 <span class="sf-out-subtitle"><i class="<?= Icon::SubtitleFile->classes() ?>" aria-hidden="true"></i><span class="copy-slot"><span class="sf-out-name"<?= ValueTitle::attribute($subtitle['name']) ?>><?= ViewEscape::name($subtitle['name']) ?></span><button type="button" class="copy-slot__button" data-action="clipboard.copy"
-                                        data-copy-text="<?= ViewEscape::escape($subtitle['path']) ?>" data-tooltip="Copy the full path" aria-label="Copy the full path of <?= ViewEscape::escape($subtitle['name']) ?>"><?= Icon::CopyOutline->html() ?></button></span></span>
+                                        data-copy-text="<?= ViewEscape::escape($subtitle['copyPath']) ?>" data-tooltip="<?= ViewEscape::escape($subtitle['copyTip']) ?>" aria-label="<?= ViewEscape::escape($subtitle['copyLabel']) ?>"><?= Icon::CopyOutline->html() ?></button></span></span>
                                 <span></span>
                                 <span></span>
                                 <span<?= $subtitle['missing'] ? ' class="sf-out-missing"' : '' ?>><?= ViewEscape::escape($subtitle['size']) ?></span>

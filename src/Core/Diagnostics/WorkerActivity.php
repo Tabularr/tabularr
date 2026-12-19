@@ -21,11 +21,15 @@ use App\Core\Utils\MonotonicClock;
  * worker that just served a folder view refuses the release however confidently the caller
  * asserts the app is idle.
  *
- * Activity counts only for a request that could have filled something worth releasing.
- * {@see countsAsActivity()} holds the policy, and {@see \App\Web\WebKernel} consults it
- * before calling {@see stampRequest()}. Machine polling is excluded: the release probe at
- * {@see RELEASE_PROBE_PATH} and the uptime probe at `/api/health` would each keep workers
- * active without anyone using the app.
+ * Activity is a person using the app: opening or reloading a page, a click, typing, a dialog
+ * that opens, a scroll that loads rows, or an action. {@see countsAsActivity()} holds the
+ * policy, and {@see \App\Web\WebKernel} consults it before calling {@see stampRequest()}.
+ * Machines calling are excluded, such as the release probe at {@see RELEASE_PROBE_PATH} and
+ * the uptime probe at `/api/health`, and so is every request a page sends by itself, which
+ * carries {@see SENT_BY_PAGE_HEADER}: a live update's refresh, a timer's request, and any other
+ * request no person started. Each would keep the workers active without anyone using the app,
+ * and an open tab whose task activity refreshes with every live update would keep them so for
+ * as long as a task runs.
  *
  * A release marker records more than a timestamp could. Idleness is monotonic, so once a
  * worker crosses the threshold it stays across it until traffic returns, and a caller
@@ -59,13 +63,32 @@ final class WorkerActivity
      */
     public const string RELEASE_PROBE_PATH = '/ui/system/memory/idle-release';
 
+    /**
+     * The request header a page sets on a request it sends by itself, with no person acting in
+     * it just before. `web/assets/js/app/page-sent-requests.js` sets it on every request HTMX
+     * sends and every `fetch()` the page makes, so a request without it is a person's.
+     */
+    public const string SENT_BY_PAGE_HEADER = 'X-Tabularr-Sent-By-Page';
+
     /** How many bytes of randomness the worker id carries, which tells a handful of workers apart. */
     private const int WORKER_ID_BYTES = 8;
 
     /**
-     * Whether a request to `$path` counts as activity for the idle clock.
+     * Whether a request to `$path` counts as activity for the idle clock, where `$sentByPage` is
+     * the request's {@see SENT_BY_PAGE_HEADER} and `$accept` its Accept header, each null when the
+     * request carries none.
      *
-     * Machines calling rather than people using the app are excluded:
+     * A request a page sent by itself is excluded, because nobody started it. The page's own
+     * opening, a click, and the other things a person does send their requests without the
+     * header, so they count. A picture a page loads is excluded too, such as a title's fanart in
+     * a row a live update drew again, because it is part of a page and cannot carry the header,
+     * and the page it belongs to already counted when a person opened it. Every browser asks for
+     * an image with an Accept header that begins with `image/`, over plain HTTP as well, while
+     * the same address opened in a tab of its own asks for HTML and a playing video asks for
+     * anything, so both of those count. `Sec-Fetch-Dest` would name the image too, but a browser
+     * sends it only to a secure origin, and most installs are reached over plain HTTP.
+     *
+     * Machines calling rather than people using the app are excluded too:
      *
      *  - {@see RELEASE_PROBE_PATH}. Counting it would make the first call of a fanout mark
      *    whichever worker answered as busy, and no second worker could be released;
@@ -83,9 +106,11 @@ final class WorkerActivity
      *
      * It is static so the kernel can ask without resolving the singleton on an excluded path.
      */
-    public static function countsAsActivity(string $path): bool
+    public static function countsAsActivity(string $path, ?string $sentByPage, ?string $accept): bool
     {
-        return !str_starts_with($path, '/api/v1/')
+        return ($sentByPage === null || $sentByPage === '')
+            && !str_starts_with(strtolower(ltrim((string) $accept)), 'image/')
+            && !str_starts_with($path, '/api/v1/')
             && !str_starts_with($path, '/hooks/')
             && $path !== '/api/health'
             && $path !== '/ui/system/tray-activity'

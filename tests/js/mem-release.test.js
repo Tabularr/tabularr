@@ -86,7 +86,7 @@ describe('release result handling', () => {
             xhr: { responseText: JSON.stringify({ freed: '512 MB', note: 'The OS has it back.' }) },
         });
 
-        expect(releaseSpan().textContent).toBe('512 MB released. The OS has it back.');
+        expect(releaseSpan().textContent).toBe('The web server gave back 512 MB. The OS has it back.');
         expect(window.htmx.trigger).toHaveBeenCalledWith(panel, 'refresh');
     });
 
@@ -112,7 +112,7 @@ describe('release result handling', () => {
         expect(releaseSpan().textContent).toBe('');
         panel.dispatchEvent(new CustomEvent('htmx:afterSwap', { bubbles: true }));
 
-        expect(releaseSpan().textContent).toBe('512 MB released. The OS has it back.');
+        expect(releaseSpan().textContent).toBe('The web server gave back 512 MB. The OS has it back.');
     });
 
     it('reports a failed request instead of throwing JSON.parse at an error page', () => {
