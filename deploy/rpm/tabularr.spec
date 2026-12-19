@@ -530,8 +530,10 @@ exit 0
 # copy kept from before the update, as the service account, because root writes nothing below the
 # data root. The script is this package's own, which is still in place, and does nothing when the
 # incoming version reads config.json. When it put the copy back, this sets the install up as that
-# %%post could not, by starting the service, whose start provisions, and %%posttrans then reports
-# the install as it is. See deploy/put-back-settings.php.
+# %%post could not, by starting the service, whose start provisions, says that the error the older
+# %%post printed no longer applies, and %%posttrans then reports the install as it is. dnf still ends
+# with exit status 1 for that %%post, which is why the manual keeps the hand step for the .rpm. See
+# deploy/put-back-settings.php.
 if [ "$1" -ge 1 ]; then
     APP_DIR=/opt/tabularr
     export PHPRC="$APP_DIR/deploy/php.posix.ini"
@@ -543,6 +545,7 @@ if [ "$1" -ge 1 ]; then
         if [ "$STATUS" = 3 ] && [ -f /var/lib/rpm-state/tabularr/not-set-up ] && [ -d /run/systemd/system ]; then
             if systemctl is-enabled --quiet tabularr.service 2>/dev/null && systemctl restart tabularr.service; then
                 rm -f /var/lib/rpm-state/tabularr/not-set-up
+                echo "[tabularr] Tabularr started with the copy that was put back, so the error about config.json above no longer applies."
             fi
         fi
     fi

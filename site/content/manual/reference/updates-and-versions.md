@@ -94,7 +94,9 @@ After an update that changed the middle or the first number, the newer version m
 <!-- tabs -->
 <!-- tab Linux -->
 
-The .deb and .rpm packages do this themselves when you install the older version: they set the newer `config.json` aside and put back the copy from before the update, and the installer's output names both files. On Arch Linux, run these commands before you install the older version. `sudo` asks for your password and shows nothing as you type it. The first command stops Tabularr, so it cannot write the settings file again before the older version is installed.
+The .deb package does this itself when you install the older version: it sets the newer `config.json` aside and puts back the copy from before the update, and the installer's output names both files. With the .rpm package and on Arch Linux, run these commands before you install the older version, because the older version reads `config.json` before anything of the newer one runs. `sudo` asks for your password and shows nothing as you type it. The first command stops Tabularr, so it cannot write the settings file again before the older version is installed.
+
+An older .rpm installed without these commands shows an error about `config.json` and ends with an error status, and the newer package then puts the copy back and starts Tabularr, so the older version runs all the same.
 
 ```console title="Terminal"
 $ sudo systemctl stop tabularr

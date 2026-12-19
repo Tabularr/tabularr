@@ -1152,7 +1152,7 @@ where it can:
 | Package | Order on going back | Where the script runs |
 |---|---|---|
 | `.deb` | The newer `prerm`, the older `preinst`, the older files, the newer `postrm`, then the older `postinst`, which reads `config.json` | The newer `prerm` copies it to `/run/tabularr-put-back`, because the older files replace the program folder, and the newer `postrm` runs it before the older `postinst`. |
-| `.rpm` | The older `%pre`, the older files, the older `%post`, which reads `config.json` and stops, then the newer `%preun` and `%postun` | The newer `%preun`, after the older `%post`. When it put the copy back, it starts the service, whose start provisions as the older `%post` would have, and `%posttrans` reports the install as it is. |
+| `.rpm` | The older `%pre`, the older files, the older `%post`, which reads `config.json` and stops, then the newer `%preun` and `%postun` | The newer `%preun`, after the older `%post`. When it put the copy back, it starts the service, whose start provisions as the older `%post` would have, says that the error above no longer applies, and `%posttrans` reports the install as it is. dnf has shown the older `%post`'s error by then and ends with exit status 1, so the manual keeps the hand step for `.rpm` and this is what happens when it was skipped. |
 | Arch | Only the older package's `pre_upgrade` and `post_upgrade` | Nowhere, because pacman runs no script of the package it replaces, so the manual's command puts the copy back by hand before the older package is installed. |
 
 ### The Arch package
