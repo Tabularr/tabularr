@@ -2252,10 +2252,17 @@ check someone pressed for ends red.
   stops the service seconds later. The page reload is the finish signal.
 - The Desktop shape's task runs unelevated, and Windows refuses to start an elevation-manifested
   executable from it with error 740, so `deploy/windows/start-update.ps1` starts the checked
-  `setup.exe` with `Start-Process -Verb RunAs`, which shows Windows' administrator prompt in the
-  person's session. An answer of No is error 1223, and the script writes it to the outcome file
-  as a refusal, so the card says nothing was installed. Setup's two `IsInAppDesktopUpdate`
-  entries start the Server's task and the tray again after the silent install.
+  `setup.exe` with the `runas` verb, which shows Windows' administrator prompt in the person's
+  session. It does that from a one-time task of the signed-in person, `Tabularr Update`, which
+  removes itself first, because the server runs in `TabularrRun.exe`'s job object, Setup ends
+  `TabularrRun.exe` when it removes the Desktop task, and an elevated Setup started inside the job
+  would end with it, halfway and with the task already removed, as a Windows 11 lab guest showed.
+  The server's copy waits until Setup or the task has written the outcome file, because the app
+  reads that copy's end as Setup's. An answer of No is error 1223, which `Process.Start` reports
+  and Windows PowerShell 5.1's `Start-Process` does not, and the script writes it to the outcome
+  file as a refusal, so the card says nothing was installed. After post-install.ps1 has registered
+  the Desktop task again, `StartDesktopAgainAfterInAppUpdate()` starts it and the tray, because
+  Inno Setup runs `[Run]` entries before `ssPostInstall`.
 - A service on an account that is not an administrator holds no elevated token and runs in no
   person's session, so it has no prompt to show. `UpdateInstaller::launch()` hands over the
   verified file by path instead.

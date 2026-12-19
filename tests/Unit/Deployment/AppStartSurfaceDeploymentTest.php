@@ -3336,26 +3336,31 @@ final class AppStartSurfaceDeploymentTest extends TestCase
      * icon again once the files are in place. The task runs as the account it was registered for,
      * whoever approved the administrator prompt, and the tray only where the person kept it.
      */
+    /**
+     * An in-app update of the Desktop shape starts the Server's task and the tray again after
+     * post-install.ps1 registered the task, and not from [Run], which Inno Setup runs before
+     * ssPostInstall, when the task does not exist yet, as a Windows 11 lab guest showed.
+     */
     public function testAnInAppDesktopUpdateStartsTheServerAndTheTrayAgain(): void
     {
         $iss = $this->read('deploy/windows/installer/tabularr.iss');
+        $run = substr($iss, (int) strpos($iss, "\n[Run]"), (int) strpos($iss, "\n[", (int) strpos($iss, "\n[Run]") + 1) - (int) strpos($iss, "\n[Run]"));
 
-        $server = $this->issEntry($iss, 'Filename: "{sys}\schtasks.exe"');
-        self::assertStringContainsString('Parameters: "/Run /TN ""{#TaskName}"""', $server);
-        self::assertStringContainsString('Check: IsInAppDesktopUpdate', $server);
-        self::assertStringNotContainsString('skipifsilent', $server);
+        self::assertStringNotContainsString('IsInAppDesktopUpdate', $run);
+        self::assertMatchesRegularExpression(
+            "/procedure StartDesktopAgainAfterInAppUpdate\\(\\);.*?if not IsInAppDesktopUpdate\\(\\) then\\s+Exit;"
+            . ".*?Exec\\(ExpandConstant\\('\\{sys\\}\\\\schtasks\\.exe'\\), '\\/Run \\/TN \"\\{#TaskName\\}\"'"
+            . ".*?if WizardIsTaskSelected\\('trayicon'\\) then\\s+if not ExecAsOriginalUser\\(ExpandConstant\\('\\{win\\}\\\\explorer\\.exe'\\), '\"' \\+ ExpandConstant\\('\\{commonstartup\\}\\\\\\{#AppName\\} Tray\\.lnk'\\)/s",
+            $iss,
+        );
 
-        $trayEntries = array_values(array_filter(
-            array_map(fn(int $start): string => $this->issEntry(substr($iss, $start), 'Filename: "{win}\explorer.exe"'), self::offsetsOf($iss, 'Filename: "{win}\explorer.exe"')),
-            static fn(string $entry): bool => str_contains($entry, 'Tray.lnk') && str_contains($entry, 'IsInAppDesktopUpdate'),
-        ));
-        self::assertCount(1, $trayEntries, 'One entry starts the tray after an in-app Desktop update.');
-        self::assertStringContainsString('Tasks: trayicon', $trayEntries[0]);
-        self::assertStringContainsString('runasoriginaluser', $trayEntries[0]);
-        self::assertStringNotContainsString('skipifsilent', $trayEntries[0]);
+        $exited = (int) strpos($iss, "Log('post-install.ps1 exited with code '");
+        $call = (int) strpos($iss, "  if ResultCode = 0 then\n    StartDesktopAgainAfterInAppUpdate();");
+        self::assertGreaterThan(0, $exited);
+        self::assertGreaterThan($exited, $call, 'The restart follows post-install.ps1, which registers the task.');
 
         self::assertMatchesRegularExpression(
-            "/function IsInAppDesktopUpdate\(\): Boolean;\nbegin\n\s+Result := ShapeIsDesktop\(\) and \(ExpandConstant\('\{param:UPDATEOUTCOME\|\}'\) <> ''\);\nend;/",
+            "/function IsInAppDesktopUpdate\\(\\): Boolean;\nbegin\n\\s+Result := ShapeIsDesktop\\(\\) and \\(ExpandConstant\\('\\{param:UPDATEOUTCOME\\|\\}'\\) <> ''\\);\nend;/",
             $iss,
         );
     }

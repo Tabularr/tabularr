@@ -345,20 +345,6 @@ Filename: "{win}\explorer.exe"; \
     Description: "Open {#AppName}"; \
     Flags: postinstall nowait runasoriginaluser skipifsilent
 
-; An update the Desktop shape started from the app runs this Setup silently, so the two
-; finish-page entries above are skipped, and nothing else starts the Server's task again before
-; the next sign-in. These two do that once the files are in place. The task runs as the account
-; it was registered for, whichever administrator approved Windows' prompt, and the tray starts
-; through explorer.exe for the reason the entry above gives, and only where the person kept it.
-; A service update needs neither, because post-install starts the service and a service's tray
-; belongs to whoever signed in.
-Filename: "{sys}\schtasks.exe"; \
-    Parameters: "/Run /TN ""{#TaskName}"""; \
-    Flags: runhidden nowait; Check: IsInAppDesktopUpdate
-Filename: "{win}\explorer.exe"; \
-    Parameters: """{commonstartup}\{#AppName} Tray.lnk"""; \
-    Flags: nowait runasoriginaluser; Tasks: trayicon; Check: IsInAppDesktopUpdate
-
 ; The other half of declining the tray on a re-run. [InstallDelete] deletes the Startup
 ; shortcut, and a tray started at this session's logon is still on screen. Without this,
 ; clearing the checkbox removes the icon's autostart and leaves the icon there until the next
@@ -790,6 +776,27 @@ end;
 function IsInAppDesktopUpdate(): Boolean;
 begin
   Result := ShapeIsDesktop() and (ExpandConstant('{param:UPDATEOUTCOME|}') <> '');
+end;
+
+// An update the Desktop shape started from the app runs this Setup silently, so the finish
+// page's entries are skipped, and nothing else starts the Server's task again before the next
+// sign-in. This starts it once post-install.ps1 has registered it again, which is why it is not a
+// [Run] entry: Inno Setup runs those before ssPostInstall, when the task does not exist yet. The
+// task runs as the account it was registered for, whichever administrator approved Windows'
+// prompt, and the tray starts through explorer.exe as the person who started the update, as the
+// finish page's entry does, and only where the person kept it.
+procedure StartDesktopAgainAfterInAppUpdate();
+var
+  ResultCode: Integer;
+begin
+  if not IsInAppDesktopUpdate() then
+    Exit;
+  if not Exec(ExpandConstant('{sys}\schtasks.exe'), '/Run /TN "{#TaskName}"', '', SW_HIDE, ewNoWait, ResultCode) then
+    Log('Could not start the task {#TaskName} again: ' + SysErrorMessage(ResultCode));
+  if WizardIsTaskSelected('trayicon') then
+    if not ExecAsOriginalUser(ExpandConstant('{win}\explorer.exe'), '"' + ExpandConstant('{commonstartup}\{#AppName} Tray.lnk') + '"',
+        '', SW_SHOWNORMAL, ewNoWait, ResultCode) then
+      Log('Could not start the tray icon again: ' + SysErrorMessage(ResultCode));
 end;
 
 // The libraries the Windows service cannot open, one indented line each, or '' for none.
@@ -3479,6 +3486,9 @@ begin
     ReportPortHeld();
     Exit;
   end;
+
+  if ResultCode = 0 then
+    StartDesktopAgainAfterInAppUpdate();
 
   if ResultCode <> 0 then
   begin
