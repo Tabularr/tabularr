@@ -7,12 +7,15 @@ namespace Tests\Unit\Tasks\Batch\Results;
 use App\Core\Utils\LanguageUtils;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoText;
+use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
 use App\Tasks\Batch\Results\ReportFormatNames;
+use App\Tasks\Batch\Results\SubtitleOutput;
 use App\Tasks\Execution\ItemsAdjustment;
 use App\Tasks\TrackRemoval\TrackRemovalReport;
+use App\Tasks\TrackSelection\SubtitleTrackSelection;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -113,5 +116,24 @@ final class ReportFormatNamesTest extends TestCase
     private static function report(FileReportDetail $detail): FileReport
     {
         return FileReport::summary('Done')->withDetail($detail);
+    }
+
+    /**
+     * A report drawn with the table's format names keeps every field but its details, so the
+     * subtitle tracks a run wrote still offer View, Compare, and Edit on Staged Files and in the
+     * task monitor, and a selection that adds its reasons keeps them as well.
+     */
+    public function testAReportKeepsItsSubtitleOutputsWhenItsFormatsAreRenamedOrReasonsAdded(): void
+    {
+        $outputs = [new SubtitleOutput(3, 'Subtitle 4, Signs (Converted from ASS)', 2, 'ass')];
+        $report = FileReport::summary('Added 1 SRT track')->withSubtitleOutputs($outputs)->withSubject('Movie');
+
+        $shown = ReportFormatNames::shown($report, true);
+        $selected = (new SubtitleTrackSelection(new SubtitleTrackCollection([]), [FileReportDetail::text('A reason')]))->report($report);
+
+        self::assertEquals($outputs, $shown->subtitleOutputs);
+        self::assertSame('Movie', $shown->subject);
+        self::assertEquals($outputs, $selected->subtitleOutputs);
+        self::assertSame('A reason', $selected->details[0]->text);
     }
 }

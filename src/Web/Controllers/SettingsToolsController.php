@@ -381,12 +381,12 @@ final class SettingsToolsController
                 ? self::windowsTesseractInstruction()
                 : $this->packageManager->reinstallInstruction([HostPackage::Tesseract]);
         } elseif (!$runs) {
-            $desc = NameMark::fromStars('Optional. *Convert Embedded Picture Subtitles to SRT Files* needs it.');
+            $desc = NameMark::fromStars('Optional. *Convert Embedded Image-Based Subtitles to SRT Files* and *Add SRT Track from Image-Based Subtitles* need it.');
             $instruction = $this->packageManager->distribution === \App\Tools\Provisioning\HostDistribution::Windows
                 ? self::windowsTesseractInstruction()
                 : $this->packageManager->instruction([HostPackage::Tesseract]);
         } elseif (!$english) {
-            $desc = NameMark::fromStars('Optional. *Install* downloads the model Tesseract reads English picture subtitles with.');
+            $desc = NameMark::fromStars('Optional. *Install* downloads the model Tesseract reads English image-based subtitles with.');
         }
 
         return [
@@ -421,10 +421,10 @@ final class SettingsToolsController
         $installed = array_values(array_filter($all, fn(OcrModel $model): bool => $this->ocrModels->isInstalled($model)));
         [$badge, $desc] = match (true) {
             $missing === [] => [[BadgeTone::Success, Icon::ActionSucceeded, 'Ready, installed by Tabularr', []], ''],
-            $installed === [] => [[BadgeTone::Info, Icon::StatusInfo, 'Not installed', []], 'Optional. Reads picture subtitles in ' . self::languagesOf($all) . '.'],
+            $installed === [] => [[BadgeTone::Info, Icon::StatusInfo, 'Not installed', []], 'Optional. Reads image-based subtitles in ' . self::languagesOf($all) . '.'],
             default => [
                 [BadgeTone::Info, Icon::StatusInfo, count($installed) . ' of ' . count($all) . ' installed', []],
-                'Reads picture subtitles in ' . self::languagesOf($installed) . '. ' . NameMark::of('Install') . ' downloads the ' . CountFormatter::noun(count($missing), 'model', 'models') . ' of ' . self::languagesOf($missing) . '.',
+                'Reads image-based subtitles in ' . self::languagesOf($installed) . '. ' . NameMark::of('Install') . ' downloads the ' . CountFormatter::noun(count($missing), 'model', 'models') . ' of ' . self::languagesOf($missing) . '.',
             ],
         };
 

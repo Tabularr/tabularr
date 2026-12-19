@@ -571,7 +571,9 @@ final class TriggerControllerTest extends TestCase
         }
         self::assertContains('Find Mixed Streaming Platforms', $labels);
         self::assertContains('Read Detailed MediaInfo', $labels, 'A trigger may read the Detailed MediaInfo of the files it is called for.');
-        self::assertCount(105, $labels, 'The 105 tasks a trigger may start.');
+        self::assertContains('Add SRT Track from ASS or VTT', $labels);
+        self::assertContains('Add SRT Track from Image-Based Subtitles', $labels);
+        self::assertCount(107, $labels, 'The 107 tasks a trigger may start.');
         $divider = array_keys(array_filter($config['options'], static fn(mixed $option): bool => is_array($option) && ($option['separator'] ?? false) === true));
         self::assertCount(1, $divider);
         self::assertSame('Deep Scan & Update', $labels[$divider[0] + 1]);

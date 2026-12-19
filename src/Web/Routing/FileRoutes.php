@@ -41,6 +41,9 @@ final class FileRoutes
         // What changed between two versions of one file, read only.
         $router->get('/partials/files/{beforeId}/compare/{afterId}', fn(Request $request): Response => $compareController->compare($request));
         $router->get('/partials/staged/{id}/compare', fn(Request $request): Response => $compareController->staged($request));
+        // A subtitle track a run wrote, beside the track it was made from, in a library video or a staged output.
+        $router->get('/partials/files/{mediaFileId}/subtitle-tracks/compare', fn(Request $request): Response => $compareController->subtitleTracks($request, PlaybackSource::LibraryFile));
+        $router->get('/partials/staged/{id}/outputs/{index}/subtitle-tracks/compare', fn(Request $request): Response => $compareController->subtitleTracks($request, PlaybackSource::StagedOutput));
         $router->get('/partials/tasks/{id}/nfo-compare', fn(Request $request): Response => $compareController->nfo($request));
         $router->get('/partials/tasks/{id}/written/{eventId}', fn(Request $request): Response => $compareController->written($request));
         $router->get('/partials/tasks/{id}/written-row/{rowId}', fn(Request $request): Response => $compareController->writtenRow($request));

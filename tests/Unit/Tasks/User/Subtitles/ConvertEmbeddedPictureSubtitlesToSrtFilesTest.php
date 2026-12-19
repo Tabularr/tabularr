@@ -45,7 +45,7 @@ use Tests\Support\Tasks\LiveFileQueryFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * Convert Embedded Picture Subtitles to SRT Files reads each PGS track with the model of its
+ * Convert Embedded Image-Based Subtitles to SRT Files reads each PGS track with the model of its
  * language and holds the SRT file beside the video in Staged Files for a person to check, whatever
  * Finished Output says. A track it cannot read is named with the reason. The reading is a double
  * that answers the cues a track would give, and the extraction writes nothing.
@@ -106,7 +106,7 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
         self::assertSame($this->dir . DIRECTORY_SEPARATOR . 'Movie.en.srt', $file->finalPath);
         self::assertSame("1\n00:00:01,000 --> 00:00:02,500\nI'm here.\n\n2\n00:00:03,000 --> 00:00:04,000\n♪ Hello ♪\n", file_get_contents($file->tempPath));
         self::assertSame(['eng'], $this->reads);
-        self::assertSame('Read 1 picture subtitle track as text', $outcome->report?->summary);
+        self::assertSame('Read 1 image-based subtitle track as text', $outcome->report?->summary);
         self::assertSame(['Movie.en.srt holds 2 cues.'], self::lines($outcome));
     }
 
@@ -258,7 +258,7 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
         $outcome = $this->runOn('Movie.mkv', [$this->track(3, 'spa')], options: ['languages' => ['en']]);
 
         self::assertTrue($outcome->isSkipped());
-        self::assertSame(NameMark::of('Track Languages to Convert') . ' leaves out the language of every picture subtitle track', $outcome->report?->summary);
+        self::assertSame(NameMark::of('Track Languages to Convert') . ' leaves out the language of every image-based subtitle track', $outcome->report?->summary);
         self::assertFalse(BlockedReasons::contain(ConvertEmbeddedPictureSubtitlesToSrtFiles::class, (string) $outcome->report->summary));
     }
 
@@ -267,7 +267,7 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
         $outcome = $this->runOn('Movie.mkv', [$this->track(3, 'und'), $this->track(4, 'jpn')]);
 
         self::assertTrue($outcome->isSkipped());
-        self::assertSame('2 picture subtitle tracks cannot be converted, for 2 different reasons', $outcome->report?->summary);
+        self::assertSame('2 image-based subtitle tracks cannot be converted, for 2 different reasons', $outcome->report?->summary);
         self::assertTrue(BlockedReasons::contain(ConvertEmbeddedPictureSubtitlesToSrtFiles::class, (string) $outcome->report->summary));
         self::assertSame([
             'Subtitle 3 is tagged undetermined, so Tabularr does not know which language to read it in.',
@@ -288,7 +288,7 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
         $outcome = $this->runOn('Movie.ts', [$dvb]);
 
         self::assertTrue($outcome->isSkipped());
-        self::assertSame('Every picture subtitle track of the video is tagged undetermined', $outcome->report?->summary);
+        self::assertSame('Every image-based subtitle track of the video is tagged undetermined', $outcome->report?->summary);
         self::assertSame([
             NameMark::fromStars('*Set Languages of Undetermined Subtitle Tracks* reads the language of a track tagged undetermined once *Convert to MKV* has made the video an MKV file.'),
         ], self::lines($outcome));
@@ -323,19 +323,19 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
         $outcome = $this->runOn('Movie.mkv', [$this->track(3, 'eng', 'srt')]);
 
         self::assertFalse($outcome->changed);
-        self::assertSame('The video has no picture subtitle track', $outcome->report?->summary);
+        self::assertSame('The video has no image-based subtitle track', $outcome->report?->summary);
     }
 
     /**
-     * A refused track copy logged "Could not extract the picture subtitles | cause: ..." twice, once
+     * A refused track copy logged "Could not extract the image-based subtitles | cause: ..." twice, once
      * here and once where the batch processor logs the failure the task returns, so the Events page
      * showed it twice. The task returns it with its cause, and the one log is the batch processor's.
      */
     public function testARefusedTrackCopyIsLoggedOnceWhereTheFailureIsReturned(): void
     {
         $this->logs = new SpyLogger();
-        $this->extraction = Result::fileSystemFailure('Could not extract the picture subtitles')
-            ->withCause(Result::fileSystemFailure('The disk of /tmp has 598 KB free, less than the 1,005 KB the copy of the picture subtitles of Movie.mkv needs, so it was not written.'));
+        $this->extraction = Result::fileSystemFailure('Could not extract the image-based subtitles')
+            ->withCause(Result::fileSystemFailure('The disk of /tmp has 598 KB free, less than the 1,005 KB the copy of the image-based subtitles of Movie.mkv needs, so it was not written.'));
         $path = $this->dir . '/Movie.mkv';
         file_put_contents($path, 'video');
 

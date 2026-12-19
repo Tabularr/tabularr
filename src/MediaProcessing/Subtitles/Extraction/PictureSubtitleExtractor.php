@@ -24,7 +24,7 @@ use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
 
 /**
- * Extracts picture subtitle tracks of any container into the files the picture readers take: a
+ * Extracts image-based subtitle tracks of any container into the files the picture readers take: a
  * PGS track as a `.sup` file, a VobSub track as an `.idx` file and the `.sub` file beside it, and a
  * DVB track as a transport stream of that track alone.
  *
@@ -87,7 +87,7 @@ class PictureSubtitleExtractor
         }
         $room = $this->roomFor($taskRunFile, $tracks, $matroska)->log($this->resultHandler, __METHOD__);
         if ($room->isFailure()) {
-            return Result::fileSystemFailure('Could not extract the picture subtitles')->withCause($room);
+            return Result::fileSystemFailure('Could not extract the image-based subtitles')->withCause($room);
         }
         foreach (self::filesOf($tracks) as $file) {
             $this->temps->recordWritten($file, $taskRunFile->getRealPath());
@@ -254,6 +254,6 @@ class PictureSubtitleExtractor
         $this->subtitleHelper->deleteTempFiles($taskRunFile, $tracks);
         $this->release($tracks);
 
-        return Result::commandFailure('Could not extract the picture subtitles')->withCause($cause);
+        return Result::commandFailure('Could not extract the image-based subtitles')->withCause($cause);
     }
 }

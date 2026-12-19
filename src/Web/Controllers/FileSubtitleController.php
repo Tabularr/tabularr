@@ -297,8 +297,11 @@ final class FileSubtitleController
     }
 
     /**
-     * GET /ui/files/{mediaFileId}/embedded-subtitle?track=N&format=vtt|ass|sup|pes|mks, and the
+     * GET /ui/files/{mediaFileId}/embedded-subtitle?track=N&format=vtt|srt|ass|sup|pes|mks, and the
      * same under /ui/staged/{id}/outputs/{index} and /ui/trash-copies/{id}
+     *
+     * `srt` is the text a subtitle track a run wrote holds, which the task monitor and Staged
+     * Files show in the text preview.
      *
      * `sup`, `pes`, and `mks` copy a bitmap track's packets unchanged. `sup` is for PGS alone,
      * because FFmpeg's sup muxer refuses every other codec. `pes` is for DVB, which libbitsub reads
@@ -322,12 +325,13 @@ final class FileSubtitleController
         $trackIndex = max(0, $request->getIntQuery('track', 0));
 
         $format = strtolower($request->getStringQuery('format', 'vtt'));
-        $format = in_array($format, ['vtt', 'ass', 'sup', 'pes', 'mks'], true) ? $format : 'vtt';
+        $format = in_array($format, ['vtt', 'srt', 'ass', 'sup', 'pes', 'mks'], true) ? $format : 'vtt';
         $isBitmap = $format === 'sup' || $format === 'pes' || $format === 'mks';
         $asPes = $format === 'pes';
 
         $outputFormat = match ($format) {
             'ass' => 'ass',
+            'srt' => 'srt',
             'sup' => 'sup',
             'pes' => 'mpegts',
             'mks' => 'matroska',
@@ -335,6 +339,7 @@ final class FileSubtitleController
         };
         $contentType = match (true) {
             $format === 'ass' => 'text/x-ssa; charset=UTF-8',
+            $format === 'srt' => 'application/x-subrip; charset=UTF-8',
             $isBitmap => 'application/octet-stream',
             default => 'text/vtt; charset=UTF-8',
         };

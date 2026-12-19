@@ -32,6 +32,9 @@ parameters:
         - feedback/templates
         # The example script task, which ScriptTaskApiOnlyRule holds to the public set.
         - examples
+        # The script the Windows tray runs to check a downloaded Setup, an entry point outside bin/
+        # because it is no process of the app and writes no log.
+        - deploy/windows/check-update-file.php
     excludePaths:
         - vendor
         # RuleTestCase fixture intentionally contains an unhandled Result.
@@ -46,9 +49,11 @@ parameters:
         - tools/phpstan-bootstrap.php
     scanFiles:
         - tools/data-consistency.php
-        # RootUpdaterTest requires the Linux packages' root updater, which runs on its own as root
-        # and so stays outside the architecture rules written for application code.
+        # RootUpdaterTest and PutBackSettingsTest require the Linux packages' root updater and the
+        # script that puts config.json back on going back a version, which run on their own, outside
+        # the app, and so stay outside the architecture rules written for application code.
         - deploy/tabularr-update.php
+        - deploy/put-back-settings.php
         # `tests/bootstrap.php` calls lower_cpu_priority() from this file.
         - tools/cpu-priority.php
         # `tools/` is not analyzed, but IconCatalogConsistencyTest require_once's this
@@ -994,6 +999,9 @@ services:
                 # The update request is renamed into place in the service's own runtime folder,
                 # so the root updater never reads half of one. It moves no media.
                 - App\Updates\LinuxRootUpdate
+                # The request for the tray icons is renamed into place in the data root's update
+                # folder, so a tray never reads half of one. It moves no media.
+                - App\Updates\WindowsTrayUpdate
         tags:
             - phpstan.rules.rule
     -
@@ -1151,6 +1159,9 @@ services:
                 - App\Updates\UpdateInstaller
                 # The update request in /run/tabularr, which only root reads.
                 - App\Updates\LinuxRootUpdate
+                # The request for the tray icons in the data root's update folder, whose
+                # permissions Setup sets.
+                - App\Updates\WindowsTrayUpdate
                 - App\Web\PlexProvider\PlexProviderActivity
                 - App\Web\PlexProvider\PlexProviderHostAddresses
                 - App\Web\Query\FolderCountLock

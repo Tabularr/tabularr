@@ -1657,9 +1657,10 @@ writes nothing. `FinishedOutput` holds its three values:
 
 `tasks.default_finished_output` is `install`, because a staged video takes its disk space a second
 time until it is accepted, and a scheduled run whose outputs wait installs nothing until a person
-comes back. [Split Multi-Episode Files](../site/content/manual/manage-tasks/split-multi-episode-files.md) and
-[Join Video Parts](../site/content/manual/manage-tasks/join-video-parts.md) declare
-`always-wait`, and [Fix Audio Sync Delay](../site/content/manual/audio-tasks/fix-audio-sync-delay.md),
+comes back. [Split Multi-Episode Files](../site/content/manual/manage-tasks/split-multi-episode-files.md),
+[Join Video Parts](../site/content/manual/manage-tasks/join-video-parts.md), and
+[Add SRT Track from Image-Based Subtitles](../site/content/manual/subtitle-tasks/add-srt-track-from-image-based-subtitles.md) declare
+`always-wait`, and the last holds every output whatever the run says, because Tesseract misreads some cues, and [Fix Audio Sync Delay](../site/content/manual/audio-tasks/fix-audio-sync-delay.md),
 [Convert Dolby Vision Profile 7 to 8.1](../site/content/manual/convert-tasks/convert-dolby-vision-profile-7-to-8-1.md),
 and [Remove Dolby Vision Layer](../site/content/manual/convert-tasks/remove-dolby-vision-layer.md) declare
 `wait-when-unsure`. `AbstractBatchProcessor::holdsOutput()` reads the value, and
@@ -1764,7 +1765,7 @@ and `StagedAdjustmentDeclarationTest` fails a list that names a kind twice or No
 |---|---|---|---|
 | `Timeline` | `label`, `mark`, `marks`, `adds`, `keyframes`, and `removes` | Split Multi-Episode Files, and Join Video Parts with `removes` | Moves, adds, or removes marks on the original's timeline, or with `removes` marks stretches of the output to cut out |
 | `ChooseItems` | `label`, `item`, `items`, `orders`, and `kept` and `left`, the lines an item whose box the person changed shows | Add AC3 Track from DTS or TrueHD, Add Stereo AAC Track, Join Video Parts, Remove Audio Tracks, Remove Subtitle Tracks, Remove Audio in Other Languages, Remove Subtitles in Other Languages | Keeps, leaves out, or orders the items the task chose |
-| `OpenEditor` | `label`, `editor`, and `step` for Edit Subtitles | Clean Embedded Subtitles, Clean Subtitle Files, Cover Burned-in Subtitles, Fix Subtitle Files, Fix Embedded Subtitles, Retime Subtitle Files, Retime Embedded Subtitles, Convert Embedded Picture Subtitles to SRT Files, and Edit Tracks with the editor `track-editor` | Opens the editor on the original with the staging run's options, and Edit Tracks with its presets and plan. For Convert Embedded Picture Subtitles to SRT Files it opens the Edit step on the waiting SRT file beside its video, whose Apply writes the corrections into that file, as [SUBTITLE_MANAGER.md](SUBTITLE_MANAGER.md) says |
+| `OpenEditor` | `label`, `editor`, and `step` for Edit Subtitles | Clean Embedded Subtitles, Clean Subtitle Files, Cover Burned-in Subtitles, Fix Subtitle Files, Fix Embedded Subtitles, Retime Subtitle Files, Retime Embedded Subtitles, Convert Embedded Image-Based Subtitles to SRT Files, and Edit Tracks with the editor `track-editor` | Opens the editor on the original with the staging run's options, and Edit Tracks with its presets and plan. For Convert Embedded Image-Based Subtitles to SRT Files it opens the Edit step on the waiting SRT file beside its video, whose Apply writes the corrections into that file, as [SUBTITLE_MANAGER.md](SUBTITLE_MANAGER.md) says |
 | `None` | `reason` | Every other stager | Run Again with Other Options only |
 
 The data an adjustment opens on travels in the file's report, `FileReport::$adjustment`, so a
@@ -2301,6 +2302,8 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Add AC3 Track from DTS or TrueHD](../site/content/manual/audio-tasks/add-ac3-track-from-dts-or-truehd.md) | `add-ac3-track-from-dts-or-truehd` | `a0c5135a` | `AddAc3TrackFromDtsOrTrueHd` |
 | [Add Blank Forced Subtitle Tracks](../site/content/manual/subtitle-tasks/add-blank-forced-subtitle-tracks.md) | `add-blank-forced-subtitle-tracks` | `e14e526a` | `AddBlankForcedSubtitleTracks` |
 | [Add Release Group Tags](../site/content/manual/connection-tasks/add-release-group-tags.md) | `add-release-group-tags` | `5184af5c` | `AddReleaseGroupTags` |
+| [Add SRT Track from ASS or VTT](../site/content/manual/subtitle-tasks/add-srt-track-from-ass-or-vtt.md) | `add-srt-track-from-ass-or-vtt` | `b8e4abd5` | `AddSrtTrackFromAssOrVtt` |
+| [Add SRT Track from Image-Based Subtitles](../site/content/manual/subtitle-tasks/add-srt-track-from-image-based-subtitles.md) | `add-srt-track-from-image-based-subtitles` | `2cb5ac23` | `AddSrtTrackFromImageBasedSubtitles` |
 | [Add Stereo AAC Track](../site/content/manual/audio-tasks/add-stereo-aac-track.md) | `add-stereo-aac-track` | `ee4009d0` | `AddStereoAacTrack` |
 | [Add Streaming Service Tags](../site/content/manual/connection-tasks/add-streaming-service-tags.md) | `add-streaming-service-tags` | `ae01d58d` | `AddStreamingServiceTags` |
 | [Add Titles Back to Media Manager](../site/content/manual/connection-tasks/add-titles-back-to-media-manager.md) | `add-titles-back-to-media-manager` | `3fc27da9` | `AddToMediaManager` |
@@ -2315,7 +2318,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Clean Subtitle Files](../site/content/manual/subtitle-tasks/clean-subtitle-files.md) | `clean-subtitle-files` | `4b48ea81` | `CleanSubtitleFiles` |
 | [Convert Dolby Vision Profile 7 to 8.1](../site/content/manual/convert-tasks/convert-dolby-vision-profile-7-to-8-1.md) | `convert-dolby-vision-profile-7-to-8-1` | `56e572fc` | `ConvertDolbyVisionProfile7To81` |
 | [Convert Embedded ASS to SRT](../site/content/manual/subtitle-tasks/convert-embedded-ass-to-srt.md) | `convert-embedded-ass-to-srt` | `5ae46524` | `ConvertAssToSrt` |
-| [Convert Embedded Picture Subtitles to SRT Files](../site/content/manual/subtitle-tasks/convert-embedded-picture-subtitles-to-srt-files.md) | `convert-embedded-picture-subtitles-to-srt-files` | `38fe7369` | `ConvertEmbeddedPictureSubtitlesToSrtFiles` |
+| [Convert Embedded Image-Based Subtitles to SRT Files](../site/content/manual/subtitle-tasks/convert-embedded-image-based-subtitles-to-srt-files.md) | `convert-embedded-image-based-subtitles-to-srt-files` | `38fe7369` | `ConvertEmbeddedPictureSubtitlesToSrtFiles` |
 | [Convert Embedded VTT to SRT](../site/content/manual/subtitle-tasks/convert-embedded-vtt-to-srt.md) | `convert-embedded-vtt-to-srt` | `4f522198` | `ConvertVttToSrt` |
 | [Convert Subtitle Files](../site/content/manual/subtitle-tasks/convert-subtitle-files.md) | `convert-subtitle-files` | `a5f62764` | `ConvertSubtitles` |
 | [Convert to MKV](../site/content/manual/convert-tasks/convert-to-mkv.md) | `convert-to-mkv` | `4c0462e8` | `ConvertToMkv` |

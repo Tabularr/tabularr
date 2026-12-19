@@ -130,6 +130,19 @@ final class SetAsideFilesTest extends TestCase
         return $files;
     }
 
+    /**
+     * A databases folder that is the data folder itself, as a db_dir set to the data folder makes
+     * it, lists each set-aside file once, under the databases folder.
+     */
+    public function testADatabasesFolderThatIsTheDataFolderListsEachFileOnce(): void
+    {
+        $this->databases = $this->data . '/';
+
+        $listed = array_map(static fn(SetAsideFile $file): array => [$file->folder, $file->name], $this->files()->all());
+
+        self::assertSame([[SetAsideFolder::Databases, 'config.json.set-aside-20261218-235959']], $listed);
+    }
+
     private function files(): SetAsideFiles
     {
         $config = self::createStub(Config::class);

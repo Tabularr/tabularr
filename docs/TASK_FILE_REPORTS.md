@@ -81,6 +81,14 @@ each, and the wording rule.
   `FileReport::adjustmentOf()` reads. The Staged Files
   row and the task monitor's skipped row offer the adjustment only when the report carries it, and
   the column keeps the field only when a run set it.
+- `subtitle_outputs` lists the subtitle tracks a run wrote into the row's video, each a
+  `SubtitleOutput`: its place among the video's subtitle tracks, counted from 0 as ffmpeg's
+  `0:s:N` counts it, the name the monitor shows, and, for a track made from text the video keeps
+  beside it, the place and format of that track. `FileReport::withSubtitleOutputs()` sets it, as
+  the two Add SRT Track tasks do from the placements `EmbeddedTrackRewriter::addBeside()` returns.
+  The task monitor's Files menu and the Staged Files row offer View, Compare, and Edit for each
+  entry through `SubtitleOutputControls`, so a task that names its outputs gets the controls with
+  no list of tasks to join, and the column keeps the field only when a run set it.
 
 ## How a result carries its report
 

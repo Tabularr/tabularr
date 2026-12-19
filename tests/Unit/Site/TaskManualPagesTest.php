@@ -23,7 +23,7 @@ final class TaskManualPagesTest extends TestCase
     {
         $catalog = TaskCatalog::fromFile(self::SITE . '/' . TaskCatalog::FILE);
 
-        self::assertCount(176, $catalog->keys(), 'The check read too few tasks to have read the catalog.');
+        self::assertCount(178, $catalog->keys(), 'The check read too few tasks to have read the catalog.');
         self::assertSame([], (new TaskPages(self::SITE . '/content', $catalog))->check());
     }
 

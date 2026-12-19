@@ -32,7 +32,6 @@ final class SettingsPartialRoutes
         $router->post('/partials/settings/support-logs-export', fn(Request $request): Response => $settingsBackupController->supportLogsExportPartial($request));
         $router->get('/partials/settings/support-exports/{kind}', fn(Request $request): Response => $settingsBackupController->supportExportFilesPartial($request));
         $router->get('/partials/settings/backup-list', fn(Request $request): Response => $settingsBackupController->backupListPartial($request));
-        $router->get('/partials/settings/set-aside-files', fn(Request $request): Response => $settingsBackupController->setAsideFilesPartial($request));
         $router->post('/ui/settings/set-aside-files/delete', fn(Request $request): Response => $settingsBackupController->setAsideFileDeletePartial($request));
         $router->post('/partials/settings/library-list-export', fn(Request $request): Response => $settingsBackupController->libraryListExportPartial($request));
         $router->get('/partials/settings/library-lists', fn(Request $request): Response => $settingsBackupController->libraryListTablePartial($request));

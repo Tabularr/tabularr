@@ -186,7 +186,9 @@
         "874df7b5": "Check Files Against Checksums",
         "278169b7": "Write ReplayGain Tags",
         "67054a09": "Embed Cover Art in Music Files",
-        "38fe7369": "Convert Embedded Picture Subtitles to SRT Files"
+        "38fe7369": "Convert Embedded Picture Subtitles to SRT Files",
+        "b8e4abd5": "Add SRT Track from ASS or VTT",
+        "2cb5ac23": "Add SRT Track from Image-Based Subtitles"
     },
     "retired": [
         "3cde026f",

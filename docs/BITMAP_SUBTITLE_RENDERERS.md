@@ -92,6 +92,7 @@ page's token in its query as `_csrf`, and `app/preview-modals` adds it to every 
 | `format` | Output | Reader |
 |---|---|---|
 | `vtt`, the default | WebVTT | Shaka Player's text tracks |
+| `srt` | The SRT text | The text preview, which View of a subtitle track a run wrote opens |
 | `ass` | The ASS script | JASSUB |
 | `sup` | A PGS track's packets copied into ffmpeg's `sup` muxer | The browser renderer |
 | `pes` | A DVB track's packets copied into MPEG-TS, sent as the PES packets it carries | The browser renderer |

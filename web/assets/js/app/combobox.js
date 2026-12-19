@@ -46,6 +46,10 @@
  * screen reader and the keyboard reach. `form` names the form the hidden input belongs to,
  * for a list that stands outside its form, as a `<select form>` does.
  *
+ * Each time its menu opens from closed, the combobox fires a bubbling `combobox-open` on the
+ * container, so a page whose options carry counts can read them again while the menu is open,
+ * because they may have changed since the menu was drawn.
+ *
  * `changeEvent` fires a bubbling `change` on the container when a pick changes the value of a
  * combobox with no `name`, so a `data-action-change` on the container answers it as it answered
  * the `<select>` the combobox stands in for. A combobox with a `name` needs none, because its
@@ -1416,6 +1420,7 @@ export function createComboBox(config) {
         if (disabledState && open) {
             return;
         }
+        const opening = open && !isOpen;
 
         isOpen = open;
         wrapper.classList.toggle("is-open", open);
@@ -1500,6 +1505,9 @@ export function createComboBox(config) {
             menuHandle = null;
             closeSubmenu();
             unbindPositionHandlers();
+        }
+        if (opening) {
+            container.dispatchEvent(new CustomEvent("combobox-open", {bubbles: true}));
         }
     }
 

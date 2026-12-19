@@ -19,19 +19,71 @@ use Tests\Support\TrackRewriteFixtures;
 
 final class ContainerLayoutReaderTest extends TestCase
 {
-    public function testMatroskaIsReadWithMkvMergeIdentification(): void
+    public function testMatroskaIsReadWithMkvMergeIdentificationAndItsStreamsCountedWithFfprobe(): void
     {
         $runner = $this->createMock(CommandRunner::class);
-        $runner->expects($this->once())->method('run')
-            ->with($this->callback(static fn(CommandLine $command): bool => $command->argv() === ['mkvmerge', '-J', '/media/film.mkv']), null, false)
-            ->willReturn(Result::success());
-        $runner->method('output')->willReturn(TrackRewriteFixtures::text('mkv-interleaved.before'));
+        $commands = [];
+        $runner->expects($this->exactly(2))->method('run')
+            ->willReturnCallback(static function (CommandLine $command) use (&$commands): Result {
+                $commands[] = $command->argv();
+
+                return Result::success();
+            });
+        $runner->method('output')->willReturnOnConsecutiveCalls(
+            TrackRewriteFixtures::text('mkv-interleaved.before'),
+            self::streams(['video', 'subtitle', 'subtitle', 'audio', 'audio', 'subtitle']),
+        );
 
         $result = self::reader($runner)->read('/media/film.mkv', ContainerFormat::Matroska);
 
         $this->assertTrue($result->isSuccess());
         $this->assertCount(6, $result->getValue()->tracks);
         $this->assertSame('10929894908679319855', $result->getValue()->track(0)?->uid);
+        $this->assertSame([
+            ['mkvmerge', '-J', '/media/film.mkv'],
+            ['ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type:stream_disposition=attached_pic', '-of', 'json', '/media/film.mkv'],
+        ], $commands);
+    }
+
+    public function testATrackMkvMergeCannotReadRefusesTheLayout(): void
+    {
+        // mkvmerge leaves out a DVB track whose codec data has no headers, as ffmpeg writes one, and says so only in a warning.
+        $runner = self::sequence(
+            TrackRewriteFixtures::text('mkv-interleaved.before'),
+            self::streams(['video', 'subtitle', 'subtitle', 'audio', 'audio', 'subtitle', 'subtitle']),
+        );
+
+        $result = self::reader($runner)->read('/media/film.mkv', ContainerFormat::Matroska);
+
+        $this->assertTrue($result->isFailure());
+        $this->assertSame(
+            "The MKV would lose a track mkvmerge cannot read, so nothing was changed\nmkvmerge does not list 1 subtitle track of the video that ffprobe finds: /media/film.mkv",
+            $result->getMessage(),
+        );
+    }
+
+    public function testACoverPictureAndAnAttachedFontAreNoTracks(): void
+    {
+        $runner = self::sequence(
+            TrackRewriteFixtures::text('mkv-interleaved.before'),
+            self::streams(['video', 'subtitle', 'subtitle', 'audio', 'audio', 'subtitle', 'attachment', 'video'], coverAt: 7),
+        );
+
+        $result = self::reader($runner)->read('/media/film.mkv', ContainerFormat::Matroska);
+
+        $this->assertTrue($result->isSuccess());
+    }
+
+    public function testAVideoFfprobeCannotCountIsNotChanged(): void
+    {
+        $runner = self::createStub(CommandRunner::class);
+        $runner->method('run')->willReturnOnConsecutiveCalls(Result::success(), Result::commandFailure('Command failed with return code: 1'));
+        $runner->method('output')->willReturnOnConsecutiveCalls(TrackRewriteFixtures::text('mkv-interleaved.before'), 'Invalid data found when processing input');
+
+        $result = self::reader($runner)->read('/media/film.mkv', ContainerFormat::Matroska);
+
+        $this->assertTrue($result->isFailure());
+        $this->assertStringStartsWith("Could not count the tracks of the MKV with ffprobe, so nothing was changed\n", $result->getMessage());
     }
 
     public function testTheMp4FamilyIsReadWithFfprobe(): void
@@ -90,6 +142,31 @@ final class ContainerLayoutReaderTest extends TestCase
 
         $this->assertTrue($result->isFailure());
         $this->assertSame(ResultSubtype::InvalidJsonFailure, $result->getSubtype());
+    }
+
+    /** A runner whose two runs succeed and print these outputs in turn. */
+    private static function sequence(string $first, string $second): CommandRunner&Stub
+    {
+        $runner = self::createStub(CommandRunner::class);
+        $runner->method('run')->willReturn(Result::success());
+        $runner->method('output')->willReturnOnConsecutiveCalls($first, $second);
+
+        return $runner;
+    }
+
+    /**
+     * What ffprobe prints for streams of these codec types, the one at `$coverAt` a cover picture.
+     *
+     * @param list<string> $types
+     */
+    private static function streams(array $types, ?int $coverAt = null): string
+    {
+        $streams = [];
+        foreach ($types as $index => $type) {
+            $streams[] = ['index' => $index, 'codec_type' => $type, 'disposition' => ['attached_pic' => $index === $coverAt ? 1 : 0]];
+        }
+
+        return (string) json_encode(['programs' => [], 'stream_groups' => [], 'streams' => $streams]);
     }
 
     /** @param Result<null> $run */

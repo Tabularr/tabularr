@@ -88,7 +88,7 @@ final class InstallUpdateSystemTaskTest extends TestCase
     private UpdateRoute $route = UpdateRoute::WindowsSetup;
 
     /** The pid the task waited for, null when it waited for none. */
-    private ?int $awaitedPid = null;
+    private ?int $awaitedPid = -1;
 
     /** The launcher's install-mode variable, restored between tests. */
     private string|false $originalInstallShape = false;
@@ -130,7 +130,7 @@ final class InstallUpdateSystemTaskTest extends TestCase
         $this->installer->method('isSupportedOnThisPlatform')->willReturn(true);
         $this->installer->method('route')->willReturnCallback(fn(): UpdateRoute => $this->route);
         $this->setupOutcome = Result::success('Setup found nothing to refuse.');
-        $this->installer->method('awaitOutcome')->willReturnCallback(function (int $pid): Result {
+        $this->installer->method('awaitOutcome')->willReturnCallback(function (?int $pid): Result {
             $this->awaitedPid = $pid;
 
             return $this->setupOutcome;
@@ -161,10 +161,11 @@ final class InstallUpdateSystemTaskTest extends TestCase
  * download and the hash check both did exactly what they promised. Same reasoning as the
  * already-current branch.
  */
-    public function testAUserSessionInstallStopsAfterVerifyingAndSaysWhere(): void
+    public function testAServiceNobodyAtTheTrayCanStartStopsAfterVerifyingAndSaysWhere(): void
     {
-        putenv(InstallShape::ENV . '=desktop');
-        $this->installer->method('handOffReason')->willReturn('This installation runs under your Windows account, started by Tabularr Desktop, which is deliberately not elevated');
+        putenv(InstallShape::ENV . '=service');
+        $this->installer->method('handOffReason')->willReturn('This installation runs as a Windows service under a service account of Windows, which is not an administrator');
+        $this->nobodyAtTheTray();
         $this->installer->method('download')->willReturn(
             Result::successWithString('C:\\staged\\Tabularr-9.9.9-beta-setup.exe', 'ok'),
         );
@@ -191,8 +192,9 @@ final class InstallUpdateSystemTaskTest extends TestCase
  */
     public function testTheHandedOverInstallerIsNotPrunedFromUnderTheUser(): void
     {
-        putenv(InstallShape::ENV . '=desktop');
-        $this->installer->method('handOffReason')->willReturn('This installation runs under your Windows account, started by Tabularr Desktop, which is deliberately not elevated');
+        putenv(InstallShape::ENV . '=service');
+        $this->installer->method('handOffReason')->willReturn('This installation runs as a Windows service under a service account of Windows, which is not an administrator');
+        $this->nobodyAtTheTray();
         $this->installer->method('download')->willReturn(Result::successWithString('C:\\staged\\setup.exe', 'ok'));
         $this->installer->expects(self::never())->method('pruneStaging');
 
@@ -213,6 +215,68 @@ final class InstallUpdateSystemTaskTest extends TestCase
             ->willReturn(Result::successWithInt(4242, 'spawned'));
 
         self::assertFalse($this->runTask()->isFailure());
+    }
+
+    // A Windows service whose account is not an administrator
+
+    /** The tray icon of a signed-in person starts the checked Setup, and the run waits for its outcome as it does for its own. */
+    public function testAServiceThatCannotStartSetupAsksTheTrayAndWaitsForTheOutcome(): void
+    {
+        putenv(InstallShape::ENV . '=service');
+        $this->installer->method('handOffReason')->willReturn('This installation runs as a Windows service under a service account of Windows, which is not an administrator');
+        $this->installer->method('download')->willReturn(Result::successWithString('C:\\staged\\setup.exe', 'ok'));
+        $this->installer->expects(self::once())->method('askTheTray')
+            ->with('9.9.9-beta', 'beta', 'https://example.test/updates.json', 'C:\\staged\\setup.exe')
+            ->willReturn(Result::successWithString(str_repeat('ab', 16), 'asked'));
+        $this->installer->method('awaitTray')->willReturn(['started' => 'PC\\alex', 'lines' => []]);
+        $this->installer->expects(self::never())->method('launch');
+        $this->installer->expects(self::never())->method('withdrawTrayRequest');
+
+        $outcome = $this->runTask()->getValue();
+
+        self::assertInstanceOf(TaskOutcome::class, $outcome);
+        self::assertStringStartsWith('PC\\alex allowed the installer for 9.9.9-beta at the Tabularr tray icon', $outcome->terminalMessage());
+        self::assertNull($this->awaitedPid, 'The outcome of a Setup the tray started is read without a process to watch.');
+    }
+
+    /** Every answer is told with the checked file, and the request is taken away from the trays. */
+    public function testWhenNobodyAtTheTrayStartsSetupEveryAnswerIsToldWithTheFile(): void
+    {
+        putenv(InstallShape::ENV . '=service');
+        $this->installer->method('handOffReason')->willReturn('This installation runs as a Windows service under a service account of Windows, which is not an administrator');
+        $this->installer->method('download')->willReturn(Result::successWithString('C:\\staged\\setup.exe', 'ok'));
+        $this->installer->method('askTheTray')->willReturn(Result::successWithString(str_repeat('ab', 16), 'asked'));
+        $this->installer->method('awaitTray')->willReturn(['started' => '', 'lines' => ['alex answered No when Windows asked to allow the installer.']]);
+        $this->installer->expects(self::once())->method('withdrawTrayRequest')->with(str_repeat('ab', 16));
+
+        $outcome = $this->runTask()->getValue();
+
+        self::assertInstanceOf(TaskOutcome::class, $outcome);
+        self::assertSame(
+            'Downloaded and verified 9.9.9-beta. This installation runs as a Windows service under a service account of Windows, which is not an administrator,'
+            . ' so it cannot start an installer that needs administrator rights itself. alex answered No when Windows asked to allow the installer.'
+            . ' Run it yourself from C:\\staged\\setup.exe',
+            $outcome->terminalMessage(),
+        );
+    }
+
+    /** The tray starts Setup as soon as its person answers Yes, so it is not asked while a task runs. */
+    public function testTheTrayIsNotAskedWhileAnotherTaskIsRunning(): void
+    {
+        putenv(InstallShape::ENV . '=service');
+        $this->runningTasks([TaskKeys::of(InstallUpdateSystemTask::class) => 1, TaskKeys::scan('scan') => 1]);
+        $this->installer->method('handOffReason')->willReturn('This installation runs as a Windows service under a service account of Windows, which is not an administrator');
+        $this->installer->method('download')->willReturn(Result::successWithString('C:\\staged\\setup.exe', 'ok'));
+        $this->installer->expects(self::never())->method('askTheTray');
+
+        $outcome = $this->runTask()->getValue();
+
+        self::assertInstanceOf(TaskOutcome::class, $outcome);
+        $ending = NameMark::fromStars(' still running, so the Tabularr tray icon was not asked to start the installer. Let it finish, or stop it on the *Tasks* page, '
+            . 'and choose *Install Update* again. To run the installer yourself instead, it is at C:\\staged\\setup.exe');
+        self::assertSame($ending, substr($outcome->terminalMessage(), -strlen($ending)));
+        self::assertStringStartsWith('Downloaded and verified ', $outcome->terminalMessage());
+        self::assertStringNotContainsString('cannot start an installer', $outcome->terminalMessage());
     }
 
     // A Linux package and the Mac app
@@ -336,6 +400,64 @@ final class InstallUpdateSystemTaskTest extends TestCase
     }
 
     /**
+     * A task that starts while the installer downloads is in the way as much as one that ran before,
+     * so the tasks are read again just before Setup starts, and Setup does not start.
+     */
+    public function testATaskThatStartsDuringTheDownloadKeepsSetupFromStarting(): void
+    {
+        putenv(InstallShape::ENV);
+        $running = [TaskKeys::of(InstallUpdateSystemTask::class) => 1];
+        $this->taskQueue = self::createStub(TaskQueueRepository::class);
+        $this->taskQueue->method('summarizeRunningByTaskKey')->willReturnCallback(
+            static function () use (&$running): Result {
+                return Result::successWithArray($running, 'running counts');
+            },
+        );
+        $this->installer->method('download')->willReturnCallback(static function () use (&$running): Result {
+            $running[TaskKeys::scan('scan')] = 1;
+
+            return Result::successWithString('C:\\staged\\setup.exe', 'ok');
+        });
+        $this->installer->expects(self::never())->method('launch');
+
+        $result = $this->runTask();
+
+        self::assertTrue($result->isFailure());
+        $ending = NameMark::fromStars('still running, so the update was not started. Let it finish, or stop it on the *Tasks* page, and choose *Install Update* again.');
+        self::assertSame($ending, substr($result->getMessage(), -strlen($ending)));
+    }
+
+    /**
+     * A task that starts while the root updater downloads keeps it from installing too: the task
+     * reads the tasks again when the updater says it checked the release, and asks it to stop.
+     */
+    public function testATaskThatStartsWhileTheRootUpdaterDownloadsStopsTheInstall(): void
+    {
+        $this->route = UpdateRoute::LinuxPackage;
+        $running = [TaskKeys::of(InstallUpdateSystemTask::class) => 1];
+        $this->taskQueue = self::createStub(TaskQueueRepository::class);
+        $this->taskQueue->method('summarizeRunningByTaskKey')->willReturnCallback(
+            static function () use (&$running): Result {
+                return Result::successWithArray($running, 'running counts');
+            },
+        );
+        $this->installer->method('requestRootUpdate')->willReturn(Result::successWithString(str_repeat('ab', 16), 'asked'));
+        $this->installer->method('awaitRootUpdate')->willReturnCallback(static function () use (&$running): Result {
+            $running[TaskKeys::scan('scan')] = 1;
+
+            return Result::successWithString('9.9.9-beta', 'checked');
+        });
+        $this->installer->expects(self::once())->method('cancelRootUpdate')->with(str_repeat('ab', 16))
+            ->willReturn(Result::success('asked to stop'));
+
+        $result = $this->runTask();
+
+        self::assertTrue($result->isFailure());
+        $ending = NameMark::fromStars('still running, so the update was not started. Let it finish, or stop it on the *Tasks* page, and choose *Install Update* again.');
+        self::assertSame($ending, substr($result->getMessage(), -strlen($ending)));
+    }
+
+    /**
  * The running task is NAMED, not counted.
  *
  * "1 task is running" sends the user to the dashboard to find out which one; the label is
@@ -358,7 +480,7 @@ final class InstallUpdateSystemTaskTest extends TestCase
      * half-updated installation, and a refusal would only send them back to press Download
      * again later.
      */
-    public function testAUserSessionInstallDownloadsWhileAnotherTaskIsRunning(): void
+    public function testAServiceThatCannotStartSetupDownloadsWhileAnotherTaskIsRunning(): void
     {
         putenv(InstallShape::ENV . '=desktop');
         $this->runningTasks([TaskKeys::of(InstallUpdateSystemTask::class) => 1, TaskKeys::scan('scan') => 1]);
@@ -372,11 +494,11 @@ final class InstallUpdateSystemTaskTest extends TestCase
     }
 
     /**
-     * The handed-over file comes with the task that Setup would end.
+     * The downloaded file comes with the task that Setup would end.
      *
-     * Setup stops every Tabularr process before it installs, the task worker included, so a
-     * person who runs it at once loses the scan that is still running. The closing sentence
-     * names that task and the page that shows when it is done.
+     * Setup stops every Tabularr process before it installs, the task worker included, so the tray
+     * is not asked while a scan runs, and the sentence names that scan and says to choose Install
+     * Update again once it is done.
      */
     public function testTheHandOffNamesTheRunningTaskThatSetupWouldEnd(): void
     {
@@ -390,8 +512,8 @@ final class InstallUpdateSystemTaskTest extends TestCase
         self::assertInstanceOf(TaskOutcome::class, $outcome);
         $label = (new TaskRegistry())->get(TaskKeys::scan('scan'))?->getLabel() ?? TaskKeys::scan('scan');
         self::assertStringContainsString(
-            $label . ' is still running. Setup stops Tabularr before it installs anything, which ends every running task, '
-            . 'so wait until the Task Dashboard page shows no running task before you run Setup.',
+            $label . NameMark::fromStars(' is still running, so the Tabularr tray icon was not asked to start the installer. Let it finish, or stop it on the *Tasks* page, '
+            . 'and choose *Install Update* again.'),
             $outcome->terminalMessage(),
         );
         self::assertStringNotContainsString('half-updated', $outcome->terminalMessage());
@@ -400,8 +522,9 @@ final class InstallUpdateSystemTaskTest extends TestCase
     /** A hand-off with nothing else running says nothing about other tasks. */
     public function testAQuietHandOffMentionsNoRunningTask(): void
     {
-        putenv(InstallShape::ENV . '=desktop');
-        $this->installer->method('handOffReason')->willReturn('This installation runs under your Windows account, started by Tabularr Desktop, which is deliberately not elevated');
+        putenv(InstallShape::ENV . '=service');
+        $this->installer->method('handOffReason')->willReturn('This installation runs as a Windows service under a service account of Windows, which is not an administrator');
+        $this->nobodyAtTheTray();
         $this->installer->method('download')->willReturn(Result::successWithString('C:\\staged\\setup.exe', 'ok'));
 
         $outcome = $this->runTask()->getValue();
@@ -700,6 +823,13 @@ final class InstallUpdateSystemTaskTest extends TestCase
         });
         self::assertTrue($this->task($deadline)->execute($this->context(), self::createStub(TaskProgressReporter::class))->isSuccess());
         self::assertFalse($deadline->runLimitReached());
+    }
+
+    /** No tray icon answers the request. */
+    private function nobodyAtTheTray(): void
+    {
+        $this->installer->method('askTheTray')->willReturn(Result::successWithString(str_repeat('ab', 16), 'asked'));
+        $this->installer->method('awaitTray')->willReturn(['started' => '', 'lines' => ['No one is signed in to Windows with the Tabularr tray icon running, so nobody could be asked to allow the installer.']]);
     }
 
     private function task(?\App\Tasks\Execution\TaskDeadline $deadline = null): InstallUpdateSystemTask

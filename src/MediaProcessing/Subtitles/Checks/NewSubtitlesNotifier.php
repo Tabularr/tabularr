@@ -78,17 +78,19 @@ class NewSubtitlesNotifier
 
     /**
      * Tells every open New Subtitles page that Read New Subtitles read the subtitles of these rows
-     * and kept their alerts, so the page draws those it shows again with their alerts. The number
-     * that waits does not change, so the top bar link is left alone.
+     * and kept their alerts, so the page draws those it shows again with their alerts. With
+     * `$checked`, the rows are those of videos whose check against the speech ended, and the page
+     * draws every one of them again. The number that waits does not change, so the top bar link is
+     * left alone.
      *
      * @param list<int> $newSubtitleIds
      */
-    public function subtitlesRead(array $newSubtitleIds): void
+    public function subtitlesRead(array $newSubtitleIds, bool $checked = false): void
     {
         if ($newSubtitleIds === []) {
             return;
         }
-        $this->publisher->publishEvent(MercureTopics::tasks(), new NewSubtitlesReadEvent($newSubtitleIds))
+        $this->publisher->publishEvent(MercureTopics::tasks(), new NewSubtitlesReadEvent($newSubtitleIds, $checked))
             ->log($this->resultHandler, __METHOD__);
     }
 

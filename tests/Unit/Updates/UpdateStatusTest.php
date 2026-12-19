@@ -17,7 +17,7 @@ final class UpdateStatusTest extends TestCase
     {
         foreach (UpdateAvailability::cases() as $state) {
             $status = new UpdateStatus($state, '1.0.0', '', 'stable', '', '', '', false);
-            self::assertFalse($status->appliesByHandOff);
+            self::assertFalse($status->appliesThroughTray);
             self::assertSame($state === UpdateAvailability::Available, $status->isAvailable());
         }
     }

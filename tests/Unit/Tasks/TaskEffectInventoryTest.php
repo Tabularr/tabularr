@@ -24,6 +24,8 @@ final class TaskEffectInventoryTest extends TestCase
     private const array EFFECTS = [
         'AcceptStagedOutput'                    => 'modifies',
         'AddBlankForcedSubtitleTracks'    => 'modifies',
+        'AddSrtTrackFromAssOrVtt'         => 'modifies',
+        'AddSrtTrackFromImageBasedSubtitles' => 'modifies',
         'AddReleaseGroupTags'                  => 'connected-apps',
         'AddStreamingServiceTags'         => 'connected-apps',
         'AddToMediaManager'               => 'connected-apps',

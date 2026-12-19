@@ -79,7 +79,7 @@ final class BlankForcedSubtitleInserterTest extends TestCase
                 $source->kind,
                 $source->codecId,
                 $source->uid,
-                $track === $plan->addition ? 'eng' : $source->isoLanguage,
+                $track === $plan->additions[0] ? 'eng' : $source->isoLanguage,
                 $track->properties,
                 $source->zlibCompressed,
             );

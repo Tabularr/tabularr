@@ -61,7 +61,7 @@ class OutputTempPathProvider
      *                                source's (a conversion). Null keeps the source's.
      * @param list<string>|null $sizedBy The files whose sizes together estimate the output's,
      *                                   when the source does not, as for a subtitle file read
-     *                                   from a video's picture track, or null for the source.
+     *                                   from a video's image-based track, or null for the source.
      * @param int|null $outputBytes The output's size, or the most it can be, when the task knows
      *                              it before it writes, as for a subtitle it has read or a
      *                              script it has written, which takes the place of every other

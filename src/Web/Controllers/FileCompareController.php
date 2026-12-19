@@ -28,7 +28,10 @@ use App\Web\Presenters\MediaInfoCompare\MediaInfoComparePresenter;
 use App\Web\Presenters\NfoCompare\NfoCompareDiff;
 use App\Web\Services\Files\MediaInfoVersionReader;
 use App\Web\Services\Files\NfoCompareReader;
+use App\Web\Services\Files\PlaybackSource;
+use App\Web\Services\Files\PlaybackSubjects;
 use App\Web\Services\Files\SubtitleCompareReader;
+use App\Web\Services\Files\SubtitleOutputCompareReader;
 use App\Web\Services\Files\VersionMediaInfo;
 use App\Web\Services\Files\WrittenFileReader;
 use App\Web\Services\MediaTableService;
@@ -65,7 +68,40 @@ final class FileCompareController
         private readonly LoggerInterface           $logger,
         private readonly NfoCompareReader          $nfoCompare,
         private readonly WrittenFileReader         $writtenFiles,
+        private readonly PlaybackSubjects          $subjects,
+        private readonly SubtitleOutputCompareReader $subtitleOutputs,
     ) {}
+
+    /**
+     * GET /partials/files/{mediaFileId}/subtitle-tracks/compare and
+     * /partials/staged/{id}/outputs/{index}/subtitle-tracks/compare, a subtitle track a run wrote
+     * into the video, `after`, beside the track it was made from, `before` in the format
+     * `before_format`, both counted from 0 among the video's subtitle tracks and both read out
+     * of the video the route names. `name` is the name the run gave the new track.
+     */
+    public function subtitleTracks(Request $request, PlaybackSource $source): Response
+    {
+        $before = $request->getIntQuery('before', -1);
+        $after = $request->getIntQuery('after', -1);
+        $compare = self::empty('subtitle-track-' . $before . '-' . $after);
+        $compare['before'] = ['filename' => 'Subtitle ' . ($before + 1), 'state_label' => 'The track it was made from', 'is_live' => true];
+        $compare['after'] = ['filename' => $request->getStringQuery('name', 'Subtitle ' . ($after + 1)), 'state_label' => $source === PlaybackSource::StagedOutput ? 'Staged output' : 'In the video', 'is_live' => true];
+        $subject = $before < 0 || $after < 0 || $before === $after ? null : $this->subjects->resolve($request, $source, 'subtitleTracksCompare');
+        if ($subject === null) {
+            $compare['error'] = 'These two tracks are not a subtitle track and the track it was made from.';
+        } elseif ($subject instanceof Response) {
+            $compare['error'] = $source === PlaybackSource::StagedOutput ? 'This output is no longer waiting.' : 'The video cannot be read on disk.';
+        } else {
+            $diff = $this->subtitleOutputs->compare($subject->path, $before, $request->getStringQuery('before_format'), $after)->log($this->resultHandler, __METHOD__);
+            if ($diff->isSuccess()) {
+                $compare['diff'] = $diff->getValue();
+            } else {
+                $compare['error'] = ReaderMessage::of($diff);
+            }
+        }
+
+        return Response::html($this->viewRenderer->render('partials/compare-modal.php', ['compare' => $compare]));
+    }
 
     /** GET /partials/files/{beforeId}/compare/{afterId} */
     public function compare(Request $request): Response

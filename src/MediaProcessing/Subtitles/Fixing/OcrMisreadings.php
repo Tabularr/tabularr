@@ -6,13 +6,16 @@ namespace App\MediaProcessing\Subtitles\Fixing;
 
 /**
  * The repairs of what OCR misreads, which Fix Subtitles' Repair Text Errors makes in a subtitle of
- * the language and Convert Embedded Picture Subtitles to SRT Files makes in what Tesseract read of
- * the language, from this one list, so the two never repair differently and New Subtitles' Text
- * errors alert counts every one.
+ * the language and Convert Embedded Image-Based Subtitles to SRT Files makes in what Tesseract
+ * read of the language, from this one list, so the two never repair differently and New Subtitles'
+ * Text errors alert counts every one.
  *
  * A repair is here only when it changes no line of 400,000 typed subtitle lines of its language,
  * whole or wrapped into two lines, because Repair Text Errors promises to change no correct text.
- * A repair that changes typed lines stays in the OCR task alone, in
+ * The French cedilla is the one exception: Ça written Ca changes 1,180 typed lines, and each of
+ * them is a word that lost its cedilla, which a person types as often as OCR misreads it and which
+ * is wrong whoever wrote it, so Repair Text Errors says that it restores a lost cedilla. A repair
+ * that changes correct typed lines stays in the OCR task alone, in
  * {@see \App\MediaProcessing\Subtitles\Ocr\OcrRepairs}. Each repair is a case of {@see FixRule},
  * whose sentence says what OCR misread, and its patterns, which run in the order given.
  */

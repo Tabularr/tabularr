@@ -94,7 +94,9 @@ After an update that changed the middle or the first number, the newer version m
 <!-- tabs -->
 <!-- tab Linux -->
 
-`sudo` asks for your password and shows nothing as you type it. The first command stops Tabularr, so it cannot write the settings file again before the older version is installed.
+The .deb package does this itself when you install the older version: it sets the newer `config.json` aside and puts back the copy from before the update, and the installer's output names both files. With the .rpm package and on Arch Linux, run these commands before you install the older version, because the older version reads `config.json` before anything of the newer one runs. `sudo` asks for your password and shows nothing as you type it. The first command stops Tabularr, so it cannot write the settings file again before the older version is installed.
+
+An older .rpm installed without these commands shows an error about `config.json` and ends with an error status, and the newer package then puts the copy back and starts Tabularr, so the older version runs all the same.
 
 ```console title="Terminal"
 $ sudo systemctl stop tabularr
@@ -183,7 +185,7 @@ $ podman exec tabularr cat /data/runtime/database-recovery-code
 
 When no backup from before the update is left, the page says so. Install the newer version again, which opens everything as it was.
 
-Once the older version works as you expect, you can delete the files it set aside on {page:Settings.Backups}, where *Backup History* lists each one with *Delete*. Tabularr never deletes them itself, because a file set aside can be the only copy of what the newer version recorded.
+Once the older version works as you expect, you can delete the files it set aside on {page:Settings.Backups}, where the *Set-Aside Files* section lists each one with *Delete*. Tabularr never deletes them itself, because a file set aside can be the only copy of what the newer version recorded.
 
 ## Pitfalls
 

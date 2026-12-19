@@ -56,7 +56,7 @@ $ brew install tabularr/tap/tabularr
 ==> Do you want to proceed with the installation? [y/n]
 ```
 
-Homebrew first says it trusts the formula, then lists what it is about to install and asks whether to go on. Press y. When the media tools below are installed already, Homebrew installs Tabularr alone and asks nothing. It installs the server with FFmpeg, MediaInfo, MKVToolNix, and fswatch, the tools that read and change your files and watch your folders, and ends with the command that starts Tabularr. Tesseract, which reads picture subtitles as text, does not come with it, so run `brew install tesseract` when you want to convert picture subtitles.
+Homebrew first says it trusts the formula, then lists what it is about to install and asks whether to go on. Press y. When the media tools below are installed already, Homebrew installs Tabularr alone and asks nothing. It installs the server with FFmpeg, MediaInfo, MKVToolNix, and fswatch, the tools that read and change your files and watch your folders, and ends with the command that starts Tabularr. Tesseract, which reads image-based subtitles as text, does not come with it, so run `brew install tesseract` when you want to convert image-based subtitles.
 
 Type the name in full, as above. If Homebrew answers `Refusing to load formula tabularr/tap/tabularr from untrusted tap tabularr/tap`, the command named Tabularr as `tabularr` alone, so run it again with the full name.
 

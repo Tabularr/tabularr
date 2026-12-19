@@ -120,15 +120,6 @@ class SettingsBackupController
     ) {}
 
     /**
-     * GET /partials/settings/set-aside-files draws the files Tabularr set aside, or an empty,
-     * hidden card when there are none.
-     */
-    public function setAsideFilesPartial(Request $request): Response
-    {
-        return Response::html($this->renderSetAsideFiles(''));
-    }
-
-    /**
      * POST /ui/settings/set-aside-files/delete deletes the set-aside file that `folder` and
      * `name` name, with its sidecars, and draws the list again, with the reason above it when
      * the file was not deleted.

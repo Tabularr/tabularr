@@ -72,7 +72,7 @@ use App\Tools\Provisioning\OcrModelSet;
  * the language its text reads as.
  *
  * The text is read by {@see LanguageTagChecker}, the reader Check Actual Subtitle Language uses,
- * and only a reliable reading sets a language. A PGS, VobSub, or DVB picture subtitle is read the
+ * and only a reliable reading sets a language. A PGS, VobSub, or DVB image-based subtitle is read the
  * same way once Tesseract and its language models are installed: {@see PictureSubtitleOcr} reads
  * {@see self::PICTURE_SAMPLE_CUES} cues spread over the track with every installed model at once,
  * and the text goes to the same reader by the same rule, a number measured on 2026-12-17 on
@@ -142,11 +142,11 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor im
     /** Where a person installs Tesseract, which comes from the system rather than from Tabularr. */
     private const string INSTALL_TESSERACT = 'The Tesseract line on *' . SettingsPath::Tools->value . '* says how to install it.';
 
-    /** The key of the English model a picture subtitle waits for, see {@see missingNeeds()}. */
+    /** The key of the English model an image-based subtitle waits for, see {@see missingNeeds()}. */
     private const string MODEL_NEED = 'tesseract-english';
 
     /**
-     * How many cues of a picture subtitle track Tesseract reads for its language. On synthetic
+     * How many cues of an image-based subtitle track Tesseract reads for its language. On synthetic
      * subtitles of every language Tabularr has a model of, read with every model at once, 60 cues
      * set the right language on each of 30 samples and 40 cues left one sample in eight unsure,
      * mostly Russian and Greek, whose letters Tesseract reads as Latin ones beside the other
@@ -165,20 +165,20 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor im
     #[SkipReason(when: 'Every subtitle track of the video carries a language, or the video has no subtitle track.')]
     private const string NO_UNDETERMINED = 'No subtitle track is undetermined';
 
-    #[SkipReason(when: 'The undetermined subtitle tracks are left for different reasons, such as one Tabularr is not sure of and a picture subtitle that waits for Tesseract. A line for each track says which. Where every track gives the same reason, that reason is the result instead.', blocked: true)]
+    #[SkipReason(when: 'The undetermined subtitle tracks are left for different reasons, such as one Tabularr is not sure of and an image-based subtitle that waits for Tesseract. A line for each track says which. Where every track gives the same reason, that reason is the result instead.', blocked: true)]
     private const string LEFT_FOR_REASONS = '{count} undetermined subtitle tracks were left, for {reasons} different reasons';
 
-    #[SkipReason(when: 'Each undetermined subtitle track is a picture subtitle, which Tabularr reads with Tesseract, and Tesseract is not installed. Its line on *' . SettingsPath::Tools->value . '* says how to install it, and *Edit Tracks* sets a language by hand.', blocked: true)]
+    #[SkipReason(when: 'Each undetermined subtitle track is an image-based subtitle, which Tabularr reads with Tesseract, and Tesseract is not installed. Its line on *' . SettingsPath::Tools->value . '* says how to install it, and *Edit Tracks* sets a language by hand.', blocked: true)]
     private const string TESSERACT_NOT_INSTALLED = 'Tesseract is not installed';
 
-    #[SkipReason(when: 'Each undetermined subtitle track is a picture subtitle, which Tabularr reads with Tesseract, and Tesseract cannot run, such as when no program is at the path set for it. The result says why.', blocked: true)]
+    #[SkipReason(when: 'Each undetermined subtitle track is an image-based subtitle, which Tabularr reads with Tesseract, and Tesseract cannot run, such as when no program is at the path set for it. The result says why.', blocked: true)]
     private const string TESSERACT_CANNOT_RUN = 'Tesseract cannot run';
 
-    #[SkipReason(when: 'Each undetermined subtitle track is a picture subtitle, which Tesseract reads with a language model, and no model is installed. *Install* beside *Tesseract* on *' . SettingsPath::Tools->value . '* installs the English one.', blocked: true)]
+    #[SkipReason(when: 'Each undetermined subtitle track is an image-based subtitle, which Tesseract reads with a language model, and no model is installed. *Install* beside *Tesseract* on *' . SettingsPath::Tools->value . '* installs the English one.', blocked: true)]
     private const string MODEL_NOT_INSTALLED = "Tesseract's English model is not installed";
 
-    #[SkipReason(when: 'Each undetermined subtitle track is a picture subtitle of a format that holds no text Tesseract can read. *Edit Tracks* sets its language by hand.', blocked: true)]
-    private const string NO_TEXT = 'The undetermined picture subtitles hold no text to read';
+    #[SkipReason(when: 'Each undetermined subtitle track is an image-based subtitle of a format that holds no text Tesseract can read. *Edit Tracks* sets its language by hand.', blocked: true)]
+    private const string NO_TEXT = 'The undetermined image-based subtitles hold no text to read';
 
     #[SkipReason(when: 'Tabularr is not sure of the language of any undetermined text track, because each is too short, holds two languages, reads alike in two close languages, or holds too few words of a language it knows. The lines below the result name each track and why, and Edit Tracks sets the language by hand.', blocked: true)]
     private const string NONE_SURE = 'Tabularr is not sure of the language of any undetermined subtitle track';
@@ -265,8 +265,8 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor im
             }
             $format = self::pictureFormat($picture);
             $notes[] = self::isReadable($picture)
-                ? $this->waitsForTesseract(self::trackName($picture) . ' is a picture subtitle (' . $format . '), whose language Tabularr reads once Tesseract and its English model are installed, so it stays undetermined.')
-                : new SkipNote(TaskSkip::of(self::NO_TEXT), self::trackName($picture) . ' is a picture subtitle (' . $format . '), which has no text to read, so it stays undetermined.');
+                ? $this->waitsForTesseract(self::trackName($picture) . ' is an image-based subtitle (' . $format . '), whose language Tabularr reads once Tesseract and its English model are installed, so it stays undetermined.')
+                : new SkipNote(TaskSkip::of(self::NO_TEXT), self::trackName($picture) . ' is an image-based subtitle (' . $format . '), which has no text to read, so it stays undetermined.');
         }
 
         $toRead = new SubtitleTrackCollection([...$texts, ...$readable]);
@@ -338,7 +338,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor im
         return $this->subtitleTrackProvider->getTrackCollection($taskRunFile->getRealPath(), $data)->log($this->resultHandler, __METHOD__);
     }
 
-    /** Whether Tesseract reads a picture subtitle once it is installed: a PGS, VobSub, or DVB track of any container. */
+    /** Whether Tesseract reads an image-based subtitle once it is installed: a PGS, VobSub, or DVB track of any container. */
     private static function isReadable(SubtitleTrack $track): bool
     {
         return PictureSubtitleExtractor::isDvb($track)
@@ -352,7 +352,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor im
     }
 
     /**
-     * What a picture subtitle waits for: Tesseract, while it cannot run, or else its English model,
+     * What an image-based subtitle waits for: Tesseract, while it cannot run, or else its English model,
      * while no model is installed.
      *
      * @return list<MissingNeed>
@@ -411,7 +411,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor im
     }
 
     /**
-     * The installed models Tesseract reads a picture subtitle's language with, or none while
+     * The installed models Tesseract reads an image-based subtitle's language with, or none while
      * Tesseract cannot run, so a picture track is read only where it can be.
      *
      * @return list<OcrModel>
@@ -454,7 +454,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor im
             if (in_array($track, $pictures->toArray(), true) && $models !== []) {
                 $sample = $this->pictureOcr->sample($track->getSubtitleFile()->getRealPath(), $models, self::PICTURE_SAMPLE_CUES, $taskRunFile->getRealPath())->log($this->resultHandler, __METHOD__);
                 if ($sample->isFailure()) {
-                    return Result::commandFailure("Could not read the picture subtitle track\n" . self::trackName($track))->withCause($sample);
+                    return Result::commandFailure("Could not read the image-based subtitle track\n" . self::trackName($track))->withCause($sample);
                 }
                 $text = $sample->getValue()['text'];
                 $cueTexts = $sample->getValue()['texts'] ?? [];
@@ -518,7 +518,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor im
     }
 
     /**
-     * The note of a picture subtitle Tesseract would read: Tesseract is not installed, cannot run, or
+     * The note of an image-based subtitle Tesseract would read: Tesseract is not installed, cannot run, or
      * has no model, each with the step a person takes.
      */
     private function waitsForTesseract(string $line): SkipNote
@@ -647,7 +647,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor im
         return 'Subtitle ' . (($track->getSourceKindOrder() ?? $track->getId()) + 1);
     }
 
-    /** The format of a picture subtitle as a person knows it, such as PGS for a track mkvmerge writes as a SUP file. */
+    /** The format of an image-based subtitle as a person knows it, such as PGS for a track mkvmerge writes as a SUP file. */
     private static function pictureFormat(SubtitleTrack $track): string
     {
         return match (strtolower($track->getExtension())) {
