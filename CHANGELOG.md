@@ -150,7 +150,7 @@ All notable changes to this project are documented here. The format follows
   gives.** When the file runs much shorter than the runtimes Tabularr stores for its episodes, and
   also about as long as fewer of the series' files that hold one episode each, the file's row says
   how many episodes it may hold. The sentence changes no cut.
-- **Tasks — Convert Embedded Picture Subtitles to SRT Files.** The task reads the PGS subtitle
+- **Tasks — Convert Embedded Image-Based Subtitles to SRT Files.** The task reads the PGS subtitle
   tracks of a Blu-ray copy, the VobSub subtitle tracks of a DVD copy, and the DVB subtitle tracks
   of a TV recording with Tesseract and writes each as an SRT file beside the video, in English,
   Spanish, French, German, Italian, Portuguese, Dutch, Swedish, Polish, Russian, Greek, and Korean.
@@ -287,7 +287,7 @@ All notable changes to this project are documented here. The format follows
   `Show - S01E04.en.srt`. Set Languages of Undetermined Subtitle Tracks tags each text subtitle track
   of an MKV, MP4, or M4V that is tagged undetermined with the language its text reads as. Both write
   a language only when the text reads clearly as one, and list a subtitle they are not sure of, and
-  a picture subtitle such as PGS, so you choose its language in Edit Subtitles or Edit Tracks. Name
+  an image-based subtitle such as PGS, so you choose its language in Edit Subtitles or Edit Tracks. Name
   Tracks from MediaInfo titles the audio and subtitle tracks from what MediaInfo reads, such as
   English 5.1 DTS-HD MA and English SDH, from templates you can change. Set File Titles from Media
   Titles sets the title stored inside a video file, which often holds a release name, to its episode
@@ -545,10 +545,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- **Tasks — Picture subtitles are image-based subtitles.** Convert Embedded Picture Subtitles to SRT
-  Files is now Convert Embedded Image-Based Subtitles to SRT Files, and every option, reason, page,
-  and guide that said picture subtitle says image-based subtitle, as Edit Subtitles already did. The
-  task keeps its presets, schedules, triggers, and runs, and its manual page keeps its old address.
+- **Tasks — Picture subtitles are called image-based subtitles.** Every page and guide that said
+  picture subtitle, such as the manual pages of Convert to MP4 and Repair Duration Mismatch, says
+  image-based subtitle, as Edit Subtitles already did.
 
 - **Tasks — The Live and Dry Run switch of Run Task sits in the footer.** It sits left of Cancel,
   beside the buttons that run, with a thin line between them, so you choose a dry run once you have
@@ -592,7 +591,7 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — A task writes a small file on a nearly full disk, and the message about free space
   gives sizes you can read.** Tabularr keeps 256 MB free beside each output a task writes, but an
   output whose estimate is under a hundredth of that, about 2.6 MB, such as the SRT file of
-  Convert Embedded Picture Subtitles to SRT Files or the cover of Cover Burned-in Subtitles, now
+  Convert Embedded Image-Based Subtitles to SRT Files or the cover of Cover Burned-in Subtitles, now
   needs only its own size free. An output that holds more than its source is estimated at all it
   holds, such as a song with the cover Embed Cover Art in Music Files adds or a video with the
   subtitles Embed Subtitles adds, so a small estimate never lets a larger output fill the disk. A
@@ -1183,7 +1182,7 @@ All notable changes to this project are documented here. The format follows
   starts and why, such as "Part 2 starts 24 seconds after its cut, on the first keyframe after it,
   because no keyframe lies within 15 seconds of the cut."
 - **Tasks — The pictures that Tesseract reads have room in the temp folder, and Stop deletes them.**
-  Convert Embedded Picture Subtitles to SRT Files and Set Languages of Undetermined Subtitle Tracks
+  Convert Embedded Image-Based Subtitles to SRT Files and Set Languages of Undetermined Subtitle Tracks
   check the temp folder's free space for the pictures of the cues before Tesseract reads them, and
   say how much the pictures need when the disk is too full, where the read failed partway. Stop
   deletes the pictures at once, where they stayed until Clean Up Tabularr Data found them a day
@@ -1195,8 +1194,8 @@ All notable changes to this project are documented here. The format follows
   conversions, and the NFO writer check the trash disk too, and a copy that is only kept for you to
   read is left out when the disk is full while the task goes on. A refusal names the video whose
   track was copied, and says "1.62 MB free, less than the 1.79 MB" where both figures read 2 MB.
-- **Tasks — A refused copy of a picture subtitle track is logged once.** "Could not extract the
-  picture subtitles" appears once on the Events page and in the log, where it appeared twice.
+- **Tasks — A refused copy of an image-based subtitle track is logged once.** "Could not extract the
+  image-based subtitles" appears once on the Events page and in the log, where it appeared twice.
 - **Library — A scan pairs a subtitle with its video in other letters on a drive that ignores
   case.** On NTFS, on an ext4 folder that ignores case, and on other drives that ignore case, a scan
   gives `GOEDAM - S01E02.en.srt` to the video `Goedam - S01E02.mkv` that Sonarr placed, as the
@@ -1213,7 +1212,7 @@ All notable changes to this project are documented here. The format follows
   make the drive writable or choose another trash folder on Settings → Trash, and a folder whose
   owner or permissions refuse keeps advice of its own kind.
 
-- **Processing — A subtitle read from pictures has fewer wrong cues.** Convert Embedded Picture
+- **Processing — A subtitle read from pictures has fewer wrong cues.** Convert Embedded Image-Based
   Subtitles to SRT Files writes the star a French broadcaster sets before a line to show who speaks
   as the star, where Tesseract read an x before a capital, a small letter, or a dash, and keeps a
   cue that shows only dots as "...". The name
@@ -1226,8 +1225,8 @@ All notable changes to this project are documented here. The format follows
   Edit Subtitle Files, and every other task that writes a changed subtitle in place, or keeps a copy
   of the original in the trash, checks the disk first, as an output written beside its file
   does, and says how much space it needs when the disk is too full, instead of failing partway.
-- **Tasks — The copy of a picture subtitle track has room in the temp folder.** Convert Embedded
-  Picture Subtitles to SRT Files and Set Languages of Undetermined Subtitle Tracks check the temp
+- **Tasks — The copy of an image-based subtitle track has room in the temp folder.** Convert Embedded
+  Image-Based Subtitles to SRT Files and Set Languages of Undetermined Subtitle Tracks check the temp
   folder's free space before they copy a VobSub or DVB track there, and Stop deletes the copy at
   once, where it stayed until Clean Up Tabularr Data found it a day later.
 - **Settings — An install that fails on a certificate says so.** A tool or a language model on the
