@@ -80,7 +80,9 @@ final class TabularrRootUpdater
         $this->paths = $paths + self::PATHS + ['data' => (string) (getenv('TABULARR_DATA_DIR') ?: '/var/lib/tabularr')];
         $this->fetch = $fetch ?? self::download(...);
         $this->run = $run ?? self::execute(...);
-        $this->sleep = $sleep ?? static function (int $seconds): void { sleep($seconds); };
+        $this->sleep = $sleep ?? static function (int $seconds): void {
+            sleep($seconds);
+        };
     }
 
     /** The request's token, which every outcome carries back, so the app knows the answer is to its request. */

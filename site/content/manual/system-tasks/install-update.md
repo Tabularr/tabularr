@@ -17,11 +17,11 @@ It is the task behind the *Install Update* button on {page:Settings.Status}, whi
 
 It installs the newest release on your update channel, and refuses whenever that would be unsafe. How it installs depends on how Tabularr was installed:
 
-| Installation | What Install Update does |
+| Installation | What It Does |
 |---|---|
-| Windows, running as a service | Downloads the installer, checks it, and runs it. |
+| Windows, running as a service | Downloads the installer, checks it, and runs it. A service that runs on an account without administrator rights, such as the one Windows gives a new service, downloads the installer and checks it, and then tells you where it is so you can run it. |
 | Windows, Desktop | Downloads the installer and checks it, and then Windows asks you to allow it. |
-| The Mac app | Downloads the disk image, checks it and Apple's notarization of the app, and replaces the app. |
+| The Mac app | Downloads the disk image, checks it and Apple's notarization of the new Tabularr, and puts the new Tabularr in place of the old one. |
 | A Linux package | Asks Tabularr's updater, which runs as root, to check the release and install it with apt, dnf, zypper, or pacman. |
 
 <!-- fold Why does a Linux package need an updater of its own? -->

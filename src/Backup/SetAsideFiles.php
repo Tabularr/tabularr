@@ -6,6 +6,7 @@ namespace App\Backup;
 
 use App\Config\Config;
 use App\Core\Database\SqliteFileSwap;
+use App\Core\Files\FolderListing;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
@@ -49,7 +50,7 @@ final readonly class SetAsideFiles
         $files = [];
         foreach (SetAsideFolder::cases() as $folder) {
             $found = [];
-            foreach (scandir($this->folder($folder)) ?: [] as $name) {
+            foreach (FolderListing::scan($this->folder($folder)) ?: [] as $name) {
                 $file = $this->file($folder, $name);
                 if ($file !== null) {
                     $found[] = $file;
@@ -72,7 +73,7 @@ final readonly class SetAsideFiles
         $file = $this->file($folder, $name);
         if ($file === null) {
             return Result::invalidArgumentFailure(
-                $name . ' is not a file that Tabularr set aside, so it was not deleted.',
+                LogText::name($name) . ' is not a file that Tabularr set aside, so it was not deleted.',
             )->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -93,7 +94,7 @@ final readonly class SetAsideFiles
             }
         }
 
-        return Result::success('Deleted ' . $name . ', ' . $file->description() . ' that Tabularr set aside.', LogLevel::Notice)
+        return Result::success('Deleted ' . LogText::name($name) . ', ' . $file->description() . ' that Tabularr set aside.', LogLevel::Notice)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

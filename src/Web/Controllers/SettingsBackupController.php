@@ -138,7 +138,7 @@ class SettingsBackupController
         $folder = SetAsideFolder::tryFrom($request->getStringInput('folder'));
         $name = $request->getStringInput('name');
         $deleted = $folder === null
-            ? Result::invalidArgumentFailure($name . ' is not a file that Tabularr set aside, so it was not deleted.')
+            ? Result::invalidArgumentFailure(LogText::name($name) . ' is not a file that Tabularr set aside, so it was not deleted.')
                 ->withCategory(LogCategory::forClass(self::class))
             : $this->setAsideFiles->delete($folder, $name);
         $deleted = $deleted->log($this->resultHandler, __METHOD__);

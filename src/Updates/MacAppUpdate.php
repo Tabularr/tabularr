@@ -27,6 +27,9 @@ final readonly class MacAppUpdate
 {
     public const string SCRIPT = 'deploy/macos/update-app.sh';
 
+    /** The shell that runs the script, which every Mac has. */
+    public const string SHELL = '/bin/bash';
+
     /**
      * @param string|null $programRoot The server's copy, or null for this one.
      * @param bool|null $macApp Whether this server is the Mac app's, or null to ask this host.

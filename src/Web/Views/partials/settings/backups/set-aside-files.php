@@ -9,6 +9,7 @@ use App\Core\Utils\DateFormatter;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\FileNameText;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -58,7 +59,7 @@ $empty = $files === [] && $problem === '';
         <?php foreach ($files as $file): ?>
             <tr>
                 <td class="data-table__fill">
-                    <span class="data-table__line"><?= ViewEscape::escape($file->name) ?></span>
+                    <span class="data-table__line"><?= FileNameText::name($file->name) ?></span>
                     <span class="data-table__line data-table__muted">A copy of <?= ViewEscape::escape($file->description()) ?></span>
                 </td>
                 <td class="data-table__fit"><?= $dateFormatter !== null ? $dateFormatter->eventHtml($file->setAsideAt) : ViewEscape::escape($file->setAsideAt) ?></td>

@@ -347,7 +347,6 @@
 
 .status-update-before__list {
     margin: 0 0 var(--space-2);
-    padding-left: var(--space-6);
 }
 
 .status-update-before > .settings-fact-caption {

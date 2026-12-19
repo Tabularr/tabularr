@@ -75,7 +75,10 @@ final class DetachedLauncherEnvContractTest extends TestCase
         // Its own environment concern runs the other way, and is handled where it belongs:
         // the installer is passed -DataDir explicitly on the command line by the wizard, so
         // nothing about where user data lives is left to be inherited.
-        'src/Updates/UpdateInstaller.php' => 'spawns the downloaded setup.exe to update the app',
+        //
+        // On the Mac app it starts deploy/macos/update-app.sh under bash, which boots no PHP
+        // either: it checks the new app, swaps the two app folders, and opens the new app.
+        'src/Updates/UpdateInstaller.php' => 'spawns the downloaded setup.exe, or the Mac app\'s update script, to update the app',
     ];
 
     /**

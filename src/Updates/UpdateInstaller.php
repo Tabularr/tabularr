@@ -405,11 +405,11 @@ class UpdateInstaller
         $command = ProcessUtils::detachedShellCommandUnder(
             $this->macApp->command($image, $version, $this->outcomePath()),
             $this->stagingDirectory() . DIRECTORY_SEPARATOR . self::MAC_LOG_FILE,
-            '/bin/bash',
+            MacAppUpdate::SHELL,
             HostPlatform::MacOs,
             ownSession: true,
         );
-        $this->logger->notice('Starting the app update. This server is about to be stopped and replaced.', LogCategory::forClass(self::class));
+        $this->logger->notice('Starting the update script of the Mac app. This server is about to be stopped and replaced.', LogCategory::forClass(self::class));
 
         $spawn = DetachedProcess::spawnPosix($command);
         if ($spawn->isFailure()) {
@@ -445,7 +445,7 @@ class UpdateInstaller
             }
             if (!$alive) {
                 return Result::commandFailure(
-                    ($this->route() === UpdateRoute::MacApp ? 'The app update' : 'Setup') . ' ended without installing the update and gave no reason. Its log is '
+                    ($this->route() === UpdateRoute::MacApp ? 'The update script of the Mac app' : 'Setup') . ' ended without installing the update and gave no reason. Its log is '
                     . LogText::path($this->stagingDirectory() . '/' . ($this->route() === UpdateRoute::MacApp ? self::MAC_LOG_FILE : self::LOG_FILE)),
                     LogLevel::Warning,
                 )->withCategory(LogCategory::forClass(self::class));
@@ -489,7 +489,7 @@ class UpdateInstaller
 
     private function refusalSentence(string $reason): string
     {
-        $sentence = $this->route() === UpdateRoute::MacApp ? 'The app update did not install the update.' : 'Setup did not install the update.';
+        $sentence = $this->route() === UpdateRoute::MacApp ? 'The update script of the Mac app did not install the update.' : 'Setup did not install the update.';
 
         return $reason === '' ? $sentence : $sentence . ' ' . $reason;
     }
