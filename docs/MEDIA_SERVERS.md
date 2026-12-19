@@ -1043,8 +1043,14 @@ Jellyfin and Emby notify client and NFO reader, which hold it for the end of a r
 
 - A library scan of a path that is or holds the folder of any library on the server is sent only for
   a rescan a person asked for, `MediaServerNotifier::rescanOnRequest()`, or as the one library scan
-  of the whole library a run sends at its end. Jellyfin and Emby judge a path by the folders of every
-  library on the server, because a library scan there reads every library that holds the path. Plex
+  of the whole library a run sends at its end. Jellyfin and Emby read a path in whichever library
+  holds it, so they are judged by the folders of every library on the server, but there a path is
+  left out only where it is a library's own folder, or where it holds a library's folder and no
+  library holds the path. A title folder that holds another library's folder, as a series whose
+  season folder is a library of its own, is sent, because both servers read it as that one title: a
+  library scan of Firefly's folder, which holds a library over its Season 01 folder, refreshed only
+  Firefly, one series item with its four episodes, in Jellyfin 10.11.11 and Emby 4.9.5 (lab guest
+  1558, 2026-12-19). Plex
   reads a library scan only in the section it is sent to, so `PlexFolderRefresh` judges a path by the
   folders of that section, and another section's folder counts only where the path is that folder
   itself: a library scan of a title folder sent to section 21 scanned section 21 alone for about 2 s,
@@ -1097,8 +1103,12 @@ Jellyfin and Emby notify client and NFO reader, which hold it for the end of a r
   a library scan of its folder. So `JellyfinFamilyNotifyClient` sends such a folder as one library
   scan of its whole library at the end of the run, once per library however many folders asked for
   it, through `JellyfinFamilyMediaUpdates::sendWholeLibrary()`, which only the client and
-  `JellyfinFamilyNfoReader` call, and a folder of a title the server holds, which it reads alone, at
-  once. A title counts as held where `mediaserver_titles` links it to the connection, its folder is
+  `JellyfinFamilyNfoReader` call, and sends a folder of a title the server holds, which it reads
+  alone, at once. A change in a library's own folder, such as a series folder renamed there, goes to
+  the libraries whose own folder it is and to no library whose folder lies inside it, such as a
+  library over another series' season folder, because the change lies in the library that holds that
+  folder, and a renamed title folder that holds another library's folder goes to the library that
+  holds the title folder. A title counts as held where `mediaserver_titles` links it to the connection, its folder is
   not gone, and no moved title went to it. `JellyfinFamilyNfoReader` does the same for Write NFO
   Files: a title the server reaches only through its whole library answers `NfoReadAnswer::Held`,
   and `NfoReadDuty` asks the reader once more after the last title of the run, from
