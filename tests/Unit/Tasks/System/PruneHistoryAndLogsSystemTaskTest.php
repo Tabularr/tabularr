@@ -88,7 +88,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         ], $events);
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Prune History and Logs cleaned up old task history and old task records.', $outcome->terminalMessage());
+        self::assertSame(NameMark::fromStars('*Prune History and Logs* cleaned up old task history and old task records.'), $outcome->terminalMessage());
     }
 
     public function testTheMonitorListsEachStepWithWhatItDid(): void
@@ -144,7 +144,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame('completed', $outcome->terminalStatus());
         self::assertSame(
-            'Prune History and Logs cleaned up old task history, old task records, '
+            NameMark::fromStars('*Prune History and Logs* cleaned up old task history, old task records, ')
             . 'and old log files.',
             $outcome->terminalMessage(),
         );
@@ -252,7 +252,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertFalse($outcome->notable());
         self::assertSame(
-            'Prune History and Logs found nothing to clean up.',
+            NameMark::fromStars('*Prune History and Logs* found nothing to clean up.'),
             $outcome->terminalMessage(),
         );
     }
@@ -536,7 +536,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
                 'completed_with_errors',
                 'Sonarr and Radarr did not answer, so their filename layouts were not refreshed. '
                 . 'Nothing is accepting connections at 127.0.0.1:8989 or 127.0.0.1:7878. '
-                . 'Prune History and Logs cleaned up old task history and old task records.',
+                . NameMark::fromStars('*Prune History and Logs* cleaned up old task history and old task records.'),
             ],
             [$outcome->terminalStatus(), $outcome->terminalMessage()],
         );
@@ -571,7 +571,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
                 'completed_with_errors',
                 UnbrokenTimes::in('Sonarr was left out, so its filename layout was not refreshed, because it has been unavailable since 2026-12-09 15:14:00. ')
                 . 'Sonarr did not answer at 127.0.0.1:8989; nothing is accepting connections there. '
-                . 'Prune History and Logs found nothing to clean up.',
+                . NameMark::fromStars('*Prune History and Logs* found nothing to clean up.'),
             ],
             [$outcome->terminalStatus(), $outcome->terminalMessage()],
         );
@@ -675,6 +675,6 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame('completed_with_errors', $outcome->terminalStatus());
         self::assertStringStartsWith('Sonarr did not answer, so the types of its series were not read. ', $outcome->terminalMessage());
-        self::assertStringEndsWith('Prune History and Logs cleaned up old task history.', $outcome->terminalMessage());
+        self::assertStringEndsWith(NameMark::fromStars('*Prune History and Logs* cleaned up old task history.'), $outcome->terminalMessage());
     }
 }

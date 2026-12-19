@@ -132,7 +132,7 @@ final class EmbedCoverArtInMusicFiles extends AbstractMusicTagTask
             'key' => 'cover_source',
             'type' => 'select',
             'label' => 'Cover Source',
-            'description' => NameMark::OPEN . 'Folder Image First' . NameMark::CLOSE . ' takes the image in the album folder, such as cover.jpg or folder.jpg, and otherwise the album cover from the artwork sources in the order of ' . NameMark::OPEN . 'Metadata Priority' . NameMark::CLOSE . ' on the ' . SettingsPath::Metadata->value . ' page, and then the cover embedded in another file of the album.',
+            'description' => NameMark::OPEN . 'Folder Image First' . NameMark::CLOSE . ' takes the image in the album folder, such as cover.jpg or folder.jpg, and otherwise the album cover from the artwork sources in the order of ' . NameMark::OPEN . 'Metadata Priority' . NameMark::CLOSE . ' on the ' . NameMark::OPEN . SettingsPath::Metadata->value . NameMark::CLOSE . ' page, and then the cover embedded in another file of the album.',
             'options' => [
                 ['value' => self::SOURCE_FOLDER_FIRST, 'label' => 'Folder Image First'],
                 ['value' => self::SOURCE_FOLDER, 'label' => 'Folder Image Only'],

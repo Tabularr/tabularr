@@ -448,7 +448,7 @@ final class ScanOutcomeSentence
             . ' because that is more of the library than one unattended pass may remove.'
             . ' Nothing was marked and nothing was deleted. Check that every library path is'
             . ' mounted and spelled as this machine sees it. If the files really are gone,'
-            . NameMark::fromStars(' raise *Bulk Delete Guard* in ') . SettingsPath::Scanning->value . ' and scan again.',
+            . NameMark::fromStars(' raise *Bulk Delete Guard* in ') . NameMark::of(SettingsPath::Scanning->value) . ' and scan again.',
             CountFormatter::format($refused),
             CountFormatter::format($liveTotal),
             $refused * 100 / $liveTotal,

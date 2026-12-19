@@ -26,6 +26,7 @@ use App\Core\Net\IpRange;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\TitleNormalizer;
 use App\Kernel\Bootstrap;
 use App\Realtime\Mercure\Events\MemSummaryEvent;
@@ -562,7 +563,7 @@ class WebKernel
         if ($request->wantsJson() || $request->isHtmx() || str_starts_with($request->getPath(), '/api/') || str_starts_with($request->getPath(), '/ui/')) {
             return Response::json([
                 'ok'    => false,
-                'error' => $message,
+                'error' => NameMark::plain($message),
                 'code'  => $errorCode,
             ], 503)->withHeader('Cache-Control', 'no-store');
         }

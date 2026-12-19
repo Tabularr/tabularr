@@ -7,6 +7,7 @@ namespace Tests\Unit\Web\Controllers;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Extensions\ExtensionGroupService;
 use App\Library\Extensions\ExtensionGroupUsageFinder;
@@ -123,7 +124,7 @@ final class OpeningRulesControllerTest extends TestCase
         $response = $this->controller->create($request);
 
         self::assertSame(422, $response->getStatusCode());
-        self::assertStringContainsString('Choose an app for One of Your Apps.', $response->getBody());
+        self::assertStringContainsString(NameMark::fromStars('Choose an app for One of *Your Apps*.'), $response->getBody());
     }
 
     // create()

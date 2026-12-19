@@ -19,6 +19,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileScopeRepository;
 use App\Library\FileUse\FileUseCause;
@@ -377,7 +378,7 @@ final class BatchItemProcessorTest extends TestCase
 
             self::assertInstanceOf(ProcessOutcome::class, $waiting);
             self::assertTrue($waiting->isSkipped());
-            self::assertSame('The output of Add Stereo AAC Track is waiting in Staged Files, so accept or reject it first', $waiting->report?->summary);
+            self::assertSame(NameMark::fromStars('The output of Add Stereo AAC Track is waiting in *Staged Files*, so accept or reject it first'), $waiting->report?->summary);
             self::assertSame(FileReport::CODE_STAGED_BY_OTHER_TASK, $waiting->report->code);
             self::assertNull($other, 'a file with nothing staged passes');
         } finally {

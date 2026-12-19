@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Core\Health\HealthSeverity;
 use App\Core\Notices\NoticeKind;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Web\Security\AuthenticationDisabledHealthCheck;
 use App\Web\Security\AuthPolicyFactory;
@@ -53,7 +54,7 @@ final class AuthenticationDisabledHealthCheckTest extends TestCase
         self::assertSame(HealthSeverity::Reminder, $issues[0]->severity, 'No password is a choice a person may keep, so it is a reminder.');
         self::assertSame('No password is set', $issues[0]->title);
         self::assertSame(
-            'Any device on the local network can use Tabularr. Set a password on the Security page of Settings, or dismiss this reminder for seven days.',
+            NameMark::fromStars('Any device on the local network can use Tabularr. Set a password on the *Security* page of *Settings*, or dismiss this reminder for seven days.'),
             $issues[0]->message,
         );
         self::assertSame('/settings/security', $issues[0]->actionUrl);

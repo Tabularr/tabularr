@@ -26,11 +26,14 @@ final class ChangedFilesNoteTest extends TestCase
         );
     }
 
-    /** The reason the tasks declare is the one Edit Subtitles looks for. */
+    /**
+     * The reason the tasks declare is the one Edit Subtitles looks for, once the task's skip has
+     * turned the names it writes between asterisks into marks.
+     */
     public function testTheTasksDeclareTheSameReason(): void
     {
         foreach ([\App\Tasks\User\Subtitles\EditSubtitleFiles::class, \App\Tasks\User\Subtitles\CleanSubtitleFiles::class, \App\Tasks\User\Subtitles\FixSubtitleFiles::class] as $task) {
-            self::assertSame(ChangedFilesNote::REASON, (new \ReflectionClassConstant($task, 'PLAN_CHANGED'))->getValue(), $task);
+            self::assertSame(ChangedFilesNote::REASON, NameMark::fromStars((string) (new \ReflectionClassConstant($task, 'PLAN_CHANGED'))->getValue()), $task);
         }
     }
 

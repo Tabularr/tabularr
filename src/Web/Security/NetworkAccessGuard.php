@@ -120,7 +120,7 @@ final readonly class NetworkAccessGuard
         if ($request->isHtmx() || $request->wantsJson() || str_starts_with($request->getPath(), '/api/') || str_starts_with($request->getPath(), '/ui/')) {
             return Response::json([
                 'ok'    => false,
-                'error' => $decision->reason,
+                'error' => NameMark::plain($decision->reason),
                 'code'  => $decision->code,
             ], 403)->withHeader('Cache-Control', 'no-store');
         }
@@ -189,7 +189,10 @@ final readonly class NetworkAccessGuard
         return NetworkAccessDecision::refuseWithoutPassword();
     }
 
-    /** The plain refusal page, which names the setting and the config.json key that change the answer. */
+    /**
+     * The plain refusal page, which names the setting and the config.json key that change the answer.
+     * It has no stylesheet to draw a name in, so its sentences give the words alone.
+     */
     private static function pageHtml(NetworkAccessDecision $decision): string
     {
         $needsPassword = $decision->code === NetworkAccessDecision::REMOTE_ACCESS_NEEDS_PASSWORD;
@@ -210,7 +213,7 @@ final readonly class NetworkAccessGuard
             . '<meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<meta name="robots" content="noindex">'
             . '<title>' . $title . '</title></head><body>'
-            . '<h1>' . $title . '</h1><p>' . implode('</p><p>', $paragraphs) . '</p>'
+            . '<h1>' . $title . '</h1><p>' . implode('</p><p>', array_map(NameMark::plain(...), $paragraphs)) . '</p>'
             . '</body></html>';
     }
 }

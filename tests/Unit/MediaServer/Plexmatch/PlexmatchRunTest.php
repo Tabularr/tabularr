@@ -13,6 +13,7 @@ use App\Core\Files\TransferMethod;
 use App\Core\Files\TransferReport;
 use App\Core\Files\TransferVerification;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Library\Merge\MetadataMergeService;
 use App\MediaServer\Plexmatch\PlexmatchDisk;
 use App\MediaServer\Plexmatch\PlexmatchLine;
@@ -378,7 +379,7 @@ final class PlexmatchRunTest extends PlexmatchDatabaseTest
     {
         $this->plex->scans = false;
         $result = $this->plexmatchRun()->write($this->folder);
-        self::assertContains('Plex has not read the file yet. It reads it at its next scan. The watch history is saved, and Restore Watch History puts it back after that.', $result->details);
+        self::assertContains(NameMark::fromStars('Plex has not read the file yet. It reads it at its next scan. The watch history is saved, and *Restore Watch History* puts it back after that.'), $result->details);
         self::assertTrue($this->record()?->readOwed);
         self::assertSame([], $this->synced);
 
@@ -396,7 +397,7 @@ final class PlexmatchRunTest extends PlexmatchDatabaseTest
 
         self::assertSame([], $this->plex->scanned);
         self::assertContains('Plex reads the file at its next scan.', $result->details);
-        self::assertContains('Watch history was saved, and Restore Watch History puts it back after that.', $result->details);
+        self::assertContains(NameMark::fromStars('Watch history was saved, and *Restore Watch History* puts it back after that.'), $result->details);
         self::assertTrue($this->record()?->readOwed);
         self::assertRefused(PlexmatchRefusal::Current, $this->plexmatchRun(refresh: false)->write($this->folder));
     }

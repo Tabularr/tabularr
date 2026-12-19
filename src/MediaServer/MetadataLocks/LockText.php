@@ -21,7 +21,7 @@ final class LockText
      */
     public static function elsewhere(string $app): string
     {
-        return 'Tabularr locked fields here on another ' . $app . ' server than the one at this address now, by the ID the server gives itself. They are left, and Undo Lock and Unlock reach them once that server answers here again. When it will not come back, Forget Earlier Server in ' . SettingsPath::Connections->value . ' forgets them.';
+        return 'Tabularr locked fields here on another ' . $app . ' server than the one at this address now, by the ID the server gives itself. They are left, and Undo Lock and Unlock reach them once that server answers here again. When it will not come back, Forget Earlier Server in ' . NameMark::of(SettingsPath::Connections->value) . ' forgets them.';
     }
 
     /** @param array<string, int> $counts by field */

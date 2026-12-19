@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Library\TitleTags\Sync;
 
+use App\Core\Utils\NameMark;
 use App\Library\TitleTags\Sync\TagFilter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -132,8 +133,8 @@ final class TagFilterTest extends TestCase
             [42, 'Filter must have a field, operator, and value.'],
             [['field' => 'name', 'operator' => 1, 'value' => 'kids'], 'Filter must have a field and operator.'],
             [['field' => 1, 'operator' => 'is', 'value' => 'kids'], 'Filter must have a field and operator.'],
-            [['field' => 'titles', 'operator' => 'less_than', 'value' => true], 'Filter needs a nonnegative Titles count.'],
-            [['field' => 'titles', 'operator' => 'less_than', 'value' => 1.0], 'Filter needs a nonnegative Titles count.'],
+            [['field' => 'titles', 'operator' => 'less_than', 'value' => true], NameMark::fromStars('Filter needs a nonnegative *Titles* count.')],
+            [['field' => 'titles', 'operator' => 'less_than', 'value' => 1.0], NameMark::fromStars('Filter needs a nonnegative *Titles* count.')],
         ] as [$row, $message]) {
             $refused = TagFilter::fromArray($row);
             self::assertTrue($refused->isFailure());

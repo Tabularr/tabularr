@@ -892,7 +892,7 @@ class BackupService
                     'The backup was not kept, because its copy of the database failed the integrity check. '
                     . 'The database or the backup disk is damaged, and the older backups were left in place. '
                     . NameMark::fromStars('Run *Optimize Databases* to check the database. If the check fails, restore a backup ')
-                    . 'from ' . SettingsPath::Backups->value . '. ' . $detail,
+                    . 'from ' . NameMark::of(SettingsPath::Backups->value) . '. ' . $detail,
                 )->withFailureReason(MessageAudience::Reader)->withCategory(LogCategory::forClass(self::class));
             }
             $prune = false;

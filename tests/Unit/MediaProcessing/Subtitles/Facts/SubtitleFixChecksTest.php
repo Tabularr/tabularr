@@ -7,6 +7,7 @@ namespace Tests\Unit\MediaProcessing\Subtitles\Facts;
 use App\Config\Config;
 use App\Core\Utils\DisplayUtils;
 use App\Core\Utils\DurationFormatter;
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFinding;
 use App\MediaProcessing\Subtitles\Facts\SubtitleFixChecks;
@@ -227,11 +228,11 @@ final class SubtitleFixChecksTest extends TestCase
     public function testAFindingsSentenceGivesTheCountAndTheExample(): void
     {
         self::assertSame(
-            '1 cue holds a line that is longer than the wrap length as Fix measures it, leaving out brackets, quotation marks, and music notes, such as "A long line.". Fix in Edit Subtitles wraps it when Wrap Long Lines is on.',
+            NameMark::fromStars('1 cue holds a line that is longer than the wrap length as Fix measures it, leaving out brackets, quotation marks, and music notes, such as "A long line.". Fix in Edit Subtitles wraps it when *Wrap Long Lines* is on.'),
             (new SubtitleContentFinding(SubtitleContentCheck::LongLines, 1, 'A long line.'))->sentence(),
         );
         self::assertSame(
-            '2 cues hold a text error, such as a character that a wrong encoding broke, a letter that OCR misread, an escape code, or the timing line of another cue, as in "Tom &amp; Jerry". Fix in Edit Subtitles repairs them when Repair Text Errors and Subtitle Cleaning are on.',
+            NameMark::fromStars('2 cues hold a text error, such as a character that a wrong encoding broke, a letter that OCR misread, an escape code, or the timing line of another cue, as in "Tom &amp; Jerry". Fix in Edit Subtitles repairs them when *Repair Text Errors* and *Subtitle Cleaning* are on.'),
             (new SubtitleContentFinding(SubtitleContentCheck::TextErrors, 2, 'Tom &amp; Jerry'))->sentence(),
         );
         self::assertSame(

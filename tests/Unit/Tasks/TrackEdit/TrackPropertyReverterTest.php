@@ -8,6 +8,7 @@ use App\Config\Cli\RunOptions;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\DeleteReason;
 use App\Library\Files\MediaFileLifecycleRepository;
@@ -138,7 +139,7 @@ final class TrackPropertyReverterTest extends TestCase
         $this->files->method('findFileById')->willReturn(FileLookup::found(self::file(8)));
         $this->writePolicy = FixedWritePolicy::globallyReadOnly();
 
-        self::assertStringContainsString('Library Access is read only', (string) $this->reverter()->check(5)->refusal);
+        self::assertStringContainsString(NameMark::fromStars('*Library Access* is read only'), (string) $this->reverter()->check(5)->refusal);
     }
 
     /** @param array{size: int, mtime: int}|null $stat */

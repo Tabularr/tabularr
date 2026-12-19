@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Setup;
 
 use App\Connections\Registry\ConnectionTypes;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Web\Setup\MatchingSettings;
 use PHPUnit\Framework\TestCase;
@@ -47,7 +48,7 @@ final class MatchingSettingsTest extends TestCase
             self::assertIsArray($parts);
             $section = $parts[0];
             foreach (MatchingSettings::apps() as $key => $name) {
-                self::assertStringContainsString("\n| " . $name . ' | ' . str_replace("\u{00A0}", ' ', $row[$key]) . " |\n", "\n" . $section . "\n", $row['question'] . ', ' . $name);
+                self::assertStringContainsString("\n| " . $name . ' | ' . str_replace("\u{00A0}", ' ', NameMark::plain($row[$key])) . " |\n", "\n" . $section . "\n", $row['question'] . ', ' . $name);
             }
         }
     }
@@ -121,14 +122,14 @@ final class MatchingSettingsTest extends TestCase
 
         self::assertSame('The lists of metadata downloaders in a library\'s settings in Jellyfin, such as "Metadata downloaders (Movies)". The downloader at the top of a list is asked first, and those below it only fill in what is missing.', $jellyfin['Where names come from']);
         self::assertSame('The "Display order" setting of a show, in the dialog that Edit metadata opens from the show\'s menu in Jellyfin. A library has no setting for it.', $jellyfin['How episodes are numbered']);
-        self::assertSame('The "Preferred download language" setting in a library\'s settings in Jellyfin. A show or a movie has the same setting in the Metadata Settings section of the dialog that Edit metadata opens.', $jellyfin['Which language']);
-        self::assertSame('The "Country/Region" setting in a library\'s settings in Jellyfin. A show or a movie has the same setting in the Metadata Settings section of the dialog that Edit metadata opens.', $jellyfin["Which country's age rating"]);
+        self::assertSame(NameMark::fromStars('The "Preferred download language" setting in a library\'s settings in Jellyfin. A show or a movie has the same setting in the *Metadata Settings* section of the dialog that Edit metadata opens.'), $jellyfin['Which language']);
+        self::assertSame(NameMark::fromStars('The "Country/Region" setting in a library\'s settings in Jellyfin. A show or a movie has the same setting in the *Metadata Settings* section of the dialog that Edit metadata opens.'), $jellyfin["Which country's age rating"]);
         self::assertStringStartsWith('Jellyfin has no setting for it.', $jellyfin['Original or translated titles']);
 
         self::assertStringContainsString('such as "Movie Metadata Downloaders"', $emby['Where names come from']);
-        self::assertSame('The "Display order" setting of a show, in the dialog that Edit Metadata opens from the show\'s menu in Emby. A library has no setting for it.', $emby['How episodes are numbered']);
-        self::assertSame('The "Preferred metadata download language" setting in a library\'s settings in Emby. A show or a movie has the same setting in the Metadata Settings section at the end of the dialog that Edit Metadata opens.', $emby['Which language']);
-        self::assertSame('The "Certification country" setting in a library\'s settings in Emby. A show or a movie has a "Country" setting in the Metadata Settings section at the end of the dialog that Edit Metadata opens.', $emby["Which country's age rating"]);
+        self::assertSame(NameMark::fromStars('The "Display order" setting of a show, in the dialog that *Edit Metadata* opens from the show\'s menu in Emby. A library has no setting for it.'), $emby['How episodes are numbered']);
+        self::assertSame(NameMark::fromStars('The "Preferred metadata download language" setting in a library\'s settings in Emby. A show or a movie has the same setting in the *Metadata Settings* section at the end of the dialog that *Edit Metadata* opens.'), $emby['Which language']);
+        self::assertSame(NameMark::fromStars('The "Certification country" setting in a library\'s settings in Emby. A show or a movie has a "Country" setting in the *Metadata Settings* section at the end of the dialog that *Edit Metadata* opens.'), $emby["Which country's age rating"]);
         self::assertSame('Emby has no setting for it.', $emby['Original or translated titles']);
     }
 

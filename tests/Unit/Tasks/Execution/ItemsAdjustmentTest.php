@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\Execution;
 
 use App\Config\Config;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Execution\ItemsAdjustment;
@@ -256,7 +257,7 @@ final class ItemsAdjustmentTest extends TestCase
         $result = $this->adjustment(null)->forStaged(4);
 
         self::assertTrue($result->isFailure());
-        self::assertSame('This file no longer waits in Staged Files, because it was accepted or rejected.', $result->getMessage());
+        self::assertSame(NameMark::fromStars('This file no longer waits in *Staged Files*, because it was accepted or rejected.'), $result->getMessage());
     }
 
     /**

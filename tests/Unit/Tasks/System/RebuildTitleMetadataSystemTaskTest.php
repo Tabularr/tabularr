@@ -65,7 +65,7 @@ final class RebuildTitleMetadataSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame([$notable, 'The details were taken again in the order of Metadata Priority. ' . $counted], [$outcome->notable(), $outcome->terminalMessage()]);
+        self::assertSame([$notable, NameMark::fromStars('The details were taken again in the order of *Metadata Priority*. ') . $counted], [$outcome->notable(), $outcome->terminalMessage()]);
         self::assertSame([['running', 5, 'Every title takes its details again in the order Plex, File Tags.']], $events);
     }
 

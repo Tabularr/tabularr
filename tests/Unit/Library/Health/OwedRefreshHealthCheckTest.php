@@ -9,6 +9,7 @@ use App\Core\Database\Migration\OwedRefreshCost;
 use App\Core\Health\HealthSeverity;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Health\OwedRefreshHealthCheck;
@@ -39,8 +40,8 @@ final class OwedRefreshHealthCheckTest extends TestCase
         self::assertSame(HealthSeverity::Warning, $issues[0]->severity);
         self::assertSame('Refreshes are suggested after an upgrade', $issues[0]->title);
         self::assertSame(
-            'An upgrade of Tabularr or of a connected service left data that a scan fills in. The ' . SettingsPath::Libraries->value . ' page says'
-            . ' what each refresh is for, with a Run button that starts it and a Dismiss button for a refresh whose data you do not need.',
+            'An upgrade of Tabularr or of a connected service left data that a scan fills in. The ' . NameMark::of(SettingsPath::Libraries->value) . ' page says'
+            . NameMark::fromStars(' what each refresh is for, with a *Run* button that starts it and a *Dismiss* button for a refresh whose data you do not need.'),
             $issues[0]->message,
         );
         self::assertFalse($issues[0]->dismissable);

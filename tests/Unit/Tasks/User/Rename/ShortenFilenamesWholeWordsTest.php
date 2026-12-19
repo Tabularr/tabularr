@@ -11,6 +11,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\MountMapResolver;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\SidecarFiles;
@@ -150,7 +151,7 @@ final class ShortenFilenamesWholeWordsTest extends TestCase
         // "Everyone" has 8 characters, so the floor of 12 keeps "Everyone Knows".
         self::assertStringContainsString('To keep the first 14 characters of the episode title, it would have to lose 61 characters.', $text);
         self::assertStringContainsString('To keep the whole episode title, it would have to lose 113 characters, which is more than its name has.', $text);
-        self::assertStringContainsString('With Shorten the Show\'s Title turned on, the show\'s title could lose words too, and the folder would then have to lose only 5 characters.', $text);
+        self::assertStringContainsString(NameMark::fromStars('With *Shorten the Show\'s Title* turned on, the show\'s title could lose words too, and the folder would then have to lose only 5 characters.'), $text);
     }
 
     /**
@@ -163,7 +164,7 @@ final class ShortenFilenamesWholeWordsTest extends TestCase
 
         self::assertTrue($outcome->isFailed());
         self::assertNotNull($outcome->report);
-        self::assertStringContainsString('With Shorten the Show\'s Title turned on, the name would fit, because the show\'s title would keep 12 of its 86 characters.', self::text($outcome->report));
+        self::assertStringContainsString(NameMark::fromStars('With *Shorten the Show\'s Title* turned on, the name would fit, because the show\'s title would keep 12 of its 86 characters.'), self::text($outcome->report));
     }
 
     /** Once the show's folder is short, the episode title is cut after a whole word. */

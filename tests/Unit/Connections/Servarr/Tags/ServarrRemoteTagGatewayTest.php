@@ -11,6 +11,7 @@ use App\Connections\Servarr\Resolution\ServarrTitleHolder;
 use App\Connections\Servarr\Services\ServarrConnectionContextFactory;
 use App\Connections\Servarr\Tags\ServarrRemoteTagGateway;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Library\TitleTags\Remote\RemoteAutoTagRule;
 use App\Library\TitleTags\Remote\RemoteTagApplyOutcome;
 use App\Library\TitleTags\Remote\RemoteTagConnection;
@@ -147,7 +148,7 @@ final class ServarrRemoteTagGatewayTest extends TestCase
         self::assertSame([21], $outcome->acceptedTitleIds);
         self::assertSame([], $outcome->heldElsewhere);
         self::assertSame(
-            'Sonarr holds another movie under ID 3 than the one Tabularr read there, so the tag was not sent to it. Run Scan & Update to read Sonarr again.',
+            NameMark::fromStars('Sonarr holds another movie under ID 3 than the one Tabularr read there, so the tag was not sent to it. Run *Scan & Update* to read Sonarr again.'),
             $outcome->error,
         );
     }
@@ -167,7 +168,7 @@ final class ServarrRemoteTagGatewayTest extends TestCase
 
         self::assertSame([], $outcome->acceptedTitleIds);
         self::assertSame(
-            'Sonarr holds other series under 2 of the IDs Tabularr read there, so the tag was not sent to them. Run Scan & Update to read Sonarr again.',
+            NameMark::fromStars('Sonarr holds other series under 2 of the IDs Tabularr read there, so the tag was not sent to them. Run *Scan & Update* to read Sonarr again.'),
             $outcome->error,
         );
     }

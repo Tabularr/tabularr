@@ -31,6 +31,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\ImageCache\ArtworkCacheStore;
@@ -1708,7 +1709,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         self::assertStringEndsWith('(The fake provider answered BadAnswer). It stays owed, so a later scan asks for it again after a wait, until TMDB has failed it 4 times.', $lines[0]);
         self::assertStringStartsWith('TMDB could not look up the title in the folder "/movies/Broken (2002)" under the TMDB ID 552, because TMDB gave an answer Tabularr cannot read', $lines[1]);
         self::assertStringStartsWith('TMDB could not look up the title in the folder "/movies/Gone (2001)" under the TMDB ID 551, because TMDB holds nothing under that ID.', $lines[2]);
-        self::assertStringEndsWith('A plain scan does not ask for it again, but Scan & Update does.', $lines[2]);
+        self::assertStringEndsWith(NameMark::fromStars('A plain scan does not ask for it again, but *Scan & Update* does.'), $lines[2]);
         $warnings = $spy->messagesAt(LogLevel::Warning);
         self::assertCount(1, $warnings, implode("\n", $warnings));
         self::assertStringStartsWith('TMDB could not look up 3 titles in this pass: "/movies/Away (2003)" (an answer Tabularr cannot read), "/movies/Gone (2001)" (not found), and "/movies/Broken (2002)" (an answer Tabularr cannot read).', $warnings[0]);
@@ -2410,7 +2411,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
 
         self::assertSame(MetadataProviderFailure::RateLimited, $stats->endedBy);
         self::assertSame($before, $this->rows('SELECT media_title_id, title, fetched_at, refetch_due_by, failed_at, failure FROM metadataprovider_titles ORDER BY media_title_id'));
-        self::assertStringContainsString('The next Deep Scan & Update checks the titles it did not reach.', $stats->endMessage);
+        self::assertStringContainsString(NameMark::fromStars('The next *Deep Scan & Update* checks the titles it did not reach.'), $stats->endMessage);
     }
 
     public function testARefusedKeyIsRecordedAndAFinishedPassReplacesIt(): void

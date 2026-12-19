@@ -75,7 +75,7 @@ final class ExportAsCsvSystemTaskTest extends TestCase
         $size = filesize($path);
         self::assertIsInt($size);
         self::assertSame(
-            'Wrote media-table-4321.csv, ' . (new ByteFormatter())->format($size) . '. Download it from this run\'s Task Monitor. 2 rows saved.',
+            'Wrote media-table-4321.csv, ' . (new ByteFormatter())->format($size) . NameMark::fromStars('. *Download* it from this run\'s *Task Monitor*. 2 rows saved.'),
             $outcome->terminalMessage(),
         );
     }
@@ -90,7 +90,7 @@ final class ExportAsCsvSystemTaskTest extends TestCase
             SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
             self::assertTrue($result->isSuccess(), $result->getMessage());
-            self::assertStringContainsString(' B. ' . $sentence . ' Download it from', $result->getMessage());
+            self::assertStringContainsString(' B. ' . $sentence . NameMark::fromStars(' *Download* it from'), $result->getMessage());
         }
     }
 

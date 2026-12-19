@@ -9,6 +9,7 @@ use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Scanner\RowUpdatePublisherFactory;
 use App\MediaInfo\Database\MediaInfoRepository;
@@ -170,7 +171,7 @@ final class ReadDetailedMediaInfoSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame($ids, $this->read);
         self::assertSame([SettingsRegistry::READ_DETAILED_MEDIAINFO_ROW_BATCH, 5], $this->batches);
-        self::assertContains('Reading the Detailed MediaInfo, measuring with 2 reads at once.', $this->lines);
+        self::assertContains(NameMark::fromStars('Reading the *Detailed MediaInfo*, measuring with 2 reads at once.'), $this->lines);
     }
 
     /** MediaInfo that cannot be started fails the run, which says so, rather than every file. */
@@ -189,11 +190,11 @@ final class ReadDetailedMediaInfoSystemTaskTest extends TestCase
         SystemTaskLines::assertLeavesTheCountToTheBar($result);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        self::assertSame('No file waits for its Detailed MediaInfo.', $result->getMessage());
+        self::assertSame(NameMark::fromStars('No file waits for its *Detailed MediaInfo*.'), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(\App\Tasks\Execution\Models\TaskOutcome::class, $outcome);
         // The Tasks page row shows the run's own line, not the engine's line for a search that found nothing.
-        self::assertSame('No file waits for its Detailed MediaInfo.', $outcome->terminalMessage());
+        self::assertSame(NameMark::fromStars('No file waits for its *Detailed MediaInfo*.'), $outcome->terminalMessage());
         self::assertSame([], $this->read);
     }
 

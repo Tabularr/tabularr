@@ -1071,7 +1071,7 @@ class LibraryController
         // movie folder as Other by mistake. A request that posts no type at all keeps Other.
         if (trim($mediaType) === '') {
             $this->logger->notice('upsertPath media_type is required', LogCategory::forClass(self::class));
-            return Response::json(['ok' => false, 'error' => NameMark::fromStars("Choose the path's *Media Type*: Movie, *Series*, Music, or Other.")], 400);
+            return Response::json(['ok' => false, 'error' => NameMark::fromStars("Choose the path's *Media Type*: *Movie*, *Series*, *Music*, or *Other*.")], 400);
         }
 
         $libraries = [];

@@ -351,7 +351,7 @@ final class ExtractSubtitlesTest extends TestCase
 
         self::assertTrue($result->isSuccess());
         self::assertTrue($result->getValue()->isSkipped());
-        self::assertSame(basename($video) . ' changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again', $result->getValue()->report?->summary);
+        self::assertSame(basename($video) . NameMark::fromStars(' changed after *Edit Subtitles* read it, so it was left as it is. Open it in *Edit Subtitles* again'), $result->getValue()->report?->summary);
     }
 
     private function plannedTrack(string $subtitlePath, int $streamOrder, string $uid, string $language): SubtitleTrack
@@ -551,7 +551,7 @@ final class ExtractSubtitlesTest extends TestCase
         self::assertSame('Movie.en.forced.srt', basename($result->getValue()->outputs[0]->path));
         self::assertNotNull($result->getValue()->report);
         self::assertStringContainsString(NameMark::fromStars('Tabularr did not pick subtitle 1 (English, SRT), because it is not a forced track, which *Required Track Roles* asks for.'), $result->getValue()->report->toLogLine());
-        self::assertStringContainsString('Tabularr picked subtitle 2 (English, SRT), because the run works on English or Middle English tracks in SRT or ASS and it is a forced track, which Required Track Roles asks for.', $result->getValue()->report->toLogLine());
+        self::assertStringContainsString(NameMark::fromStars('Tabularr picked subtitle 2 (English, SRT), because the run works on English or Middle English tracks in SRT or ASS and it is a forced track, which *Required Track Roles* asks for.'), $result->getValue()->report->toLogLine());
     }
 
     public function testCleaningRunsOnExtractedTextWhenEnabled(): void

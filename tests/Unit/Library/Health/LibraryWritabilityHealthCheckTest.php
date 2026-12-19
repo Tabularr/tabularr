@@ -17,6 +17,7 @@ use App\Core\Health\HealthSeverity;
 use App\Core\Lifecycle\InstallShape;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Health\LibraryWritabilityHealthCheck;
@@ -86,7 +87,7 @@ final class LibraryWritabilityHealthCheckTest extends TestCase
         self::assertSame(
             'Tabularr can add files to D:\Media\Movies but not delete them, so tasks that replace, move, or'
             . ' delete files there will not run. Give the account Tabularr uses there permission to delete'
-            . ' files. Mark the library read only in ' . SettingsPath::Libraries->value
+            . ' files. Mark the library read only in ' . NameMark::of(SettingsPath::Libraries->value)
             . ' if Tabularr should not write to it.',
             $issues[0]->message,
         );
@@ -132,7 +133,7 @@ final class LibraryWritabilityHealthCheckTest extends TestCase
         self::assertSame(
             'Tabularr cannot write to D:\\Media\\Movies, so tasks that change files there will not run. Run Setup'
             . ' again and choose Reinstall (repair) to let the Windows service write there. Mark the library read only in '
-            . SettingsPath::Libraries->value . ' if Tabularr should not write to it.',
+            . NameMark::of(SettingsPath::Libraries->value) . ' if Tabularr should not write to it.',
             $issues[0]->message,
         );
     }
@@ -177,7 +178,7 @@ final class LibraryWritabilityHealthCheckTest extends TestCase
             $issues[0]->message,
         );
         self::assertStringNotContainsString('In a container', $issues[0]->message);
-        self::assertStringEndsWith('Mark the library read only in ' . SettingsPath::Libraries->value . ' if Tabularr should not write to it.', $issues[0]->message);
+        self::assertStringEndsWith('Mark the library read only in ' . NameMark::of(SettingsPath::Libraries->value) . ' if Tabularr should not write to it.', $issues[0]->message);
     }
 
     /** Several folders in several groups are one usermod line naming every group once. */
@@ -227,7 +228,7 @@ final class LibraryWritabilityHealthCheckTest extends TestCase
 
         self::assertSame(
             'Tabularr cannot write to /data/media, so tasks that change files there will not run. Check ownership and'
-            . ' permissions there. Mark the library read only in ' . SettingsPath::Libraries->value . ' if Tabularr should not write to it.',
+            . ' permissions there. Mark the library read only in ' . NameMark::of(SettingsPath::Libraries->value) . ' if Tabularr should not write to it.',
             $issues[0]->message,
         );
     }
@@ -238,7 +239,7 @@ final class LibraryWritabilityHealthCheckTest extends TestCase
      */
     public function testEveryWordingEndsWithTheReadOnlyWayOut(): void
     {
-        $readOnly = 'Mark the library read only in ' . SettingsPath::Libraries->value . ' if Tabularr should not write to it.';
+        $readOnly = 'Mark the library read only in ' . NameMark::of(SettingsPath::Libraries->value) . ' if Tabularr should not write to it.';
         $issues = $this->check([
             $this->record(self::LIBRARY, WriteProbeStatus::NotWritable),
             $this->record(self::SECOND, WriteProbeStatus::NotWritable, detail: DirectoryWriteProbe::UNDELETABLE_DETAIL),

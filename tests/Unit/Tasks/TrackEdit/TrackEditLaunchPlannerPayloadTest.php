@@ -7,6 +7,7 @@ namespace Tests\Unit\Tasks\TrackEdit;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Files\MediaFileScopeRepository;
@@ -223,7 +224,7 @@ final class TrackEditLaunchPlannerPayloadTest extends TestCase
         $result = $this->planner([$mediaFiles, $mediainfo], $logger)->compile([$this->preset()], [2]);
 
         self::assertTrue($result->isFailure());
-        self::assertSame('Preset-only Edit Tracks launch has no file targets.', $result->getMessage());
+        self::assertSame(NameMark::fromStars('Preset-only *Edit Tracks* launch has no file targets.'), $result->getMessage());
     }
 
     /** A recipe with no edits retains every source stream and its untouched properties. */

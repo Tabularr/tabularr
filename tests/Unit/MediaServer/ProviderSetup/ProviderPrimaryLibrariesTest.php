@@ -18,6 +18,7 @@ use App\Core\Health\HealthSeverity;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SystemMonotonicClock;
 use App\MediaServer\Health\ProviderPrimaryHealthCheck;
@@ -89,7 +90,7 @@ final class ProviderPrimaryLibrariesTest extends TestCase
         $this->onTheServer = [];
         self::assertTrue($this->libraries()->read($this->connection())->isSuccess());
         self::assertSame([], $this->check()->issues());
-        self::assertSame(['Series TV-MAIN on Attic no longer has Tabularr as its primary provider, so Restore Watch History can run.'], $this->said(LogLevel::Info));
+        self::assertSame([NameMark::fromStars('Series TV-MAIN on Attic no longer has Tabularr as its primary provider, so *Restore Watch History* can run.')], $this->said(LogLevel::Info));
     }
 
     public function testSeveralLibrariesAreOneWarning(): void

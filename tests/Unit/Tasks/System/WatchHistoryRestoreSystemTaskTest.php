@@ -63,7 +63,7 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
         $refused = $this->restoreWith([]);
 
         self::assertTrue($refused->isFailure());
-        self::assertSame(NameMark::fromStars('Allow Writing Watch History is off in Tabularr\'s Plex connection. Open Plex on the Connections page of *Settings*, and turn on Allow Writing Watch History under Plex Permissions.'), $refused->getMessage());
+        self::assertSame(NameMark::fromStars('*Allow Writing Watch History* is off in Tabularr\'s Plex connection. Open Plex on the *Connections* page of *Settings*, and turn on *Allow Writing Watch History* under *Plex Permissions*.'), $refused->getMessage());
         self::assertSame([], $this->server->writes);
 
         $this->allowed = [ConnectionChange::WatchHistory];
@@ -180,7 +180,7 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
         $this->enabled = false;
 
         foreach ([[], ['dry_run' => true]] as $options) {
-            self::assertSame('Plex is off. Turn it on in ' . SettingsPath::Connections->value . '.', $this->restoreWith($options)->getMessage());
+            self::assertSame('Plex is off. Turn it on in ' . NameMark::of(SettingsPath::Connections->value) . '.', $this->restoreWith($options)->getMessage());
         }
         self::assertSame([], $this->server->writes);
     }
@@ -194,7 +194,7 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
 
         $message = $this->done([]);
 
-        self::assertStringStartsWith("One account got its watch history back. It stopped there. Allow Writing Watch History is off in Tabularr's Plex connection.", $message);
+        self::assertStringStartsWith(NameMark::fromStars('One account got its watch history back. It stopped there. *Allow Writing Watch History* is off in Tabularr\'s Plex connection.'), $message);
         self::assertSame(['Robin 5101'], $this->server->writes, 'The batch at work is finished and no other begun.');
     }
 

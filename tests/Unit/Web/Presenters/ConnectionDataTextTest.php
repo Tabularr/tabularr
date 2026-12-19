@@ -7,6 +7,7 @@ namespace Tests\Unit\Web\Presenters;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionDataCount;
 use App\Connections\Registry\ConnectionDataKind;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Web\Presenters\ConnectionDataText;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -89,7 +90,7 @@ final class ConnectionDataTextTest extends TestCase
     public static function stays(): iterable
     {
         $kept = 'Your files and titles stay, with everything another source supplied.';
-        yield 'sonarr' => ['sonarr', true, $kept . ' Tags, tag sync settings, and what a restore from Trash monitors again stay too.'];
+        yield 'sonarr' => ['sonarr', true, $kept . NameMark::fromStars(' Tags, tag sync settings, and what a restore from *Trash* monitors again stay too.')];
         yield 'plex' => ['plex', true, $kept . ' Tags and tag sync settings stay too.'];
         yield 'jellyfin' => ['jellyfin', false, $kept . ' Tags and tag sync settings stay too.'];
         yield 'tmdb' => ['themoviedb', true, $kept . ' The matches you confirmed stay too.'];
@@ -100,7 +101,7 @@ final class ConnectionDataTextTest extends TestCase
     {
         $text = self::text($type, [[ConnectionDataKind::Titles, 1]], $enabled);
         $label = ['sonarr' => 'Sonarr', 'plex' => 'Plex', 'jellyfin' => 'Jellyfin', 'themoviedb' => 'TMDB'][$type] ?? '';
-        $space = ' A task deletes it in the background. The freed space returns to the disk after Optimize, in ' . SettingsPath::Database->value . '.';
+        $space = NameMark::fromStars(' A task deletes it in the background. The freed space returns to the disk after *Optimize*, in ') . NameMark::of(SettingsPath::Database->value) . '.';
 
         self::assertSame($label . ' itself is not changed. ' . $stays . $space, $text->staysAfterDeletion());
         self::assertSame(

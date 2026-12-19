@@ -207,6 +207,7 @@ final class UiNamesAreMarkedTest extends TestCase
                 public const string FIX = 'Set its location under ' . SettingsPath::Tools->value . SettingsPath::LATER_ARROW . "Table\u{00A0}Options.";
                 public function a(string $file): string { return $file . ' turns on ' . self::LABEL . ' now, and ' . self::LONG; }
                 public function b(): string { return 'Open ' . \App\Core\Utils\NameMark::of(SettingsPath::Tools->value) . ' to set it.'; }
+                public function c(): string { return 'Remove the path in ' . SettingsPath::Libraries->value . ' or purge it.'; }
             }
             PHP;
         $list = UiNameList::fromRepository(self::REPOSITORY);
@@ -216,7 +217,7 @@ final class UiNamesAreMarkedTest extends TestCase
             array_push($names, ...array_column(JoinedTexts::findings($joined, $unmarked), 'name'));
         }
 
-        self::assertSame(['Settings → Media Tools → Table Options', 'Quick Select Mode'], $names, 'The path a constant brings, with the section after it, and a constant that is a name are found; a name inside another constant and a marked one are not.');
+        self::assertSame(['Settings → Media Tools → Table Options', 'Quick Select Mode', 'Settings → Libraries'], $names, 'The path a constant brings, with the section after it, a constant that is a name, and a page\'s path a sentence joins plain are found; a name inside another constant and a marked one are not.');
     }
 
     /** A plain text marks a name it writes between asterisks, and a name a sentence writes plain is found. */

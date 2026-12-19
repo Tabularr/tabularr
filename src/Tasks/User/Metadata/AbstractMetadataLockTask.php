@@ -11,6 +11,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -75,7 +76,7 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
     #[SkipReason(when: 'No chosen field is locked, or only locks that the task leaves.')]
     private const string NOTHING_TO_UNLOCK = 'The series or movie has nothing to unlock';
 
-    #[SkipReason(when: 'The connection reaches another server than the one Tabularr locked the series or movie on, by the ID the server gives itself, which Plex calls its machine identifier. Nothing there is unlocked, and the locks stay in the record until that server answers at the connection again, or until Forget Earlier Server in ' . SettingsPath::Connections->value . ' forgets them.', blocked: true)]
+    #[SkipReason(when: 'The connection reaches another server than the one Tabularr locked the series or movie on, by the ID the server gives itself, which Plex calls its machine identifier. Nothing there is unlocked, and the locks stay in the record until that server answers at the connection again, or until Forget Earlier Server in ' . NameMark::OPEN . SettingsPath::Connections->value . NameMark::CLOSE . ' forgets them.', blocked: true)]
     private const string ANOTHER_SERVER = 'Its locks are on another media server';
 
     #[SkipReason(when: 'The media server did not answer earlier in the run, or the connection monitor holds it unavailable, so the run asks it nothing more. The run\'s message names the server once, and why follows the reason.', blocked: true)]

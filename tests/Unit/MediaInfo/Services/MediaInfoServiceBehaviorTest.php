@@ -28,6 +28,7 @@ use App\Core\Process\CommandRunner;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Exclusions\ScanExclusionPolicyFactory;
@@ -605,7 +606,7 @@ final class MediaInfoServiceBehaviorTest extends TestCase
         );
         self::assertCount(1, array_filter(
             $this->spy->messagesAt(LogLevel::Notice),
-            fn(string $line): bool => $line === 'MediaInfo timed out again on ' . PathNormalizer::forDisplay($this->path) . ', so the file stays marked as unreadable. The next Scan & Update reads it once more, and a plain scan skips it until the file changes.',
+            fn(string $line): bool => $line === 'MediaInfo timed out again on ' . PathNormalizer::forDisplay($this->path) . NameMark::fromStars(', so the file stays marked as unreadable. The next *Scan & Update* reads it once more, and a plain scan skips it until the file changes.'),
         ), implode("\n", $this->spy->messagesAt(LogLevel::Notice)));
     }
 

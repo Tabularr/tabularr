@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Core\Files;
 
 use App\Core\Files\FileSystemFailureWords;
+use App\Core\Utils\NameMark;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -117,7 +118,7 @@ final class FileSystemFailureWordsTest extends TestCase
         ];
         yield 'a staging name left beside its file' => [
             'The staging name /m/F/.tmp/F.mkv.x1 stayed after the copy took the name /m/F/F.mkv (unlink(/m/F/.tmp/F.mkv.x1): Permission denied). It is a second name of that file, and Clean Up Tabularr Data removes it.',
-            'The file /m/F/F.mkv also has the name /m/F/.tmp/F.mkv.x1, which Clean Up Tabularr Data removes.',
+            NameMark::fromStars('The file /m/F/F.mkv also has the name /m/F/.tmp/F.mkv.x1, which *Clean Up Tabularr Data* removes.'),
         ];
         yield 'an install whose original stayed in the trash' => [
             'Failed to install the new version AND could not restore the original from trash: original=/m/F/F.mkv trash=/m/.trash/F.mkv.trashed temp=/m/F/.tmp/o.mkv newVersion=/m/F/F.mkv.',

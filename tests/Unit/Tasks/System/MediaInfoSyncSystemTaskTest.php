@@ -106,12 +106,12 @@ final class MediaInfoSyncSystemTaskTest extends TestCase
         $run = $this->runTask($child);
 
         self::assertSame(
-            [ResultStatus::Success, null, 'Read Missing MediaInfo finished.', 'MediaInfoSyncSystemTask', false, [SystemTaskOutcome::class, 'Read Missing MediaInfo finished.']],
+            [ResultStatus::Success, null, NameMark::fromStars('*Read Missing MediaInfo* finished.'), 'MediaInfoSyncSystemTask', false, [SystemTaskOutcome::class, NameMark::fromStars('*Read Missing MediaInfo* finished.')]],
             $this->outcome($run['result'], $child),
         );
         self::assertSame([
             ['running', 10, 'Starting system task: MediaInfo sync.', null, 'info', []],
-            ['running', 99, 'Read Missing MediaInfo finished.', null, 'info', ['raw_output' => '']],
+            ['running', 99, NameMark::fromStars('*Read Missing MediaInfo* finished.'), null, 'info', ['raw_output' => '']],
         ], $run['emits']);
         self::assertTrue($run['cleared']);
     }

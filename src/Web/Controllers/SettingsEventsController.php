@@ -196,14 +196,14 @@ final class SettingsEventsController
         if (in_array(RuntimeDatabase::DB_FILE_NAME, $names, true) && $damage !== null && $damage['checked']) {
             return NameMark::fromStars('The events could not be read, because *Optimize Databases* found damage in runtime.db, the file that holds them,')
                 . ' and in ' . implode(' and ', $others) . ', so this list does not show what the filters would find.'
-                . ' Restore a recent backup on the ' . SettingsPath::Backups->value . ' page to repair ' . implode(' and ', $others) . ','
+                . ' Restore a recent backup on the ' . NameMark::of(SettingsPath::Backups->value) . ' page to repair ' . implode(' and ', $others) . ','
                 . ' and restart Tabularr to repair runtime.db:' . $restart;
         }
         if (in_array(RuntimeDatabase::DB_FILE_NAME, $names, true)) {
             return 'The events could not be read, because SQLite reported damage in runtime.db, the file that holds them,'
                 . ' or in ' . implode(' or ', $others) . ', which shares its connection,'
                 . ' so this list does not show what the filters would find.'
-                . ' Run Optimize Databases on the ' . SettingsPath::Database->value . ' page, which checks each file by itself'
+                . ' Run Optimize Databases on the ' . NameMark::of(SettingsPath::Database->value) . ' page, which checks each file by itself'
                 . ' and names the damaged one. When it names runtime.db, restart Tabularr:' . $restart;
         }
 

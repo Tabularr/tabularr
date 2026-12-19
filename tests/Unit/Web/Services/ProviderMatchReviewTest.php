@@ -16,6 +16,7 @@ use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Database\Schema\TableChangeCounts;
 use App\Core\Database\TitleSearch;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
@@ -411,7 +412,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
 
         $tmdb = array_values(array_filter($this->review()->states(3)->getValue(), static fn(array $entry): bool => $entry['service'] === self::TMDB))[0];
         self::assertSame('record_gone', $tmdb['state']);
-        self::assertSame('You confirmed TMDB ID 949. TMDB no longer has this record. Use Search Match to choose another.', $tmdb['text']);
+        self::assertSame(NameMark::fromStars('You confirmed TMDB ID 949. TMDB no longer has this record. Use *Search Match* to choose another.'), $tmdb['text']);
         self::assertTrue($tmdb['decided'], 'The match stands until the person decides again.');
 
         $rows = $this->review()->page(new ReviewMatchesQuery(ReviewMatchesQuery::MISSING_PREFIX . self::TMDB, 'movie', 1, 20, [self::TMDB, self::TVDB]))->getValue()['rows'];
@@ -419,7 +420,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
         self::assertSame('record_gone', $row->state);
         self::assertSame('Record Gone', $row->stateLabel());
         self::assertSame('TMDB no longer has this record.', $row->goneText(), 'The warning color covers only what happened.');
-        self::assertSame('Use Search Match to choose another.', $row->goneAdvice());
+        self::assertSame(NameMark::fromStars('Use *Search Match* to choose another.'), $row->goneAdvice());
         self::assertTrue($row->decided());
     }
 
@@ -1022,10 +1023,10 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     {
         $this->usable = [self::TMDB];
         $absent = fn(string $view): string => $this->review()->page(new ReviewMatchesQuery($view, providers: [self::TMDB]))->getValue()['absent'];
-        $unknown = 'The address names a view that Metadata Matches does not have, so Title: No Match is shown in its place.';
+        $unknown = NameMark::fromStars('The address names a view that *Metadata Matches* does not have, so Title: No Match is shown in its place.');
 
-        self::assertSame('The address names the Title: Missing TVDB view, which is not there while TVDB is turned off, so Title: No Match is shown in its place.', $absent('missing-thetvdb'));
-        self::assertSame('The address names the Title: Matched TVDB view, which is not there while TVDB is turned off, so Title: No Match is shown in its place.', $absent('matched-thetvdb'));
+        self::assertSame(NameMark::fromStars('The address names the *Title*: Missing TVDB view, which is not there while TVDB is turned off, so Title: No Match is shown in its place.'), $absent('missing-thetvdb'));
+        self::assertSame(NameMark::fromStars('The address names the *Title*: Matched TVDB view, which is not there while TVDB is turned off, so Title: No Match is shown in its place.'), $absent('matched-thetvdb'));
         self::assertSame($unknown, $absent('nothing'));
         self::assertSame($unknown, $absent('missing-plex'));
         self::assertSame($unknown, $absent('missing-nothing'));
@@ -1058,7 +1059,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
 
         $notice = $this->review()->setHidden(1, self::TMDB, false)->getValue();
 
-        self::assertSame('Unhidden. It is listed under Title: No Match or Title: Missing TMDB again.', $notice);
+        self::assertSame(NameMark::fromStars('Unhidden. It is listed under *Title*: No *Match* or *Title*: Missing TMDB again.'), $notice);
     }
 
     /** @return iterable<string, array{string}> */

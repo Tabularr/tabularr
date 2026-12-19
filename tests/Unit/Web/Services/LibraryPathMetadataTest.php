@@ -12,6 +12,7 @@ use App\Connections\Registry\ConnectionDataClearRepository;
 use App\Connections\Registry\ConnectionRepository;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\ImageCache\ArtworkCacheStore;
 use App\ImageCache\CoverImage;
@@ -227,7 +228,7 @@ final class LibraryPathMetadataTest extends LibraryMutationDatabaseTest
         self::assertSame([
             '1 title asks TMDB again, about 2 requests and less than a minute.',
             '1 title has a language of its own and keeps it.',
-            'Titles change as the answers arrive. Rename Files, Rename Title Folders to Match Media Manager, and templates use them from their next run.',
+            NameMark::fromStars('Titles change as the answers arrive. *Rename Files*, *Rename Title Folders to Match Media Manager*, and templates use them from their next run.'),
         ], $this->said(self::path(), self::path(language: 'ja-JP')));
         self::assertSame([], $this->said(self::path(language: 'ja-JP'), self::path(language: 'ja-JP')));
     }
@@ -242,7 +243,7 @@ final class LibraryPathMetadataTest extends LibraryMutationDatabaseTest
             '2 titles are the ones they were released under.',
             'No source has an original title for 1 title, so it keeps its usual one.',
             '1 title has a choice of the original title of its own and keeps it.',
-            'Titles change in the background after the save. Rename Files, Rename Title Folders to Match Media Manager, and templates use them from their next run.',
+            NameMark::fromStars('Titles change in the background after the save. *Rename Files*, *Rename Title Folders to Match Media Manager*, and templates use them from their next run.'),
         ], $this->said(self::path(), self::path(original: true)));
         self::assertSame(1, count($this->said(self::path(), self::path(original: false))) - 1, 'A No says only what is kept and when titles follow.');
     }
@@ -252,11 +253,11 @@ final class LibraryPathMetadataTest extends LibraryMutationDatabaseTest
         self::assertSame([
             '3 titles get TMDB as their first source.',
             'TMDB has nothing for 1 title, so it keeps its values until it does.',
-            'Titles change in the background after the save. Rename Files, Rename Title Folders to Match Media Manager, and templates use them from their next run.',
+            NameMark::fromStars('Titles change in the background after the save. *Rename Files*, *Rename Title Folders to Match Media Manager*, and templates use them from their next run.'),
         ], $this->said(self::path(), self::path('themoviedb')));
         self::assertSame([
-            '3 titles follow Metadata Priority again.',
-            'Titles change in the background after the save. Rename Files, Rename Title Folders to Match Media Manager, and templates use them from their next run.',
+            NameMark::fromStars('3 titles follow *Metadata Priority* again.'),
+            NameMark::fromStars('Titles change in the background after the save. *Rename Files*, *Rename Title Folders to Match Media Manager*, and templates use them from their next run.'),
         ], $this->said(self::path('themoviedb'), self::path()));
     }
 
@@ -267,7 +268,7 @@ final class LibraryPathMetadataTest extends LibraryMutationDatabaseTest
             '1 title asks TMDB again, about 2 requests and less than a minute.',
             '2 series are numbered in Absolute.',
             '1 series has an order from a person, Sonarr, a media server, or an NFO file and keeps it.',
-            'Titles change as the answers arrive. Rename Files, Rename Title Folders to Match Media Manager, and templates use them from their next run.',
+            NameMark::fromStars('Titles change as the answers arrive. *Rename Files*, *Rename Title Folders to Match Media Manager*, and templates use them from their next run.'),
         ], $this->said(self::path(), self::path(order: 'absolute')));
         self::assertSame(['1 series has an order from a person, Sonarr, a media server, or an NFO file and keeps it.'], $this->said(self::path(), self::path(order: 'aired')), 'Aired is what the rest has.');
     }
@@ -301,8 +302,8 @@ final class LibraryPathMetadataTest extends LibraryMutationDatabaseTest
     public function testAMediaTypeTheFirstSourceHasNothingForLeavesItOut(): void
     {
         self::assertSame([
-            '3 titles follow Metadata Priority again.',
-            'Titles change in the background after the save. Rename Files, Rename Title Folders to Match Media Manager, and templates use them from their next run.',
+            NameMark::fromStars('3 titles follow *Metadata Priority* again.'),
+            NameMark::fromStars('Titles change in the background after the save. *Rename Files*, *Rename Title Folders to Match Media Manager*, and templates use them from their next run.'),
         ], $this->said(self::path('themoviedb'), self::path('themoviedb', type: 'music')));
     }
 
@@ -320,7 +321,7 @@ final class LibraryPathMetadataTest extends LibraryMutationDatabaseTest
 
         self::assertEquals(new LibraryPathMetadataSaved([
             'The titles could not be merged now, so their values follow after the next scan.',
-            'TMDB could not be asked again. Busy. The next Get Recent Changes from Metadata Providers asks it.',
+            NameMark::fromStars('TMDB could not be asked again. Busy. The next *Get Recent Changes from Metadata Providers* asks it.'),
         ], true), $this->metadata(Result::runtimeFailure('Busy.'))->saved($plan));
         self::assertSame([['media_title_id' => 1]], $this->rows('SELECT media_title_id FROM owed_provider_fetches'), 'What is owed stays owed.');
     }

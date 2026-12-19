@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
@@ -113,6 +114,9 @@ final class SystemTaskLines
     {
         $connector = '(?:in|of|from|to|on|as|and|the|a|for|with|by|at)';
         $word = '\p{Lu}[\p{L}\']*';
+
+        // A name the line marks is a name whatever its words, so it goes first.
+        $line = (string) preg_replace('/' . NameMark::OPEN . '[^' . NameMark::CLOSE . ']*' . NameMark::CLOSE . '/u', ' ', $line);
 
         return (string) preg_replace('/(?<=[\p{Ll},;:]\s)' . $word . '(?:\s+(?:' . $connector . '\s+)*' . $word . ')+/u', ' ', $line);
     }

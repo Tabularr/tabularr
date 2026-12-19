@@ -9,6 +9,7 @@ use App\Config\Model\LibraryPath;
 use App\Config\Registry\LibraryRegistry;
 use App\Core\Health\HealthSeverity;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Health\SeriesFilesAtTitleDepthHealthCheck;
@@ -42,11 +43,11 @@ final class SeriesFilesAtTitleDepthHealthCheckTest extends TestCase
         self::assertSame(HealthSeverity::Warning, $issues[0]->severity);
         self::assertSame('/media/TV holds 3 episode files where its series folders belong', $issues[0]->title);
         self::assertSame(
-            'Tabularr makes a title of each folder where a Series path keeps its series, so an episode file that sits there'
+            NameMark::fromStars('Tabularr makes a title of each folder where a *Series* path keeps its series, so an episode file that sits there')
             . ' instead of inside a series folder becomes a title of its own, with no series and no episodes.'
             . ' /media/TV holds 3 such files, such as Example S01E01.mkv.'
             . ' Move each file into a folder named for its series. When the path keeps its series at another depth,'
-            . ' edit the library path on the ' . SettingsPath::Libraries->value . ' page and choose that depth for its Series Folders.',
+            . ' edit the library path on the ' . NameMark::of(SettingsPath::Libraries->value) . NameMark::fromStars(' page and choose that depth for its *Series Folders*.'),
             $issues[0]->message,
         );
         self::assertSame('/settings/libraries?title_depth=%2Fmedia%2FTV', $issues[0]->actionUrl);

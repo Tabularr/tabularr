@@ -13,6 +13,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\TagGroupRepository;
@@ -177,7 +178,7 @@ final class TitleTagSetControllerTest extends TestCase
         $added = $this->controller->import(self::post('/ui/tags/sets/import', ['view' => 'rules', 'set_json' => self::set(), 'choices_json' => '{"remux": {"choice": "rename", "label": "Remux Release"}}']));
 
         self::assertSame(422, $refused->getStatusCode());
-        self::assertSame('“Remux” is a tag here. Choose Use Yours or Rename for it.', self::data($refused)['error'] ?? null);
+        self::assertSame(NameMark::fromStars('“Remux” is a tag here. Choose *Use Yours* or *Rename* for it.'), self::data($refused)['error'] ?? null);
         self::assertSame(200, $added->getStatusCode());
         $ruleId = $this->number("SELECT id FROM tag_definitions WHERE name = 'Remux in the Name'");
         self::assertGreaterThan(0, $ruleId);

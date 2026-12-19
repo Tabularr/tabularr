@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\Batch\Results;
 
 use App\Core\Files\LongNameMode;
 use App\Core\Files\LongNamePolicy;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\MediaProcessing\Pipeline\Models\FileReplacement;
 use App\Tasks\Batch\Results\FileReport;
@@ -66,7 +67,7 @@ final class ShortenedNameReportTest extends TestCase
         $bySetting = ShortenedNameReport::withShortened($report, 'Long Title.mkv', 'Long....mkv');
         $byOption = ShortenedNameReport::withShortened($report, 'Long Title.mkv', 'Long....mkv', LongNameMode::FitFileNames);
 
-        self::assertEquals([FileReportDetail::text('Name shortened to fit ' . SettingsPath::FileNaming->then('Long Name Handling') . ': Long Title.mkv became Long....mkv')], $bySetting->details);
+        self::assertEquals([FileReportDetail::text('Name shortened to fit ' . NameMark::of(SettingsPath::FileNaming->then(NameMark::fromStars('*Long Name Handling*'))) . ': Long Title.mkv became Long....mkv')], $bySetting->details);
         self::assertEquals([FileReportDetail::text('Name shortened to fit the Long Name Handling option of this task: Long Title.mkv became Long....mkv')], $byOption->details);
     }
 

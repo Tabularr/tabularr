@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Presenters;
 
+use App\Core\Utils\NameMark;
 use App\Web\Presenters\MatchesNote;
 use PHPUnit\Framework\TestCase;
 
@@ -21,7 +22,7 @@ final class MatchesNoteTest extends TestCase
             '<span class="option-name">Episode Matching</span> needs TMDB or TVDB, and both are turned off.',
             $note->matchesNoteHtml(),
         );
-        self::assertSame('Turn on TMDB or TVDB on the Connections page of Settings', $note->linkText());
+        self::assertSame(NameMark::fromStars('Turn on TMDB or TVDB on the *Connections* page of *Settings*'), $note->linkText());
     }
 
     public function testWithoutAMediaServerEpisodeMatchingComparesTheOrdersOfBothProviders(): void
@@ -41,7 +42,7 @@ final class MatchesNoteTest extends TestCase
         foreach (MatchesNote::cases() as $note) {
             self::assertStringNotContainsString(' on on ', $note->linkText(), $note->name);
         }
-        self::assertSame('Turn on TMDB on the Connections page of Settings', MatchesNote::TmdbOff->linkText());
-        self::assertSame('Turn on TMDB and TVDB on the Connections page of Settings', MatchesNote::CompareNeedsBoth->linkText());
+        self::assertSame(NameMark::fromStars('Turn on TMDB on the *Connections* page of *Settings*'), MatchesNote::TmdbOff->linkText());
+        self::assertSame(NameMark::fromStars('Turn on TMDB and TVDB on the *Connections* page of *Settings*'), MatchesNote::CompareNeedsBoth->linkText());
     }
 }

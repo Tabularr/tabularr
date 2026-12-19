@@ -17,6 +17,7 @@ use App\Core\Logging\LogThreshold;
 use App\Core\Logging\TaskLogCapture;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\StringUtils;
 use App\Library\Files\MediaWriteTransaction;
@@ -674,7 +675,7 @@ final class SyncTitleFolderNameTest extends TestCase
 
         $outcome = $batch->getOutcome($file);
         self::assertFalse($outcome?->changed);
-        self::assertSame('Shorten Long Paths for Windows shortened the folder name, which is kept on purpose', $outcome->report?->summary);
+        self::assertSame(NameMark::fromStars('*Shorten Long Paths for Windows* shortened the folder name, which is kept on purpose'), $outcome->report?->summary);
     }
 
     /** With *Rename Kept Folder Names* on, a kept name is renamed like any other. */

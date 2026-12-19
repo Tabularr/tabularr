@@ -91,7 +91,7 @@ use App\Tasks\TrackEdit\UndeterminedLanguageFinder;
     triggerable  : Triggerable::Yes,
     keepsNoCopy  : true,
     fileHistoryRestores: true,
-    description  : 'An audio track tagged undetermined takes the title\'s original language when a media manager confirms it, or the language it speaks when the speech language model from ' . SettingsPath::Tools->value . ' hears it, in MKV, MP4, and M4V files. Every other undetermined track is listed with why it was left.',
+    description  : 'An audio track tagged undetermined takes the title\'s original language when a media manager confirms it, or the language it speaks when the speech language model from ' . NameMark::OPEN . SettingsPath::Tools->value . NameMark::CLOSE . ' hears it, in MKV, MP4, and M4V files. Every other undetermined track is listed with why it was left.',
     icon         : 'fa-earth-europe',
     category     : 'audio',
     changeVerb   : 'tagged',

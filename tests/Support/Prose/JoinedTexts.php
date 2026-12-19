@@ -27,8 +27,10 @@ use PhpParser\ParserFactory;
  * A finding of a joined text is one the readers of single literals cannot make: a name across two
  * pieces, a name a constant whose whole value is a name brings, such as a page's path, or a name
  * in a literal that is no sentence of its own, such as "Custom Executable Paths." at the end of a
- * join. A name inside any other constant is read where that constant is declared, so each of its
- * uses does not report it again.
+ * join. The path of a Settings page that `SettingsPath::Case->value` brings into a sentence is a
+ * name too, so it is found unless a mark holds it or an exception allows it. A name inside any
+ * other constant is read where that constant is declared, so each of its uses does not report it
+ * again.
  */
 final class JoinedTexts
 {
@@ -40,6 +42,9 @@ final class JoinedTexts
 
     /** Any other constant, read where it is declared. */
     public const string CONSTANT = 'constant';
+
+    /** The path of a Settings page that `SettingsPath` gives, which is a name wherever a sentence joins it. */
+    public const string PAGE = 'page';
 
     /** A value the text is filled with, or a name in its mark, which holds no unmarked word. */
     public const string VALUE = 'value';
@@ -142,6 +147,24 @@ final class JoinedTexts
                 break;
             }
         }
+        // A page's path is a name wherever a sentence joins it, though no name of the list is
+        // its whole value, so it is found here unless a finding above already holds it.
+        $sentence = array_filter($joined['pieces'], static fn(array $piece): bool => $piece['kind'] === self::LITERAL && preg_match('/\p{L}{2,}/u', substr($joined['text']->text, $piece['start'], $piece['end'] - $piece['start'])) === 1) !== [];
+        foreach ($sentence ? $joined['pieces'] : [] as $piece) {
+            $covered = array_filter($findings, static fn(array $finding): bool => $finding['offset'] < $piece['end'] && $finding['offset'] + $finding['length'] > $piece['start']) !== [];
+            $before = substr($joined['text']->text, 0, $piece['start']);
+            $inMark = substr_count($before, MarkupText::MARK_OPEN) > substr_count($before, MarkupText::MARK_CLOSE);
+            $name = str_replace("\u{00A0}", ' ', substr($joined['text']->text, $piece['start'], $piece['end'] - $piece['start']));
+            if ($piece['kind'] === self::PAGE && !$covered && !$inMark && !$unmarked->allows($name, $joined['text']->plain(), $joined['text']->file)) {
+                $findings[] = [
+                    'name'   => $name,
+                    'line'   => $joined['text']->lineAt($piece['start']),
+                    'text'   => $joined['text']->text,
+                    'offset' => $piece['start'],
+                    'length' => $piece['end'] - $piece['start'],
+                ];
+            }
+        }
 
         return $findings;
     }
@@ -219,6 +242,9 @@ final class JoinedTexts
             }
         }
         $value = self::constantValue($expr);
+        if (is_string($value) && self::isSettingsPage($expr)) {
+            return [self::marked($value), self::PAGE];
+        }
         if (is_string($value)) {
             $words = self::marked($value);
             $isName = $list->has(trim(str_replace("\u{00A0}", ' ', $words)));
@@ -282,6 +308,13 @@ final class JoinedTexts
         $name = $expr->name->toString();
 
         return $reflection->hasConstant($name) ? $reflection->getConstant($name) : null;
+    }
+
+    /** Whether the expression is a Settings page's path, `SettingsPath::Case->value`. */
+    private static function isSettingsPage(Node\Expr $expr): bool
+    {
+        return $expr instanceof Node\Expr\PropertyFetch && $expr->var instanceof Node\Expr\ClassConstFetch
+            && $expr->var->class instanceof Node\Name && $expr->var->class->toString() === \App\Core\Utils\SettingsPath::class;
     }
 
     /** The words with each NameMark the guard's own marks. */

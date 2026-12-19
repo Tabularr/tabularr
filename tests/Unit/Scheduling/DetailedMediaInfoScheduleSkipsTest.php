@@ -11,6 +11,7 @@ use App\Config\Registry\LibraryRegistry;
 use App\Core\Files\SilentShares;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaInfo\DetailedMediaInfoMode;
 use App\Scheduling\DetailedMediaInfoScheduleSkips;
@@ -34,8 +35,8 @@ final class DetailedMediaInfoScheduleSkipsTest extends TestCase
     {
         yield 'files wait and nothing scans' => ['after', true, false, ''];
         yield 'detailed during the scan still reads what an earlier fast scan left' => ['scan', true, false, ''];
-        yield 'the background read is off' => ['never', true, false, 'Skipped because Detailed MediaInfo is set to Fast Scan Only.'];
-        yield 'no file waits' => ['after', false, false, 'Skipped because no file waits for its Detailed MediaInfo.'];
+        yield 'the background read is off' => ['never', true, false, NameMark::fromStars('Skipped because *Detailed MediaInfo* is set to Fast Scan Only.')];
+        yield 'no file waits' => ['after', false, false, NameMark::fromStars('Skipped because no file waits for its *Detailed MediaInfo*.')];
         yield 'a library scan is active' => ['after', true, true, 'Skipped while a library scan is active.'];
     }
 
@@ -79,7 +80,7 @@ final class DetailedMediaInfoScheduleSkipsTest extends TestCase
         self::assertTrue($skipped->isSuccess(), $skipped->getMessage());
         self::assertTrue($runs->isSuccess(), $runs->getMessage());
 
-        self::assertSame('Skipped because every file that waits for its Detailed MediaInfo is on /media/share, which does not answer.', $skipped->getValue());
+        self::assertSame(NameMark::fromStars('Skipped because every file that waits for its *Detailed MediaInfo* is on /media/share, which does not answer.'), $skipped->getValue());
         self::assertSame('', $runs->getValue());
         self::assertSame(['/media/share', '/media/share'], $asked, 'The guard asks about the recorded share, which keeps it watched.');
     }
@@ -111,7 +112,7 @@ final class DetailedMediaInfoScheduleSkipsTest extends TestCase
         $reason = $this->skipsWith($repository, $shares, $guard, $libraries)->reasonFor($this->schedule(ScheduleSeeder::READ_DETAILED_MEDIAINFO));
 
         self::assertTrue($reason->isSuccess(), $reason->getMessage());
-        self::assertSame('Skipped because every file that waits for its Detailed MediaInfo is on //nas/media, which does not answer.', $reason->getValue());
+        self::assertSame(NameMark::fromStars('Skipped because every file that waits for its *Detailed MediaInfo* is on //nas/media, which does not answer.'), $reason->getValue());
     }
 
     /** A recorded share that the guard finds answering again holds nothing back. */

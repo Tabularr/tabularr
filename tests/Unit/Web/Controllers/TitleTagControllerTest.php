@@ -15,6 +15,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\Libraries\LibraryRepository;
@@ -316,10 +317,11 @@ final class TitleTagControllerTest extends TestCase
             routeParams: ['id' => $id],
         ));
 
+        // The message marks its names, which the JSON carries and the page draws as plain words.
         if ($json) {
-            self::assertSame(['ok' => false, 'error' => $message], json_decode($response->getBody(), true, 512, JSON_THROW_ON_ERROR));
+            self::assertSame(['ok' => false, 'error' => NameMark::fromStars($message)], json_decode($response->getBody(), true, 512, JSON_THROW_ON_ERROR));
         }
-        self::assertSame([422, [$message], null], [
+        self::assertSame([422, [$json ? NameMark::fromStars($message) : str_replace('*', '', $message)], null], [
             $response->getStatusCode(), $this->responseErrors($response), $response->getHeaders()['HX-Trigger'] ?? null,
         ]);
         self::assertSame([$before, []], [$this->databaseRows($this->db), $this->publishedTopics]);
@@ -331,7 +333,7 @@ final class TitleTagControllerTest extends TestCase
         foreach ([false, true] as $json) {
             foreach (['missing' => null, 'malformed' => 'bad', 'negative' => '-1'] as $kind => $id) {
                 yield 'save ' . $kind . (int) $json => ['saveTitleTags', $id, $json, 'Choose a media title.'];
-                yield 'exclude ' . $kind . (int) $json => ['excludeRuleForTitle', $id, $json, 'Choose a title and an Auto Tagging rule.'];
+                yield 'exclude ' . $kind . (int) $json => ['excludeRuleForTitle', $id, $json, 'Choose a title and an *Auto Tagging* rule.'];
                 yield 'hide ' . $kind . (int) $json => ['hideAppTagForTitle', $id, $json, 'Choose a title and connection tag link.'];
                 yield 'show ' . $kind . (int) $json => ['showAppTagForTitle', $id, $json, 'Choose a title and connection tag link.'];
             }
@@ -650,7 +652,7 @@ final class TitleTagControllerTest extends TestCase
         $response = $this->controller->saveRule($this->paneRequest('/ui/tags/rules/save', $this->ruleBody('All movies', $tag['id']), 'rules'));
 
         self::assertSame(200, $response->getStatusCode());
-        self::assertSame('Rule saved. The next Sync Title Tags run applies it, and Run Now applies it at once.', $this->paneData()['notice']);
+        self::assertSame(NameMark::fromStars('Rule saved. The next *Sync Title Tags* run applies it, and *Run Now* applies it at once.'), $this->paneData()['notice']);
         $rows = $this->definitionRows();
         self::assertCount(1, $rows);
         self::assertSame('All movies', $rows[0]->name);
@@ -981,32 +983,32 @@ final class TitleTagControllerTest extends TestCase
         self::assertTrue($this->db->exec('UPDATE tag_definitions SET enabled = 1 WHERE id = ' . $rules['Anime E']));
         $summary = fn(string $q): string => Cast::toString($this->nested($this->decode($this->controller->enableAllSummary(new Request('GET', '/ui/tags/rules/enable-summary', ['q' => $q]))), 'data')['message'] ?? '');
 
-        self::assertSame('This turns on 4 rules that match “anime”. 2 of them send their tags to Radarr or Sonarr. The next Sync Title Tags run applies them, and Run Now applies one at once.', $summary('anime'));
-        self::assertSame('This turns on 5 rules. 3 of them send their tags to Radarr or Sonarr. The next Sync Title Tags run applies them, and Run Now applies one at once.', $summary(''));
-        self::assertSame('This turns on 1 rule that matches “other”. It sends its tags to Sonarr. The next Sync Title Tags run applies it, and Run Now applies it at once.', $summary('other'));
-        self::assertSame('This turns on 1 rule that matches “anime c”. The next Sync Title Tags run applies it, and Run Now applies it at once.', $summary('anime c'));
+        self::assertSame(NameMark::fromStars('This turns on 4 rules that match “anime”. 2 of them send their tags to Radarr or Sonarr. The next *Sync Title Tags* run applies them, and *Run Now* applies one at once.'), $summary('anime'));
+        self::assertSame(NameMark::fromStars('This turns on 5 rules. 3 of them send their tags to Radarr or Sonarr. The next *Sync Title Tags* run applies them, and *Run Now* applies one at once.'), $summary(''));
+        self::assertSame(NameMark::fromStars('This turns on 1 rule that matches “other”. It sends its tags to Sonarr. The next *Sync Title Tags* run applies it, and *Run Now* applies it at once.'), $summary('other'));
+        self::assertSame(NameMark::fromStars('This turns on 1 rule that matches “anime c”. The next *Sync Title Tags* run applies it, and *Run Now* applies it at once.'), $summary('anime c'));
         self::assertSame('Every rule that matches “anime e” is on already.', $summary('anime e'));
 
         self::assertTrue($this->db->exec("INSERT INTO mediamanager_auto_tag_rules (connection_id, remote_rule_id, name, remove_automatically, tag_ids_json) VALUES (31, 1, 'Sonarr movies', 0, '[7]')"));
-        self::assertSame('This turns on 4 rules that match “anime”. 1 of them sends its tags to Radarr. The next Sync Title Tags run applies them, and Run Now applies one at once.', $summary('anime'), 'a send a connection rule stops is never made');
+        self::assertSame(NameMark::fromStars('This turns on 4 rules that match “anime”. 1 of them sends its tags to Radarr. The next *Sync Title Tags* run applies them, and *Run Now* applies one at once.'), $summary('anime'), 'a send a connection rule stops is never made');
 
         self::assertTrue($this->db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (30, 'lid', 'Albums', 'lidarr')"));
         self::assertTrue($this->db->exec("INSERT INTO tag_mappings (id, connection_id, remote_key, remote_name, direction, tag_id, enabled, created_at, updated_at)
             VALUES (54, 30, '8', 'kids', 'outbound', {$tags['Kids']}, 1, '2000-01-01', '2000-01-01')"));
         self::assertTrue($this->db->exec('DELETE FROM mediamanager_auto_tag_rules'));
-        self::assertSame('This turns on 5 rules. 4 of them send their tags to Radarr, Sonarr, or Lidarr. The next Sync Title Tags run applies them, and Run Now applies one at once.', $summary(''));
+        self::assertSame(NameMark::fromStars('This turns on 5 rules. 4 of them send their tags to Radarr, Sonarr, or Lidarr. The next *Sync Title Tags* run applies them, and *Run Now* applies one at once.'), $summary(''));
 
         // A media server a rule's tag is sent to is named too, and one rule sends to every app named.
         self::assertTrue($this->db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (33, 'plx', 'Living Room', 'plex')"));
         self::assertTrue($this->db->exec("INSERT INTO tag_mappings (id, connection_id, remote_key, remote_name, direction, tag_id, enabled, created_at, updated_at) VALUES
             (55, 33, 'Movies', 'Movies', 'bidirectional', {$tags['Movies']}, 1, '2000-01-01', '2000-01-01')"));
-        self::assertSame('This turns on 1 rule that matches “other”. It sends its tags to Sonarr and Plex. The next Sync Title Tags run applies it, and Run Now applies it at once.', $summary('other'));
-        self::assertSame('This turns on 5 rules. 4 of them send their tags to Radarr, Sonarr, Lidarr, or Plex. The next Sync Title Tags run applies them, and Run Now applies one at once.', $summary(''));
+        self::assertSame(NameMark::fromStars('This turns on 1 rule that matches “other”. It sends its tags to Sonarr and Plex. The next *Sync Title Tags* run applies it, and *Run Now* applies it at once.'), $summary('other'));
+        self::assertSame(NameMark::fromStars('This turns on 5 rules. 4 of them send their tags to Radarr, Sonarr, Lidarr, or Plex. The next *Sync Title Tags* run applies them, and *Run Now* applies one at once.'), $summary(''));
         self::assertTrue($this->db->exec('DELETE FROM tag_mappings WHERE id = 55'));
 
         // A rule keeps an archived tag, but turning it on adds no archived tag, so that tag sends nothing.
         self::assertTrue($this->db->exec('UPDATE tags SET is_archived = 1, archived_at = CURRENT_TIMESTAMP, archive_kind = \'user\' WHERE id = ' . $tags['Movies']));
-        self::assertSame('This turns on 1 rule that matches “other”. The next Sync Title Tags run applies it, and Run Now applies it at once.', $summary('other'), 'an archived tag sends nothing');
+        self::assertSame(NameMark::fromStars('This turns on 1 rule that matches “other”. The next *Sync Title Tags* run applies it, and *Run Now* applies it at once.'), $summary('other'), 'an archived tag sends nothing');
     }
 
     /**

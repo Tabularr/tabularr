@@ -16,6 +16,7 @@ use App\Core\Health\HealthSeverity;
 use App\Core\Lifecycle\InstallShape;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Access\LibraryRootWriteVerifier;
@@ -46,7 +47,7 @@ final class MissingLibraryRootHealthCheckTest extends TestCase
 
         self::assertSame([MissingLibraryRootHealthCheck::BLANK_KEY], array_map(static fn($issue): string => $issue->key, $issues));
         self::assertSame(
-            'Library path cannot be empty for library: films. Scans skip it, and what Tabularr indexed stays as it was. Correct the path on the ' . SettingsPath::Libraries->value . ' page.',
+            'Library path cannot be empty for library: films. Scans skip it, and what Tabularr indexed stays as it was. Correct the path on the ' . NameMark::of(SettingsPath::Libraries->value) . ' page.',
             $issues[0]->message,
         );
     }
@@ -62,7 +63,7 @@ final class MissingLibraryRootHealthCheckTest extends TestCase
         self::assertSame('A library folder does not exist', $issues[0]->title);
         self::assertSame(
             '/data/media does not exist, so scans skip it and what Tabularr indexed from it stays as it was.'
-            . ' Mount the share or correct the path in ' . SettingsPath::Libraries->value . '. This clears within a minute of'
+            . ' Mount the share or correct the path in ' . NameMark::of(SettingsPath::Libraries->value) . '. This clears within a minute of'
             . ' the folder appearing.',
             $issues[0]->message,
         );
@@ -125,8 +126,8 @@ final class MissingLibraryRootHealthCheckTest extends TestCase
         self::assertSame(
             'Movies at X:\\Movies is on a drive letter that belongs to your Windows sign-in, such as a mapped'
             . ' network drive, and the Windows service runs outside it, so scans skip it. Change each path to'
-            . ' the share itself in ' . SettingsPath::Libraries->value . ', such as \\\\server\\share\\Movies, or run Setup again'
-            . ' and choose In My Windows Account.',
+            . ' the share itself in ' . NameMark::of(SettingsPath::Libraries->value) . ', such as \\\\server\\share\\Movies, or run Setup again'
+            . NameMark::fromStars(' and choose *In My Windows Account*.'),
             $issues[0]->message,
         );
         self::assertSame('/settings/libraries', $issues[0]->actionUrl);

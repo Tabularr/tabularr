@@ -9,6 +9,7 @@ use App\Core\Files\WritePolicy;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\DateFormatterFactory;
+use App\Core\Utils\NameMark;
 use App\Library\Files\DeleteReason;
 use App\Library\Models\MediaFile;
 use App\Library\Restore\TrashSourceResolver;
@@ -105,7 +106,7 @@ final class MediaHistoryPresenterTest extends TestCase
         self::assertFalse($rows[1]['can_restore']);
         $title = $rows[1]['restore_title'];
         self::assertIsString($title);
-        self::assertStringContainsString('Library Access is read only', $title);
+        self::assertStringContainsString(NameMark::fromStars('*Library Access* is read only'), $title);
     }
 
     /** The same version, with the app allowed to write, offers the restore. */

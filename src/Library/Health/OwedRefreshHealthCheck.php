@@ -48,7 +48,7 @@ final class OwedRefreshHealthCheck implements HealthCheck
                 severity   : HealthSeverity::Warning,
                 title      : 'Refreshes are suggested after an upgrade',
                 message    : 'An upgrade of Tabularr or of a connected service left data that a scan fills in.'
-                    . ' The ' . SettingsPath::Libraries->value . NameMark::fromStars(' page says what each refresh is for, with a *Run* button that starts it')
+                    . ' The ' . NameMark::of(SettingsPath::Libraries->value) . NameMark::fromStars(' page says what each refresh is for, with a *Run* button that starts it')
                     . NameMark::fromStars(' and a *Dismiss* button for a refresh whose data you do not need.'),
                 actionUrl  : '/settings/libraries',
                 actionLabel: 'Open Libraries Settings',

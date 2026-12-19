@@ -31,7 +31,7 @@ use App\MetadataProvider\Models\ExternalIdScheme;
 final class EpisodeOrderPlanner
 {
     /** Why Undo leaves a series whose order the app set on another server than the connection reaches now. */
-    public const string ELSEWHERE = 'Tabularr set its order on another media server than the one at this address now, as the server\'s own ID says. Undo works once that server answers here again. When it will not come back, ' . NameMark::OPEN . 'Forget Earlier Server' . NameMark::CLOSE . ' in ' . SettingsPath::Connections->value . ' forgets the change.';
+    public const string ELSEWHERE = 'Tabularr set its order on another media server than the one at this address now, as the server\'s own ID says. Undo works once that server answers here again. When it will not come back, ' . NameMark::OPEN . 'Forget Earlier Server' . NameMark::CLOSE . ' in ' . NameMark::OPEN . SettingsPath::Connections->value . NameMark::CLOSE . ' forgets the change.';
 
     public function __construct(
         private readonly HeldEpisodeRepository $held,

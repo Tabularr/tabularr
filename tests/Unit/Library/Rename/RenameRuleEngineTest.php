@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Library\Rename;
 
+use App\Core\Utils\NameMark;
 use App\Library\Rename\RenameNumberingFile;
 use App\Library\Rename\RenameRuleEngine;
 use App\Library\Rename\RenameRules;
@@ -310,11 +311,11 @@ final class RenameRuleEngineTest extends TestCase
     public function testValidateNamesAWildcardWithThatUsesMoreCapturesThanFind(): void
     {
         self::assertSame(
-            'With uses 2 wildcards and Find has 1. Remove the extra ones from With.',
+            NameMark::fromStars('With uses 2 wildcards and *Find* has 1. Remove the extra ones from With.'),
             $this->engine->validate($this->rules(['find' => 'a*', 'replace_with' => '**', 'match_mode' => 'wildcard'])),
         );
         self::assertSame(
-            'With uses 1 wildcard and Find has 0. Remove the extra ones from With.',
+            NameMark::fromStars('With uses 1 wildcard and *Find* has 0. Remove the extra ones from With.'),
             $this->engine->validate($this->rules(['find' => 'a', 'replace_with' => '?', 'match_mode' => 'wildcard'])),
         );
     }

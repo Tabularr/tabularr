@@ -13,6 +13,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Library\TitleTags\Sync\TagRemoteDeleteAction;
 use App\Library\TitleTags\Sync\TagSyncConnection;
@@ -284,13 +285,13 @@ final class TagSyncSettingsServiceTest extends TestCase
     public static function refusedInput(): iterable
     {
         yield 'unknown key' => [['mode' => 'review', 'titlecase' => '1'], 'Unknown tag sync setting: titlecase.'];
-        yield 'mode' => [['mode' => 'on'], 'Choose Off, Review, or Automatic for the mode.'];
-        yield 'direction' => [['direction' => 'push'], 'Choose Pull or Both Ways for the direction.'];
+        yield 'mode' => [['mode' => 'on'], NameMark::fromStars('Choose *Off*, *Review*, or *Automatic* for the mode.')];
+        yield 'direction' => [['direction' => 'push'], NameMark::fromStars('Choose Pull or *Both Ways* for the direction.')];
         yield 'schedule' => [['schedule' => 'daily'], 'Choose the sync of the connection or Own Schedule for the schedule.'];
         yield 'interval zero' => [['interval_minutes' => 0], 'The interval must be a whole number of minutes above 0.'];
         yield 'interval text' => [['interval_minutes' => '6h'], 'The interval must be a whole number of minutes above 0.'];
         yield 'interval fraction' => [['interval_minutes' => 1.5], 'The interval must be a whole number of minutes above 0.'];
-        yield 'scope' => [['scope' => 'none'], 'Choose All, All Except, or Only Matching for the tags.'];
+        yield 'scope' => [['scope' => 'none'], NameMark::fromStars('Choose *All*, All Except, or Only Matching for the tags.')];
         yield 'filters not a list' => [['filters' => 'starts with -'], 'Filters must be a list.'];
         yield 'filter field' => [
             ['filters' => [['field' => 'group', 'operator' => 'is', 'value' => 'x']]],
@@ -298,11 +299,11 @@ final class TagSyncSettingsServiceTest extends TestCase
         ];
         yield 'switch' => [['random_icons' => 'maybe'], 'Random icons must be on or off.'];
         yield 'switch array' => [['smart_case' => []], 'Smart Case must be on or off.'];
-        yield 'remote delete' => [['remote_delete' => 'purge'], 'Choose Archive, Keep, or Delete for a tag deleted in the linked connection.'];
+        yield 'remote delete' => [['remote_delete' => 'purge'], NameMark::fromStars('Choose *Archive*, *Keep*, or *Delete* for a tag deleted in the linked connection.')];
         yield 'only with no filters' => [['scope' => 'only'], 'Only Matching needs at least one filter.'];
         yield 'own schedule below the minimum' => [
             ['schedule' => 'own', 'interval_minutes' => 10],
-            'A schedule runs no more often than every 15 minutes. Raise the interval, or lower the minimum interval on ' . SettingsPath::SystemSchedules->value . '.',
+            'A schedule runs no more often than every 15 minutes. Raise the interval, or lower the minimum interval on ' . NameMark::of(SettingsPath::SystemSchedules->value) . '.',
         ];
     }
 
@@ -399,7 +400,7 @@ final class TagSyncSettingsServiceTest extends TestCase
         foreach ([['random_colors' => true, 'group_colors' => true], ['random_icons' => true, 'group_icons' => true]] as $input) {
             $refused = $this->service->candidate(1, $input);
             self::assertTrue($refused->isFailure());
-            self::assertSame('Choose either Random or Follow Group for each appearance setting.', $refused->getMessage());
+            self::assertSame(NameMark::fromStars('Choose either *Random* or *Follow Group* for each appearance setting.'), $refused->getMessage());
         }
     }
 
@@ -444,7 +445,7 @@ final class TagSyncSettingsServiceTest extends TestCase
 
         $refused = $this->service->saveImported(9, ['mode' => 'sometimes']);
         self::assertTrue($refused->isFailure());
-        self::assertSame('Choose Off, Review, or Automatic for the mode.', $refused->getMessage());
+        self::assertSame(NameMark::fromStars('Choose *Off*, *Review*, or *Automatic* for the mode.'), $refused->getMessage());
 
         $saved = $this->service->saveImported(9, ['mode' => 'automatic', 'smart_case' => 1]);
         self::assertTrue($saved->isSuccess(), $saved->getMessage());

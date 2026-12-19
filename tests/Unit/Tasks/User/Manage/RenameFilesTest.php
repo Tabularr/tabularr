@@ -135,7 +135,7 @@ final class RenameFilesTest extends TestCase
         self::assertStringEndsWith('... [WEBDL-1080p][x264]-GRP.mkv', $written);
         self::assertFileExists($this->tmp . '/' . $written);
         self::assertSame(
-            'Name shortened to fit ' . SettingsPath::FileNaming->then('Long Name Handling') . ': ' . self::longEpisodeName() . ' became ' . $written,
+            'Name shortened to fit ' . NameMark::of(SettingsPath::FileNaming->then('Long Name Handling')) . ': ' . self::longEpisodeName() . ' became ' . $written,
             $outcome->report?->details[0]->text,
         );
     }
@@ -188,7 +188,7 @@ final class RenameFilesTest extends TestCase
         $outcome = $this->runTask($src);
 
         self::assertTrue($outcome->isSkipped());
-        self::assertStringEndsWith(SettingsPath::FileNaming->then('Long Name Handling') . '.', (string) $outcome->report?->details[0]->text);
+        self::assertStringEndsWith(NameMark::of(SettingsPath::FileNaming->then('Long Name Handling')) . '.', (string) $outcome->report?->details[0]->text);
     }
 
     /**

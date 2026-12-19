@@ -94,8 +94,8 @@ final readonly class LibraryPathTitleDepthHealthCheck implements HealthCheck
                 $finding->itemLabel !== '' ? $finding->itemLabel : 'titles',
                 PathNormalizer::forDisplay($finding->libraryPath),
                 self::DEPTH_PHRASES[$finding->titleDepth] ?? '',
-                LibraryPath::TITLE_DEPTH_LABELS[$finding->titleDepth] ?? '',
-                self::fieldLabel($finding->mediaType),
+                NameMark::of(LibraryPath::TITLE_DEPTH_LABELS[$finding->titleDepth] ?? ''),
+                NameMark::of(self::fieldLabel($finding->mediaType)),
             );
         }
         if (count($findings) > self::MAX_LISTED) {

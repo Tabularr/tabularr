@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\System;
 
 use App\Config\SettingsRegistry;
+use App\Core\Utils\NameMark;
 use App\Library\RecentChanges\RecentChangesOutcome;
 use App\Library\RecentChanges\RecentChangesSync;
 use App\Tasks\Execution\Context\TaskExecutionContext;
@@ -60,7 +61,7 @@ final class RecentChangesSyncSystemTaskTest extends TestCase
     {
         $closing = $this->closing(self::refusedByPlex(), self::schedules(false));
 
-        self::assertStringStartsWith('Plex could not be read, so the next Library Scan reads it again.', $closing->message);
+        self::assertStringStartsWith(NameMark::fromStars('Plex could not be read, so the next *Library Scan* reads it again.'), $closing->message);
     }
 
     /** While the schedule is on, the next run asks the connection again, which its line says. */

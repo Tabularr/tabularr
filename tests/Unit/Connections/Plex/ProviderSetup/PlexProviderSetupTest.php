@@ -12,6 +12,7 @@ use App\Connections\Plex\ProviderSetup\PlexProviderSetup;
 use App\Connections\Registry\Connection;
 use App\Core\Http\HttpClient;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\ProviderSetup\ProviderAddress;
 use App\MediaServer\ProviderSetup\ProviderLibrary;
@@ -171,7 +172,7 @@ final class PlexProviderSetupTest extends TestCase
     {
         return 'Tabularr could not confirm that no provider but Tabularr stands above Plex Series in the agent Tabularr, so no library was changed. '
             . 'In that agent, Tabularr may stand above or below Plex Series, and every other provider has to stand below Plex Series. '
-            . 'Check the agent in Plex under ' . \App\Core\Utils\SettingsPath::of('Settings', 'Metadata Agents') . ', move any other provider below Plex Series, then use the Add to Plex button again.';
+            . 'Check the agent in Plex under ' . \App\Core\Utils\SettingsPath::of('Settings', 'Metadata Agents') . NameMark::fromStars(', move any other provider below Plex Series, then use the *Add to Plex* button again.');
     }
 
     public function testAnOrderThatComesOutWrongTouchesNoLibrary(): void
@@ -183,7 +184,7 @@ final class PlexProviderSetupTest extends TestCase
         self::assertSame(
             'Tabularr could not confirm that Plex kept the order it asked for in the agent Tabularr Metadata Provider (TV Shows), so no library was changed. '
             . 'In that agent, no provider but Tabularr may stand above Plex Series, and Tabularr may stand above or below Plex Series. '
-            . 'Check the agent in Plex under ' . \App\Core\Utils\SettingsPath::of('Settings', 'Metadata Agents') . ', then use the Add to Plex button again.',
+            . 'Check the agent in Plex under ' . \App\Core\Utils\SettingsPath::of('Settings', 'Metadata Agents') . NameMark::fromStars(', then use the *Add to Plex* button again.'),
             $result->getMessage(),
             'The sentence holds where a person dragged Tabularr above Plex Series, which Tabularr accepts.',
         );

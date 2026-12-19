@@ -16,6 +16,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\PathReachability;
 use App\Core\Utils\SettingsPath;
@@ -377,7 +378,7 @@ final class ScanScopeResolverTest extends TestCase
         self::assertStringNotContainsString('delete that', $reason);
         self::assertStringEndsWith(
             'If the share at ' . $library . ' is gone for good, remove that path from its library in '
-            . "Settings\u{00A0}→\u{00A0}Libraries" . ' rather than delete the folder, because the folder is the library path itself.',
+            . NameMark::fromStars("*Settings\u{00A0}→\u{00A0}Libraries*") . ' rather than delete the folder, because the folder is the library path itself.',
             $reason,
         );
     }
@@ -1166,7 +1167,7 @@ final class ScanScopeResolverTest extends TestCase
         self::assertSame(
             'Its library folder ' . $library . ' is on a network share that is mounted, but the share lists nothing, which is'
             . ' what a share looks like when its server stops answering, so nothing indexed there was treated as deleted.'
-            . ' Scan again once the share answers. If you really did empty it, remove the path in ' . SettingsPath::Libraries->value . ' or'
+            . ' Scan again once the share answers. If you really did empty it, remove the path in ' . NameMark::of(SettingsPath::Libraries->value) . ' or'
             . ' purge its scanned data there.',
             $scope->unavailableDirectories[1]->reason,
             'a title folder beneath it says the same',
@@ -1174,7 +1175,7 @@ final class ScanScopeResolverTest extends TestCase
         self::assertSame(
             'The folder is on a network share that is mounted, but the share lists nothing, and this library has files indexed'
             . ' under it. That is what a share looks like when its server stops answering, so nothing indexed there was treated'
-            . ' as deleted. Scan again once the share answers. If you really did empty it, remove the path in ' . SettingsPath::Libraries->value
+            . ' as deleted. Scan again once the share answers. If you really did empty it, remove the path in ' . NameMark::of(SettingsPath::Libraries->value)
             . ' or purge its scanned data there.',
             $scope->unavailableDirectories[0]->reason,
         );

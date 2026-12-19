@@ -215,7 +215,8 @@ final class MigrationGate
         $sameOrigin = $site !== 'cross-site' && $site !== 'same-site'
             && ($origin === '' || parse_url($origin, PHP_URL_HOST) . (parse_url($origin, PHP_URL_PORT) !== null ? ':' . parse_url($origin, PHP_URL_PORT) : '') === (string) $request->getHeader('Host', ''));
         if (!$mayAct || !$sameOrigin) {
-            return Response::html(NameMark::fromStars('*Try Again* is for a browser that may read why the update stopped.'), 403)->withHeader('Cache-Control', 'no-store');
+            // The answer has no stylesheet, so it holds the words alone.
+            return Response::html(NameMark::plain(NameMark::fromStars('*Try Again* is for a browser that may read why the update stopped.')), 403)->withHeader('Cache-Control', 'no-store');
         }
         if ($this->state->tryAgain()) {
             $this->logger->notice(NameMark::fromStars('A person chose *Try Again* on the page of the stopped update, so the update starts its tries again.'), LogCategory::forClass(self::class));

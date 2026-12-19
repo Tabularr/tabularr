@@ -11,6 +11,7 @@ use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\LibraryDataPurger;
@@ -178,7 +179,7 @@ final class LibraryMaintenanceControllerTest extends TestCase
         $response = $this->controller->askConnectionsToRescan($this->request(['all' => '1']));
 
         $this->assertResponse($response, 200, [
-            'ok' => true, 'message' => 'Ask Connections to Rescan is already queued, so nothing was added.',
+            'ok' => true, 'message' => NameMark::fromStars('*Ask Connections to Rescan* is already queued, so nothing was added.'),
             'data' => ['deduplicated' => true, 'connections' => ['Sonarr Main', 'Plex']],
         ]);
     }
@@ -348,7 +349,7 @@ final class LibraryMaintenanceControllerTest extends TestCase
             'failure' => 500, 'running' => 409, default => 200,
         }, $body);
         if ($outcome === 'running') {
-            $this->assertNormalLog($this->logger, $action === 'refreshMediaInfo' ? 'Re-read MediaInfo is already running.' : $message);
+            $this->assertNormalLog($this->logger, $action === 'refreshMediaInfo' ? NameMark::fromStars('*Re-read MediaInfo* is already running.') : $message);
         }
     }
 
@@ -359,18 +360,18 @@ final class LibraryMaintenanceControllerTest extends TestCase
             $label = substr($action, 5);
             yield $action . ' failure' => [$action, 'failure', 'launch unavailable'];
             yield $action . ' running' => [$action, 'running', match ($action) {
-                'refreshMediaInfo' => 'Re-read MediaInfo is already running.',
-                'forceServarr' => 'Get Latest from Media Managers is already running.',
+                'refreshMediaInfo' => NameMark::fromStars('*Re-read MediaInfo* is already running.'),
+                'forceServarr' => NameMark::fromStars('*Get Latest from Media Managers* is already running.'),
                 default => 'Get Latest from ' . $label . ' is already running.',
             }];
             yield $action . ' queued' => [$action, 'queued', match ($action) {
-                'refreshMediaInfo' => 'Re-read MediaInfo is queued.',
-                'forceServarr' => 'Get Latest from Media Managers is queued.',
+                'refreshMediaInfo' => NameMark::fromStars('*Re-read MediaInfo* is queued.'),
+                'forceServarr' => NameMark::fromStars('*Get Latest from Media Managers* is queued.'),
                 default => 'Get Latest from ' . $label . ' is queued.',
             }];
             if ($action !== 'refreshMediaInfo') {
                 yield $action . ' duplicate' => [$action, 'duplicate', $action === 'forceServarr'
-                    ? 'Get Latest from Media Managers is already queued, so nothing was added.'
+                    ? NameMark::fromStars('*Get Latest from Media Managers* is already queued, so nothing was added.')
                     : 'Get Latest from ' . $label . ' is already queued, so nothing was added.'];
             }
         }
@@ -508,7 +509,7 @@ final class LibraryMaintenanceControllerTest extends TestCase
             ->willReturn(Result::successWithArray(['job_id' => 55, 'queued_only' => true]));
         $response = $this->controller->purgeData($this->request(['path_id' => 10, 'library_id' => 99]));
 
-        $this->assertResponse($response, 200, ['ok' => true, 'message' => 'Purge Scanned Data queued.', 'data' => ['job_id' => 55]]);
+        $this->assertResponse($response, 200, ['ok' => true, 'message' => NameMark::fromStars('*Purge Scanned Data* queued.'), 'data' => ['job_id' => 55]]);
     }
 
     /** Scan actions preserve the failure response from the scan service. */
@@ -942,7 +943,7 @@ final class LibraryMaintenanceControllerTest extends TestCase
         $response = $this->controllerWithMover($mover, $renumberer)->rereadNames($this->mockRequest(['path_id' => '10']));
 
         $this->assertSame(200, $response->getStatusCode());
-        $this->assertStringContainsString('moving 1 file. Could not finish 2 films, so Re-read Names is still owed.', $response->getBody());
+        $this->assertStringContainsString(NameMark::fromStars('moving 1 file. Could not finish 2 films, so *Re-read Names* is still owed.'), $response->getBody());
     }
 
     /** A failed part renumbering is a 500 and settles nothing. */
@@ -1018,7 +1019,7 @@ final class LibraryMaintenanceControllerTest extends TestCase
 
         $response = $this->controller->purgeOrphaned($this->request());
 
-        $this->assertResponse($response, 200, ['ok' => true, 'message' => 'Purge Scanned Data queued.', 'data' => ['job_id' => 57]]);
+        $this->assertResponse($response, 200, ['ok' => true, 'message' => NameMark::fromStars('*Purge Scanned Data* queued.'), 'data' => ['job_id' => 57]]);
     }
 
     /**
@@ -1036,7 +1037,7 @@ final class LibraryMaintenanceControllerTest extends TestCase
 
         $response = $this->controller->purgeTitlesEmptiedByMoves($this->request(['request_id' => 'r1', 'include_title_ids' => '7, 9,x,0']));
 
-        $this->assertResponse($response, 200, ['ok' => true, 'message' => 'Purge Scanned Data queued.', 'data' => ['job_id' => 58]]);
+        $this->assertResponse($response, 200, ['ok' => true, 'message' => NameMark::fromStars('*Purge Scanned Data* queued.'), 'data' => ['job_id' => 58]]);
     }
 
     /** Remove Albums queues Purge Scanned Data with the albums the person checked, and removes nothing in the request. */
@@ -1050,7 +1051,7 @@ final class LibraryMaintenanceControllerTest extends TestCase
 
         $response = $this->controller->purgeAlbumsWithoutMedia($this->request(['request_id' => 'r2', 'title_ids' => ['3', '4', '3']]));
 
-        $this->assertResponse($response, 200, ['ok' => true, 'message' => 'Purge Scanned Data queued.', 'data' => ['job_id' => 59]]);
+        $this->assertResponse($response, 200, ['ok' => true, 'message' => NameMark::fromStars('*Purge Scanned Data* queued.'), 'data' => ['job_id' => 59]]);
     }
 
     public function testRemoveAlbumsWithNoAlbumCheckedQueuesNothing(): void

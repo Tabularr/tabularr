@@ -21,6 +21,7 @@ use App\Core\Models\Result;
 use App\Core\TitlePage;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
@@ -932,7 +933,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
         $this->exec("INSERT INTO mediaserver_libraries (connection_id, service, remote_library_id, title, library_type, last_walked_at, episode_order, created_at, updated_at)
             VALUES (2, 'plex', '7', 'Series', 'show', '" . self::NOW . "', 'aired', '" . self::NOW . "', '" . self::NOW . "')");
-        self::assertSame("Plex: the library's default, Alternate, which is TVDB Aired", $serverOrder(), 'Plex names the library\'s `aired` Alternate, and a show on it follows TheTVDB\'s aired order.');
+        self::assertSame(NameMark::fromStars('Plex: the library\'s default, Alternate, which is *TVDB Aired*'), $serverOrder(), 'Plex names the library\'s `aired` Alternate, and a show on it follows TheTVDB\'s aired order.');
 
         $this->exec("UPDATE mediaserver_libraries SET episode_order = 'tmdbAiring'");
         self::assertSame("Plex: the library's default, The Movie Database (Aired)", $serverOrder());
@@ -1065,7 +1066,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             VALUES (2, 1, 's', 'plex://show/1', '" . self::NOW . "', 0, '2026-01-01 17:45:10', '[]', '', '')");
         $shows = array_find($this->review()->rowFor(1)->getValue()->servers ?? [], static fn(EpisodeServerShows $shows): bool => $shows->connectionId === 2) ?? self::fail('no Plex count');
 
-        self::assertSame('Plex is still applying the new order. Tabularr reads this series again when Finish Media Server Reads runs.', EpisodeOrderReviewRow::shownCell($shows, 'plex-2', 'Plex')['tip'] ?? '');
+        self::assertSame(NameMark::fromStars('Plex is still applying the new order. Tabularr reads this series again when *Finish Media Server Reads* runs.'), EpisodeOrderReviewRow::shownCell($shows, 'plex-2', 'Plex')['tip'] ?? '');
     }
 
     public function testARowSaysWhichOrderPlexShowsAndWhichTabularrUses(): void
@@ -1750,7 +1751,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertStringContainsString('TMDB Seasons could not be fetched', $this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0]->note());
 
         $this->exec("UPDATE metadataprovider_episode_orders SET failures = 4, next_try_at = '2199-01-01 00:00:00' WHERE failure IS NOT NULL");
-        self::assertSame(['TMDB Seasons could not be fetched: The fake provider answered BadAnswer. It failed 4 times, so a scan no longer asks for it. Scan & Update and Fetch Other Orders do.'], array_map(strval(...), $this->card(1)->orderFailures));
+        self::assertSame([NameMark::fromStars('TMDB Seasons could not be fetched: The fake provider answered BadAnswer. It failed 4 times, so a scan no longer asks for it. *Scan & Update* and *Fetch Other Orders* do.')], array_map(strval(...), $this->card(1)->orderFailures));
         unset($this->episodes->failures['10|alternate|g1']);
         $this->episodes->episodes['10|alternate|g1'] = [FakeMetadataProviderEpisodes::episode(1, 1, 'The Amber Gate')];
         self::assertTrue($this->review()->fetchOrders(1)->isSuccess());

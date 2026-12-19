@@ -248,7 +248,7 @@ final readonly class HostNameGuard
         if ($request->isHtmx() || $request->wantsJson() || str_starts_with($request->getPath(), '/api/') || str_starts_with($request->getPath(), '/ui/')) {
             return Response::json([
                 'ok'    => false,
-                'error' => $reason,
+                'error' => NameMark::plain($reason),
                 'code'  => self::REFUSED_CODE,
             ], 403)->withHeader('Cache-Control', 'no-store');
         }

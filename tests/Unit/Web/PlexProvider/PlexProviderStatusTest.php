@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\PlexProvider;
 
 use App\Connections\Registry\Connection;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\MediaServer\ProviderSetup\ProviderRequestOutcome;
 use App\Web\PlexProvider\PlexProviderStatus;
 use App\Web\PlexProvider\PlexProviderStatusLine;
@@ -21,7 +22,7 @@ final class PlexProviderStatusTest extends TestCase
 
     public function testNobodyAskedIsTheFirstStep(): void
     {
-        self::assertSame([['neutral', 'Plex has not asked yet. Add the address with Add to Plex, or add it in Plex yourself with the steps of Add It Manually.', 0, true]], $this->lines([], []));
+        self::assertSame([['neutral', NameMark::fromStars('Plex has not asked yet. Add the address with *Add to Plex*, or add it in Plex yourself with the steps of *Add It Manually*.'), 0, true]], $this->lines([], []));
         self::assertCount(1, $this->lines([], [$this->listing(false)]), 'A server that does not list it is not named.');
     }
 
@@ -52,7 +53,7 @@ final class PlexProviderStatusTest extends TestCase
     public function testAServerThatAsksAReplacedAddressIsWarnedAboutUntilItAsksTheNewOne(): void
     {
         $server = ['machine' => 'attic', 'name' => 'Attic', 'asked' => 0, 'former' => self::NOW - 60];
-        self::assertSame([['warning', 'Plex on Attic still asks the old address. Add the new one with Add to Plex.', 0, true]], $this->lines([$server], [$this->listing(false)]));
+        self::assertSame([['warning', NameMark::fromStars('Plex on Attic still asks the old address. Add the new one with *Add to Plex*.'), 0, true]], $this->lines([$server], [$this->listing(false)]));
 
         $server['asked'] = self::NOW - 30;
         self::assertSame('success', $this->lines([$server], [$this->listing(true)])[1][0]);
@@ -75,7 +76,7 @@ final class PlexProviderStatusTest extends TestCase
     public function testAServerThatHasTheOldAddressIsNamedBeforeItAsksAgain(): void
     {
         self::assertSame(
-            [['warning', 'Plex on Attic has the old address and keeps asking it. Add the new one with Add to Plex.', 0, true]],
+            [['warning', NameMark::fromStars('Plex on Attic has the old address and keeps asking it. Add the new one with *Add to Plex*.'), 0, true]],
             $this->lines([], [$this->listing(false, former: true)]),
         );
         self::assertStringContainsString('has not asked yet', $this->lines([], [$this->listing(true, former: true)])[0][1], 'It has both.');

@@ -7,6 +7,7 @@ namespace Tests\Unit\MediaProcessing\Pipeline\Services;
 use App\Config\Cli\RunOptions;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Cleanup\TrashPathProvider;
@@ -92,8 +93,8 @@ final class FileInstallerSecondSpanTest extends TestCase
         self::assertFileDoesNotExist($original);
         self::assertFileDoesNotExist($temp);
         self::assertStringStartsWith('Badger Does Not Dream of Paper Moon... (2018) - ' . $marker, basename($replacement->installedPath));
-        self::assertSame(['Name shortened to fit ' . SettingsPath::FileNaming->then('Long Name Handling') . ': ' . basename($replacement->installedPath)], array_values(array_filter($lines, static fn(string $line): bool => str_starts_with($line, 'Name shortened'))));
+        self::assertSame(['Name shortened to fit ' . NameMark::of(SettingsPath::FileNaming->then('Long Name Handling')) . ': ' . basename($replacement->installedPath)], array_values(array_filter($lines, static fn(string $line): bool => str_starts_with($line, 'Name shortened'))));
         $report = ShortenedNameReport::withShortened(FileReport::summary('Installed'), basename($plan->requestedPath), basename($replacement->installedPath));
-        self::assertSame('Name shortened to fit ' . SettingsPath::FileNaming->then('Long Name Handling') . ': ' . basename($plan->requestedPath) . ' became ' . basename($replacement->installedPath), $report->details[0]->text);
+        self::assertSame('Name shortened to fit ' . NameMark::of(SettingsPath::FileNaming->then('Long Name Handling')) . ': ' . basename($plan->requestedPath) . ' became ' . basename($replacement->installedPath), $report->details[0]->text);
     }
 }

@@ -52,7 +52,7 @@ final class LibrariesKeptAsideHealthCheck implements HealthCheck
                 title      : 'The update kept the libraries the database held',
                 message    : sprintf(
                     NameMark::fromStars('The libraries in config.json would have taken %s indexed files%s out of the *Media Table*, so Tabularr kept the libraries its database held. ')
-                    . 'Check them on the ' . SettingsPath::Libraries->value . ' page. config.json as it was before the update is kept in %s.',
+                    . 'Check them on the ' . NameMark::of(SettingsPath::Libraries->value) . ' page. config.json as it was before the update is kept in %s.',
                     CountFormatter::format($record['affected']),
                     $share,
                     $record['file'],

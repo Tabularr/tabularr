@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Timing;
 
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSyncChange;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSyncPart;
@@ -42,7 +43,7 @@ final class SubtitleSyncChangeTest extends TestCase
 
     public function testValuesOutsideTheirRangeAreRefused(): void
     {
-        self::assertSame('The speed is not one Basic Sync knows.', SubtitleSyncChange::fromValues(0, 'warp', 1.0)->getMessage());
+        self::assertSame(NameMark::fromStars('The speed is not one *Basic Sync* knows.'), SubtitleSyncChange::fromValues(0, 'warp', 1.0)->getMessage());
         self::assertSame('The offset is more than ten hours.', SubtitleSyncChange::fromValues(36_000_001, 'none', 1.0)->getMessage());
         self::assertTrue(SubtitleSyncChange::fromValues(-36_000_000, 'none', 1.0)->isSuccess());
         self::assertSame('The custom speed factor is outside 0.5 to 2.', SubtitleSyncChange::fromValues(0, 'custom', 0.49)->getMessage());

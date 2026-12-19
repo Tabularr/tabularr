@@ -126,7 +126,7 @@ final readonly class MediaServerNoMatchHealthCheck implements HealthCheck
             '%s %s %s libraries, but none of %s files matched a file Tabularr indexes. '
             . 'The server usually sees your folders at different paths, and the connection\'s '
             . 'path mappings fix that. If a server does not hold these folders, edit each of those library '
-            . 'paths on the ' . SettingsPath::Libraries->value . NameMark::fromStars(' page and uncheck the server under *Media Servers*.'),
+            . 'paths on the ' . NameMark::of(SettingsPath::Libraries->value) . NameMark::fromStars(' page and uncheck the server under *Media Servers*.'),
             $subject,
             $one ? 'lists' : 'list',
             $one ? 'its' : 'their',

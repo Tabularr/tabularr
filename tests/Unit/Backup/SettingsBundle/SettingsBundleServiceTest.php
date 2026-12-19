@@ -25,6 +25,7 @@ use App\Core\Http\InputNulByteRefusals;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Files\MediaWriteTransaction;
@@ -2094,7 +2095,7 @@ final class SettingsBundleServiceTest extends TestCase
 
         self::assertSame(1, $summary['ui_presets']);
         self::assertSame([
-            'Filter preset "Whole" was changed. “season” is not an Also Show choice this version knows. Also Show was set to Only Matching Files.',
+            NameMark::fromStars('Filter preset "Whole" was changed. “season” is not an *Also Show* choice this version knows. *Also Show* was set to Only Matching Files.'),
             'Filter preset "Part" was left out. Rule 1: “glow” is not a part of a rule this version knows.',
         ], $summary['skipped']);
     }
@@ -2587,11 +2588,11 @@ final class SettingsBundleServiceTest extends TestCase
         return [
             'one reads singular' => [
                 1,
-                'The Media Table opens on its default presets, because these last-used presets are not here: Missing filter A.',
+                NameMark::fromStars('The *Media Table* opens on its default presets, because these last-used presets are not here: Missing filter A.'),
             ],
             'two read plural, both named' => [
                 2,
-                'The Media Table opens on its default presets, because these last-used presets are not here: '
+                NameMark::fromStars('The *Media Table* opens on its default presets, because these last-used presets are not here: ')
                 . 'Missing filter A, Missing filter B.',
             ],
         ];
@@ -4046,7 +4047,7 @@ final class SettingsBundleServiceTest extends TestCase
 
         self::assertSame(2, $summary['schedules']);
         self::assertSame(
-            ['Schedule "Every MKV" was imported, but it does not run until its preset changes. Convert to MKV cannot run on a schedule with mkv in Required Extensions, because each run converts every MKV file to MKV again.'],
+            [NameMark::fromStars('Schedule "Every MKV" was imported, but it does not run until its preset changes. *Convert to MKV* cannot run on a schedule with mkv in *Required Extensions*, because each run converts every MKV file to MKV again.')],
             $summary['skipped'],
         );
     }
@@ -4066,7 +4067,7 @@ final class SettingsBundleServiceTest extends TestCase
         self::assertSame(1, $summary['schedules']);
         self::assertSame(['track_numbers' => true], $this->schedules()[0]->options);
         self::assertSame(
-            ['Schedule "Nightly extract" was imported without the option Replace Existing Output Files that the file gave it, so it takes that option from its preset or from the task\'s defaults and runs. Extract Subtitles cannot run on a schedule with Replace Existing Output Files on, because each run extracts every subtitle again and moves the last copy to the trash.'],
+            [NameMark::fromStars('Schedule "Nightly extract" was imported without the option Replace Existing Output Files that the file gave it, so it takes that option from its preset or from the task\'s defaults and runs. *Extract Subtitles* cannot run on a schedule with *Replace Existing Output Files* on, because each run extracts every subtitle again and moves the last copy to the trash.')],
             $summary['skipped'],
         );
     }

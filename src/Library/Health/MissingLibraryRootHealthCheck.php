@@ -222,12 +222,12 @@ final class MissingLibraryRootHealthCheck implements HealthCheck
             message    : sprintf(
                 '%s %s to your Windows sign-in, such as a mapped network drive, and the Windows'
                 . ' service runs outside it, so scans skip %s. Change each path to the share itself in'
-                . ' ' . SettingsPath::Libraries->value . ', such as \\\\server\\share\\Movies, or run Setup again and'
+                . ' ' . NameMark::of(SettingsPath::Libraries->value) . ', such as \\\\server\\share\\Movies, or run Setup again and'
                 . ' choose %s.',
                 $list,
                 $paths === 1 ? 'is on a drive letter that belongs' : 'are on drive letters that belong',
                 $paths === 1 ? 'it' : 'them',
-                PathReachability::ACCOUNT_CHOICE,
+                NameMark::of(PathReachability::ACCOUNT_CHOICE),
             ),
             actionUrl  : '/settings/libraries',
             actionLabel: 'Review Library Paths',

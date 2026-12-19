@@ -264,7 +264,7 @@ final class PlexProviderSettingsControllerTest extends SeriesTextDatabaseTest
         self::assertSame(3, substr_count($html, ' disabled'));
         self::assertStringContainsString('The agent Tabularr First has Tabularr as its primary provider, so Plex matched every item in this library again', $html);
         self::assertStringContainsString('In Plex, choose Manage Library and then Edit Library in the library&#039;s menu, open Advanced, and set Agent', $html, 'The words follow the steps view.');
-        self::assertStringContainsString('Tabularr stands above Plex Series in this agent, so the text that Tabularr sends, and the still images of episodes, replace Plex&#039;s in this library. Nothing else changes.', $html, 'A lab Plex 1.43.3 took each of them from Tabularr dragged above Plex Series.');
+        self::assertStringContainsString('Tabularr stands above <span class="option-name">Plex Series</span> in this agent, so the text that Tabularr sends, and the still images of episodes, replace Plex&#039;s in this library. Nothing else changes.', $html, 'A lab Plex 1.43.3 took each of them from Tabularr dragged above Plex Series.');
         self::assertStringContainsString('Tabularr stands above Plex Movie in this agent, so the text that Tabularr sends replaces Plex&#039;s in this library. Nothing else changes.', $html, 'A lab Plex 1.43.3 took it from Tabularr dragged above Plex Movie.');
         self::assertSame([], $this->recorded, 'The list only reads, and the sync or Add to Plex keeps the verdict.');
         self::assertStringNotContainsString('A library on another agent cannot be checked', $html);
@@ -399,7 +399,7 @@ final class PlexProviderSettingsControllerTest extends SeriesTextDatabaseTest
         $html = $this->controller()->libraries($this->get([]))->getBody();
 
         self::assertSame(3, substr_count($html, ' disabled'));
-        self::assertStringContainsString('Allow Changing Library Agents is off in Tabularr&#039;s Attic connection. Open Attic on the Connections page of Settings, and turn on Allow Changing Library Agents under Plex Permissions.', $html);
+        self::assertStringContainsString('<span class="option-name">Allow Changing Library Agents</span> is off in Tabularr&#039;s Attic connection. Open Attic on the <span class="option-name">Connections</span> page of <span class="option-name">Settings</span>, and turn on <span class="option-name">Allow Changing Library Agents</span> under <span class="option-name">Plex Permissions</span>.', $html);
         $response = $this->controller()->add($this->post(['connection' => 'plex-1', 'base' => 'http://192.0.2.20:7676', 'libraries' => ['2']]));
         self::assertSame([403, []], [$response->getStatusCode(), $this->added]);
     }

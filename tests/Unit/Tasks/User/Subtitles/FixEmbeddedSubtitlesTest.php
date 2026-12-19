@@ -362,7 +362,7 @@ final class FixEmbeddedSubtitlesTest extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->isSkipped());
-        self::assertSame(basename($video) . ' changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again', $outcome->report?->summary);
+        self::assertSame(basename($video) . NameMark::fromStars(' changed after *Edit Subtitles* read it, so it was left as it is. Open it in *Edit Subtitles* again'), $outcome->report?->summary);
     }
 
     /** Without a plan the workflow fixes every SRT track, so no plan reaches it. */

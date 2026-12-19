@@ -110,7 +110,7 @@ final readonly class TitleFoldersHoldTitlesHealthCheck implements HealthCheck
                 $finding->folder,
                 PathNormalizer::forDisplay($finding->libraryPath),
                 $finding->reason(),
-                TitleFolderException::DEPTH_LABELS[$finding->titleDepth] ?? '',
+                NameMark::of(TitleFolderException::DEPTH_LABELS[$finding->titleDepth] ?? ''),
             );
         }
         if (count($findings) > self::MAX_LISTED) {

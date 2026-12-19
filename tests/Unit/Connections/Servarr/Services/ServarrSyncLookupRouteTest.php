@@ -33,6 +33,7 @@ use App\Core\Files\UnreachableRootGuard;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -678,7 +679,7 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
         self::assertSame([
             'Movies holds 3 movies below /lib/Movies/Collections, such as Star Wars/A New Hope (1977), and Tabularr '
             . 'reads that folder as one title. Set where its titles are with a Title Folder Exception on its library '
-            . 'path, under ' . SettingsPath::Libraries->value . '.',
+            . 'path, under ' . NameMark::of(SettingsPath::Libraries->value) . '.',
         ], $this->itemsBelowWarnings());
     }
 
@@ -695,7 +696,7 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
         self::assertSame([
             'Movies holds 2 movies below /lib/Movies/Collections, such as Star Wars/A New Hope (1977), and Tabularr '
             . 'reads that folder as one title. Set where its titles are with a Title Folder Exception on its library '
-            . 'path, under ' . SettingsPath::Libraries->value . '.',
+            . 'path, under ' . NameMark::of(SettingsPath::Libraries->value) . '.',
         ], $this->itemsBelowWarnings());
     }
 

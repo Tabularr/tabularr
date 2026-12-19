@@ -12,6 +12,7 @@ use App\Connections\Registry\ConnectionOutage;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Identity\ChangedRows;
 use App\Library\TitleTags\Sync\TagSyncTrigger;
@@ -160,7 +161,7 @@ final class MediaServerSyncSystemTaskTest extends TestCase
         self::assertTrue($result->isRuntimeFailure());
         self::assertStringContainsString('API 500', $result->getMessage());
         self::assertSame(
-            ['status' => 'failed', 'percent' => 0, 'message' => 'The ' . MediaServerService::from($type)->label() . " sync failed, so it stopped before it finished. The run's Run Info says why."],
+            ['status' => 'failed', 'percent' => 0, 'message' => 'The ' . MediaServerService::from($type)->label() . " sync failed, so it stopped before it finished. The run's " . NameMark::of('Run Info') . ' says why.'],
             $this->emitted[count($this->emitted) - 1],
         );
     }

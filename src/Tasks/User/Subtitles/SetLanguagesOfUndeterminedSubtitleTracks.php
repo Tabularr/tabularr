@@ -168,13 +168,13 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor im
     #[SkipReason(when: 'The undetermined subtitle tracks are left for different reasons, such as one Tabularr is not sure of and an image-based subtitle that waits for Tesseract. A line for each track says which. Where every track gives the same reason, that reason is the result instead.', blocked: true)]
     private const string LEFT_FOR_REASONS = '{count} undetermined subtitle tracks were left, for {reasons} different reasons';
 
-    #[SkipReason(when: 'Each undetermined subtitle track is an image-based subtitle, which Tabularr reads with Tesseract, and Tesseract is not installed. Its line on *' . SettingsPath::Tools->value . '* says how to install it, and *Edit Tracks* sets a language by hand.', blocked: true)]
+    #[SkipReason(when: 'Each undetermined subtitle track is an image-based subtitle, which Tabularr reads with Tesseract, and Tesseract is not installed. Its line on ' . NameMark::OPEN . SettingsPath::Tools->value . NameMark::CLOSE . ' says how to install it, and *Edit Tracks* sets a language by hand.', blocked: true)]
     private const string TESSERACT_NOT_INSTALLED = 'Tesseract is not installed';
 
     #[SkipReason(when: 'Each undetermined subtitle track is an image-based subtitle, which Tabularr reads with Tesseract, and Tesseract cannot run, such as when no program is at the path set for it. The result says why.', blocked: true)]
     private const string TESSERACT_CANNOT_RUN = 'Tesseract cannot run';
 
-    #[SkipReason(when: 'Each undetermined subtitle track is an image-based subtitle, which Tesseract reads with a language model, and no model is installed. *Install* beside *Tesseract* on *' . SettingsPath::Tools->value . '* installs the English one.', blocked: true)]
+    #[SkipReason(when: 'Each undetermined subtitle track is an image-based subtitle, which Tesseract reads with a language model, and no model is installed. *Install* beside *Tesseract* on ' . NameMark::OPEN . SettingsPath::Tools->value . NameMark::CLOSE . ' installs the English one.', blocked: true)]
     private const string MODEL_NOT_INSTALLED = "Tesseract's English model is not installed";
 
     #[SkipReason(when: 'Each undetermined subtitle track is an image-based subtitle of a format that holds no text Tesseract can read. *Edit Tracks* sets its language by hand.', blocked: true)]

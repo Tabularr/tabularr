@@ -10,6 +10,7 @@ use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Process\SessionMembers;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Realtime\Mercure\MercurePublisher;
@@ -241,9 +242,9 @@ final class EditDryRunOptionsTest extends TestCase
     /** @return iterable<string, array{array<string, mixed>, string}> */
     public static function refusalSentences(): iterable
     {
-        yield 'a real run' => [['options_json' => json_encode(['dry_run' => false])], 'Task run #7 is not a dry run, so it has no Edit Options.'];
+        yield 'a real run' => [['options_json' => json_encode(['dry_run' => false])], NameMark::fromStars('Task run #7 is not a dry run, so it has no *Edit Options*.')];
         yield 'a dry run being stopped' => [['status' => 'running', 'cancel_requested_at' => '2026-12-13 10:00:00'], 'Dry run #7 is being stopped, so its options can be edited once it has stopped.'];
-        yield 'a dry run of a task Run Task does not start' => [['task_key' => TaskKeys::of(CopyFiles::class)], 'Run Task does not start Copy Files, so its dry run has no Edit Options.'];
+        yield 'a dry run of a task Run Task does not start' => [['task_key' => TaskKeys::of(CopyFiles::class)], NameMark::fromStars('*Run Task* does not start Copy Files, so its dry run has no *Edit Options*.')];
     }
 
     /**

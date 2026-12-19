@@ -24,6 +24,7 @@ use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Files\MediaFileScopeRepository;
@@ -1012,7 +1013,7 @@ final class MediaServerOwedReadsTest extends TestCase
         $this->libraryMarks = ['plex_main' => 'scan-1'];
         $this->testLogger = $this->createMock(LoggerInterface::class);
         $this->testLogger->expects(self::once())->method('notice')->with(
-            'Plex scanned the library holding "/m/Movies/Ten" 2 times and did not list 1 changed file. Scan & Update reads it.',
+            NameMark::fromStars('Plex scanned the library holding "/m/Movies/Ten" 2 times and did not list 1 changed file. *Scan & Update* reads it.'),
             'MediaServerOwedReads',
         );
         $service = $this->service();
@@ -1392,7 +1393,7 @@ final class MediaServerOwedReadsTest extends TestCase
         }
         $this->testLogger = $this->createMock(LoggerInterface::class);
         $this->testLogger->expects(self::once())->method('notice')->with(
-            'Plex did not list 12 changed files of "/m/Movies/Ten" after 3 reads. Scan & Update reads them.',
+            NameMark::fromStars('Plex did not list 12 changed files of "/m/Movies/Ten" after 3 reads. *Scan & Update* reads them.'),
             'MediaServerOwedReads',
         );
         $service = $this->service();
@@ -1410,7 +1411,7 @@ final class MediaServerOwedReadsTest extends TestCase
         $this->seedTitleChain(10, '/m/Movies/Ten', '/m/Movies/Ten/One.mkv');
         $this->testLogger = $this->createMock(LoggerInterface::class);
         $this->testLogger->expects(self::once())->method('notice')->with(
-            'Plex did not list 1 changed file of "/m/Movies/Ten" after 3 reads. Scan & Update reads it.',
+            NameMark::fromStars('Plex did not list 1 changed file of "/m/Movies/Ten" after 3 reads. *Scan & Update* reads it.'),
             'MediaServerOwedReads',
         );
         $service = $this->service();
@@ -1700,7 +1701,7 @@ final class MediaServerOwedReadsTest extends TestCase
         $this->seedTitleChain(11, '/m/Movies/Old', '/m/Movies/Old/Old.mkv');
         $this->testLogger = $this->createMock(LoggerInterface::class);
         $this->testLogger->expects(self::once())->method('notice')->with(
-            'Plex gave no answer for 1 changed file of "/m/Movies/Old" in 14 days, so the wait ended. Scan & Update reads it.',
+            NameMark::fromStars('Plex gave no answer for 1 changed file of "/m/Movies/Old" in 14 days, so the wait ended. *Scan & Update* reads it.'),
             'MediaServerOwedReads',
         );
         $service = $this->service();
@@ -1881,7 +1882,7 @@ final class MediaServerOwedReadsTest extends TestCase
         $this->scanStamps = ['jf_main' => ''];
         $this->testLogger = $this->createMock(LoggerInterface::class);
         $this->testLogger->expects(self::once())->method('notice')->with(
-            'Jellyfin gave no answer for 1 changed file of "/m/Movies/Ten" in 14 days, so the wait ended. Scan & Update reads it.',
+            NameMark::fromStars('Jellyfin gave no answer for 1 changed file of "/m/Movies/Ten" in 14 days, so the wait ended. *Scan & Update* reads it.'),
             'MediaServerOwedReads',
         );
         $service = $this->service();

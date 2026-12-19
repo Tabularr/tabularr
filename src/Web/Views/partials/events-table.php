@@ -129,7 +129,7 @@ foreach (EventDomain::cases() as $domain) {
                     <td colspan="6">
                         <dl class="events-detail">
                             <dt>Message</dt>
-                            <dd><?= ViewEscape::escape($entry->message) ?></dd>
+                            <dd><?= OptionName::marked($entry->message) ?></dd>
                             <dt>Event</dt>
                             <dd><?= ViewEscape::escape($type?->label() ?? $entry->type) ?></dd>
                             <?php if ($entry->repeatCount > 1): ?>

@@ -28,7 +28,7 @@ final class FailedRunLineTest extends TestCase
             $line(Result::fileSystemFailure('Failed to create the support export folder: /data/<b>support</b>')),
         );
         self::assertSame(
-            "The support export failed, so it wrote no new file. The run's Run Info says why.",
+            NameMark::fromStars('The support export failed, so it wrote no new file. The run\'s *Run Info* says why.'),
             $line(Result::databaseFailure('UNIQUE constraint failed: api_tokens.token')),
         );
     }

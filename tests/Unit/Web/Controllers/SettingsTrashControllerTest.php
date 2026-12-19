@@ -12,6 +12,7 @@ use App\Config\SettingsStoreReader;
 use App\Core\Files\VolumeIdentity;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashSurvey;
@@ -121,7 +122,7 @@ final class SettingsTrashControllerTest extends TestCase
         $refused = $controller->findUnrecorded(new Request('POST', '/settings/trash/find-unrecorded', body: ['found_files' => 'shred']));
 
         self::assertSame([200, ['job_id' => 57]], [$found->getStatusCode(), json_decode($found->getBody(), true)]);
-        self::assertSame([409, ['error' => 'Found Files is List Only, Record in Trash, or Delete.']], [$refused->getStatusCode(), json_decode($refused->getBody(), true)]);
+        self::assertSame([409, ['error' => NameMark::fromStars('*Found Files* is *List Only*, *Record in Trash*, or *Delete*.')]], [$refused->getStatusCode(), json_decode($refused->getBody(), true)]);
     }
 
     /** The offline question takes the same selection and answers the service's counts. */

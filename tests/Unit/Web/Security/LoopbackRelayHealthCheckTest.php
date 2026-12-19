@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Security;
 
 use App\Core\Health\HealthSeverity;
+use App\Core\Utils\NameMark;
 use App\Web\Security\LoopbackRelayHealthCheck;
 use App\Web\Security\LoopbackRelaySighting;
 use PHPUnit\Framework\TestCase;
@@ -43,7 +44,7 @@ final class LoopbackRelayHealthCheckTest extends TestCase
         self::assertSame(
             'A visit from this computer itself asked for 192.168.1.56:8090, which is not the address and port a browser here uses to reach Tabularr.'
             . ' A relay such as socat, ssh -R, or a port forward does this. Remove it, or put a reverse proxy that sends X-Forwarded-For'
-            . ' in its place and list it in Trusted Proxies.',
+            . NameMark::fromStars(' in its place and list it in *Trusted Proxies*.'),
             $issues[0]->message,
         );
         self::assertSame('/settings/security#security-access-policy', $issues[0]->actionUrl);

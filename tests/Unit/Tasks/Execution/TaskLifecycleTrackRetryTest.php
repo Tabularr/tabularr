@@ -9,6 +9,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\SessionMembers;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Models\MediaFile;
@@ -308,7 +309,7 @@ final class TaskLifecycleTrackRetryTest extends TestCase
         $result = $this->service($this->job(), pathsMethod: 'getDetailedMediaInfoWaitPathsForJob')->readDetailedMediaInfoAndRetry(29757);
 
         self::assertTrue($result->isNoOp());
-        self::assertSame('Task #29757 has no files that wait for their Detailed MediaInfo.', $result->getMessage());
+        self::assertSame(NameMark::fromStars('Task #29757 has no files that wait for their *Detailed MediaInfo*.'), $result->getMessage());
         self::assertSame([], $this->queued);
     }
 

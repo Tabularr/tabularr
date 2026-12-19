@@ -7,6 +7,7 @@ namespace Tests\Unit\Library\Rename;
 use App\Core\Files\LongNameMode;
 use App\Core\Files\TitleCutRules;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\SidecarFolderListing;
@@ -85,7 +86,7 @@ final class RenamedNameFitterTest extends TestCase
         $fitted = FileTransferFactory::renamedNameFitter()->fit($this->tmp . '/old.en.srt', $this->tmp . '/' . self::longName('en.srt'), false);
 
         self::assertTrue($fitted->isFailure());
-        self::assertStringContainsString(SettingsPath::FileNaming->then('Long Name Handling'), $fitted->getMessage());
+        self::assertStringContainsString(NameMark::of(SettingsPath::FileNaming->then('Long Name Handling')), $fitted->getMessage());
     }
 
     /** A file that is neither a video nor a subtitle is cut, with no sidecar room. */
@@ -104,7 +105,7 @@ final class RenamedNameFitterTest extends TestCase
         $shortened = FileTransferFactory::renamedNameFitter('refuse')->fit($this->tmp . '/old.mkv', $this->tmp . '/' . self::longName(), false, LongNameMode::FitFileNames);
 
         self::assertTrue($refused->isFailure());
-        self::assertStringEndsWith('the Long Name Handling option of this task.', $refused->getMessage());
+        self::assertStringEndsWith(NameMark::fromStars('the *Long Name Handling* option of this task.'), $refused->getMessage());
         self::assertTrue($shortened->isSuccess());
     }
 

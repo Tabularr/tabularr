@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaTable\Presets;
 
+use App\Core\Utils\NameMark;
 use App\MediaTable\Presets\ImportedPresetCheck;
 use App\MediaTable\Presets\PresetLimits;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -28,7 +29,7 @@ final class ImportedPresetCheckTest extends TestCase
         self::assertSame([
             'The preset name has characters that do not show. They were removed.',
             'Column 1 has characters in its name that do not show. They were removed.',
-            'Column 1: “"><b>” is not a format this column takes. Its format is Auto.',
+            NameMark::fromStars('Column 1: “"><b>” is not a format this column takes. Its format is *Auto*.'),
             'Column 1: “junk” is not a part of a column this version knows. It was left out.',
             'Column 2: “new.thing” is not a column this version knows. The column was left out.',
             'Column 3 is not a column. It was left out.',
@@ -61,7 +62,7 @@ final class ImportedPresetCheckTest extends TestCase
     public static function refusals(): array
     {
         return [
-            'another kind' => ['rename', 'N', [], 'This file is not a Media Table preset.'],
+            'another kind' => ['rename', 'N', [], NameMark::fromStars('This file is not a *Media Table* preset.')],
             'a long name' => ['column', str_repeat('n', 100001), [['key' => 'file.filename']], 'A preset name takes at most 100 characters.'],
             'no columns' => ['column', 'N', [], 'The preset has no columns.'],
             'no known column' => ['column', 'N', [['key' => 'new.thing']], 'No column of this preset can be used. Column 1: “new.thing” is not a column this version knows.'],

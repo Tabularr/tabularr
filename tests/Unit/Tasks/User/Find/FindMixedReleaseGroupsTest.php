@@ -13,6 +13,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogThreshold;
 use App\Core\Logging\TaskLogCapture;
 use App\Core\Utils\DisplayUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Release\ReleaseFactsParser;
@@ -230,12 +231,12 @@ final class FindMixedReleaseGroupsTest extends TestCase
         yield 'uniform' => [['Show S01E01 1080p -NTb.mkv', 'Show S01E02 1080p -NTb.mkv'], [], false, false, "The season's episodes are all from NTb", ['Release group', 'Season release groups'], [['NTb'], ['NTb']]];
         yield 'single' => [['Show S01E01 1080p -NTb.mkv'], [], false, false, "The season's episodes are all from NTb", ['Release group', 'Season release groups'], [['NTb'], ['NTb']]];
         yield 'unknown' => [['Show.S01E01.mkv', 'Show S01E02 1080p -NTb.mkv'], [], true, false, 'Release group Unknown, one of 2 release groups in the season', ['Release group', 'Season release groups'], [['Unknown'], ['Unknown', 'NTb']]];
-        yield 'ignored unknown' => [['Show.S01E01.mkv', 'Show S01E02 1080p -NTb.mkv'], ['ignore_unknown' => true], false, true, 'No release group in the filename, so Ignore Unknown Release Groups leaves the file out of the comparison', [], []];
+        yield 'ignored unknown' => [['Show.S01E01.mkv', 'Show S01E02 1080p -NTb.mkv'], ['ignore_unknown' => true], false, true, NameMark::fromStars('No release group in the filename, so *Ignore Unknown Release Groups* leaves the file out of the comparison'), [], []];
         yield 'all unknown' => [['Show.S01E01.mkv'], [], false, false, "The season's episodes have no release group in their filenames", ['Release group', 'Season release groups'], [['Unknown'], ['Unknown']]];
         yield 'all unknown with unknown ignored' => [['Show.S01E01.mkv', 'Show.S01E02.mkv'], ['ignore_unknown' => true], false, false, "The season's episodes have no release group in their filenames", ['Release group', 'Season release groups'], [['Unknown'], ['Unknown']]];
         yield 'uniform with unknown ignored and none unknown' => [['Show S01E01 1080p -NTb.mkv', 'Show S01E02 1080p -NTb.mkv'], ['ignore_unknown' => true], false, false, "The season's episodes are all from NTb", ['Release group', 'Season release groups'], [['NTb'], ['NTb']]];
         yield 'known with unknown ignored' => [['Show S01E01 1080p -NTb.mkv', 'Show.S01E02.mkv'], ['ignore_unknown' => true], false, false, "The season's known release groups are all NTb", ['Release group', 'Season release groups'], [['NTb'], ['NTb']]];
-        yield 'mixed with unknown ignored' => [['Show.S01E01.mkv', 'Show S01E02 1080p -NTb.mkv', 'Show S01E03 1080p -SPARKS.mkv'], ['ignore_unknown' => true], false, true, 'No release group in the filename, so Ignore Unknown Release Groups leaves the file out of the comparison', [], []];
+        yield 'mixed with unknown ignored' => [['Show.S01E01.mkv', 'Show S01E02 1080p -NTb.mkv', 'Show S01E03 1080p -SPARKS.mkv'], ['ignore_unknown' => true], false, true, NameMark::fromStars('No release group in the filename, so *Ignore Unknown Release Groups* leaves the file out of the comparison'), [], []];
 
     }
 

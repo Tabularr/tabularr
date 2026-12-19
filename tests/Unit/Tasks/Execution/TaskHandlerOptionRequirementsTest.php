@@ -7,6 +7,7 @@ namespace Tests\Unit\Tasks\Execution;
 use App\Config\Config;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Services\WorkFolderService;
@@ -164,7 +165,7 @@ final class TaskHandlerOptionRequirementsTest extends TestCase
         $input = ['task_key' => $key, 'target_paths' => ['/media/Movies/Movie.mkv']];
         $refused = $this->handler($key)->launch($input);
         self::assertTrue($refused->isInvalidArgumentFailure());
-        self::assertSame('Add Release Group Tags requires Release Groups to Tag.', $refused->getMessage());
+        self::assertSame(NameMark::fromStars('*Add Release Group Tags* requires *Release Groups to Tag*.'), $refused->getMessage());
         self::assertSame(0, $this->created);
         $handler = $this->handler($key, ['release_groups' => ['Netflix']]);
         $input['preset_ids'] = [12];
@@ -199,7 +200,7 @@ final class TaskHandlerOptionRequirementsTest extends TestCase
             'options' => ['unnamed_subtitles' => 'set', 'unnamed_subtitle_language' => $languages, 'dry_run' => $dryRun],
         ]);
         self::assertTrue($result->isInvalidArgumentFailure());
-        self::assertSame('Set Language requires exactly one Language to Set.', $result->getMessage());
+        self::assertSame(NameMark::fromStars('*Set Language* requires exactly one *Language to Set*.'), $result->getMessage());
         self::assertSame(0, $this->created);
     }
 

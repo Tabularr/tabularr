@@ -10,6 +10,7 @@ use App\Web\Config\Icon;
 use App\Web\Presenters\AppLink;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\StateDot;
 use App\Web\Presenters\StateDotTone;
 use App\Web\Presenters\ViewEscape;
@@ -62,7 +63,7 @@ $dateFormatter = $dateFormatter ?? null;
                     <td class="data-table__fit data-table__main"><span class="triggers-outcome"><?= StateDot::html(StateDotTone::forTriggerOutcome($receipt->outcome)) ?><?= ViewEscape::escape($receipt->outcome->label()) ?></span></td>
                     <td class="data-table__fit<?= $receipt->event === null ? ' data-table__blank' : '' ?>" data-label="Event"><?= $receipt->event !== null ? ViewEscape::escape($receipt->event) : '<span class="data-table__none">—</span>' ?></td>
                     <td class="data-table__num<?= $receipt->pathCount > 0 ? '' : ' data-table__blank' ?>" data-label="Paths"><?= $receipt->pathCount > 0 ? ViewEscape::escape(CountFormatter::format($receipt->pathCount)) : '<span class="data-table__none">—</span>' ?></td>
-                    <td class="data-table__whole<?= ($receipt->reason ?? '') === '' ? ' data-table__blank' : '' ?>" data-label="Detail"><?= ($receipt->reason ?? '') !== '' ? ViewEscape::escape($receipt->reason) : '<span class="data-table__none">—</span>' ?></td>
+                    <td class="data-table__whole<?= ($receipt->reason ?? '') === '' ? ' data-table__blank' : '' ?>" data-label="Detail"><?= ($receipt->reason ?? '') !== '' ? OptionName::marked($receipt->reason) : '<span class="data-table__none">—</span>' ?></td>
                     <td class="data-table__fit<?= $receipt->jobId === null ? ' data-table__blank' : ' data-table__end' ?>">
                         <?php if ($receipt->jobId !== null): ?>
                             <a class="reference-link" href="<?= ViewEscape::escape(AppLink::url(AppDestination::Tasks, query: ['job' => $receipt->jobId])) ?>">Open run</a>

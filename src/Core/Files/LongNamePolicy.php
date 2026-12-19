@@ -28,11 +28,11 @@ use App\Core\Utils\SettingsPath;
 final class LongNamePolicy
 {
     /**
-     * The plain-text path a refusal names, since task logs and file reports render text. It is
-     * `SettingsPath::FileNaming->then('Long Name Handling')` written as a constant, which
-     * `SettingsPathTest` checks.
+     * The path a refusal names, in its mark, since task logs and file reports draw a name in its
+     * mark. It is `NameMark::of(SettingsPath::FileNaming->then('Long Name Handling'))` written as a
+     * constant, which `SettingsPathTest` checks.
      */
-    public const string SETTINGS_REFERENCE = SettingsPath::FileNaming->value . SettingsPath::LATER_ARROW . "Long\u{00A0}Name\u{00A0}Handling";
+    public const string SETTINGS_REFERENCE = NameMark::OPEN . SettingsPath::FileNaming->value . SettingsPath::LATER_ARROW . "Long\u{00A0}Name\u{00A0}Handling" . NameMark::CLOSE;
 
     /** What a refusal names when a task's Long Name Handling option chose the mode rather than the setting. */
     public const string TASK_OPTION_REFERENCE = 'the ' . NameMark::OPEN . 'Long Name Handling' . NameMark::CLOSE . ' option of this task';

@@ -22,6 +22,7 @@ use App\Core\Database\SqliteConnectionFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Kernel\Definitions;
 use DI\Container;
@@ -194,7 +195,7 @@ final class ConfigRestoreSectionTest extends TestCase
         self::assertTrue($this->connection('sonarr_main')->enabled);
         self::assertFalse($this->connection('radarr_main')->enabled, 'The snapshot had it on with the template placeholder for a key.');
         self::assertContains('This connection was restored switched off, because Tabularr needs an API key before it can use it: Radarr Main.'
-            . ' Enter the key on the ' . SettingsPath::Connections->value . ' page, then turn on the connection\'s Enabled switch.', $notes);
+            . ' Enter the key on the ' . NameMark::of(SettingsPath::Connections->value) . NameMark::fromStars(' page, then turn on the connection\'s *Enabled* switch.'), $notes);
     }
 
     /** A backup snapshots config.json as it is on disk, so an editor's byte order mark rides along. */
@@ -227,7 +228,7 @@ final class ConfigRestoreSectionTest extends TestCase
         ]), $notes)->isSuccess());
 
         self::assertContains('These connections were restored switched off, because Tabularr needs an API key before it can use them: Radarr Main and Lidarr Main.'
-            . ' Enter each key on the ' . SettingsPath::Connections->value . ' page, then turn on each connection\'s Enabled switch.', $notes);
+            . ' Enter each key on the ' . NameMark::of(SettingsPath::Connections->value) . NameMark::fromStars(' page, then turn on each connection\'s *Enabled* switch.'), $notes);
     }
 
     /** A restore lands on a machine whose media may not be mounted yet, so the path is noted and the library kept. */
@@ -238,7 +239,7 @@ final class ConfigRestoreSectionTest extends TestCase
         self::assertTrue($this->apply($this->twoStoreSnapshot(), $notes)->isSuccess());
 
         self::assertSame(['series' => ['/srv/library/Series']], $this->storedPaths());
-        self::assertContains('1 restored library path does not exist on this machine: /srv/library/Series. Fix them in ' . SettingsPath::Libraries->value . ' before scanning.', $notes);
+        self::assertContains('1 restored library path does not exist on this machine: /srv/library/Series. Fix them in ' . NameMark::of(SettingsPath::Libraries->value) . ' before scanning.', $notes);
     }
 
     /** A path that names no folder is noted, and its library comes back with the rest. */
@@ -253,7 +254,7 @@ final class ConfigRestoreSectionTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(2, $result->getValue()['libraries']);
         self::assertSame(1, $this->db->querySingle("SELECT COUNT(*) FROM libraries WHERE config_key = 'films' AND deleted_at IS NULL"));
-        self::assertContains('Library path cannot be empty for library: films. What the backup holds of it is kept. Correct the path on the ' . SettingsPath::Libraries->value . ' page.', $notes);
+        self::assertContains('Library path cannot be empty for library: films. What the backup holds of it is kept. Correct the path on the ' . NameMark::of(SettingsPath::Libraries->value) . ' page.', $notes);
     }
 
     /**
@@ -359,7 +360,7 @@ final class ConfigRestoreSectionTest extends TestCase
 
         clearstatcache();
         self::assertSame([true, $listingBefore, $anHourAgo], [$result->isSuccess(), scandir($folder), filemtime($folder)]);
-        self::assertContains('1 restored library path does not exist on this machine: /srv/library/Gone. Fix them in ' . SettingsPath::Libraries->value . ' before scanning.', $notes);
+        self::assertContains('1 restored library path does not exist on this machine: /srv/library/Gone. Fix them in ' . NameMark::of(SettingsPath::Libraries->value) . ' before scanning.', $notes);
     }
 
     /** A path naming a server only the snapshot carries keeps it, because the connections are imported first. */
@@ -437,7 +438,7 @@ final class ConfigRestoreSectionTest extends TestCase
     public function testABackupBringsBackNoPermission(?array $now, array $then, array $kept, bool $named): void
     {
         $note = 'These permissions stay off, although the backup had them on, because a restore keeps the permissions each connection has now: Plex (Allow Writing Watch History).'
-            . ' If Tabularr may make these changes, turn them on in the connection\'s settings on the ' . SettingsPath::Connections->value . ' page.';
+            . ' If Tabularr may make these changes, turn them on in the connection\'s settings on the ' . NameMark::of(SettingsPath::Connections->value) . ' page.';
         $before = $now === null ? [] : $this->connectionsFrom(['plex_main' => $now]);
 
         $fromSnapshot = [];

@@ -16,6 +16,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\Models\TitleTag;
@@ -208,7 +209,7 @@ final class TitleTagRuleServiceTest extends TestCase
 
         $on = $this->rules->setEnabled($saved->id, true);
         self::assertTrue($on->isSuccess(), $on->getMessage());
-        self::assertSame('Movie rule is on. The next Sync Title Tags run applies it.', $on->getMessage());
+        self::assertSame(NameMark::fromStars('Movie rule is on. The next *Sync Title Tags* run applies it.'), $on->getMessage());
         self::assertSame(1, $this->queueCount($saved->id));
         self::assertSame([$tag->id], $on->getValue()->tagIds);
         self::assertSame('maintain', $on->getValue()->assignmentMode);
@@ -1320,7 +1321,7 @@ final class TitleTagRuleServiceTest extends TestCase
 
         self::assertTrue($applied->isSuccess(), $applied->getMessage());
         self::assertSame(['rules' => 1, 'assignments' => 1, 'failures' => []], $applied->getValue());
-        self::assertSame('Applied 1 Auto Tagging rule to 2 titles a scan changed, with 1 tag change.', $applied->getMessage());
+        self::assertSame(NameMark::fromStars('Applied 1 *Auto Tagging* rule to 2 titles a scan changed, with 1 tag change.'), $applied->getMessage());
         self::assertSame(LogLevel::Info, $applied->getLogLevel());
         self::assertSame([1], $this->assignedTitles($rule->id));
         self::assertSame(1, $this->queueCount($rule->id), 'The full run the save queued stays.');
@@ -1526,7 +1527,7 @@ final class TitleTagRuleServiceTest extends TestCase
         $applied = $this->rules->applyToChangedTitles([3]);
 
         self::assertTrue($applied->isSuccess(), $applied->getMessage());
-        self::assertSame(['The rule "A broken" waits for Sync Title Tags. The title tag rule has no valid conditions.'], $applied->getValue()['failures']);
+        self::assertSame([NameMark::fromStars('The rule "A broken" waits for *Sync Title Tags*. The title tag rule has no valid conditions.')], $applied->getValue()['failures']);
         self::assertSame(LogLevel::Warning, $applied->getLogLevel());
         self::assertSame([1, 0], [$this->queueCount($broken->id), $this->queueCount($active->id)]);
         self::assertSame([3], $this->assignedTitles($active->id));

@@ -8,6 +8,7 @@ use App\Core\Database\DatabaseDamageMarker;
 use App\Core\Database\DatabaseDamageWatch;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\BootError;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Database\DatabaseFileFixtures;
@@ -58,7 +59,7 @@ final class DatabaseDamageWatchTest extends TestCase
         self::assertFalse($damage['checked']);
         self::assertStringContainsString('malformed', $damage['detail']);
         self::assertCount(1, $this->stderr);
-        self::assertStringContainsString('Run Optimize Databases on the ' . SettingsPath::Database->value . ' page, which checks each file and names the damaged one.', $this->stderr[0]);
+        self::assertStringContainsString(NameMark::fromStars('Run *Optimize Databases* on the ') . NameMark::of(SettingsPath::Database->value) . ' page, which checks each file and names the damaged one.', $this->stderr[0]);
     }
 
     /**

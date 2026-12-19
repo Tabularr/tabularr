@@ -64,7 +64,7 @@ final class FileCleanupSystemTaskTest extends TestCase
 
         self::assertTrue($outcome->notable());
         self::assertSame(
-            'Clean Up Tabularr Data cleaned up oversized runtime logs, retired files, '
+            NameMark::fromStars('*Clean Up Tabularr Data* cleaned up oversized runtime logs, retired files, ')
             . 'expired session files, temporary files, finished streaming sessions, '
             . 'and expired items in the trash.',
             $outcome->terminalMessage(),

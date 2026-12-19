@@ -16,6 +16,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Core\ValueCatalog;
@@ -138,7 +139,7 @@ class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor
     #[SkipReason(when: 'Every image-based subtitle track of the video is in a language Tabularr has no Tesseract model of.', blocked: true)]
     private const string NO_MODEL = 'Tabularr has no model to read {language}';
 
-    #[SkipReason(when: 'The model of the language of every image-based subtitle track is not installed. The result says which button on ' . SettingsPath::Tools->value . ' installs it.', blocked: true)]
+    #[SkipReason(when: 'The model of the language of every image-based subtitle track is not installed. The result says which button on ' . NameMark::OPEN . SettingsPath::Tools->value . NameMark::CLOSE . ' installs it.', blocked: true)]
     private const string MODEL_NOT_INSTALLED = "Tesseract's {language} model is not installed";
 
     #[SkipReason(when: 'Every image-based subtitle track of the video already has the SRT track an earlier run added beside it, found by its title and language. The result names each track.')]

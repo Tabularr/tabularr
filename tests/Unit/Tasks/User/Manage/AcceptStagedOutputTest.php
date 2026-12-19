@@ -8,6 +8,7 @@ use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\FileUseInspector;
 use App\Library\FileUse\FileUseProbe;
@@ -336,7 +337,7 @@ final class AcceptStagedOutputTest extends TestCase
         ];
         yield 'the file at the name is gone' => [
             false,
-            'A file that Accept moves is no longer there. Reject the output and run the task again.',
+            NameMark::fromStars('A file that *Accept* moves is no longer there. Reject the output and run the task again.'),
             'Show S01E01-E02.en.ass is no longer there.',
         ];
     }

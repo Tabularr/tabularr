@@ -10,6 +10,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MediaInfo\Models\MediaInfoAudio;
@@ -194,8 +195,8 @@ final class RenameFromMediaInfoOptionsTest extends TestCase
         self::assertStringEndsWith('....mkv', $this->proposedName());
         self::assertLessThanOrEqual(255, strlen(basename($this->proposedName())));
         self::assertContains(
-            'Name shortened to fit ' . SettingsPath::FileNaming->then('Long Name Handling') . ': ',
-            array_map(static fn(string $text): string => substr($text, 0, strlen('Name shortened to fit ' . SettingsPath::FileNaming->then('Long Name Handling') . ': ')), array_column($outcome->report->details ?? [], 'text')),
+            'Name shortened to fit ' . NameMark::of(SettingsPath::FileNaming->then('Long Name Handling')) . ': ',
+            array_map(static fn(string $text): string => substr($text, 0, strlen('Name shortened to fit ' . NameMark::of(SettingsPath::FileNaming->then('Long Name Handling')) . ': ')), array_column($outcome->report->details ?? [], 'text')),
         );
     }
 

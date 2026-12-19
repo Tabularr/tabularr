@@ -105,6 +105,6 @@ final class NfoWriteGate
     /** The sentence that refuses a run of the task with this label. */
     public static function taskRefusal(string $label): string
     {
-        return $label . ' cannot run, ' . self::BECAUSE . '.';
+        return NameMark::of($label) . ' cannot run, ' . self::BECAUSE . '.';
     }
 }

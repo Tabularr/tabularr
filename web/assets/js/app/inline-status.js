@@ -4,7 +4,7 @@
  * The twin of App\Web\Presenters\InlineStatus, so a line built here has the same markup as
  * one a view renders: the tone's icon, then the message in `.inline-status__text`.
  */
-import {escapeHtml} from "app/core";
+import {markedHtml} from "app/core";
 import {iconHtml} from "app/icons";
 import {spinnerHtml} from "app/spinner";
 
@@ -32,7 +32,8 @@ const TONE_ICONS = {
 /**
  * The inside of a line: the icon, then the message.
  *
- * @param {string} message The message, as text, or as markup the caller built and escaped.
+ * @param {string} message The message, as text whose marked names are drawn as names, or as
+ *     markup the caller built and escaped.
  * @param {StatusContentOptions} [options] The tone, an icon key in place of the tone's own,
  *     a spinner in place of any icon, and whether the message is markup.
  * @returns {string}
@@ -40,7 +41,7 @@ const TONE_ICONS = {
 export function inlineStatusContent(message, {tone = "", icon = "", busy = false, markup = false} = {}) {
     const key = icon !== "" ? icon : (TONE_ICONS[tone] || "");
     const lead = busy ? spinnerHtml({extra: "inline-status__icon"}) : (key === "" ? "" : iconHtml(key, "inline-status__icon"));
-    return lead + `<span class="inline-status__text">${markup ? message : escapeHtml(message)}</span>`;
+    return lead + `<span class="inline-status__text">${markup ? message : markedHtml(message)}</span>`;
 }
 
 /**

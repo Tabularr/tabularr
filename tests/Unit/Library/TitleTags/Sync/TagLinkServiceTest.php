@@ -11,6 +11,7 @@ use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\RowCast;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\Sync\TagLinkService;
@@ -96,7 +97,7 @@ final class TagLinkServiceTest extends TestCase
     {
         $refused = $this->service->link(1, 1, 'Keep Forever', 'inbound');
         self::assertTrue($refused->isFailure());
-        self::assertSame('Sonarr A has no tag named keep-forever. Choose Both Ways to create it there.', $refused->getMessage());
+        self::assertSame(NameMark::fromStars('Sonarr A has no tag named keep-forever. Choose *Both Ways* to create it there.'), $refused->getMessage());
 
         $linked = $this->service->link(1, 1, 'Keep Forever', 'bidirectional');
 
@@ -116,7 +117,7 @@ final class TagLinkServiceTest extends TestCase
         $linked = $this->service->link(1, 1, '7', 'bidirectional');
 
         self::assertTrue($refused->isFailure());
-        self::assertSame('Sonarr A has no tag named 7. Choose Both Ways to create it there.', $refused->getMessage());
+        self::assertSame(NameMark::fromStars('Sonarr A has no tag named 7. Choose *Both Ways* to create it there.'), $refused->getMessage());
         self::assertTrue($linked->isSuccess(), $linked->getMessage());
         self::assertSame(['remote_name' => '7', 'creates_remote' => true, 'added' => 0], array_diff_key($linked->getValue(), ['mapping_id' => 0]));
         self::assertSame([['name:7', '7']], $this->rows('SELECT remote_key, remote_name FROM tag_mappings'));
@@ -144,7 +145,7 @@ final class TagLinkServiceTest extends TestCase
         self::assertTrue($again->isFailure());
         self::assertSame('This connection tag is already linked. Unlink it from its tag first.', $again->getMessage());
         self::assertSame('Restore the tag before linking it to a connection.', $this->service->link(2, 2, 'keep-forever', 'inbound')->getMessage());
-        self::assertSame('Choose Pull or Both Ways.', $this->service->link(1, 2, 'keep-forever', 'outbound')->getMessage());
+        self::assertSame(NameMark::fromStars('Choose Pull or *Both Ways*.'), $this->service->link(1, 2, 'keep-forever', 'outbound')->getMessage());
         self::assertSame('Name the connection tag to link.', $this->service->link(1, 2, '  ', 'inbound')->getMessage());
         self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM tag_mappings'));
     }
@@ -259,7 +260,7 @@ final class TagLinkServiceTest extends TestCase
 
         $pull = $this->service->link(1, 1, 'anime', 'inbound');
         self::assertTrue($pull->isFailure());
-        self::assertSame('Sonarr A has no tag named anime. Choose Both Ways to create it there.', $pull->getMessage());
+        self::assertSame(NameMark::fromStars('Sonarr A has no tag named anime. Choose *Both Ways* to create it there.'), $pull->getMessage());
         $changed = $this->service->setDirection($mappingId, 'inbound');
         self::assertTrue($changed->isSuccess(), $changed->getMessage());
         self::assertSame(1, $changed->getValue());
@@ -301,7 +302,7 @@ final class TagLinkServiceTest extends TestCase
             $refused = $this->service->setDirectionsForConnection($connection, $ids, $direction);
             self::assertTrue($refused->isFailure());
             self::assertSame(\App\Core\Models\ResultSubtype::InvalidArgumentFailure, $refused->getSubtype());
-            self::assertSame('Choose links and Pull or Both Ways.', $refused->getMessage());
+            self::assertSame(NameMark::fromStars('Choose links and Pull or *Both Ways*.'), $refused->getMessage());
             self::assertSame([['inbound']], $this->rows('SELECT direction FROM tag_mappings'));
         }
     }

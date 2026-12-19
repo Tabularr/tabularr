@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Presenters;
 
+use App\Core\Utils\NameMark;
 use App\Web\Config\Icon;
 use App\Web\Presenters\StatusCallout;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -28,6 +29,16 @@ final class StatusCalloutTest extends TestCase
         self::assertSame(
             '<div class="callout' . $toneClass . ' callout--sm">' . $icon->html() . '<span>&lt;b&gt;&quot;tag&quot;&lt;/b&gt;</span></div>',
             StatusCallout::html($tone, '<b>"tag"</b>'),
+        );
+    }
+
+    /** A name the message marks is drawn as a name, and the rest of the message is escaped. */
+    public function testANameTheMessageMarksIsDrawnAsAName(): void
+    {
+        self::assertSame(
+            '<div class="callout callout--warning callout--sm">' . Icon::StatusWarning->html()
+            . '<span>Create &lt;it&gt; under <span class="option-name">Custom Formats</span>.</span></div>',
+            StatusCallout::html('warning', NameMark::fromStars('Create <it> under *Custom Formats*.')),
         );
     }
 

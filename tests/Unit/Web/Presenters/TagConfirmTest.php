@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Presenters;
 
+use App\Core\Utils\NameMark;
 use App\Library\TitleTags\Models\TitleTagDeleteImpact;
 use App\Web\Help\HelpDialog;
 use App\Web\Presenters\TagConfirm;
@@ -33,7 +34,7 @@ final class TagConfirmTest extends TestCase
             $confirm['title'], $confirm['message'], $confirm['variant'], $confirm['okLabel'], $confirm['helpDialog'],
         ]);
         self::assertSame([
-            'It is unlinked from Sonarr Main and Plex, whose titles keep the connection tag unless you remove it below. The next sync leaves those connection tags out until you restore them under Skipped.',
+            NameMark::fromStars('It is unlinked from Sonarr Main and Plex, whose titles keep the connection tag unless you remove it below. The next sync leaves those connection tags out until you restore them under *Skipped*.'),
             'The rule Anime rule adds only this tag, so it is deleted.',
             'Its workspace is deleted.',
         ], $confirm['list']);
@@ -82,10 +83,10 @@ final class TagConfirmTest extends TestCase
         $pull = TagConfirm::editorUnlink($editor, $pulling);
 
         self::assertSame(['Unlink from Sonarr Main', 'Needs review stays on its titles here, with its other links.'], [$push['title'], $push['message']]);
-        self::assertSame('The next sync skips “anime” until you restore it from Sonarr Main → Skipped.', $push['detail']);
+        self::assertSame(NameMark::fromStars('The next sync skips “anime” until you restore it from Sonarr Main → *Skipped*.'), $push['detail']);
         self::assertIsArray($push['checkbox']);
         self::assertSame('Also remove it from the titles in Sonarr', $push['checkbox']['label']);
-        self::assertSame('The next sync skips “anime-key” until you restore it from Plex → Skipped.', $pull['detail']);
+        self::assertSame(NameMark::fromStars('The next sync skips “anime-key” until you restore it from Plex → *Skipped*.'), $pull['detail']);
         self::assertNull($pull['checkbox']);
     }
 

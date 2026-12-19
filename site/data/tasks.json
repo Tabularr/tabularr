@@ -3615,7 +3615,7 @@
                 },
                 {
                     "reason": "Its locks are on another media server",
-                    "when": "The connection reaches another server than the one Tabularr locked the series or movie on, by the ID the server gives itself, which Plex calls its machine identifier. Nothing there is unlocked, and the locks stay in the record until that server answers at the connection again, or until Forget Earlier Server in Settings → Connections forgets them."
+                    "when": "The connection reaches another server than the one Tabularr locked the series or movie on, by the ID the server gives itself, which Plex calls its machine identifier. Nothing there is unlocked, and the locks stay in the record until that server answers at the connection again, or until Forget Earlier Server in *Settings → Connections* forgets them."
                 },
                 {
                     "reason": "{server} was not asked",
@@ -5900,7 +5900,7 @@
                 },
                 {
                     "reason": "Tesseract's {language} model is not installed",
-                    "when": "The model of the language of every image-based subtitle track is not installed. The result says which button on Settings → Media Tools installs it."
+                    "when": "The model of the language of every image-based subtitle track is not installed. The result says which button on *Settings → Media Tools* installs it."
                 },
                 {
                     "reason": "Every image-based subtitle track already has the SRT track an earlier run added",
@@ -6753,7 +6753,7 @@
                     "key": "long_names",
                     "label": "Long Name Handling",
                     "type": "select",
-                    "description": "A new name longer than a file name can hold, which is 255 characters on a local Windows drive and 255 bytes on Linux, on macOS, and on a network share, or a path past the Windows Path Limit under Fit Windows Paths, is shortened or refused. File Naming Setting follows Settings → File Naming → Long Name Handling.",
+                    "description": "A new name longer than a file name can hold, which is 255 characters on a local Windows drive and 255 bytes on Linux, on macOS, and on a network share, or a path past the Windows Path Limit under Fit Windows Paths, is shortened or refused. File Naming Setting follows *Settings → File Naming → Long Name Handling*.",
                     "default": "app_setting",
                     "names": [
                         "File Naming Setting",
@@ -10814,7 +10814,7 @@
         },
         "54e25720": {
             "label": "Compress Update Backups",
-            "description": "Each backup that Tabularr made before an update changed the database is compressed in the backup folder, unless *Compress Backups* is off on the Settings → Backups page. The update leaves the backup uncompressed, so Tabularr serves its pages again sooner.",
+            "description": "Each backup that Tabularr made before an update changed the database is compressed in the backup folder, unless *Compress Backups* is off on the *Settings → Backups* page. The update leaves the backup uncompressed, so Tabularr serves its pages again sooner.",
             "notice": "",
             "category": "system",
             "labels": [
@@ -12484,7 +12484,7 @@
                     "key": "cover_source",
                     "label": "Cover Source",
                     "type": "select",
-                    "description": "*Folder Image First* takes the image in the album folder, such as cover.jpg or folder.jpg, and otherwise the album cover from the artwork sources in the order of *Metadata Priority* on the Settings → Metadata page, and then the cover embedded in another file of the album.",
+                    "description": "*Folder Image First* takes the image in the album folder, such as cover.jpg or folder.jpg, and otherwise the album cover from the artwork sources in the order of *Metadata Priority* on the *Settings → Metadata* page, and then the cover embedded in another file of the album.",
                     "default": "folder_first",
                     "names": [
                         "Folder Image First"
@@ -14629,7 +14629,7 @@
         },
         "8edff3d9": {
             "label": "Back Up Database",
-            "description": "The library database is copied with SQLite's VACUUM INTO, checked for damage, and compressed unless *Compress Backups* is off on the Settings → Backups page. The oldest backups beyond the *Retention Count* are then deleted. The run history and caches in runtime.db are left out.",
+            "description": "The library database is copied with SQLite's VACUUM INTO, checked for damage, and compressed unless *Compress Backups* is off on the *Settings → Backups* page. The oldest backups beyond the *Retention Count* are then deleted. The run history and caches in runtime.db are left out.",
             "notice": "",
             "category": "system",
             "labels": [],
@@ -15810,7 +15810,7 @@
         },
         "aa11a5b7": {
             "label": "Clean Up Tabularr Data",
-            "description": "Data folder cleanup caps raw runtime logs, removes abandoned worker temp folders and HLS sessions, expires idle sessions, cached artwork, and icons, and deletes artifacts of retired components. It deletes the unfinished output of tasks that died from the .tmp folders beside library files, applies trash retention, which is off by default, records the drive each trash copy is on, and measures folder sizes for Settings → Status.",
+            "description": "Data folder cleanup caps raw runtime logs, removes abandoned worker temp folders and HLS sessions, expires idle sessions, cached artwork, and icons, and deletes artifacts of retired components. It deletes the unfinished output of tasks that died from the .tmp folders beside library files, applies trash retention, which is off by default, records the drive each trash copy is on, and measures folder sizes for *Settings → Status*.",
             "notice": "",
             "category": "system",
             "labels": [],
@@ -17030,7 +17030,7 @@
         },
         "b4631100": {
             "label": "Purge Scanned Data",
-            "description": "The scanned data of one library, one library path, a work folder, the files no library claims, the empty titles, or the albums without audio or video is deleted for good, a library a batch at a time. The libraries, their settings, the files on disk, and the copies in the trash stay. It starts once you confirm a purge on the Settings → Libraries page or the Settings → Database page.",
+            "description": "The scanned data of one library, one library path, a work folder, the files no library claims, the empty titles, or the albums without audio or video is deleted for good, a library a batch at a time. The libraries, their settings, the files on disk, and the copies in the trash stay. It starts once you confirm a purge on the *Settings → Libraries* page or the *Settings → Database* page.",
             "notice": "",
             "category": "system",
             "labels": [],
@@ -17366,7 +17366,7 @@
                     "key": "long_names",
                     "label": "Long Name Handling",
                     "type": "select",
-                    "description": "A new name longer than a file name can hold, which is 255 characters on a local Windows drive and 255 bytes on Linux, on macOS, and on a network share, or a path past the Windows Path Limit under Fit Windows Paths, is shortened or refused. File Naming Setting follows Settings → File Naming → Long Name Handling.",
+                    "description": "A new name longer than a file name can hold, which is 255 characters on a local Windows drive and 255 bytes on Linux, on macOS, and on a network share, or a path past the Windows Path Limit under Fit Windows Paths, is shortened or refused. File Naming Setting follows *Settings → File Naming → Long Name Handling*.",
                     "default": "app_setting",
                     "names": [
                         "File Naming Setting",
@@ -17853,11 +17853,11 @@
             ],
             "own_skips": [
                 {
-                    "reason": "1 ASS subtitle is styled; Convert Styled ASS Tracks is off",
+                    "reason": "1 ASS subtitle is styled; *Convert Styled ASS Tracks* is off",
                     "when": "No track gets an SRT track, and the one ASS track uses positioning, animation, or a style of its own, which SRT cannot keep, with *Convert Styled ASS Tracks* off."
                 },
                 {
-                    "reason": "{count} ASS subtitles are styled; Convert Styled ASS Tracks is off",
+                    "reason": "{count} ASS subtitles are styled; *Convert Styled ASS Tracks* is off",
                     "when": "No track gets an SRT track, and this many ASS tracks use positioning, animation, or a style of their own, which SRT cannot keep, with *Convert Styled ASS Tracks* off."
                 },
                 {
@@ -18171,7 +18171,7 @@
                     "key": "artwork_source",
                     "label": "Artwork Source",
                     "type": "select",
-                    "description": "Automatic takes each image from the first source that has it: media managers and media servers in the order of *Metadata Priority* on the Settings → Metadata page, then metadata providers, then, for an album, the cover embedded in its music files. A named source is the only one asked, with no fallback to another.",
+                    "description": "Automatic takes each image from the first source that has it: media managers and media servers in the order of *Metadata Priority* on the *Settings → Metadata* page, then metadata providers, then, for an album, the cover embedded in its music files. A named source is the only one asked, with no fallback to another.",
                     "default": "automatic",
                     "heading": "Source and Location",
                     "names": [
@@ -19906,7 +19906,7 @@
         },
         "cf3a9da4": {
             "label": "Set Languages of Undetermined Audio Tracks",
-            "description": "An audio track tagged undetermined takes the title's original language when a media manager confirms it, or the language it speaks when the speech language model from Settings → Media Tools hears it, in MKV, MP4, and M4V files. Every other undetermined track is listed with why it was left.",
+            "description": "An audio track tagged undetermined takes the title's original language when a media manager confirms it, or the language it speaks when the speech language model from *Settings → Media Tools* hears it, in MKV, MP4, and M4V files. Every other undetermined track is listed with why it was left.",
             "notice": "",
             "category": "audio",
             "labels": [
@@ -20153,7 +20153,7 @@
                     "key": "long_names",
                     "label": "Long Name Handling",
                     "type": "select",
-                    "description": "A new name longer than a file name can hold, which is 255 characters on a local Windows drive and 255 bytes on Linux, on macOS, and on a network share, or a path past the Windows Path Limit under Fit Windows Paths, is shortened or refused. File Naming Setting follows Settings → File Naming → Long Name Handling.",
+                    "description": "A new name longer than a file name can hold, which is 255 characters on a local Windows drive and 255 bytes on Linux, on macOS, and on a network share, or a path past the Windows Path Limit under Fit Windows Paths, is shortened or refused. File Naming Setting follows *Settings → File Naming → Long Name Handling*.",
                     "default": "app_setting",
                     "names": [
                         "File Naming Setting",
@@ -20891,7 +20891,7 @@
                     "key": "long_names",
                     "label": "Long Name Handling",
                     "type": "select",
-                    "description": "A new name longer than a file name can hold, which is 255 characters on a local Windows drive and 255 bytes on Linux, on macOS, and on a network share, or a path past the Windows Path Limit under Fit Windows Paths, is shortened or refused. File Naming Setting follows Settings → File Naming → Long Name Handling.",
+                    "description": "A new name longer than a file name can hold, which is 255 characters on a local Windows drive and 255 bytes on Linux, on macOS, and on a network share, or a path past the Windows Path Limit under Fit Windows Paths, is shortened or refused. File Naming Setting follows *Settings → File Naming → Long Name Handling*.",
                     "default": "app_setting",
                     "names": [
                         "File Naming Setting",
@@ -24171,7 +24171,7 @@
                     "key": "long_names",
                     "label": "Long Name Handling",
                     "type": "select",
-                    "description": "A new name longer than a file name can hold, which is 255 characters on a local Windows drive and 255 bytes on Linux, on macOS, and on a network share, or a path past the Windows Path Limit under Fit Windows Paths, is shortened or refused. File Naming Setting follows Settings → File Naming → Long Name Handling.",
+                    "description": "A new name longer than a file name can hold, which is 255 characters on a local Windows drive and 255 bytes on Linux, on macOS, and on a network share, or a path past the Windows Path Limit under Fit Windows Paths, is shortened or refused. File Naming Setting follows *Settings → File Naming → Long Name Handling*.",
                     "default": "app_setting",
                     "names": [
                         "File Naming Setting",
@@ -24309,7 +24309,7 @@
                     "key": "long_names",
                     "label": "Long Name Handling",
                     "type": "select",
-                    "description": "A new name longer than a file name can hold, which is 255 characters on a local Windows drive and 255 bytes on Linux, on macOS, and on a network share, or a path past the Windows Path Limit under Fit Windows Paths, is shortened or refused. File Naming Setting follows Settings → File Naming → Long Name Handling.",
+                    "description": "A new name longer than a file name can hold, which is 255 characters on a local Windows drive and 255 bytes on Linux, on macOS, and on a network share, or a path past the Windows Path Limit under Fit Windows Paths, is shortened or refused. File Naming Setting follows *Settings → File Naming → Long Name Handling*.",
                     "default": "app_setting",
                     "names": [
                         "File Naming Setting",
@@ -25614,7 +25614,7 @@
                 },
                 {
                     "reason": "Its locks are on another media server",
-                    "when": "The connection reaches another server than the one Tabularr locked the series or movie on, by the ID the server gives itself, which Plex calls its machine identifier. Nothing there is unlocked, and the locks stay in the record until that server answers at the connection again, or until Forget Earlier Server in Settings → Connections forgets them."
+                    "when": "The connection reaches another server than the one Tabularr locked the series or movie on, by the ID the server gives itself, which Plex calls its machine identifier. Nothing there is unlocked, and the locks stay in the record until that server answers at the connection again, or until Forget Earlier Server in *Settings → Connections* forgets them."
                 },
                 {
                     "reason": "{server} was not asked",
@@ -26295,7 +26295,7 @@
                     "key": "long_names",
                     "label": "Long Name Handling",
                     "type": "select",
-                    "description": "A new name longer than a file name can hold, which is 255 characters on a local Windows drive and 255 bytes on Linux, on macOS, and on a network share, or a path past the Windows Path Limit under Fit Windows Paths, is shortened or refused. File Naming Setting follows Settings → File Naming → Long Name Handling.",
+                    "description": "A new name longer than a file name can hold, which is 255 characters on a local Windows drive and 255 bytes on Linux, on macOS, and on a network share, or a path past the Windows Path Limit under Fit Windows Paths, is shortened or refused. File Naming Setting follows *Settings → File Naming → Long Name Handling*.",
                     "default": "app_setting",
                     "names": [
                         "File Naming Setting",

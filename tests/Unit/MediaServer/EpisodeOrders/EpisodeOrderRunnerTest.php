@@ -8,6 +8,7 @@ use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionChange;
 use App\Core\Models\LogLevel;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\RowCast;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlanner;
@@ -525,7 +526,7 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
 
         $saves = (new WatchHistoryStore($this->logger))->saves();
         self::assertCount(1, $saves);
-        self::assertSame([['900'], ['Some Show'], 'Set Episode Order in Media Servers, before the change'], [$saves[0]->seriesIds, $saves[0]->titles, $saves[0]->reason]);
+        self::assertSame([['900'], ['Some Show'], NameMark::fromStars('*Set Episode Order in Media Servers*, before the change')], [$saves[0]->seriesIds, $saves[0]->titles, $saves[0]->reason]);
         self::assertSame(['Alex'], $report->unsaved);
     }
 

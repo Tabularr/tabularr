@@ -7,6 +7,7 @@ namespace Tests\Unit\Web\Security;
 use App\Config\Config;
 use App\Core\Health\HealthSeverity;
 use App\Core\Lifecycle\ContainerRuntime;
+use App\Core\Utils\NameMark;
 use App\Web\Security\AuthPolicyFactory;
 use App\Web\Security\RelayedVisitors;
 use App\Web\Security\RelayedVisitorsHealthCheck;
@@ -68,7 +69,7 @@ final class RelayedVisitorsHealthCheckTest extends TestCase
         self::assertTrue($issues[0]->dismissable);
         self::assertNotSame('', $issues[0]->fingerprint);
         self::assertSame($issues[0]->fingerprint, $this->check('forms')->issues()[0]->fingerprint);
-        self::assertStringContainsString('Local Network Only refuses none of them', $issues[0]->message);
+        self::assertStringContainsString(NameMark::fromStars('*Local Network Only* refuses none of them'), $issues[0]->message);
         self::assertStringContainsString('publish the port on 127.0.0.1', $issues[0]->message);
     }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use App\Core\Progress\StageSnapshot;
+use App\Core\Utils\NameMark;
 use App\MediaServer\MetadataLocks\LockedCounts;
 use App\Tasks\Execution\History\TaskMonitorTab;
 use App\Tasks\Jobs\TaskJob;
@@ -508,7 +509,7 @@ final class TaskMonitorModalViewTest extends TestCase
         $link = 'href="/settings/general?setting=library_read_only#safety"';
 
         $html = $this->render('completed', definition: $writing, libraryReadOnly: true);
-        self::assertStringContainsString('Library Access is read only, so Retry is off for this task.', strip_tags($html));
+        self::assertStringContainsString(NameMark::fromStars('*Library Access* is read only, so Retry is off for this task.'), strip_tags($html));
         self::assertStringContainsString($link, $html);
 
         self::assertStringNotContainsString($link, $this->render('completed', definition: $writing));

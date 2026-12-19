@@ -536,7 +536,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
                 // The notes about the search, such as one that a search failed, follow the way to
                 // cut the file, because they say why nothing was found.
                 $skip = TaskSkip::of(self::UNCONFIRMED_CUT, times: $times)
-                    ->withDetail(FileReportDetail::text(sprintf(NameMark::fromStars('Turn on *Allow Unconfirmed Cuts* to cut it at %s, or set the cuts yourself with %s.'), $share, self::CHOOSE_CUTS)));
+                    ->withDetail(FileReportDetail::text(sprintf(NameMark::fromStars('Turn on *Allow Unconfirmed Cuts* to cut it at %s, or set the cuts yourself with %s.'), $share, NameMark::of(self::CHOOSE_CUTS))));
                 foreach ($plan->notes as $note) {
                     $skip = $skip->withDetail(FileReportDetail::text($note));
                 }

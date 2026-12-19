@@ -13,6 +13,7 @@ use App\Web\Config\Icon;
 use App\Web\Config\TitleTagViews;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\SearchField;
 use App\Web\Presenters\ServiceMark;
 use App\Web\Presenters\StateDot;
@@ -282,7 +283,7 @@ if ($switches !== []) {
             </div>
             <?php if ($notice !== ''): ?>
                 <?= Callout::html(
-                    ViewEscape::escape($notice),
+                    OptionName::marked($notice),
                     $noticeIsError ? CalloutTone::Danger : CalloutTone::Success,
                     $noticeIsError ? Icon::StatusError : Icon::StatusSuccess,
                     attributes: ['role' => 'status'],

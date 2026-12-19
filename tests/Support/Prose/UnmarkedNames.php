@@ -108,9 +108,9 @@ final class UnmarkedNames
 
     /**
      * Whether an exception allows the name in a text, which it does when the text holds its words,
-     * or when the text is on its page.
+     * or when the text is on its page. `JoinedTexts` asks it for a page's path a sentence joins.
      */
-    private function allows(string $name, string $plain, string $file): bool
+    public function allows(string $name, string $plain, string $file): bool
     {
         foreach ($this->exceptions as $index => $exception) {
             if (!in_array($name, (array) $exception['name'], true)) {

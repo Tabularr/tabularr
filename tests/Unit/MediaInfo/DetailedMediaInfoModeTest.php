@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\MediaInfo;
 
 use App\Config\SettingsRegistry;
+use App\Core\Utils\NameMark;
 use App\MediaInfo\DetailedMediaInfoMode;
 use App\MediaInfo\MediaInfoParseSpeed;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -44,7 +45,7 @@ final class DetailedMediaInfoModeTest extends TestCase
     {
         self::assertSame('Automatic', DetailedMediaInfoMode::Automatic->label());
         self::assertSame(
-            'When a scan finds up to 100 new files, it reads the Detailed MediaInfo of each one right away. When it finds more, it reads them fast so they appear sooner, and Tabularr reads the Detailed MediaInfo in the background, newest files first.',
+            NameMark::fromStars('When a scan finds up to 100 new files, it reads the *Detailed MediaInfo* of each one right away. When it finds more, it reads them fast so they appear sooner, and Tabularr reads the *Detailed MediaInfo* in the background, newest files first.'),
             DetailedMediaInfoMode::Automatic->description(),
         );
     }

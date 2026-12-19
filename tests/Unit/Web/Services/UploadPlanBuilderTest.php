@@ -9,6 +9,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
@@ -114,7 +115,7 @@ final class UploadPlanBuilderTest extends TestCase
 
         self::assertTrue($result->isFailure());
         self::assertSame(
-            'One of the files is already in this folder. Choose Replace Existing Files or Keep Both Files to upload it.',
+            NameMark::fromStars('One of the files is already in this folder. Choose *Replace Existing Files* or *Keep Both Files* to upload it.'),
             $result->getMessage(),
         );
     }
@@ -131,7 +132,7 @@ final class UploadPlanBuilderTest extends TestCase
 
         self::assertTrue($result->isFailure());
         self::assertSame(
-            '4 of the files are already in this folder. Choose Replace Existing Files or Keep Both Files to upload them.',
+            NameMark::fromStars('4 of the files are already in this folder. Choose *Replace Existing Files* or *Keep Both Files* to upload them.'),
             $result->getMessage(),
         );
     }
@@ -211,7 +212,7 @@ final class UploadPlanBuilderTest extends TestCase
         self::assertTrue($result->isFailure());
         self::assertSame(
             'a.mkv belongs to a title the safety policy "Keep it" protects, so it cannot be replaced. '
-            . 'Choose Keep Both Files to upload it under a new name.',
+            . NameMark::fromStars('Choose *Keep Both Files* to upload it under a new name.'),
             $result->getMessage(),
         );
     }

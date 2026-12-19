@@ -10,6 +10,7 @@ use App\Web\Config\SettingsDestination;
 use App\Web\Presenters\AppLink;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ServiceMark;
 use App\Web\Presenters\StateDot;
 use App\Web\Presenters\StateDotTone;
@@ -111,7 +112,7 @@ require __DIR__ . '/_header-sub.php';
             <div class="ttag-sync-app-foot">
                 <span class="ttag-sync-app-count"><?= ViewEscape::escape($count) ?></span>
                 <?php if (isset($notices[$id])): ?>
-                    <span class="ttag-sync-app-when"><?= ViewEscape::escape($notices[$id]) ?></span>
+                    <span class="ttag-sync-app-when"><?= OptionName::marked($notices[$id]) ?></span>
                 <?php elseif ($mode === TagSyncMode::Review && $card->reviewCount !== null && $card->reviewCount > 0): ?>
                     <a class="ttag-sync-app-when ttag-sync-app-when--review" href="<?= ViewEscape::escape(AppLink::url(SettingsDestination::Tags, query: ['view' => 'review'])) ?>"
                        hx-get="/partials/tags/view?view=review" hx-target="#ttag-pane" hx-swap="outerHTML"
@@ -129,7 +130,7 @@ require __DIR__ . '/_header-sub.php';
                 <?php endif; ?>
             </div>
             <?php if (isset($errors[$id])): ?>
-                <p class="ttag-sync-app-error" role="alert"><?= ViewEscape::escape($errors[$id]) ?></p>
+                <p class="ttag-sync-app-error" role="alert"><?= OptionName::marked($errors[$id]) ?></p>
             <?php elseif ($state === 'error'): ?>
                 <p class="ttag-sync-app-error"<?= ValueTitle::attribute((string) $lastError) ?>><?= ViewEscape::escape((string) $lastError) ?></p>
             <?php elseif ($card->reviewError !== null): ?>

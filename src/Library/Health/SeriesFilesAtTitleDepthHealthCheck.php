@@ -172,6 +172,6 @@ final readonly class SeriesFilesAtTitleDepthHealthCheck implements HealthCheck, 
             . ' instead of inside a series folder becomes a title of its own, with no series and no episodes. '
             . implode(' ', $sentences)
             . ' Move each file into a folder named for its series. When the path keeps its series at another depth,'
-            . ' edit the library path on the ' . SettingsPath::Libraries->value . ' page and choose that depth for its Series Folders.';
+            . ' edit the library path on the ' . NameMark::of(SettingsPath::Libraries->value) . ' page and choose that depth for its ' . NameMark::of('Series Folders') . '.';
     }
 }

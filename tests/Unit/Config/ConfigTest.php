@@ -8,6 +8,7 @@ use App\Config\AppDataRoot;
 use App\Config\Config;
 use App\Config\ConfigSchema;
 use App\Config\SettingsRegistry;
+use App\Core\Utils\NameMark;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -389,7 +390,7 @@ final class ConfigTest extends TestCase
             file_put_contents($this->configPath, json_encode($document, JSON_THROW_ON_ERROR));
 
             self::assertSame(
-                [$expected, 'set on the Scanning settings page'],
+                [$expected, NameMark::fromStars('set on the *Scanning* settings page')],
                 (new Config([], $this->configPath))->scanLanesAtOnce(),
                 'stored ' . $stored,
             );

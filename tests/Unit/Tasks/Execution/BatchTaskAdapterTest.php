@@ -7,6 +7,7 @@ namespace Tests\Unit\Tasks\Execution;
 use App\Config\Cli\RunOptions;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Scheduling\ScheduledTaskLauncher;
 use App\Tasks\Batch\Contracts\ProcessorInterface;
@@ -307,7 +308,7 @@ final class BatchTaskAdapterTest extends TestCase
             $context = new TaskExecutionContext(1, TaskKeys::of(ConvertToMp4::class), ['target_paths' => $paths], [], null);
             $refused = $adapter->validate($context);
             self::assertTrue($refused->isInvalidArgumentFailure());
-            self::assertSame('This task needs a path. Add one under Target Paths.', $refused->getMessage());
+            self::assertSame(NameMark::fromStars('This task needs a path. Add one under *Target Paths*.'), $refused->getMessage());
             self::assertSame(LogLevel::Warning, $refused->getLogLevel(), 'A schedule that runs on nothing keeps its Events row.');
         }
         $context = new TaskExecutionContext(1, TaskKeys::of(ConvertToMp4::class), ['target_paths' => [9 => 123]], [], null);

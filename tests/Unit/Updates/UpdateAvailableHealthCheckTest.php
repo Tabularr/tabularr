@@ -72,7 +72,7 @@ final class UpdateAvailableHealthCheckTest extends TestCase
             [$issue->key, $issue->severity, $issue->dismissable, $issue->fingerprint, $issue->title],
         );
         self::assertSame(
-            'This installation runs ' . AppVersion::full() . '. ' . NameMark::fromStars('Choose the *Install Update* button in ') . 'the Updates section of the Status page in Settings to install it.',
+            'This installation runs ' . AppVersion::full() . '. ' . NameMark::fromStars('Choose the *Install Update* button in ') . NameMark::fromStars('the *Updates* section of the *Status* page in *Settings* to install it.'),
             $issue->message,
         );
     }
@@ -98,10 +98,10 @@ final class UpdateAvailableHealthCheckTest extends TestCase
     /** @return iterable<string, array{bool, ?string, string, string}> */
     public static function howItInstalls(): iterable
     {
-        yield 'a Windows install that runs Setup itself' => [true, null, 'https://example.test/files/setup.exe', NameMark::fromStars('Choose the *Install Update* button in ') . 'the Updates section of the Status page in Settings to install it.'];
-        yield 'a Windows service that asks the tray icon' => [true, 'not elevated', 'https://example.test/files/setup.exe', NameMark::fromStars('Choose the *Install Update* button in ') . 'the Updates section of the Status page in Settings to install it.'];
-        yield 'a release with no file for this computer' => [true, null, '', 'The Updates section of the Status page in Settings says how to install it.'];
-        yield 'a Linux package' => [false, null, 'https://example.test/files/tabularr_999.0.0-beta_amd64.deb', 'The Updates section of the Status page in Settings says how to install it.'];
+        yield 'a Windows install that runs Setup itself' => [true, null, 'https://example.test/files/setup.exe', NameMark::fromStars('Choose the *Install Update* button in ') . NameMark::fromStars('the *Updates* section of the *Status* page in *Settings* to install it.')];
+        yield 'a Windows service that asks the tray icon' => [true, 'not elevated', 'https://example.test/files/setup.exe', NameMark::fromStars('Choose the *Install Update* button in ') . NameMark::fromStars('the *Updates* section of the *Status* page in *Settings* to install it.')];
+        yield 'a release with no file for this computer' => [true, null, '', NameMark::fromStars('The *Updates* section of the *Status* page in *Settings* says how to install it.')];
+        yield 'a Linux package' => [false, null, 'https://example.test/files/tabularr_999.0.0-beta_amd64.deb', NameMark::fromStars('The *Updates* section of the *Status* page in *Settings* says how to install it.')];
     }
 
     /** The message says what Settings, Status offers for this platform, as its update card does. */

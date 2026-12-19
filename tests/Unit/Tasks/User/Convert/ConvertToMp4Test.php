@@ -8,6 +8,7 @@ use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoRecord;
@@ -412,7 +413,7 @@ final class ConvertToMp4Test extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->isSkipped());
-        self::assertSame('MP4 cannot hold subtitle 2 (PGS). Set Incompatible Subtitle Handling to Drop Tracks to convert it without them', $outcome->report?->summary);
+        self::assertSame(NameMark::fromStars('MP4 cannot hold subtitle 2 (PGS). Set *Incompatible Subtitle Handling* to *Drop Tracks* to convert it without them'), $outcome->report?->summary);
     }
 
     /** Drop Tracks converts the same file without the image subtitle. */
@@ -596,7 +597,7 @@ final class ConvertToMp4Test extends TestCase
     {
         foreach ([
             'changed' => 'Converted AVI to MP4', 'dry' => 'Would convert AVI to MP4',
-            'skip' => "Already an MP4, and Required Extensions does not list mp4",
+            'skip' => NameMark::fromStars('Already an MP4, and *Required Extensions* does not list mp4'),
             'source-probe' => 'Could not read the original duration', 'source-duration' => 'Could not read the original duration',
             'output-probe' => 'Could not read the output duration', 'output-duration' => 'Could not read the output duration',
             'remux' => 'Could not remux the file', 'install' => 'Could not install the converted file',

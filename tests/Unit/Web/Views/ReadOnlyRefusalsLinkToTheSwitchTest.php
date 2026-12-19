@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Views;
 
+use App\Core\Utils\NameMark;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
@@ -41,11 +42,11 @@ final class ReadOnlyRefusalsLinkToTheSwitchTest extends TestCase
     public function testTheNoticeShowsOnlyWhileTheInstallIsReadOnly(string $view, array $data, string $consequence): void
     {
         $readOnly = $this->render($view, $data, true);
-        self::assertStringContainsString('Library Access is read only, so ' . $consequence, strip_tags($readOnly));
+        self::assertStringContainsString(NameMark::fromStars('*Library Access* is read only, so ') . $consequence, strip_tags($readOnly));
         self::assertStringContainsString(self::LINK, $readOnly);
 
         $writable = $this->render($view, $data, false);
-        self::assertStringNotContainsString('Library Access is read only', $writable);
+        self::assertStringNotContainsString(NameMark::fromStars('*Library Access* is read only'), $writable);
         self::assertStringNotContainsString(self::LINK, $writable);
     }
 
@@ -59,7 +60,7 @@ final class ReadOnlyRefusalsLinkToTheSwitchTest extends TestCase
             'maxFiles' => 10,
         ], true);
 
-        self::assertStringContainsString('Library Access is read only, so uploading files is off.', strip_tags($html));
+        self::assertStringContainsString(NameMark::fromStars('*Library Access* is read only, so uploading files is off.'), strip_tags($html));
         self::assertStringContainsString(self::LINK, $html);
         self::assertStringNotContainsString('allow file changes', $html);
 

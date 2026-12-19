@@ -599,7 +599,7 @@ class SettingsBackupController
         $state = TaskLaunchNotice::state($payload);
 
         return Response::html($this->renderActionStatus(
-            TaskLaunchNotice::sentence('Export Library List', $state),
+            TaskLaunchNotice::sentence(NameMark::of('Export Library List'), $state),
             false,
             'backup-actions-status',
             'library-list',
@@ -875,7 +875,7 @@ class SettingsBackupController
         $jobId = Cast::toInt($payload['job_id'] ?? 0);
         $state = TaskLaunchNotice::state($payload);
         $html = $this->renderActionStatus(
-            TaskLaunchNotice::sentence('Optimize Databases', $state),
+            TaskLaunchNotice::sentence(NameMark::of('Optimize Databases'), $state),
             false,
             'maintenance-actions-status',
             'optimize',

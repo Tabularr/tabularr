@@ -87,7 +87,7 @@ final class RebuildFileAddedDatesSystemTaskTest extends LibraryMutationDatabaseT
 
         $finished = $this->runTask(self::reporter(static fn(): bool => false));
 
-        self::assertSame('2 File Added dates changed.', self::closingLine($finished));
+        self::assertSame(NameMark::fromStars('2 *File Added* dates changed.'), self::closingLine($finished));
         self::assertSame($this->fresh(), $this->stored());
         self::assertSame([], $this->owed());
     }

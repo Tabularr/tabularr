@@ -11,7 +11,6 @@ use App\Config\Registry\ProviderAvailability;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
-use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Merge\MetadataSourcePrecedence;
 use App\Library\MetadataChoices\MetadataChoicePart;
@@ -422,7 +421,7 @@ final readonly class MetadataChoiceFields
         if ($part === MetadataChoicePart::FirstSource) {
             $first = $this->sources($kind)[0] ?? '';
 
-            return $first === '' ? NameMark::fromStars('the order of *Metadata Priority*') : OptionName::html(MetadataSourceName::of($first, $kind)) . NameMark::fromStars(', from *Metadata Priority*');
+            return $first === '' ? 'the order of ' . OptionName::html('Metadata Priority') : OptionName::html(MetadataSourceName::of($first, $kind)) . ', from ' . OptionName::html('Metadata Priority');
         }
         if ($part === MetadataChoicePart::OriginalTitle) {
             return OptionName::html($this->valueName($part, $this->config->settingBool('metadata.use_original_title') ? self::YES : self::NO, $kind));

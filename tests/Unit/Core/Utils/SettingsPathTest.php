@@ -73,7 +73,7 @@ final class SettingsPathTest extends TestCase
     /** A path a constant needs is written out of the parts `then()` and `of()` use, so it must read exactly as they would. */
     public function testThePathsWrittenAsConstantsMatchWhatTheMethodsWrite(): void
     {
-        self::assertSame(SettingsPath::FileNaming->then('Long Name Handling'), LongNamePolicy::SETTINGS_REFERENCE);
+        self::assertSame(NameMark::of(SettingsPath::FileNaming->then('Long Name Handling')), LongNamePolicy::SETTINGS_REFERENCE);
         self::assertSame('Set its location under ' . NameMark::of(SettingsPath::Tools->then('Custom Executable Paths')) . '.', ToolAvailability::FIX_HINT);
 
         $radarr = array_values(array_filter(ServarrModule::descriptors(), static fn($type): bool => $type->type === 'radarr'))[0];
