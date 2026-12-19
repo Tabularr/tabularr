@@ -392,6 +392,7 @@ needs no line, because a check finds it by what it does.
 | ESLint | The whole tree. |
 | Stylelint | The stylesheets of the app and the site. |
 | Long share path tests | The tests of the group, when `GATE_LONG_PATH_PHP` is set, as "Long share path tests" describes. |
+| Package PHP tests | The tests of the `package-php` group again, with their children under the Linux package's PHP, when `GATE_PACKAGE_PHP` is set, as "Package PHP tests" describes. |
 
 A check runs them on the changed files, each in one process but Vitest, which takes two. Of Vitest it
 runs the test files whose imports reach a changed file, those that read files and name a changed one,
@@ -686,6 +687,34 @@ Both values belong to the machine, so they live in its environment, never in thi
 `ReachesLongSharePaths` fails a test that reaches a long path without the group, before any
 skip, and `LongSharePathTestsAreGroupedTest` fails a test that skips for the long device
 spelling without it, so a new test cannot leave the group unnoticed.
+
+## Package PHP tests
+
+The Linux packages run the PHP that `deploy/frankenphp.json` pins for them, 8.6.1, while the gate
+runs the PHP of the machine it is on, and what PHP does after a fatal error differs between the two:
+PHP 8.6 frees a function's objects before the shutdown functions run, and 8.5 keeps them. A test of
+what a process does after a fatal error, such as running out of memory, starts its child through
+`Tests\Support\Process\ChildPhp` and carries `#[Group(ChildPhp::GROUP)]`, the `package-php`
+group, so the gate can run it a second time with the child under the package's PHP.
+`StepWatchInAChildProcessTest` and `CliOutOfMemoryLeavesRoomTest` are its tests, and
+`PackagePhpIsThePackagesTest` fails a run whose child runs another PHP than the pinned one.
+
+When `GATE_PACKAGE_PHP` names the package's runtime binary, which a Linux build leaves at
+`deploy/linux/dist/frankenphp-linux-x86_64`, a landing and a check also run
+`vendor/bin/phpunit --group package-php` over the files of the group. PHPUnit runs under the gate's
+own PHP, because the package's runtime carries none of the extensions PHPUnit needs, and each child
+runs as `frankenphp php-cli`. On Windows the binary runs in WSL, so `GATE_PACKAGE_PHP_WSL` names the
+WSL distribution, such as `Debian`, and every path the child gets is written as WSL mounts it. A
+binary that does not exist, or a Windows machine that names no distribution, ends the command with
+exit 3, and a run that skipped every test is a failure. Without `GATE_PACKAGE_PHP` the group runs
+only under the gate's PHP, and the check and the landing each end with a line that says the
+package's PHP did not run.
+
+Both values belong to the machine, so they are set for the user, as "What its programs run in"
+says. To run one test of the group by hand under the package's PHP, set
+`TABULARR_TEST_CHILD_PHP` to the binary and, on Windows, `TABULARR_TEST_CHILD_PHP_WSL` to the
+distribution, in the shell that runs PHPUnit. On this kind of run the five tests took about 10 s, most of it
+in the children's start in WSL.
 
 ## A stalled worker
 

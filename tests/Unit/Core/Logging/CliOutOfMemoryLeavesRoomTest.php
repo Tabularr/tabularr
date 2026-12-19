@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace Tests\Unit\Core\Logging;
 
 use App\Config\AppDataRoot;
-use App\Core\Process\ProcessEnvironment;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Process\ChildPhp;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -16,8 +17,10 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * `bin/_cli_bootstrap.php` logs the fatal error of every bin/ script from the first shutdown
  * function, and a fatal error inside a shutdown function ends the ones after it. A process that ran
  * out of memory has almost none left, so the log line itself ran out, and the update's record of
- * the step that ran out never ran. The first shutdown function gives the process room first.
+ * the step that ran out never ran. The first shutdown function gives the process room first. The
+ * gate runs it under the Linux package's PHP too, as {@see ChildPhp} says.
  */
+#[Group(ChildPhp::GROUP)]
 final class CliOutOfMemoryLeavesRoomTest extends TestCase
 {
     use CreatesTemporaryDirectories;
@@ -28,14 +31,13 @@ final class CliOutOfMemoryLeavesRoomTest extends TestCase
     {
         $root = $this->createTemporaryDirectory('cli-out-of-memory');
         self::assertNotFalse(file_put_contents($root . '/config.json', '{}'));
-        $environment = ProcessEnvironment::forChild([AppDataRoot::ENV_VAR => $root]);
-        self::assertTrue($environment->isSuccess(), $environment->getMessage());
+        [$command, $environment] = ChildPhp::command(self::CHILD, [], ['memory_limit' => '48M'], [AppDataRoot::ENV_VAR => $root]);
         $process = proc_open(
-            [PHP_BINARY, '-d', 'memory_limit=48M', self::CHILD],
+            $command,
             [1 => ['file', $root . '/child.out', 'w'], 2 => ['file', $root . '/child.err', 'w']],
             $pipes,
             null,
-            $environment->getValue(),
+            $environment,
         );
         self::assertIsResource($process);
         $exit = proc_close($process);

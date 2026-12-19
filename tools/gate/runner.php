@@ -502,7 +502,7 @@ final class GateTests
         $grouped = [];
         $skipped = [];
         foreach ($units as $unit) {
-            if (!$unit->isTests() || $unit->name === GateTools::LONG_PATHS) {
+            if (!$unit->isTests() || GateTools::runsUnderAnotherPhp($unit->name)) {
                 continue;
             }
             $grouped += count($unit->files) > 1 ? array_fill_keys($unit->files, true) : [];

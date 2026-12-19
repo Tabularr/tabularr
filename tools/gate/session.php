@@ -235,6 +235,9 @@ final class GateSession
             gate_seconds($outcome->seconds),
             $used === null ? '' : ', ' . round($used['user'] + $used['kernel']) . ' processor seconds',
         );
+        foreach ($outcome->notSetUp as $sentence) {
+            echo 'gate: ', $sentence, "\n";
+        }
         if ($outcome->failures === []) {
             echo "gate: all passed.\n";
 

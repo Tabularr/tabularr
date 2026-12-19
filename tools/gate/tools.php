@@ -47,6 +47,7 @@ final class GateTools
     public const string ESLINT = 'ESLint';
     public const string STYLELINT = 'Stylelint';
     public const string LONG_PATHS = 'long share path tests';
+    public const string PACKAGE_PHP = 'package PHP tests';
     public const string STYLE = 'code style';
 
     /** A busy machine runs a test of two seconds past Vitest's 5 s. A test that hangs still ends. */
@@ -247,6 +248,110 @@ final class GateTools
             limit: 300,
             ids: $ids,
         );
+    }
+
+    /**
+     * The tests whose child processes run under the PHP of the Linux package, which carry
+     * `#[Group('package-php')]`, run a second time with each child under that PHP.
+     *
+     * What PHP does after a fatal error differs between its versions, and the package's PHP is not
+     * the one the gate runs, so a test of a shutdown after a fatal error passes here while the
+     * package fails. `GATE_PACKAGE_PHP` names the package's runtime binary, as
+     * `deploy/linux/dist/frankenphp-linux-x86_64` of a build is, and on Windows
+     * `GATE_PACKAGE_PHP_WSL` names the WSL distribution that runs it. PHPUnit itself runs under
+     * the gate's PHP, because the package's runtime carries none of the extensions PHPUnit needs.
+     * Only the files that carry the group are loaded.
+     *
+     * @param list<string> $files every test file of the tree
+     * @param list<string> $ids the tests to run, or none for all
+     */
+    public function packagePhp(array $files, array $ids = []): ?GateUnit
+    {
+        $runtime = GateEnvironment::value('GATE_PACKAGE_PHP');
+        if ($runtime === '') {
+            return null;
+        }
+        if (!is_file($runtime)) {
+            throw new GateRefusal('GATE_PACKAGE_PHP names ' . $runtime . ', which does not exist.');
+        }
+        $distribution = GateEnvironment::value('GATE_PACKAGE_PHP_WSL');
+        if (DIRECTORY_SEPARATOR === '\\' && $distribution === '') {
+            throw new GateRefusal('GATE_PACKAGE_PHP names the Linux runtime ' . $runtime . ', which runs on Windows only in WSL, and GATE_PACKAGE_PHP_WSL names no WSL distribution.');
+        }
+        $grouped = array_values(array_filter(
+            $files,
+            fn(string $file): bool => str_contains((string) file_get_contents($this->tree . '/' . $file), 'Group(ChildPhp::GROUP)'),
+        ));
+        if ($grouped === []) {
+            return null;
+        }
+        $work = $this->work . '/package-php-' . bin2hex(random_bytes(3));
+        @mkdir($work, 0777, true);
+        file_put_contents($work . '/files.txt', implode("\n", array_map(fn(string $file): string => str_replace('/', DIRECTORY_SEPARATOR, $this->tree . '/' . $file), $grouped)) . "\n");
+        file_put_contents($work . '/ids.txt', implode("\n", $ids) . "\n");
+
+        return new GateUnit(
+            self::PACKAGE_PHP,
+            [
+                PHP_BINARY, '-d', 'auto_prepend_file=' . __DIR__ . '/record/prepend.php',
+                'vendor/bin/phpunit', '--extension', 'GateReport', '--no-progress', '--colors=never', '--cache-directory', $work . '/cache',
+                '--group', 'package-php', '--test-files-file', $work . '/files.txt',
+                ...($ids === [] ? [] : ['--test-id-filter-file', $work . '/ids.txt']),
+            ],
+            $work,
+            $grouped,
+            expected: 20,
+            environment: [
+                'TABULARR_GATE_REPORT' => $work . '/report.jsonl', 'TABULARR_QUEUED_RUN' => '1', 'XDEBUG_MODE' => 'off',
+                'TABULARR_TEST_CHILD_PHP' => $runtime, 'TABULARR_TEST_CHILD_PHP_WSL' => $distribution,
+            ],
+            limit: 300,
+            ids: $ids,
+        );
+    }
+
+    /** Whether `$name` is a run of grouped tests under another PHP than the gate's own. */
+    public static function runsUnderAnotherPhp(string $name): bool
+    {
+        return $name === self::LONG_PATHS || $name === self::PACKAGE_PHP;
+    }
+
+    /**
+     * The run of grouped tests under another PHP that `$name` names, again.
+     *
+     * @param list<string> $files every test file of the tree
+     * @param list<string> $ids the tests to run, or none for all
+     */
+    public function underAnotherPhp(string $name, array $files, array $ids = []): ?GateUnit
+    {
+        return $name === self::PACKAGE_PHP ? $this->packagePhp($files, $ids) : $this->longPaths($files, $ids);
+    }
+
+    /**
+     * Why a run of grouped tests under another PHP ran nothing, which is a failure, because that
+     * PHP then checked nothing.
+     */
+    public static function skippedAllBecause(string $name): string
+    {
+        return $name === self::PACKAGE_PHP
+            ? 'every test skipped, so no test ran its child under the PHP that GATE_PACKAGE_PHP names.'
+            : 'every test skipped, so the PHP that GATE_LONG_PATH_PHP names opened no long share path.';
+    }
+
+    /**
+     * The runs under another PHP that this machine does not set up, each as the sentence the
+     * report gives, because a check that did not run must not read as one that passed.
+     *
+     * @param list<string> $files every test file of the tree
+     * @return list<string>
+     */
+    public function notSetUp(array $files): array
+    {
+        $grouped = array_filter($files, fn(string $file): bool => str_contains((string) file_get_contents($this->tree . '/' . $file), 'Group(ChildPhp::GROUP)'));
+
+        return GateEnvironment::value('GATE_PACKAGE_PHP') === '' && $grouped !== []
+            ? ['The ' . count($grouped) . ' test files of the package-php group did not run their children under the Linux package\'s PHP, because GATE_PACKAGE_PHP is not set on this machine.']
+            : [];
     }
 
     /**

@@ -6,7 +6,9 @@ namespace Tests\Integration\Core\Database\Migration;
 
 use App\Core\Database\Migration\MigrationState;
 use App\Core\Database\Migration\MigrationStatus;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Process\ChildPhp;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -16,8 +18,11 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * and a step that runs out of the memory_limit is named, with the reason in words, in the log and
  * in the update's record, from the shutdown of a child process whose memory_limit is 32 MB. The
  * record is written with 8 MB of new memory, as the update's process needs to resolve its event
- * flusher and land the error on the Events page after PHP ran out.
+ * flusher and land the error on the Events page after PHP ran out. The gate runs it under the
+ * Linux package's PHP too, as {@see ChildPhp} says, because PHP 8.6 frees what a shutdown function
+ * reaches earlier than 8.5 does.
  */
+#[Group(ChildPhp::GROUP)]
 final class StepWatchInAChildProcessTest extends TestCase
 {
     use CreatesTemporaryDirectories;
@@ -58,8 +63,8 @@ final class StepWatchInAChildProcessTest extends TestCase
     /** @return array{int, list<array{level: string, message: string}>} */
     private function child(string $mode, string $statePath): array
     {
-        $command = [PHP_BINARY, '-d', 'memory_limit=32M', dirname(__DIR__, 4) . '/Support/Migration/run_step_watch.php', $mode, $statePath];
-        $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        [$command, $environment] = ChildPhp::command(dirname(__DIR__, 4) . '/Support/Migration/run_step_watch.php', [$mode, $statePath], ['memory_limit' => '32M']);
+        $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $environment);
         self::assertIsResource($process);
         $out = (string) stream_get_contents($pipes[1]);
         stream_get_contents($pipes[2]);

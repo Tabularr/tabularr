@@ -346,7 +346,7 @@ final class GateLanding
                 $merge['renumbered'] === [] ? '' : "\nIt renumbered the steps whose numbers " . $repository->target . ' already held'
                     . (preg_grep('/^Joined: /', $merge['renumbered']) === [] ? '' : ', and joined the schema files both sides added to') . ":\n  " . implode("\n  ", $merge['renumbered']),
                 $red === [] ? '' : "\n" . $repository->target . " still fails these, which are no branch's:\n  " . implode("\n  ", $red),
-                $memory === null ? '' : "\n" . $memory,
+                ($memory === null ? '' : "\n" . $memory) . ($outcome->notSetUp === [] ? '' : "\n" . implode("\n", $outcome->notSetUp)),
             ),
         ];
     }
