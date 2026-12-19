@@ -599,7 +599,7 @@ All notable changes to this project are documented here. The format follows
   sound shares the one read and keeps it going. A video with no audio track says so, and a read
   that ends on an error says that the sound could not be read rather than wait.
 
-- **Subtitles — Most Space for Audio Readings holds the speech profiles and the waveforms
+- **Processing — Most Space for Audio Readings holds the speech profiles and the waveforms
   together.** The setting is one space for both, and past it the least recently used of either is
   deleted first, where each had a space of that size of its own.
 
@@ -1188,7 +1188,7 @@ All notable changes to this project are documented here. The format follows
   change.** Shift, Ctrl, or Ctrl and Shift with an arrow key pressed quickly moved a cue only once,
   and after some changes the strip drew its ruler and boxes squeezed into its left edge until it
   was zoomed.
-- **Subtitles — Edit Subtitles reads an SRT file that waits in Staged Files in a Custom Folder.**
+- **UI — Edit Subtitles reads an SRT file that waits in Staged Files in a Custom Folder.**
   While Working File Location is Custom Folder, Edit Cues in Staged Files said the waiting file was
   a link to a file outside every library, and showed no cues, and Save said the file was not in the
   library. The Edit step, the player, and Download now read it there, and Save writes it where it
