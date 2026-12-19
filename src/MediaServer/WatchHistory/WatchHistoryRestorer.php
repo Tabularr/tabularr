@@ -18,9 +18,10 @@ use App\Core\Utils\ResultHandler;
  *
  * A mark goes to the episode the episode map says the file held, else to the same file wherever it
  * is now, else to what stands at its path. One that could reach another episode is left out. A
- * restore after a rename knows where each file went, and puts every mark back on its own file. An
- * item is written only where its state differs, once per state the server keeps, and read again
- * after.
+ * restore after a rename knows where each file went, and puts every mark back on its own file, but
+ * where two libraries show the series in two episode orders, each mark goes to its own episode in
+ * every library that shows it. An item is written only where its state differs, once per state the
+ * server keeps, and read again after.
  */
 final class WatchHistoryRestorer
 {
@@ -31,6 +32,7 @@ final class WatchHistoryRestorer
     private const string ANOTHER = 'The file holds another episode now.';
     private const string SPLIT = 'The server splits the file into other episodes now.';
     private const string NOT_TAKEN = 'The server did not keep it.';
+    private const string NOT_SHOWN = 'No library shows its episode now.';
     private const string NOT_NOTED = 'The data folder took no note of the write, so it was not made.';
     private const string ANOTHER_PERSON = 'The connection signs in as another person than when this history was saved.';
 
@@ -177,7 +179,7 @@ final class WatchHistoryRestorer
     private static function seriesRead(WatchRestoreRun $run): array
     {
         return match (true) {
-            $run->request->movedFiles !== null => $run->save->seriesIds,
+            $run->request->movedFiles !== null || $run->request->byEpisode => $run->save->seriesIds,
             $run->request->seriesIds !== []    => $run->request->seriesIds,
             $run->request->exact && $run->save->isOfTitles() => $run->save->seriesIds,
             default                            => [],
@@ -428,6 +430,9 @@ final class WatchHistoryRestorer
      */
     private function find(WatchRestoreRun $run, WatchAccount $account, array $marks): Result
     {
+        if ($run->request->byEpisode) {
+            return $this->findByEpisode($run, $account, $marks);
+        }
         if ($run->request->movedFiles !== null) {
             return $this->findByFile($run, $account, $marks, $run->request->movedFiles);
         }
@@ -520,6 +525,37 @@ final class WatchHistoryRestorer
         }, $marks));
     }
 
+    /**
+     * The item that shows each mark's own episode now, found by the key the server kept the
+     * episode's state under, which is the same in every library of a server that shares one state
+     * between them. A mark saved without that key goes to the server's own item it was saved from.
+     * An item with no file is shown by no library, so it takes no mark.
+     *
+     * @param list<SavedWatchMark> $marks
+     * @return Result<list<array{SavedWatchMark, WatchItem|null, string}>>
+     */
+    private function findByEpisode(WatchRestoreRun $run, WatchAccount $account, array $marks): Result
+    {
+        $items = $run->seriesItems($account);
+        if ($items->isFailure()) {
+            return $items;
+        }
+        $byKey = [];
+        $byId = [];
+        foreach ($items->getValue() as $item) {
+            if ($item->paths !== []) {
+                $byKey[$item->stateKey] ??= $item;
+                $byId[$item->remoteId] = $item;
+            }
+        }
+
+        return Result::successWithArray(array_map(static function (SavedWatchMark $mark) use ($byKey, $byId): array {
+            $item = $mark->stateKey !== '' ? $byKey[$mark->stateKey] ?? null : $byId[$mark->remoteId] ?? null;
+
+            return [$mark, $item, $item === null ? self::NOT_SHOWN : ''];
+        }, $marks));
+    }
+
     /** @return array{SavedWatchMark, WatchItem|null, string} */
     private static function place(SavedWatchMark $mark, WatchTargets $targets, WatchFileParts $parts): array
     {
@@ -584,12 +620,12 @@ final class WatchHistoryRestorer
                 $action = WatchRestoreAction::OutsideTheSave;
             }
             if ($action !== WatchRestoreAction::Change || $run->request->dryRun) {
-                $run->line(new WatchRestoreLine($account->id, $account->name, $item->label(), $saved, $item->state, $action, want: $decision->want));
+                $run->line(new WatchRestoreLine($account->id, $account->name, $item->label(), $saved, $item->state, $action, want: $decision->want, libraryId: $item->libraryId, stateKey: $item->stateKey));
                 continue;
             }
             $began = $run->clock->now();
             if (!$run->written->begin($account->id, $item, $began)) {
-                $run->line(new WatchRestoreLine($account->id, $account->name, $item->label(), $saved, $item->state, $action, self::NOT_NOTED, $decision->want));
+                $run->line(new WatchRestoreLine($account->id, $account->name, $item->label(), $saved, $item->state, $action, self::NOT_NOTED, $decision->want, $item->libraryId, $item->stateKey));
                 continue;
             }
             $wrote = $run->history->write($run->connection, $run->baseUrl, $account, $item, $decision->want)->log($this->resultHandler, __METHOD__);
@@ -607,7 +643,7 @@ final class WatchHistoryRestorer
         foreach ($written as $remoteId => [$saved, $item, $decision, $problem]) {
             $state = $states[$remoteId] ?? null;
             $problem = $problem !== '' || ($state !== null && WatchRestoreDecision::same($state, $decision->want)) ? $problem : self::NOT_TAKEN;
-            $run->line(new WatchRestoreLine($account->id, $account->name, $item->label(), $saved, $item->state, $decision->action, $problem, $decision->want));
+            $run->line(new WatchRestoreLine($account->id, $account->name, $item->label(), $saved, $item->state, $decision->action, $problem, $decision->want, $item->libraryId, $item->stateKey));
         }
     }
 

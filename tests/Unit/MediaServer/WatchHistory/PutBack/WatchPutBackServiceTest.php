@@ -810,34 +810,66 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
     }
 
     /**
-     * A server that keeps showing the files of two libraries as other episodes is waited for until
-     * the put-back's time is up, and nothing is put back, so the marks are not mixed. The run says
-     * what to do, and another try puts them back.
+     * Two libraries over one folder that number the series in two orders show the renamed files as
+     * other episodes for good, and neither a library scan nor a metadata refresh changes that. After
+     * the one library scan of the series, the put-back stops waiting and puts each mark on its own
+     * episode, by the key the server keeps the episode's state under, in each library that shows
+     * that episode, and says which library holds which order (796, after 783 measured three tries of
+     * 30 minutes that put nothing back on Plex).
      */
-    public function testLibrariesThatKeepShowingAFileAsTwoEpisodesTakeNoMarks(): void
+    public function testLibrariesInTwoOrdersGetEachMarkBackOnItsOwnEpisodeAfterOneLibraryScan(): void
     {
+        $this->server->items = [];
         $this->server->libraries = ['1', '2'];
-        $this->server->add('6101', '/data/Some Show/S01E01.mkv', 1, 1, 'Episode', '5101', series: '901', library: '2');
-        $this->server->add('6102', '/data/Some Show/S01E02.mkv', 1, 2, 'Episode', '5102', series: '901', library: '2');
-        $this->server->mark('1', '5101', new WatchState(true, 1, 100));
-        $this->server->mark('1', '5102', new WatchState(positionMs: 600_000));
-        $save = $this->saver()->save($this->connection(), 'Set Episode Order in Plex, before the change', [], ['900' => 'Some Show', '901' => 'Some Show'], whole: true);
-        self::assertTrue($save->isSuccess(), $save->getMessage());
-        $kept = $this->service()->keep([self::SHOW], $this->connection(), $save->getValue());
-        self::assertTrue($kept->isSuccess(), $kept->getMessage());
-        $ledger = $kept->getValue();
-        $ledger->changing();
-        $this->server->showAs('5101', '5102');
-        $this->server->showAs('5102', '5101');
+        // Library 1 numbers the series in the aired order, library 2 in the DVD order, which puts Serenity first.
+        $this->server->add('5101', '/data/Some Show/S01E01.mkv', 1, 1, 'The Train Job', 'train-job', '900', '1');
+        $this->server->add('5102', '/data/Some Show/S01E02.mkv', 1, 2, 'Bushwhacked', 'bushwhacked', '900', '1');
+        $this->server->add('6101', '/data/Some Show/S01E01.mkv', 1, 1, 'Serenity', 'serenity', '901', '2');
+        $this->server->add('6102', '/data/Some Show/S01E02.mkv', 1, 2, 'The Train Job', 'train-job', '901', '2');
+        $this->server->add('7001', '/data/Other/S01E01.mkv', 1, 1, 'Pilot', '', '950', '1');
+        $this->server->mark('1', 'train-job', new WatchState(true, 2, 100));
+        $this->server->mark('2', 'bushwhacked', new WatchState(positionMs: 600_000));
+        $this->server->mark('1', '7001', new WatchState(true, 1, 100));
+        $begun = $this->service()->begin([self::SHOW, self::OTHER], ['plex-1' => ['900' => 'Some Show', '901' => 'Some Show', '950' => 'Other']], 'Rename Files to Episode Order');
+        self::assertTrue($begun->isSuccess(), $begun->getMessage());
+        $ledger = $begun->getValue()->ledger;
+        self::assertNotNull($ledger);
+        // The run renames the files to the DVD order, and the other series' file to another number.
+        $ledger->moving(self::SHOW . '/S01E02.mkv', self::SHOW . '/S01E03.mkv');
+        $ledger->moving(self::SHOW . '/S01E01.mkv', self::SHOW . '/S01E02.mkv');
+        $ledger->moving(self::OTHER . '/S01E01.mkv', self::OTHER . '/S01E05.mkv');
+        // Each library keeps its episodes and gives each the file of its number in that library's order.
+        $this->server->items = [];
+        $this->server->add('5102', '/data/Some Show/S01E02.mkv', 1, 2, 'Bushwhacked', 'bushwhacked', '900', '1');
+        $this->server->add('5103', '/data/Some Show/S01E03.mkv', 1, 3, 'Our Mrs. Reynolds', 'reynolds', '900', '1');
+        $this->server->add('6102', '/data/Some Show/S01E02.mkv', 1, 2, 'The Train Job', 'train-job', '901', '2');
+        $this->server->add('6103', '/data/Some Show/S01E03.mkv', 1, 3, 'Bushwhacked', 'bushwhacked', '901', '2');
+        $this->server->add('7005', '/data/Other/S01E05.mkv', 1, 5, 'Pilot', '', '950', '1');
+        // What Plex showed on the lab after such a rename: The Train Job lost its mark, and Our Mrs. Reynolds took one.
+        unset($this->server->states['1']['train-job']);
+        $this->server->mark('1', 'reynolds', new WatchState(true, 1, 100));
         $ledger->release();
-        $before = $this->server->states;
+        $scans = 0;
+        $notifier = self::createStub(MediaServerNotifier::class);
+        $notifier->method('rescanTitlesFor')->willReturnCallback(static function (string $connectionId, array $titlePaths) use (&$scans): array {
+            $scans++;
+
+            return $titlePaths;
+        });
+        $this->notifier = $notifier;
+        $began = $this->clock->now();
 
         $outcome = $this->putBack();
 
-        self::assertSame(['Plex shows some files of these series as other episodes in one library than in another, so their marks were not put back. Refresh the series in each library in Plex, and Restore Watch History After Renames puts the marks back.'], $outcome->problems);
-        self::assertTrue($outcome->again);
-        self::assertSame([], $this->server->writes);
-        self::assertEquals($before, $this->server->states);
+        self::assertSame([[], false], [$outcome->problems, $outcome->again]);
+        self::assertSame(1, $scans, 'The series is sent one library scan, and no metadata refresh.');
+        self::assertLessThan(SettingsRegistry::WATCH_PUT_BACK_WAIT_SECONDS / 4, $this->clock->now() - $began, 'No try waits out its time on libraries that never agree.');
+        self::assertSame([true, 2], [$this->server->state('1', 'train-job')->watched, $this->server->state('1', 'train-job')->plays], 'The Train Job is watched again where a library shows it.');
+        self::assertTrue($this->server->state('1', 'reynolds')->isEmpty(), 'Our Mrs. Reynolds, which nobody watched, loses the mark the rename gave it.');
+        self::assertSame(600_000, $this->server->state('2', 'bushwhacked')->positionMs, 'A partial play stays on its own episode.');
+        self::assertTrue($this->server->state('1', '7005')->watched, 'A series whose libraries agree is put back by its file, as before.');
+        self::assertNotContains('Robin 5102', $this->server->writes, 'Bushwhacked, which Robin never watched, takes no mark.');
+        self::assertSame(['Plex shows Some Show in one episode order in the library Library 1 and in another in the library Library 2, so each mark was put back on its own episode wherever a library shows that episode: 1 mark in Library 2 and none in Library 1.'], $outcome->notes);
     }
 
     /**

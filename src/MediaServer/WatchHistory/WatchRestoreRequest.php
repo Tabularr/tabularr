@@ -17,6 +17,9 @@ final readonly class WatchRestoreRequest
      * @param array<string, string>|null $movedFiles Where each file the save names is now, by its path in the
      *        save, which puts every mark back by its file. Null finds each by its episode.
      * @param list<string>|null $clearOnly The files a clear is kept to, where they are now. Null keeps it to none.
+     * @param bool $byEpisode Whether each mark goes to its own episode, by the key the server kept its state under,
+     *                        wherever the server shows that episode now, rather than to its file. It is for libraries
+     *                        that show one series in two episode orders, where a file is another episode in each.
      */
     public function __construct(
         public array $accountIds = [],
@@ -26,5 +29,6 @@ final readonly class WatchRestoreRequest
         public array $seriesIds = [],
         public ?array $movedFiles = null,
         public ?array $clearOnly = null,
+        public bool $byEpisode = false,
     ) {}
 }
