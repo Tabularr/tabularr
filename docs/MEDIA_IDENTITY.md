@@ -86,7 +86,7 @@ that names no video keeps them on its own line. `CompanionItemReclaimer` gives a
 scan found before its video the video's line once the video is there, through
 `MediaItemIdentityResolver::placeSideFile()`.
 
-The schema step V357 gives each side file a line of its own: it rebuilds `media_items` with the
+The schema step V358 gives each side file a line of its own: it rebuilds `media_items` with the
 column `video_item_id`, every ID and the table's high-water mark kept, makes every `title`, `entry`,
 and `dedicated` item a `media` line, runs `FileLineageSplit` again over every item with the side
 files apart, and makes a line that holds side files alone a `companion` line. The version before

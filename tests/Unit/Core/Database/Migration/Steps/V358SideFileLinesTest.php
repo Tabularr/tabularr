@@ -6,7 +6,7 @@ namespace Tests\Unit\Core\Database\Migration\Steps;
 
 use App\Config\Config;
 use App\Core\Database\MainDatabase;
-use App\Core\Database\Migration\Steps\V357SideFileLines;
+use App\Core\Database\Migration\Steps\V358SideFileLines;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
@@ -18,14 +18,14 @@ use Tests\Support\BeforeSideFileLines;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * Mirrors: src/Core/Database/Migration/Steps/V357SideFileLines.php
+ * Mirrors: src/Core/Database/Migration/Steps/V358SideFileLines.php
  *
  * Each side file gets a line of its own that names the video whose name starts its own, or no video
  * where none does, a line's kind becomes `media`, `companion`, or `extra`, a check and a row of the
  * New Subtitles page stay on the video's line, every ID and the table's high-water mark are kept,
  * and a second run changes nothing.
  */
-final class V357SideFileLinesTest extends TestCase
+final class V358SideFileLinesTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
@@ -258,8 +258,8 @@ final class V357SideFileLinesTest extends TestCase
 
     private function apply(): bool
     {
-        $step = new V357SideFileLines();
-        self::assertSame(357, $step->targetVersion());
+        $step = new V358SideFileLines();
+        self::assertSame(358, $step->targetVersion());
 
         return $step->apply($this->db, new SchemaDdlOperations($this->main, self::createStub(LoggerInterface::class)), self::createStub(LoggerInterface::class))->isSuccess();
     }

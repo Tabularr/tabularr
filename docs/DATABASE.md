@@ -581,7 +581,7 @@ without its uniqueness. `CurrentSchema::MEDIA_ITEMS_EXTRA_KEY_INDEX` is still th
 the released `V154FilmExtraItems` calls, and `CurrentSchema::CURRENT_MEDIA_ITEMS_EXTRA_KEY_INDEX` is
 the index a database holds now. MEDIA_IDENTITY.md "Film extras" covers the rest.
 
-`V357SideFileLines` gives each side file a line of versions of its own. It rebuilds `media_items`,
+`V358SideFileLines` gives each side file a line of versions of its own. It rebuilds `media_items`,
 because SQLite cannot change a CHECK in place, with every ID, every row, and the AUTOINCREMENT
 high-water mark kept, the kinds `title`, `entry`, and `dedicated` becoming `media`, and the new column
 `video_item_id`, which names the line of a side file's video. The triggers that name the table are set

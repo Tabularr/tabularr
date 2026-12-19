@@ -67,7 +67,7 @@ final class FilmExtraItemMoverTest extends TestCase
     {
         $title = $this->root . '/Metropolis (1927)';
         $titleId = $this->title($title);
-        // Each file on a line of its own, as the schema step V357 leaves a film whose extras sat on
+        // Each file on a line of its own, as the schema step V358 leaves a film whose extras sat on
         // the film's line, and each side file on a line that names its video.
         $titleItem = self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, 1, $this->now));
         $trailerLine = self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, 1, $this->now));

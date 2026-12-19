@@ -20,7 +20,7 @@ use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 
 /**
- * v356 to v357: each side file, a subtitle, an NFO file, a poster, or a cue sheet, has a line of
+ * v357 to v358: each side file, a subtitle, an NFO file, a poster, or a cue sheet, has a line of
  * versions of its own, and `media_items.kind` says only what a line's file is, `media`, `companion`,
  * or `extra`, as docs/MEDIA_IDENTITY.md "A side file has a line of its own" says.
  *
@@ -39,7 +39,7 @@ use App\Core\Utils\RowCast;
  * did when the side file rode that line. One transaction covers it, so a failure changes nothing,
  * and a second run finds the column and changes nothing.
  */
-final class V357SideFileLines implements MigrationStep
+final class V358SideFileLines implements MigrationStep
 {
     /** The table as this step makes it, under a name of its own until it takes the place of the old one. */
     private const string ITEMS_DDL = "CREATE TABLE media_items_v357 (
@@ -80,7 +80,7 @@ final class V357SideFileLines implements MigrationStep
 
     public function targetVersion(): int
     {
-        return 357;
+        return 358;
     }
 
     public function describe(): string
@@ -142,7 +142,7 @@ final class V357SideFileLines implements MigrationStep
             "SELECT /* bulk-read-allow: the triggers of the schema, a few dozen */ name, sql FROM sqlite_master
               WHERE type = 'trigger' AND (sql LIKE '%media_items%' OR name = 'media_new_subtitles_follow_file') ORDER BY name",
             [],
-            'V357SideFileLines triggers',
+            'V358SideFileLines triggers',
             $category,
         );
         if ($triggers->isFailure()) {
@@ -181,7 +181,7 @@ final class V357SideFileLines implements MigrationStep
             }
         }
         if (is_int($highWater)) {
-            $sequence = $runner->execute("UPDATE sqlite_sequence SET seq = MAX(seq, :seq) WHERE name = 'media_items'", [':seq' => [$highWater, SQLITE3_INTEGER]], 'V357SideFileLines sequence', $category);
+            $sequence = $runner->execute("UPDATE sqlite_sequence SET seq = MAX(seq, :seq) WHERE name = 'media_items'", [':seq' => [$highWater, SQLITE3_INTEGER]], 'V358SideFileLines sequence', $category);
             if ($sequence->isFailure()) {
                 return $sequence;
             }
@@ -202,7 +202,7 @@ final class V357SideFileLines implements MigrationStep
                 AND NOT EXISTS (SELECT 1 FROM media_files f WHERE f.media_item_id = media_items.id
                                    AND (f.file_extension = '' OR lower(f.file_extension) IN (" . self::MEDIA_EXTENSIONS . ')))',
             [],
-            'V357SideFileLines kinds',
+            'V358SideFileLines kinds',
             $category,
         );
         if ($companions->isFailure()) {
@@ -263,7 +263,7 @@ final class V357SideFileLines implements MigrationStep
               WHERE s.kind = 'companion' AND s.video_item_id IS NULL
                 AND NOT EXISTS (SELECT 1 FROM media_entry_items l WHERE l.media_item_id = s.id)",
             [],
-            'V357SideFileLines lone side files',
+            'V358SideFileLines lone side files',
             $category,
         );
         if ($pairs->isFailure()) {
@@ -296,7 +296,7 @@ final class V357SideFileLines implements MigrationStep
             $pointed = $runner->execute(
                 'UPDATE media_items SET video_item_id = :video WHERE id = :side AND video_item_id IS NULL',
                 [':video' => [array_key_first($named['videos']), SQLITE3_INTEGER], ':side' => [$side, SQLITE3_INTEGER]],
-                'V357SideFileLines lone side file',
+                'V358SideFileLines lone side file',
                 $category,
             );
             if ($pointed->isFailure()) {

@@ -4,21 +4,21 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
-use App\Core\Database\Migration\Steps\V357SideFileLines;
+use App\Core\Database\Migration\Steps\V358SideFileLines;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\SqliteConnection;
 use App\Core\Utils\RowCast;
 use PHPUnit\Framework\Assert;
 
 /**
- * Puts `media_items` of a freshly built database back as it was before {@see V357SideFileLines}:
+ * Puts `media_items` of a freshly built database back as it was before {@see V358SideFileLines}:
  * the kinds `title`, `entry`, `dedicated`, and `extra`, no column of a side file's video, and none
  * of the triggers of a side file's line, so a test of that step or an older one writes the rows the
  * version before held, which the current table's checks refuse.
  */
 final class BeforeSideFileLines
 {
-    /** `media_items` as the version before {@see V357SideFileLines} held it. */
+    /** `media_items` as the version before {@see V358SideFileLines} held it. */
     private const string ITEMS_BEFORE = "CREATE TABLE media_items_before (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 media_title_id INTEGER NOT NULL,
