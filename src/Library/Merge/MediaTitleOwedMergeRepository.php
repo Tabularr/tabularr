@@ -17,18 +17,21 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\RowCast;
+use App\Library\Owed\OwedWorkLedger;
 
 /**
- * `media_title_owed_merges`, the titles a source's data was deleted from and that are not yet merged
- * again. See docs/METADATA_SOURCES.md "A source's data goes away".
+ * The titles a source's data was deleted from and that are not yet merged again, the rows of the
+ * reason {@see OwedWorkLedger::TITLE_MERGE} in the owed work ledger, and the connections whose titles
+ * are not yet owed a merge, the rows of {@see OwedWorkLedger::CONNECTION_TITLE_MERGES}. See
+ * docs/METADATA_SOURCES.md "A source's data goes away".
  *
- * A delete of a source's data writes its titles here in its own transaction, so the debt commits
- * with the delete or not at all. A merge that finishes settles only the generation it read, so a
- * title deleted from again while it merged stays owed. A stopped process or a failed merge leaves
- * the rows, and the next sweep or scan merges them.
+ * A delete of a source's data writes its titles in its own transaction, so the debt commits with the
+ * delete or not at all. A merge that finishes settles a title only at the number of the ledger's write
+ * it read, so a title deleted from again while it merged stays owed. A stopped process or a failed
+ * merge leaves the rows, and the next sweep or scan merges them.
  *
- * `data_went` is 0 for a title that only gained a source's values, which a plain merge settles. A
- * title that also lost some keeps 1.
+ * The detail is `0` for a title that only gained a source's values, which a plain merge settles. A
+ * title that also lost some keeps `1`.
  */
 class MediaTitleOwedMergeRepository
 {
@@ -48,8 +51,12 @@ class MediaTitleOwedMergeRepository
 
     private readonly SqliteStatementRunner $runner;
 
-    public function __construct(MainDatabase $mainDatabase, LoggerInterface $logger, SqliteRunnerFactory $sqliteRunnerFactory)
-    {
+    public function __construct(
+        MainDatabase $mainDatabase,
+        LoggerInterface $logger,
+        SqliteRunnerFactory $sqliteRunnerFactory,
+        private readonly OwedWorkLedger $ledger,
+    ) {
         $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultWrite());
     }
 
@@ -65,20 +72,29 @@ class MediaTitleOwedMergeRepository
     {
         $now = DbClock::now();
         foreach (array_chunk(array_values(array_unique(array_filter($titleIds, static fn(int $id): bool => $id > 0))), 400) as $chunk) {
-            $values = [];
-            $bindings = [':owed_at' => [$now, SQLITE3_TEXT], ':data_went' => [$dataWent ? 1 : 0, SQLITE3_INTEGER]];
-            foreach ($chunk as $index => $titleId) {
-                $values[] = '(:t' . $index . ', :owed_at, 1, :data_went)';
-                $bindings[':t' . $index] = [$titleId, SQLITE3_INTEGER];
-            }
-            $written = $this->runner->execute(
-                /* sql-identifier: the VALUES list is placeholders built above */
-                'INSERT INTO media_title_owed_merges (media_title_id, owed_at, generation, data_went) VALUES ' . implode(', ', $values)
-                . ' ON CONFLICT(media_title_id) DO UPDATE SET owed_at = excluded.owed_at, generation = generation + 1, data_went = MAX(data_went, excluded.data_went)',
-                $bindings,
-                'owe title merges',
-                LogCategory::forClass(self::class),
-            );
+            $written = $this->ledger->write(function (int $seq) use ($chunk, $now, $dataWent): Result {
+                $values = [];
+                $bindings = [
+                    ':reason'    => [OwedWorkLedger::TITLE_MERGE, SQLITE3_TEXT],
+                    ':owed_at'   => [$now, SQLITE3_TEXT],
+                    ':data_went' => [$dataWent ? '1' : '0', SQLITE3_TEXT],
+                    ':seq'       => [$seq, SQLITE3_INTEGER],
+                ];
+                foreach ($chunk as $index => $titleId) {
+                    $values[] = "(:reason, '', :t" . $index . ", '', :data_went, :owed_at, :seq)";
+                    $bindings[':t' . $index] = [$titleId, SQLITE3_INTEGER];
+                }
+
+                return $this->runner->execute(
+                    /* sql-identifier: the VALUES list is placeholders built above */
+                    'INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, detail, written_at, written_seq) VALUES ' . implode(', ', $values)
+                    . ' ON CONFLICT(reason, source, subject_id, subject_path) DO UPDATE SET written_at = excluded.written_at, written_seq = excluded.written_seq,
+                        detail = MAX(detail, excluded.detail)',
+                    $bindings,
+                    'owe title merges',
+                    LogCategory::forClass(self::class),
+                );
+            }, 'owe title merges');
             if ($written->isFailure()) {
                 return $written;
             }
@@ -122,9 +138,9 @@ class MediaTitleOwedMergeRepository
      */
     public function oweConnection(int $connectionId): Result
     {
-        $written = $this->runner->execute(
-            'INSERT INTO media_title_owed_merges (media_title_id, owed_at, generation)
-             SELECT media_title_id, :owed_at, 1 FROM (
+        $written = $this->ledger->write(fn(int $seq): Result => $this->runner->execute(
+            "INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, detail, written_at, written_seq)
+             SELECT :reason, '', media_title_id, '', '1', :owed_at, :seq FROM (
                  SELECT media_title_id FROM metadataprovider_titles WHERE connection_id = :connection_id
                  UNION SELECT media_title_id FROM mediaserver_titles WHERE connection_id = :connection_id
                  UNION SELECT v.media_title_id FROM mediaserver_volumes s JOIN media_volumes v ON v.id = s.media_volume_id WHERE s.connection_id = :connection_id
@@ -133,11 +149,16 @@ class MediaTitleOwedMergeRepository
                  UNION SELECT v.media_title_id FROM mediamanager_volumes s JOIN media_volumes v ON v.id = s.media_volume_id WHERE s.connection_id = :connection_id
                  UNION SELECT e.media_title_id FROM mediamanager_entries s JOIN media_entries e ON e.id = s.media_entry_id WHERE s.connection_id = :connection_id
              ) WHERE true
-             ON CONFLICT(media_title_id) DO UPDATE SET owed_at = excluded.owed_at, generation = generation + 1, data_went = 1',
-            [':owed_at' => [DbClock::now(), SQLITE3_TEXT], ':connection_id' => [$connectionId, SQLITE3_INTEGER]],
+             ON CONFLICT(reason, source, subject_id, subject_path) DO UPDATE SET written_at = excluded.written_at, written_seq = excluded.written_seq, detail = '1'",
+            [
+                ':reason'        => [OwedWorkLedger::TITLE_MERGE, SQLITE3_TEXT],
+                ':owed_at'       => [DbClock::now(), SQLITE3_TEXT],
+                ':seq'           => [$seq, SQLITE3_INTEGER],
+                ':connection_id' => [$connectionId, SQLITE3_INTEGER],
+            ],
             'owe the merges of a connection',
             LogCategory::forClass(self::class),
-        );
+        ), 'owe the merges of a connection');
         if ($written->isFailure()) {
             return $written;
         }
@@ -154,18 +175,18 @@ class MediaTitleOwedMergeRepository
      * reading a media server's titles took over 4 seconds on a large library, and
      * {@see oweRecordedConnections()} owes the titles later. A connection that holds no title row,
      * which one seek of each source tells, such as one the save adds, gets no row, so it leaves
-     * nothing waiting and asks for no run. A connection recorded again gets a new `id`, so a run
-     * that is owing its titles from the earlier record leaves the new one.
+     * nothing waiting and asks for no run. A connection recorded again takes the number of the new
+     * write, so a run that is owing its titles from the earlier record leaves the new one.
      *
      * @param non-empty-list<int> $connectionIds
      * @return Result<null>
      */
     public function recordConnectionsChangingUse(array $connectionIds): Result
     {
-        $deleteIn = SqlFragment::inList('connection_id', $connectionIds, new SqlPlaceholderAllocator());
+        $deleteIn = SqlFragment::inList('subject_id', $connectionIds, new SqlPlaceholderAllocator());
         $cleared = $this->runner->execute(
-            'DELETE FROM connection_owed_title_merges WHERE ' . $deleteIn->sql,
-            $deleteIn->bindings,
+            'DELETE FROM scan_owed_work_items WHERE reason = :reason AND ' . $deleteIn->sql,
+            [':reason' => [OwedWorkLedger::CONNECTION_TITLE_MERGES, SQLITE3_TEXT], ...$deleteIn->bindings],
             'clear the earlier record of connections turned on or off',
             LogCategory::forClass(self::class),
         );
@@ -177,14 +198,14 @@ class MediaTitleOwedMergeRepository
             static fn(string $source): string => 'EXISTS (' . sprintf($source, 's.connection_id = c.id') . ')',
             self::CONNECTION_TITLE_SOURCES,
         ));
-        $recorded = $this->runner->execute(
+        $recorded = $this->ledger->write(fn(int $seq): Result => $this->runner->execute(
             /* sql-identifier: the sources are the constant's literal SQL, and the list is placeholders */
-            'INSERT INTO connection_owed_title_merges (connection_id)
-             SELECT c.id FROM connections c WHERE ' . $in->sql . ' AND (' . $holds . ') ORDER BY c.id',
-            $in->bindings,
+            "INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, written_at, written_seq)
+             SELECT :reason, '', c.id, '', :now, :seq FROM connections c WHERE " . $in->sql . ' AND (' . $holds . ') ORDER BY c.id',
+            [':reason' => [OwedWorkLedger::CONNECTION_TITLE_MERGES, SQLITE3_TEXT], ':now' => [DbClock::now(), SQLITE3_TEXT], ':seq' => [$seq, SQLITE3_INTEGER], ...$in->bindings],
             'record connections turned on or off',
             LogCategory::forClass(self::class),
-        );
+        ), 'record connections turned on or off');
         if ($recorded->isFailure()) {
             return $recorded;
         }
@@ -200,7 +221,7 @@ class MediaTitleOwedMergeRepository
      * The titles of a connection are read outside any write transaction, because the read takes
      * seconds for a media server on a large library, and owed {@see SettingsRegistry::METADATA_MERGE_CHUNK}
      * at a time, each in a short write of its own. A title already owed for data that went keeps
-     * that debt, and its generation moves on, so a merge running now does not settle it. The
+     * that debt, and it takes the number of the new write, so a merge running now does not settle it. The
      * records are read once, so a connection recorded again while its titles are owed keeps its
      * new record for the next call, which owes them again under the latest change. A failure
      * leaves the record for the next call.
@@ -210,8 +231,8 @@ class MediaTitleOwedMergeRepository
     public function oweRecordedConnections(): Result
     {
         $records = $this->runner->fetchAll(
-            'SELECT id, connection_id FROM connection_owed_title_merges ORDER BY id',
-            [],
+            'SELECT written_seq, subject_id AS connection_id FROM scan_owed_work_items WHERE reason = :reason ORDER BY written_seq, subject_id',
+            [':reason' => [OwedWorkLedger::CONNECTION_TITLE_MERGES, SQLITE3_TEXT]],
             'connections turned on or off whose titles owe a merge',
             LogCategory::forClass(self::class),
         );
@@ -237,8 +258,12 @@ class MediaTitleOwedMergeRepository
                 }
             }
             $settled = $this->runner->execute(
-                'DELETE FROM connection_owed_title_merges WHERE id = :id',
-                [':id' => [RowCast::int($record['id'] ?? null), SQLITE3_INTEGER]],
+                'DELETE FROM scan_owed_work_items WHERE reason = :reason AND subject_id = :connection_id AND written_seq = :written_seq',
+                [
+                    ':reason'        => [OwedWorkLedger::CONNECTION_TITLE_MERGES, SQLITE3_TEXT],
+                    ':connection_id' => [RowCast::int($record['connection_id'] ?? null), SQLITE3_INTEGER],
+                    ':written_seq'   => [RowCast::int($record['written_seq'] ?? null), SQLITE3_INTEGER],
+                ],
                 'settle the record of a connection turned on or off',
                 LogCategory::forClass(self::class),
             );
@@ -270,7 +295,12 @@ class MediaTitleOwedMergeRepository
      */
     public function anyConnectionRecorded(): Result
     {
-        return $this->runner->exists('SELECT 1 FROM connection_owed_title_merges', [], 'any connection turned on or off', LogCategory::forClass(self::class));
+        return $this->runner->exists(
+            'SELECT 1 FROM scan_owed_work_items WHERE reason = :reason',
+            [':reason' => [OwedWorkLedger::CONNECTION_TITLE_MERGES, SQLITE3_TEXT]],
+            'any connection turned on or off',
+            LogCategory::forClass(self::class),
+        );
     }
 
     /**
@@ -282,8 +312,8 @@ class MediaTitleOwedMergeRepository
     public function anyOwed(): Result
     {
         return $this->runner->exists(
-            'SELECT 1 FROM media_title_owed_merges UNION ALL SELECT 1 FROM connection_owed_title_merges',
-            [],
+            'SELECT 1 FROM scan_owed_work_items WHERE reason IN (:title, :connection)',
+            [':title' => [OwedWorkLedger::TITLE_MERGE, SQLITE3_TEXT], ':connection' => [OwedWorkLedger::CONNECTION_TITLE_MERGES, SQLITE3_TEXT]],
             'any title owed a merge',
             LogCategory::forClass(self::class),
         );
@@ -296,19 +326,25 @@ class MediaTitleOwedMergeRepository
      */
     public function count(): Result
     {
-        return $this->runner->fetchScalarInt('SELECT COUNT(*) FROM media_title_owed_merges', [], 'titles owed a merge', LogCategory::forClass(self::class));
+        return $this->runner->fetchScalarInt(
+            'SELECT COUNT(*) FROM scan_owed_work_items WHERE reason = :reason',
+            [':reason' => [OwedWorkLedger::TITLE_MERGE, SQLITE3_TEXT]],
+            'titles owed a merge',
+            LogCategory::forClass(self::class),
+        );
     }
 
     /**
-     * Up to `$limit` owed titles, oldest first, each with the generation a settle must match.
+     * Up to `$limit` owed titles, oldest first, each with the number of the ledger's write a settle
+     * must match.
      *
-     * @return Result<array<int, int>> Title id to generation.
+     * @return Result<array<int, int>> Title id to the number of its last write.
      */
     public function owed(int $limit): Result
     {
         $rows = $this->runner->fetchAll(
-            'SELECT media_title_id, generation FROM media_title_owed_merges ORDER BY owed_at, media_title_id LIMIT :limit',
-            [':limit' => [$limit, SQLITE3_INTEGER]],
+            'SELECT subject_id AS media_title_id, written_seq FROM scan_owed_work_items WHERE reason = :reason ORDER BY written_at, subject_id LIMIT :limit',
+            [':reason' => [OwedWorkLedger::TITLE_MERGE, SQLITE3_TEXT], ':limit' => [$limit, SQLITE3_INTEGER]],
             'owed title merges',
             LogCategory::forClass(self::class),
         );
@@ -317,7 +353,7 @@ class MediaTitleOwedMergeRepository
         }
         $out = [];
         foreach ($rows->getValue() as $row) {
-            $out[RowCast::int($row['media_title_id'] ?? null)] = RowCast::int($row['generation'] ?? null);
+            $out[RowCast::int($row['media_title_id'] ?? null)] = RowCast::int($row['written_seq'] ?? null);
         }
 
         return Result::successWithArray($out, 'Owed merges read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -353,10 +389,10 @@ class MediaTitleOwedMergeRepository
     {
         $found = [];
         foreach (array_chunk($titleIds, 400) as $chunk) {
-            $in = SqlFragment::inList('media_title_id', $chunk, new SqlPlaceholderAllocator());
+            $in = SqlFragment::inList('subject_id', $chunk, new SqlPlaceholderAllocator());
             $rows = $this->runner->fetchColumnList(
-                'SELECT media_title_id FROM media_title_owed_merges WHERE data_went = :data_went AND ' . $in->sql,
-                [':data_went' => [$dataWent, SQLITE3_INTEGER], ...$in->bindings],
+                'SELECT subject_id FROM scan_owed_work_items WHERE reason = :reason AND detail = :data_went AND ' . $in->sql,
+                [':reason' => [OwedWorkLedger::TITLE_MERGE, SQLITE3_TEXT], ':data_went' => [(string) $dataWent, SQLITE3_TEXT], ...$in->bindings],
                 'owed merges by what they owe',
                 LogCategory::forClass(self::class),
             );
@@ -370,9 +406,9 @@ class MediaTitleOwedMergeRepository
     }
 
     /**
-     * Deletes the rows a merge repaid, each only at the generation that merge read.
+     * Deletes the rows a merge repaid, each only at the number of the ledger's write that merge read.
      *
-     * @param array<int, int> $generations Title id to generation.
+     * @param array<int, int> $generations Title id to the number of its last write, from {@see owed()}.
      * @return Result<null>
      */
     public function settle(array $generations): Result
@@ -380,16 +416,16 @@ class MediaTitleOwedMergeRepository
         foreach (array_chunk($generations, 200, true) as $chunk) {
             $allocator = new SqlPlaceholderAllocator();
             $clauses = [];
-            $bindings = [];
+            $bindings = [':reason' => [OwedWorkLedger::TITLE_MERGE, SQLITE3_TEXT]];
             foreach ($chunk as $titleId => $generation) {
-                $title = SqlFragment::inList('media_title_id', [$titleId], $allocator);
-                $at = SqlFragment::inList('generation', [$generation], $allocator);
+                $title = SqlFragment::inList('subject_id', [$titleId], $allocator);
+                $at = SqlFragment::inList('written_seq', [$generation], $allocator);
                 $clauses[] = '(' . $title->sql . ' AND ' . $at->sql . ')';
                 $bindings = [...$bindings, ...$title->bindings, ...$at->bindings];
             }
             $deleted = $this->runner->execute(
                 /* sql-identifier: the clauses are placeholders built above */
-                'DELETE FROM media_title_owed_merges WHERE ' . implode(' OR ', $clauses),
+                'DELETE FROM scan_owed_work_items WHERE reason = :reason AND (' . implode(' OR ', $clauses) . ')',
                 $bindings,
                 'settle title merges',
                 LogCategory::forClass(self::class),

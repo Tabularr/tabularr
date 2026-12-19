@@ -20,6 +20,7 @@ use App\Library\Files\OwedTrashSettlement;
 use App\Library\Files\TrashCopyRepository;
 use App\Library\Files\TrashCopyRole;
 use App\Library\Files\TrashRecordHint;
+use App\Library\Owed\OwedWorkLedger;
 use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\FakeTempFileRegistry;
 use Tests\Support\FileTransferFactory;
@@ -51,7 +52,7 @@ final class OwedTrashRecordSettlerTest extends LibraryMutationDatabaseTest
         $this->trash = $root . '/trash';
         mkdir($this->library . '/Show/Season 01', 0777, true);
         mkdir($this->trash . '/MoveToTrash/Show/Season 01', 0777, true);
-        $this->records = new OwedTrashRecords($this->main, $this->factory, $this->logger);
+        $this->records = new OwedTrashRecords($this->main, $this->factory, $this->logger, new OwedWorkLedger($this->main, $this->logger, $this->factory));
         $this->seedTrack();
         $this->exec("UPDATE media_files SET file_path = '{$this->library}/Show/Season 01/e1.mkv' WHERE id = 1");
     }
@@ -67,7 +68,7 @@ final class OwedTrashRecordSettlerTest extends LibraryMutationDatabaseTest
 
         self::assertSame([['deleted_reason' => 'trashed']], $this->rows('SELECT deleted_reason FROM media_files WHERE id = 1'));
         self::assertSame([['trashed_path' => $copy, 'deleted_at' => null]], $this->rows('SELECT trashed_path, deleted_at FROM media_file_trash_entries WHERE media_file_id = 1'));
-        self::assertSame([], $this->rows('SELECT id FROM media_owed_trash_records'));
+        self::assertSame([], $this->rows('SELECT id FROM owed_trash_records'));
         self::assertFileExists($copy);
     }
 
@@ -80,7 +81,7 @@ final class OwedTrashRecordSettlerTest extends LibraryMutationDatabaseTest
         self::assertSame(OwedTrashSettlement::NothingMoved, $this->settle());
 
         self::assertSame([['deleted_at' => null]], $this->rows('SELECT deleted_at FROM media_files WHERE id = 1'));
-        self::assertSame([], $this->rows('SELECT id FROM media_owed_trash_records'));
+        self::assertSame([], $this->rows('SELECT id FROM owed_trash_records'));
         self::assertSame([], $this->rows('SELECT media_file_id FROM media_file_trash_entries'));
     }
 
@@ -188,7 +189,7 @@ final class OwedTrashRecordSettlerTest extends LibraryMutationDatabaseTest
         );
         self::assertSame([['deleted_reason' => 'trashed']], $this->rows('SELECT deleted_reason FROM media_files WHERE id = 2 AND deleted_at IS NOT NULL'));
         self::assertSame([], $this->rows('SELECT media_file_id FROM media_file_trash_entries'), 'The copy has one record, the one of the video it went with.');
-        self::assertSame([], $this->rows('SELECT id FROM media_owed_trash_records'));
+        self::assertSame([], $this->rows('SELECT id FROM owed_trash_records'));
         self::assertFileExists($copy);
     }
 
@@ -274,7 +275,7 @@ final class OwedTrashRecordSettlerTest extends LibraryMutationDatabaseTest
 
         self::assertSame([[$copy, $source]], $this->putBack);
         self::assertSame([['deleted_at' => null]], $this->rows('SELECT deleted_at FROM media_files WHERE id = 1'));
-        self::assertSame([], $this->rows('SELECT id FROM media_owed_trash_records'));
+        self::assertSame([], $this->rows('SELECT id FROM owed_trash_records'));
     }
 
     public function testAHeldFileThatCannotGoBackIsRecordedInTheTrash(): void
@@ -303,7 +304,7 @@ final class OwedTrashRecordSettlerTest extends LibraryMutationDatabaseTest
         self::assertSame([[$copy, $source]], $this->putBack);
         self::assertSame([['deleted_at' => null]], $this->rows('SELECT deleted_at FROM media_files WHERE id = 1'));
         self::assertSame([], $this->rows('SELECT media_file_id FROM media_file_trash_entries'));
-        self::assertSame([], $this->rows('SELECT id FROM media_owed_trash_records'));
+        self::assertSame([], $this->rows('SELECT id FROM owed_trash_records'));
     }
 
     public function testAFileSetAsideWhoseNameTheNewFileTookIsAReplacedCopy(): void
@@ -365,7 +366,7 @@ final class OwedTrashRecordSettlerTest extends LibraryMutationDatabaseTest
         self::assertSame(OwedTrashSettlement::Waiting, $this->settle());
 
         self::assertSame([], $this->putBack);
-        self::assertCount(1, $this->rows('SELECT id FROM media_owed_trash_records'));
+        self::assertCount(1, $this->rows('SELECT id FROM owed_trash_records'));
     }
 
     /**
@@ -377,7 +378,7 @@ final class OwedTrashRecordSettlerTest extends LibraryMutationDatabaseTest
         $db = $this->main->getDb();
         self::assertTrue($db->exec('PRAGMA main.synchronous = NORMAL'));
         self::assertTrue($db->exec('CREATE TEMP TABLE seen_level (level INTEGER)'));
-        self::assertTrue($db->exec('CREATE TEMP TRIGGER owed_level AFTER INSERT ON main.media_owed_trash_records
+        self::assertTrue($db->exec('CREATE TEMP TRIGGER owed_level AFTER INSERT ON main.scan_owed_work_items
             BEGIN INSERT INTO seen_level SELECT synchronous FROM pragma_synchronous; END'));
 
         $this->owe($this->trash . '/a.trashed', $this->library . '/Show/a.mkv');
@@ -394,7 +395,7 @@ final class OwedTrashRecordSettlerTest extends LibraryMutationDatabaseTest
         $this->owe($this->trash . '/a.trashed', $this->library . '/Show/a.mkv');
         self::assertTrue($db->exec('COMMIT'));
 
-        self::assertCount(1, $this->rows('SELECT id FROM media_owed_trash_records'));
+        self::assertCount(1, $this->rows('SELECT id FROM owed_trash_records'));
     }
 
     public function testALibraryThatDoesNotAnswerLeavesTheRecordForLater(): void
@@ -405,7 +406,7 @@ final class OwedTrashRecordSettlerTest extends LibraryMutationDatabaseTest
         rename($this->library, $this->library . '-away');
 
         self::assertSame(OwedTrashSettlement::Waiting, $this->settle());
-        self::assertCount(1, $this->rows('SELECT id FROM media_owed_trash_records'));
+        self::assertCount(1, $this->rows('SELECT id FROM owed_trash_records'));
         self::assertSame([['deleted_at' => null]], $this->rows('SELECT deleted_at FROM media_files WHERE id = 1'));
     }
 
@@ -422,7 +423,7 @@ final class OwedTrashRecordSettlerTest extends LibraryMutationDatabaseTest
         $this->exec("INSERT INTO task_trash_copies (media_file_id, source_path, job_id, task_key, role, trash_path, created_at)
             VALUES (1, 's', 1, 't', 'replaced', '{$copy}3', '2026-11-25 00:00:00')");
 
-        self::assertSame([], $this->rows('SELECT trash_path FROM media_owed_trash_records'));
+        self::assertSame([], $this->rows('SELECT trash_path FROM owed_trash_records'));
     }
 
     public function testARunsTitleReleaseKeepsItsFilesInTheTrash(): void
@@ -435,7 +436,7 @@ final class OwedTrashRecordSettlerTest extends LibraryMutationDatabaseTest
 
         self::assertSame(
             [['held_title_path' => null], ['held_title_path' => $this->library . '/Other'], ['held_title_path' => $this->library . '/Show']],
-            $this->rows('SELECT held_title_path FROM media_owed_trash_records ORDER BY id'),
+            $this->rows('SELECT held_title_path FROM owed_trash_records ORDER BY id'),
         );
     }
 

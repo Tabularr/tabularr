@@ -11,6 +11,7 @@ use App\Connections\Tvdb\TvdbEpisodeMapper;
 use App\Connections\Tvdb\TvdbTitleMapper;
 use App\Core\Utils\Cast;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
+use App\Library\Owed\OwedWorkLedger;
 use App\MetadataProvider\Models\EpisodeOrder;
 use App\MetadataProvider\Models\EpisodeOrderSource;
 use App\MetadataProvider\Models\ExternalIdScheme;
@@ -60,7 +61,7 @@ final class MetadataProviderHostileAnswerTest extends LibraryMutationDatabaseTes
         $this->exec('PRAGMA foreign_keys = ON');
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (3, 'tmdb-3', 'TMDB', 'themoviedb'), (4, 'tvdb-4', 'TheTVDB', 'thetvdb')");
         $this->exec("INSERT INTO media_titles (id, title_path, kind, created_at, updated_at) VALUES (1, '/library/T1', 'series', '2026-01-01', '2026-01-01')");
-        $owed = new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory);
+        $owed = new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory));
         $this->titles = new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, $owed);
         $this->details = new MetadataProviderDetailRepository($this->main, $this->logger, $this->factory);
         $this->episodes = new MetadataProviderEpisodeRepository($this->main, $this->logger, $this->factory, $owed);

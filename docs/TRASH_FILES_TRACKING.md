@@ -218,7 +218,8 @@ that read every root, so a restored backup from before it runs the pass again.
 
 ### Owed records, written before the move
 
-`media_owed_trash_records` holds each move into the trash that no ledger records yet.
+The `trash-record` rows of the owed work ledger, `scan_owed_work_items`, hold each move into the trash
+that the trash ledger does not record yet.
 `TrashPathProvider` writes the row as it hands out a destination, through `getTrashFile()`,
 `getTrashVariantFile()`, or `prepareFolder()`, so the row exists before a byte moves. The row
 is committed with `SqliteConnection::withSyncedCommits()`, which syncs it to disk, because the

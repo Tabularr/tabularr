@@ -17,6 +17,7 @@ use App\Library\Merge\MediaTitleOwedMergeRepository;
 use App\Library\TitleTags\Sync\TagSyncScheduleStore;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Connections\ClearsConnectionData;
+use Tests\Support\OwedWorkViews;
 use Tests\Support\Tasks\CreatesMigratedJobDatabase;
 
 /**
@@ -53,6 +54,7 @@ final class ConnectionSavesKeepDataTest extends TestCase
             $this->write("INSERT INTO people (name, created_at, updated_at) VALUES ('{$name}', :now, :now)");
             $this->write("INSERT INTO media_title_people (media_title_id, person_id, role_kind, created_at, updated_at) SELECT {$title}, id, 'actor', :now, :now FROM people WHERE name = '{$name}'");
         }
+        OwedWorkViews::create($this->db);
     }
 
     protected function tearDown(): void
@@ -145,11 +147,11 @@ final class ConnectionSavesKeepDataTest extends TestCase
 
         self::assertSame([], $this->owedClears($this->library, $this->logger));
         self::assertCount(3, $this->rows('SELECT id FROM mediaserver_titles'));
-        self::assertSame([1], $this->column('SELECT connection_id FROM connection_owed_title_merges'), 'The save records the Plex it turned off alone.');
+        self::assertSame([1], $this->column('SELECT connection_id FROM owed_connection_title_merges'), 'The save records the Plex it turned off alone.');
         $owed = $this->clearContainer($this->library, $this->logger)->get(MediaTitleOwedMergeRepository::class);
         self::assertInstanceOf(MediaTitleOwedMergeRepository::class, $owed);
         self::assertTrue($owed->oweRecordedConnections()->isSuccess());
-        self::assertSame([10, 11], $this->column('SELECT media_title_id FROM media_title_owed_merges ORDER BY media_title_id'), 'The Plex turned off is out of use, so the titles it holds are merged without its rows.');
+        self::assertSame([10, 11], $this->column('SELECT media_title_id FROM owed_title_merges ORDER BY media_title_id'), 'The Plex turned off is out of use, so the titles it holds are merged without its rows.');
         self::assertSame(['plex_a-plex'], $this->keptKeys());
         self::assertSame([['plex_a-plex', 'Plex A (Plex)', 0]], $this->tuples("SELECT config_key, name, enabled FROM connections WHERE id = 1 AND deleted_at IS NULL"), 'The old service is a connection Settings lists, turned off, under a name of its own.');
         $jellyfin = $this->repository()->getIdByConfigKey('plex_a')->getValue();

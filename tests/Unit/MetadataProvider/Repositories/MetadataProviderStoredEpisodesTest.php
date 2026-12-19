@@ -8,6 +8,7 @@ use App\Connections\Tmdb\TmdbEpisodeMapper;
 use App\Connections\Tvdb\TvdbEpisodeMapper;
 use App\Core\Utils\Cast;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
+use App\Library\Owed\OwedWorkLedger;
 use App\MetadataProvider\Models\EpisodeOrder;
 use App\MetadataProvider\Models\EpisodeOrderSource;
 use App\MetadataProvider\Models\MetadataProviderEpisodeList;
@@ -44,7 +45,7 @@ final class MetadataProviderStoredEpisodesTest extends LibraryMutationDatabaseTe
             $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, created_at, updated_at)
                 VALUES (1, {$connection}, '{$service}', '1', 'source_id', '2026-01-01', '2026-01-01', '2026-01-01')");
         }
-        $this->episodes = new MetadataProviderEpisodeRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory));
+        $this->episodes = new MetadataProviderEpisodeRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)));
     }
 
     public function testATmdbSeasonsStoredFactsAreTheRecordedOnes(): void

@@ -32,7 +32,7 @@ final class FileAddedDatesOwedQueryPlanTest extends LibraryMutationDatabaseTest
 
     public function testTheCheckForOwedDatesReadsOnlyTheOwedConnections(): void
     {
-        self::assertSame('SCAN connection_owed_file_dates', trim($this->plan('SELECT 1 FROM connection_owed_file_dates')));
+        self::assertStringStartsWith('SEARCH scan_owed_work_items USING COVERING INDEX', trim($this->plan("SELECT 1 FROM scan_owed_work_items WHERE reason = 'file-added-dates'")));
     }
 
     private function plan(string $sql): string

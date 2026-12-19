@@ -7,7 +7,7 @@ namespace App\MediaManager\Models;
 use App\Core\Utils\RowCast;
 
 /**
- * A row of `mediamanager_owed_paths`: a title whose new folder its media manager has not taken.
+ * A title whose new folder its media manager has not taken, a row of the owed work ledger.
  *
  * `fromPath` is the local folder the service held the item at when the title moved, and
  * `titlePath` is where the title is now, read from `media_titles`.

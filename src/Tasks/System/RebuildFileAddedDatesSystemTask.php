@@ -21,7 +21,7 @@ use Override;
 /**
  * Gives the files of each media server connection that was turned on or off, or deleted, their
  * File Added date again from the media servers in use, through {@see FileAddedDatesOwed}, which
- * dates a range of file IDs at a time and keeps its place in `connection_owed_file_dates`.
+ * dates a range of file IDs at a time and keeps its place in the owed work ledger.
  *
  * A save that turns a connection on or off, deletes it, marks it missing, or brings it back
  * queues the run through {@see RebuildFileAddedDatesLauncher}, and so do a restore and a settings

@@ -361,11 +361,11 @@ final class MetadataMergeProviderSourceTest extends LibraryMutationDatabaseTest
             $this->exec("INSERT INTO nfo_files (id, file_path, role_kind, media_title_id, file_size, file_mtime, state_kind, created_at, updated_at) VALUES ({$id}, '/lib/{$id}/movie.nfo', 'movie', {$id}, 1, 1, 'read', 'n', 'n')");
             $this->exec("INSERT INTO nfo_titles (nfo_file_id, media_title_id, is_winner, people_json, created_at, updated_at) VALUES ({$id}, {$id}, 1, " . ($id === 2 ? "'{\"actor\":[{\"name\":\"A\"}]}'" : 'NULL') . ", 'n', 'n')");
         }
-        $this->exec('DELETE FROM media_title_owed_merges');
+        $this->exec('DELETE FROM owed_title_merges');
 
         $this->idChanges(false)->castLost([1, 2, 3]);
 
-        self::assertSame([['media_title_id' => 2, 'data_went' => 0]], $this->rows('SELECT media_title_id, data_went FROM media_title_owed_merges'));
+        self::assertSame([['media_title_id' => 2, 'data_went' => 0]], $this->rows('SELECT media_title_id, data_went FROM owed_title_merges'));
     }
 
     private function idChanges(bool $providerUsable): MetadataProviderIdChanges
@@ -381,9 +381,9 @@ final class MetadataMergeProviderSourceTest extends LibraryMutationDatabaseTest
             new ConnectionRepository($this->main, $this->factory, $this->logger, self::createStub(ConnectionTypeChangePurge::class), self::createStub(\App\Connections\Registry\ConnectionDataClearRepository::class)),
             new ResultHandler($this->logger),
             new MetadataProviderTitlesRegistry([FakeMetadataProviderTitles::TYPE => new FakeMetadataProviderTitles()]),
-            new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory)),
+            new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory))),
             new MetadataProviderConversionAbsenceRepository($this->main, $this->logger, $this->factory),
-            new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory),
+            new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)),
         );
     }
 

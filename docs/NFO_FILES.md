@@ -116,7 +116,7 @@ IDs, and after TMDB for the collection, so a file's set fills only what Radarr a
   one into a path, where it says which work the file is.
 - A rating without a site's name is never read, so none can pass for IMDb's.
 - A read that changed a value, a changed join, and a file that goes owe a merge of the title in
-  `media_title_owed_merges`, in the transaction that wrote them. A scan's final merge repays it, with no other title to
+  the owed work ledger as a `title-merge` row, in the transaction that wrote them. A scan's final merge repays it, with no other title to
   merge too. A read that found the same owes none, as most of a Get Latest does.
 - A read that takes nothing is repaid with a plain merge: the first one of a file that displaces none, and one
   that only adds. `NfoHeldValues` compares the values a merge keeps once no source gives them, which are a

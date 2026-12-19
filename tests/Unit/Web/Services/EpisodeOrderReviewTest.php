@@ -1960,7 +1960,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
     private function providerRows(): MetadataProviderTitleRepository
     {
-        return new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory));
+        return new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory)));
     }
 
     /**

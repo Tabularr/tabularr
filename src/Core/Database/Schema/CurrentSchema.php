@@ -1069,10 +1069,6 @@ final class CurrentSchema
         $this->db->exec(self::taskTrackRevertsDdl());
         /* sql-identifier: stagedOutputRejectionsDdl() returns a literal */
         $this->db->exec(self::stagedOutputRejectionsDdl());
-        // media_owed_trash_records holds each move into the trash that no ledger records yet,
-        // written before the move. Its triggers need both ledgers, created above.
-        /* sql-identifier: mediaOwedTrashRecordsDdl() returns a literal */
-        $this->db->exec(self::mediaOwedTrashRecordsDdl());
         // media_file_snapshots keeps a replaced version's curated MediaInfo for
         // `history.mediainfo_retention_days`, after Tier 1 deletes its mediainfo_* rows.
         /* sql-identifier: mediaFileSnapshotsDdl() returns a literal */
@@ -1621,6 +1617,12 @@ final class CurrentSchema
         // The music tags MediaInfo gave, which the rules work a song's music values out of. See
         // V361MusicTagsKeepWhatMediaInfoGave.
         $this->ddl->addColumnIfMissing('mediainfo_music_tags', 'given_json', 'TEXT');
+        // The indexes and triggers of the owed work the ledger took from tables of its own. See
+        // V363OwedTablesIntoTheLedger.
+        foreach (self::movedOwedWorkStatements() as $sql) {
+            /* sql-identifier: movedOwedWorkStatements() returns only literal DDL */
+            $this->db->exec($sql);
+        }
     }
 
     /**
@@ -2393,6 +2395,64 @@ SQL;
     }
 
     /**
+     * The indexes and triggers of the owed work the ledger took from tables of its own, which
+     * V363OwedTablesIntoTheLedger moved into it.
+     *
+     * The reasons are written out as {@see \App\Library\Owed\OwedWorkLedger} names them, because
+     * the schema reads no domain class. The ledger finds a trash record by its trash path through the index on the reason and the
+     * subject path, and an owed folder of a media manager by the item at the service through the
+     * index on the connection and the item's ID in the detail, as the tables they came from did.
+     *
+     * A media server connection turned off or on, or deleted, owes its files a new date from its
+     * first file, so `connections_file_added_in_use` writes the reason
+     * {@see \App\Library\Owed\OwedWorkLedger::FILE_ADDED_DATES} with the place 0 in the transaction
+     * of the change, see {@see \App\Library\Statistics\FileAddedDatesOwed}. A copy that a ledger of
+     * the trash records settles the record of its move, so the three triggers on
+     * `media_file_trash_entries` and `task_trash_copies` delete the rows of the reason
+     * {@see \App\Library\Owed\OwedWorkLedger::TRASH_RECORD} with its trash path in the transaction
+     * that records it, see {@see \App\Library\Files\OwedTrashRecords}. Each write of a trigger
+     * takes the next number of the ledger's sequence, as every other write does.
+     *
+     * @return list<string>
+     */
+    public static function movedOwedWorkStatements(): array
+    {
+        $trashRecord = "'trash-record'";
+
+        return [
+            'CREATE INDEX IF NOT EXISTS idx_scan_owed_work_items_path ON scan_owed_work_items(reason, subject_path)',
+            "CREATE INDEX IF NOT EXISTS idx_scan_owed_work_items_remote ON scan_owed_work_items(source, json_extract(detail, '$.remote_id'))
+                WHERE reason = 'media-manager-path'",
+            "CREATE TRIGGER IF NOT EXISTS connections_file_added_in_use
+    AFTER UPDATE OF enabled, deleted_at ON connections
+    WHEN " . ConnectionInUseSql::row('OLD') . ' IS NOT ' . ConnectionInUseSql::row('NEW') . "
+     AND EXISTS (SELECT 1 FROM mediaserver_files WHERE connection_id = NEW.id)
+    BEGIN
+        UPDATE scan_owed_sequences SET value = value + 1 WHERE name = 'scan_owed_work_items';
+        INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, detail, written_at, written_seq)
+        VALUES ('file-added-dates', '', NEW.id, '', '0', strftime('%Y-%m-%d %H:%M:%S', 'now'),
+                (SELECT value FROM scan_owed_sequences WHERE name = 'scan_owed_work_items'))
+        ON CONFLICT(reason, source, subject_id, subject_path) DO UPDATE SET detail = '0', written_at = excluded.written_at, written_seq = excluded.written_seq;
+    END",
+            "CREATE TRIGGER IF NOT EXISTS scan_owed_work_items_settle_trash_entry
+    AFTER INSERT ON media_file_trash_entries
+BEGIN
+    DELETE FROM scan_owed_work_items WHERE reason = {$trashRecord} AND subject_path = NEW.trashed_path;
+END",
+            "CREATE TRIGGER IF NOT EXISTS scan_owed_work_items_settle_trash_entry_path
+    AFTER UPDATE OF trashed_path ON media_file_trash_entries
+BEGIN
+    DELETE FROM scan_owed_work_items WHERE reason = {$trashRecord} AND subject_path = NEW.trashed_path;
+END",
+            "CREATE TRIGGER IF NOT EXISTS scan_owed_work_items_settle_trash_copy
+    AFTER INSERT ON task_trash_copies
+BEGIN
+    DELETE FROM scan_owed_work_items WHERE reason = {$trashRecord} AND subject_path = NEW.trash_path;
+END",
+        ];
+    }
+
+    /**
      * One row per backup copy a task run kept in the trash that no `media_file_trash_entries`
      * row records. No foreign key holds it: `media_file_id` and `job_id` are logical, so a
      * purge or a job prune leaves the row, and the copy stays reachable until it leaves the
@@ -2432,6 +2492,9 @@ SQL;
      * `anchor_path` is the library file the copy belongs to. `held_title_path` names the title
      * a Delete Title run has not yet removed from its media manager, whose files go back if the
      * run ends first. `owner_pid` and `owner_start` name the process that moves the file.
+     *
+     * Only V242OwedTrashRecords creates it, and V363OwedTablesIntoTheLedger moves its rows into the
+     * owed work ledger and drops it with its triggers, so a new database never has it.
      */
     public static function mediaOwedTrashRecordsDdl(): string
     {
@@ -2954,6 +3017,9 @@ SQL;
      * not answer when the title moved. `from_path` is the local folder the service held the
      * item at, and the folder is sent only while the service still holds the item there. See
      * {@see \App\Connections\Servarr\Updates\ServarrOwedPathSender}.
+     *
+     * Only V171MediaManagerOwedPaths creates it, and V363OwedTablesIntoTheLedger moves its rows into
+     * the owed work ledger and drops it, so a new database never has it.
      */
     public static function mediaManagerOwedPathsDdl(): string
     {
@@ -3225,8 +3291,8 @@ SQL;
      * A connection turned off or on, or deleted, dates its titles again in the same statement,
      * because a title holds few rows. Its files are dated again in a background run instead,
      * because a media server can hold half a million file rows, which took 3 to 5 seconds to date
-     * again: the trigger `connections_file_added_in_use` records the connection in
-     * `connection_owed_file_dates` with the place the run has reached, and
+     * again: the trigger `connections_file_added_in_use` of {@see movedOwedWorkStatements()} records
+     * the connection in the owed work ledger with the place the run has reached, and
      * {@see \App\Library\Statistics\FileAddedDatesOwed} dates its files a range at a time from
      * that place. A connection changed again while the run passes its files starts again from the
      * first file.
@@ -3267,10 +3333,6 @@ SQL;
                 FOREIGN KEY (media_file_id) REFERENCES media_files(id)
             )',
             'CREATE INDEX IF NOT EXISTS idx_media_file_server_added_dates_added_at ON media_file_server_added_dates(added_at)',
-            'CREATE TABLE IF NOT EXISTS connection_owed_file_dates (
-                connection_id INTEGER PRIMARY KEY,
-                after_file_id INTEGER NOT NULL DEFAULT 0
-            )',
             "CREATE TRIGGER IF NOT EXISTS mediaserver_files_added_inserted
     AFTER INSERT ON mediaserver_files
     WHEN NEW.remote_added_at >= {$since} AND strftime('%s', NEW.remote_added_at) IS NOT NULL
@@ -3292,15 +3354,6 @@ SQL;
     WHEN OLD.remote_added_at >= {$since}
     BEGIN
         " . $fileRecompute('OLD.media_file_id') . "
-    END",
-            // A media server turned off or on, or deleted, owes its files a new date from its first file.
-            "CREATE TRIGGER IF NOT EXISTS connections_file_added_in_use
-    AFTER UPDATE OF enabled, deleted_at ON connections
-    WHEN " . ConnectionInUseSql::row('OLD') . ' IS NOT ' . ConnectionInUseSql::row('NEW') . "
-    BEGIN
-        INSERT INTO connection_owed_file_dates (connection_id, after_file_id)
-        SELECT NEW.id, 0 WHERE EXISTS (SELECT 1 FROM mediaserver_files WHERE connection_id = NEW.id)
-        ON CONFLICT(connection_id) DO UPDATE SET after_file_id = 0;
     END",
             "CREATE TRIGGER IF NOT EXISTS media_files_title_added_inserted
     AFTER INSERT ON media_files
@@ -3446,19 +3499,6 @@ SQL;
         'mediaserver_files_added_inserted', 'mediaserver_files_added_updated', 'mediaserver_files_added_deleted',
     ];
 
-    /**
-     * The connections turned on or off, deleted, marked missing, or brought back whose titles a
-     * merge has not yet been owed for. A save writes one row for each such connection, and
-     * {@see \App\Library\Merge\MediaTitleOwedMergeRepository::oweRecordedConnections()} owes
-     * the merges of every title the connection holds a row of later, outside the save, because
-     * reading those titles took over 4 seconds for a media server on a large library. A
-     * connection recorded again gets a new `id`, which AUTOINCREMENT never gives twice, so a run
-     * that owed its titles before the second change leaves the newer row for the next run.
-     */
-    public const string CONNECTION_OWED_TITLE_MERGES_DDL = 'CREATE TABLE IF NOT EXISTS connection_owed_title_merges (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                connection_id INTEGER NOT NULL UNIQUE
-            )';
 
     /** The names of the triggers {@see currentAddedDateStatements()} creates that keep a title's date. */
     public const array TITLE_ADDED_DATE_TRIGGERS = [
@@ -4829,10 +4869,9 @@ END',
      *
      * A season or episode row is keyed by its numbers in the title's resolved episode order, not
      * by `media_volumes` or `media_entries`, because a provider lists every episode and the disk
-     * holds some. The episode map joins them to the files. `media_title_owed_merges` holds the
-     * titles a source's data was deleted from and that are not yet merged again, so a stopped
-     * process or a failed merge leaves the debt behind rather than the deleted data's values. A title
-     * an NFO file gave its first values owes one too, and `data_went` is 0 for it.
+     * holds some. The episode map joins them to the files. The titles a source's data was deleted
+     * from and that are not yet merged again are rows of the owed work ledger, see
+     * {@see \App\Library\Merge\MediaTitleOwedMergeRepository}.
      *
      * @return list<string>
      */
@@ -4856,14 +4895,6 @@ END',
                 FOREIGN KEY (connection_id) REFERENCES connections(id)
             )',
             self::metadataProviderEntriesDdl('metadataprovider_entries'),
-            'CREATE TABLE IF NOT EXISTS media_title_owed_merges (
-                media_title_id INTEGER PRIMARY KEY,
-                owed_at TEXT NOT NULL,
-                generation INTEGER NOT NULL DEFAULT 1,
-                data_went ' . self::OWED_MERGE_DATA_WENT . ',
-                FOREIGN KEY (media_title_id) REFERENCES media_titles(id)
-            )',
-            self::CONNECTION_OWED_TITLE_MERGES_DDL,
             'CREATE INDEX IF NOT EXISTS idx_metadataprovider_volumes_fetched ON metadataprovider_volumes(fetched_at)',
             ...self::METADATA_PROVIDER_ENTRIES_INDEXES,
             self::METADATA_PROVIDER_ENTRIES_PROVIDER_ID_INDEX,
@@ -5117,7 +5148,6 @@ END',
                 probed_at TEXT NOT NULL,
                 held_by_media_title_id INTEGER
             )',
-            self::mediaManagerOwedPathsDdl(),
             self::mediaTitleFolderChoicesDdl(),
             self::titleMetadataChoicesDdl(),
             self::plexmatchFilesDdl(),

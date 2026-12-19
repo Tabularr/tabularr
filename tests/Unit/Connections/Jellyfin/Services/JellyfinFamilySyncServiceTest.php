@@ -5115,7 +5115,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
                 new MediaServerEntryRepository($mainDatabase, $factory, $logger),
                 new MediaServerFileRepository($mainDatabase, $factory, $logger),
                 $targets,
-                new \App\MediaServer\Repositories\MediaServerAnotherWorkRepository($mainDatabase, $factory, $logger, new \App\Library\Identity\PeopleRepository($mainDatabase, $factory, $logger), self::createStub(\App\MetadataProvider\MetadataProviderIdChanges::class), new \App\Library\Merge\MediaTitleOwedMergeRepository($mainDatabase, $logger, $factory)),
+                new \App\MediaServer\Repositories\MediaServerAnotherWorkRepository($mainDatabase, $factory, $logger, new \App\Library\Identity\PeopleRepository($mainDatabase, $factory, $logger), self::createStub(\App\MetadataProvider\MetadataProviderIdChanges::class), new \App\Library\Merge\MediaTitleOwedMergeRepository($mainDatabase, $logger, $factory, new \App\Library\Owed\OwedWorkLedger($mainDatabase, $logger, $factory))),
                 $transaction ?? new MediaWriteTransaction($mainDatabase, $logger, $factory),
                 $resultHandler,
                 $logger,

@@ -18,7 +18,7 @@ use App\Core\Models\Result;
  *
  * Before this version the merge read the rows of a Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby
  * connection whether it was on or not, so such a title stored values of a connection that the merge
- * now passes over. The debt goes into `main.media_title_owed_merges` as a plain merge, the one that
+ * now passes over. The debt goes into the owed work ledger of the main database as a plain merge, the one that
  * keeps a title, a year, and the IDs no source names any more, and the next scan, Clear Connection
  * Data, or Prune History and Logs repays it with no request to any connection. A title already owed
  * keeps what it owes. Step 73 owed the titles of metadata provider connections that are off.
@@ -49,18 +49,22 @@ final class R75SourceRowsOfConnectionsNotInUse implements RuntimeMigrationStep
     {
         $category = LogCategory::forClass(self::class);
         $mainReady = (int) $main->querySingle("SELECT COUNT(*) FROM \"main\".sqlite_master WHERE type = 'table'
-            AND name IN ('connections', 'media_titles', 'media_volumes', 'media_entries', 'media_title_owed_merges',
-                'mediamanager_titles', 'mediamanager_volumes', 'mediamanager_entries', 'mediaserver_titles', 'mediaserver_volumes', 'mediaserver_entries')") === 11;
+            AND name IN ('connections', 'media_titles', 'media_volumes', 'media_entries', 'scan_owed_work_items', 'scan_owed_sequences',
+                'mediamanager_titles', 'mediamanager_volumes', 'mediamanager_entries', 'mediaserver_titles', 'mediaserver_volumes', 'mediaserver_entries')") === 12;
         if (!$mainReady) {
             return Result::success('The main database holds no media manager or media server rows to merge again.', LogLevel::Debug)->withCategory($category);
         }
-        $owed = $main->exec(
-            'INSERT INTO "main"."media_title_owed_merges" (media_title_id, owed_at, generation, data_went)
-             SELECT DISTINCT r.media_title_id, CURRENT_TIMESTAMP, 1, 0
+        // The runtime steps run once the main database is current, so the debt goes into its ledger
+        // with the next number of the ledger's sequence.
+        $bumped = $main->exec("UPDATE \"main\".\"scan_owed_sequences\" SET value = value + 1 WHERE name = 'scan_owed_work_items'");
+        $owed = $bumped && $main->exec(
+            'INSERT INTO "main"."scan_owed_work_items" (reason, source, subject_id, subject_path, detail, written_at, written_seq)
+             SELECT DISTINCT \'title-merge\', \'\', r.media_title_id, \'\', \'0\', CURRENT_TIMESTAMP,
+                    (SELECT value FROM "main"."scan_owed_sequences" WHERE name = \'scan_owed_work_items\')
                FROM (' . implode(' UNION ', self::SOURCES) . ') r
               WHERE r.connection_id NOT IN (SELECT id FROM "main"."connections" WHERE enabled = 1 AND deleted_at IS NULL)
                 AND EXISTS (SELECT 1 FROM "main"."media_titles" mt WHERE mt.id = r.media_title_id)
-             ON CONFLICT(media_title_id) DO NOTHING',
+             ON CONFLICT(reason, source, subject_id, subject_path) DO NOTHING',
         );
         if (!$owed) {
             return Result::databaseFailure('Could not owe the merges of the titles a media manager or media server connection that is off holds: ' . $main->lastErrorMsg())->withCategory($category);

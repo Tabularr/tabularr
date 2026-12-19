@@ -14,6 +14,7 @@ use App\Library\Merge\MediaTitleOwedMergeRepository;
 use App\Library\Merge\MediaTitleOwedMerges;
 use App\Library\Merge\MetadataMergeService;
 use App\Library\Merge\MetadataSourcePrecedence;
+use App\Library\Owed\OwedWorkLedger;
 use App\Library\Scanner\TitleMetadataParser;
 use Tests\Support\LibraryMutationDatabaseTest;
 
@@ -28,7 +29,7 @@ final class MediaTitleOwedMergesTest extends LibraryMutationDatabaseTest
     {
         parent::setUp();
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'manager', 'Manager', 'sonarr')");
-        $this->owed = new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory);
+        $this->owed = new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory));
     }
 
     public function testATitleKeepsOnlyWhatItsPathNamesOnceItsManagerIsGone(): void

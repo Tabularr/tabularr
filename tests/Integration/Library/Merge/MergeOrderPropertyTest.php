@@ -612,7 +612,7 @@ final class MergeOrderPropertyTest extends TestCase
                           FROM media_titles mt LEFT JOIN media_title_details d ON d.media_title_id = mt.id ORDER BY mt.id',
             'volumes' => 'SELECT id, name, summary_id FROM media_volumes ORDER BY id',
             'entries' => 'SELECT id, name, release_date, duration, summary_id FROM media_entries ORDER BY id',
-            'owed' => 'SELECT media_title_id FROM media_title_owed_merges ORDER BY media_title_id',
+            'owed' => "SELECT subject_id AS media_title_id FROM scan_owed_work_items WHERE reason = 'title-merge' ORDER BY subject_id",
             'server_entries' => 'SELECT media_entry_id, connection_id, title FROM mediaserver_entries ORDER BY media_entry_id, connection_id',
             'server_volumes' => 'SELECT media_volume_id, connection_id, title FROM mediaserver_volumes ORDER BY media_volume_id, connection_id',
             'server_titles' => 'SELECT media_title_id, connection_id, matched_another_work, echoes_nfo FROM mediaserver_titles ORDER BY media_title_id, connection_id',

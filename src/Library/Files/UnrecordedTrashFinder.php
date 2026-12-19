@@ -192,7 +192,7 @@ class UnrecordedTrashFinder
         return $this->runner->fetchScalarInt(
             'SELECT EXISTS (SELECT 1 FROM media_file_trash_entries WHERE trashed_path = :path AND deleted_at IS NULL)
                  OR EXISTS (SELECT 1 FROM task_trash_copies WHERE trash_path = :path)
-                 OR EXISTS (SELECT 1 FROM media_owed_trash_records WHERE trash_path = :path)',
+                 OR EXISTS (SELECT 1 FROM scan_owed_work_items WHERE reason = \'trash-record\' AND subject_path = :path)',
             [':path' => [$path, SQLITE3_TEXT]],
             'trash copy known',
             LogCategory::forClass(self::class),

@@ -14,6 +14,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Identity\PeopleRepository;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
+use App\Library\Owed\OwedWorkLedger;
 use App\MetadataProvider\Matching\MatchCandidate;
 use App\MetadataProvider\Matching\MetadataProviderMatcher;
 use App\MetadataProvider\MetadataProviderFailure;
@@ -107,7 +108,7 @@ final class MetadataProviderMatchDecisionsTest extends LibraryMutationDatabaseTe
         self::assertSame([], $this->rows('SELECT * FROM media_title_names'));
         self::assertSame([], $this->rows('SELECT * FROM media_title_people'));
         self::assertSame([], $this->rows('SELECT * FROM people'));
-        self::assertSame([1], array_map(static fn(array $row): int => RowCast::int($row['media_title_id'] ?? null), $this->rows('SELECT media_title_id FROM media_title_owed_merges')));
+        self::assertSame([1], array_map(static fn(array $row): int => RowCast::int($row['media_title_id'] ?? null), $this->rows('SELECT media_title_id FROM owed_title_merges')));
         self::assertSame([], $this->rows('SELECT * FROM runtime.metadataprovider_match_attempts'));
     }
 
@@ -299,7 +300,7 @@ final class MetadataProviderMatchDecisionsTest extends LibraryMutationDatabaseTe
             new MetadataProviderSourceIdRepository($this->main, $this->logger, $this->factory),
             $this->choices(),
             new MetadataProviderMatchRepository($this->main, $this->logger, $this->factory),
-            new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory)),
+            new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory, new OwedWorkLedger($this->main, $this->logger, $this->factory))),
             new PeopleRepository($this->main, $this->factory, $this->logger),
             new MatchEvidenceRepository($this->main, $this->logger, $this->factory),
             new MetadataProviderMatcher(),

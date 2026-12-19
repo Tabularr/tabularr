@@ -661,6 +661,35 @@ a scan, keeping the links it moves in `media_entry_item_spans` and moving its me
 the Lidarr rows stay on the album's own edition. One transaction covers it. MEDIA_IDENTITY.md "Two
 releases in one album folder" covers the rest.
 
+`V361MusicTagsKeepWhatMediaInfoGave` adds `mediainfo_music_tags.given_json`, which keeps the music tags MediaInfo gave
+for a song, so the music values Tabularr works out of them are part of `MediaInfoDerivation` and a
+new rule reaches every stored song through
+`MediaInfoDerivationDuty` without a read. A song stored before holds no tags MediaInfo gave, so the
+duty works its values out from the values its row holds. The step adds the column and writes
+nothing else.
+
+`V362LyricsFilesOnTheirSongsLines` gives each lyrics file of an album the line of the song its file
+name begins with, as a library scan does: the live song in the same folder, or in the folder above
+a `Subs` folder, whose file name without its extension ends where the lyrics file's name reaches a
+dot, a hyphen, an underscore, or a space, the longest such name winning. Two songs whose names are
+as long leave the lyrics file on a line of its own. The step compares the names in their own letter
+case, because it cannot ask the folder whether it ignores case, so a lyrics file whose name differs
+from its song's in letter case alone waits for the next scan of its album. The trigger on
+`media_items.video_item_id` gives the line the song's links, and one transaction covers the step.
+
+`V363OwedTablesIntoTheLedger` moves the owed work of five tables into `scan_owed_work_items`, each
+as a reason of its own that `OwedWorkLedger` names: `media_title_owed_merges` becomes `title-merge`,
+`connection_owed_title_merges` becomes `connection-title-merges`, `connection_owed_file_dates`
+becomes `file-added-dates`, `mediamanager_owed_paths` becomes `media-manager-path`, and
+`media_owed_trash_records` becomes `trash-record`, all under one new number of the ledger's
+sequence. It then drops the five tables with their own indexes and the triggers that wrote or
+settled them, and creates in their place `idx_scan_owed_work_items_path` on the reason and the path,
+which the trash records read by their trash path, `idx_scan_owed_work_items_remote` on the source
+and the item's ID at the media manager for `media-manager-path` rows, the trigger
+`connections_file_added_in_use` that records a media server turned on, off, or deleted as a
+`file-added-dates` row, and the three triggers that settle a `trash-record` row once the trash
+ledger records its copy. One transaction covers it, and a second run finds no table to move.
+
 ### Change journal
 
 `Schema\MediaChangeJournal` keeps `media_changes` in the main database, where triggers write
