@@ -40,6 +40,19 @@ final class CueTime
      */
     public const string TEXT = '(?=' . self::END . ')|.*?(?<!\s)(?=' . self::END . '))\s*+';
 
+    /**
+     * A cue time such as 01:02:03,456 or 02:03.4 in milliseconds, a fraction of fewer than three
+     * digits read as tenths or hundredths, or 0 for a text that is no cue time.
+     */
+    public static function toMs(string $time): int
+    {
+        if (preg_match('/\A(?:(\d+):)?(\d+):(\d+)[,.](\d{1,3})\z/', trim($time), $part) !== 1) {
+            return 0;
+        }
+
+        return (int) $part[1] * 3_600_000 + (int) $part[2] * 60_000 + (int) $part[3] * 1000 + (int) str_pad($part[4], 3, '0');
+    }
+
     /** The start of a line: the start of the text, or a place right after a line break. */
     private const string LINE_START = '(?<![^\r\n])';
 

@@ -26,7 +26,7 @@ final class TaskSubtitleTiming
      * @var list<string>
      */
     public const array TIMING_KEPT = [
-        'AcceptStagedOutput', 'AddAc3TrackFromDtsOrTrueHd', 'AddBlankForcedSubtitleTracks', 'AddStereoAacTrack', 'MarkCommentaryTracks', 'SetUndeterminedAudioLanguages', 'CleanEmbeddedSubtitles', 'CleanSubtitleFiles', 'CleanTrackTitles',
+        'AcceptStagedOutput', 'AddAc3TrackFromDtsOrTrueHd', 'AddBlankForcedSubtitleTracks', 'AddSrtTrackFromAssOrVtt', 'AddSrtTrackFromImageBasedSubtitles', 'AddStereoAacTrack', 'MarkCommentaryTracks', 'SetUndeterminedAudioLanguages', 'CleanEmbeddedSubtitles', 'CleanSubtitleFiles', 'CleanTrackTitles',
         'ConvertAssToSrt', 'ConvertDolbyVisionProfile7To81', 'ConvertEmbeddedPictureSubtitlesToSrtFiles', 'ConvertSubtitles', 'ConvertToMkv', 'ConvertToMp4', 'ConvertVttToSrt', 'CopyFiles',
         'CoverBurnedInSubtitles', 'DeleteTitle', 'EditTracks', 'EmbedCoverArtInMusicFiles', 'EmbedSubtitles', 'ExportArtwork', 'ExtractAudio',
         'ExtractSubtitles', 'ExtractVideo', 'FixAssSubtitlePlayback', 'FixEmbeddedSubtitles', 'FixIncompatibleAac',

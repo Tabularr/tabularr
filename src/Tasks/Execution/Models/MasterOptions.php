@@ -43,6 +43,8 @@ final class MasterOptions
      * @var list<class-string>
      */
     public const array TEMP_TRACK_TASKS = [
+        \App\Tasks\User\Subtitles\AddSrtTrackFromAssOrVtt::class,
+        \App\Tasks\User\Subtitles\AddSrtTrackFromImageBasedSubtitles::class,
         \App\Tasks\User\Check\CheckSubtitleLanguages::class,
         \App\Tasks\User\Subtitles\CleanEmbeddedSubtitles::class,
         \App\Tasks\User\Subtitles\CleanSubtitleFiles::class,

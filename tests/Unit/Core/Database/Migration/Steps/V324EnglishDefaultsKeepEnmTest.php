@@ -10,6 +10,7 @@ use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaningOptions;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\User\Audio\RemoveNonEnglishAudio;
+use App\Tasks\User\Subtitles\AddSrtTrackFromAssOrVtt;
 use App\Tasks\User\Subtitles\CleanEmbeddedSubtitles;
 use App\Tasks\User\Subtitles\CleanSubtitleFiles;
 use App\Tasks\User\Subtitles\ConvertAssToSrt;
@@ -122,6 +123,7 @@ final class V324EnglishDefaultsKeepEnmTest extends LibraryMutationDatabaseTest
             FixSubtitleFiles::class             => ['cleaning_languages' => SubtitleCleaningOptions::DEFAULT_LANGUAGES],
             FixEmbeddedSubtitles::class         => ['cleaning_languages' => SubtitleCleaningOptions::DEFAULT_LANGUAGES],
             CoverBurnedInSubtitles::class       => ['cleaning_languages' => SubtitleCleaningOptions::DEFAULT_LANGUAGES],
+            AddSrtTrackFromAssOrVtt::class      => ['languages' => ConvertAssToSrt::DEFAULT_LANGUAGES, 'cleaning_languages' => SubtitleCleaningOptions::DEFAULT_LANGUAGES],
         ];
         $named = [];
         foreach ($defaults as $class => $options) {

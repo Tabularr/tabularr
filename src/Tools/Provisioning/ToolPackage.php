@@ -62,7 +62,7 @@ enum ToolPackage: string
             self::Ffmpeg, self::MediaInfo, self::MkvToolNix => '',
             self::DoviTool   => 'Optional. *Convert Dolby Vision Profile 7 to 8.1* needs it.',
             self::SpeechLanguageModel => 'Optional. *Set Languages of Undetermined Audio Tracks* uses it to hear which language a track speaks.',
-            self::Tesseract  => 'Optional. *Convert Embedded Picture Subtitles to SRT Files* needs it.',
+            self::Tesseract  => 'Optional. *Convert Embedded Image-Based Subtitles to SRT Files* and *Add SRT Track from Image-Based Subtitles* need it.',
         });
     }
 

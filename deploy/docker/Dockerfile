@@ -184,7 +184,7 @@ FROM base
 # package rather than the kernel's inotify, which is always present, so its absence is worth
 # fixing here rather than reporting as an unsupported host.
 #
-# tesseract-ocr reads picture subtitles as text for the task that converts them. Tabularr
+# tesseract-ocr reads image-based subtitles as text for the task that converts them. Tabularr
 # downloads the language models it reads with into the data folder, as it does on every system,
 # so Debian's own English model that comes with the package is never read. bzip2 is here because
 # the speech language model, which Settings, Media Tools installs only when a person presses its

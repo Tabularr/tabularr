@@ -34,6 +34,8 @@ use App\MediaProcessing\Subtitles\Fixing\SubFixerFileOutcome;
 use App\MediaProcessing\Subtitles\Fixing\SubFixerRunner;
 use App\MediaProcessing\Subtitles\Fixing\SubFixerTaskOptionsMapper;
 use App\MediaProcessing\Subtitles\Fixing\SubFixerTuning;
+use App\MediaProcessing\Subtitles\Fixing\WebVttWriteBack;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\SubtitleBytes;
 use App\MediaProcessing\Subtitles\SubtitleFile;
 use App\MediaProcessing\Subtitles\SubtitleLayout;
@@ -250,7 +252,7 @@ class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInte
         // rule under one of them. The first changes no correct text, so a subtitle from a disc
         // or a streaming service passes through it unchanged, and FixRuleTierTest holds it so.
         ['key'         => 'normalize_text', 'type' => 'checkbox', 'label' => 'Repair Text Errors',
-            'description' => 'Mistakes that no correct subtitle holds are repaired: characters that a wrong encoding broke, escape codes such as &amp; and \N, italic tags that are never closed or are empty, and letters that OCR misread in English, French, Swedish, or Spanish, such as l\'m for I\'m, yOu for you, Dont for Don\'t, and lci for Ici. A subtitle from a disc or a streaming service stays as it is.',
+            'description' => 'Mistakes that no correct subtitle holds are repaired: characters that a wrong encoding broke, escape codes such as &amp; and \N, italic tags that are never closed or are empty, and letters that OCR misread in English, French, Swedish, or Spanish, such as l\'m for I\'m, yOu for you, Dont for Don\'t, and lci for Ici. In French text it also restores a lost cedilla, such as Ca va for Ça va, whether OCR misread it or a person typed it without one. A subtitle from a disc or a streaming service stays as it is.',
             'heading'     => 'Text Rewrites'],
         ['key'         => 'restyle_text', 'type' => 'checkbox', 'label' => 'Restyle Punctuation and Capitals',
             'description' => 'The punctuation, quotation marks, capital letters, dialogue dashes, and spacing of every cue are rewritten into one style, which suits a subtitle read from images or written by fans. It also changes correct text, such as the curly quotation marks of a streaming service, the small letters of a sound description, and a sentence that continues from the cue before, so it is off by default.',
@@ -282,6 +284,9 @@ class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInte
 
     #[SkipReason(when: 'The file is empty, or its text has no cue, so there is nothing to fix.')]
     private const string NO_SUBTITLES = 'The file holds no subtitles';
+
+    #[SkipReason(when: 'The subtitle is neither an SRT nor a WebVTT file, such as an ASS file added to *Required Extensions*, and the fix works on those two alone. *Convert Subtitle Files* makes an SRT file of it.', blocked: true)]
+    private const string NOT_SRT_OR_WEBVTT = '*Fix Subtitle Files* works on SRT and WebVTT files, so the {format} file was left as it is. *Convert Subtitle Files* makes an SRT file of it';
 
     public function __construct(
         Config                             $config,
@@ -330,6 +335,13 @@ class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInte
                 ->log($this->resultHandler, __METHOD__);
         }
 
+        $format = SubtitleFormat::fromExtension(pathinfo($realPath, PATHINFO_EXTENSION));
+        if ($format !== SubtitleFormat::Srt && $format !== SubtitleFormat::WebVtt) {
+            $name = $format === SubtitleFormat::Other ? strtoupper(pathinfo($realPath, PATHINFO_EXTENSION)) : $format->label();
+
+            return ItemResult::skippedReason(TaskSkip::of(self::NOT_SRT_OR_WEBVTT, format: $name === '' ? 'subtitle' : $name))->withCategory(LogChannel::SUBFIXER);
+        }
+
         $refusal = $this->planAdmission->refusal($realPath);
         if ($refusal !== null) {
             return $this->planSkip($refusal, $realPath, LogChannel::SUBFIXER);
@@ -371,21 +383,23 @@ class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInte
             if ($before->isFailure()) {
                 return Result::fileSystemFailure('Could not read the subtitle')->withCause($before);
             }
+            $webVtt = $format === SubtitleFormat::WebVtt ? WebVttWriteBack::of(SubtitleLayout::asUtf8($before->getValue()), true) : null;
             $holds = $this->planAdmission->holds($realPath);
             if ($holds->isEmpty()) {
-                $fixed = $this->fixWorkingCopy($realPath, $tempPath, $taskOptions);
+                $fixed = $this->fixWorkingCopy($realPath, $tempPath, $taskOptions, $webVtt);
                 if ($fixed->isFailure()) {
                     return Result::commandFailure('Could not fix the subtitle')->withCause($fixed);
                 }
                 ['outcome' => $outcome, 'cleanedFile' => $cleanedFile] = $fixed->getValue();
                 // The fixed text keeps the original's encoding, byte order mark, and line endings, which the fix
-                // does not repair. A fix that keeps every cue as it was leaves the file as it is.
-                $srtText = SubtitleLayout::of($before->getValue())->bytesFor($outcome->srtText);
+                // does not repair, and a WebVTT file stays one. A fix that keeps every cue as it was
+                // leaves the file as it is.
+                $srtText = SubtitleLayout::of($before->getValue())->bytesFor($webVtt?->withCues($outcome->srtText) ?? $outcome->srtText);
                 $unchanged = $srtText === $before->getValue() || ($cleanedFile === null && $outcome->provenance->changesNoCue($before->getValue()));
                 $report = fn(bool $dryRun = false): FileReport => $this->fixedReport($cleanedFile, $outcome->reportSections, $dryRun);
                 $thresholdRemovals = $cleanedFile === null ? [] : array_map(ThresholdRemovalWords::entry(...), $cleanedFile->getCleanerData()->getThresholdRemovals());
             } else {
-                $held = $this->fixHolding($realPath, $before->getValue(), $taskOptions, $holds);
+                $held = $this->fixHolding($realPath, $before->getValue(), $taskOptions, $holds, $webVtt);
                 if ($held->isFailure()) {
                     return Result::commandFailure('Could not fix the subtitle')->withCause($held);
                 }
@@ -469,16 +483,50 @@ class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInte
      * name, because the copy's name in `.tmp/` carries no language. {@see CueLossGuard} refuses
      * a result that keeps no cue, or less than half of a longer source, here and in the preview.
      *
+     * A WebVTT file is cleaned and fixed as an SRT copy of its cues, which {@see WebVttWriteBack}
+     * writes and the caller writes back as WebVTT, because the cleaner and the fixer read SRT.
+     *
      * @param array<string, mixed> $taskOptions
      * @return Result<array{outcome: SubFixerFileOutcome, cleanedFile: ?SubtitleFile}>
      */
-    private function fixWorkingCopy(string $realPath, string $tempPath, array $taskOptions): Result
+    private function fixWorkingCopy(string $realPath, string $tempPath, array $taskOptions, ?WebVttWriteBack $webVtt): Result
     {
-        $copied = $this->fileTransfer->copy($realPath, $tempPath, TransferOptions::labeled('stage-subtitle'))
-            ->log($this->resultHandler, __METHOD__);
-        if ($copied->isFailure()) {
-            return Result::fileSystemFailure('Could not stage the subtitle')->withCause($copied);
+        if ($webVtt === null) {
+            $copied = $this->fileTransfer->copy($realPath, $tempPath, TransferOptions::labeled('stage-subtitle'))
+                ->log($this->resultHandler, __METHOD__);
+            if ($copied->isFailure()) {
+                return Result::fileSystemFailure('Could not stage the subtitle')->withCause($copied);
+            }
+
+            return $this->fixCopy($realPath, $tempPath, $taskOptions);
         }
+        $pathResult = $this->outputTempPathProvider->forSource($realPath, 'srt')->log($this->resultHandler, __METHOD__);
+        if ($pathResult->isFailure()) {
+            return Result::fileSystemFailure('Could not stage the subtitle')->withCause($pathResult);
+        }
+        $workPath = $pathResult->getValue();
+        try {
+            if (@file_put_contents(WindowsLongPath::forPhp($workPath), $webVtt->cuesAsSrt()) === false) {
+                return Result::fileSystemFailure("Could not write the working subtitle\n" . LogText::path($workPath))->withCategory(LogChannel::SUBFIXER);
+            }
+
+            return $this->fixCopy($realPath, $workPath, $taskOptions);
+        } finally {
+            if (is_file(WindowsLongPath::forPhp($workPath))) {
+                @unlink(WindowsLongPath::forPhp($workPath));
+            }
+            $this->outputTempPathProvider->release($workPath);
+        }
+    }
+
+    /**
+     * Clean and fix the working copy at `$tempPath`.
+     *
+     * @param array<string, mixed> $taskOptions
+     * @return Result<array{outcome: SubFixerFileOutcome, cleanedFile: ?SubtitleFile}>
+     */
+    private function fixCopy(string $realPath, string $tempPath, array $taskOptions): Result
+    {
 
         $cleanedFile = null;
         $originalCues = 0;
@@ -542,9 +590,9 @@ class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInte
      * @param array<string, mixed> $taskOptions
      * @return Result<array{srtText: string, unchanged: bool, thresholdRemovals: list<array{at: float, text: string, track: string}>}>
      */
-    private function fixHolding(string $realPath, string $source, array $taskOptions, CueHolds $holds): Result
+    private function fixHolding(string $realPath, string $source, array $taskOptions, CueHolds $holds, ?WebVttWriteBack $webVtt): Result
     {
-        $preview = $this->fixPreview->fromText($source, $realPath, $taskOptions, false, $holds)->log($this->resultHandler, __METHOD__);
+        $preview = $this->fixPreview->fromText($webVtt?->cuesAsSrt() ?? $source, $realPath, $taskOptions, false, $holds)->log($this->resultHandler, __METHOD__);
         if ($preview->isFailure()) {
             return Result::commandFailure('Could not fix the subtitle')->withCause($preview);
         }
@@ -553,7 +601,7 @@ class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInte
             return Result::unexpectedValueFailure("Refusing to write the fixed subtitle\n" . $fix['refused'])
                 ->withCategory(LogChannel::SUBFIXER)->log($this->resultHandler, __METHOD__);
         }
-        $srtText = SubtitleLayout::of($source)->bytesFor($fix['srtText']);
+        $srtText = SubtitleLayout::of($source)->bytesFor($webVtt?->withCues($fix['srtText']) ?? $fix['srtText']);
 
         return Result::successWithArray(['srtText' => $srtText, 'unchanged' => !$fix['wouldWrite'] || $srtText === $source, 'thresholdRemovals' => $fix['thresholdRemovals']]);
     }

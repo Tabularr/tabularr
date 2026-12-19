@@ -167,7 +167,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
         <span role="columnheader" class="sf-actions-head">Actions</span>
     </div>
     <?php foreach ($staged['rows'] as $row):
-        /** @var array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{added: bool, original: string, output: string, percent: string, diff: string, state: string, fill: float, tip: string}, acceptTip: string, outputs: list<array{index: int, name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, placed: bool, editCues: bool, subtitles: list<array{name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, size: string, missing: bool}>}>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool} $row */
+        /** @var array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{added: bool, original: string, output: string, percent: string, diff: string, state: string, fill: float, tip: string}, acceptTip: string, outputs: list<array{index: int, name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, placed: bool, editCues: bool, subtitles: list<array{name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, size: string, missing: bool}>}>, subtitleOutputs: list<array{name: string, viewUrl: string, compareUrl: string, editFileId: int, editRefusal: string}>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool} $row */
         $id = $row['id'];
         $size = $row['size'];
         $accepting = $row['accepting'] ? ' disabled' : '';
@@ -339,6 +339,32 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                             </div>
                         <?php endforeach; ?>
                         <?php if ($output['isPart']) { $partNumber++; } ?>
+                    <?php endforeach; ?>
+                    <?php // Each subtitle track the run wrote into the video, read out of the staged video.?>
+                    <?php foreach ($row['subtitleOutputs'] as $control): ?>
+                        <div class="sf-out-row sf-out-row--subtitle">
+                            <span class="sf-out-subtitle"><i class="<?= Icon::SubtitleFile->classes() ?>" aria-hidden="true"></i><span class="sf-out-name"<?= ValueTitle::attribute($control['name']) ?>><?= ViewEscape::name($control['name']) ?></span></span>
+                            <span></span>
+                            <span></span>
+                            <span></span>
+                            <span class="sf-out-play">
+                                <?php $viewTip = 'View the subtitle track the run wrote, ' . $control['name']; ?>
+                                <button type="button" class="btn btn--sm" data-action="preview.open-subtitle-track" data-url="<?= ViewEscape::escape($control['viewUrl']) ?>" data-label="<?= ViewEscape::escape($control['name']) ?>"
+                                        data-tooltip="<?= ViewEscape::escape($viewTip) ?>" aria-label="<?= ViewEscape::escape($viewTip) ?>">
+                                    <i class="<?= Icon::previewControl(false)->classes() ?>" aria-hidden="true"></i> View
+                                </button>
+                                <?php if ($control['compareUrl'] !== ''): ?>
+                                    <?php $compareTip = 'Compare the subtitle track the run wrote with the track it was made from, ' . $control['name']; ?>
+                                    <button type="button" class="btn btn--sm" hx-get="<?= ViewEscape::escape($control['compareUrl']) ?>" hx-target="#task-log-modal-anchor" hx-swap="innerHTML"
+                                            data-tooltip="<?= ViewEscape::escape($compareTip) ?>" aria-label="<?= ViewEscape::escape($compareTip) ?>">
+                                        <i class="<?= Icon::CompareVersions->classes() ?>" aria-hidden="true"></i> Compare
+                                    </button>
+                                <?php endif; ?>
+                                <button type="button" class="btn btn--sm" aria-disabled="true" data-tooltip="<?= ViewEscape::escape($control['editRefusal']) ?>" aria-label="Edit <?= ViewEscape::escape($control['name']) ?>">
+                                    <i class="<?= Icon::EditSubtitles->classes() ?>" aria-hidden="true"></i> Edit
+                                </button>
+                            </span>
+                        </div>
                     <?php endforeach; ?>
                     <?php foreach ($row['subtitlesTrashedWhole'] as $trashedName): ?>
                         <p class="sf-noteline sf-out-note"><i class="<?= Icon::StatusInfo->classes() ?>" aria-hidden="true"></i> <span><?= ViewEscape::name($trashedName) ?> cannot be cut at the parts, so it goes to the trash with the original.</span></p>

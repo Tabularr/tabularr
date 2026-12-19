@@ -24445,7 +24445,7 @@ License text: BSD-2-Clause, in the appendix at the end of this file.
 --------------------------------------------------------------------------------
 Tesseract the Debian 13 package
 --------------------------------------------------------------------------------
-In Tabularr: Reads picture subtitles, such as those of a Blu-ray, as text.
+In Tabularr: Reads image-based subtitles, such as those of a Blu-ray, as text.
 Files: /usr/bin/tesseract, with libtesseract and the Leptonica library it links
 License: Apache-2.0, with Leptonica under BSD-2-Clause
 Home page: https://github.com/tesseract-ocr/tesseract
@@ -24523,8 +24523,8 @@ Copyright (c) 2026 quietvoid
 --------------------------------------------------------------------------------
 Tesseract language models, tessdata_best 4.1.0, on every system
 --------------------------------------------------------------------------------
-In Tabularr: The models Tesseract reads picture subtitles with, English and the
-other subtitle languages, each downloaded unchanged.
+In Tabularr: The models Tesseract reads image-based subtitles with, English and
+the other subtitle languages, each downloaded unchanged.
 License: Apache-2.0
 Home page: https://github.com/tesseract-ocr/tessdata_best
 Source: https://github.com/tesseract-ocr/tessdata_best/tree/4.1.0

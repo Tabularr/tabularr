@@ -13,6 +13,8 @@ use App\MediaProcessing\Subtitles\Conversion\TrackLeftReason;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
+use App\Tasks\Batch\Results\SubtitleOutput;
+use App\Tasks\Batch\Results\SubtitleOutputName;
 
 /**
  * What a subtitle conversion did to a video, for the task monitor: "Converted 2 ASS
@@ -31,6 +33,7 @@ final class SubtitleConversionReport
         TrackLeftReason::EveryCueIsAnAd,
         TrackLeftReason::Empty,
         TrackLeftReason::SameAsVideo,
+        TrackLeftReason::AlreadyAdded,
         TrackLeftReason::OutsideCleaningLanguages,
         TrackLeftReason::AlreadyClean,
     ];
@@ -61,6 +64,28 @@ final class SubtitleConversionReport
         }
 
         return self::withLeftTags($report, $outcome);
+    }
+
+    /**
+     * What a task that adds an SRT track beside each converted track did, "Added 2 SRT tracks",
+     * with the tracks each was converted from and the tracks left as they were.
+     */
+    public static function added(SubtitleConversionOutcome $outcome): FileReport
+    {
+        $dryRun = $outcome->isDryRun();
+        $count = CountFormatter::withNoun(count($outcome->converted), 'SRT track', 'SRT tracks');
+        $report = FileReport::summary(($dryRun ? 'Would add ' : 'Added ') . $count);
+        if ($outcome->converted !== []) {
+            $report = $report->withDetail(FileReportDetail::tags($dryRun ? 'Would convert from' : 'Converted from', self::tags($outcome->converted), FileReportTagTone::Changed));
+        }
+        $outputs = array_map(static fn(array $added): SubtitleOutput => new SubtitleOutput(
+            $added['ordinal'],
+            SubtitleOutputName::of($added['ordinal'], $added['name']),
+            $added['sourceOrdinal'],
+            $added['sourceFormat'],
+        ), $outcome->addedTracks);
+
+        return self::withLeftTags($report, $outcome)->withSubtitleOutputs($outputs);
     }
 
     /**
@@ -156,6 +181,7 @@ final class SubtitleConversionReport
             TrackLeftReason::EveryCueIsAnAd   => 'Every cue scores as an ad',
             TrackLeftReason::Empty            => 'Empty',
             TrackLeftReason::SameAsVideo      => 'Same as in the video',
+            TrackLeftReason::AlreadyAdded     => 'Already has its SRT track',
             TrackLeftReason::OutsideCleaningLanguages => 'Outside Subtitle Languages to Clean',
             TrackLeftReason::AlreadyClean     => 'Already clean',
         };

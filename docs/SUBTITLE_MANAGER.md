@@ -358,6 +358,17 @@ cleaner, because `SrtLine` carries far more state per cue than `SubtitleLine`.
 - A row of an ASS file's `[Events]` that is no event, such as a `; note`, is written back before
   the event that followed it, and a blank line stays between `[Events]` and the next section.
 
+Fix Subtitle Files works on SRT and WebVTT files and leaves any other format, such as an ASS file a
+person added to Required Extensions, with a reason that names Convert Subtitle Files, because the
+fixer would read no cue in it. `Fixing\WebVttWriteBack` hands the cleaner and the fixer an SRT copy of
+a WebVTT file's cues alone, since `SrtFile::CUE_PATTERN` would read a cue identifier or a `NOTE`
+block as text of the cue before it, and writes the fixed cues back as WebVTT. The header and the
+lines below it stay, and so do the `STYLE`, `REGION`, and `NOTE` blocks, a block between two cues
+before the cue that followed it by start time. A fixed cue takes the settings of the cue it overlaps
+most, and the identifier of a cue only when it kept that cue's times, so two halves of a split never
+share one. An ampersand and a `<` that opens no tag are written as references, and a `.vtt` file
+without the `WEBVTT` header gets it.
+
 ## Cleaning options
 
 The Clean tasks, [Fix Subtitle Files](../site/content/manual/subtitle-tasks/fix-subtitle-files.md) and [Fix Embedded Subtitles](../site/content/manual/subtitle-tasks/fix-embedded-subtitles.md) take the same cleaning options, and
@@ -502,7 +513,9 @@ different files, and a task's name and its processed-file record say which one i
 
 - A video task applies every change of one video in one extraction and one remux, through
   `EmbeddedTrackRewriter`. Tracks keep their position, UID, and flags. MKV and the MP4 family
-  only.
+  only. An MKV holding a track mkvmerge cannot read, such as a DVB track whose codec data has no
+  headers, is left as it is with that reason, because `ContainerLayoutReader` counts its streams
+  with ffprobe and mkvmerge would write the video without that track.
 - [Fix Subtitle Files](../site/content/manual/subtitle-tasks/fix-subtitle-files.md) cleans and fixes a working copy, and the source changes only on install.
 - [Fix Embedded Subtitles](../site/content/manual/subtitle-tasks/fix-embedded-subtitles.md) removes every overlap in an MP4, whose text track shows one cue at a
   time.
@@ -687,7 +700,7 @@ Subtitles, sends the row's ID with each step as `replaces_staged`, and its Apply
 whatever the setting says, so the sentence says the new file takes the place of the output waiting
 in Staged Files, and the originals note is left out.
 
-An SRT file that Convert Embedded Picture Subtitles to SRT Files read from pictures waits in Staged
+An SRT file that Convert Embedded Image-Based Subtitles to SRT Files read from pictures waits in Staged
 Files beside its video, and Edit Subtitles lists it beside the video with the status Waiting in
 Staged Files. `StagedSubtitleFiles` finds those files for the `WaitingSubtitleFiles` port of the
 inventory, `SubtitleInventoryService` adds each as a `SubtitleSource` that carries its staged row's

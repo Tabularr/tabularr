@@ -26,6 +26,7 @@ use App\MediaInfo\History\MediaInfoSnapshot;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Parsing\MediaInfoJsonParser;
 use App\MediaInfo\Parsing\MusicTagNormalizer;
+use App\Streaming\HlsSubject;
 use App\Tasks\Execution\History\TaskFileHistoryRepository;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Staging\StagedFile;
@@ -46,6 +47,9 @@ use App\Web\Presenters\MediaInfoCompare\MediaInfoComparePresenter;
 use App\Web\Presenters\StagedChangesPresenter;
 use App\Web\Services\Files\MediaInfoVersionReader;
 use App\Web\Services\Files\NfoCompareReader;
+use App\Web\Services\Files\PlaybackSource;
+use App\Web\Services\Files\PlaybackSubjects;
+use App\Web\Services\Files\SubtitleOutputCompareReader;
 use App\Web\Services\MediaTableService;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
@@ -198,6 +202,40 @@ final class FileCompareControllerTest extends TestCase
         return (new Request('GET', '/'))->withRouteParams(['beforeId' => (string) $before, 'afterId' => (string) $after]);
     }
 
+    /**
+     * A subtitle track a run wrote is compared with the track it was made from, both read out of
+     * the staged video the route names, and a pair that is one track is refused before any read.
+     */
+    public function testASubtitleTrackIsComparedWithTheTrackItWasMadeFromInTheStagedVideo(): void
+    {
+        $subjects = $this->createMock(PlaybackSubjects::class);
+        $subjects->expects($this->once())->method('resolve')->with(self::anything(), PlaybackSource::StagedOutput)
+            ->willReturn(HlsSubject::stagedOutput(8, 0, '/media/.tmp/Movie.mkv', static fn(): ?float => null));
+        $reader = $this->createMock(SubtitleOutputCompareReader::class);
+        $reader->expects($this->once())->method('compare')->with('/media/.tmp/Movie.mkv', 2, 'ass', 3)
+            ->willReturn(Result::commandFailure('The Before track, subtitle 3 of the video, could not be read.'));
+
+        $body = (string) $this->controller(subjects: $subjects, outputCompare: $reader)
+            ->subtitleTracks(self::trackCompare(['before' => '2', 'before_format' => 'ass', 'after' => '3', 'name' => 'Subtitle 4, Signs (Converted from ASS)']), PlaybackSource::StagedOutput)->getBody();
+
+        self::assertStringContainsString('Subtitle 4, Signs (Converted from ASS)', $body);
+        self::assertStringContainsString('The track it was made from', $body);
+        self::assertStringContainsString('The Before track, subtitle 3 of the video, could not be read.', $body);
+
+        $same = (string) $this->controller()->subtitleTracks(self::trackCompare(['before' => '3', 'before_format' => 'ass', 'after' => '3']), PlaybackSource::StagedOutput)->getBody();
+        self::assertStringContainsString('These two tracks are not a subtitle track and the track it was made from.', $same);
+    }
+
+    /**
+     * The request for the compare of two subtitle tracks of staged output 0 of staged row 8.
+     *
+     * @param array<string, mixed> $query
+     */
+    private static function trackCompare(array $query): Request
+    {
+        return (new Request('GET', '/partials/staged/8/outputs/0/subtitle-tracks/compare', $query))->withRouteParams(['id' => '8', 'index' => '0']);
+    }
+
     /** The run and the path come from the request, and what the reader refuses is the dialog's text. */
     public function testTheNfoCompareAsksForTheRunsFileAndShowsARefusal(): void
     {
@@ -254,7 +292,7 @@ final class FileCompareControllerTest extends TestCase
      * @param Result<never>|null $historyRead The failure that every history read answers with, or null when each answers its rows.
      * @param string|null $timezone The settings' timezone, which the page's date formatter then has too, or null for UTC and a page without one.
      */
-    private function controller(bool $snapshot = true, ?StagedOutput $staged = null, ?NfoCompareReader $nfoCompare = null, ?Result $historyRead = null, ?\App\Web\Services\Files\WrittenFileReader $writtenFiles = null, ?string $timezone = null): FileCompareController
+    private function controller(bool $snapshot = true, ?StagedOutput $staged = null, ?NfoCompareReader $nfoCompare = null, ?Result $historyRead = null, ?\App\Web\Services\Files\WrittenFileReader $writtenFiles = null, ?string $timezone = null, ?PlaybackSubjects $subjects = null, ?SubtitleOutputCompareReader $outputCompare = null): FileCompareController
     {
         $dir = $this->createTemporaryDirectory('file-compare');
         mkdir($dir . '/library');
@@ -388,6 +426,8 @@ final class FileCompareControllerTest extends TestCase
             $logger,
             $nfoCompare ?? self::createStub(NfoCompareReader::class),
             $writtenFiles ?? self::createStub(\App\Web\Services\Files\WrittenFileReader::class),
+            $subjects ?? self::createStub(PlaybackSubjects::class),
+            $outputCompare ?? self::createStub(SubtitleOutputCompareReader::class),
         );
     }
 }

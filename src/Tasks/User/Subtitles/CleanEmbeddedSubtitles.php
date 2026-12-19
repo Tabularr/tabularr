@@ -357,8 +357,8 @@ class CleanEmbeddedSubtitles extends AbstractBatchProcessor
             TrackLeftReason::Empty => $count === 1 ? TaskSkip::of(self::TRACK_EMPTY) : TaskSkip::of(self::TRACKS_EMPTY, count: $count),
             TrackLeftReason::SameAsVideo => $count === 1 ? TaskSkip::of(self::TRACK_SAME_AS_VIDEO) : TaskSkip::of(self::TRACKS_SAME_AS_VIDEO, count: $count),
             TrackLeftReason::OutsideCleaningLanguages => $count === 1 ? TaskSkip::of(self::TRACK_OUTSIDE_LANGUAGES) : TaskSkip::of(self::TRACKS_OUTSIDE_LANGUAGES, count: $count),
-            // A clean converts nothing, so the conversion reasons never reach this task.
-            TrackLeftReason::AlreadyClean, TrackLeftReason::ConversionFailed, TrackLeftReason::Styled
+            // A clean converts and adds nothing, so the conversion reasons never reach this task.
+            TrackLeftReason::AlreadyClean, TrackLeftReason::ConversionFailed, TrackLeftReason::Styled, TrackLeftReason::AlreadyAdded
                 => $count === 1 ? TaskSkip::of(self::TRACK_ALREADY_CLEAN) : TaskSkip::of(self::TRACKS_ALREADY_CLEAN, count: $count),
         };
         foreach (SubtitleConversionReport::leftDetails($outcome) as $detail) {
