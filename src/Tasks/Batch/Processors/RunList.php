@@ -669,7 +669,7 @@ class RunList implements RunTitles, ListedFilesTable
                  FROM temp.run_list l WHERE l.seq > :after AND l.seq <= :last
              ) WHERE media_file_id IS NOT NULL',
             [':after' => [$afterSeq, SQLITE3_INTEGER], ':last' => [$lastSeq, SQLITE3_INTEGER]],
-            'RunList ids',
+            'RunList library IDs',
             LogCategory::forClass(self::class),
         );
 

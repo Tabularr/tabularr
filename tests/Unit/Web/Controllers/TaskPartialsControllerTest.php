@@ -1614,6 +1614,7 @@ final class TaskPartialsControllerTest extends TestCase
         ));
 
         self::assertTrue($data['findingFiles'], 'The run ended while it was finding files.');
+        self::assertIsArray($data['paging']);
         self::assertSame(3, $data['paging']['total'] ?? null, 'Its kept rows are read.');
     }
 
