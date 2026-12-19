@@ -494,6 +494,7 @@ final class DatabaseRecoveryGateTest extends TestCase
             new DatabaseFileInspector($logger),
             DatabaseRecoveryLock::in($this->dir . '/runtime'),
             new BackupFileProbe(new DatabaseFileInspector($logger)),
+            new \App\Core\Database\Migration\MigrationState($this->dir . '/runtime/' . \App\Core\Database\Migration\MigrationState::FILE_NAME),
         );
         $record = BackgroundRestore::in($this->dir . '/runtime');
         $run = new BackgroundRestoreRun($record, $this->codes, $this->account, new ResultHandler($logger));

@@ -956,6 +956,13 @@ lock is free, or `BACKGROUND_RESTORE_START_WINDOW_SECONDS` after the page claime
 process never recorded its first step. `RestoreOfferTest` and `DatabaseRecoveryGateTest` hold both
 pages to this, and `RestoreOfferInterruptedTest` stops the restore's own process after each rename.
 
+A backup restored from either gate page whose schema is behind this version's is the backup of
+everything the update that brings it up to date changes, so that update makes no copy of its own,
+as after the restore on Settings, Backups. The restore records the update as running from that
+backup with `MigrationState::startFromRestoredBackup()`, which the next start finds before it hands
+the update to its runner, and the update reads the backup from the record as a retry reads the one
+its failed try made. `bin/restore-backup.php --backup` records it the same way.
+
 The newest backup an update made stays outside Retention Count, as [Retention deletes only
 backups](#retention-deletes-only-backups) says, so the offer still has it weeks later. Windows
 Setup asks before it installs an older version over newer data, and its downgrade check names the

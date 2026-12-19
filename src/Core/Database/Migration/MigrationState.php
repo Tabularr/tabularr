@@ -6,6 +6,7 @@ namespace App\Core\Database\Migration;
 
 use App\Config\AppDataRoot;
 use App\Core\Logging\BootError;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
@@ -276,6 +277,37 @@ final class MigrationState
             tries: 0,
             previousVersion: $last->previousVersion,
         ))->isSuccess();
+    }
+
+    /**
+     * Records the update of a database a restore just put in place, which starts from the backup
+     * that was restored and makes no copy of its own, because that backup is already the copy of
+     * everything the update changes. The restore on Settings, Backups hands its backup over the
+     * same way, through {@see MigrationCoordinator::handOff()}, and the restores of the gate pages,
+     * which run where no migrator is built, record it here. The update reads the backup from this
+     * record as a retry reads the backup its failed try made, so it counts its tries afresh.
+     *
+     * A restored database at `$targetVersion` or newer has nothing to update, so the record is
+     * cleared, and the next start opens it.
+     *
+     * @return Result<null>
+     */
+    public function startFromRestoredBackup(int $restoredVersion, int $targetVersion, string $backupPath): Result
+    {
+        if ($restoredVersion < 1 || $restoredVersion >= $targetVersion || $backupPath === '') {
+            $this->clear();
+
+            return Result::success('The restored database needs no update.', LogLevel::Debug);
+        }
+
+        return $this->writeCarrying(0, '', new MigrationSnapshot(
+            status: MigrationStatus::Running,
+            fromVersion: $restoredVersion,
+            currentVersion: $restoredVersion,
+            targetVersion: $targetVersion,
+            stepLabel: '',
+            updateBackup: $backupPath,
+        ));
     }
 
     /**

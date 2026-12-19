@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Backup\Recovery;
 
+use App\Backup\BackupFileProbe;
 use App\Backup\BackupService;
 use App\Backup\BackupStaging;
 use App\Backup\BackupWorkingFolder;
@@ -176,8 +177,10 @@ final readonly class NewerDataRestore
 
         // Every connection this process holds reads the restored file at its next boundary.
         $this->databaseEpoch->bump()->log($this->resultHandler, __METHOD__);
-        // The page that said the database is newer reads this file, and the next start writes it again.
-        $this->migrationState->clear();
+        // The page that said the database is newer reads this file, so the restore writes it
+        // again: the update that brings the backup up to date starts from that backup.
+        $this->migrationState->startFromRestoredBackup(BackupFileProbe::schemaVersion($dbPath) ?? 0, SchemaMigrator::SCHEMA_VERSION, $offer->path)
+            ->log($this->resultHandler, __METHOD__);
         DatabaseRecovery::leaveReport(
             $dbPath,
             new BackupFile($offer->name->fileName, $offer->path, $offer->bytes, $offer->name->madeAt),

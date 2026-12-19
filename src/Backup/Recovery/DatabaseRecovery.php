@@ -17,6 +17,7 @@ use App\Core\Database\DatabaseFileInspector;
 use App\Core\Database\DatabaseFileState;
 use App\Core\Database\DatabaseRecoveryLock;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\Migration\MigrationState;
 use App\Core\Database\Migration\SchemaMigrator;
 use App\Core\Database\NewDatabaseConsent;
 use App\Core\Database\RuntimeDatabase;
@@ -60,6 +61,7 @@ final readonly class DatabaseRecovery
         private DatabaseFileInspector $inspector,
         private DatabaseRecoveryLock  $lock,
         private BackupFileProbe       $fileProbe,
+        private MigrationState        $migrationState,
     ) {}
 
     /** The database file this recovery replaces. */
@@ -221,6 +223,10 @@ final readonly class DatabaseRecovery
         $this->damageMarker->forget($this->databasePath());
         $this->consent->clear();
         self::leaveReport($this->databasePath(), $backup, Cast::toInt($settled->getValue()), $this->resultHandler);
+        // A backup from an older schema is the backup of everything the update that brings it up
+        // to date changes, so that update starts from it and makes no copy of its own.
+        $this->migrationState->startFromRestoredBackup(BackupFileProbe::schemaVersion($this->databasePath()) ?? 0, SchemaMigrator::SCHEMA_VERSION, $backup->path)
+            ->log($this->resultHandler, __METHOD__);
 
         $message = 'Restored ' . $backup->name . '. ' . self::keptNote($setAside->getValue()) . $this->setAsideParkedRestore();
 
