@@ -2923,6 +2923,10 @@ declaration words `TaskOptionHistory` names:
   gives the old default to a set saved before the change that leaves the option out, so a saved
   preset or schedule goes on doing the work it did. A change that alters what a saved preset or
   schedule does when it runs is the maintainer's decision, made with the case before it is written.
+- A task that changes its own default of a master option in `defaults` declares the old default in
+  `sharedOptionEarlierDefaults` on its `#[Task]`, keyed by the master option, with the same version
+  and `FOLLOW` or `KEEP`, because the master option kept its default for every other task. Fix
+  Subtitle Files declares Required Extensions this way, `srt` before version 1.
 
 A run that started or finished is read with `asRan()`, which applies the earlier names and values
 and no changed default, so the Task Monitor and the history show the values it ran with. Every

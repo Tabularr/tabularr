@@ -19,6 +19,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Tasks\Execution\LaunchOptionSanitizer;
 use App\Tasks\Execution\Models\TaskPresetImport;
+use App\Tasks\Execution\TaskOptionHistory;
 use App\Tasks\Execution\TaskPresetOptionsValidator;
 use App\Tasks\Execution\TaskPresetRepository;
 use App\Tasks\Execution\TaskPresetTransfer;
@@ -173,7 +174,7 @@ final class TaskPresetTransferTest extends TestCase
 
         self::assertTrue($exported->isSuccess(), $exported->getMessage());
         self::assertSame(
-            '{"format":"task-preset","version":5,"task_key":"f1c7e0a1","task":"Fixture Built-In Task","name":"Wide Lines","description":"Merges lines.","options_version":0,"options":{"merge_lines":true,"languages":["en","ja"]}}',
+            '{"format":"task-preset","version":5,"task_key":"f1c7e0a1","task":"Fixture Built-In Task","name":"Wide Lines","description":"Merges lines.","options_version":' . TaskOptionHistory::VERSION . ',"options":{"merge_lines":true,"languages":["en","ja"]}}',
             $exported->getValue(),
         );
     }

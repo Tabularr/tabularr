@@ -362,7 +362,8 @@ cleaner, because `SrtLine` carries far more state per cue than `SubtitleLine`.
 
 Fix Subtitle Files works on SRT and WebVTT files and leaves any other format, such as an ASS file a
 person added to Required Extensions, with a reason that names Convert Subtitle Files, because the
-fixer would read no cue in it. `Fixing\WebVttWriteBack` hands the cleaner and the fixer an SRT copy of
+fixer would read no cue in it. The file counts as skipped and offers no Retry, since a retry leaves it
+the same. `Fixing\WebVttWriteBack` hands the cleaner and the fixer an SRT copy of
 a WebVTT file's cues alone, since `SrtFile::CUE_PATTERN` would read a cue identifier or a `NOTE`
 block as text of the cue before it, and writes the fixed cues back as WebVTT. The header and the
 lines below it stay, and so do the `STYLE`, `REGION`, and `NOTE` blocks, a block between two cues

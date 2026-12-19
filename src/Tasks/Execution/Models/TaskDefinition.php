@@ -112,6 +112,7 @@ class TaskDefinition
      * @param Schedulable|null $schedulable Whether a person's own schedule may run the task, or null when the definition gives no answer.
      * @param Triggerable|null $triggerable Whether a trigger may start the task, or null when the definition gives no answer.
      * @param StagedAdjustment|list<StagedAdjustment>|null $stagedAdjustment The adjustments a staged output offers, one button each.
+     * @param array<string, list<array{version: int, value: mixed, saved: string}>> $sharedOptionEarlierDefaults Each default the task had for a master option, by key.
      */
     public function __construct(
         private readonly string $key,
@@ -194,6 +195,7 @@ class TaskDefinition
         private readonly StagedAdjustment|array|null $stagedAdjustment = null,
         /** @var list<TaskModel> */
         private readonly array $models = [],
+        private readonly array $sharedOptionEarlierDefaults = [],
     ) {
         $this->requiredTools = array_values(array_filter(
             $requiredTools,
@@ -888,6 +890,27 @@ class TaskDefinition
     public function acceptsAnyRequiredConnection(): bool
     {
         return $this->anyRequiredConnection;
+    }
+
+    /**
+     * Every master field as declared, with each default this task had for it added to what the
+     * field declares it was before, which only {@see \App\Tasks\Execution\SavedTaskOptions}
+     * reads.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function getDeclaredMasterOptionsSchema(): array
+    {
+        $fields = [];
+        foreach (MasterOptions::SCHEMA as $field) {
+            $earlier = $this->sharedOptionEarlierDefaults[$field['key']] ?? [];
+            if ($earlier !== []) {
+                $field['earlier_defaults'] = [...($field['earlier_defaults'] ?? []), ...$earlier];
+            }
+            $fields[] = $field;
+        }
+
+        return $fields;
     }
 
     /** @return array<string, string> What a master option does in this task, by key, where it differs. */

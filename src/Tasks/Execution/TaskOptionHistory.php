@@ -16,6 +16,8 @@ namespace App\Tasks\Execution;
  * - `earlier_values`, each value it no longer takes, with the value it reads as now.
  * - `earlier_defaults`, each default it had, as `['version' => <n>, 'value' => <old default>,
  *   'saved' => FOLLOW or KEEP]`, where `version` is the first {@see VERSION} with the new default.
+ *   A task that changed its own default of a master option declares it on the task, in
+ *   `sharedOptionEarlierDefaults`, because the master option kept its default.
  *
  * {@see SavedTaskOptions} reads every saved set of options through them when it is loaded, so a
  * rename or a changed default needs no schema step. An earlier name is never used for an option
@@ -28,7 +30,7 @@ final class TaskOptionHistory
      * `options_version`. A changed default takes the next number, declares it as its `version`,
      * and raises this constant to it, so every set saved before the change reads as older.
      */
-    public const int VERSION = 0;
+    public const int VERSION = 1;
 
     /** An earlier name whose value is the option's value as it is. */
     public const string SAME = 'same';
