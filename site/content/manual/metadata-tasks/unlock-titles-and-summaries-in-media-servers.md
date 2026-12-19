@@ -1,6 +1,6 @@
 ---
 title: Unlock Titles and Summaries in Media Servers
-description: Unlock Titles and Summaries in Media Servers takes away the locks Lock Titles and Summaries in Media Servers set on episodes and movies in Plex, Jellyfin, and Emby, or every lock on their titles and summaries, so the server's next refresh fetches them again.
+description: Unlock Titles and Summaries in Media Servers takes away the locks Lock Titles and Summaries in Media Servers set on episodes and movies in Plex, Jellyfin, and Emby, or every lock on their titles and summaries, so the server's next metadata refresh fetches them again.
 order: 4
 covers:
   - task:f716a4f8

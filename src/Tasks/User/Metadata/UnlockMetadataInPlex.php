@@ -25,7 +25,7 @@ use App\Tasks\Execution\TaskPresetOptionsValidator;
 
 /**
  * Unlocks titles and summaries of episodes and movies in Plex, Jellyfin, and Emby, and of seasons and
- * series when asked, on every server that holds the series or movie, whose next refresh fetches them
+ * series when asked, on every server that holds the series or movie, whose next metadata refresh fetches them
  * again.
  *
  * Undo Lock runs it over one run's locks, whatever their field, and leaves every other lock.
@@ -41,7 +41,7 @@ use App\Tasks\Execution\TaskPresetOptionsValidator;
     schedulable  : Schedulable::UndoesAChoice,
     triggerable  : Triggerable::UndoesAChoice,
     changesConnectedApps: true,
-    description  : 'Titles and summaries are unlocked in Plex, Jellyfin, and Emby, whose next refresh fetches them again. Only the locks that Tabularr set are taken away, unless Keep Other Locks is off.',
+    description  : 'Titles and summaries are unlocked in Plex, Jellyfin, and Emby, whose next metadata refresh fetches them again. Only the locks that Tabularr set are taken away, unless Keep Other Locks is off.',
     icon         : 'fa-lock-open',
     category     : 'metadata',
     defaults     : [
@@ -59,13 +59,13 @@ use App\Tasks\Execution\TaskPresetOptionsValidator;
             'key'         => self::OPTION_TITLES,
             'type'        => 'checkbox',
             'label'       => 'Unlock Titles',
-            'description' => 'The media server\'s next refresh fetches the title again.',
+            'description' => 'The media server\'s next metadata refresh fetches the title again.',
         ],
         [
             'key'         => self::OPTION_SUMMARIES,
             'type'        => 'checkbox',
             'label'       => 'Unlock Summaries',
-            'description' => 'The media server\'s next refresh fetches the summary again.',
+            'description' => 'The media server\'s next metadata refresh fetches the summary again.',
         ],
         [
             'key'         => self::OPTION_PARENTS,
