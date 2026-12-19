@@ -1422,9 +1422,14 @@ items.
   Bushwhacked the two plays of The Train Job there. A mark saved before the key was kept goes to the item it
   was saved from, but only while that item shows the same episode, because Plex keeps an item for each
   number of a library, its `ratingKey`, which is never used again, and gives it another episode when
-  the library's order changes. A save that 0.2.0 made keeps neither the key nor the library of a
+  the library's order changes. Where that item is gone or shows another episode, as when Plex made a
+  new item for the file at its new number, the mark goes to the item that shows its episode now, told
+  by the series title and episode title of its label, where the items that show that episode keep
+  one state. A save that 0.2.0 made keeps neither the key nor the library of a
   mark, so before the put-back the task reads from the server the library of each item the save
-  names, where the item is still there, in batches of `PLEX_METADATA_BATCH_SIZE`, and tells the
+  names, where the item is still there, in batches of `PLEX_METADATA_BATCH_SIZE`, which took one
+  request of 168 ms for the 8 marks of one series and 7 requests in 0.25 seconds for all 324 episode
+  items of 79 series in three libraries on Plex 1.43.6, and tells the
   episode by the mark's label, the series title, number, and episode title the library showed then,
   because the item may show another episode now. The other series of the run are put back by file,
   as above. The closing line names the libraries
