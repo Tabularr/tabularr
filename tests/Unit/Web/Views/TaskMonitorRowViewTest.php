@@ -9,7 +9,6 @@ use App\Tasks\Batch\Results\SubtitleOutput;
 use App\Tasks\User\Fix\RepairDurationMismatch;
 use App\Tasks\User\Manage\MoveFiles;
 use App\Tasks\User\Manage\SplitMultiEpisodeFile;
-use App\Web\Presenters\SubtitleOutputControls;
 use App\Web\Presenters\ViewEscape;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -889,8 +888,8 @@ final class TaskMonitorRowViewTest extends TestCase
     /**
      * Each subtitle track a run names in its report is viewed, compared, and edited from the
      * Files menu, whichever task wrote it: read out of the staged video while it waits, where
-     * Edit says why it does nothing, and out of the new version once it is in the library. A
-     * track with no text before it, as one read from pictures, has no Compare.
+     * Edit opens Edit Subtitles on the track in the copy, and out of the new version once it is in
+     * the library. A track with no text before it, as one read from pictures, has no Compare.
      */
     public function testEachSubtitleTrackTheRunWroteIsViewedComparedAndEditedFromTheFilesMenu(): void
     {
@@ -908,8 +907,10 @@ final class TaskMonitorRowViewTest extends TestCase
         self::assertSame(2, substr_count($staged, 'data-action="preview.open-subtitle-track"'));
         self::assertStringContainsString('data-url="/ui/staged/8/outputs/0/embedded-subtitle?track=3&amp;format=srt"', $staged);
         self::assertSame(1, substr_count($staged, 'hx-get="/partials/staged/8/outputs/0/subtitle-tracks/compare?before=2&amp;before_format=ass&amp;after=3&amp;'));
-        self::assertSame(2, substr_count($staged, 'data-tooltip="' . htmlspecialchars(SubtitleOutputControls::STAGED_EDIT_REFUSAL, ENT_QUOTES) . '"'));
-        self::assertStringNotContainsString('data-action="subtitle-output.edit"', $staged);
+        self::assertSame(2, substr_count($staged, 'data-action="subtitle-output.edit"'));
+        self::assertStringContainsString('data-staged-id="8" data-track="3"', $staged);
+        self::assertStringContainsString('data-staged-id="8" data-track="5"', $staged);
+        self::assertStringNotContainsString('aria-disabled="true"', $staged);
 
         $installed = $this->render([
             'id' => 931, 'media_file_id' => 931, 'new_media_file_id' => 932, 'status' => 'evaluated', 'effect' => 'changed',

@@ -4,15 +4,11 @@ declare(strict_types=1);
 
 namespace App\Web\Services\Files;
 
-use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\Result;
-use App\Core\Process\CommandRunner;
-use App\Core\Process\ExternalTool;
-use App\Core\Process\ToolPathResolver;
-use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Cues\CueListLoader;
+use App\MediaProcessing\Subtitles\Extraction\SubtitleTrackText;
 use App\Web\Presenters\Diff\CueDiff;
 use App\Web\Presenters\Diff\SubtitleCompareDiff;
 
@@ -28,12 +24,8 @@ use App\Web\Presenters\Diff\SubtitleCompareDiff;
  */
 class SubtitleOutputCompareReader
 {
-    /** The formats a Before track is read in, by the extension a run names it with. */
-    private const array FORMATS = ['srt' => 'srt', 'ass' => 'ass', 'ssa' => 'ass', 'vtt' => 'webvtt'];
-
     public function __construct(
-        private readonly CommandRunner     $commands,
-        private readonly ToolPathResolver  $toolPaths,
+        private readonly SubtitleTrackText $trackReader,
         private readonly CueListLoader     $cueLoader,
         private readonly ResultHandler     $resultHandler,
     ) {}
@@ -51,7 +43,7 @@ class SubtitleOutputCompareReader
         $beforeFormat = strtolower($beforeFormat);
         $afterFormat = strtolower($afterFormat);
         foreach ([$beforeFormat, $afterFormat] as $format) {
-            if (!isset(self::FORMATS[$format])) {
+            if (!SubtitleTrackText::reads($format)) {
                 return Result::invalidArgumentFailure('A subtitle track in the .' . $format . ' format cannot be compared.')
                     ->withCategory(LogCategory::forClass(self::class));
             }
@@ -79,18 +71,13 @@ class SubtitleOutputCompareReader
     /** @return Result<string> The text of subtitle track `$ordinal` of the video, in `$format`. */
     private function trackText(string $path, int $ordinal, string $format, string $side): Result
     {
-        $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
-            ->with('-nostdin', '-loglevel', 'error')
-            ->with('-i', WindowsLongPath::forToolArgument($path))
-            ->with('-map', '0:s:' . $ordinal)
-            ->with('-f', self::FORMATS[$format], 'pipe:1');
-        $ran = $this->commands->run($command, logDebug: false, maxOutputBytes: SettingsRegistry::EMBEDDED_SUBTITLE_STREAM_MAX_BYTES)->log($this->resultHandler, __METHOD__);
-        if ($ran->isFailure()) {
+        $read = $this->trackReader->read($path, $ordinal, $format);
+        if ($read->isFailure()) {
             return Result::commandFailure('The ' . $side . ' track, subtitle ' . ($ordinal + 1) . ' of the video, could not be read.')
-                ->withCause($ran)
+                ->withCause($read)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::successWithString($this->commands->stdout());
+        return $read;
     }
 }

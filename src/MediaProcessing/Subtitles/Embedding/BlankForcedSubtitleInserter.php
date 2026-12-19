@@ -25,7 +25,8 @@ use App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteVerifier;
 
 /**
  * Muxes a blank forced track and verifies the complete output before installation, and records
- * the track on the video once the output is proved, as {@see WrittenSubtitleTrack}.
+ * the track on the video once the output is proved, as {@see WrittenSubtitleTrack}. A Matroska
+ * file mkvmerge cannot read whole is written with ffmpeg, as {@see EmbeddedTrackRewriter} writes it.
  */
 class BlankForcedSubtitleInserter
 {
@@ -66,9 +67,11 @@ class BlankForcedSubtitleInserter
             $outputPath = $temp->getValue();
             $plan = $this->plans->blankForced($layout, $subtitlePath, $title, $language);
             $this->logger->info('Adding a blank forced subtitle track in ' . $language . '.', LogCategory::forClass(self::class));
-            $command = $container === ContainerFormat::Matroska
-                ? $this->commands->matroskaInsertSubtitles($video->getRealPath(), $layout, $plan, $outputPath)
-                : $this->commands->mp4Remux($video->getRealPath(), $plan->tracks, $outputPath, (string) $container->ffmpegMuxer($video->getExtension()));
+            $command = match (true) {
+                $layout->readWithFfprobe => $this->commands->ffmpegMatroskaRemux($video->getRealPath(), $layout, $plan->tracks, $outputPath),
+                $container === ContainerFormat::Matroska => $this->commands->matroskaInsertSubtitles($video->getRealPath(), $layout, $plan, $outputPath),
+                default => $this->commands->mp4Remux($video->getRealPath(), $plan->tracks, $outputPath, (string) $container->ffmpegMuxer($video->getExtension())),
+            };
             $run = $this->runner->run($command)
                 ->log($this->resultHandler, __METHOD__);
             if ($run->isFailure()) {
@@ -78,7 +81,8 @@ class BlankForcedSubtitleInserter
             if ($unread !== null) {
                 return $unread;
             }
-            $written = $this->layouts->read($outputPath, $container)->log($this->resultHandler, __METHOD__);
+            $written = ($layout->readWithFfprobe ? $this->layouts->readWithFfprobe($outputPath) : $this->layouts->read($outputPath, $container))
+                ->log($this->resultHandler, __METHOD__);
             if ($written->isFailure()) {
                 return $written;
             }

@@ -27,6 +27,7 @@ use App\Library\Files\MediaFileRepository;
 use App\Library\Services\WorkFolderService;
 use App\Library\TitleTags\TitleTagPolicyService;
 use App\MediaProcessing\Subtitles\Inventory\WaitingSubtitleFiles;
+use App\MediaProcessing\Subtitles\Inventory\WaitingVideoTracks;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Batch\Models\FileSource;
 use App\Tasks\Execution\Context\TaskExecutionContext;
@@ -50,6 +51,7 @@ use App\Tasks\TrackEdit\TrackEditPlanAtStart;
 use App\Tasks\TrackEdit\TrackPresetChain;
 use App\Tasks\User\Convert\EditTracks;
 use App\Tasks\User\Subtitles\EditSubtitleFiles;
+use App\Tasks\User\Subtitles\EditSubtitleTracksInStagedFiles;
 
 class TaskHandler
 {
@@ -116,14 +118,15 @@ class TaskHandler
         private readonly ?TrackEditLaunchPlanner    $trackEditLaunchPlanner = null,
         private readonly ?TitleTagPolicyService     $titleTagPolicyService = null,
         private readonly ?WaitingSubtitleFiles      $waitingFiles = null,
+        private readonly ?WaitingVideoTracks        $waitingTracks = null,
     ) {}
 
     /**
-     * The paths outside every library left once the SRT files waiting in Staged Files are taken
-     * out, for a run of Edit Subtitle Files alone. Save in Edit Cues writes a waiting file where it
-     * waits, which a Custom Folder puts outside every library, and a path passes only when Staged
-     * Files holds a waiting SRT file at exactly that temp path, the same check the reads of Edit
-     * Subtitles make.
+     * The paths outside every library left once the files waiting in Staged Files are taken out:
+     * the SRT files, for a run of Edit Subtitle Files, and the copies of videos, for a run of Edit
+     * Subtitle Tracks in Staged Files. Each writes a waiting file where it waits, which a Custom
+     * Folder puts outside every library, and a path passes only when Staged Files holds such a file
+     * at exactly that temp path, the same check the reads of Edit Subtitles make.
      *
      * @param list<string> $outside
      * @return list<string>
@@ -131,11 +134,18 @@ class TaskHandler
     private function withoutWaitingSubtitleFiles(TaskDefinition $definition, array $outside): array
     {
         $waitingFiles = $this->waitingFiles;
-        if ($outside === [] || $waitingFiles === null || $definition->getClassName() !== EditSubtitleFiles::class) {
+        $waitingTracks = $this->waitingTracks;
+        if ($outside === []) {
             return $outside;
         }
+        if ($waitingFiles !== null && $definition->getClassName() === EditSubtitleFiles::class) {
+            return array_values(array_filter($outside, static fn(string $path): bool => $waitingFiles->at($path) === null));
+        }
+        if ($waitingTracks !== null && $definition->getClassName() === EditSubtitleTracksInStagedFiles::class) {
+            return array_values(array_filter($outside, static fn(string $path): bool => $waitingTracks->at($path) === []));
+        }
 
-        return array_values(array_filter($outside, static fn(string $path): bool => $waitingFiles->at($path) === null));
+        return $outside;
     }
 
     /**

@@ -34,7 +34,10 @@ use App\MediaProcessing\Subtitles\SubtitleHelper;
  * and every property the change does not set. The output is read back and compared with the
  * plan before it is returned, so a mux that dropped or reordered anything fails here rather
  * than reaching `FileInstaller`. Matroska and the MP4 family are supported, and anything
- * else is refused. The caller installs the output.
+ * else is refused. The caller installs the output. A Matroska file that mkvmerge cannot read
+ * whole, such as one with a DVB track ffmpeg wrote without headers, is read with ffprobe and
+ * written with ffmpeg, and its proof also compares every attachment, chapter, and tag, so a file
+ * that would lose any of them is refused with what it would lose.
  *
  * {@see addBeside()} adds new subtitle tracks instead, each right after the track it was made
  * from, and copies every source track as it was, with the same proof.
@@ -67,10 +70,15 @@ class EmbeddedTrackRewriter
     }
 
     /**
+     * `$outputFor` is the file whose output the new file is, which decides the folder it is written
+     * in, and the source when null. A copy that waits in Staged Files is in the `.tmp` folder of its
+     * video in the library, so Edit Subtitle Tracks in Staged Files names that video, and the new
+     * copy is written beside the copy it replaces, not in a `.tmp` folder inside the `.tmp` folder.
+     *
      * @param list<TrackRewrite> $rewrites
      * @return Result<string> The temp path of the rewritten file, beside the source.
      */
-    public function rewrite(TaskRunFile $video, array $rewrites): Result
+    public function rewrite(TaskRunFile $video, array $rewrites, ?string $outputFor = null): Result
     {
         $sourcePath = $video->getRealPath();
         $format = ContainerFormat::fromExtension($video->getExtension());
@@ -81,7 +89,7 @@ class EmbeddedTrackRewriter
             )->withCategory(LogCategory::forClass(self::class));
         }
 
-        $layoutResult = $this->layoutReader->read($sourcePath, $format)->log($this->resultHandler, __METHOD__);
+        $layoutResult = $this->layoutReader->read($sourcePath, $format, ffmpegWrites: true)->log($this->resultHandler, __METHOD__);
         if ($layoutResult->isFailure()) {
             return $layoutResult;
         }
@@ -109,7 +117,7 @@ class EmbeddedTrackRewriter
         }
 
         $tempResult = $this->outputTempPaths
-            ->forSource($sourcePath, $format === ContainerFormat::Matroska ? 'mkv' : null)
+            ->forSource($outputFor ?? $sourcePath, $format === ContainerFormat::Matroska ? 'mkv' : null)
             ->log($this->resultHandler, __METHOD__);
         if ($tempResult->isFailure()) {
             return Result::fileSystemFailure($tempResult->getMessage());
@@ -118,9 +126,11 @@ class EmbeddedTrackRewriter
         $this->subtitleHelper->addTempFile($outputPath);
 
         $this->logger->verbose('Rewriting ' . count($changed) . ' of ' . count($plan) . ' tracks...');
-        $written = $format === ContainerFormat::Matroska
-            ? $this->muxMatroska($sourcePath, $layout, $plan, $outputPath)
-            : $this->muxMp4($sourcePath, $video->getExtension(), $plan, $outputPath);
+        $written = match (true) {
+            $layout->readWithFfprobe => $this->muxWithFfmpeg($this->commands->ffmpegMatroskaRemux($sourcePath, $layout, $plan, $outputPath), $sourcePath, $outputPath),
+            $format === ContainerFormat::Matroska => $this->muxMatroska($sourcePath, $layout, $plan, $outputPath),
+            default => $this->muxMp4($sourcePath, $video->getExtension(), $plan, $outputPath),
+        };
         $written->log($this->resultHandler, __METHOD__);
         if ($written->isFailure()) {
             $this->discard($outputPath);
@@ -161,7 +171,7 @@ class EmbeddedTrackRewriter
             )->withCategory(LogCategory::forClass(self::class));
         }
 
-        $layoutResult = $this->layoutReader->read($sourcePath, $format)->log($this->resultHandler, __METHOD__);
+        $layoutResult = $this->layoutReader->read($sourcePath, $format, ffmpegWrites: true)->log($this->resultHandler, __METHOD__);
         if ($layoutResult->isFailure()) {
             return $layoutResult;
         }
@@ -193,12 +203,11 @@ class EmbeddedTrackRewriter
         $this->subtitleHelper->addTempFile($outputPath);
 
         $this->logger->verbose('Adding ' . CountFormatter::withNoun(count($plan->additions), 'subtitle track', 'subtitle tracks') . '...');
-        $written = $format === ContainerFormat::Matroska
-            ? $this->runTool($this->commands->matroskaInsertSubtitles($sourcePath, $layout, $plan, $outputPath), self::WRITING)
-            : $this->muxMp4($sourcePath, $video->getExtension(), $plan->tracks, $outputPath);
-        if ($written->isSuccess() && $format === ContainerFormat::Matroska) {
-            $written = $this->readWhole($sourcePath, $outputPath);
-        }
+        $written = match (true) {
+            $layout->readWithFfprobe => $this->muxWithFfmpeg($this->commands->ffmpegMatroskaRemux($sourcePath, $layout, $plan->tracks, $outputPath), $sourcePath, $outputPath),
+            $format === ContainerFormat::Matroska => $this->muxWithFfmpeg($this->commands->matroskaInsertSubtitles($sourcePath, $layout, $plan, $outputPath), $sourcePath, $outputPath),
+            default => $this->muxMp4($sourcePath, $video->getExtension(), $plan->tracks, $outputPath),
+        };
         $written->log($this->resultHandler, __METHOD__);
         if ($written->isFailure()) {
             $this->discard($outputPath);
@@ -301,7 +310,17 @@ class EmbeddedTrackRewriter
     {
         $muxer = (string) ContainerFormat::Mp4->ffmpegMuxer($extension);
 
-        $result = $this->runTool($this->commands->mp4Remux($sourcePath, $plan, $outputPath, $muxer), self::WRITING);
+        return $this->muxWithFfmpeg($this->commands->mp4Remux($sourcePath, $plan, $outputPath, $muxer), $sourcePath, $outputPath);
+    }
+
+    /**
+     * Runs one command that writes the whole output, and checks that it read the source to its end.
+     *
+     * @return Result<null>
+     */
+    private function muxWithFfmpeg(CommandLine $command, string $sourcePath, string $outputPath): Result
+    {
+        $result = $this->runTool($command, self::WRITING);
 
         return $result->isFailure() ? $result : $this->readWhole($sourcePath, $outputPath);
     }
@@ -344,7 +363,8 @@ class EmbeddedTrackRewriter
         if (!is_file(WindowsLongPath::forPhp($outputPath))) {
             return Result::fileSystemFailure('The rewritten file was not written: ' . LogText::path($outputPath));
         }
-        $outputLayout = $this->layoutReader->read($outputPath, $format)->log($this->resultHandler, __METHOD__);
+        $outputLayout = ($source->readWithFfprobe ? $this->layoutReader->readWithFfprobe($outputPath) : $this->layoutReader->read($outputPath, $format))
+            ->log($this->resultHandler, __METHOD__);
         if ($outputLayout->isFailure()) {
             return $outputLayout;
         }

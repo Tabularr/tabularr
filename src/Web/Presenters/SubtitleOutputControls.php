@@ -15,16 +15,14 @@ use App\Tasks\Batch\Results\SubtitleOutput;
  * out of the video in its own format into the text preview. Compare is offered only for a track
  * made from text that can still be read, beside it in the same video or at its own place in the
  * video the run read, and never for a track Tesseract read from pictures, which has no text
- * before it. Edit opens Edit Subtitles on the video once it is in the library.
- * A staged output is a copy Edit Subtitles does not open, so its Edit says so and does nothing.
+ * before it. Edit opens Edit Subtitles on the video once it is in the library, and on the track
+ * itself at the Edit step while the copy waits in Staged Files, where Apply writes the person's cues
+ * into the copy and not into the video in the library.
  *
- * @phpstan-type Control array{name: string, format: string, viewUrl: string, compareUrl: string, editFileId: int, editRefusal: string}
+ * @phpstan-type Control array{name: string, format: string, viewUrl: string, compareUrl: string, editFileId: int, editStagedId: int, editTrack: int}
  */
 final class SubtitleOutputControls
 {
-    /** Why Edit does nothing for a track of a staged output. */
-    public const string STAGED_EDIT_REFUSAL = 'This track can be edited once you accept the output, because editing changes the video in the library and not the staged copy.';
-
     /**
      * The controls of each output, read from the staged output `$stagedIndex` of staged row
      * `$stagedId` while it waits, or else from library file `$videoFileId`. A row with neither has
@@ -64,7 +62,8 @@ final class SubtitleOutputControls
                       + ($output->beforeInSource ? ['before_file' => $sourceFileId] : []))
                     : '',
                 'editFileId' => $staged ? 0 : $videoFileId,
-                'editRefusal' => $staged ? self::STAGED_EDIT_REFUSAL : '',
+                'editStagedId' => $staged ? $stagedId : 0,
+                'editTrack' => $output->track,
             ];
         }
 

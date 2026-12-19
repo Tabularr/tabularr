@@ -14,17 +14,109 @@ use App\MediaProcessing\Pipeline\Services\Mp4ChapterStreams;
  *
  * A rewrite reads the source's layout to plan the mux and the output's layout to prove it.
  * `chapterCount` counts chapter entries across every edition.
+ *
+ * A Matroska file that mkvmerge cannot read whole is read with ffprobe instead, which
+ * `readWithFfprobe` marks, and written with ffmpeg. Such a layout also lists each attachment,
+ * chapter, and file tag, and each track keeps its stream tags, because the proof compares all of
+ * them with the output's, where mkvmerge's own copy keeps them by itself. Its tracks carry no UID,
+ * because ffprobe reads none.
  */
 final readonly class ContainerLayout
 {
-    /** @param list<ContainerTrack> $tracks */
+    /**
+     * Tags a muxer writes of its own, or counts it takes again, which a rewrite changes and loses nothing by.
+     */
+    private const string WRITTEN_BY_THE_MUXER = '/^(encoder|duration|bps|number_of_frames|number_of_bytes|_statistics_[a-z_]+)(-[a-z]{2,3})?$/i';
+
+    /**
+     * @param list<ContainerTrack> $tracks
+     * @param list<string> $attachments Each attachment as `file name (MIME type)`, read with ffprobe only.
+     * @param list<int> $attachmentStreams The ffprobe stream index of each attachment, which ffmpeg maps.
+     * @param list<string> $chapters Each chapter as `start time title`, read with ffprobe only.
+     * @param array<string, string> $tags The file's tags, read with ffprobe only, without those {@see WRITTEN_BY_THE_MUXER}.
+     */
     public function __construct(
         public ContainerFormat $format,
         public array $tracks,
         public string $segmentUid = '',
         public int $attachmentCount = 0,
         public int $chapterCount = 0,
+        public bool $readWithFfprobe = false,
+        public array $attachments = [],
+        public array $attachmentStreams = [],
+        public array $chapters = [],
+        public array $tags = [],
     ) {}
+
+    /**
+     * The layout ffprobe reports for a Matroska file mkvmerge cannot read whole. An attachment,
+     * which ffprobe lists as a stream, and a picture attached as a cover, which it lists as a video
+     * stream, are attachments and no tracks.
+     *
+     * @param array<mixed> $json The decoded output of `ffprobe -show_streams -show_chapters -show_format`.
+     * @return Result<ContainerLayout>
+     */
+    public static function fromFfprobeMatroskaJson(array $json): Result
+    {
+        if (!is_array($json['streams'] ?? null) || $json['streams'] === []) {
+            return Result::invalidMetadataFailure('ffprobe reports no streams.')->withCategory(LogCategory::forClass(self::class));
+        }
+        $tracks = [];
+        $attachments = [];
+        $attachmentStreams = [];
+        foreach ($json['streams'] as $stream) {
+            if (!is_array($stream)) {
+                continue;
+            }
+            $disposition = is_array($stream['disposition'] ?? null) ? $stream['disposition'] : [];
+            if (Cast::toString($stream['codec_type'] ?? '') === 'attachment' || Cast::toInt($disposition['attached_pic'] ?? 0) === 1) {
+                $tags = is_array($stream['tags'] ?? null) ? $stream['tags'] : [];
+                $attachments[] = Cast::toString($tags['filename'] ?? '') . ' (' . Cast::toString($tags['mimetype'] ?? '') . ')';
+                $attachmentStreams[] = Cast::toInt($stream['index'] ?? -1, -1);
+                continue;
+            }
+            $tracks[] = self::ffprobeStream($stream, false, [], true);
+        }
+        $chapters = [];
+        foreach (is_array($json['chapters'] ?? null) ? $json['chapters'] : [] as $chapter) {
+            if (is_array($chapter)) {
+                $tags = is_array($chapter['tags'] ?? null) ? $chapter['tags'] : [];
+                $chapters[] = Cast::toString($chapter['start_time'] ?? '') . ' ' . Cast::toString($tags['title'] ?? '');
+            }
+        }
+        $format = is_array($json['format'] ?? null) ? $json['format'] : [];
+
+        return Result::successWithObject(new self(
+            ContainerFormat::Matroska,
+            $tracks,
+            attachmentCount: count($attachments),
+            chapterCount: count($chapters),
+            readWithFfprobe: true,
+            attachments: $attachments,
+            attachmentStreams: $attachmentStreams,
+            chapters: $chapters,
+            tags: self::keptTags(is_array($format['tags'] ?? null) ? $format['tags'] : []),
+        ));
+    }
+
+    /**
+     * Tags as strings by name, without those a muxer writes of its own.
+     *
+     * @param array<mixed> $tags
+     * @return array<string, string>
+     */
+    public static function keptTags(array $tags): array
+    {
+        $kept = [];
+        foreach ($tags as $name => $value) {
+            if (preg_match(self::WRITTEN_BY_THE_MUXER, (string) $name) !== 1) {
+                $kept[(string) $name] = Cast::toString($value);
+            }
+        }
+        ksort($kept);
+
+        return $kept;
+    }
 
     /**
      * The layout `mkvmerge -J` reports for a Matroska file.
@@ -139,15 +231,21 @@ final readonly class ContainerLayout
     }
 
     /**
+     * A Matroska stream keeps only the tags {@see keptTags()} keeps, because a replaced stream
+     * carries them over, and a count of the old track would be wrong for the new one.
+     *
      * @param array<mixed> $stream
      * @param array<int, string> $titles
      */
-    private static function ffprobeStream(array $stream, bool $hasChapters, array $titles): ContainerTrack
+    private static function ffprobeStream(array $stream, bool $hasChapters, array $titles, bool $matroska = false): ContainerTrack
     {
         $disposition = is_array($stream['disposition'] ?? null) ? $stream['disposition'] : [];
         $tags = [];
         foreach (is_array($stream['tags'] ?? null) ? $stream['tags'] : [] as $key => $value) {
             $tags[(string) $key] = Cast::toString($value);
+        }
+        if ($matroska) {
+            $tags = self::keptTags($tags);
         }
 
         $kind = TrackKind::fromToolType(Cast::toString($stream['codec_type'] ?? ''));

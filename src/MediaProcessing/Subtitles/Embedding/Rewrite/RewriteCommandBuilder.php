@@ -18,7 +18,8 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
  * a one-track Matroska file that already carries the source track's properties and UID,
  * because mkvmerge keeps the UID of a Matroska input and draws a new one for a bare subtitle
  * file. `--track-order` puts each track back in its source position. MP4 maps every stream
- * in source order through ffmpeg and lets ffmpeg write the chapter track again.
+ * in source order through ffmpeg and lets ffmpeg write the chapter track again, and so does a
+ * Matroska file mkvmerge cannot read whole, with its attachments.
  */
 final readonly class RewriteCommandBuilder
 {
@@ -167,6 +168,27 @@ final readonly class RewriteCommandBuilder
      */
     public function mp4Remux(string $sourcePath, array $plan, string $outputPath, string $muxer): CommandLine
     {
+        return $this->ffmpegRemux($sourcePath, $plan, $outputPath, $muxer, []);
+    }
+
+    /**
+     * The ffmpeg call that writes a Matroska file mkvmerge cannot read whole, as the MP4 family is
+     * written, with each attachment after the tracks. A replaced track is copied in the format of
+     * its file, because Matroska carries SRT, ASS, and WebVTT as they are.
+     *
+     * @param list<PlannedTrack> $plan Every source track, in file order.
+     */
+    public function ffmpegMatroskaRemux(string $sourcePath, ContainerLayout $layout, array $plan, string $outputPath): CommandLine
+    {
+        return $this->ffmpegRemux($sourcePath, $plan, $outputPath, 'matroska', $layout->attachmentStreams);
+    }
+
+    /**
+     * @param list<PlannedTrack> $plan Every source track, in file order.
+     * @param list<int> $attachmentStreams The source streams that are attachments, mapped after the tracks.
+     */
+    private function ffmpegRemux(string $sourcePath, array $plan, string $outputPath, string $muxer, array $attachmentStreams): CommandLine
+    {
         $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
             ->with('-y', '-i', $sourcePath);
 
@@ -182,7 +204,9 @@ final readonly class RewriteCommandBuilder
                 $inputs++;
                 $command = $command->with('-i', (string) $track->contentPath);
                 $maps[] = $inputs . ':0';
-                $streamOptions = [...$streamOptions, '-c:' . $outputIndex, 'mov_text'];
+                if ($muxer !== 'matroska') {
+                    $streamOptions = [...$streamOptions, '-c:' . $outputIndex, 'mov_text'];
+                }
             } else {
                 $maps[] = '0:' . $track->source->index;
             }
@@ -190,6 +214,9 @@ final readonly class RewriteCommandBuilder
             $outputIndex++;
         }
 
+        foreach ($attachmentStreams as $stream) {
+            $maps[] = '0:' . $stream;
+        }
         foreach ($maps as $map) {
             $command = $command->with('-map', $map);
         }

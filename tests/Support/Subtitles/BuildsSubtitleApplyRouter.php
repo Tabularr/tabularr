@@ -74,7 +74,7 @@ trait BuildsSubtitleApplyRouter
 
         $real = new TaskRegistry();
         $definitions = [];
-        foreach ([TaskKeys::of(CleanSubtitleFiles::class), TaskKeys::of(FixSubtitleFiles::class), TaskKeys::of(CleanEmbeddedSubtitles::class), TaskKeys::of(FixEmbeddedSubtitles::class), TaskKeys::of(SyncSubtitleFiles::class), TaskKeys::of(SyncEmbeddedSubtitles::class), TaskKeys::of(ConvertSubtitles::class), TaskKeys::of(ConvertAssToSrt::class), TaskKeys::of(ConvertVttToSrt::class), TaskKeys::of(RenameSubtitles::class), TaskKeys::of(EditTracks::class), TaskKeys::of(ExtractSubtitles::class), TaskKeys::of(EmbedSubtitles::class), TaskKeys::of(MoveToTrash::class)] as $taskKey) {
+        foreach ([TaskKeys::of(CleanSubtitleFiles::class), TaskKeys::of(FixSubtitleFiles::class), TaskKeys::of(CleanEmbeddedSubtitles::class), TaskKeys::of(FixEmbeddedSubtitles::class), TaskKeys::of(SyncSubtitleFiles::class), TaskKeys::of(SyncEmbeddedSubtitles::class), TaskKeys::of(ConvertSubtitles::class), TaskKeys::of(ConvertAssToSrt::class), TaskKeys::of(ConvertVttToSrt::class), TaskKeys::of(RenameSubtitles::class), TaskKeys::of(EditTracks::class), TaskKeys::of(ExtractSubtitles::class), TaskKeys::of(EmbedSubtitles::class), TaskKeys::of(MoveToTrash::class), TaskKeys::of(\App\Tasks\User\Subtitles\EditSubtitleTracksInStagedFiles::class)] as $taskKey) {
             $definitions[$taskKey] = $real->get($taskKey);
         }
         $registry = self::createStub(TaskRegistry::class);

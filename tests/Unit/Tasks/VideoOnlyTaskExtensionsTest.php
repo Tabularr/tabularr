@@ -104,6 +104,7 @@ final class VideoOnlyTaskExtensionsTest extends TestCase
         '4517b819' => 'Show Custom Format Score',
         '0dd0c39e' => 'Split Multi-Episode Files',
         'bc92b037' => 'Trim Embedded Subtitles to Video Duration',
+        'c4e71a39' => 'Edit Subtitle Tracks in Staged Files',
         'f716a4f8' => 'Unlock Titles and Summaries in Media Servers',
         '1708a5da' => 'Write .plexmatch Files',
     ];

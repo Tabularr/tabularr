@@ -774,19 +774,15 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
                                 <span class="menu-item-label">Compare with Original Track</span>
                             </button>
                         <?php endif; ?>
-                        <?php if ($control['editFileId'] > 0): ?>
-                            <button class="menu-item" type="button" role="menuitem"
-                                    data-action="subtitle-output.edit" data-file-id="<?= (int) $control['editFileId'] ?>">
-                                <?= Icon::EditSubtitles->html('tmr-files-icon') ?>
-                                <span class="menu-item-label tmr-files-role">Edit <span class="tmr-files-state">in Edit Subtitles</span></span>
-                            </button>
-                        <?php else: ?>
-                            <button class="menu-item" type="button" role="menuitem" aria-disabled="true"
-                                    data-tooltip="<?= ViewEscape::escape($control['editRefusal']) ?>">
-                                <?= Icon::EditSubtitles->html('tmr-files-icon') ?>
-                                <span class="menu-item-label tmr-files-role">Edit <span class="tmr-files-state">in Edit Subtitles</span></span>
-                            </button>
-                        <?php endif; ?>
+                        <?php // A track of a copy that waits in Staged Files opens at the Edit step on the track itself.?>
+                        <?php $editTarget = $control['editStagedId'] > 0
+                            ? 'data-staged-id="' . (int) $control['editStagedId'] . '" data-track="' . (int) $control['editTrack'] . '"'
+                            : 'data-file-id="' . (int) $control['editFileId'] . '"'; ?>
+                        <button class="menu-item" type="button" role="menuitem"
+                                data-action="subtitle-output.edit" <?= $editTarget ?>>
+                            <?= Icon::EditSubtitles->html('tmr-files-icon') ?>
+                            <span class="menu-item-label tmr-files-role">Edit <span class="tmr-files-state">in Edit Subtitles</span></span>
+                        </button>
                     <?php endforeach; ?>
                     <?php if ($compareUrl !== ''): ?>
                         <div class="menu-sep" role="separator"></div>

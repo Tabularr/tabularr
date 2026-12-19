@@ -156,6 +156,28 @@ final class RewriteCommandBuilderTest extends TestCase
         ], $argv);
     }
 
+    /** A Matroska file mkvmerge cannot read whole is written with ffmpeg, with the replaced track copied as it is and each attachment mapped after the tracks. */
+    public function testAMatroskaFileMkvMergeCannotReadWholeIsWrittenWithFfmpegWithItsAttachments(): void
+    {
+        $layout = TrackRewriteFixtures::layout('mkv-dvb-ffprobe.before');
+        $plan = PlannedTrack::forLayout($layout, [TrackRewrite::atSubtitleOrdinal(2)->withContent('/tmp/new.ass')]);
+        $this->assertTrue($plan->isSuccess(), $plan->getMessage());
+
+        $argv = $this->builder->ffmpegMatroskaRemux('/media/in.mkv', $layout, $plan->getValue(), '/media/.tmp/out.mkv')->argv();
+
+        $this->assertSame([
+            'ffmpeg', '-y', '-i', '/media/in.mkv', '-i', '/tmp/new.ass',
+            '-map', '0:0', '-map', '0:1', '-map', '0:2', '-map', '1:0', '-map', '0:4', '-map', '0:5', '-map', '0:6',
+            '-map_metadata', '0', '-map_chapters', '0', '-c', 'copy',
+            '-metadata:s:1', 'title=Deutsch',
+            '-metadata:s:1', 'handler_name=',
+            '-metadata:s:3', 'CUSTOM=kept',
+            '-metadata:s:3', 'language=eng',
+            '-disposition:3', '0',
+            '-f', 'matroska', '/media/.tmp/out.mkv',
+        ], $argv);
+    }
+
     public function testAStreamNameIsWrittenBackAsTitleSoTheMuxerKeepsIt(): void
     {
         $layout = TrackRewriteFixtures::parse(

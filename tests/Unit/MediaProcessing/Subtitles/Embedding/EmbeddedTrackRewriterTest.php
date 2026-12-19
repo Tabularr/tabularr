@@ -302,6 +302,35 @@ final class EmbeddedTrackRewriterTest extends TestCase
         $this->assertSame($this->outputPath, $result->getValue());
     }
 
+    /**
+     * A Matroska file mkvmerge cannot read whole, which the reader gives back read with ffprobe, is
+     * written with one ffmpeg run, and its output is read with ffprobe and proved against the plan.
+     */
+    public function testAMatroskaFileMkvMergeCannotReadWholeIsWrittenWithFfmpegAndProvedWithFfprobe(): void
+    {
+        $this->helper->method('writePlaceholderIfEmpty')->willReturn(Result::success());
+        $this->reader->expects($this->once())->method('read')->with('/media/film.mkv', ContainerFormat::Matroska, true)
+            ->willReturn(Result::successWithObject(TrackRewriteFixtures::layout('mkv-dvb-ffprobe.before')));
+        $this->reader->expects($this->once())->method('readWithFfprobe')->with($this->outputPath)
+            ->willReturn(Result::successWithObject(TrackRewriteFixtures::layout('mkv-dvb-ffprobe.after')));
+        $this->tempPaths->method('forSource')->willReturn(Result::successWithString($this->outputPath));
+        $this->runner->expects($this->once())->method('run')
+            ->with($this->callback(static fn(CommandLine $command): bool => $command->program() === 'ffmpeg'
+                && array_slice($command->argv(), -3, 2) === ['-f', 'matroska']))
+            ->willReturnCallback(function (CommandLine $command): Result {
+                file_put_contents((string) array_last($command->argv()), 'mkv');
+
+                return Result::success();
+            });
+        $video = new TaskRunFile('/media/film.mkv');
+
+        $result = $this->rewriter->rewrite($video, [TrackRewrite::atSubtitleOrdinal(2)->withContent($this->contentPath)]);
+
+        $this->assertTrue($result->isSuccess(), $result->getMessage());
+        $this->assertSame($this->outputPath, $result->getValue());
+        $this->assertCount(1, $video->writtenSubtitleTracks());
+    }
+
     /** One mkvmerge run adds the new track after its source, and the output is read back against the plan. */
     public function testATrackAddedBesideItsSourceIsOneMuxThatIsVerified(): void
     {
