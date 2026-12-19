@@ -165,7 +165,7 @@ Delete the files, and have the media server read the title again. A file that re
 
 No library path has to read NFO files for the task to write them.
 
-Jellyfin, Emby, and Kodi read the files as they come. Plex reads them only in a library whose agent is Plex NFO Movie or Plex NFO Series, and reads a changed file only when the movie or the series is refreshed, which *Refresh Media Servers* does for you. [Plex after TVDB](/guides/connections/plex-after-thetvdb) says how a library is switched, and how to try it first.
+Jellyfin, Emby, and Kodi read the files as they come. Plex reads them only in a library whose agent is Plex NFO Movie or Plex NFO Series, and reads a changed file only at a metadata refresh of the movie or the series, which *Refresh Media Servers* does for you. [Plex after TVDB](/guides/connections/plex-after-thetvdb) says how a library is switched, and how to try it first.
 
 Of an `album.nfo`, Kodi reads every tag. Jellyfin reads the summary, the label, and the MusicBrainz IDs, and the genres, the date, and the year only where the tracks' own tags have none. It takes the title and the artists from the tracks. Plex and Emby read none of it.
 
@@ -208,7 +208,7 @@ An album's file always holds the MusicBrainz IDs of now, because no player keeps
 
 The option is on by default and sits in the *Advanced* section. Once the run is over, each media server that holds a title the run wrote for reads the new files:
 
-- Plex is asked for a metadata refresh of that one movie or series, in a library whose agent reads NFO files. A library on another agent is not asked. A series refresh reads the files of its episodes too.
+- Plex is asked for a metadata refresh of that one movie or series, in a library whose agent reads NFO files. A library on another agent is not asked. A metadata refresh of a series reads the files of its episodes too.
 - Where Plex does not hold the title yet, it is asked for a library scan of the title's folder, which adds the title with what its NFO file says. A movie without a folder of its own shares its folder with other movies, so Plex only looks there for new files, and the other movies stay as they are.
 - Jellyfin and Emby are sent a library scan of the folders of a title they already hold, other than a movie in Jellyfin.
 - A title that Jellyfin or Emby does not hold yet, a movie kept loose in a library's own folder, and in Jellyfin any movie reach the server only through a library scan of the whole library, so each such library is sent one library scan of the whole library after the last title of the run, however many titles asked for it.
