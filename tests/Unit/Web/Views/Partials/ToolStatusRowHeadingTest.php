@@ -19,21 +19,40 @@ final class ToolStatusRowHeadingTest extends TestCase
 {
     public function testTheStatusChipFollowsTheNameAndKeepsItsTooltip(): void
     {
-        $heading = $this->heading($this->render([$this->row('FFmpeg', ['runsManagedCopy' => true, 'runningVersion' => '7.1', 'state' => 'update-available', 'availableVersion' => '7.2', 'actionable' => true])]));
+        $heading = $this->heading($this->render([$this->row('FFmpeg', ['runsManagedCopy' => true, 'version' => '7.1', 'state' => 'update-available', 'availableVersion' => '7.2', 'actionable' => true])]));
 
         self::assertSame(['strong', 'span', 'span'], array_map(static fn(\DOMElement $child): string => $child->tagName, $this->children($heading)));
         [$name, $status, $update] = $this->children($heading);
         self::assertSame('FFmpeg', $name->textContent);
-        self::assertSame('Ready, installed by Tabularr 7.1', trim($status->textContent));
+        // The number is the tool's version, so it stands in the right-hand column rather than in the chip,
+        // where it would read as Tabularr's own.
+        self::assertSame('Ready, installed by Tabularr', trim($status->textContent));
         self::assertSame('Runs from C:/Tools/ffmpeg.exe', $status->getAttribute('data-tooltip'));
         self::assertSame('Update to 7.2', trim($update->textContent));
         self::assertSame('', $update->getAttribute('title'));
     }
 
+    /**
+     * The right-hand column gives the version of the copy that runs where Tabularr knows it: beside
+     * "up to date" when nothing waits, and above the button when an update or an install is offered.
+     * A row whose version is not known says "Up to date." alone, and a row with no copy names none.
+     */
+    public function testTheVersionStandsInTheRightHandColumn(): void
+    {
+        self::assertSame(['Version 2.0.4, up to date.', 'Project page'], $this->actions($this->row('Speech Language Model', ['runsManagedCopy' => true, 'version' => '2.0.4', 'state' => 'up-to-date'])));
+        self::assertSame(['Up to date.', 'Project page'], $this->actions($this->row('FFmpeg', ['state' => 'up-to-date'])));
+        self::assertSame(['Version 7.1', 'Update', '90 MB Project page'], $this->actions($this->row('FFmpeg', ['runsManagedCopy' => true, 'version' => '7.1', 'state' => 'update-available', 'availableVersion' => '7.2', 'actionable' => true, 'actionLabel' => 'Update', 'size' => '90 MB'])));
+        self::assertSame(['Install', '90 MB Project page'], $this->actions($this->row('FFmpeg', ['runnable' => false, 'state' => 'not-installed', 'actionable' => true, 'size' => '90 MB', 'resolvedPath' => ''])));
+
+        self::assertSame(['Version 4.1.0, up to date.', 'Project page'], $this->actions(self::ocrRow(['version' => '4.1.0']), ocr: true));
+        self::assertSame(['Up to date.', 'Project page'], $this->actions(self::ocrRow(['package' => 'ocr-english', 'label' => 'English']), ocr: true));
+        self::assertSame(['Install', '9 MB Project page'], $this->actions(self::ocrRow(['actionable' => true]), ocr: true));
+    }
+
     /** A newer build of a tool is news rather than a fault, so its chip takes the info tone and the info icon. */
     public function testTheUpdateChipIsInTheInfoTone(): void
     {
-        $heading = $this->heading($this->render([$this->row('FFmpeg', ['runsManagedCopy' => true, 'runningVersion' => '7.1', 'state' => 'update-available', 'availableVersion' => '7.2', 'actionable' => true])]));
+        $heading = $this->heading($this->render([$this->row('FFmpeg', ['runsManagedCopy' => true, 'version' => '7.1', 'state' => 'update-available', 'availableVersion' => '7.2', 'actionable' => true])]));
 
         $update = $this->children($heading)[2];
         self::assertStringContainsString('badge--info', $update->getAttribute('class'));
@@ -114,12 +133,47 @@ final class ToolStatusRowHeadingTest extends TestCase
         return $lines;
     }
 
-    /** @param list<array<string, mixed>> $rows */
-    private function render(array $rows): string
+    /**
+     * A Tesseract row of Tool Status with the given fields.
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private static function ocrRow(array $row): array
+    {
+        return $row + ['package' => 'ocr-other', 'label' => 'Other Subtitle Languages', 'badge' => [\App\Web\Presenters\BadgeTone::Success, null, 'Ready, installed by Tabularr', []], 'desc' => '', 'instruction' => null, 'actionable' => false, 'size' => '9 MB', 'homepageUrl' => 'https://example.org/', 'version' => ''];
+    }
+
+    /**
+     * The texts of the right-hand column of one row, each of its parts trimmed, in order.
+     *
+     * @param array<string, mixed> $row
+     * @return list<string>
+     */
+    private function actions(array $row, bool $ocr = false): array
+    {
+        $html = $ocr ? $this->render([], [$row]) : $this->render([$row]);
+        $found = $this->xpath($html)->query('//div[@data-tool-package]/div[contains(@class, "managed-tool-actions")]/*');
+        self::assertNotFalse($found);
+        $parts = [];
+        foreach ($found as $part) {
+            self::assertInstanceOf(\DOMElement::class, $part);
+            $parts[] = trim((string) preg_replace('/\s+/', ' ', $part->textContent));
+        }
+
+        return $parts;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $rows
+     * @param list<array<string, mixed>> $ocrRows
+     */
+    private function render(array $rows, array $ocrRows = []): string
     {
         return (new CheckedViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views'))->render('partials/settings-managed-tools.php', [
             'supported' => true,
             'rows' => $rows,
+            'ocrRows' => $ocrRows,
             'anythingMissing' => false,
             'instruction' => null,
         ]);
@@ -132,7 +186,7 @@ final class ToolStatusRowHeadingTest extends TestCase
     private function row(string $label, array $overrides): array
     {
         return $overrides + [
-            'label' => $label, 'package' => strtolower($label), 'state' => 'installed', 'runningVersion' => '', 'availableVersion' => '',
+            'label' => $label, 'package' => strtolower($label), 'state' => 'installed', 'version' => '', 'availableVersion' => '',
             'resolvedPath' => 'C:/Tools/ffmpeg.exe', 'missing' => '', 'runnable' => true, 'actionable' => false, 'providedBySystem' => false,
             'runsManagedCopy' => false, 'size' => '', 'homepageUrl' => 'https://example.org/', 'actionLabel' => 'Install',
         ];

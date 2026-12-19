@@ -84,7 +84,7 @@ $ocrRows = is_array($ocrRows ?? null) ? $ocrRows : [];
             $label = Cast::toString($row['label'] ?? '');
             $package = Cast::toString($row['package'] ?? '');
             $state = Cast::toString($row['state'] ?? '');
-            $runningVersion = Cast::toString($row['runningVersion'] ?? '');
+            $version = Cast::toString($row['version'] ?? '');
             $availableVersion = Cast::toString($row['availableVersion'] ?? '');
             $resolvedPath = Cast::toString($row['resolvedPath'] ?? '');
             $missing = Cast::toString($row['missing'] ?? '');
@@ -110,7 +110,8 @@ $ocrRows = is_array($ocrRows ?? null) ? $ocrRows : [];
             } elseif (empty($row['runsManagedCopy'] ?? false)) {
                 $badges[] = [BadgeTone::Success, Icon::ActionSucceeded, 'Ready, your own copy', $runsFrom];
             } else {
-                $badges[] = [BadgeTone::Success, Icon::ActionSucceeded, 'Ready, installed by Tabularr' . ($runningVersion !== '' ? ' ' . $runningVersion : ''), $runsFrom];
+                // The number is the tool's version, so it stands in the right-hand column, where it cannot read as Tabularr's own.
+                $badges[] = [BadgeTone::Success, Icon::ActionSucceeded, 'Ready, installed by Tabularr', $runsFrom];
             }
             if ($state === 'update-available') {
                 $badges[] = [BadgeTone::Info, Icon::StatusInfo, 'Update to ' . $availableVersion, []];
@@ -151,6 +152,9 @@ $ocrRows = is_array($ocrRows ?? null) ? $ocrRows : [];
                     <?php endif; ?>
                 </div>
                 <div class="settings-row-value settings-row-value--stack managed-tool-actions">
+                    <?php if ($actionable && $version !== ''): ?>
+                        <span class="settings-row-desc">Version <?= ViewEscape::escape($version) ?></span>
+                    <?php endif; ?>
                     <?php if ($actionable): ?>
                         <button type="button"
                                 class="btn tool-install-btn"
@@ -161,6 +165,8 @@ $ocrRows = is_array($ocrRows ?? null) ? $ocrRows : [];
                                 hx-swap="outerHTML">
                             <?= ViewEscape::escape($actionLabel) ?>
                         </button>
+                    <?php elseif ($version !== ''): ?>
+                        <span class="settings-row-desc">Version <?= ViewEscape::escape($version) ?>, up to date.</span>
                     <?php else: ?>
                         <span class="settings-row-desc">Up to date.</span>
                     <?php endif; ?>
@@ -222,6 +228,7 @@ $ocrRows = is_array($ocrRows ?? null) ? $ocrRows : [];
             $ocrInstruction = ($ocrRow['instruction'] ?? null) instanceof InstallInstruction ? $ocrRow['instruction'] : null;
             $ocrDesc = Cast::toString($ocrRow['desc'] ?? '');
             $ocrActionable = !empty($ocrRow['actionable'] ?? false);
+            $ocrVersion = Cast::toString($ocrRow['version'] ?? '');
             ?>
             <div class="settings-row" data-tool-package="<?= ViewEscape::escape($package) ?>">
                 <div class="settings-row-key">
@@ -241,6 +248,9 @@ $ocrRows = is_array($ocrRows ?? null) ? $ocrRows : [];
                     <?php endif; ?>
                 </div>
                 <div class="settings-row-value settings-row-value--stack managed-tool-actions">
+                    <?php if ($ocrActionable && $ocrVersion !== ''): ?>
+                        <span class="settings-row-desc">Version <?= ViewEscape::escape($ocrVersion) ?></span>
+                    <?php endif; ?>
                     <?php if ($ocrActionable): ?>
                         <button type="button"
                                 class="btn tool-install-btn"
@@ -251,6 +261,8 @@ $ocrRows = is_array($ocrRows ?? null) ? $ocrRows : [];
                                 hx-swap="outerHTML">
                             Install
                         </button>
+                    <?php elseif ($ocrVersion !== ''): ?>
+                        <span class="settings-row-desc">Version <?= ViewEscape::escape($ocrVersion) ?>, up to date.</span>
                     <?php else: ?>
                         <span class="settings-row-desc">Up to date.</span>
                     <?php endif; ?>

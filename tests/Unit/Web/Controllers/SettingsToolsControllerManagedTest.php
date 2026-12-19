@@ -112,7 +112,7 @@ final class SettingsToolsControllerManagedTest extends TestCase
                 'actionable' => !$current, 'installedVersion' => $version ?? '', 'availableVersion' => $download->version,
                 'size' => (new ByteFormatter())->format($download->totalBytes()), 'runnable' => $runnable,
                 'resolvedPath' => $firstPath === '' ? '' : str_replace('/', DIRECTORY_SEPARATOR, $firstPath), 'missing' => $runnable ? '' : implode(', ', array_map(static fn(\App\Core\Process\ExternalTool $tool): string => $tool->label(), $package->tools())), 'empty' => [],
-                'providedBySystem' => !$current && $index === 0, 'runsManagedCopy' => false, 'runningVersion' => '', 'homepageUrl' => $package->homepageUrl(),
+                'providedBySystem' => !$current && $index === 0, 'runsManagedCopy' => false, 'version' => '', 'homepageUrl' => $package->homepageUrl(),
                 'optional' => !$package->isMediaTool(), 'optionalPurpose' => $package->optionalPurpose(),
             ];
         }
@@ -249,7 +249,8 @@ final class SettingsToolsControllerManagedTest extends TestCase
         $this->rendered = [];
         file_put_contents(OcrModels::directory() . '/ita.traineddata', str_repeat('i', 3000));
         $this->controller(paths: ['tesseract' => $program], ocrCatalog: $catalog)->managedToolsPartial(new Request('GET', '/managed-tools'));
-        self::assertSame(['Ready, installed by Tabularr 4.1.0', false, ''], [$this->ocrRows()[1]['badge'][2], $this->ocrRows()[1]['actionable'], $this->ocrRows()[1]['desc']]);
+        // The models' version is a field of its own, which the row shows beside up to date, so the chip holds no number.
+        self::assertSame(['Ready, installed by Tabularr', false, '', OcrModelCatalog::VERSION], [$this->ocrRows()[1]['badge'][2], $this->ocrRows()[1]['actionable'], $this->ocrRows()[1]['desc'], $this->ocrRows()[1]['version']]);
     }
 
     /** A Tesseract that runs without its English model says what Install beside it downloads. */
@@ -279,7 +280,7 @@ final class SettingsToolsControllerManagedTest extends TestCase
         self::assertSame('Installing the Tesseract models of other subtitle languages is queued.', $this->rendered[0][1]['message'] ?? null);
     }
 
-    /** @return array{0: array{package: string, label: string, size: string, badge: array{0: mixed, 1: mixed, 2: string, 3: mixed}, desc: string, instruction: ?InstallInstruction, actionable: bool}, 1: array{package: string, label: string, size: string, badge: array{0: mixed, 1: mixed, 2: string, 3: mixed}, desc: string, instruction: ?InstallInstruction, actionable: bool}} */
+    /** @return array{0: array{package: string, label: string, size: string, badge: array{0: mixed, 1: mixed, 2: string, 3: mixed}, desc: string, instruction: ?InstallInstruction, actionable: bool, version: string}, 1: array{package: string, label: string, size: string, badge: array{0: mixed, 1: mixed, 2: string, 3: mixed}, desc: string, instruction: ?InstallInstruction, actionable: bool, version: string}} */
     private function ocrRows(): array
     {
         $rows = self::rows($this->rendered[0][1]['ocrRows'] ?? []);
@@ -292,7 +293,7 @@ final class SettingsToolsControllerManagedTest extends TestCase
      * The rows a view was given, each an array of its fields, so a test reads a label, a size, a
      * badge, a description, or an instruction by name.
      *
-     * @return list<array{package: string, label: string, size: string, badge: array{0: mixed, 1: mixed, 2: string, 3: mixed}, desc: string, instruction: ?InstallInstruction, actionable: bool}>
+     * @return list<array{package: string, label: string, size: string, badge: array{0: mixed, 1: mixed, 2: string, 3: mixed}, desc: string, instruction: ?InstallInstruction, actionable: bool, version: string}>
      */
     private static function rows(mixed $rows): array
     {
@@ -312,6 +313,7 @@ final class SettingsToolsControllerManagedTest extends TestCase
                 'desc' => Cast::toString($row['desc'] ?? ''),
                 'instruction' => $instruction,
                 'actionable' => ($row['actionable'] ?? false) === true,
+                'version' => Cast::toString($row['version'] ?? ''),
             ];
         }
 

@@ -111,8 +111,9 @@ final class SettingsInstallInstructionTest extends TestCase
             return preg_match('/Ready, [^<]+/', self::collapse($html), $match) === 1 ? trim($match[0]) : '';
         };
 
-        self::assertSame('Ready, your own copy', $badge(['runsManagedCopy' => false, 'runningVersion' => '']));
-        self::assertSame('Ready, installed by Tabularr 26.05', $badge(['runsManagedCopy' => true, 'runningVersion' => '26.05']));
+        self::assertSame('Ready, your own copy', $badge(['runsManagedCopy' => false, 'version' => '']));
+        // The version is the tool's, so the chip names who installed the copy and holds no number.
+        self::assertSame('Ready, installed by Tabularr', $badge(['runsManagedCopy' => true, 'version' => '26.05']));
     }
 
     /** One missing tool is the one the callout names. */

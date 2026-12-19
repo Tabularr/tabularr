@@ -572,6 +572,11 @@ All notable changes to this project are documented here. The format follows
   read the subtitle tracks". Convert Embedded Picture Subtitles to SRT Files, Set Languages of
   Undetermined Subtitle Tracks, Set Languages of Undetermined Audio Tracks, and Mark Commentary
   Tracks read this way.
+- **Settings — A tool's version on Media Tools stands beside Up to date, not in its status.** A tool
+  Tabularr installed reads "Ready, installed by Tabularr", and its version stands on the right, as
+  "Version 2.0.4, up to date.", or above *Update* when a newer version waits, where the status read
+  "Ready, installed by Tabularr 2.0.4" as if the number were Tabularr's. A copy whose version Tabularr
+  does not read still says "Up to date." alone.
 - **Tasks — Names in a task's reasons and in the Tool Status lines are set in semibold.** The
   name of a button, an option, a page, or a task inside a file's reason, a run's closing sentence,
   an Events message, and the lines of Settings → Media Tools reads in the medium weight a dialog

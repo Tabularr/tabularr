@@ -31,7 +31,7 @@ Come here when a task cannot start, stops before its first file, or skips files 
 
 ## Tool Status
 
-Each tool shows whether the copy Tabularr found works, and whether it is the system's copy or Tabularr's own.
+Each tool shows whether the copy Tabularr found works, and whether it is the system's copy or Tabularr's own. Beside a copy Tabularr installed, the right-hand side gives the tool's version, as in "Version 2.0.4, up to date.", or the version above the button when a newer one waits. A copy whose version Tabularr does not read says "Up to date." alone.
 
 | Tool | What Tabularr does with it |
 |---|---|
