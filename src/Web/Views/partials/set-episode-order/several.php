@@ -65,7 +65,7 @@ $orderLabel = $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New O
         <span class="data-table__muted so-progress" data-set-order-progress role="status"></span>
         <button type="button" class="btn btn--sm" data-action="set-episode-order.read-again" data-tooltip="<?= ViewEscape::escape('Reads every series on this page from ' . $serverType . ' again, whether or not it changed.') ?>"><?= Icon::Rescan->html() ?> Read Again from <?= ViewEscape::escape($serverType) ?></button>
         <?php if ($mode === SetEpisodeOrderController::SET): ?>
-            <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" data-set-order-new-orders data-set-order-on-pick="several" data-tooltip="<?= ViewEscape::escape('Fetches the orders of the checked series from TMDB and TVDB again, and asks ' . $serverType . ' to refresh them.') ?>"><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
+            <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" data-set-order-new-orders data-set-order-on-pick="several" data-tooltip="<?= ViewEscape::escape('Fetches the checked series\' orders from TMDB and TVDB again and asks ' . $serverType . ' to refresh their metadata.') ?>"><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
         <?php endif; ?>
     </div>
 </div>

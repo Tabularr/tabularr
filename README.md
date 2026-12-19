@@ -48,7 +48,7 @@ License, version 3 or later, as [License and no warranty](#license-and-no-warran
   fills in everything new, and a title keeps its records when a drive is missing or a folder is
   renamed. See [Scan and update](https://tabularr.com/guides/your-library/scan-and-update).
 - Auto Tagging tags your titles by rules. A rule tags each movie, series, or album whose files
-  match it, and it can send its tags to Sonarr, Radarr, and Lidarr. See
+  match it, and it can send its tags to Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby. See
   [Auto Tagging](https://tabularr.com/manual/settings/title-tags#auto-tagging).
 - Tasks fix, edit, and convert files. Subtitles are cleaned, synced, converted, embedded, and
   extracted, tracks are reordered, renamed, and removed, and files are remuxed, renamed, and
@@ -191,7 +191,7 @@ add them whenever you like.
 | Install | How the tools arrive |
 |---|---|
 | Windows | Setup has three boxes for them, checked by default, which download about 73 MB. The Install button on Settings → Media Tools does the same later. |
-| Mac app | Run `brew install ffmpeg media-info mkvtoolnix fswatch` in Terminal. Then open Tabularr's menu bar icon and choose Stop Server and then Start Server, so the server finds them. |
+| Mac app | Run `brew install ffmpeg media-info mkvtoolnix fswatch tesseract` in Terminal. Then open Tabularr's menu bar icon and choose Stop Server and then Start Server, so the server finds them. |
 | Homebrew on a Mac | They arrive with the formula. |
 | Debian and Ubuntu | The package recommends them, so `apt install ./tabularr_….deb` pulls them in, but `dpkg -i` does not. OpenMediaVault and other hosts that turn recommended packages off do not either, and the install report then gives the one command that adds them. |
 | Fedora | MediaInfo and MKVToolNix are weak dependencies, so `dnf install` pulls them in. FFmpeg comes from [RPM Fusion](https://rpmfusion.org), and the install report gives the command. Do not use `ffmpeg-free` instead, because it is built without codecs Tabularr needs. |

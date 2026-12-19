@@ -161,7 +161,7 @@ When a firewall turns other computers away from Tabularr's port, the report says
 
 ## Check the media tools
 
-FFmpeg, MediaInfo, and MKVToolNix do the work on your files, `inotify-tools` lets Tabularr watch folders, and Tesseract reads image-based subtitles as text. `apt` installs all five with the package. Check that each answers:
+FFmpeg, MediaInfo, and MKVToolNix do the work on your files, `inotify-tools` lets Tabularr watch folders, `bzip2` unpacks the speech language model, and Tesseract reads image-based subtitles as text. `apt` installs all six with the package. Check that each answers:
 
 ```console title="Terminal"
 $ ffmpeg -version
@@ -170,10 +170,10 @@ $ mkvmerge --version
 $ tesseract --version
 ```
 
-A system set to skip recommended packages installs none of them. The install report then gives the command that adds every missing one, above the lines that say where to open Tabularr, and it is this one when all five are missing:
+A system set to skip recommended packages installs none of them. The install report then gives the command that adds every missing one, above the lines that say where to open Tabularr, and it is this one when all six are missing:
 
 ```console title="Terminal"
-$ sudo apt install ffmpeg mediainfo mkvtoolnix inotify-tools tesseract-ocr
+$ sudo apt install ffmpeg mediainfo mkvtoolnix inotify-tools bzip2 tesseract-ocr
 ```
 
 Tabularr starts, scans, and shows your library without them, and a feature that needs a missing tool says which one. Later, {page:Settings.Status} warns about each missing tool, and {page:Settings.Tools} shows the commands for this system.

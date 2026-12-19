@@ -649,16 +649,22 @@ All notable changes to this project are documented here. The format follows
   A person's check of a subtitle and its row on the New Subtitles page stay where they were. Two
   identical subtitles of two episodes renamed in the same second no longer make one episode's
   History list the other episode's files. The update gives each side file its own line once.
+- **Library — An audio track that Extract Audio writes beside its video has a line of versions of
+  its own.** A video or audio file a task added beside its source was listed in the source's History
+  as a later version of the source. It now starts a line of its own on the same episodes, the same
+  film, or the same extra, and the source keeps its History, its subtitles, and a person's checks.
+  On a folder that ignores the case of letters, a subtitle whose file name differs from its video's
+  only in case, such as `show - s01e03.en.srt` beside `Show - S01E03.mkv`, goes with that video, as
+  a scan already treats it. The update does both once for the files already in the library.
+- **Library — A whole album in one audio file holds each track its cue sheet lists.** An album
+  ripped to one FLAC or APE file with a cue sheet beside it linked to one track at most, so the
+  album showed one song. The file now links each track the sheet lists, in order, the tracks the
+  sheet adds take their titles from it, and the cue sheet goes with the file. A cue sheet beside one
+  file per track changes nothing. The update links the whole-album files already in the library.
 - **Performance — A filter on an episode field that most files match loads faster in Folder
   view.** A rule such as Episode Number is not empty read every episode link again for each folder
   of the page, in an order that made each read slower as later files of old episodes arrived. It
   now reads them in an order that stays quick, about a tenth faster on a large library.
-- **UI — A preset you add from Templates takes each later fix of its template while you leave it as
-  it is.** A column, filter, or style preset added from the Templates tab, and each starter preset,
-  now takes the template's new form when an update ships one, its new name included while the
-  preset still has the template's name. A preset you change in any way, its name or its description
-  included, keeps what you saved from then on, and so does a duplicate of a preset. The update finds
-  the copies you saved before it that still match a form their template had, and those follow too.
 - **UI — The path bar names a title's folder only when another title would read the same.** The last
   part of the path bar shows the folder name rather than the title only when another title of the
   same kind and the same year has that title, as two copies of one movie do. The movie Zodiac (2007)
@@ -799,14 +805,15 @@ All notable changes to this project are documented here. The format follows
   Split Multi-Episode Files is unsure of a cut that nothing confirms, or one whose black screen or
   chapter mark lies far from where the cut was expected. Split Multi-Episode Files and Join Video
   Parts still start at Always Wait.
-- **Connections — No automatic request asks a media server to read a whole library.** Tabularr no
-  longer asks Plex to refresh a library's own folder in full, or a folder that holds one, and no
-  longer asks Plex, Jellyfin, or Emby on its own to scan a library's own folder, because either reads
-  the whole library. A renamed, copied, or changed title folder is still asked for as before. A
+- **Connections — A library scan that reads a whole library is sent at most once per library in a
+  run.** Tabularr no longer asks Plex, Jellyfin, or Emby on its own for a library scan of a
+  library's own folder, or of a folder that holds one, each time a task or a scan changes something
+  there, because either reads the whole library. Such a library scan is sent once, at the end of a
+  run, and only where no
+  library scan of a title folder reaches the change, such as for a file that lies directly in a
+  library's own folder. A renamed, copied, or changed title folder is still asked for as before. A
   request left out is written to the log with its folder and the work that asked for it. A rescan you
-  ask for with Ask Connections to Rescan, and the Refresh All Metadata that Plex provider setup sends
-  when you give a library an agent, still reach the whole library. A file that lies in a library's own
-  folder, outside any title folder, is now found by the server's own folder watch or scheduled scan.
+  ask for with Ask Connections to Rescan still reaches the whole library.
 - **Diagnostics — A Windows path is named with backslashes.** On a Tabularr that runs on Windows, the
   messages on the Events page, the logs, and the closing lines of a run named a path of Tabularr's own
   with forward slashes, such as `C:/media/Movies`, where Settings shows `C:\media\Movies`, and a
@@ -923,7 +930,7 @@ All notable changes to this project are documented here. The format follows
   Convert Embedded VTT to SRT, Subtitle Cleaning and Advertisements of Fix Embedded Subtitles and Fix
   Subtitle Files, Clean Container Title of Remove Words from Track Titles, and Replace Accented
   Letters of Replace Special Characters in Filenames. The built-in Fix presets still clean and
-  remove advertisements. Refresh Series in Plex of Write .plexmatch Files, Refresh Media Servers of
+  remove advertisements. Scan Series in Plex of Write .plexmatch Files, Refresh Media Servers of
   Write NFO Files, and Move to Season Folders of Rename Files to Episode Order stay on, because the
   task's main job needs them, and move into the Advanced section too.
 - **Settings — The Naming Formats section of the File Naming page holds every Sonarr and Radarr
@@ -1015,9 +1022,9 @@ All notable changes to this project are documented here. The format follows
   password is set and that a newer Tabularr is available say in two sentences what to know and do,
   and the line under the Health heading no longer explains dismissals. Every row of the Health list
   has twice the space above and below its text.
-- **UI — Six more Health warnings are shorter.** The warnings about libraries on hold, a library or
-  a data folder Tabularr cannot write to, a relay on this computer, an icon that could not be
-  loaded, and the Linux watch limit say in two or three sentences what happened and what to do.
+- **UI — Five more Health warnings are shorter.** The warnings about a library or a data folder
+  Tabularr cannot write to, a relay on this computer, an icon that could not be loaded, and the
+  Linux watch limit say in two or three sentences what happened and what to do.
   Each still names the folder or library, the command to run, and the page to open, and says when
   Tabularr needs a restart.
 - **Performance — The web server uses about 70 MB less memory on a large library.** While Library
@@ -1105,6 +1112,13 @@ All notable changes to this project are documented here. The format follows
   second as the runner's answer to the one before only released the web worker.
 - **Tasks — A script task's SubtitleFiles lists every subtitle file beside a video.** SAMI, TTML, DFXP, and SBV
   files are listed too, as Tabularr lists them and moves them with their video.
+- **Docs — The texts about a media server's requests say which request it gets.** Look for New
+  Orders, Set Episode Order in Media Servers, Write NFO Files, and Lock and Unlock Titles and
+  Summaries in Media Servers say metadata refresh or library scan where they said refresh, in
+  Tabularr, the manual, and the guides, and the lines Look for New Orders writes after a run are
+  the ones its manual page quotes. The Debian and Ubuntu guide names bzip2 and Tesseract with the
+  other media tools, and the Add Titles Back to Media Manager page finds Dry Run in the footer of
+  Run Task.
 - **Docs — A task's page names a 0 default as Run Task does.** The options table of a task page
   gives a default of 0 by the option's own name for it, such as No Limit for Read Speed Limit and
   Every Run for Check Again After, rather than "0 MB/s" and "0 days".
@@ -1203,9 +1217,9 @@ All notable changes to this project are documented here. The format follows
   Subtitles to SRT Files writes the star a French broadcaster sets before a line to show who speaks
   as the star, where Tesseract read an x before a capital, a small letter, or a dash, and keeps a
   cue that shows only dots as "...". The name
-  Ian is no longer written lan in English, while LAN stays. A J at the start of a line becomes a
-  music note only when the line also ends with one, so a French, Italian, or Portuguese line that
-  starts with a J word stays as it is, and the repair of a dash read in a DVB track's word is made
+  Ian is no longer written lan in English, while LAN stays. In every language but English, a J at
+  the start of a line becomes a music note only when the line also ends with one, so a French,
+  Italian, or Portuguese line that starts with a J word stays as it is, and the repair of a dash read in a DVB track's word is made
   only in the languages whose subtitles write a hyphen for dialogue, so Russian and Greek keep
   their dashes. On a public French recording, 37 of 43 cues are now right, where 16 were.
 - **Tasks — A subtitle written over its original checks the free space first.** Fix Subtitle Files,
@@ -2093,16 +2107,6 @@ All notable changes to this project are documented here. The format follows
   Sync Title Tags also no longer takes the label for a new one when a label named after the
   number is left in Plex. On Automatic it made the label a second tag, and every title Tabularr
   then sent the first tag to got the second tag too, recorded as a change made in Plex.
-- **Connections — A connection added to config.json by hand is used without a restart.** Once
-  `bin/run.php` has read the edited file, the schedules that come due use the new connection, or
-  stop using one you turned off, and the Connections page of Settings and System Schedules show the
-  change, as they do after a save on the Connections page. An open System Schedules page shows it
-  without a reload.
-
-- **Library — The first start after config.json was edited by hand reads it into the database
-  once.** Two parts of the web server that started together each read the edited file, one just
-  after the other, so the start did that work twice and was slower on a large library.
-
 - **UI — Setup says what Media Server Matching needs while no media server is connected.** The
   list of steps beside each step and the Summary say "Media Server Matching needs a media server",
   or name a media server that has no API key, as the Features step does, instead of calling the
@@ -2280,7 +2284,7 @@ All notable changes to this project are documented here. The format follows
   Plex cell.
 - **Connections — A series that Plex gave a new ID costs one check, and the Set Episode Order dialog
   says what the check finds.** A series Plex moved to another show had Plex's list of its order read
-  again at every Get Latest from Media Servers. Tabularr now keeps what the check found and reads the
+  again at every sync of Plex. Tabularr now keeps what the check found and reads the
   list again only when Plex gives the series another ID, when the episodes TMDB or TVDB lists for the
   series change, or after a week. The Set Episode Order dialog reads the list
   itself and says whether the new ID is another show, the same show that the next sync takes, or that
@@ -2374,10 +2378,6 @@ All notable changes to this project are documented here. The format follows
 - **UI — The download box of the Updates section no longer touches the card's top edge.** While an
   update downloads and once it is downloaded, the box at the top of the Updates card sits as far
   from the card's top edge as from its sides.
-- **Library — Status never shows a wrong share of files for libraries on hold.** When Tabularr was
-  stopped while it recorded that config.json would remove most of the library, the Status page
-  could show the count of one start as a share of the total of another. Both are now recorded
-  together.
 
 ## [0.2.0-beta] - 2026-12-12
 

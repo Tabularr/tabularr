@@ -572,8 +572,8 @@ class MediaFileLifecycleRepository
             );
         }
 
-        // A side file the task adds has a line of its own, which the caller gives, and any other file
-        // goes on the source's line.
+        // A file the task adds has a line of its own, which the caller gives, and a file whose source
+        // has no line the caller could read goes on the source's item.
         $mediaItemId = $lineId ?? $sourceFile->mediaItemId;
         if ($mediaItemId < 1) {
             return Result::databaseFailure('Invalid media_item_id on source record.');

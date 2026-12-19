@@ -144,7 +144,7 @@ final class CompanionReclaimFindsThePartTest extends TestCase
         });
 
         self::assertSucceeded(
-            (new CompanionItemReclaimer($files, $lifecycle, $this->identity(), $resolver, self::createStub(LoggerInterface::class)))
+            (new CompanionItemReclaimer($files, $lifecycle, $this->identity(), $resolver, self::createStub(LoggerInterface::class), new \Tests\Support\Identity\CueSheetsReadNothing()))
                 ->reclaim([self::TITLE]),
         );
 
