@@ -367,9 +367,19 @@ final readonly class SubtitleApplyGates
         return $formats === [] ? CleanEmbeddedSubtitles::DEFAULT_SUBTITLE_FORMATS : $formats;
     }
 
-    /** @param list<string> $extensions */
+    /**
+     * Lists the extensions by the names a person reads elsewhere, so a text subtitle format is
+     * called by its format's name, WebVTT for `vtt`, and any other extension, a video's included,
+     * by its extension in capitals.
+     *
+     * @param list<string> $extensions
+     */
     private static function extensionList(array $extensions): string
     {
-        return ListWords::joined(array_map('strtoupper', $extensions));
+        return ListWords::joined(array_map(static function (string $extension): string {
+            $format = SubtitleFormat::fromExtension($extension);
+
+            return $format->isText() ? $format->label() : strtoupper($extension);
+        }, $extensions));
     }
 }

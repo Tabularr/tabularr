@@ -234,7 +234,7 @@ final class SubtitleApplyRouterTest extends TestCase
         self::assertSame([], $routing->routes);
         self::assertSame([
             ['key' => $this->key($this->pilot, '.en.srt'), 'reason' => SubtitleApplyRouter::REASON_LINE_CHOICES],
-            ['key' => $this->key($this->tideTable, '.en.ass'), 'reason' => 'Fix Subtitle Files works on SRT and VTT files.'],
+            ['key' => $this->key($this->tideTable, '.en.ass'), 'reason' => 'Fix Subtitle Files works on SRT and WebVTT files.'],
         ], $routing->refused);
     }
 

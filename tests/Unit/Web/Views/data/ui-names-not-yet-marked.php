@@ -1915,7 +1915,7 @@ return [
     ],
     'src/Tasks/User/Subtitles/ConvertEmbeddedPictureSubtitlesToSrtFiles.php' => [
         'The PGS, VobSub, and DVB subtitle tracks inside a video are read as text and written as SRT files beside it, which wait in Staged Files for a person to check.',
-        'Tesseract read the text from pictures and misreads some cues, so the SRT file waits for you to check it in Edit Subtitles.',
+        'Tesseract can misread a cue of an image-based subtitle, so the SRT file waits for you to check it in Edit Subtitles.',
     ],
     'src/Tasks/User/Subtitles/ConvertSubtitles.php' => [
         'It converts each file by one fixed rule, and Edit Subtitles has no step that edits a conversion, so the output holds no choice a person could correct there.',
