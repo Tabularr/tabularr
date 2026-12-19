@@ -8,6 +8,8 @@ use App\Core\Database\Migration\RuntimeSteps\R122EmbeddedSubtitleAnalysesSayBlan
 use App\Core\Database\Schema\RuntimeDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\Json;
+use App\Core\Utils\RowCast;
 use App\MediaProcessing\Subtitles\Analysis\Embedded\EmbeddedSubtitleAnalysis;
 use PHPUnit\Framework\TestCase;
 
@@ -48,7 +50,8 @@ final class R122EmbeddedSubtitleAnalysesSayBlankTest extends TestCase
             "SELECT track_key, json_extract(payload_json, '$.blank'), json_extract(payload_json, '$.placeholder') FROM runtime.cache_embedded_subtitle_analyses ORDER BY track_key",
         ));
         foreach ($this->rows('SELECT payload_json FROM runtime.cache_embedded_subtitle_analyses') as [$payload]) {
-            self::assertNotNull(EmbeddedSubtitleAnalysis::fromArray((array) json_decode((string) $payload, true)), (string) $payload);
+            $payload = RowCast::string($payload);
+            self::assertNotNull(EmbeddedSubtitleAnalysis::fromArray(Json::decodeObjectOrEmpty($payload)), $payload);
         }
     }
 
