@@ -474,9 +474,10 @@ function signatureOf(element) {
 
 /**
  * The control to give the focus back to: the opener, else the control with its id, else, for a
- * control in a keyed list, one like it in its row drawn again or in the nearest row, as
- * `app/focus-place` finds one, else one like it in the nearest place it sat in, else the first
- * Tab stop of the nearest place it sat in.
+ * row of a menu that has closed, the button that opens the menu, which names it in
+ * `aria-controls`, else, for a control in a keyed list, one like it in its row drawn again or in
+ * the nearest row, as `app/focus-place` finds one, else one like it in the nearest place it sat
+ * in, else the first Tab stop of the nearest place it sat in.
  *
  * @param {OpenerMark|null} mark
  * @returns {HTMLElement|null}
@@ -491,6 +492,11 @@ function resolveOpener(mark) {
     const same = mark.id !== "" ? document.getElementById(mark.id) : null;
     if (same instanceof HTMLElement && canTakeFocus(same)) {
         return same;
+    }
+    const menu = mark.element.closest('[role="menu"][id]');
+    const menuButton = menu !== null ? document.querySelector(`[aria-controls="${CSS.escape(menu.id)}"]`) : null;
+    if (menuButton instanceof HTMLElement && canTakeFocus(menuButton)) {
+        return menuButton;
     }
     // A control in a keyed list goes to its own row drawn again, else to the nearest row, before
     // a control like it anywhere around the list, because every row's Delete is like it and the

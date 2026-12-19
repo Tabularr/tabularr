@@ -221,6 +221,20 @@ describe("the focus", () => {
         expect(document.activeElement).toBe(document.querySelector('[data-action="row.open"]'));
     });
 
+    it("goes to the button of the menu its opener sat in once that menu has closed", async () => {
+        byId("list").innerHTML = '<button id="other">Other</button><button id="files" aria-haspopup="true" aria-controls="files-menu">Files</button>'
+            + '<div id="files-menu" role="menu"><button role="menuitem" id="compare">Compare with Original Track</button></div>';
+        byId("compare").focus();
+        byId("anchor").innerHTML = dialogHtml("one");
+        await settle();
+
+        byId("files-menu").hidden = true;
+        byId("one-backdrop").remove();
+        await settle();
+
+        expect(document.activeElement?.id).toBe("files");
+    });
+
     it("goes to the first stop of the opener's place when nothing like it is left", async () => {
         const row = /** @type {HTMLElement} */ (document.querySelector('[data-action="row.open"]'));
         row.focus();
