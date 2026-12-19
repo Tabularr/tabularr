@@ -1217,6 +1217,45 @@ final class BatchItemProcessorTest extends TestCase
     }
 
     /**
+     * Edit Subtitle Files takes an SRT file that waits in Staged Files in a Custom Folder, outside
+     * every library, as an item, because Save in Edit Cues writes it there, and it is asked about
+     * each outside file, so every other file outside every library is still skipped. The waiting
+     * path here is not on disk, which ends its item at the not-found check.
+     */
+    public function testATaskThatTakesSomeFilesOutsideLibrariesTakesOnlyThoseAsItems(): void
+    {
+        $waiting = '/work/.tmp/Show.1a2b3c4d.srt';
+        $other = '/work/.tmp/Other.srt';
+
+        $factory = $this->createMock(TaskRunFileFactory::class);
+        $factory->expects($this->once())->method('createTaskRunFile')->with($waiting)
+            ->willReturn(new TaskRunFile($waiting));
+
+        $runOptions = self::createStub(RunOptions::class);
+        $runOptions->method('getDirectories')->willReturn([]);
+
+        $processor = self::createStubForIntersectionOfInterfaces([ProcessorInterface::class, \App\Tasks\Batch\Contracts\TakesFilesOutsideLibrariesInterface::class]);
+        $processor->method('takesFileOutsideLibraries')->willReturnCallback(static fn(string $path): bool => $path === $waiting);
+        self::assertInstanceOf(ProcessorInterface::class, $processor);
+        $state = new ProcessState();
+        $instance = $this->fastLaneInstance(
+            $runOptions,
+            self::createStub(TaskRunHistory::class),
+            $factory,
+            self::createStub(GroupCompletionTracker::class),
+            $state,
+            $this->titlePaths([]),
+            processor: $processor,
+        );
+
+        $method = new ReflectionMethod(BatchItemProcessor::class, 'processBatchPaths');
+        $method->invoke($instance, [$waiting, $other], BatchMode::SINGLE, 'edit');
+        $instance->flushDeferredResolutions();
+
+        self::assertSame([2, 1], [$state->getTotalSkipped(), $state->getTotalSkippedOutsideLibrary()], 'only the other file is skipped as outside');
+    }
+
+    /**
      * An imported file has no media_files id, and the run listed it by its path, so its result
      * lands on the row for that path. Keyed on the id alone, the row kept its seed state.
      */
@@ -1355,6 +1394,7 @@ final class BatchItemProcessorTest extends TestCase
         bool $acceptsOutsideLibraryPaths = false,
         ?TitleTagPolicyService $titleTagPolicies = null,
         ?MovedFileFollower $movedFileFollower = null,
+        ?ProcessorInterface $processor = null,
     ): BatchItemProcessor {
         $buffer = new DeferredResolutionBuffer(
             $history,
@@ -1371,7 +1411,7 @@ final class BatchItemProcessorTest extends TestCase
         $reflection = new \ReflectionClass(BatchItemProcessor::class);
         /** @var BatchItemProcessor $instance */
         $instance = $reflection->newInstanceWithoutConstructor();
-        $this->setProp($instance, 'processorInterface', self::createStub(ProcessorInterface::class));
+        $this->setProp($instance, 'processorInterface', $processor ?? self::createStub(ProcessorInterface::class));
         $this->setProp($instance, 'leavesDiscTreesWhole', false);
         $this->setProp($instance, 'task', null);
         $this->setProp($instance, 'titleTagPolicies', $titleTagPolicies ?? TitleTagPolicyFixture::unprotected());

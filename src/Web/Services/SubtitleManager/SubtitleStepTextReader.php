@@ -15,8 +15,8 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
 use App\MediaProcessing\Subtitles\Inventory\VideoSubtitles;
 use App\Web\Http\OpenedFile;
 use App\Web\Http\Response;
-use App\Web\Services\Files\PlayableFileLocator;
 use App\Web\Services\Subtitles\LocatedSubtitleSource;
+use App\Web\Services\Subtitles\SubtitleFileLocator;
 use App\Web\Services\Subtitles\SubtitlePreviewReader;
 use App\Web\Services\Subtitles\SubtitlePreviewState;
 
@@ -24,16 +24,17 @@ use App\Web\Services\Subtitles\SubtitlePreviewState;
  * Reads the text a step 2 preview runs its engine on.
  *
  * An external file is read once, from its real path, after its size is known.
- * {@see PlayableFileLocator::locatePath()} holds it to the rule every file serve follows, so a
- * link to a file outside every library is not read. An embedded track comes from the embedded
- * text cache, which answers pending while the video is extracted.
+ * {@see SubtitleFileLocator::locatePath()} holds it to the rule every file serve follows, so a
+ * link to a file outside every library is not read, while an SRT file that waits in Staged Files
+ * is read where its row says it waits. An embedded track comes from the embedded text cache,
+ * which answers pending while the video is extracted.
  */
 final readonly class SubtitleStepTextReader
 {
     public function __construct(
         private SubtitlePreviewReader $reader,
         private ExternalSubtitleReader $externalReader,
-        private PlayableFileLocator $playableFileLocator,
+        private SubtitleFileLocator $subtitleFiles,
         private ResultHandler $resultHandler,
         private LoggerInterface $logger,
     ) {}
@@ -46,7 +47,7 @@ final readonly class SubtitleStepTextReader
     /** The text of an external subtitle, read from its real path once the locator allows it. */
     public function readExternal(SubtitleSource $source): SubtitleStepText
     {
-        $realPath = $this->playableFileLocator->locatePath($source->path, 'subtitleStep');
+        $realPath = $this->subtitleFiles->locatePath($source->path, 'subtitleStep');
         if ($realPath instanceof Response) {
             return SubtitleStepText::failed(match ($realPath->getStatusCode()) {
                 403 => 'The file is a link to a file outside every library, which the preview does not read.',

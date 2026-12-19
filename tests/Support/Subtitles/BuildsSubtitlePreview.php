@@ -172,7 +172,7 @@ trait BuildsSubtitlePreview
             new SubtitleTextNormalizer($logger),
             new PgsTimingReader(),
             new CueFactory(new CueAnalyzer()),
-            $this->playableFileLocator(),
+            new \App\Web\Services\Subtitles\SubtitleFileLocator($this->playableFileLocator(), new WaitingFiles(), self::createStub(\App\Tasks\Staging\StagedOutputLocator::class)),
             new EmbeddedTextCache($this->embeddedStore, $this->launcher(), $resultHandler, $logger),
             EmbeddedTextCueReaderFactory::real(),
             $resultHandler,

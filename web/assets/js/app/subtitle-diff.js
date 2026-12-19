@@ -519,7 +519,7 @@ export function readProgressText(read, total) {
  * @param {{data?: unknown}} frame
  * @returns {Record<string, unknown> | null}
  */
-function payloadOf(frame) {
+export function payloadOf(frame) {
     let payload = frame.data;
     if (typeof payload === "string") {
         try {

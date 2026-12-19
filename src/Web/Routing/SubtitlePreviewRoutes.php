@@ -18,5 +18,6 @@ final class SubtitlePreviewRoutes
         $router->get('/partials/subtitles/preview/raw', fn(Request $request): Response => $previewController->raw($request));
         $router->get('/ui/subtitles/source-file', fn(Request $request): Response => $previewController->sourceFile($request));
         $router->get('/ui/subtitles/waveform', fn(Request $request): Response => $waveformController->waveform($request));
+        $router->post('/ui/subtitles/waveform/release', fn(Request $request): Response => $waveformController->release($request));
     }
 }

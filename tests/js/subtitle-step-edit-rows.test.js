@@ -74,6 +74,16 @@ describe('the measures of a cue', () => {
         expect(measures[2].tints.cps).toContain('more than 20 characters a second');
     });
 
+    it('says that a cue ends before it starts, rather than that it shows too briefly', () => {
+        const measures = cueMeasures([cue(3000, 1000, 'Backwards')]);
+
+        expect(measures[0].tints.duration).toBe('The cue ends before it starts.');
+    });
+
+    it('names the gap limit as two frames of a video at 24 frames a second', () => {
+        expect(cueMeasures([cue(0, 1000, 'A'), cue(1010, 2000, 'B')])[0].tints.gap).toContain('two frames of a video at 24 frames a second');
+    });
+
     it('tints a gap where the next cue starts before this one ends, and leaves the speed of a cue with no time blank', () => {
         const measures = cueMeasures([cue(0, 2000, 'One'), cue(1500, 1500, 'Two')]);
 
