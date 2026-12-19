@@ -147,6 +147,9 @@ final readonly class SubtitleContentFactsReader
         $findings = [];
         foreach ($byCheck as $forNames) {
             $first = array_first($forNames);
+            if ($first === null) {
+                continue;
+            }
             $same = count($forNames) === count($names)
                 && array_all($forNames, static fn(SubtitleContentFinding $finding): bool => $finding == $first);
             if ($same) {
