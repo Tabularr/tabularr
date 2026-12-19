@@ -74,6 +74,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Deploy — An update keeps config.json as it was beside its backup.** Before an update changes
+  anything, Tabularr keeps a copy of config.json in the backup folder, beside the backup of the
+  database, with the same name and `.config.json` at its end, and removes the copy with that backup.
+  An older version stops partway through its install when it finds a config.json that a newer
+  version wrote, so the manual's Go Back to an Older Version now says to put that copy back first,
+  with the commands for each kind of install.
+
 - **Deploy — An update that fails at the same step three times stops and says how to go back.**
   The Updating the Database page no longer tries the same step again and again. After the third try
   it says that the update stopped, at which step, and what went wrong, names the version that last
@@ -142,8 +149,9 @@ All notable changes to this project are documented here. The format follows
   broadcast sends again or fades through its colors is one cue, and the first pages of a recording,
   which name colors the broadcast sent before the recording began, are read in the colors the track
   sends later. It repairs a music note that Tesseract read as another sign in every language, Io
-  read as lo in Italian, and a hyphen read as a dash in a DVB track, and English text takes the
-  repairs of a capital I that Fix Subtitles makes and six more measured on real subtitles. A line
+  read as lo in Italian, and a hyphen read as a dash in a DVB track, and English text takes every
+  repair of letters OCR misreads that Fix Subtitles makes, such as yOu for you and Dont for
+  Don't, and three more that only text read from a picture gets. A line
   between asterisks, as German subtitles write a sound, stays as it is, and Greek read with the
   accents of the polytonic form is written in the monotonic form Greek subtitles use. Every file
   waits in Staged Files, because Tesseract misreads some cues, and Open in Edit Subtitles on its
@@ -539,12 +547,28 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Processing — Repair Text Errors repairs more of what OCR misreads in English.** Fix Subtitle
+  Files, Fix Embedded Subtitles, and the New Subtitles page's Text errors alert now take the same
+  list of repairs as Convert Embedded Picture Subtitles to SRT Files, from one place, so a subtitle
+  that a person or another program read with OCR gets them too: `[ON TVI:` becomes `[ON TV]:`,
+  `I'l` and `I'lll` become `I'll`, `Hey!1l` and `youl!` get their exclamation marks back, `yOu`
+  becomes `you`, `S0` becomes `So`, `l1` and `1t` become `I` and `It`, `I'am` becomes `I'm`,
+  `itis` and `ofthe` are two words again, `Dont` and `didn . t` get their apostrophe, and `lcan't`
+  becomes `I can't`. Each changes only text that no correct subtitle holds, so `li'l`, `Hell!`,
+  `McOwen`, `S0 E1`, `cant`, and `Ill` stay as they are.
 - **Tasks — Staged Files opens each SRT file that Tesseract read from its own row, and copies where
   a waiting file is.** Under Outputs of a Convert Embedded Picture Subtitles to SRT Files row, Edit
   Cues sits in the row of each SRT file and opens that file in the Edit step of Edit Subtitles, in
   place of Open in Edit Subtitles in the header, while Clean, Fix, Retime, and Cover keep theirs.
   The copy button of a file that waits copies the path where it is now, in the hidden .tmp folder,
   and its tooltip names the path Accept installs it at.
+- **Backup — The update after a restore on a gate page starts from the restored backup.** After
+  Restore Backup on the This Data Comes from a Newer Version page or on the page of a database that
+  does not open, the update that brings the backup up to date makes no second copy of it before its
+  first step, as after a restore on Settings, Backups, because the backup it restored is already a
+  copy from before the update. On a library of 22,000 files the app opened 5 seconds after the press,
+  where it took 10.
+
 - **Tasks — The Live and Dry Run switch of Run Task sits in the footer.** It sits left of Cancel,
   beside the buttons that run, with a thin line between them, so you choose a dry run once you have
   filled in the options without going back to the top of the dialog. A preset still saves it, and
@@ -1047,9 +1071,40 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — Restore Watch History After Renames puts the marks back where two libraries
+  show a series in two episode orders.** Two Plex libraries over one folder that number a series in
+  two orders, such as the aired order and the DVD order, show a renamed file as a different episode
+  in each for good. The task waited 30 minutes in each of its three tries, put no mark back, and
+  asked you to refresh the series, which changes nothing. It now sends the series one library scan,
+  and when both libraries still disagree it puts each mark back on the episode it belongs to in
+  every library that shows that episode, and its closing line names the libraries and says how many
+  marks each one got back. No metadata refresh is sent.
 - **UI — The Status column of Edit Subtitles shows every chip whole.** The column takes the width of
   its widest chips, such as Waiting in Staged Files, where it cut a chip at its left, and two chips
   of one subtitle stack within the column.
+- **Library — A library scan started from the command line tells the media servers what it found.**
+  `bin/library-scan.php` sends Plex, Jellyfin, and Emby a library scan of each folder it found
+  changed, by the rules the Library Scan task follows, for files added and files gone alike, where
+  it sent none before. No metadata refresh is sent.
+- **Tasks — A title run that deferred every file counts the files.** A season or title run in which
+  nothing changed and every title was deferred reads "Nothing was processed: 5 files were deferred
+  because they are recently modified." for two titles that deferred five files, where it read "2
+  files were deferred".
+- **Deploy — Each step of an update names only the memory it used itself.** The update log gives
+  each step's peak heap beside the memory limit and warns about a step that passed half of it. A
+  step after a large one reported the large step's figure, because PHP keeps the memory it was given
+  after a step, so every later step could warn under its own name. Each step now reports the most
+  memory the update's values held while it ran.
+
+- **Backup — A failed restore on the recovery page says to choose a backup.** After a restore from
+  the page of a database that does not open fails, the page says to choose a backup and then Restore
+  Backup, rather than to press Restore Backup again, which for a damaged backup fails the same way.
+
+- **Deploy — The command that reads the recovery code works in a folder whose name has a curly
+  apostrophe.** On Windows, the command the restore pages give for reading the recovery code, and
+  the start of the task worker, failed for a data folder whose path holds a curly quotation mark,
+  such as `Pat’s`, because PowerShell reads it as the end of the path.
+
 - **Settings — An open tab no longer keeps the web workers from Release Idle Memory.** A page that
   refreshes itself, such as the task activity during a running task or the library figures' timer,
   and the pictures a page loads no longer count as use, so the web workers restart and give their memory back once nobody has

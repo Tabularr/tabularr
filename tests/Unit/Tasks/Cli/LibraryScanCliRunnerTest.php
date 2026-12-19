@@ -24,6 +24,7 @@ use App\Library\Scanner\MercureRowUpdatePublisher;
 use App\Library\Scanner\RowUpdatePublisherFactory;
 use App\Library\Scanner\ScanOutcomeSentence;
 use App\Library\ValueObjects\ScanGates;
+use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Realtime\Mercure\MercureEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Cli\LibraryScanCliRunner;
@@ -94,6 +95,21 @@ final class LibraryScanCliRunnerTest extends TestCase
 
     /** @var array<string, int> Each count the run counted again, with how many jobs had ended then. */
     private array $recounted = [];
+
+    /**
+     * What the scanner's ledger holds once the scan ended: the changed title folders, the moves,
+     * the sidecar-only folders, the folders files went to that held files before, and the files
+     * found gone.
+     *
+     * @var array{list<string>, array<string, list<string>>, list<string>, list<string>, list<string>}
+     */
+    private array $ledger = [[], [], [], [], []];
+
+    /** @var list<array{list<string>, string, array<string, list<string>>, list<string>, list<string>, list<string>}> Each ledger the run handed the media servers' notifier. */
+    private array $toldServers = [];
+
+    /** Whether a ledger handed to the media servers' notifier fails the test, for a scan that threw. */
+    private bool $noServerIsTold = false;
 
     protected function setUp(): void
     {
@@ -215,6 +231,76 @@ final class LibraryScanCliRunnerTest extends TestCase
             'zero job id and empty row update value' => ['0', ''],
             'negative job id and blank row update value' => ['-1', '  '],
         ];
+    }
+
+    /**
+     * A scan run here hands its ledger to the media servers' notifier once it ended, as the
+     * Library Scan task does, so Plex, Jellyfin, and Emby get the same library scans of the
+     * folders that changed, the files added and the files gone alike, through the same notifier
+     * and its guard. A scan that did not end, or found nothing to open, sends nothing.
+     */
+    #[DataProvider('jobOwners')]
+    public function testAScanHandsItsLedgerToTheMediaServersAsTheTaskDoes(?string $taskJobId, ?string $scanJobId): void
+    {
+        putenv($taskJobId === null ? 'TASK_JOB_ID' : 'TASK_JOB_ID=' . $taskJobId);
+        $this->ledger = [
+            ['/media/tv/Show (2020)', '/media/movies/New (2021)'],
+            ['/media/tv/Old (2019)' => ['/media/tv/Show (2020)']],
+            ['/media/movies/New (2021)'],
+            ['/media/tv/Show (2020)'],
+            ['/media/tv/Gone (2018)/Season 01/Gone (2018) - S01E01.mkv'],
+        ];
+
+        self::assertSame(0, $this->runner(Result::successWithObject(new ScanStats()), $scanJobId !== null)->run($scanJobId));
+
+        self::assertSame([[
+            ['/media/tv/Show (2020)', '/media/movies/New (2021)'],
+            'manual',
+            ['/media/tv/Old (2019)' => ['/media/tv/Show (2020)']],
+            ['/media/movies/New (2021)'],
+            ['/media/tv/Show (2020)'],
+            ['/media/tv/Gone (2018)/Season 01/Gone (2018) - S01E01.mkv'],
+        ]], $this->toldServers);
+    }
+
+    /** @return array<string, array{?string, ?string}> */
+    public static function jobOwners(): array
+    {
+        return [
+            'a run that opens its own job' => [null, null],
+            'a run under a worker\'s job' => ['7', null],
+            'a run that writes row updates' => [null, 'scan-job-42'],
+        ];
+    }
+
+    /** A scan that failed sends the media servers nothing. */
+    public function testAScanThatFailedTellsNoServer(): void
+    {
+        $this->ledger = [['/media/tv/Show (2020)'], [], [], [], ['/media/tv/Show (2020)/a.mkv']];
+
+        self::assertSame(1, $this->runner(Result::runtimeFailure('The scan path is missing.'))->run(null));
+        self::assertSame([], $this->toldServers);
+    }
+
+    /** A scan that threw sends the media servers nothing, and its exception reaches the caller. */
+    public function testAScanThatThrewTellsNoServer(): void
+    {
+        $this->ledger = [['/media/tv/Show (2020)'], [], [], [], ['/media/tv/Show (2020)/a.mkv']];
+        $runner = $this->runner(new RuntimeException('The scan crashed.'));
+
+        $this->noServerIsTold = true;
+
+        $this->expectExceptionObject(new RuntimeException('The scan crashed.'));
+        $runner->run(null);
+    }
+
+    /** A scan of named paths that are all gone opened nothing, so it sends the media servers nothing. */
+    public function testAScanWithNothingToOpenTellsNoServer(): void
+    {
+        $this->ledger = [['/media/tv/Show (2020)'], [], [], [], []];
+
+        self::assertSame(0, $this->runner(Result::fileNotFoundFailure('Nothing to scan. None of these paths could be opened: /media/tv: That folder is not on disk.', LogLevel::Notice))->run(null));
+        self::assertSame([], $this->toldServers);
     }
 
     /**
@@ -430,6 +516,11 @@ final class LibraryScanCliRunnerTest extends TestCase
         $scanner = $this->createMock(LibraryScanner::class);
         $scanner->expects($rowUpdates ? $this->once() : $this->never())->method('setRowUpdatePublisher')
             ->with(self::isInstanceOf(MercureRowUpdatePublisher::class));
+        $scanner->method('changedTitlePaths')->willReturnCallback(fn(): array => $this->ledger[0]);
+        $scanner->method('moveDestinations')->willReturnCallback(fn(): array => $this->ledger[1]);
+        $scanner->method('sidecarOnlyTitlePaths')->willReturnCallback(fn(): array => $this->ledger[2]);
+        $scanner->method('heldMoveDestinations')->willReturnCallback(fn(): array => $this->ledger[3]);
+        $scanner->method('goneFiles')->willReturnCallback(fn(): array => $this->ledger[4]);
         $scanner->method('setProgressListener')->willReturnCallback(function (\App\Library\Contracts\ScanProgressListener $listener): void {
             $this->scanListener = $listener;
         });
@@ -444,6 +535,7 @@ final class LibraryScanCliRunnerTest extends TestCase
         );
         $options = self::createStub(RunOptions::class);
         $options->method('getDirectories')->willReturn($directories);
+        $options->method('getTriggerSource')->willReturn('manual');
         $capture = new TaskLogCapture();
         $capture->appendJobLogLine('scan line');
         $logs = self::createStub(TaskLogRepository::class);
@@ -456,6 +548,23 @@ final class LibraryScanCliRunnerTest extends TestCase
         $notifier->method('finished')->willReturnCallback(
             function (int $jobId, string $taskName, ?int $startTitleId, ScanStats $stats, array $ledger, array $libraryIds, array $paths): void {
                 $this->announced[] = [$jobId, $taskName, $startTitleId, Cast::toStringList($paths)];
+            },
+        );
+
+        $broadcaster = self::createStub(LibraryChangeBroadcaster::class);
+        $broadcaster->method('afterScanLedger')->willReturnCallback(
+            function (array $changed, string $trigger, array $moves = [], array $sidecars = [], array $held = [], array $gone = []): void {
+                if ($this->noServerIsTold) {
+                    self::fail('A scan that did not end told the media servers what it found.');
+                }
+                $this->toldServers[] = [
+                    Cast::toStringList($changed),
+                    $trigger,
+                    array_map(Cast::toStringList(...), Cast::toStringKeyedArray($moves)),
+                    Cast::toStringList($sidecars),
+                    Cast::toStringList($held),
+                    Cast::toStringList($gone),
+                ];
             },
         );
 
@@ -497,6 +606,7 @@ final class LibraryScanCliRunnerTest extends TestCase
             new \App\Tasks\Execution\Support\TaskProgressReporterFactory($this->clock, $repository, $publisher, $handler, self::createStub(\App\Core\Events\EventFlusher::class)),
             $scanProgress,
             new \App\Tasks\Execution\Support\TaskScanProgressListenerFactory(),
+            $broadcaster,
         );
     }
 

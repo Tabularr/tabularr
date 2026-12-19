@@ -63,8 +63,8 @@ final class SchemaStepReadMustBeBoundedRule implements Rule
      * @var array<string, string>
      */
     public const array ALLOWED = [
-        'App\\Core\\Database\\Migration\\RuntimeSteps\\R111KeptSpeechChecksMeetTheCrossingRule' => 'It reads the columns of one table from pragma_table_info.',
-        'App\\Core\\Database\\Migration\\RuntimeSteps\\R114KeptSpeechChecksMeetTodaysRules' => 'It reads the columns of one table from pragma_table_info.',
+        'App\\Core\\Database\\Migration\\RuntimeSteps\\R111KeptSpeechChecksMeetTheCrossingRule' => 'It reads the kept checks of a subtitle against the audio in more than one part, from cache_speech_checks in runtime.db, one short row for each such check, and it runs only on a runtime database older than v111, as 0.1.0-beta left one at v92.',
+        'App\\Core\\Database\\Migration\\RuntimeSteps\\R114KeptSpeechChecksMeetTodaysRules' => 'It reads the distinct lists of speeds that the kept checks against the audio tried, from cache_speech_checks in runtime.db, which are a handful of values however many checks there are.',
         'App\\Core\\Database\\Migration\\OwedRefreshRecorder' => 'It reads the library folders in library_paths and the table names in sqlite_master, one row for each library folder.',
         'App\\Core\\Database\\Migration\\Steps\\V125EnrichDiscImages' => self::ROWS_A_PERSON_MAKES,
         'App\\Core\\Database\\Migration\\Steps\\V127SeriesSearchType' => self::ROWS_A_PERSON_MAKES,
@@ -80,7 +80,7 @@ final class SchemaStepReadMustBeBoundedRule implements Rule
         'App\\Core\\Database\\Migration\\Steps\\V254TaskCatalogNames' => self::ROWS_A_PERSON_MAKES,
         'App\\Core\\Database\\Migration\\Steps\\V256TabularrDefaultReadableColors' => self::ROWS_A_PERSON_MAKES,
         'App\\Core\\Database\\Migration\\Steps\\V260TabularrDefaultStylesProviderFacts' => self::ROWS_A_PERSON_MAKES,
-        'App\\Core\\Database\\Migration\\Steps\\V262TagRowsThatAddNoGroups' => self::ROWS_A_PERSON_MAKES,
+        'App\\Core\\Database\\Migration\\Steps\\V262TagRowsThatAddNoGroups' => 'It reads the task presets and the schedules a person makes, and the saved options of the runs of one schedule or preset of the tag tasks, which JobsPruner prunes, so none of them grows with the library.',
         'App\\Core\\Database\\Migration\\Steps\\V263TabularrDefaultReadableMeters' => self::ROWS_A_PERSON_MAKES,
         'App\\Core\\Database\\Migration\\Steps\\V265TabularrDefaultLeavesTvdbRatingTmdb' => self::ROWS_A_PERSON_MAKES,
         'App\\Core\\Database\\Migration\\Steps\\V271LockTaskNames' => self::ROWS_A_PERSON_MAKES,
@@ -111,7 +111,7 @@ final class SchemaStepReadMustBeBoundedRule implements Rule
         'App\\Core\\Database\\Migration\\Steps\\V306AudioLanguagesKeepDefault' => self::OPTIONS_AND_KEPT_RUNS,
         'App\\Core\\Database\\Migration\\Steps\\V324EnglishDefaultsKeepEnm' => self::OPTIONS_AND_KEPT_RUNS,
         'App\\Core\\Database\\Migration\\Steps\\V99TitleTagSyncTables' => 'It reads the title ids one connection holds, one row for each title, and it runs only on a database older than schema v99, which no released version wrote, because the first release, 0.1.0-beta, shipped schema v288.',
-        'App\\Core\\Database\\Migration\\Steps\\V123TrimmedPathRepair' => 'It reads only the titles whose folder path starts or ends with white space, which a scan never writes.',
+        'App\\Core\\Database\\Migration\\Steps\\V123TrimmedPathRepair' => 'It reads only the files whose file name ends in white space, and the titles whose folder path one of their files continues with white space, which a scan never writes.',
         'App\\Core\\Database\\Migration\\Steps\\V144MediaTitleNames' => 'Its statement carries a LIMIT of PAGE_ROWS keyed on the last id it read, which the check cannot see through the result set.',
         'App\\Core\\Database\\Migration\\Steps\\V196MovedTitlePairs' => 'It reads the pairs of a title a move emptied and the title that took its files, which a move of one folder makes, not one per file.',
         'App\\Core\\Database\\Migration\\Steps\\V285ShownEpisodeIndexes' => 'It reads the names of the indexes in sqlite_master.',

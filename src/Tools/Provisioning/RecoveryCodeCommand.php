@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tools\Provisioning;
 
+use App\Core\Process\PowerShellLiteral;
+
 /**
  * The command that reads the recovery code on the computer Tabularr runs on, for the page of data
  * from a newer version, which asks a browser on another computer for that code.
@@ -34,7 +36,7 @@ final readonly class RecoveryCodeCommand
         return match (GoingBack::forHost($host)) {
             GoingBack::Windows => new self(
                 'PowerShell run as administrator',
-                'Get-Content -LiteralPath ' . self::powershellQuoted(str_replace('/', '\\', $codePath)),
+                'Get-Content -LiteralPath ' . PowerShellLiteral::quote(str_replace('/', '\\', $codePath)),
             ),
             GoingBack::MacApp, GoingBack::Homebrew => new self('Terminal', 'cat ' . self::shellQuoted($codePath)),
             GoingBack::Docker => new self('a terminal', 'docker exec ' . self::container($hostName) . ' cat ' . self::shellQuoted($codePath)),
@@ -56,10 +58,5 @@ final readonly class RecoveryCodeCommand
     private static function shellQuoted(string $path): string
     {
         return preg_match('#^[A-Za-z0-9/._-]+$#', $path) === 1 ? $path : "'" . str_replace("'", "'\\''", $path) . "'";
-    }
-
-    private static function powershellQuoted(string $path): string
-    {
-        return "'" . str_replace("'", "''", $path) . "'";
     }
 }

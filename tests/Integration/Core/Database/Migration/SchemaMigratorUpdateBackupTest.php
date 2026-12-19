@@ -9,6 +9,7 @@ use App\Backup\BackupRunLock;
 use App\Backup\BackupWorkingFolder;
 use App\Backup\PreUpdateBackup;
 use App\Backup\PreUpdateBackupCompression;
+use App\Backup\Recovery\PreUpdateBackupName;
 use App\Backup\WaitingCopy;
 use App\Config\Config;
 use App\Core\Database\MainDatabase;
@@ -216,6 +217,22 @@ final class SchemaMigratorUpdateBackupTest extends TestCase
     }
 
     /**
+     * A restore from a gate page records the backup it restored, as the start that follows it
+     * finds the record before it hands the update to its runner, so the update makes no copy of
+     * the restored backup and counts its first try.
+     */
+    public function testAnUpdateAfterAGateRestoreMakesNoCopyOfTheRestoredBackup(): void
+    {
+        self::assertTrue($this->state->startFromRestoredBackup(MigrationV81Fixture::VERSION, SchemaMigrator::SCHEMA_VERSION, $this->keptBackup())->isSuccess());
+        $backup = $this->createMock(UpdateBackup::class);
+        $backup->expects(self::never())->method('take');
+
+        $this->migrator($backup)->migrate();
+
+        self::assertSame(SchemaMigrator::SCHEMA_VERSION, (int) $this->db->querySingle('PRAGMA user_version'));
+    }
+
+    /**
      * An update that was stopped before its first step, whose state names a backup that is no
      * longer on disk, backs the database up again, because otherwise it would change a database
      * that has no backup.
@@ -302,6 +319,29 @@ final class SchemaMigratorUpdateBackupTest extends TestCase
         $copy = new SqliteConnection($plain);
         self::assertSame(MigrationV81Fixture::VERSION, (int) $copy->querySingle('PRAGMA user_version'));
         $copy->close();
+    }
+
+    /**
+     * The settings file goes back with the database: a released version refuses to install over a
+     * config.json a newer version wrote, so the update keeps config.json as it was before the
+     * update beside the backup of the database, under the same name, for a person who goes back.
+     */
+    public function testThePreUpdateBackupKeepsTheSettingsFileAsItWasBesideIt(): void
+    {
+        $backups = $this->tempDir . '/backups';
+        mkdir($backups);
+        $settings = "{\n    \"schema_version\": 4,\n    \"global_config\": {\"server_port\": 7676}\n}\n";
+        file_put_contents($this->tempDir . '/config.json', $settings);
+
+        $this->migrator($this->preUpdateBackup($backups))->migrate();
+
+        $databases = glob($backups . '/pre_update_*_from_v' . MigrationV81Fixture::VERSION . '_*.db') ?: [];
+        self::assertCount(1, $databases);
+        $copy = substr($databases[0], 0, -strlen('.db')) . PreUpdateBackupName::SETTINGS_SUFFIX;
+        self::assertFileExists($copy, 'Files in the backup folder: ' . implode(', ', glob($backups . '/*') ?: []));
+        self::assertSame($settings, file_get_contents($copy));
+        self::assertSame($copy, PreUpdateBackupName::settingsBeside($databases[0]));
+        self::assertSame($copy, PreUpdateBackupName::settingsBeside($databases[0] . GzipFile::SUFFIX), 'The compressed backup names the same copy.');
     }
 
     /**

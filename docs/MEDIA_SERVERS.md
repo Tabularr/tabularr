@@ -886,8 +886,8 @@ and which events each choice permits.
 keeps those whose choice covers the event, raises each created or changed folder to the title folder it lies in, coalesces the paths to one
 request per folder and connection, and maps each through the connection's `PathMapper`. A move
 tells both ends, the old parent as deleted and the new place as created, and names the folder files
-left with the folders they went to. A library scan tells of the files it found gone as it tells of
-the files it found new: the title folder each left is sent as deleted, once per run, and a file gone
+left with the folders they went to. A library scan, whether it runs as a task or from
+`bin/library-scan.php`, tells of the files it found gone as it tells of the files it found new: the title folder each left is sent as deleted, once per run, and a file gone
 from a library's own folder is sent as that folder's one library scan at the run's end. Every request is a library scan, never a metadata refresh, as
 "Library scans and metadata refreshes" below lists. In a run that `LibraryChangeBroadcaster::beginRun()`
 opened, a server is sent each library scan of a folder once, however many batches name it, and past
@@ -955,10 +955,27 @@ A library scan that found files gone was measured on lab guest 1521 on 2026-12-1
 sent a library scan of each title folder a file left, and of the section's own folder for a file gone
 from it, Jellyfin and Emby a library scan of each title folder they hold and of the whole library for
 a gone folder, a movie's folder in Jellyfin, and a file gone from the library's own folder. Each
-server then stopped listing every gone file and kept the files left beside it, except Jellyfin, which
-refreshed the series folder it was sent and still listed an episode gone from a season folder five
-minutes later. Past 25 title folders in one scan no server was sent anything, as for files a scan
-finds new. The evidence is in the private `verify/tray-wash-gone-file-lyric-notes-pool-2026-12-19/`.
+server then stopped listing every gone file and kept the files left beside it. Past 25 title folders
+in one scan no server was sent anything, as for files a scan finds new. The evidence is in the
+private `verify/tray-wash-gone-file-lyric-notes-pool-2026-12-19/`.
+
+Jellyfin seemed there to keep an episode gone from a season folder after a library scan of its
+series folder, so Jellyfin was measured again on lab guest 1534 on 2026-12-19, in a library of 22
+series and 1,147 to 1,186 episodes, with each server's own folder watching off, five minutes between
+cases, and what Jellyfin listed read 120 s and 300 s after each request. On Jellyfin 10.11.11 an
+episode gone from a season folder, a whole season folder gone, and a file gone from a series folder
+with no season folders were each dropped, and no other title changed, whether the request named the
+series folder, the season folder, or the gone file's own path, and so were two series' folders in
+one request and a series folder followed 5 s later by a library scan of the whole library, which is
+how a run sends them. On Jellyfin 12.4.0 an episode gone from a season folder was dropped in the same
+way for the series folder, the season folder, and the file's own path. Jellyfin takes a gone episode
+away only once its library queue reaches the refresh, though, and on the sealed lab guest that queue
+was held by metadata provider calls that waited 100 s each for a host the guest could not reach, so
+a removal came up to six minutes late, at the next refresh, for a series folder and for a file's own
+path alike. With those calls failing at once, every removal came in the second Jellyfin refreshed
+the folder, 60 s after the request. So Tabularr sends Jellyfin the series folder, as it sends Plex
+and Emby. The evidence is in the private
+`verify/deferred-count-gone-episode-cli-scan-lyrics-emby-dv7-2026-12-19/`.
 
 An analyze is neither and is never sent: an analyze of a moved show, or of each moved episode, ran
 one analysis per request in 0.06 to 0.24 s per item on already analyzed files and changed no
@@ -1313,6 +1330,21 @@ rename, and Restore Watch History After Renames makes each file's marks those of
   the marks of a file it does not list are counted as not found. Seen on Emby on 2026-11-25.
 - A mark goes to its own file, by the paths alone, and the restore is exact within the series of the
   save. A play since the save is left alone.
+- Two libraries over one folder that number a series in two episode orders show a renamed file as a
+  different episode in each, and Plex keeps one state for an episode in every library, by its GUID, so
+  marks put back by file would give an episode the marks of two files. `LibrariesInTwoOrders` finds
+  such series in each answer: among the files both libraries list, one key stands at other files. The
+  task then sends the series one library scan, and when the answers after it hold still and the
+  libraries still disagree, it stops waiting, because no library scan and no metadata refresh changes
+  a library's episode order. Those series are put back by episode, `WatchRestoreRequest::$byEpisode`:
+  each saved mark goes to the item that holds the key its state was saved under, `SavedWatchMark::$stateKey`,
+  in every library that shows that episode, and a library that no longer shows it gets nothing of it.
+  The other series of the run are put back by file, as above. The closing line names the libraries
+  and how many marks each got back. Measured on Plex 1.43.6 on 2026-12-19, where before this each of
+  three tries waited 30 minutes and put nothing back. Jellyfin 10.11.11 and Emby 4.9.5 cannot show a
+  series in two orders in two libraries over one folder, because both libraries hold the same series
+  item and the same episode items, one for each path, and the display order is a setting of that one
+  series item: an order set through one library reads the same in the other. Measured on 2026-12-19.
 - A run that takes history along saves it whole: where an account that can be read was not, as when
   plex.tv is away, nothing is saved or changed. An account no run can read is named. A series an account
   cannot see has nothing of it. Plex and Jellyfin answer 404 for one, and Emby 500 with an empty listing

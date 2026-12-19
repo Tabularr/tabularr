@@ -94,7 +94,12 @@ runs outside the worker. A system task run there goes through `TaskWorkerService
 already makes it. A run the command line opens writes its line and its step list as a run of the
 worker does: `bin/library-scan.php` through a `TaskProgressReporter` and `ScanStageChecklist`, and
 `bin/run.php --run` through `BatchProgressBridge` with a `BatchRunStages` and the lines of
-`ConnectionUpdateLines`, so the Tasks page follows it to its end.
+`ConnectionUpdateLines`, so the Tasks page follows it to its end. A scan `bin/library-scan.php` runs
+tells the media servers what it found as the Library Scan task does, by handing its changed-title
+ledger to `LibraryChangeBroadcaster::afterScanLedger()` once the scan ended, so Plex, Jellyfin, and
+Emby are sent the same library scans of the folders that changed, for files added and files gone
+alike, through the same guard, and never a metadata refresh. A scan that failed or opened nothing
+sends nothing.
 
 ## Execution flow
 

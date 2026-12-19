@@ -1334,7 +1334,12 @@ Repair Text Errors runs, and so does the clean first with its ad checks off, so 
 only its text corrections, and `TextErrors` counts a cue that either changes. A subtitle from a
 disc or a streaming service raises no `TextErrors`, because both repair only what no correct
 subtitle holds. The fixer repairs letters that a scan of English text misread, such as a lone
-lowercase i, only in English text, as `EnglishRepairRule` decides: a name that claims English
+lowercase i, `yOu`, or `Dont`, from the list of `OcrMisreadings`, which Convert Embedded Picture
+Subtitles to SRT Files repairs what Tesseract read with too, so `TextErrors` counts every
+misreading the OCR task repairs and the two never repair differently. A repair joins that list
+only when it changes no line of 400,000 typed subtitle lines of its language, whole or wrapped
+into two lines, and one that changes typed lines stays in `OcrRepairs`, which only the OCR task
+makes. The fixer makes them only in English text, as `EnglishRepairRule` decides: a name that claims English
 gets the repairs, a name that claims another language does not, and a name that claims no
 language gets them when `TextLanguageDetector` reads the cues' text as English or reads too
 little of it to name a language. The rule takes `LanguageDetection::nameableLanguage()`, even

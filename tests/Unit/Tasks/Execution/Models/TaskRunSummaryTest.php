@@ -861,6 +861,23 @@ final class TaskRunSummaryTest extends TestCase
         self::assertSame('Nothing was processed: 1 file was deferred because it is recently modified. Retry it from the task list once it is free.', $summary->terminalMessage());
     }
 
+    /**
+     * A title or season run in which nothing changed and every title was deferred counts the
+     * files deferred, as the line of a run that changed a title does, because Retry Deferred
+     * retries files, so two titles that deferred five files read "5 files", never "2 files".
+     */
+    public function testATitleRunThatChangedNothingCountsTheFilesDeferredNotTheTitles(): void
+    {
+        $many = new TaskRunSummary(5, 0, 0, 5, 0, deferred: 5, deferredCauses: ['recent_modification' => 5], units: (new OutcomeTally())->plus(TaskMonitorTab::Deferred, 2), reportUnit: ReportUnit::Title);
+        self::assertSame('Nothing was processed: 5 files were deferred because they are recently modified. Retry them from the task list once they are free.', $many->terminalMessage());
+
+        $oneFileOfTwoSeasons = new TaskRunSummary(3, 0, 0, 3, 0, deferred: 1, deferredCauses: ['recent_modification' => 1], units: (new OutcomeTally())->plus(TaskMonitorTab::Deferred)->plus(TaskMonitorTab::Skipped), reportUnit: ReportUnit::Season, repeatsAutomatically: true);
+        self::assertSame('Nothing was processed: 1 file was deferred because it is recently modified. The next scheduled run retries it.', $oneFileOfTwoSeasons->terminalMessage());
+
+        $oneTitleOfThreeFiles = new TaskRunSummary(3, 0, 0, 3, 0, deferred: 3, deferredCauses: ['recent_modification' => 3], units: (new OutcomeTally())->plus(TaskMonitorTab::Deferred), reportUnit: ReportUnit::Title);
+        self::assertSame('Nothing was processed: 3 files were deferred because they are recently modified. Retry them from the task list once they are free.', $oneTitleOfThreeFiles->terminalMessage());
+    }
+
     public function testTheTitlesThatChangedComeFromTheRunsState(): void
     {
         $state = new ProcessState();
