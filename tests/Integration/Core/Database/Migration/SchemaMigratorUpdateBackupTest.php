@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Core\Database\Migration;
 
+use App\Backup\Recovery\PreUpdateBackupName;
 use App\Backup\BackupRoom;
 use App\Backup\BackupRunLock;
 use App\Backup\BackupWorkingFolder;
@@ -318,6 +319,29 @@ final class SchemaMigratorUpdateBackupTest extends TestCase
         $copy = new SqliteConnection($plain);
         self::assertSame(MigrationV81Fixture::VERSION, (int) $copy->querySingle('PRAGMA user_version'));
         $copy->close();
+    }
+
+    /**
+     * The settings file goes back with the database: a released version refuses to install over a
+     * config.json a newer version wrote, so the update keeps config.json as it was before the
+     * update beside the backup of the database, under the same name, for a person who goes back.
+     */
+    public function testThePreUpdateBackupKeepsTheSettingsFileAsItWasBesideIt(): void
+    {
+        $backups = $this->tempDir . '/backups';
+        mkdir($backups);
+        $settings = "{\n    \"schema_version\": 4,\n    \"global_config\": {\"server_port\": 7676}\n}\n";
+        file_put_contents($this->tempDir . '/config.json', $settings);
+
+        $this->migrator($this->preUpdateBackup($backups))->migrate();
+
+        $databases = glob($backups . '/pre_update_*_from_v' . MigrationV81Fixture::VERSION . '_*.db') ?: [];
+        self::assertCount(1, $databases);
+        $copy = substr($databases[0], 0, -strlen('.db')) . PreUpdateBackupName::SETTINGS_SUFFIX;
+        self::assertFileExists($copy, 'Files in the backup folder: ' . implode(', ', glob($backups . '/*') ?: []));
+        self::assertSame($settings, file_get_contents($copy));
+        self::assertSame($copy, PreUpdateBackupName::settingsBeside($databases[0]));
+        self::assertSame($copy, PreUpdateBackupName::settingsBeside($databases[0] . GzipFile::SUFFIX), 'The compressed backup names the same copy.');
     }
 
     /**

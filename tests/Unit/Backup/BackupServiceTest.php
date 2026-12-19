@@ -443,6 +443,27 @@ final class BackupServiceTest extends TestCase
         self::assertFileDoesNotExist($plain);
     }
 
+    /** The copy of config.json an update keeps beside its backup goes with that backup, and not before. */
+    public function testTheSettingsCopyBesideABackupBeforeAnUpdateGoesWithThatBackup(): void
+    {
+        mkdir($this->backupDir, 0777, true);
+        $older = $this->writeBackupFile('pre_update_v0.2.0.100-beta_from_v288_20260101_120000.db');
+        $newest = $this->writeCompressedBackupFile('pre_update_v0.3.0.200-beta_from_v289_20260201_120000.db', null);
+        touch($older, (int) strtotime('2026-01-01'));
+        touch($newest, (int) strtotime('2026-02-01'));
+        $olderSettings = (string) PreUpdateBackupName::settingsBeside($older);
+        $newestSettings = (string) PreUpdateBackupName::settingsBeside($newest);
+        file_put_contents($olderSettings, '{"schema_version": 4}');
+        file_put_contents($newestSettings, '{"schema_version": 4}');
+
+        $result = $this->createServiceWithSettings(['backups.retention_count' => '1'], $this->backupDir)->createBackup('fresh');
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertFileExists($newestSettings, 'The kept backup keeps its settings copy.');
+        self::assertFileDoesNotExist($older);
+        self::assertFileDoesNotExist($olderSettings, 'The settings copy goes with its backup.');
+    }
+
     /**
      * A backup named by hand like one an update makes has a row dated now and an older date in
      * its name, but an older version offers the newest by the date in its name, so that one is kept.
