@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Deployment;
 
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Process\Process;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * `deploy/windows/open-first-page.ps1`, which Setup runs at its end to ask Tabularr for its first page.
@@ -17,6 +19,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class OpenFirstPageScriptTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     private static function read(string $path): string
     {
         return (string) file_get_contents(dirname(__DIR__, 3) . '/' . $path);
@@ -128,18 +132,15 @@ final class OpenFirstPageScriptTest extends TestCase
         if (PHP_OS_FAMILY !== 'Windows') {
             self::markTestSkipped('Setup and its PowerShell run on Windows.');
         }
-        $dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'open-desktop-first-page-' . bin2hex(random_bytes(4));
-        mkdir($dir . '/runtime', 0o777, true);
+        $dir = $this->createTemporaryDirectory('open-desktop-first-page');
+        mkdir($dir . '/runtime');
         $script = (string) realpath(dirname(__DIR__, 3) . '/deploy/windows/open-desktop-first-page.ps1');
-        $process = new \Symfony\Component\Process\Process(['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command',
+        $process = new Process(['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command',
             ". '" . str_replace("'", "''", $script) . "'; Write-TabularrShutdownIntent -DataDir '" . str_replace("'", "''", $dir) . "'"]);
         $process->setTimeout(60);
         $process->run();
         $intent = (string) @file_get_contents($dir . '/runtime/power-intent');
         $left = glob($dir . '/runtime/*') ?: [];
-        @unlink($dir . '/runtime/power-intent');
-        @rmdir($dir . '/runtime');
-        @rmdir($dir);
 
         self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
         self::assertMatchesRegularExpression('/^shutdown\n\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00\n$/', $intent);

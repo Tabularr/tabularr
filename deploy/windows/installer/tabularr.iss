@@ -2462,10 +2462,10 @@ begin
   // The two removals below run the installed scripts, so neither runs when the program folder was
   // open. post-install.ps1, copied fresh into the closed folder, registers the chosen shape
   // afterwards.
+  // The sweep writes the session and the account of each icon it closes, so the icons can start again once
+  // the install finished, which StartTrayAgainInOtherSessions does.
   ExtractTemporaryFile('sweep-install-processes.ps1');
   SweepScript := ExpandConstant('{tmp}\sweep-install-processes.ps1');
-  // It writes the session and the account of each icon it closes, so the icons can start again once
-  // the install finished, which StartTrayAgainInOtherSessions does.
   Exec('powershell.exe',
     '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + SweepScript
       + '" -StopIn "' + ExpandConstant('{app}') + '" -IconsAlone -ClosedList "' + ClosedTrayIconsList() + '"',
