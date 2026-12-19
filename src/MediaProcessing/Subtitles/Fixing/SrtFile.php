@@ -78,7 +78,7 @@ class SrtFile
         private readonly SrtFinalizer         $finalizer,
         private readonly SubFixerTextTools    $utils,
         private readonly SrtLineFactory       $srtLineFactory,
-        /** Whether the subtitle gets the English OCR repairs, which its name or its text decides once the cues are read. */
+        /** Which language's repairs of what OCR misreads the subtitle gets, which its text or its name decides once the cues are read. */
         private readonly RepairLanguageRule   $repairLanguageRule,
         /** The subtitle's text when a caller supplies it, so the file at `$realPath` is never read. */
         private readonly ?string              $sourceText = null,

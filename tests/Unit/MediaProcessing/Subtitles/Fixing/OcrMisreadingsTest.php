@@ -176,7 +176,7 @@ final class OcrMisreadingsTest extends TestCase
     public static function otherLanguages(): iterable
     {
         yield 'French Il read as two small L' => ['fra', 'll est là.', 'Il est là.', FixRule::FrenchIlMisread];
-        yield 'French Il read as I1' => ['fra', 'I1 fait froid.', 'Il fait froid.', FixRule::FrenchIlMisread];
+        yield 'French Il read as a capital I and a one' => ['fra', 'I1 fait froid.', 'Il fait froid.', FixRule::FrenchIlMisread];
         yield 'French Il read as a pipe and an exclamation mark' => ['fra', '|! fait froid.', 'Il fait froid.', FixRule::FrenchIlMisread];
         yield 'French Ils read as lls' => ['fra', '- lls sont partis.', '- Ils sont partis.', FixRule::FrenchIlMisread];
         yield 'French Il y read as one word' => ['fra', 'Ily a un problème.', 'Il y a un problème.', FixRule::FrenchIlYReadAsOne];

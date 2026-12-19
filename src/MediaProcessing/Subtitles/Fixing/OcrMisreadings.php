@@ -120,7 +120,7 @@ final class OcrMisreadings
      * @var array<string, array<non-empty-string, string>>
      */
     public const array FRENCH = [
-        // Il read as ll, I1, a pipe and an exclamation mark, or two pipes before a word, and Ils read as lls.
+        // Il read as ll, a capital I and a one, a pipe and an exclamation mark, or two pipes before a word, and Ils read as lls.
         FixRule::FrenchIlMisread->value => [
             '/(?<![\p{L}\p{N}\'’|])(?:I1|\|!|ll|\|\|)(?=\h+\p{L})/u' => 'Il',
             '/(?<![\p{L}\p{N}\'’])lls(?![\p{L}\p{N}])/u' => 'Ils',

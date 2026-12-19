@@ -240,7 +240,7 @@ enum FixRule: string
             self::ContractionWithoutApostrophe => 'added the apostrophe that OCR lost from a contraction that is no word without it, as in Dont',
             self::ApostropheReadAsFullStop => 'wrote an apostrophe that OCR read as a full stop or a comma with a space on each side, inside a word such as didn\'t, as an apostrophe',
             self::IanReadAsLan => 'wrote the name Ian that OCR read as lan as Ian',
-            self::FrenchIlMisread => 'wrote the French Il or Ils that OCR read as ll, I1, a pipe and an exclamation mark, two pipes, or lls, as Il or Ils',
+            self::FrenchIlMisread => 'wrote as Il or Ils the French Il or Ils that OCR read as ll, lls, a capital I and a one, a pipe and an exclamation mark, or two pipes',
             self::FrenchIlYReadAsOne => 'parted the French il y that OCR read as one word, as in Ily or s\'ily',
             self::LetterLForCapitalI => 'wrote a capital I that OCR read as a small L at the start of a word, as in lci or lmpossible, as I',
             self::CapitalIForLetterL => 'wrote the small L of a French l\' that OCR read as a capital I, as in I\'homme, as l',
