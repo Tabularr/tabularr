@@ -193,4 +193,3 @@ $files = match (true) {
         <?php endif; ?>
     <?php endif; ?>
 </div>
-<?php require __DIR__ . '/../partials/gate-copy-script.php'; ?>

@@ -951,8 +951,10 @@ says running, both gates answer every page with the progress page, which reads
 the app opens by itself once the record is gone. Closing the page does not stop the process. A
 restore that fails records its reason, which the gate shows on its page with the choice to try
 again, naming folders only to a visitor `mayReadDetails()` lets read them, and a record whose
-process stopped without a word, as one the system ends does, reads as that failure.
-`RestoreOfferTest` and `DatabaseRecoveryGateTest` hold both pages to this.
+process stopped without a word, as one the system ends does, reads as that failure as soon as its
+lock is free, or `BACKGROUND_RESTORE_START_WINDOW_SECONDS` after the page claimed it when the
+process never recorded its first step. `RestoreOfferTest` and `DatabaseRecoveryGateTest` hold both
+pages to this, and `RestoreOfferInterruptedTest` stops the restore's own process after each rename.
 
 The newest backup an update made stays outside Retention Count, as [Retention deletes only
 backups](#retention-deletes-only-backups) says, so the offer still has it weeks later. Windows

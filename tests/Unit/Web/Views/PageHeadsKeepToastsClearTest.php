@@ -26,6 +26,7 @@ final class PageHeadsKeepToastsClearTest extends TestCase
 
     /** The pages drawn without the topbar, whose heading is in a card in the middle of the window. */
     private const array CENTERED_IN_A_CARD = [
+        'pages/background-restore.php',
         'pages/claim.php',
         'pages/config-schema.php',
         'pages/connection-sign-in-return.php',

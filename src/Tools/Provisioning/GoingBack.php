@@ -78,13 +78,14 @@ enum GoingBack: string
     }
 
     /**
-     * The manual's How cell for this kind, the steps with each command in backticks, and the
-     * version in backticks too, because a page reads a bare `<version>` as a tag.
+     * The manual's How cell for this kind, the steps with each command in backticks, the version
+     * in backticks too, because a page reads a bare `<version>` as a tag, and the name of a button
+     * a person chooses marked as the manual marks every name.
      */
     public function manualHow(): string
     {
         $steps = $this->steps();
-        $code = static fn(string $text): string => str_replace('<version>', '`<version>`', $text);
+        $code = static fn(string $text): string => str_replace(['<version>', 'choose Yes'], ['`<version>`', 'choose *Yes*'], $text);
         $how = $code($steps['lead']);
         if ($steps['commands'] !== []) {
             $how .= ' ' . implode(' and then ', array_map(static fn(string $command): string => '`' . $command . '`', $steps['commands']));

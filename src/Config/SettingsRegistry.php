@@ -2926,7 +2926,8 @@ final class SettingsRegistry
      * How long after a gate page started a restore in the background
      * {@see \App\Backup\Recovery\BackgroundRestore} counts it as running before its process holds
      * the restore's lock. A record still running past this wait with nothing holding the lock
-     * belongs to a process that stopped, and the page says the restore stopped.
+     * belongs to a process that stopped, and the page says the restore stopped. A process that
+     * recorded its first step gets no wait, because it held the lock and let it go when it ended.
      */
     public const int BACKGROUND_RESTORE_START_WINDOW_SECONDS = 30;
 

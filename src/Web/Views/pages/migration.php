@@ -435,4 +435,3 @@ require __DIR__ . '/../partials/_path-display.php';
         window.setTimeout(poll, POLL_MS);
     })();
 </script>
-<?php require __DIR__ . '/../partials/gate-copy-script.php'; ?>

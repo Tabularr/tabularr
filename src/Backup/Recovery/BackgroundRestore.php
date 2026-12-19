@@ -55,6 +55,9 @@ final readonly class BackgroundRestore
     /**
      * The restore that runs now, or null. A record of a running restore whose process is gone is
      * turned into a failure here, so the page says what happened rather than waiting for good.
+     * The process records the folder it copies the backup to at its first step, so a record with
+     * none is a restore whose process has not started yet, which gets a short while to start
+     * before it counts as gone.
      */
     public function running(): ?BackgroundRestoreSnapshot
     {
@@ -62,7 +65,10 @@ final readonly class BackgroundRestore
         if ($snapshot === null || $snapshot->failed()) {
             return null;
         }
-        if ($this->lockHeldByAnother() || time() - $snapshot->startedAt < SettingsRegistry::BACKGROUND_RESTORE_START_WINDOW_SECONDS) {
+        if ($this->lockHeldByAnother()) {
+            return $snapshot;
+        }
+        if ($snapshot->stagingPath === '' && time() - $snapshot->startedAt < SettingsRegistry::BACKGROUND_RESTORE_START_WINDOW_SECONDS) {
             return $snapshot;
         }
         $this->fail(

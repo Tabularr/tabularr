@@ -70,4 +70,24 @@ final class BackgroundRestoreTest extends TestCase
         self::assertStringStartsWith('The restore stopped without a word', $failed->error);
         self::assertTrue($record->claim(BackgroundRestoreKind::Offer, 'backup.db', 400), 'A failed restore can be started again.');
     }
+
+    /**
+     * A process that took its first step and ended without a word, as a killed one does, is gone
+     * at once, because only a restore whose process has not started yet waits for it.
+     */
+    public function testARestoreWhoseProcessStartedAndDiedIsAFailureAtOnce(): void
+    {
+        $record = BackgroundRestore::in($this->dir);
+        $record->claim(BackgroundRestoreKind::Offer, 'backup.db', 400);
+        $held = $record->holdForRun();
+        self::assertIsResource($held);
+        $record->step(RestoreStep::Copy, $this->dir . '/tabularr.db.restore-1.tmp');
+        self::assertNotNull($record->running(), 'The restore runs while its process holds the lock.');
+
+        flock($held, LOCK_UN);
+        fclose($held);
+
+        self::assertNull($record->running());
+        self::assertTrue($record->read()?->failed());
+    }
 }
