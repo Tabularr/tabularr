@@ -1042,7 +1042,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Watch History — Restore Watch History After Renames puts the marks back where two libraries
+- **Connections — Restore Watch History After Renames puts the marks back where two libraries
   show a series in two episode orders.** Two Plex libraries over one folder that number a series in
   two orders, such as the aired order and the DVD order, show a renamed file as a different episode
   in each for good. The task waited 30 minutes in each of its three tries, put no mark back, and
