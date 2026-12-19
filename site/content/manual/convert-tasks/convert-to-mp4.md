@@ -59,7 +59,7 @@ MediaInfo is on the list because it reads each new file's duration, so the task 
 
 ### Incompatible Subtitle Handling
 
-An MP4 holds text subtitles only. *Skip File*, the default, leaves a file with a picture or WebVTT subtitle track unconverted, so no track is lost without your say. *Drop Tracks* converts it and leaves those tracks out, and the source in the trash still has them.
+An MP4 holds text subtitles only. *Skip File*, the default, leaves a file with an image-based or WebVTT subtitle track unconverted, so no track is lost without your say. *Drop Tracks* converts it and leaves those tracks out, and the source in the trash still has them.
 
 ### Output Duration Tolerance and Minimum Output Duration Tolerance
 
