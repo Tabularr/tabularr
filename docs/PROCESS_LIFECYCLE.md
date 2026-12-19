@@ -880,8 +880,11 @@ run, `MemoryReclaimResult::note()` names the `AllocatorTrimGap`.
 
 A release reaches one worker. Each worker is its own interpreter with its own connection, and
 the request lands on whichever is free, which right after it answers is the one that just
-answered. Calling again does not reach a second worker. A small `freed_bytes` with a working
-trim means little was cached. Cold folder reads fill the page cache toward
+answered. Calling again does not reach a second worker. The before and after figures are the
+whole web server's, because every worker is a thread of the one process, so the widget says "The
+web server gave back" the difference, and a worker's own figure is its PHP memory,
+`memory_get_usage(true)`, which the answer carries as `own_php_bytes_before` and
+`own_php_bytes_after`. A small `freed_bytes` with a working trim means little was cached. Cold folder reads fill the page cache toward
 `library_cache_size_mb` per worker connection, and the first folder query after a release
 runs cold.
 
@@ -927,15 +930,41 @@ two processes.
    were all answered within 0.3 s. On a Windows 11 guest with the same library and four workers
    in the Desktop install, the load added 75 MB of private memory and the restart gave back 76
    MB, back to what the server held after it started, and 9,698 health requests sent through the
-   restart were all answered within 0.61 s. The release's own debug line gives what the
-   allocator trim freed before the restart, which on Windows is nothing, and counts the workers
-   that restart to give back the rest, as "Idle release: 4 of 4 worker(s) released their caches,
-   the allocator trim freed 0 B before the restart, and 4 worker(s) restart to give the rest back
-   to the system, in 4 probe(s)."
+   restart were all answered within 0.61 s. The release's line is at info when a worker released
+   or restarts and at debug when none did, so a person reads it in the log at the default level.
+   It gives the web server's memory, read of the whole process by `WebServerMemory` before the
+   first probe and again `SettingsRegistry::IDLE_RELEASE_RESTART_SETTLE_SECONDS` after the
+   probes, once the workers that restart are back, as "Idle release: 2 of 2 worker(s) released
+   their caches, and 2 worker(s) restart to give the rest back to the system, in 2 probe(s). The
+   web server held 261.20 MB before the release and 225.87 MB after the restarts." Every worker
+   is a thread of that one process and they release at the same moment, so a worker's own
+   answer cannot say what the release gave back, and adding the answers up counted the same
+   drop once for each worker. Each worker's own line, at debug, gives its own PHP memory and
+   names the process's figures as the whole web server's.
 
-`WorkerActivity::countsAsActivity()` excludes `/api/v1/`, `/hooks/`, `/api/health`, the Plex
-metadata provider's address, the tray's poll, an open page's live-update token renewal, and the release probe itself, because machine
-polling would keep every worker active for ever. A
+What counts as use is a person using the app: opening or reloading a page, a click, typing, a
+dialog that opens, a scroll that loads rows, and an action. A request an open page sends by
+itself does not count, such as a live update's refresh of the task activity or the status cards,
+the library figures' timer, and the requests a page sends again when its live updates reconnect,
+so a tab left open with nobody at it no longer keeps the workers from their release while a task
+runs. `web/assets/js/app/page-sent-requests.js` sets `WorkerActivity::SENT_BY_PAGE_HEADER` on
+every request HTMX sends and every `fetch()` the page makes, unless a pointer press, a key, the
+mouse wheel, a touch, the page's own opening, or the page coming to the front happened in the
+`PERSON_GRACE_MS` before it, three seconds, which a search field's debounce and a dialog's own
+parts fit in. It tells a person's request from the page's own by what the person did rather than
+by a list of requests, so a refresh added later is marked without anyone listing it, and
+`tests/js/page-sent-requests.test.js` fails when a request leaves the page another way. A request
+without the header counts, which keeps a browser that sends none, a beacon, and a playing video
+counted as use. A picture a page loads does not count, such as a title's fanart in a row a live
+update drew again, because it cannot carry the header and the page it belongs to counted when a
+person opened it: every browser asks for an image with an Accept header that begins with
+`image/`, over plain HTTP too, while the same address opened in a tab of its own asks for HTML.
+On a Debian 13 guest the fanart a refreshed Media Table asked for had moved the activity stamp
+with nobody at the tab. `WorkerActivity::countsAsActivity()` decides it from the path and the header, and
+both the activity stamp and the worker's own idle clock follow it, so a worker that served only
+refreshes is released too. It also excludes `/api/v1/`, `/hooks/`, `/api/health`, the Plex
+metadata provider's address, the tray's poll, an open page's live-update token renewal, and the
+release probe itself, because machine polling would keep every worker active for ever. A
 pass where no worker answered stands the fanout down for
 `SettingsRegistry::IDLE_RELEASE_UNREACHABLE_BACKOFF_SECONDS`, because the tick is shared with
 the scheduler and a tier that is down holds no cache.
@@ -948,6 +977,34 @@ tier answers the probe with a redirect to the claim page. The probes go to the p
 root's rendered Caddyfile names, which `ServedPort::rendered()` reads, and a data root without one,
 such as a development data root, is skipped too, because its `server.port` holds only the default,
 7676, the port of a Tabularr installed on the same computer, whose workers are not its own.
+
+#### What an idle release gives back
+
+Measured on a Debian 13 guest with 167,267 files and 8 cores, with the packaged build, as the web
+server's PSS in MB: after a start, after six tabs had loaded the Media Table, the detail panel, and
+the path bar's subfolder check for 60 seconds, and once the idle release had run and the workers
+were back. The last column is a second like load followed by FrankenPHP's own reboot of every
+thread through its admin endpoint, which the release does not use.
+
+| Web workers | After the start | After the pages | After the idle release | Given back | FrankenPHP's reboot instead |
+|---|---|---|---|---|---|
+| 2 | 217 | 290 | 251 | 39 | 268 to 267 |
+| 4 | 258 | 389 | 306 | 83 | 354 to 338 |
+| 8 | 339 | 512 | 377 | 135 | 485 to 462 |
+
+The restart gives back most of what the pages added, more as more workers served pages: 53% of it
+with 2 workers, 63% with 4, and 78% with 8, where 2 of the 8 had served nothing and had nothing to
+give. The rest is what a worker holds for any page. OPcache's compiled scripts grew from 80 MB to
+92 MB, shared by every worker and kept until the server restarts, because the next page uses
+them. The C allocator kept 37 MB of 54 MB with 2 workers, the SQLite pages and other memory that
+other threads' allocations keep from going back, and each restarted worker holds the PHP heap its
+boot fills, about 18 MB. The program itself is 73 MB of file pages that the background runner and
+the task workers share, so the web server's PSS counts 44 MB of it. FrankenPHP's reboot gave back
+less than the restart at every count, because it starts every thread again at once, OPcache
+included, and the first pages after it compile the scripts again, 387 ms to 727 ms for the Media
+Table where a warm one takes about 140 ms to 180 ms. Every health request sent during it was
+answered, 820, 1,428, and 1,593 of them at 2, 4, and 8 workers, the slowest in 1.6 s. So the release keeps restarting the worker script, and the log
+line gives the web server's memory before and after it.
 
 ### The background runner's own release
 
@@ -1002,8 +1059,9 @@ The release runs between passes and never inside a duty, and a job runs in a tas
 own, so a release costs only the next reads of the dropped pages, which the operating system's
 file cache still holds, and a restart touches no run. A job that waits in the queue stays there
 for the successor, and a schedule that falls due during the restart is fired by the successor's
-first pass, because the schedules live in the database. Each release is one line at info on the
-`RunnerMemoryReleaseDuty` channel that says what it gave back, the memory of its own, how much
+first pass, because the schedules live in the database. Each release is one line on the
+`RunnerMemoryReleaseDuty` channel, at info when the runner restarts, gave memory back, or answers
+Release Cached Memory, and at debug when an idle release found nothing to give back, that says what it gave back, the memory of its own, how much
 that grew since the runner started, and whether the runner restarts, as "Idle release: the
 background runner restarts to give its memory back to the system. It holds 130.00 MB of memory
 of its own, 30.00 MB more than when it started, which only a restart gives back."

@@ -612,6 +612,9 @@ final class CoreDefinitions
             ProcessBootLatch::class        => function (): ProcessBootLatch {
                 return new ProcessBootLatch(AppDataRoot::runtimeDir() . '/boot-banner.pid');
             },
+            // The idle release reads the web server's memory from the background runner, and the
+            // banner's latch is what names the web server's process.
+            \App\Core\Diagnostics\WebServerMemory::class => autowire(),
             // The restart and shutdown intent file, under the same runtime dir as the
             // markers above, so a worktree writes its own and cannot ask the main checkout's
             // supervisor to restart. The supervisor is given this path, and resolves the

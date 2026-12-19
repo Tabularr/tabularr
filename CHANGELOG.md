@@ -1056,6 +1056,16 @@ All notable changes to this project are documented here. The format follows
   a track out of its list and says so only in a warning. Tabularr now counts the video's tracks with
   ffprobe as well and leaves a video that holds such a track as it is, with a result that says how
   many tracks mkvmerge does not list.
+- **Settings — An open tab no longer keeps the web workers from Release Idle Memory.** A page that
+  refreshes itself, such as the task activity during a running task or the library figures' timer,
+  and the pictures a page loads no longer count as use, so the web workers restart and give their memory back once nobody has
+  opened a page, clicked, or typed for the idle time, even with tabs left open. Each release that
+  gives memory back writes its "Idle release" line to the log at the info level, where it was at
+  the debug level before.
+- **Settings — The "Idle release" line in the log says how much memory the release gave back.** It
+  gives the web server's memory before the release and after the web workers restart. Before, it
+  added up one reading of the whole web server once for each worker, so four workers that gave back
+  82 MB read as 251.80 MB.
 - **Library — A new folder on a watched Windows share is scanned once.** A title folder made with
   its file, or a season folder that took a new episode, on a share that Watch for Changes watches
   from Windows started a second Library Scan of the same folder about 16 seconds after the first,
