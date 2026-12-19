@@ -24,7 +24,7 @@ use App\Core\Utils\RowCast;
  * A disc gets an edition, `media_volumes.edition`, empty for every season, film, and album the version
  * before held, and the unique index `idx_media_volumes_title_number` keeps its name and condition and
  * takes the edition between the title and the number, because two releases of one album each have a
- * disc 1, which the owner allowed by name on 2026-12-19. No index is removed.
+ * disc 1. No index is removed.
  *
  * The version before kept one track for each disc and number of an album, so two songs of different
  * releases at one place shared a track. Each such track that two songs share is decided by
