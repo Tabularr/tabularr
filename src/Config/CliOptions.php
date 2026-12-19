@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Config;
 
 use App\Config\Cli\NamedFilePages;
+
 /**
  * The engine baseline for every master run option, which is tier 1 of the precedence chain
  * documented in {@see \App\Config\Cli\RunOptions::applyMasterDefaults()}.

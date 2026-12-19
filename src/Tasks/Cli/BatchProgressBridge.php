@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\Cli;
 
-use App\Tasks\Batch\Models\ListedFilesTable;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
@@ -18,6 +17,7 @@ use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\Events\TaskProgressEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
+use App\Tasks\Batch\Models\ListedFilesTable;
 use App\Tasks\Batch\Progress\DiscoveredFilesRecorder;
 use App\Tasks\Execution\Models\TaskRunSummary;
 use App\Tasks\Execution\Support\BatchRunStages;

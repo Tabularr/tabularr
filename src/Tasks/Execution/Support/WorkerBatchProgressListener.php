@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution\Support;
 
-use App\Tasks\Batch\Models\ListedFilesTable;
 use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\CountFormatter;
@@ -12,6 +11,7 @@ use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\Events\TaskProgressEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
+use App\Tasks\Batch\Models\ListedFilesTable;
 use App\Tasks\Batch\Progress\DiscoveredFilesRecorder;
 use App\Tasks\Execution\Models\TaskRunSummary;
 
