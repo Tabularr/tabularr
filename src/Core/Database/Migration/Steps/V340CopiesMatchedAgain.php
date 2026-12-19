@@ -22,13 +22,13 @@ use App\Core\Models\Result;
  * A series counts where one media item holds two or more live video or audio files, which is wider
  * than a copy, because a file beside one part of an episode split in parts is no copy, so a few more
  * series may be built again, and none that holds a copy is left out. The extensions are copied from
- * {@see \App\Library\Extensions\FileTypeService::primaryMediaExtensions()} when the step shipped. The
+ * {@see \App\Core\Files\FileTypeService::primaryMediaExtensions()} when the step shipped. The
  * step changes no match, and a second run clears the keys the rebuild wrote, which only builds those
  * series once more.
  */
 final class V340CopiesMatchedAgain implements MigrationStep
 {
-    /** The extensions of a video or audio file, as {@see \App\Library\Extensions\FileTypeService} named them when the step shipped. */
+    /** The extensions of a video or audio file, as {@see \App\Core\Files\FileTypeService} named them when the step shipped. */
     private const array MEDIA_EXTENSIONS = [
         'mkv', 'mp4', 'm4v', 'mov', 'avi', 'webm', 'wmv', 'wmx', 'asf', 'flv', 'f4v', 'ts', 'mts', 'm2ts', 'vob', 'mpg', 'mpeg', 'm2v', 'divx', 'xvid', 'rm', 'rmvb',
         '3gp', '3g2', 'ogv', 'dv', 'mp3', 'flac', 'aac', 'ogg', 'opus', 'wav', 'aiff', 'aif', 'alac', 'm4a', 'wma', 'mka', 'oga', 'ra', 'dts', 'ac3', 'eac3', 'truehd', 'wv', 'ape', 'mp2',

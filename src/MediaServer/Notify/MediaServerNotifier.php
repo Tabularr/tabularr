@@ -16,6 +16,7 @@ use App\Connections\Registry\ConnectionRunWatch;
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Connections\Registry\ConnectionTypes;
 use App\Connections\Registry\ScanRequests;
+use App\Core\Files\FileTypeService;
 use App\Core\Files\FolderTimes;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -25,7 +26,6 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
-use App\Library\Extensions\FileTypeService;
 use App\MediaServer\Repositories\MediaServerItemCopyRepository;
 use App\MediaServer\Repositories\MediaServerTitleRepository;
 use FilesystemIterator;
@@ -54,7 +54,7 @@ use UnexpectedValueException;
  *
  * @phpstan-import-type MediaServerUpdate from MediaServerNotifyClient
  * @phpstan-import-type MediaServerItemRefresh from MediaServerNotifyClient
- * @phpstan-type MediaServerEvent = array{sourcePath: string, directory: string, type: MediaServerUpdateType, gone?: bool, arrived?: bool, left?: array{from: string, to: list<string>}, removed?: array<string, list<string>|null>, sidecarOnly?: bool, untimedFrom?: string}
+ * @phpstan-type MediaServerEvent = array{sourcePath: string, directory: string, type: MediaServerUpdateType, gone?: bool, arrived?: bool, left?: array{from: string, to: list<string>}, removed?: array<string, list<string>|null>, sidecarOnly?: bool, untimedFrom?: string, inPlace?: true}
  * @phpstan-type ScanLedgerBatch = array{connection: Connection, events: list<MediaServerEvent>, media: array<string, true>, sidecar: array<string, true>, unread: array<string, true>}
  */
 class MediaServerNotifier
@@ -460,10 +460,19 @@ class MediaServerNotifier
         $this->dispatch($this->eventsForPaths($destinationPaths, MediaServerUpdateType::Created), MediaServerSender::Copy);
     }
 
-    /** @param list<string> $paths */
+    /**
+     * A change that moves no file, such as a video written over its source, leaves its title folder
+     * neither new nor gone, so a server that reads the titles it holds is sent that folder whether or
+     * not Tabularr has read yet that the server holds the title.
+     *
+     * @param list<string> $paths
+     */
     public function afterInPlaceChange(array $paths): void
     {
-        $this->dispatch($this->eventsForPaths($paths, MediaServerUpdateType::Modified), MediaServerSender::ChangeInPlace);
+        $this->dispatch(array_map(
+            static fn(array $event): array => $event + ['inPlace' => true],
+            $this->eventsForPaths($paths, MediaServerUpdateType::Modified),
+        ), MediaServerSender::ChangeInPlace);
     }
 
     /**
@@ -630,8 +639,9 @@ class MediaServerNotifier
      * @param list<string> $changedTitlePaths
      * @param array<string, list<string>> $moveDestinations Title folders files left => the title folders they went to.
      * @param list<string> $sidecarOnlyTitlePaths The changed titles and the folders files left whose every changed or departed file is an NFO file, other text, or an image.
+     * @param list<string> $heldDestinations The title folders files went to that hold files that did not arrive in the scan, so they held files before it.
      */
-    public function afterScanLedger(array $changedTitlePaths, string $triggerSource, array $moveDestinations = [], array $sidecarOnlyTitlePaths = []): void
+    public function afterScanLedger(array $changedTitlePaths, string $triggerSource, array $moveDestinations = [], array $sidecarOnlyTitlePaths = [], array $heldDestinations = []): void
     {
         if ($this->runOptions->isDryRun()) {
             return;
@@ -662,6 +672,10 @@ class MediaServerNotifier
             }
         }
         $deleted = [];
+        $heldBefore = [];
+        foreach ($heldDestinations as $folder) {
+            $heldBefore[PathNormalizer::onDiskKey(PathNormalizer::normalize($folder))] = true;
+        }
         foreach ($moveDestinations as $source => $destinations) {
             $directory = PathNormalizer::normalize((string) $source);
             if ($directory !== '') {
@@ -678,11 +692,13 @@ class MediaServerNotifier
                     'left' => ['from' => $directory, 'to' => [...$deleted[$key]['left']['to'] ?? [], ...array_map(PathNormalizer::normalize(...), $destinations)]],
                 ];
                 // A title folder files went to from another title's folder is one the server
-                // does not hold yet.
+                // does not hold yet when it holds nothing but what arrived, as a renamed title
+                // folder or a folder made for the files does. One that held files before is the
+                // server's to hold, as its last reading says, as on a run's move.
                 foreach ($destinations as $destination) {
                     $to = PathNormalizer::normalize($destination);
                     $toKey = PathNormalizer::onDiskKey($to);
-                    if (isset($created[$toKey]) && $this->titleFolderOf($to) !== $this->titleFolderOf($directory)) {
+                    if (isset($created[$toKey]) && !isset($heldBefore[$toKey]) && $this->titleFolderOf($to) !== $this->titleFolderOf($directory)) {
                         $created[$toKey]['arrived'] = true;
                     }
                 }
@@ -969,6 +985,8 @@ class MediaServerNotifier
         $removed = [];
         /** @var array<string, array<string, string|false>> $heldAt by connection and update key, the title folder the server may hold there, or false where it holds none */
         $heldAt = [];
+        /** @var array<string, array<string, bool>> $inPlace by connection and update key, whether every event there changed files in place */
+        $inPlace = [];
         /** @var array<string, array<string, array<string, MediaServerItemRefresh>>> $refresh by connection, update key, and item ID, the items of a title whose folder kept its time */
         $refresh = [];
         foreach ($events as $event) {
@@ -978,6 +996,13 @@ class MediaServerNotifier
             $titleFolder = in_array($event['type'], [MediaServerUpdateType::Created, MediaServerUpdateType::Modified], true) && !isset($event['left'])
                 ? $this->titleFolderOf($event['directory'])
                 : $event['directory'];
+            // A title that is one file with no title folder around it, as a movie directly in a
+            // library's own folder, is asked for by the folder that holds it, which is then gone
+            // only when that folder is.
+            $titleIsAFile = self::namesAFile($titleFolder);
+            if ($titleIsAFile) {
+                $titleFolder = PathNormalizer::normalize(dirname($titleFolder));
+            }
             foreach ($this->connectionsForPath($event['sourcePath'], $onRequest, $fromScan) as $connection) {
                 if ($onlyConnectionId !== null && $connection->id !== $onlyConnectionId) {
                     continue;
@@ -985,7 +1010,9 @@ class MediaServerNotifier
                 $mapper = new PathMapper($connection->pathMappings);
                 $readsHeld = $this->notifyClients->forType($connection->type)?->readsHeldTitles() === true;
                 $reached = $readsHeld ? $this->reachedThroughItsTitle($event) : $event;
-                $directory = $this->notifyClients->forType($connection->type)?->asksForTitleFolders() === true ? $titleFolder : $reached['directory'];
+                $asksForTitleFolders = $this->notifyClients->forType($connection->type)?->asksForTitleFolders() === true;
+                $directory = $asksForTitleFolders ? $titleFolder : $reached['directory'];
+                $isGone = $asksForTitleFolders && $titleIsAFile ? $this->isGone($titleFolder) : ($reached['gone'] ?? false);
                 $titleOf = $readsHeld ? $this->heldTitleFolderOf($reached) : false;
                 foreach ($mapper->toRemoteCandidates($directory) as $remoteDirectory) {
                     $key = $event['type']->value . "\0" . PathNormalizer::normalize($remoteDirectory);
@@ -1000,7 +1027,8 @@ class MediaServerNotifier
                         }
                     }
                     $heldAt[$connection->id][$key] = isset($heldAt[$connection->id][$key]) && $heldAt[$connection->id][$key] !== $titleOf ? false : $titleOf;
-                    $gone[$connection->id][$key] = ($reached['gone'] ?? false) && ($gone[$connection->id][$key] ?? true);
+                    $inPlace[$connection->id][$key] = ($event['inPlace'] ?? false) && ($inPlace[$connection->id][$key] ?? true);
+                    $gone[$connection->id][$key] = $isGone && ($gone[$connection->id][$key] ?? true);
                     foreach ($event['removed'] ?? [] as $folder => $copies) {
                         $names = $copies === null ? null : $this->namesOnServer($copies, $connection, $keys);
                         foreach ($mapper->toRemoteCandidates((string) $folder) as $from) {
@@ -1024,6 +1052,11 @@ class MediaServerNotifier
                 $titleFolder = $heldAt[$connectionId][$key] ?? false;
                 if ($titleFolder !== false && isset($kinds[$titleFolder])) {
                     $batch['updates'][$key]['held'] = $kinds[$titleFolder];
+                } elseif ($titleFolder !== false && ($inPlace[$connectionId][$key] ?? false)) {
+                    $kind = $this->libraryKindOfTitle($titleFolder);
+                    if ($kind !== null) {
+                        $batch['updates'][$key]['held'] = $kind;
+                    }
                 }
                 if ($gone[$connectionId][$key]) {
                     $batch['updates'][$key]['gone'] = true;
@@ -1087,6 +1120,23 @@ class MediaServerNotifier
         }
 
         return $this->titleFolderOf($event['directory']);
+    }
+
+    /**
+     * The kind of title the library path of a title folder holds, as `media_titles.kind` names it,
+     * or an empty string for a path of other files, which a server whose last reading does not list
+     * the title yet is told it holds, because a change in place left the folder where it was. A
+     * folder that is a library's own folder, or lies in no library, is null, because a server reaches
+     * it only through its whole library.
+     */
+    private function libraryKindOfTitle(string $titleFolder): ?string
+    {
+        $libraryPath = $this->libraryRegistry->findLibraryPathForPath($titleFolder);
+        if ($libraryPath === null || PathNormalizer::equalsOnDisk(PathNormalizer::normalize($libraryPath->path), $titleFolder)) {
+            return null;
+        }
+
+        return $libraryPath->kind()?->titleKind() ?? '';
     }
 
     /**
@@ -1167,6 +1217,22 @@ class MediaServerNotifier
         $count = $libraryPath->titleFolderLayout()->titleComponentCount($components);
 
         return count($components) > $count ? rtrim($root, '/') . '/' . implode('/', array_slice($components, 0, $count)) : $directory;
+    }
+
+    /**
+     * Whether a title path names a file, as the scan's ledger names a title that is one video or
+     * audio file with no title folder around it, such as a movie directly in a library's own
+     * folder. A server that asks for title folders is sent the folder that holds such a file,
+     * because Plex reads a library scan whose path names a file as a folder it holds no item in:
+     * it neither added a new file so named nor took a gone one away, while a library scan of the
+     * folder that holds it did both (Plex 1.43.x, 782, lab guest 1515, 2026-12-18). The extension
+     * is read first, so a title folder costs no look at the disk, and a folder whose name ends in a
+     * video extension is still a folder while it is there.
+     */
+    private static function namesAFile(string $titlePath): bool
+    {
+        return FileTypeService::isPrimaryMediaExtension(pathinfo($titlePath, PATHINFO_EXTENSION))
+            && !is_dir(WindowsLongPath::forPhp($titlePath));
     }
 
     /** @return list<Connection> */

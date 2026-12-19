@@ -246,7 +246,9 @@ alive only now and then. When it did, they held 302 MB.
 reads: a file's length, frame count, and overall bitrate counted from the start of its clock, each
 video and audio track's start and length taken from its source (`LateClockLength`), each video track's
 bitrate figure and where it comes from (`VideoBitrate`), each track's language as a two-letter code,
-and whether an audio track carries ReplayGain. Every read goes through `derive()`, and a row keeps
+whether an audio track carries ReplayGain, and an Opus track's bitrate mode, which its encoder options
+give, because MediaInfo gives Opus none. A Matroska file keeps the options on the track and an Ogg file
+on its General track, which are the track's own when the file holds one audio track. Every read goes through `derive()`, and a row keeps
 MediaInfo's own value of each field a rule changed in its `given_json`, so the next version of the
 rules works from what MediaInfo gave and never from what an earlier rule made of it. The general row
 stamps the version in `derivation_version`. A track count MediaInfo leaves out is 0 as the read takes
@@ -254,20 +256,31 @@ it and is no rule of the derivation, because a change of what a count of none me
 rules that ask for it, which a schema step rewrites. The music tags are not in the derivation yet.
 
 A fix of a rule is a new `VERSION` with the columns it changes under its number in `CHANGED`, and no
-schema step. Until the files of an older stamp are worked out again:
+schema step. A version may also move a value a stored row keeps elsewhere into its own column, which
+reads no file either: version 2 moves the common video and audio fields that a read before schema step
+192 kept in `misc_json` into the columns that step gave them (`MediaInfoDerivation::PROMOTED`). Until the files of an older stamp are worked out again:
 
 - `MediaInfoRepository::findRecordByMediaFileId()` works a file out again in memory, so a task
   judges it by the values it will hold, and a task's SQL prefilter keeps such a file under a condition
   on a value it waits for.
 - `MediaInfoDerivationDuty`, a duty of the background runner, works the files out the newest first,
-  500 to a transaction, and checks in the transaction that the file was not read again meanwhile. It
+  50 to a transaction, and checks in the transaction that the file was not read again meanwhile and
+  that no other write changed its values, which a statistics writer stored by a task or a read in the
+  same second as the duty's own leaves the time of the last write unchanged for, so it compares the
+  hash of the values too, and a writer read stored over values the duty changed meanwhile is left to
+  `StatisticsWriterBackfillDuty` the same way. It
   waits while a library scan runs or waits, as `StatisticsWriterBackfillDuty` does, and it writes no
-  MediaInfo History snapshot, because nothing was read again. Over the 134,040 files of a large
-  library every file took about 40 s, and the longest transaction held the database 322 ms, with a
-  median of 55 ms. A version that changes every video track worked out its 74,780 files in about
-  25 s, and its longest transaction held the database 162 ms. On a Linux machine with 2 cores and
-  4 GB of memory the same passes took about 23 s and 13 s, with a median transaction of 25 and 27 ms
-  and a longest of 430 ms and 1.7 s.
+  MediaInfo History snapshot, because nothing was read again. Over a large library of about 134,000
+  files, every file took about 40 s on a development machine, and a transaction held the database
+  4 ms at the median and 56 ms at the longest. On a Linux machine with 2 cores and 2 GB of memory,
+  the background runner of an installed Tabularr worked out a library of about
+  138,000 files in about 52 seconds after an update, and in a pass that changes every video track a transaction
+  held the database 3 ms at the median and 42 ms at the longest. SQLite's automatic checkpoint runs
+  after a commit has released the database, so it keeps no other write waiting. A batch holds 50
+  files because the runner holds each batch twice, as stored and as worked out, and starts again
+  once it holds 96 MB: with the Windows package's PHP, a runner working batches of 500 held 110 MB,
+  so it started again after every pass and waited a minute before the next, while batches of 50 hold
+  84 MB.
 - A Media Table filter, a tag rule, and a Folder view count leave a file that waits for a field out
   of a rule on that field and out of its negation, and the filter says how many files it leaves out.
   The Folder view's count and a deep Flat page read the set of the general rows a rule meets as the

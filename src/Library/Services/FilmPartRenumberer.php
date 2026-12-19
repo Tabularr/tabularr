@@ -6,6 +6,7 @@ namespace App\Library\Services;
 
 use App\Config\Model\MediaKind;
 use App\Config\Model\MediaKindGrain;
+use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
@@ -13,7 +14,6 @@ use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
-use App\Library\Extensions\FileTypeService;
 use App\Library\Files\MediaFileScopeRepository;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\Identity\FilmPartStacks;

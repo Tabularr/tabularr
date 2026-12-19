@@ -7,7 +7,7 @@ namespace App\Library\Scanner;
 use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionScanWeights;
-use App\Library\Extensions\FileTypeService;
+use App\Core\Files\FileTypeService;
 use App\Library\ValueObjects\ScanPhase;
 use App\Library\ValueObjects\ScanPlan;
 use App\Library\ValueObjects\ScanWorkload;

@@ -20,6 +20,7 @@ use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\ResultHandler;
+use App\Library\Cleanup\TrashFailure;
 use App\Library\Cleanup\TrashFolder;
 use App\Library\Cleanup\TrashPathProvider;
 use App\Library\Files\TrashCopyTrack;
@@ -185,9 +186,11 @@ class SubtitlesWorkflow
             if ($canConvert && $track->getExtension() === $convertFrom) {
                 if (!$dryRun) {
                     $originalTrashResult = $this->trashPathProvider
-                        ->getTrashVariantFile($taskRunFile->getRealPath(), $track->getSubtitleFile()->getRealPath(), 'ORIGINAL', TrashFolder::ofTheRun());
+                        ->getTrashVariantFile($taskRunFile->getRealPath(), $track->getSubtitleFile()->getRealPath(), 'ORIGINAL', TrashFolder::ofTheRun(), copy: OutputRoom::trashCopyOfTrack('subtitle', $taskRunFile->getRealPath()));
                     if ($originalTrashResult->isFailure()) {
-                        return $originalTrashResult;
+                        return $originalTrashResult->getFailureReason() === TrashFailure::NoRoom
+                            ? Result::fileSystemFailure('Could not keep the copy of the extracted subtitle in the trash')->withCause($originalTrashResult->log($this->resultHandler, __METHOD__))
+                            : $originalTrashResult;
                     }
                     $originalTrashFile = $originalTrashResult->getValue();
                     $backup = $this->fileTransfer
@@ -220,13 +223,14 @@ class SubtitlesWorkflow
                 $this->logger->echo('');
                 $this->logger->info(strtoupper($convertFrom) . ' subtitles converted successfully.');
                 if (!$dryRun) {
+                    // The converted copy is a courtesy, so a trash disk without its room leaves it out.
                     $convertedTrashResult = $this->trashPathProvider
-                        ->getTrashVariantFile($taskRunFile->getRealPath(), $track->getSubtitleFile()->getRealPath(), 'CONVERTED', TrashFolder::ofTheRun());
-                    if ($convertedTrashResult->isFailure()) {
+                        ->getTrashVariantFile($taskRunFile->getRealPath(), $track->getSubtitleFile()->getRealPath(), 'CONVERTED', TrashFolder::ofTheRun(), copy: OutputRoom::trashCopyOfTrack('subtitle', $taskRunFile->getRealPath()));
+                    if ($convertedTrashResult->isFailure() && $convertedTrashResult->getFailureReason() !== TrashFailure::NoRoom) {
                         return $convertedTrashResult;
                     }
-                    $convertedTrashFile = $convertedTrashResult->getValue();
-                    $kept = $this->fileTransfer
+                    $convertedTrashFile = $convertedTrashResult->isFailure() ? '' : $convertedTrashResult->getValue();
+                    $kept = $convertedTrashResult->isFailure() ? $convertedTrashResult->log($this->resultHandler, __METHOD__) : $this->fileTransfer
                         ->copy($track->getSubtitleFile()->getRealPath(), $convertedTrashFile, TransferOptions::labeled('trash-converted-subtitle'))
                         ->log($this->resultHandler, __METHOD__);
                     $this->logger->verbose('"' . LogText::path($originalTrashFile) . '"', ConsoleLabel::ORIGINAL_COPY);
@@ -787,18 +791,11 @@ class SubtitlesWorkflow
             // A sidecar's copy that a stopped run left there with the same bytes and time is taken
             // as this run's own, so the stop leaves one copy and not two.
             $originalTrashResult = $this->trashPathProvider
-                ->getTrashVariantFileReusing($taskRunFile->getRealPath(), $subtitleFile->getRealPath(), 'ORIGINAL', TrashFolder::ofTheRun());
+                ->getTrashVariantFileReusing($taskRunFile->getRealPath(), $subtitleFile->getRealPath(), 'ORIGINAL', TrashFolder::ofTheRun(), copy: OutputRoom::trashCopyOf($subtitleFile->getRealPath()));
             if ($originalTrashResult->isFailure()) {
                 return $originalTrashResult;
             }
             $originalTrashFile = $originalTrashResult->getValue()->path;
-            if (!$originalTrashResult->getValue()->alreadyThere) {
-                $room = $this->fileTransfer->roomToCopy($subtitleFile->getRealPath(), $originalTrashFile, OutputRoom::trashCopyOf($subtitleFile->getRealPath()))
-                    ->log($this->resultHandler, __METHOD__);
-                if ($room->isFailure()) {
-                    return $room;
-                }
-            }
 
             $backup = $originalTrashResult->getValue()->alreadyThere
                 ? Result::success()
@@ -922,7 +919,8 @@ class SubtitlesWorkflow
 
     /**
      * Keeps a copy of the cleaned subtitle in the trash and records it. The subtitle is already
-     * cleaned, so a copy that cannot be made is logged and fails nothing.
+     * cleaned, so a copy that cannot be made, or that the trash disk has no room for, is logged and
+     * fails nothing.
      */
     private function keepCleanedCopy(
         TaskRunFile $taskRunFile,
@@ -932,7 +930,7 @@ class SubtitlesWorkflow
         ?string $originalPath,
     ): void {
         $trashFile = $this->trashPathProvider
-            ->getTrashVariantFile($taskRunFile->getRealPath(), $subtitleFile->getRealPath(), 'CLEANED', TrashFolder::ofTheRun())
+            ->getTrashVariantFile($taskRunFile->getRealPath(), $subtitleFile->getRealPath(), 'CLEANED', TrashFolder::ofTheRun(), copy: $track === null ? OutputRoom::trashCopyOf($subtitleFile->getRealPath()) : OutputRoom::trashCopyOfTrack('subtitle', $taskRunFile->getRealPath()))
             ->log($this->resultHandler, __METHOD__);
         if ($trashFile->isFailure()) {
             return;

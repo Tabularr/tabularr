@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Audio\Processors;
 
 use App\Core\Files\FileTransfer;
+use App\Core\Files\OutputRoom;
 use App\Core\Files\ProducedFile;
 use App\Core\Files\TransferOptions;
 use App\Core\Logging\LoggerInterface;
@@ -91,8 +92,9 @@ class AudioProcessor
             //
             // The task-run file anchors the folder: $audioFile is the track this run extracted
             // into the temp directory, so its own path belongs to no title.
+            // A trash disk without the room the copy needs keeps no copy, and the fix goes on.
             $fixedTrashResult = $this->trashPathProvider
-                ->getTrashVariantFile($taskRunFile->getRealPath(), $audioFile->getRealPath(), 'FIXED', TrashFolder::ofTheRun());
+                ->getTrashVariantFile($taskRunFile->getRealPath(), $audioFile->getRealPath(), 'FIXED', TrashFolder::ofTheRun(), copy: OutputRoom::trashCopyOfTrack('audio', $taskRunFile->getRealPath()));
             if ($fixedTrashResult->isFailure()) {
                 $fixedTrashResult->log($this->resultHandler, __METHOD__);
             } else {

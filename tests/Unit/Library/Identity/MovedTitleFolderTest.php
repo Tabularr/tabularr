@@ -74,7 +74,7 @@ final class MovedTitleFolderTest extends TestCase
         $volumeId = $repository->findOrCreateMediaVolume($oldId, 1, self::NOW);
         $entryId = $repository->findOrCreateMediaEntry($oldId, $volumeId, 1, self::NOW);
         self::assertNotNull($entryId);
-        $itemId = self::assertSucceeded($repository->findOrCreateEntryItem($oldId, [$entryId], 1, self::NOW));
+        $itemId = self::assertSucceeded($repository->lineForEntries($oldId, [$entryId], 1, self::NOW));
 
         $newPath = $this->root . '/ANIME-DUB/' . self::FOLDER;
         $resolution = $this->resolver($repository)->resolveTitleId($newPath, $this->metadata($newPath), self::NOW);
@@ -83,7 +83,7 @@ final class MovedTitleFolderTest extends TestCase
         self::assertFalse($resolution->existedBefore, 'The move sits in the open transaction, so it is not cached.');
         self::assertSame([$newPath], $this->titlePaths());
         self::assertSame($volumeId, $repository->findOrCreateMediaVolume($resolution->id, 1, self::NOW));
-        self::assertSame($itemId, self::assertSucceeded($repository->findOrCreateEntryItem($resolution->id, [$entryId], 1, self::NOW)));
+        self::assertSame($itemId, self::assertSucceeded($repository->lineForEntries($resolution->id, [$entryId], 1, self::NOW)));
     }
 
     public function testATitleWhoseOldFolderIsStillOnDiskStaysAndTheNewFolderGetsItsOwn(): void

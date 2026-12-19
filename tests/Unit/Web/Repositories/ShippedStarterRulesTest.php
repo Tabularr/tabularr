@@ -218,6 +218,7 @@ final class ShippedStarterRulesTest extends TestCase
         self::assertSame([2, 4, 8, 9], $preview->getValue()->unknownTitleIds);
         self::assertSame([10], $preview->getValue()->nonMatchingTitleIds);
         self::assertContains(MediaTableTitleTagRuleMatcher::WAITING_REASON, $preview->getValue()->unknownReasons);
+        self::assertSame([9], $preview->getValue()->waitingTitleIds, 'The preview counts the title whose file waits apart from the other unknown titles.');
         $format = $this->rules->previewConditions([['source' => 'video', 'field' => 'format', 'operator' => 'eq', 'values' => ['AVC']]], 'any_file');
         self::assertTrue($format->isSuccess(), $format->getMessage());
         self::assertNotContains(9, $format->getValue()->unknownTitleIds, 'No rule works out the video format.');

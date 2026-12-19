@@ -29,7 +29,8 @@ final class TaskMonitorStagesViewTest extends TestCase
     public function testEmptyStagesDescribeTheActualLifecycle(): void
     {
         foreach ([
-            'queued' => 'Queued. Waiting for an available worker.',
+            // The line above the card says why a queued run waits, another run or a worker.
+            'queued' => 'Queued.',
             'starting' => 'Starting. The worker is preparing this task.',
             'running' => 'The task has not reported any stages yet.',
             'failed' => 'The task failed before reporting any stages.',

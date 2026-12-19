@@ -8,7 +8,8 @@ use App\Web\Config\Icon;
 use App\Web\Presenters\ViewEscape;
 
 /**
- * The dry run of one Auto Tagging rule: the counts, the sentence its conditions read as, and a
+ * The dry run of one Auto Tagging rule: the counts, with how many of the unknown titles wait for a
+ * value Tabularr is working out again, the sentence its conditions read as, and a
  * sample of the titles it matches. Preview Matches shows it under the rule dialog's conditions,
  * with a Close of its own, and `rule-preview-dialog.php` shows a saved rule's in a dialog of its
  * own, which closes it, so there it has no Close and its sample is open.
@@ -20,6 +21,7 @@ use App\Web\Presenters\ViewEscape;
 /** @var TitleTagRulePreview $preview */
 $ownDialog = isset($ownDialog) && $ownDialog === true;
 $matches = count($preview->matchingTitleIds);
+$waiting = count($preview->waitingTitleIds);
 ?>
 <div class="ttag-preview">
     <div class="ttag-preview-head">
@@ -28,7 +30,8 @@ $matches = count($preview->matchingTitleIds);
         <span class="ttag-preview-counts">
             +<?= ViewEscape::escape(CountFormatter::format(count($preview->assignmentTitleIdsToAdd))) ?> to add,
             −<?= ViewEscape::escape(CountFormatter::format(count($preview->assignmentTitleIdsToRemove))) ?> to remove,
-            <?= ViewEscape::escape(CountFormatter::format(count($preview->unknownTitleIds))) ?> unknown,
+            <?= ViewEscape::escape(CountFormatter::format(count($preview->unknownTitleIds))) ?> unknown<?php if ($waiting > 0): ?>
+                (<?= ViewEscape::escape(CountFormatter::format($waiting)) ?> <?= $waiting === 1 ? 'waits' : 'wait' ?> for a value Tabularr is working out again)<?php endif; ?>,
             <?= ViewEscape::escape(CountFormatter::format(count($preview->excludedTitleIds))) ?> excluded
         </span>
         <?php if (!$ownDialog): ?>

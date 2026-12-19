@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Web\Services\FolderEvents;
 
+use App\Core\Files\FileTypeService;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\RowCast;
-use App\Library\Extensions\FileTypeService;
 
 /** One file row a folder's events read, live or ended. Both times are Unix seconds. */
 final readonly class FolderFile

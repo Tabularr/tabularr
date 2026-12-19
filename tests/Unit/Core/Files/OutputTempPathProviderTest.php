@@ -252,15 +252,15 @@ final class OutputTempPathProviderTest extends TestCase
 
     /**
      * A small output made from a large source, such as an SRT file read from a video's picture
-     * subtitle, needs room for the files that estimate it rather than for the video, and is still
-     * named and placed after the video.
+     * subtitle, needs room for the files that estimate it rather than for the video, is sized as
+     * the subtitle it is, so it keeps no margin, and is still named and placed after the video.
      */
     public function testAnOutputSizedByOtherFilesNeedsRoomOnlyForThem(): void
     {
         $track = dirname($this->source) . '/track.sup';
         file_put_contents($track, str_repeat('x', 3 * 1024 * 1024));
         file_put_contents($this->source, str_repeat('x', 8 * 1024 * 1024));
-        $needed = (float) SettingsRegistry::TEMP_FREE_SPACE_MARGIN_BYTES + 3 * 1024 * 1024;
+        $needed = (float) 3 * 1024 * 1024;
 
         $refused = $this->provider(freeSpace: $needed - 1)->forSource($this->source, 'srt', [$track]);
         $issued = $this->provider(freeSpace: $needed)->forSource($this->source, 'srt', [$track]);
@@ -273,28 +273,28 @@ final class OutputTempPathProviderTest extends TestCase
     }
 
     /**
-     * An output under a hundredth of the margin, such as a subtitle file or a small tag write,
-     * keeps only its own size free, so it is written on a nearly full disk, where a large output
-     * still keeps the whole margin.
+     * A subtitle output keeps only its own size free whatever its size, so it is written on a
+     * nearly full disk, where a video output keeps the whole margin whatever its size.
      */
-    public function testASmallOutputKeepsOnlyItsOwnSizeFree(): void
+    public function testASubtitleOutputKeepsOnlyItsOwnSizeFreeAndAVideoTheMargin(): void
     {
-        $small = (int) (SettingsRegistry::TEMP_FREE_SPACE_MARGIN_BYTES / 100) - 1;
-        file_put_contents($this->source, str_repeat('x', $small));
+        $subtitle = dirname($this->source) . '/Movie.2020.en.srt';
+        $size = (int) (SettingsRegistry::TEMP_FREE_SPACE_MARGIN_BYTES / 100) + 150_000;
+        file_put_contents($subtitle, str_repeat('x', $size));
 
-        $issued = $this->provider(freeSpace: (float) $small)->forSource($this->source);
-        $refused = $this->provider(freeSpace: (float) $small - 1)->forSource($this->source);
+        $issued = $this->provider(freeSpace: (float) $size)->forSource($subtitle);
+        $refused = $this->provider(freeSpace: (float) $size - 1)->forSource($subtitle);
+        unlink($subtitle);
 
         self::assertTrue($issued->isSuccess(), $issued->getMessage());
         self::assertTrue($refused->isFailure());
-        self::assertStringContainsString('less than the 3 MB the output of', $refused->getMessage());
+        self::assertStringContainsString(sprintf('has %s bytes free, less than the %s bytes the output of', number_format($size - 1), number_format($size)), $refused->getMessage());
         self::assertStringNotContainsString('256 MB', $refused->getMessage());
 
-        $least = (int) ceil(SettingsRegistry::TEMP_FREE_SPACE_MARGIN_BYTES / 100);
-        file_put_contents($this->source, str_repeat('x', $least));
-        $large = $this->provider(freeSpace: (float) SettingsRegistry::TEMP_FREE_SPACE_MARGIN_BYTES + $least - 1)->forSource($this->source);
-        self::assertTrue($large->isFailure());
-        self::assertStringContainsString('Tabularr keeps 256 MB free beside each output it writes', $large->getMessage());
+        file_put_contents($this->source, str_repeat('x', 1024));
+        $video = $this->provider(freeSpace: (float) SettingsRegistry::TEMP_FREE_SPACE_MARGIN_BYTES + 1023)->forSource($this->source);
+        self::assertTrue($video->isFailure());
+        self::assertStringContainsString('Tabularr keeps 256 MB free beside each output it writes', $video->getMessage());
     }
 
     /**
@@ -310,7 +310,7 @@ final class OutputTempPathProviderTest extends TestCase
 
         self::assertTrue($issued->isSuccess(), $issued->getMessage());
         self::assertTrue($refused->isFailure());
-        self::assertStringContainsString('has 6 KB free, less than the 6 KB the output of', $refused->getMessage());
+        self::assertStringContainsString('has 5,999 bytes free, less than the 6,000 bytes the output of', $refused->getMessage());
     }
 
     /** One output of several files needs room for them together, beside the first of them. */
@@ -545,7 +545,8 @@ final class OutputTempPathProviderTest extends TestCase
         $result = $this->provider(freeSpace: 1.0)->forSource($source);
 
         self::assertTrue($result->isFailure(), 'An unread source size skips the check and answers success.');
-        self::assertStringContainsString('the 1 KB the output of ', $result->getMessage());
+        self::assertStringContainsString('so the output of ', $result->getMessage());
+        self::assertStringContainsString('about 1 KB, was not written.', $result->getMessage());
     }
 
     #[Group('long-share-path')]

@@ -25,7 +25,8 @@ use App\Core\Utils\ResultHandler;
  * of {@see \App\Tasks\Housekeeping\TempDirectorySweeper} reaches the rest.
  *
  * Only a file the ledger records is removed, so a file in a `.tmp` folder that Tabularr did not
- * write stays. A file whose process is alive is that process's work, so it stays, and a recorded
+ * write stays, and the only folder removed is a Tesseract read's recorded folder of the pictures of
+ * its cues, with those pictures. A file whose process is alive is that process's work, so it stays, and a recorded
  * process that cannot be signaled counts as alive. A staged output waits for a person, so it
  * stays, and a list of staged outputs that cannot be read removes nothing. A file in a library
  * set to read only stays with its row. The source a finished move set aside is a whole copy of a
@@ -44,16 +45,16 @@ class EndedOutputTemps
 
     /**
      * Removes the outputs the ended process `$pid` was handed, such as the worker Cancel just
-     * ended, and answers how many were removed.
+     * ended, and answers how many files and folders of pictures were removed.
      */
-    public function removeOutputsOf(int $pid): int
+    public function removeOutputsOf(int $pid): RemovedOutputs
     {
         if ($pid <= 0) {
-            return 0;
+            return new RemovedOutputs();
         }
         $rows = $this->tempFiles->recordedBy($pid)->log($this->resultHandler, __METHOD__);
 
-        return $rows->isFailure() ? 0 : $this->remove($rows->getValue());
+        return $rows->isFailure() ? new RemovedOutputs() : $this->remove($rows->getValue());
     }
 
     /**
@@ -70,7 +71,7 @@ class EndedOutputTemps
             return 0;
         }
 
-        return $this->remove(array_filter($rows->getValue(), static fn(int $pid): bool => $pid > 0));
+        return $this->remove(array_filter($rows->getValue(), static fn(int $pid): bool => $pid > 0))->count();
     }
 
     /**
@@ -82,24 +83,25 @@ class EndedOutputTemps
     {
         $rows = $this->tempFiles->abandonedBefore($cutoff)->log($this->resultHandler, __METHOD__);
 
-        return $rows->isFailure() ? 0 : $this->remove($rows->getValue());
+        return $rows->isFailure() ? 0 : $this->remove($rows->getValue())->count();
     }
 
     /**
      * @param array<string, int> $rows The recorded files, as `path => pid`.
      */
-    private function remove(array $rows): int
+    private function remove(array $rows): RemovedOutputs
     {
         if ($rows === []) {
-            return 0;
+            return new RemovedOutputs();
         }
         $heldResult = $this->heldOutputTemps->heldPathKeys()->log($this->resultHandler, __METHOD__);
         if ($heldResult->isFailure()) {
-            return 0;
+            return new RemovedOutputs();
         }
         $held = $heldResult->getValue();
 
-        $removed = 0;
+        $files = 0;
+        $pictureFolders = 0;
         foreach ($rows as $path => $pid) {
             if ($pid > 0 && ProcessUtils::isAlive($pid)) {
                 continue;
@@ -121,11 +123,22 @@ class EndedOutputTemps
             }
 
             if (TempDirectoryNames::isMoveFinishingName(basename($path))) {
-                $removed += $this->settleSetAsideSource($path);
+                $files += $this->settleSetAsideSource($path);
                 continue;
             }
 
-            if (is_file($phpPath) && !@unlink($phpPath)) {
+            $isFolder = is_dir($phpPath);
+            if ($isFolder) {
+                // A folder is removed only when it is a Tesseract read's folder of pictures, with
+                // the files it holds, and any other keeps what it holds and its row.
+                if (!TempDirectoryNames::isOcrPicturesDirectory($path)) {
+                    continue;
+                }
+                if (!self::removeOcrPicturesDirectory($path)) {
+                    $this->logger->warning('Could not remove an abandoned temp folder: ' . LogText::path($path), LogCategory::forClass(self::class));
+                    continue;
+                }
+            } elseif (is_file($phpPath) && !@unlink($phpPath)) {
                 $this->logger->warning('Could not remove an abandoned temp file: ' . LogText::path($path), LogCategory::forClass(self::class));
                 continue;
             }
@@ -135,11 +148,32 @@ class EndedOutputTemps
             if (TempDirectoryNames::isOutputTempDirectory($directory)) {
                 @rmdir(WindowsLongPath::forPhp($directory));
             }
-            $removed++;
+            $isFolder ? $pictureFolders++ : $files++;
             $this->logger->debug('Removed abandoned output temp file: ' . LogText::path($path), LogCategory::forClass(self::class));
         }
 
-        return $removed;
+        return new RemovedOutputs($files, $pictureFolders);
+    }
+
+    /**
+     * Deletes a Tesseract read's folder of pictures, the files directly in it and then the folder,
+     * and answers whether it is gone. A folder of any other name is left as it is, and so is a
+     * folder inside it, which keeps the folder too, because a folder of pictures holds none.
+     */
+    public static function removeOcrPicturesDirectory(string $path): bool
+    {
+        if (!TempDirectoryNames::isOcrPicturesDirectory($path)) {
+            return false;
+        }
+        $phpPath = WindowsLongPath::forPhp($path);
+        foreach (@FolderListing::scan($phpPath) ?: [] as $name) {
+            $file = $phpPath . DIRECTORY_SEPARATOR . $name;
+            if ($name !== '.' && $name !== '..' && is_file($file)) {
+                @unlink($file);
+            }
+        }
+
+        return @rmdir($phpPath) || !is_dir($phpPath);
     }
 
     /**

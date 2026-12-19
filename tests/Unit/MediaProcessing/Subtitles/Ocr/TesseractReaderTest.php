@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Ocr;
 
+use App\Config\SettingsRegistry;
+use App\Core\Files\OutputRoom;
+use App\Core\Files\OutputTempPathProvider;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
@@ -30,7 +33,7 @@ final class TesseractReaderTest extends TestCase
     {
         $texts = ['', 'First line', '', "Two\nlines", ''];
 
-        $read = $this->reader($texts)->read(array_map(static fn(int $i): PictureCue => self::cue($i), array_keys($texts)), 'eng', '/models');
+        $read = $this->reader($texts)->read(array_map(static fn(int $i): PictureCue => self::cue($i), array_keys($texts)), 'eng', '/models', '/tmp/Movie.sup');
 
         self::assertTrue($read->isSuccess(), $read->getMessage());
         self::assertSame($texts, $read->getValue());
@@ -40,10 +43,78 @@ final class TesseractReaderTest extends TestCase
     {
         $texts = ['One', 'Two', 'Three'];
 
-        $read = $this->reader($texts)->read(array_map(static fn(int $i): PictureCue => self::cue($i), array_keys($texts)), 'eng', '/models');
+        $read = $this->reader($texts)->read(array_map(static fn(int $i): PictureCue => self::cue($i), array_keys($texts)), 'eng', '/models', '/tmp/Movie.sup');
 
         self::assertTrue($read->isSuccess(), $read->getMessage());
         self::assertSame($texts, $read->getValue());
+    }
+
+    /**
+     * With 5 MB free in the temp folder, a track copy of 1 MB passed its check, and the pictures of
+     * the cues then filled the disk part way through a batch. The pictures of the largest batch ask
+     * for their room first, by the rule every output keeps, so nothing is written and Tesseract does
+     * not run.
+     */
+    public function testAFullTempDiskRefusesThePicturesBeforeAnyIsWritten(): void
+    {
+        // 150 cues of 600 by 80 pixels: a batch of 100 pictures of 640 by 120 is about 7.3 MB.
+        $cues = array_map(static fn(int $i): PictureCue => new PictureCue($i * 1000, $i * 1000 + 900, 600, 80, str_repeat("\x80", 600 * 80)), range(0, 149));
+        $temp = $this->createTemporaryDirectory('tesseract-full');
+        $ran = false;
+        $reader = $this->reader([], $temp, static fn(): float => 5.0 * 1024 * 1024, static function () use (&$ran): void {
+            $ran = true;
+        });
+
+        $read = $reader->read($cues, 'eng', '/models', '/media/Movie (2020)/Movie (2020).mkv');
+
+        self::assertTrue($read->isFailure());
+        $why = $read->getCause()?->getMessage() ?? '';
+        self::assertStringContainsString('has 5 MB free, less than the 7 MB the folder of pictures that Tesseract reads for', $why);
+        self::assertStringContainsString('Movie (2020).mkv needs, so it was not written.', $why);
+        self::assertFalse($ran, 'Tesseract ran although its pictures had no room.');
+        self::assertSame([], glob($temp . '/*/ocr-*') ?: []);
+    }
+
+    /** A batch of pictures needs only its own size, as every picture Tabularr writes does. */
+    public function testSmallPicturesNeedOnlyTheirOwnSize(): void
+    {
+        $texts = ['One', 'Two'];
+        $needed = 0;
+        foreach ([0, 1] as $i) {
+            $needed += strlen(self::cue($i)->pgm());
+        }
+        self::assertLessThan(SettingsRegistry::TEMP_FREE_SPACE_MARGIN_BYTES / 100, $needed);
+        // The pictures, their list, and a few kilobytes, far below the 256 MB a large output keeps free.
+        $reader = $this->reader($texts, null, static fn(): float => (float) ($needed + 4096));
+
+        $read = $reader->read([self::cue(0), self::cue(1)], 'eng', '/models', '/tmp/Movie.sup');
+
+        self::assertTrue($read->isSuccess(), $read->getMessage());
+    }
+
+    /**
+     * A stopped run is ended by a signal before it cleans up, so the folder of pictures is recorded
+     * as an output of the file being read while Tesseract reads, which lets the stop delete it at
+     * once, and the record is given back when the read deletes the folder itself.
+     */
+    public function testTheFolderOfPicturesIsRecordedWhileTesseractReadsAndGivenBackAfter(): void
+    {
+        $recorded = [];
+        $temps = $this->createMock(OutputTempPathProvider::class);
+        $temps->expects(self::once())->method('recordWritten')->willReturnCallback(static function (string $path, string $source) use (&$recorded): void {
+            self::assertDirectoryExists($path);
+            self::assertStringStartsWith('ocr-', basename($path));
+            $recorded = [$path, $source];
+        });
+        $temps->expects(self::once())->method('release')->willReturnCallback(static function (string $path) use (&$recorded): void {
+            self::assertSame($recorded[0] ?? null, $path);
+            self::assertDirectoryDoesNotExist($path);
+        });
+
+        $read = $this->reader(['One'], null, null, null, $temps)->read([self::cue(0)], 'eng', '/models', '/media/Movie.mkv');
+
+        self::assertTrue($read->isSuccess(), $read->getMessage());
+        self::assertSame('/media/Movie.mkv', $recorded[1] ?? null);
     }
 
     /**
@@ -52,18 +123,23 @@ final class TesseractReaderTest extends TestCase
      * The runner hands back the output trimmed of the characters PHP 8.6 trims, a form feed included.
      *
      * @param list<string> $texts
+     * @param null|callable(string): float $freeSpace The temp disk's free bytes, plenty when null.
+     * @param null|\Closure(): void $onRun Called each time Tesseract runs, so a test sees whether it ran.
      */
-    private function reader(array $texts): TesseractReader
+    private function reader(array $texts, ?string $temp = null, ?callable $freeSpace = null, ?\Closure $onRun = null, ?OutputTempPathProvider $temps = null): TesseractReader
     {
-        $runner = new class ($texts) extends CommandRunner {
+        $runner = new class ($texts, $onRun) extends CommandRunner {
             private string $answer = '';
 
             /** @param list<string> $texts */
-            public function __construct(private readonly array $texts) {}
+            public function __construct(private readonly array $texts, private readonly ?\Closure $onRun) {}
 
             #[Override]
             public function run(CommandLine $command, ?array $environment = null, bool $logDebug = true, ?int $timeoutSeconds = null, int $maxOutputBytes = 0): Result
             {
+                if ($this->onRun !== null) {
+                    ($this->onRun)();
+                }
                 $argv = $command->argv();
                 $separator = "\f";
                 foreach ($argv as $index => $argument) {
@@ -90,8 +166,10 @@ final class TesseractReaderTest extends TestCase
         return new TesseractReader(
             ToolPaths::offPath(),
             $runner,
-            TempPathProviderFactory::under($this->createTemporaryDirectory('tesseract-reader')),
+            TempPathProviderFactory::under($temp ?? $this->createTemporaryDirectory('tesseract-reader')),
             new ResultHandler(FileTransferFactory::silentLogger()),
+            new OutputRoom($freeSpace ?? static fn(): float => 1e12),
+            $temps ?? self::createStub(OutputTempPathProvider::class),
         );
     }
 

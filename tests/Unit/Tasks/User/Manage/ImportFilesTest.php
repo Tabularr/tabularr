@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\User\Manage;
 
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
+use App\Core\Files\FileTransfer;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
@@ -153,6 +154,48 @@ final class ImportFilesTest extends TestCase
     }
 
     /**
+     * A script that imports a new series through the API names its folder before the folder is
+     * made, which failed "Destination is not inside a library path", so a destination inside a
+     * library is taken whether or not it exists yet, and the import makes it.
+     */
+    public function testADestinationFolderInsideALibraryThatIsNotMadeYetIsMade(): void
+    {
+        $src = $this->makeFile('drop/a.mkv');
+        $declared = $this->libRoot . DIRECTORY_SEPARATOR . 'New Show (2026)' . DIRECTORY_SEPARATOR . 'Season 01';
+        $newPath = $declared . DIRECTORY_SEPARATOR . 'a.mkv';
+        $this->seed(ImportPlan::MODE_COPY, $src, $newPath, $declared);
+
+        $outcome = $this->runImport($src);
+
+        self::assertTrue($outcome->changed);
+        self::assertFileExists($newPath);
+    }
+
+    /**
+     * A folder not made yet is inside a library only when the nearest folder above it that exists
+     * is, so a folder outside every library, or one that walks out of a library through `..`, is
+     * still refused and nothing is made.
+     */
+    public function testADestinationNotMadeYetOutsideEveryLibraryIsRefused(): void
+    {
+        $src = $this->makeFile('drop/a.mkv');
+        foreach ([
+            $this->tmp . DIRECTORY_SEPARATOR . 'outside' . DIRECTORY_SEPARATOR . 'New Show',
+            $this->libRoot . DIRECTORY_SEPARATOR . 'New Show' . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'escaped',
+        ] as $declared) {
+            $newPath = $declared . DIRECTORY_SEPARATOR . 'a.mkv';
+            $this->seed(ImportPlan::MODE_COPY, $src, $newPath, $declared);
+
+            $result = $this->task()->processItem($this->taskRunFile($src));
+
+            self::assertTrue($result->isFailure());
+            self::assertStringStartsWith('The destination folder is outside every library', $result->getMessage());
+            self::assertDirectoryDoesNotExist($declared);
+        }
+        self::assertDirectoryDoesNotExist($this->tmp . DIRECTORY_SEPARATOR . 'escaped');
+    }
+
+    /**
  * A destination outside every library is a FAILURE, not a skip. Reported as a skip,
  * a whole import of files nobody can find would finish green.
  */
@@ -167,7 +210,7 @@ final class ImportFilesTest extends TestCase
         $result = $this->task()->processItem($this->taskRunFile($src));
 
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString('not inside a library path', $result->getMessage());
+        self::assertStringStartsWith('The destination folder is outside every library', $result->getMessage());
         self::assertFileDoesNotExist($newPath);
     }
 
@@ -374,6 +417,53 @@ final class ImportFilesTest extends TestCase
         self::assertFileDoesNotExist($newPath);
     }
 
+    /**
+     * A copy import asks the library's disk for the room of its copy first, as every output asks,
+     * so a video keeps the margin free beside it and a disk without it is refused with the sentence
+     * that names its folder.
+     */
+    public function testACopyImportToADiskWithoutRoomIsRefused(): void
+    {
+        $src = $this->makeFile('drop/a.mkv');
+        $newPath = $this->libRoot . DIRECTORY_SEPARATOR . 'a.mkv';
+        $this->seed(ImportPlan::MODE_COPY, $src, $newPath);
+
+        $result = $this->task(engine: FileTransferFactory::sameDeviceWithFreeSpace((float) (filesize($src) + 1024 * 1024)))->processItem($this->taskRunFile($src));
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('and Tabularr keeps 256 MB free beside each output it writes, so the copy of', (string) $result->getCause()?->getMessage());
+        self::assertFileDoesNotExist($newPath);
+        self::assertFileExists($src);
+    }
+
+    /** A move to another drive is a copy, so it asks the same, and the source stays. */
+    public function testAMoveImportToAnotherDriveWithoutRoomIsRefused(): void
+    {
+        $src = $this->makeFile('drop/a.mkv');
+        $newPath = $this->libRoot . DIRECTORY_SEPARATOR . 'a.mkv';
+        $this->seed(ImportPlan::MODE_MOVE, $src, $newPath);
+
+        $result = $this->refusingToRename(free: (float) (filesize($src) + 1024 * 1024))->processItem($this->taskRunFile($src));
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('and Tabularr keeps 256 MB free beside each output it writes, so the copy of', (string) $result->getCause()?->getMessage());
+        self::assertFileDoesNotExist($newPath);
+        self::assertFileExists($src);
+    }
+
+    /** A move on one drive is a rename, which needs no room, so a full disk takes it. */
+    public function testAMoveImportOnOneDriveNeedsNoRoom(): void
+    {
+        $src = $this->makeFile('drop/a.mkv');
+        $newPath = $this->libRoot . DIRECTORY_SEPARATOR . 'a.mkv';
+        $this->seed(ImportPlan::MODE_MOVE, $src, $newPath);
+
+        $result = $this->task(engine: FileTransferFactory::sameDeviceWithFreeSpace(0.0))->processItem($this->taskRunFile($src));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertFileExists($newPath);
+    }
+
     public function testADryRunWritesNothing(): void
     {
         $src = $this->makeFile('drop/a.mkv');
@@ -480,7 +570,7 @@ final class ImportFilesTest extends TestCase
         self::assertTrue($result->isFailure());
         $report = \App\Tasks\Batch\Results\FileReport::failure($result);
         self::assertSame(match ($case) {
-            'outside library' => 'Destination is not inside a library path',
+            'outside library' => 'The destination folder is outside every library',
             'outside plan' => "Entry lands outside the plan's destination folder",
             'folder failure' => 'Could not create the destination folder',
             'wrong plan' => 'Plan is missing or of the wrong type',
@@ -808,6 +898,7 @@ final class ImportFilesTest extends TestCase
         ?TaskHandler $taskHandler = null,
         ?ProcessState $processState = null,
         ?TaskDeadline $deadline = null,
+        ?FileTransfer $engine = null,
     ): ImportFiles {
         $config = self::createStub(Config::class);
         $runOptions = self::createStub(RunOptions::class);
@@ -832,7 +923,7 @@ final class ImportFilesTest extends TestCase
             $this->registry,
             $guard,
             $broadcaster ?? self::createStub(LibraryChangeBroadcaster::class),
-            $this->guardedTransfer($this->tmp, FileTransferFactory::sameDevice()),
+            $this->guardedTransfer($this->tmp, $engine ?? FileTransferFactory::sameDevice()),
             namePlanner: new \App\Tasks\Plans\FileOperationNamePlanner($policy ?? \Tests\Support\Config\FixedLongNameConfig::policy(), self::createStub(\App\Core\Utils\ResultHandler::class)),
             processState: $processState ?? new ProcessState(),
             importLauncher: $this->launcher($config, $taskHandler),
@@ -903,7 +994,7 @@ final class ImportFilesTest extends TestCase
         self::assertSame([], array_values(array_diff(scandir($this->libRoot) ?: [], ['.', '..'])), 'nothing reached the library');
     }
 
-    private function refusingToRename(bool $copyFails = false): ImportFiles
+    private function refusingToRename(bool $copyFails = false, ?float $free = null): ImportFiles
     {
         $config = self::createStub(Config::class);
         $runOptions = self::createStub(RunOptions::class);
@@ -924,7 +1015,7 @@ final class ImportFilesTest extends TestCase
                 self::createStub(ResultHandler::class),
             ),
             self::createStub(LibraryChangeBroadcaster::class),
-            $this->guardedTransfer($this->tmp, FileTransferFactory::crossDevice($copyFails)),
+            $this->guardedTransfer($this->tmp, $free === null ? FileTransferFactory::crossDevice($copyFails) : FileTransferFactory::crossDeviceWithFreeSpace($free)),
             namePlanner: new \App\Tasks\Plans\FileOperationNamePlanner(\Tests\Support\Config\FixedLongNameConfig::policy(), self::createStub(\App\Core\Utils\ResultHandler::class)),
             processState: new ProcessState(),
             importLauncher: $this->launcher($config),

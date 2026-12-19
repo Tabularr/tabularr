@@ -15,7 +15,8 @@ use App\Core\Models\MessageAudience;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\ResultHandler;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Libraries\LibraryEditLock;
+use App\Library\Services\LibrariesAndConnectionsSave;
 use App\Library\Watch\WatcherCapability;
 use App\Scheduling\Models\Schedule;
 use App\Scheduling\Models\ScheduleCadence;
@@ -63,7 +64,7 @@ final readonly class SetupSchedules
         private ScheduleRepository       $scheduleRepository,
         private ScheduleSeeder           $scheduleSeeder,
         private LibraryRegistry          $libraryRegistry,
-        private LibraryConfigSyncService $libraryConfigSyncService,
+        private LibrariesAndConnectionsSave $librariesAndConnectionsSave,
         private NetworkShareLookup       $networkShareLookup,
         private WatcherCapability        $watcherCapability,
         private Config                   $config,
@@ -71,6 +72,7 @@ final readonly class SetupSchedules
         private ScheduleClock            $scheduleClock,
         private ResultHandler            $resultHandler,
         private UnschedulableTaskSchedules $unschedulable,
+        private LibraryEditLock          $libraryEditLock,
     ) {}
 
     /**
@@ -332,11 +334,23 @@ final readonly class SetupSchedules
 
     /**
      * Turns Monitoring on or off for every library folder through the library save, which
-     * starts the background runner that watches them.
+     * starts the background runner that watches them. It holds the edit lock of the libraries
+     * from their read to their save, as an edit on the Settings → Libraries page does, so a
+     * library another page adds or changes in the same moment is not saved over.
      *
      * @return Result<mixed>
      */
     private function setMonitoring(bool $on): Result
+    {
+        return $this->libraryEditLock->hold(fn(): Result => $this->setMonitoringUnderLock($on));
+    }
+
+    /**
+     * {@see setMonitoring()} once it holds the edit lock.
+     *
+     * @return Result<mixed>
+     */
+    private function setMonitoringUnderLock(bool $on): Result
     {
         $libraries = [];
         foreach ($this->libraryRegistry->getLibraries() as $library) {
@@ -352,7 +366,7 @@ final readonly class SetupSchedules
             $libraries[] = $entry;
         }
 
-        return $this->libraryConfigSyncService->saveLibraries($libraries)->asAnswer()->log($this->resultHandler, __METHOD__);
+        return $this->librariesAndConnectionsSave->saveLibraries($libraries)->asAnswer()->log($this->resultHandler, __METHOD__);
     }
 
     private function schedule(string $systemKey): ?Schedule

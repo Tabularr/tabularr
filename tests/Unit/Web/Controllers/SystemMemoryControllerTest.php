@@ -182,7 +182,7 @@ final class SystemMemoryControllerTest extends TestCase
 
         $this->controller->releaseMemoryJson(new Request('POST', '/ui/system/memory/release'));
 
-        self::assertNotNull((new RunnerReleaseRequest($this->runnerRequestPath))->askedAt());
+        self::assertNotNull((new RunnerReleaseRequest($this->runnerRequestPath))->latest());
     }
 
     /**

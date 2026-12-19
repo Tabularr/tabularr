@@ -158,7 +158,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
             $resultHandler,
             $mediainfoService,
             $splitter,
-            \Tests\Support\SplitCutFinderFactory::with($detector, $ffprobe, $faint),
+            \Tests\Support\SplitCutFinderFactory::with($detector, $ffprobe ?? self::keyframeEverySecond(), $faint),
             $resolver ?? $this->resolverParsingFromTheFilename(),
             new SplitSegmentNamer(),
             $trashPaths ?? $this->trashPaths(),
@@ -172,6 +172,22 @@ final class SplitMultiEpisodeFileTest extends TestCase
             new \App\Tasks\Plans\TaskPlanRegistry(),
             $series ?? \Tests\Support\SeriesEpisodeLengths::unknown(),
         );
+    }
+
+    /**
+     * An ffprobe that finds no chapter mark and a keyframe at every whole second, as a video with a
+     * short group of pictures has, so a part starts near its cut and its row says nothing of how far.
+     */
+    private static function keyframeEverySecond(): \App\MediaProcessing\Pipeline\Processors\FfprobeClient
+    {
+        $probe = self::createStub(\App\MediaProcessing\Pipeline\Processors\FfprobeClient::class);
+        $probe->method('chapterStarts')->willReturn(Result::successWithArray([]));
+        $probe->method('keyframeTimes')->willReturnCallback(static fn(string $path, float $from, float $to): Result => Result::successWithArray([
+            'times' => array_map(floatval(...), range((int) ceil($from), (int) floor($to))),
+            'frame' => 0.04,
+        ]));
+
+        return $probe;
     }
 
     /**

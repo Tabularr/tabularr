@@ -42,9 +42,16 @@ enum ConnectionProperty: string
     case ServerChangedFrom = 'mediaserver.changed_from';
 
     /**
-     * Set on a connection that left without anyone choosing it, with what it holds: one that an
-     * earlier version found missing from config.json, or one whose key a two-store import gave
-     * another type. It goes when the connection is added again or its data is cleared.
+     * Set by a version before the database was the one store of the connections on a connection
+     * that left without anyone choosing it, with what it holds. No version sets it now, and
+     * {@see ConnectionRepository::bringBackHidden()} brings each such connection back turned off.
      */
     case MissingFromConfig = 'config.missing';
+
+    /**
+     * The connection key a connection had before an import gave the key to another service, which
+     * turned this one off, so an import that names the key with this connection's type again gives
+     * the key back to it, with its data.
+     */
+    case KeptFrom = 'config.kept_from';
 }

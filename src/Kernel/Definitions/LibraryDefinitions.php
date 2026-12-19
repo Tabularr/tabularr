@@ -48,7 +48,7 @@ use App\Library\Scanner\ShareMountPoints;
 use App\Library\Scanner\UnreadableFileRecord;
 use App\Library\Scanner\UnreadableLibraryPathHealthCheck;
 use App\Library\Scanner\UnreadableScanPathRepository;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsSave;
 use App\Library\Services\LiveFileRegistrar;
 use App\Library\TitleTags\ChangedTitleTagQueue;
 use App\Library\TitleTags\Remote\RemoteTagGateway;
@@ -176,7 +176,8 @@ final class LibraryDefinitions
                 ->constructorParameter('nfoForcedRead', get(\App\Nfo\Scan\NfoForcedRead::class))
                 ->constructorParameter('titleKindFill', get(\App\Library\Identity\TitleKindFill::class))
                 ->constructorParameter('owedTitleReads', get(\App\Library\Scanner\ScanOwedTitleReads::class))
-                ->constructorParameter('emptiedTitleHandover', get(\App\Library\Identity\EmptiedTitleHandover::class)),
+                ->constructorParameter('emptiedTitleHandover', get(\App\Library\Identity\EmptiedTitleHandover::class))
+                ->constructorParameter('mediaFiles', get(\App\Library\Files\MediaFileRepository::class)),
             \App\Library\Scanner\ScanProgressReporterFactory::class => autowire()
                 ->constructorParameter('libraryRegistry', get(\App\Config\Registry\LibraryRegistry::class))
                 ->constructorParameter('nfoWalks', get(\App\Nfo\Scan\NfoWalkFactory::class)),
@@ -260,8 +261,8 @@ final class LibraryDefinitions
             MigrationCoordinator::class      => autowire(),
             RowUpdatePublisherFactory::class => autowire(),
             // An explicit closure, because it constructs a fresh ConfigNormalizer inline.
-            LibraryConfigSyncService::class => factory(function (Container $container) {
-                return new LibraryConfigSyncService(
+            LibrariesAndConnectionsSave::class => factory(function (Container $container) {
+                return new LibrariesAndConnectionsSave(
                     self::resolve($container, Config::class),
                     self::resolve($container, AppSettingsRepository::class),
                     self::resolve($container, LibraryRepository::class),
@@ -292,11 +293,12 @@ final class LibraryDefinitions
                 self::resolve($container, \App\Connections\Registry\ConnectionRegistry::class),
                 self::resolve($container, \App\Config\Registry\LibraryRegistry::class),
                 self::resolve($container, LibraryRepository::class),
-                self::resolve($container, LibraryConfigSyncService::class),
+                self::resolve($container, LibrariesAndConnectionsSave::class),
                 self::resolve($container, \App\Library\Files\MediaFileScopeRepository::class),
                 self::resolve($container, \App\Library\Cleanup\BulkDeletionGuard::class),
                 self::resolve($container, VersionedCache::class),
                 self::resolve($container, ResultHandler::class),
+                self::resolve($container, \App\Core\Logging\LoggerInterface::class),
             )),
             \App\Library\Services\LibrariesAndConnectionsStart::class => autowire(),
             \App\Library\Services\LibrariesKeptAside::class => autowire(),

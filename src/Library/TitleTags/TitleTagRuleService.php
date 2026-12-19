@@ -819,6 +819,7 @@ final class TitleTagRuleService implements ChangedTitleTagQueue
                 unknownSample: $unknownSample->getValue(),
                 unknownReasons: $match->getValue()->unknownReasons,
                 explanation: self::explain($rule, $match->getValue()->conditionsText),
+                waitingTitleIds: $match->getValue()->waitingTitleIds,
             ),
             'Title tag rule preview ready.',
             LogLevel::Debug,

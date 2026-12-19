@@ -18,6 +18,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Contracts\LibraryScannerInterface;
 use App\Library\Contracts\ScanProgressListener;
 use App\Library\Factories\LibraryOptionsFactory;
+use App\Library\Files\MediaFileRepository;
 use App\Library\Identity\EmptiedTitleHandover;
 use App\Library\Identity\TitleKindFill;
 use App\Library\Identity\TitleMerges;
@@ -70,6 +71,9 @@ class LibraryScanner implements LibraryScannerInterface
     /** @var array<string, list<string>> */
     private array $lastMoveDestinations = [];
 
+    /** @var list<string> */
+    private array $lastHeldMoveDestinations = [];
+
     public function __construct(
         private readonly LoggerInterface            $logger,
         private readonly LibraryOptionsFactory $libraryOptionsFactory,
@@ -95,6 +99,8 @@ class LibraryScanner implements LibraryScannerInterface
         private readonly ?TitleKindFill             $titleKindFill = null,
         private readonly ?ScanOwedTitleReads        $owedTitleReads = null,
         private readonly ?EmptiedTitleHandover      $emptiedTitleHandover = null,
+        /** Reads whether a title folder files went to held files before. Without it, none did. */
+        private readonly ?MediaFileRepository       $mediaFiles = null,
     ) {
         $this->rowUpdatePublisher = $rowUpdatePublisher ?? new NullRowUpdatePublisher();
         $this->progressListener = new NullScanProgressListener();
@@ -158,6 +164,19 @@ class LibraryScanner implements LibraryScannerInterface
     public function moveDestinations(): array
     {
         return $this->lastMoveDestinations;
+    }
+
+    /**
+     * The title folders of {@see moveDestinations()} that hold a file that did not arrive in the
+     * last successful scan, so they were there with files before it, as a series folder another
+     * program moved episodes into is. A folder that holds nothing but the files the scan added or
+     * found moved in, such as a folder renamed whole, is not among them.
+     *
+     * @return list<string>
+     */
+    public function heldMoveDestinations(): array
+    {
+        return $this->lastHeldMoveDestinations;
     }
 
     /** @return list<string> Changed-title ledger from the last successful scan. */
@@ -288,6 +307,7 @@ class LibraryScanner implements LibraryScannerInterface
         $this->lastChangedTitlePaths = [];
         $this->lastSidecarOnlyTitlePaths = [];
         $this->lastMoveDestinations = [];
+        $this->lastHeldMoveDestinations = [];
 
         if (!$gates->hasAnyGateEnabled()) {
             return Result::invalidArgumentFailure(
@@ -573,8 +593,31 @@ class LibraryScanner implements LibraryScannerInterface
         $this->lastChangedTitlePaths = $state->getChangedTitlePaths();
         $this->lastSidecarOnlyTitlePaths = $state->sidecarOnlyTitlePaths();
         $this->lastMoveDestinations = $state->getMoveDestinations();
+        $this->lastHeldMoveDestinations = $this->heldBefore($this->lastMoveDestinations, $state->arrivedFileIds());
 
         return Result::successWithObject($state->stats(), 'Scan complete.', LogLevel::Debug)->withCategory(LogChannel::LIBRARY_SCAN);
+    }
+
+    /**
+     * The title folders files went to that hold a live file whose row did not arrive in this scan.
+     *
+     * @param array<string, list<string>> $destinations
+     * @param array<int, true> $arrived
+     * @return list<string>
+     */
+    private function heldBefore(array $destinations, array $arrived): array
+    {
+        if ($this->mediaFiles === null || $destinations === []) {
+            return [];
+        }
+        $held = [];
+        foreach (array_unique(array_merge(...array_values($destinations))) as $folder) {
+            if ($this->mediaFiles->holdsLiveFileOtherThan($folder, $arrived)) {
+                $held[] = $folder;
+            }
+        }
+
+        return $held;
     }
 
     /**

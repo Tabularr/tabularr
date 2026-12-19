@@ -12,14 +12,14 @@ use App\MediaProcessing\Subtitles\Fixing\EnglishOcrPatterns;
  * English text takes Fix Subtitles' four repairs of a capital I, which {@see EnglishOcrPatterns}
  * holds for both, and the repairs measured on 5,256 cues of real English Blu-ray subtitles on
  * 2026-12-17. Italian text takes the repair of Io, which Tesseract reads as lo, French text the
- * repair of a speaker's star read as x, and Greek text is made monotonic, because Tesseract writes
- * polytonic marks modern Greek does not use. Text of every language takes the repairs of the music
- * note, because Tesseract has no music note in any model and reads one as another sign whatever the
- * language. Each repair was kept only where it changed no cue that was already right on the cues
- * it was tuned on. The repairs of the music note, of French, of a DVB dash, and of Ian also change
- * no line of 400,000 typed subtitle lines of each of the twelve languages Tabularr installs a model
- * for, whole or wrapped into two lines, apart from the Ian of English names that an earlier reading
- * of a picture wrote as lan.
+ * repairs of Il read as two bars and of a speaker's star read as x, and Greek text is made
+ * monotonic, because Tesseract writes polytonic marks modern Greek does not use. Text of every
+ * language takes the repairs of the music note, because Tesseract has no music note in any model
+ * and reads one as another sign whatever the language. Each repair was kept only where it changed
+ * no cue that was already right on the cues it was tuned on. The repairs of the music note, of
+ * French, of a DVB dash, and of Ian also change no line of 400,000 typed subtitle lines of each of
+ * the twelve languages Tabularr installs a model for, whole or wrapped into two lines, apart from
+ * the Ian of English names that an earlier reading of a picture wrote as lan.
  */
 final class OcrRepairs
 {
@@ -28,7 +28,8 @@ final class OcrRepairs
      * a line, after its dialogue dash if it has one and before a letter or a quote, becomes ♪, and
      * so does J, >, », or D at the end of a line that starts with one. A J at the start of a line is
      * a note only when the line also ends with a note sign, because a line of French, Italian, or
-     * Portuguese starts with a J that is a word or part of one, such as J'aime. A » that ends a line
+     * Portuguese starts with a J that is a word or part of one, such as J'aime, but English reads it
+     * as a note either way, as {@see ENGLISH_MUSIC_NOTE} says. A » that ends a line
      * which starts with no note stays, because French closes a quote with it. A line that starts
      * with one of the other signs or letters Tesseract reads a note as, such as +, 0, N, X, or JS,
      * before a capital or a quote, and ends with another, such as », O, U, or QD, has both made
@@ -47,6 +48,23 @@ final class OcrRepairs
     ];
 
     /**
+     * The repair of a note read as J at the start of an English line, before a letter or a quote,
+     * which is made whether or not the line ends with a note, because Tesseract misreads the
+     * closing note of a lyric line as J;, =, or &, or reads none: on 54 English Blu-ray titles read
+     * on 2026-12-18, the 51 lines that open with a J before a word and end with no note sign the
+     * shared rule takes were all lyric lines, whose pictures open with a note. No line of 400,000
+     * typed English lines, whole or wrapped, starts with a J standing alone before a word. It comes before
+     * {@see MUSIC_NOTE}, which then makes a J, >, », or D that ends the line a note too, and both run
+     * again after the English letter repairs, because a J before an I read as | or 1, as in J | was,
+     * stands before a letter only once the I is repaired.
+     *
+     * @var array<non-empty-string, string>
+     */
+    public const array ENGLISH_MUSIC_NOTE = [
+        '/^(-?)\h?J\h+(?=[\p{L}"\'“])/mu' => '$1♪ ',
+    ];
+
+    /**
      * The repair of Italian text: Io, the word for I, read as lo at the start of a cue, after a
      * dialogue dash, or after the end of a sentence, where the word lo would be written Lo.
      *
@@ -57,16 +75,20 @@ final class OcrRepairs
     ];
 
     /**
-     * The repair of French text: the star a French broadcaster sets at the start of a line to mark
-     * who speaks, which Tesseract reads as x or *x before the capital or the dialogue dash that
-     * follows. A line of French starts with a small x before a capital or a spaced dash in no
-     * word, so the x is written as the star the picture shows, as Tesseract writes it when it reads
-     * it right.
+     * The repairs of French text. The word Il, whose capital I and small L Tesseract reads as two
+     * bars, is written Il where two bars stand alone as a word, because no line of 400,000 typed
+     * French lines holds a bar. The star a French broadcaster sets at the start of a line to mark
+     * who speaks, which Tesseract reads as x or *x before the letter or the dialogue dash that
+     * follows, is written as the star the picture shows, as Tesseract writes it when it reads it
+     * right, because no line of those typed lines starts with a small x standing alone before a
+     * letter or a spaced dash. Il comes first, so a star read as x before it is seen before a
+     * letter.
      *
      * @var array<non-empty-string, string>
      */
     public const array FRENCH = [
-        '/^\*?x(?=-\h|\h+-?\h*\p{Lu})/mu' => '*',
+        '/(?<![^\s\-*])\|\|(?=\h)/u' => 'Il',
+        '/^\*?x(?=-\h|\h+-?\h*\p{L})/mu' => '*',
     ];
 
     /**
@@ -98,6 +120,9 @@ final class OcrRepairs
      */
     public static function repair(string $text, string $language, bool $dvb = false): string
     {
+        if ($language === 'eng') {
+            $text = self::apply($text, self::ENGLISH_MUSIC_NOTE);
+        }
         $text = self::apply($text, self::MUSIC_NOTE);
         if ($dvb && in_array($language, self::DVB_HYPHEN_LANGUAGES, true)) {
             $text = self::apply($text, self::DVB);
@@ -118,6 +143,8 @@ final class OcrRepairs
             $text = self::apply($text, $patterns);
         }
         $text = self::apply($text, self::ENGLISH);
+        // The notes again, because a J before an I read as | or 1 meets a letter only once the I is repaired.
+        $text = self::apply(self::apply($text, self::ENGLISH_MUSIC_NOTE), self::MUSIC_NOTE);
 
         return $dvb ? self::apply($text, self::DVB_ENGLISH) : $text;
     }

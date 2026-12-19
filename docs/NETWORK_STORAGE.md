@@ -800,7 +800,7 @@ existing server shows no such step.
 | Containment and listing for a request | `LibraryPathGuard::bounded()` |
 | The media servers that serve a path, and None | `LibraryPath::$mediaServers` then `MediaServerPathPolicy::pathsFor()` |
 | Which media servers hold a path the dialog names | `App\Web\Services\MediaServerFolderCheck` |
-| Which library paths a new media server holds, and adding it to them | `MediaServerFolderCheck::forConnection()`, then `LibraryConfigSyncService::addMediaServerToPaths()` |
+| Which library paths a new media server holds, and adding it to them | `MediaServerFolderCheck::forConnection()`, then `LibrariesAndConnectionsSave::addMediaServerToPaths()` |
 | Whether a Web URL leads to the right service | `App\Web\Services\WebUrlIdentityProbe` (advisory) beside `WebUrlValidator` (blocking) |
 | Matching a Sonarr/Radarr file to yours | `ServarrSyncService::syncFiles()` then `MediaManagerSatelliteRepository::findMediaFileIdAmongPaths()` |
 | Saying a connection matched no files | `ServarrSyncService::warnIfNoFileMatched()` |

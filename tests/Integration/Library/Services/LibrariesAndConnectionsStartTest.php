@@ -19,10 +19,12 @@ use App\Core\Database\Schema\CacheSchema;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteConnectionFactory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Kernel\Definitions;
+use App\Library\Files\MediaFileScopeRepository;
 use App\Library\Services\LibrariesAndConnectionsStart;
 use App\Library\Services\LibrariesKeptAside;
 use App\MediaServer\MediaServerIdentityRefresh;
@@ -47,6 +49,7 @@ final class LibrariesAndConnectionsStartTest extends TestCase
     private string $databaseFolder = '';
     private ?Container $container = null;
     private ?SqliteConnection $db = null;
+    private ?SpyLogger $logger = null;
     private string|false $previousDataDir = false;
 
     protected function setUp(): void
@@ -68,6 +71,7 @@ final class LibrariesAndConnectionsStartTest extends TestCase
         $this->db = null;
         gc_collect_cycles();
         putenv($this->previousDataDir === false ? AppDataRoot::ENV_VAR : AppDataRoot::ENV_VAR . '=' . $this->previousDataDir);
+        AppDataRoot::setSeedConfigPathForTests(null);
         AppDataRoot::resetForTests();
         parent::tearDown();
     }
@@ -127,6 +131,128 @@ final class LibrariesAndConnectionsStartTest extends TestCase
         self::assertArrayNotHasKey('libraries', $config);
         self::assertSame('40', $this->setting(LibrariesKeptAside::KEY_AFFECTED));
         self::assertSame($keptAside, $this->setting(LibrariesKeptAside::KEY_KEPT_FILE));
+    }
+
+    /**
+     * With the Bulk Delete Guard turned off, an update takes out the library config.json left
+     * out, as the version before would have, and keeps nothing aside.
+     */
+    public function testAnUpdateWithTheGuardOffTakesOutTheLibraryConfigJsonLeftOut(): void
+    {
+        $this->writeConfig(4, $this->libraries(['Movies', 'Shows']), $this->connections());
+        $this->open(['library.bulk_delete_guard_percent' => 100]);
+        self::assertTrue($this->start()->run()->isSuccess());
+        $this->addFiles('Shows', 40);
+        $this->addFiles('Movies', 10);
+        $this->writeConfig(4, $this->libraries(['Movies']), $this->connections());
+
+        $started = $this->start()->run();
+
+        self::assertTrue($started->isSuccess(), $started->getMessage());
+        self::assertSame(['movies'], $this->liveLibraries());
+        self::assertSame(10, $this->db()->querySingle('SELECT COUNT(*) FROM media_files WHERE deleted_at IS NULL'));
+        self::assertFileDoesNotExist($this->root . '/' . LibrariesAndConnectionsStart::KEPT_ASIDE_FILE);
+        self::assertArrayNotHasKey('libraries', $this->readJson($this->root . '/config.json'));
+    }
+
+    /**
+     * An update whose removal cannot be counted takes nothing out, because an unmeasured removal
+     * never reads as small enough, and leaves config.json with its blocks for the next start.
+     */
+    public function testAnUpdateWhoseRemovalCannotBeCountedTakesNothingOutAndTriesAgain(): void
+    {
+        $scope = self::createStub(MediaFileScopeRepository::class);
+        $scope->method('countLiveFilesUnderPaths')->willReturn(Result::databaseFailure('database is locked'));
+        $scope->method('countLiveFiles')->willReturn(Result::databaseFailure('database is locked'));
+        $this->writeConfig(4, $this->libraries(['Movies', 'Shows']), $this->connections());
+        $this->open(services: [MediaFileScopeRepository::class => $scope]);
+        self::assertTrue($this->start()->run()->isSuccess());
+        $this->addFiles('Shows', 40);
+        $this->writeConfig(4, $this->libraries(['Movies']), $this->connections());
+
+        self::assertTrue($this->start()->run()->isSuccess(), 'A start goes on, because the libraries the database holds still serve.');
+
+        self::assertNotNull($this->logger);
+        self::assertCount(1, array_filter($this->logger->messagesAt(LogLevel::Error), static fn(string $message): bool => str_contains($message, 'the next start tries again')));
+        self::assertSame(['movies', 'shows'], $this->liveLibraries());
+        self::assertSame(40, $this->db()->querySingle('SELECT COUNT(*) FROM media_files WHERE deleted_at IS NULL'));
+        $config = $this->readJson($this->root . '/config.json');
+        self::assertSame(4, $config['schema_version'] ?? null);
+        self::assertSame(['movies'], array_column(is_array($config['libraries'] ?? null) ? $config['libraries'] : [], 'id'));
+    }
+
+    /**
+     * The first start after an update brings back, turned off and with their data, the connections
+     * the version before stopped using without showing them, after it imports config.json, so each
+     * takes a name no connection config.json brought holds, Settings lists each, the copy holds
+     * it, and the Events page names them.
+     */
+    public function testAnUpdateBringsBackTheConnectionsAnEarlierVersionHid(): void
+    {
+        $this->writeConfig(4, $this->libraries(['Movies', 'Shows']), $this->connections());
+        $this->open();
+        foreach ([
+            "INSERT INTO connections (config_key, name, type, enabled, address, port, api_key, deleted_at, properties_json) VALUES ('sonarr', 'Sonarr', 'sonarr', 1, '127.0.0.1', 9, 'k', '" . self::NOW . "', '{\"config.missing\":{}}')",
+            "INSERT INTO connections (config_key, name, type, enabled, address, port, api_key, deleted_at, properties_json) VALUES ('plex@jellyfin', 'Plex', 'jellyfin', 1, '127.0.0.1', 9, 'k', '" . self::NOW . "', '{\"config.missing\":{}}')",
+        ] as $sql) {
+            self::assertTrue($this->db()->exec($sql), $this->db()->lastErrorMsg());
+        }
+
+        $started = $this->start()->run();
+
+        self::assertTrue($started->isSuccess(), $started->getMessage());
+        self::assertSame(['plex', 'plex-jellyfin', 'radarr', 'sonarr'], $this->liveConnections());
+        self::assertSame(['Plex (Jellyfin)', 'Sonarr'], $this->column('SELECT name FROM connections WHERE enabled = 0 AND deleted_at IS NULL ORDER BY name'));
+        self::assertSame(['plex', 'plex-jellyfin', 'radarr', 'sonarr'], $this->sortedKeys($this->readJson($this->copyPath())['connections'] ?? null));
+        self::assertNotNull($this->logger);
+        self::assertSame(
+            ['An earlier version of Tabularr stopped using Sonarr and Plex without showing them, so Tabularr brought them back, turned off and with their data, and Settings lists Plex as Plex (Jellyfin). Turn them on or delete them in Settings, on the Connections page.'],
+            array_values(array_filter($this->logger->messagesAt(LogLevel::Warning), static fn(string $message): bool => str_starts_with($message, 'An earlier version'))),
+        );
+    }
+
+    /**
+     * A config.json an older install left in the program folder seeds a data root that has none,
+     * and the first start moves its libraries and connections into the database and the copy, as
+     * it moves those of a config.json the data root held.
+     */
+    public function testAConfigJsonInTheProgramFolderBringsItsLibrariesAndConnections(): void
+    {
+        $this->writeConfig(4, $this->libraries(['Movies', 'Shows']), $this->connections());
+        $seed = $this->root . '/program-config.json';
+        self::assertTrue(rename($this->root . '/config.json', $seed));
+        AppDataRoot::setSeedConfigPathForTests($seed);
+        $this->open();
+
+        $started = $this->start()->run();
+
+        self::assertTrue($started->isSuccess(), $started->getMessage());
+        self::assertSame(['movies', 'shows'], $this->liveLibraries());
+        self::assertSame(['plex', 'radarr'], $this->liveConnections());
+        $config = $this->readJson($this->root . '/config.json');
+        self::assertSame(5, $config['schema_version'] ?? null);
+        self::assertArrayNotHasKey('libraries', $config);
+        self::assertSame(['plex', 'radarr'], $this->sortedKeys($this->readJson($this->copyPath())['connections'] ?? null));
+    }
+
+    /**
+     * A connection an earlier version kept in use under a retired `key@type` ID is no connection in
+     * use until the start brings it back, so the import of config.json does not save it again as a
+     * new connection that is turned on, and it comes back once, turned off.
+     */
+    public function testAnUpdateBringsBackAConnectionUnderARetiredIdOnce(): void
+    {
+        $this->writeConfig(4, $this->libraries(['Movies']), $this->connections());
+        $this->open();
+        self::assertTrue($this->db()->exec("INSERT INTO connections (config_key, name, type, enabled, address, port, api_key, deleted_at, properties_json) VALUES ('emby@jellyfin', 'Emby', 'jellyfin', 1, '127.0.0.1', 9, 'k', NULL, '{}')"), $this->db()->lastErrorMsg());
+
+        $started = $this->start()->run();
+
+        self::assertTrue($started->isSuccess(), $started->getMessage());
+        self::assertSame(['emby-jellyfin:Emby:0', 'plex:Plex:1', 'radarr:Radarr:1'], $this->column("SELECT config_key || ':' || name || ':' || enabled FROM connections WHERE deleted_at IS NULL ORDER BY config_key"));
+        self::assertSame(3, $this->db()->querySingle('SELECT COUNT(*) FROM connections'));
+        self::assertNotNull($this->logger);
+        self::assertSame([], $this->logger->messagesAt(LogLevel::Error));
     }
 
     /** Once the database is the one store, a hand edit of config.json or of the copy changes nothing. */
@@ -222,10 +348,18 @@ final class LibrariesAndConnectionsStartTest extends TestCase
         self::assertSame(4, $this->readJson($this->root . '/config.json')['schema_version'] ?? null, 'Its config.json is left as it was.');
     }
 
-    private function open(): void
+    /**
+     * @param array<string, mixed> $settings the settings the database holds, as a start reads them
+     * @param array<string, mixed> $services services that stand in for the application's own
+     */
+    private function open(array $settings = [], array $services = []): void
     {
         $config = new Config([], $this->root . '/config.json');
+        if ($settings !== []) {
+            $config->setDatabaseSettings($settings);
+        }
         $logger = new SpyLogger();
+        $this->logger = $logger;
         $databasePath = $this->databaseFolder . '/tabularr.db';
         $this->db = new SqliteConnection($databasePath);
         (new SqliteConnectionFactory())->configure($this->db, self::createStub(LoggerInterface::class));
@@ -271,6 +405,9 @@ final class LibrariesAndConnectionsStartTest extends TestCase
             BackgroundSupervisor::class       => $supervisor,
             MediaServerIdentityRefresh::class => self::createStub(MediaServerIdentityRefresh::class),
         ]);
+        if ($services !== []) {
+            $builder->addDefinitions($services);
+        }
         $this->container = $builder->build();
     }
 

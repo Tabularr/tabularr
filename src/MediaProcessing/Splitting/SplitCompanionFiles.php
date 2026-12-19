@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Splitting;
 
+use App\Core\Files\FileTypeService;
 use App\Core\Utils\PathNormalizer;
-use App\Library\Extensions\FileTypeService;
 use App\Library\Rename\SidecarFiles;
 
 /**

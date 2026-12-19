@@ -134,6 +134,15 @@ final readonly class Connection
         return self::isSignedInKey($this->apiKey, $this->signedInKeySha256);
     }
 
+    /**
+     * The ID a connection's name folds to, as `connectionIdFromName()` in app/settings-connections
+     * folds it, so two names that fold to one ID clash on the Connections page.
+     */
+    public static function foldName(string $name): string
+    {
+        return trim(preg_replace('/[^a-z0-9]+/', '_', strtolower(trim($name))) ?? '', '_');
+    }
+
     /** Whether `$sha256` is the record of `$key`, which a sign-in created. */
     public static function isSignedInKey(#[\SensitiveParameter] string $key, string $sha256): bool
     {

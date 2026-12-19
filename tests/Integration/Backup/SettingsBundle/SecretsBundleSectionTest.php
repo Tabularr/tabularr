@@ -15,7 +15,7 @@ use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsSave;
 use App\Notifications\NotificationTargetRepository;
 use App\Tasks\Triggers\TriggerRepository;
 use App\Tasks\User\Subtitles\CleanSubtitleFiles;
@@ -199,7 +199,7 @@ final class SecretsBundleSectionTest extends ControllerDatabaseTest
     {
         $registry = self::createStub(ConnectionRegistry::class);
         $registry->method('getConnections')->willReturn($connections);
-        $sync = self::createStub(LibraryConfigSyncService::class);
+        $sync = self::createStub(LibrariesAndConnectionsSave::class);
         $sync->method('saveConnections')->willReturnCallback(static function (array $payload) use (&$saved, &$events): Result {
             $saved = $payload;
             $events[] = 'connections';

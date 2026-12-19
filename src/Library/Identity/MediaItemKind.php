@@ -19,16 +19,18 @@ namespace App\Library\Identity;
 final class MediaItemKind
 {
     /**
-     * The title's own item, found or created by
-     * {@see MediaIdentityRepository::findOrCreateTitleItem()}. Every file of a movie title lands
-     * on it, the film included, and elsewhere it holds the companions that named no entry.
+     * The line of a film's file for a part, found or created by
+     * {@see MediaIdentityRepository::lineForTitle()}, with the companions that ride it, so two
+     * copies of a film are two such items. Elsewhere it is the title's own item, found or created
+     * by {@see MediaIdentityRepository::findOrCreateTitleItem()}, for the companions that named no
+     * entry.
      */
     public const string TITLE = 'title';
 
     /**
-     * An item linked to an exact ordered entry set, created by
-     * {@see MediaIdentityRepository::findOrCreateEntryItem()}. It is one episode, one track, or
-     * the combined set a multi-episode file carries.
+     * The line of one file linked to an exact ordered entry set, found or created by
+     * {@see MediaIdentityRepository::lineForEntries()}: one episode, one track, or the combined set
+     * a multi-episode file carries. Two copies of an episode are two such items.
      */
     public const string ENTRY = 'entry';
 
@@ -41,10 +43,11 @@ final class MediaItemKind
     public const string DEDICATED = 'dedicated';
 
     /**
-     * One extra of a film, a trailer or a featurette, found or created by
-     * {@see MediaIdentityRepository::findOrCreateExtraItem()} on its title and
-     * `media_items.extra_key`. The key is what lets a returning extra find its item again, and
-     * the extra's companions join it. See docs/MEDIA_IDENTITY.md.
+     * The line of one copy of a film's extra, a trailer or a featurette, found or created by
+     * {@see MediaIdentityRepository::lineForExtra()}. The extra itself is a row of
+     * `media_title_extras`, keyed by its title and `extra_key`, which the line names, so two
+     * copies of a trailer are two lines of one extra, and a returning extra finds its extra again
+     * by the key. The extra's companions ride its first line. See docs/MEDIA_IDENTITY.md.
      */
     public const string EXTRA = 'extra';
 

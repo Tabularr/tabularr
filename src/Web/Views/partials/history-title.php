@@ -25,16 +25,17 @@ use App\Web\Presenters\ViewEscape;
  *
  * @param array{titleId: int, name: string, path: string, found: string, firstFolder: string, historySince: string, lines: list<array{id: int, when: string, sentence: string, who: string, details: list<string>, detailsLabel: string, split: int, mergeAgain: int, blocked: string, log: int}>}|null $model
  * @param string $notice A line saying what an action did, or why it did not.
- * @param bool $failed Whether the notice says an action failed.
+ * @param StatusTone $tone The notice's tone: an error when an action failed, a warning when it was made
+ *     but a step after it was not, such as the Scan & Update that reads the title again.
  */
 
 /** @var array{titleId: int, name: string, path: string, found: string, firstFolder: string, historySince: string, lines: list<array{id: int, when: string, sentence: string, who: string, details: list<string>, detailsLabel: string, split: int, mergeAgain: int, blocked: string, log: int}>}|null $model */
 $model = $model ?? null;
 $notice = Cast::toString($notice ?? '');
-$failed = (bool) ($failed ?? false);
+$tone = ($tone ?? null) instanceof StatusTone ? $tone : StatusTone::Success;
 ?>
 <?php if ($notice !== ''): ?>
-    <?= InlineStatus::html($notice, $failed ? StatusTone::Error : StatusTone::Success, attributes: ['tabindex' => '-1', 'autofocus' => 'autofocus']) ?>
+    <?= InlineStatus::html($notice, $tone, attributes: ['tabindex' => '-1', 'autofocus' => 'autofocus']) ?>
 <?php endif; ?>
 <?php if ($model === null): ?>
     <?= EmptyState::html('This title has no history to show.', icon: Icon::History) ?>

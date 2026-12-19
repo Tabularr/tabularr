@@ -6,7 +6,7 @@ namespace Tests\Integration\Web\Controllers;
 
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsSave;
 use App\Web\Controllers\ConnectionsController;
 use App\Web\Http\Request;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -90,9 +90,9 @@ final class ConnectionsControllerCoverageTest extends SettingsControllerFixture
     public function testFailedPersistenceReturnsTheServiceFailure(string $action): void
     {
         $this->seedConnections();
-        $sync = self::createStub(LibraryConfigSyncService::class);
+        $sync = self::createStub(LibrariesAndConnectionsSave::class);
         $sync->method('saveConnections')->willReturn(Result::databaseFailure('connection storage refused'));
-        $this->replace(LibraryConfigSyncService::class, $sync);
+        $this->replace(LibrariesAndConnectionsSave::class, $sync);
         $controller = $this->service(ConnectionsController::class);
         $request = $this->post('/settings/connections', [
             'id' => 'sonarr', '_prev_id' => 'sonarr', 'type' => 'sonarr', 'address' => 'sonarr.invalid', 'port' => 8989,

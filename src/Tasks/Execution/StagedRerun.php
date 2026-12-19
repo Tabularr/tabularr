@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution;
 
+use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
@@ -11,7 +12,6 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
-use App\Library\Extensions\FileTypeService;
 use App\Library\Files\MediaFileRepository;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Jobs\TaskJob;

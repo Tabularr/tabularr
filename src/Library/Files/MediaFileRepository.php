@@ -1052,7 +1052,7 @@ class MediaFileRepository
      *
      * @param list<int> $mediaTitleIds
      * @param list<string> $primaryMediaExtensions From
-     *        {@see \App\Library\Extensions\FileTypeService::primaryMediaExtensions()}.
+     *        {@see \App\Core\Files\FileTypeService::primaryMediaExtensions()}.
      * @return Result<array<int, list<array{id: int, file_path: string, media_item_id: int}>>>
      */
     public function findLiveCompanionsOnEntrylessItems(array $mediaTitleIds, array $primaryMediaExtensions): Result
@@ -1117,6 +1117,35 @@ class MediaFileRepository
         );
 
         return $found->isSuccess() && $found->getValue() === true;
+    }
+
+    /**
+     * Whether a live file is stored below `$folder` whose row is not one of `$ids`, read as one range
+     * of the live path index that stops at the first such row. A library scan asks it of a title
+     * folder files arrived in, with the rows of the files that arrived, to tell a folder that held
+     * files before from one that holds nothing but what arrived. A failed read answers no, as a
+     * folder that held nothing before.
+     *
+     * @param array<int, true> $ids
+     */
+    public function holdsLiveFileOtherThan(string $folder, array $ids): bool
+    {
+        [$lo, $hi] = PathNormalizer::prefixRange($folder);
+        $found = false;
+        $read = $this->sqliteStatementRunner->fetchUntil(
+            'SELECT id FROM media_files INDEXED BY idx_media_files_sort_file_path
+              WHERE deleted_at IS NULL AND file_path >= :lo AND file_path < :hi',
+            [':lo' => [$lo, SQLITE3_TEXT], ':hi' => [$hi, SQLITE3_TEXT]],
+            'holdsLiveFileOtherThan',
+            static function (array $row) use ($ids, &$found): bool {
+                $found = !isset($ids[RowCast::int($row['id'] ?? null)]);
+
+                return !$found;
+            },
+            LogCategory::forClass(self::class),
+        );
+
+        return $read->isSuccess() && $found;
     }
 
     /**

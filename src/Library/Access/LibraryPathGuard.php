@@ -232,6 +232,31 @@ final class LibraryPathGuard
     }
 
     /**
+     * Whether `$candidate` is a folder inside one of `$roots` once it is made: an existing folder
+     * as {@see isWithin()} answers, or a folder not made yet whose nearest existing folder above it
+     * is inside a root and whose names below that folder are no `.` or `..`, so a script that
+     * imports a new series can name the series folder before it exists. The folder that exists is
+     * resolved on disk, so a link that leads out of every library is refused as it is for
+     * {@see isWithin()}.
+     *
+     * @param list<string> $roots
+     */
+    public function isWithinOnceMade(string $candidate, array $roots): bool
+    {
+        $at = rtrim($candidate, '/\\');
+        for ($steps = 0; $at !== '' && $steps < 256 && !is_dir(WindowsLongPath::forPhp($at)); $steps++) {
+            $name = basename(str_replace('\\', '/', $at));
+            $up = dirname($at);
+            if ($name === '.' || $name === '..' || $up === $at) {
+                return false;
+            }
+            $at = $up;
+        }
+
+        return $at !== '' && $this->isWithin($at, $roots);
+    }
+
+    /**
      * Whether `$folder` is spelled inside a library, as configured or as resolved. It asks the
      * disk nothing about `$folder`, so Upload and Download refuse a folder outside every
      * library before the server reaches it, a share on another computer included.

@@ -52,7 +52,10 @@ authority.
 A restore restores more than the database. The libraries and the connections live in the
 database, so the swap brings them back, and the backup's copy of config.json carries the portable
 preferences, which `App\Backup\ConfigRestoreSection` puts back. A backup from a version that also
-kept the libraries and the connections in config.json brings them from that copy too.
+kept the libraries and the connections in config.json brings them from that copy too. Once the
+restored settings are applied, `RestoredSettings` writes `libraries-and-connections.json` from the
+restored database, so the copy that a new database reads describes the restored libraries and
+connections.
 
 ## What a restore restores
 

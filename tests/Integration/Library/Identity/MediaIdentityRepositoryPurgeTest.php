@@ -182,8 +182,8 @@ final class MediaIdentityRepositoryPurgeTest extends TestCase
         self::assertNotNull($orphanEntry);
         self::assertNotNull($keptEntry);
 
-        $orphanItem = $repo->findOrCreateEntryItem($titleId, [$orphanEntry], 1, $this->now);
-        $keptItem = $repo->findOrCreateEntryItem($titleId, [$keptEntry], 1, $this->now);
+        $orphanItem = $repo->lineForEntries($titleId, [$orphanEntry], 1, $this->now);
+        $keptItem = $repo->lineForEntries($titleId, [$keptEntry], 1, $this->now);
         self::assertTrue($orphanItem->isSuccess());
         self::assertTrue($keptItem->isSuccess());
         $this->seedFile($keptItem->getValue(), '/lib/Show/S01E02.mkv');
@@ -206,6 +206,30 @@ final class MediaIdentityRepositoryPurgeTest extends TestCase
             $this->countRows('media_entry_items', 'media_item_id = ' . $keptItem->getValue()),
             'The surviving item keeps its entry link.',
         );
+        self::assertSame([], $this->rows('PRAGMA foreign_key_check'));
+    }
+
+    /**
+     * A film's extra goes with the last line the purge deletes, as an episode goes with its last
+     * file, and an extra a line of which still holds a file stays.
+     */
+    public function testAnItemPurgeDeletesAnExtraWithItsLastLineAndKeepsOneStillHeld(): void
+    {
+        $repo = $this->repository();
+        $titleId = $this->seedTitle('/lib/Film (2001)');
+        $gone = $repo->lineForExtra($titleId, 'trailers/teaser', $this->now)->getValue();
+        $held = $repo->lineForExtra($titleId, 'trailers/other', $this->now)->getValue();
+        $heldCopy = $repo->newLineForExtra($titleId, 'trailers/other', $this->now)->getValue();
+        self::assertIsInt($gone);
+        self::assertIsInt($held);
+        self::assertIsInt($heldCopy);
+        $this->seedFile($heldCopy, '/lib/Film (2001)/Trailers/Other.mkv');
+
+        $purged = $this->purgeRepository()->deleteOrphanedMediaItems([$gone, $held, $heldCopy]);
+
+        self::assertTrue($purged->isSuccess(), $purged->getMessage());
+        self::assertSame(2, $purged->getValue());
+        self::assertSame(['trailers/other'], array_map(static fn(array $row): string => \App\Core\Utils\RowCast::string($row['extra_key'] ?? null), $this->rows("SELECT extra_key FROM media_title_extras WHERE media_title_id = {$titleId}")));
         self::assertSame([], $this->rows('PRAGMA foreign_key_check'));
     }
 
@@ -282,7 +306,7 @@ final class MediaIdentityRepositoryPurgeTest extends TestCase
         $volumeId = $repo->findOrCreateMediaVolume($titleId, 1, $this->now);
         $entryId = $repo->findOrCreateMediaEntry($titleId, $volumeId, 1, $this->now);
         self::assertNotNull($entryId);
-        $item = $repo->findOrCreateEntryItem($titleId, [$entryId], 1, $this->now);
+        $item = $repo->lineForEntries($titleId, [$entryId], 1, $this->now);
         self::assertTrue($item->isSuccess());
         $this->seedFile($item->getValue(), '/lib/Durable/S01E01.mkv');
         $this->seedEveryTitleDependent($titleId);
@@ -393,6 +417,7 @@ final class MediaIdentityRepositoryPurgeTest extends TestCase
         'tag_mapping_titles',
         'tag_connection_items',
         'runtime.title_tag_changes',
+        'media_title_extras',
         'media_title_people',
         'mediamanager_titles',
         'mediamanager_title_absences',
@@ -424,6 +449,8 @@ final class MediaIdentityRepositoryPurgeTest extends TestCase
         $this->exec("INSERT INTO title_tag_removals (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES ({$titleId}, 2, 'person', '', '{$this->now}')");
         $this->exec("INSERT INTO tag_connection_items (connection_id, media_title_id, remote_item_id, tags_read_at) VALUES (1, {$titleId}, 'rk-{$titleId}', '{$this->now}')");
         $this->exec("INSERT INTO runtime.title_tag_changes (media_title_id, tag_id, change_kind, source_kind, source_key, at) VALUES ({$titleId}, 1, 'added', 'person', '', '{$this->now}')");
+        // A film's extra whose lines a purge of the title's items deleted already.
+        $this->exec("INSERT INTO media_title_extras (media_title_id, extra_key, created_at, updated_at) VALUES ({$titleId}, 'trailers/teaser', '{$this->now}', '{$this->now}')");
     }
 
     // Titles a move left holding nothing

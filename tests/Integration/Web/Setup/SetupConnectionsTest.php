@@ -23,7 +23,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\SettingsPath;
 use App\Kernel\Definitions\ConnectionsDefinitions;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsSave;
 use App\Web\Controllers\SetupConnectionsController;
 use App\Web\Controllers\SetupController;
 use App\Web\Http\Request;
@@ -283,9 +283,9 @@ final class SetupConnectionsTest extends SettingsControllerFixture
     {
         $this->withTmdb();
         self::assertSucceeded($this->service(AppSettingsRepository::class)->upsertRaw('metadata.provider_language', 'de-DE'));
-        $refusing = self::createStub(LibraryConfigSyncService::class);
+        $refusing = self::createStub(LibrariesAndConnectionsSave::class);
         $refusing->method('saveConnections')->willReturn(Result::runtimeFailure('The file could not be written.'));
-        $this->replace(LibraryConfigSyncService::class, $refusing);
+        $this->replace(LibrariesAndConnectionsSave::class, $refusing);
 
         [$status, $body] = $this->save(['metadata.provider_language' => 'fr-FR', 'provider' => ['themoviedb' => '0']]);
 

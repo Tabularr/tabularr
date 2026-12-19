@@ -354,7 +354,9 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
         // Only these tracks are extracted, so the cleanup removes exactly what was written.
         $tracks = new SubtitleTrackCollection([...$texts, ...$pictures]);
         $taskRunFile->setItemDataValue('tracks', $tracks);
-        $extracted = $this->extractor->extract($taskRunFile, $tracks)->log($this->resultHandler, __METHOD__);
+        // The failure is returned with this as its cause and logged once, where the run logs what
+        // the task returns, so the Events page shows it once.
+        $extracted = $this->extractor->extract($taskRunFile, $tracks);
         if ($extracted->isFailure()) {
             return Result::dependencyFailure('Could not extract the subtitles')->withCause($extracted);
         }
@@ -365,7 +367,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
         $leftOut = [];
         foreach ($tracks as $track) {
             if (in_array($track, $pictures->toArray(), true) && $models !== []) {
-                $sample = $this->pictureOcr->sample($track->getSubtitleFile()->getRealPath(), $models, self::PICTURE_SAMPLE_CUES)->log($this->resultHandler, __METHOD__);
+                $sample = $this->pictureOcr->sample($track->getSubtitleFile()->getRealPath(), $models, self::PICTURE_SAMPLE_CUES, $taskRunFile->getRealPath())->log($this->resultHandler, __METHOD__);
                 if ($sample->isFailure()) {
                     return Result::commandFailure("Could not read the picture subtitle track\n" . self::trackName($track))->withCause($sample);
                 }

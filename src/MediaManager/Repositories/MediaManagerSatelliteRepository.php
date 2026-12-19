@@ -26,6 +26,7 @@ use App\Core\Database\SqliteStatementRunner;
 use App\Core\Database\SqliteTransactionRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Database\UpsertChangeGuard;
+use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -38,7 +39,6 @@ use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
-use App\Library\Extensions\FileTypeService;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\TitleHistory\TitleChangeCause;
 use App\Library\TitleHistory\TitleHistory;
@@ -142,7 +142,7 @@ class MediaManagerSatelliteRepository
      * Cached through {@see VersionedCache} under {@see CacheNamespace::LIBRARY_PATHS}, the
      * namespace {@see \App\Library\Libraries\LibraryPathCache} uses.
      * {@see \App\Library\Libraries\LibraryRepository} bumps it on a library-path write, and
-     * {@see \App\Library\Services\LibraryConfigSyncService::saveConnections()} bumps it when the
+     * {@see \App\Library\Services\LibrariesAndConnectionsSave::saveConnections()} bumps it when the
      * connections behind these paths change.
      *
      * A plain instance field memoized on first read does not work here, because under

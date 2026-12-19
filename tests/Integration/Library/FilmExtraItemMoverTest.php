@@ -99,7 +99,7 @@ final class FilmExtraItemMoverTest extends TestCase
         $title = $this->root . '/Nosferatu (1922)';
         $titleId = $this->title($title);
         $titleItem = self::assertSucceeded($this->identity()->findOrCreateTitleItem($titleId, 1, $this->now));
-        $extraItem = self::assertSucceeded($this->identity()->findOrCreateExtraItem($titleId, 'featurettes/the restoration', $this->now));
+        $extraItem = self::assertSucceeded($this->identity()->lineForExtra($titleId, 'featurettes/the restoration', $this->now));
         $oldVersion = $this->file($titleItem, $title . '/Featurettes/The Restoration.mkv', false);
         $current = $this->file($extraItem, $title . '/Featurettes/The Restoration.mkv');
 
@@ -107,6 +107,27 @@ final class FilmExtraItemMoverTest extends TestCase
         self::assertSame(['extras' => 0, 'moved' => 0, 'failed' => 0], self::assertSucceeded($this->mover()->moveUnder([$this->root])));
         self::assertSame($extraItem, $this->itemOf($oldVersion));
         self::assertSame($extraItem, $this->itemOf($current));
+    }
+
+    /**
+     * Two copies of one trailer on the film's item are two files, so each takes a line of the one
+     * extra, and the old version a rename left goes with the copy its chain leads to.
+     */
+    public function testTwoCopiesOfOneExtraTakeTwoLinesOfTheOneExtra(): void
+    {
+        $title = $this->root . '/Metropolis (1927)';
+        $titleId = $this->title($title);
+        $titleItem = self::assertSucceeded($this->identity()->findOrCreateTitleItem($titleId, 1, $this->now));
+        $mkv = $this->file($titleItem, $title . '/Trailers/Teaser.mkv');
+        $beforeRename = $this->file($titleItem, $title . '/Teaser.mp4', false);
+        $mp4 = $this->file($titleItem, $title . '/Trailers/Teaser.mp4');
+        $this->hop($beforeRename, $mp4);
+
+        self::assertSame(['extras' => 1, 'moved' => 3, 'failed' => 0], self::assertSucceeded($this->mover()->moveUnder([$this->root])));
+
+        self::assertNotSame($this->itemOf($mkv), $this->itemOf($mp4), 'Each copy has a line of its own.');
+        self::assertSame($this->itemOf($mp4), $this->itemOf($beforeRename));
+        self::assertSame($this->extraOf($this->itemOf($mkv)), $this->extraOf($this->itemOf($mp4)), 'Both lines are of the one extra.');
     }
 
     public function testASeriesLibraryIsLeftAlone(): void
@@ -192,6 +213,11 @@ final class FilmExtraItemMoverTest extends TestCase
     private function itemOf(int $fileId): int
     {
         return Cast::toInt($this->mainDatabase()->getDb()->querySingle('SELECT media_item_id FROM media_files WHERE id = ' . $fileId));
+    }
+
+    private function extraOf(int $itemId): int
+    {
+        return Cast::toInt($this->mainDatabase()->getDb()->querySingle('SELECT media_title_extra_id FROM media_items WHERE id = ' . $itemId));
     }
 
     private function kindOf(int $itemId): string

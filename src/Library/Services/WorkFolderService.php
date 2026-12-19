@@ -40,7 +40,7 @@ class WorkFolderService
     public function __construct(
         private readonly LibraryRegistry          $libraryRegistry,
         private readonly TaskTargetRefusalList    $refusalList,
-        private readonly LibraryConfigSyncService $libraryConfigSyncService,
+        private readonly LibrariesAndConnectionsSave $librariesAndConnectionsSave,
         private readonly LibraryRepository        $libraryRepository,
         private readonly LoggerInterface          $logger,
         private readonly ResultHandler            $resultHandler,
@@ -101,7 +101,7 @@ class WorkFolderService
             return $entriesResult;
         }
 
-        $createdResult = $this->libraryConfigSyncService->addWorkFolders($entriesResult->getValue())->log($this->resultHandler, __METHOD__);
+        $createdResult = $this->librariesAndConnectionsSave->addWorkFolders($entriesResult->getValue())->log($this->resultHandler, __METHOD__);
         if ($createdResult->isFailure()) {
             return $createdResult;
         }
@@ -242,7 +242,7 @@ class WorkFolderService
      */
     public function forget(string $id): Result
     {
-        return $this->libraryConfigSyncService->removeWorkFolder($id)->log($this->resultHandler, __METHOD__);
+        return $this->librariesAndConnectionsSave->removeWorkFolder($id)->log($this->resultHandler, __METHOD__);
     }
 
     /**

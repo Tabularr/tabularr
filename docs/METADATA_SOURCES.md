@@ -407,7 +407,7 @@ from before them reads as it did. `LibraryPathChoices` is their one reader, and 
   that holds its folder, the innermost one.
 - What a path chose is no choice of its titles. `metadata_choices_json` leaves it out, and
   `media_title_details.first_source` shows the first source it gives.
-- A change of the paths' choices owes a merge as a `canonical-merge` row of `scan_owed_work_items`. `LibraryConfigSyncService` keeps a hash of
+- A change of the paths' choices owes a merge as a `canonical-merge` row of `scan_owed_work_items`. `LibrariesAndConnectionsSave` keeps a hash of
   them in `config_sync.path_choices_hash` and compares it after every save of the libraries, an import of
   them included, so the next scan merges a settings import and a restore too. The path dialog's own save also queues Rebuild Canonical
   Metadata.

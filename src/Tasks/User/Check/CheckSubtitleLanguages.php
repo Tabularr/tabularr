@@ -6,6 +6,7 @@ namespace App\Tasks\User\Check;
 
 use App\Config\Config;
 use App\Core\Files\FileTransfer;
+use App\Core\Files\OutputRoom;
 use App\Core\Files\TransferOptions;
 use App\Core\Logging\ConsoleLabel;
 use App\Core\Logging\LogCategory;
@@ -651,9 +652,11 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
 
         // The task-run file anchors the trash folder, because the extracted track is a temp copy.
         $sourcePath = $track->getSubtitleFile()->getRealPath();
-        $trashResult = $this->trashPathProvider->getTrashVariantFile($taskRunFile->getRealPath(), $sourcePath, 'ORIGINAL', TrashFolder::of(self::class));
+        // The copy asks the trash disk for its room before a folder is made for it.
+        $trashResult = $this->trashPathProvider->getTrashVariantFile($taskRunFile->getRealPath(), $sourcePath, 'ORIGINAL', TrashFolder::of(self::class), copy: OutputRoom::trashCopyOfTrack('subtitle', $taskRunFile->getRealPath()));
         if ($trashResult->isFailure()) {
-            // The trash is unavailable. The copy is a courtesy, so the detection still stands.
+            // The trash is unavailable or its disk has no room. The copy is a courtesy, so the
+            // detection still stands.
             $trashResult->log($this->resultHandler, __METHOD__);
 
             return;

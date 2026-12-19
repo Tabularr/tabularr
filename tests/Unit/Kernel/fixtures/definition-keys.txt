@@ -234,9 +234,9 @@ App\Library\Scanner\UnreadableLibraryPathHealthCheck
 App\Library\Scanner\UnreadableScanPathRepository
 App\Library\Scanner\WalkSilenceCheck
 App\Library\Services\LibrariesAndConnectionsImport
+App\Library\Services\LibrariesAndConnectionsSave
 App\Library\Services\LibrariesAndConnectionsStart
 App\Library\Services\LibrariesKeptAside
-App\Library\Services\LibraryConfigSyncService
 App\Library\Services\LiveFileRegistrar
 App\Library\Services\WorkFolderService
 App\Library\TitleTags\ChangedTitleTagQueue

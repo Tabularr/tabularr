@@ -6,6 +6,7 @@ namespace App\Backup;
 
 use App\Config\AppSettingsRepository;
 use App\Config\Loading\ConfigNormalizer;
+use App\Config\Writing\LibrariesAndConnectionsCopy;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteFileSwap;
@@ -32,7 +33,8 @@ use App\Library\Libraries\ServedConnection;
  * They are applied once the schema is current, because a backup from an older version holds
  * tables without the columns a save writes: by the restore in place right after its swap, and
  * otherwise by the start, see {@see applyIfWaiting()}. Each connection keeps what it may change in
- * its service as it was before the restore, because a permission is today's say.
+ * its service as it was before the restore, because a permission is today's say. The copy of the
+ * libraries and the connections is written again from the restored database then.
  */
 class RestoredSettings
 {
@@ -52,6 +54,7 @@ class RestoredSettings
         private readonly MainDatabase $mainDatabase,
         private readonly LoggerInterface $logger,
         private readonly ResultHandler $resultHandler,
+        private readonly LibrariesAndConnectionsCopy $copy,
     ) {}
 
     /**
@@ -124,6 +127,10 @@ class RestoredSettings
             // Each connection the restore made serve a library starts it unfilled, and one that
             // serves its first library queues its Update, as a save of the settings does.
             $this->connectionServing->afterSave($servingBefore);
+            // The restored database holds other libraries and connections than the copy beside
+            // config.json, which the Windows installer and a new database read, and a restore whose
+            // config.json holds none of them saves nothing that writes it.
+            $this->copy->write()->log($this->resultHandler, __METHOD__);
             $this->settings->softDeleteKeys([self::KEY])->log($this->resultHandler, __METHOD__);
         } finally {
             $this->settings->releaseClaim(self::CLAIM_KEY)->log($this->resultHandler, __METHOD__);

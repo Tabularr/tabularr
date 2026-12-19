@@ -518,7 +518,7 @@ final class TitleMergeTest extends TestCase
         [$old, $oldFiles] = $this->series($this->old, [1, 2, 3, 4], live: false);
         $secondSeason = $this->identity()->findOrCreateMediaVolume($old, 2, self::MONTH_AGO);
         $entry = (int) $this->identity()->findOrCreateMediaEntry($old, $secondSeason, 21, self::MONTH_AGO);
-        $oldFiles[] = $this->file(self::assertSucceeded($this->identity()->findOrCreateEntryItem($old, [$entry], 1, self::MONTH_AGO)), $this->old . '/Lab Show - S02E21.mkv', false, 'same21', self::MONTH_AGO);
+        $oldFiles[] = $this->file(self::assertSucceeded($this->identity()->lineForEntries($old, [$entry], 1, self::MONTH_AGO)), $this->old . '/Lab Show - S02E21.mkv', false, 'same21', self::MONTH_AGO);
         [$new] = $this->series($this->new, [1], live: true, foundAt: self::HOUR_AGO, tvdbId: 424242);
         $emptyOfItsOwn = $this->titleItem($new);
         $itemBefore = $this->itemsOf($new)[1];
@@ -537,6 +537,32 @@ final class TitleMergeTest extends TestCase
         self::assertSame(['1'], $this->column("SELECT number FROM media_volumes WHERE media_title_id = $new"), 'The season the merge made is gone.');
         self::assertSame([1, 2, 3, 4, 21], array_keys($this->itemsOf($old)), 'The old title keeps every item of its own.');
         self::assertSame(5, $this->scalar("SELECT COUNT(*) FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id WHERE mi.media_title_id = $old"));
+    }
+
+    /**
+     * A merge gives the kept title the extra the merged title held, with a line of it for the moved
+     * file, and Split Apart takes the line and the extra back once the file went back.
+     */
+    public function testAMergeGivesTheKeptTitleTheExtraAndSplitApartTakesItBack(): void
+    {
+        [$old, $oldFiles] = $this->series($this->old, [1], live: false);
+        $extraLine = self::assertSucceeded($this->identity()->lineForExtra($old, 'featurettes/making of', self::MONTH_AGO));
+        $extraFile = $this->file($extraLine, $this->old . '/Featurettes/Making Of.mkv', false, 'extra', self::MONTH_AGO);
+        [$new] = $this->series($this->new, [1], live: true, foundAt: self::HOUR_AGO);
+
+        self::assertSucceeded($this->merge()->merge($old, $new, TitleChangeCause::tabularr(), 'files', self::NOW));
+
+        $made = $this->rows("SELECT e.id, mi.id, mi.extra_key FROM media_title_extras e JOIN media_items mi ON mi.media_title_extra_id = e.id WHERE e.media_title_id = $new");
+        self::assertCount(1, $made, 'The kept title has the extra and one line of it.');
+        self::assertSame('featurettes/making of', $made[0][2]);
+        self::assertSame($made[0][1], $this->scalar("SELECT media_item_id FROM media_files WHERE id = $extraFile"));
+
+        self::assertSucceeded($this->merge()->split($old, TitleChangeCause::person(), true, self::NOW));
+
+        self::assertSame($extraLine, $this->scalar("SELECT media_item_id FROM media_files WHERE id = $extraFile"), 'The file is back on its line.');
+        self::assertSame(0, $this->scalar("SELECT COUNT(*) FROM media_title_extras WHERE media_title_id = $new"), 'The extra the merge made is gone.');
+        self::assertSame(0, $this->scalar("SELECT COUNT(*) FROM media_items WHERE media_title_id = $new AND kind = 'extra'"));
+        self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM media_title_extras WHERE media_title_id = $old"), 'The merged title keeps its own extra.');
     }
 
     /** Tabularr's own split runs inside a scan, and a scan deletes no identity, so it leaves the empty items. */
@@ -674,7 +700,7 @@ final class TitleMergeTest extends TestCase
         $files = [];
         foreach ($episodes as $episode) {
             $entry = (int) $this->identity()->findOrCreateMediaEntry($titleId, $volume, $episode, $foundAt);
-            $item = self::assertSucceeded($this->identity()->findOrCreateEntryItem($titleId, [$entry], 1, $foundAt));
+            $item = self::assertSucceeded($this->identity()->lineForEntries($titleId, [$entry], 1, $foundAt));
             $files[] = $this->file($item, sprintf('%s/Lab Show - S01E%02d.mkv', $path, $episode), $live, $hashSeed . $episode, $foundAt, $reason);
         }
 

@@ -707,7 +707,7 @@ final class LibraryScannerTest extends TestCase
         $owedTitles = $this->createMock(\App\Library\Scanner\ScanOwedTitleReads::class);
         $owedTitles->expects(self::once())->method('takeInto')->willReturnCallback(
             static function (\App\Library\Scanner\ScanState $state) use ($owedTitlePath): \App\Library\Scanner\ScanOwedTitleTake {
-                $state->noteChangedTitlePath($owedTitlePath, \App\Library\Extensions\FileTypeService::CATEGORY_AUDIO);
+                $state->noteChangedTitlePath($owedTitlePath, \App\Core\Files\FileTypeService::CATEGORY_AUDIO);
 
                 return new \App\Library\Scanner\ScanOwedTitleTake([$owedTitlePath], 7);
             },
@@ -1167,7 +1167,7 @@ final class LibraryScannerTest extends TestCase
 
         $mediaIdentityRepository->expects($this->never())->method('findOrCreateMediaVolume');
         $mediaIdentityRepository->expects($this->never())->method('findOrCreateMediaEntry');
-        $mediaIdentityRepository->expects($this->never())->method('findOrCreateEntryItem');
+        $mediaIdentityRepository->expects($this->never())->method('lineForEntries');
 
         $mediaIdentityRepository->expects($this->once())
             ->method('findOrCreateTitleItem')
@@ -1364,7 +1364,7 @@ final class LibraryScannerTest extends TestCase
         $mediaIdentityRepository->expects($this->never())->method('findOrCreateMediaVolume');
 
         $mediaIdentityRepository->expects($this->once())
-            ->method('findOrCreateTitleItem')
+            ->method('lineForTitle')
             ->with(200, 1, $this->isString())
             ->willReturn(Result::successWithInt(400));
 
@@ -1545,6 +1545,7 @@ final class LibraryScannerTest extends TestCase
         $mediaIdentityRepository->expects($this->never())->method('createTitle');
         $mediaIdentityRepository->expects($this->never())->method('findOrCreateMediaVolume');
 
+        $mediaIdentityRepository->method('findLiveVideosNamed')->willReturn(Result::successWithArray([]));
         $mediaIdentityRepository->expects($this->once())
             ->method('findOrCreateTitleItem')
             ->with(200, 1, $this->isString())
@@ -2132,7 +2133,7 @@ final class LibraryScannerTest extends TestCase
         $mediaIdentityRepository->expects($this->once())->method('findTitleByPath')->with($titlePath)
             ->willReturn(Result::successWithArray(['id' => 200]));
         $mediaIdentityRepository->expects($this->never())->method('createTitle');
-        $mediaIdentityRepository->expects($this->once())->method('findOrCreateTitleItem')
+        $mediaIdentityRepository->expects($this->once())->method('lineForTitle')
             ->with(200, 1, $this->isString())->willReturn(Result::successWithInt(400));
 
         // relinkMediaFileItem must be called.
@@ -2439,7 +2440,7 @@ final class LibraryScannerTest extends TestCase
             ->willReturn(300);
 
         $mediaIdentityRepository->expects($this->once())
-            ->method('findOrCreateEntryItem')
+            ->method('lineForEntries')
             ->with(200, [300], 1, $this->isString())
             ->willReturn(Result::successWithInt(400));
 
@@ -2632,7 +2633,7 @@ final class LibraryScannerTest extends TestCase
         $mediaIdentityRepository->expects($this->never())->method('findOrCreateMediaVolume');
 
         $mediaIdentityRepository->expects($this->once())
-            ->method('findOrCreateTitleItem')
+            ->method('lineForTitle')
             ->with(200, 1, $this->isString())
             ->willReturn(Result::successWithInt(400));
 
@@ -3111,7 +3112,7 @@ final class LibraryScannerTest extends TestCase
             ->willReturn(\App\Core\Models\Result::successWithInt(200));
 
         $mediaIdentityRepository->expects($this->once())
-            ->method('findOrCreateTitleItem')
+            ->method('lineForTitle')
             ->with(200, 1, $this->isString())
             ->willReturn(Result::successWithInt(400));
 
@@ -3501,7 +3502,7 @@ final class LibraryScannerTest extends TestCase
         $mediaIdentityRepository->method('findMediaEntry')->willReturn(Result::successWithNullableInt(300));
         $mediaIdentityRepository->method('findExactItemForEntries')->willReturn(Result::successWithNullableInt(401));
         $mediaIdentityRepository->method('findOrCreateMediaEntry')->willReturn(300);
-        $mediaIdentityRepository->method('findOrCreateEntryItem')->willReturn(Result::successWithInt(401));
+        $mediaIdentityRepository->method('lineForEntries')->willReturn(Result::successWithInt(401));
         $mediaIdentityRepository->expects($this->never())->method('findOrCreateTitleItem');
         $mediaIdentityRepository->method('findTitleIdentitiesByPaths')
             ->willReturn(Result::successWithArray([$titlePath => ['id' => 200, 'music' => false]]));
@@ -3540,7 +3541,7 @@ final class LibraryScannerTest extends TestCase
 
         $mediaIdentityRepository->method('findOrCreateMediaVolume')->willReturn(250);
         $mediaIdentityRepository->method('findOrCreateMediaEntry')->willReturn(300);
-        $mediaIdentityRepository->method('findOrCreateEntryItem')->willReturn(Result::successWithInt(401));
+        $mediaIdentityRepository->method('lineForEntries')->willReturn(Result::successWithInt(401));
         // The reclaim's own lookups, for a season and an episode the video has just created.
         $mediaIdentityRepository->method('findMediaVolume')->willReturn(Result::successWithNullableInt(250));
         $mediaIdentityRepository->method('findMediaEntry')->willReturn(Result::successWithNullableInt(300));

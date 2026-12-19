@@ -509,7 +509,11 @@ All notable changes to this project are documented here. The format follows
   config.json had changed. Held Libraries on the Settings → Status page and the list of connections
   missing from config.json on the Settings → Connections page are gone, because a library or a
   connection now leaves only when you remove it. A restore brings back the libraries and the
-  connections of the backup, and each connection keeps the changes you allow it today.
+  connections of the backup, and each connection keeps the changes you allow it today. A connection
+  an earlier version stopped using without showing it, because it left config.json or its
+  connection ID was given to a connection of another service, comes back turned off and with its
+  data, so the Settings → Connections page lists it and Delete Connection removes it, and the
+  Events page names it.
 - **UI — A preset or rule you add from Templates takes each later fix of its template while you leave
   it as it is.** A column, filter, or style preset added from the Templates tab, each starter preset,
   an Edit Tracks preset added from its Templates, and an Auto Tagging rule added from Starter Rules or
@@ -535,11 +539,14 @@ All notable changes to this project are documented here. The format follows
 - **UI — A value Tabularr is working out again shows faded, and a filter leaves its file
   out.** After an update that changes how Tabularr works out a file's length, frame count, overall
   bitrate, video bitrate, a track's start, length, or Language Normalized, or an audio track's
-  ReplayGain, Tabularr works the value out again for every file in the background, newest files
+  ReplayGain or Bit Rate Mode, Tabularr works the value out again for every file in the background, newest files
   first and never while a library scan runs, without reading the files again. Until then the table
   shows the stored value faded with a tooltip and sorts it after every other value, and a filter, an
   Auto Tagging rule, and a Folder view count leave the file out of the rule and of its opposite, with
-  a line under the path bar that says how many files wait. A task works the value out on the spot.
+  a line under the path bar that says how many files wait, and an Auto Tagging rule's preview says
+  how many of its unknown titles wait. A task works the value out on the spot. An Opus track's Bit
+  Rate Mode comes from its encoder options, in a Matroska file and in an Ogg file alike, and the fields that a read by a version older than
+  0.1.0-beta kept under Misc, such as Bit Rate Maximum and Buffer Size, move to their own columns.
   On a library of 134,000 files the update spends about half a second on these values, where it
   spent about 1.6 seconds.
 - **Tasks — Find Low Bitrate for Resolution puts off a file whose bitrate waits for Tabularr to read
@@ -554,6 +561,19 @@ All notable changes to this project are documented here. The format follows
   episode it left, with a note that an earlier version of it was there. The update gives each file
   its own line once, and the running time of a title, its file counts, Library History, and the
   Episode Matching card still count each episode once.
+- **Library — A copy of an episode or a film that Tabularr finds later has a line of versions of its
+  own as well.** A second copy a scan finds, a file Sonarr puts on an episode that holds another
+  file, the files a merge of two titles brings in, and each part Split Multi-Episode Files cuts now
+  start their own line, and their History lists the other copies under Other Files of Episode
+  S01E02. A file that replaces another of its episode continues that file's line, and a subtitle
+  stays with the copy whose name it starts with.
+- **Library — Two copies of a film's trailer or featurette have a line of versions each.** An
+  extra, such as `Trailers/Teaser.mkv`, could hold only one line, so a second copy in another
+  container, `Trailers/Teaser.mp4`, counted as a version of the first. Each copy now has its own
+  line of the one extra, and its History lists the other copy under Other Files of This Extra. A
+  copy renamed to another extra's name joins that extra, a copy renamed while the other copy stays
+  takes an extra of its new name, and a lone trailer renamed keeps its extra. The update gives each
+  copy its own line once.
 - **Performance — A filter on an episode field that most files match loads faster in Folder
   view.** A rule such as Episode Number is not empty read every episode link again for each folder
   of the page, in an order that made each read slower as later files of old episodes arrived. It
@@ -952,14 +972,132 @@ All notable changes to this project are documented here. The format follows
   result. The three Find Abnormal Episode tasks did the same, and in batches of a folder or of one
   file they compared a file with the other files of its folder or with none. These tasks now work
   one season at a time whatever batch mode is asked, and their task log says so.
+- **Library — The library band says a library is not counted yet before its first count.** Until
+  Update Library Statistics first counts a library, its Recently Added shelf says "Not counted yet"
+  rather than "Nothing in the last 30 days", which stated the result of a count that had not run.
+- **Tasks — The progress card of a queued task says Queued.** The Monitor window of a queued run
+  names what it waits for above, such as "Waiting for Library Scan #6000 to finish.", and its
+  progress card no longer adds "Waiting for an available worker." whatever it waits for.
+- **Library — Title History names a language and a country.** A metadata choice reads as "Provider
+  language set to Chinese (Taiwan). Certification country set to South Korea.", as the pickers
+  name them, rather than by the codes zh-TW and KR.
+- **Library — Split Apart and Merge Again warn when the title cannot be read again.** When the
+  merge or the split is made and the Scan & Update that reads the title again cannot be queued,
+  the dialog says both in the warning tone rather than as a success.
+- **Processing — A subtitle file named with pob or enm keeps its language.** A file such as
+  `Movie.pob.srt` reads as Portuguese (Brazil) and one such as `Movie.enm.srt` as Middle English,
+  as a track tagged with either code does, so a task that names such a file writes `pt-BR` and
+  `enm` rather than `pt` and no language.
+- **Processing — Extract Subtitles cleans SRT and ASS files and places a WebVTT file as extracted.**
+  With Clean Extracted Subtitles on, a WebVTT track went to the cleaner, which writes SRT and ASS
+  only, so it was refused and logged for every such track.
+- **Settings — Release Cached Memory reaches the background runner every time.** A press in the same
+  second as the runner's answer to the one before only released the web worker.
+- **Tasks — A script task's SubtitleFiles lists every subtitle file beside a video.** SAMI, TTML, DFXP, and SBV
+  files are listed too, as Tabularr lists them and moves them with their video.
+- **Docs — A task's page names a 0 default as Run Task does.** The options table of a task page
+  gives a default of 0 by the option's own name for it, such as No Limit for Read Speed Limit and
+  Every Run for Check Again After, rather than "0 MB/s" and "0 days".
+- **Tasks — A copy kept in the trash needs the room its kind of file needs.** The copy of a
+  subtitle, a text file, or an image needs only its own size, as the changed subtitle does, so
+  Remove ASS Tags from SRT Files changes a 2.8 MB subtitle on a disk with 8 MB free. The copy of a
+  video, an audio file, or a disc image keeps the 256 MB margin, as a video output does.
+- **Tasks — A copy refused for room leaves no empty folder in the trash.** Every copy kept in the
+  trash asks for its room before its folder in the trash is made, so Check Actual Subtitle
+  Language no longer leaves an empty `CheckSubtitleLanguages` folder for a title whose copy was
+  refused.
+- **Tasks — Delete Title leaves an NFO file it deferred where it is.** When the run defers an NFO
+  file that may still be open for writing, the title's NFO files that go to the trash leave that
+  file for Retry Deferred, so the title waits for it rather than being offered Retry Deferred with
+  the file already in the trash.
+- **Tasks — Stopping a run names what it removed.** The line reads, for example, "Removed 1 output
+  file and 1 folder of pictures the canceled task run #28 left unfinished." in place of counting a
+  folder of the pictures Tesseract reads as an output file.
+- **Tasks — Staged Files names the ASS tags Remove ASS Tags from SRT Files translated.** The
+  output's row reads "2 ASS tags translated to SRT formatting" in place of "2 translated to srt",
+  and counts every tag, so an italic line's opening and closing tags are two.
+- **UI — The library band has the band options button.** It sits to the left of Explore
+  Library on the full band and on the slim line, and shows Full, Slim, and Pin Open Across
+  Selections, so a slim band can be made full again without opening a title first.
+- **API — Import Files makes a destination folder inside a library that does not exist yet.** A
+  script that imports a new series names a folder that is not made yet, and the import makes it. A
+  destination outside every library is still refused, with "The destination folder is outside
+  every library".
+- **Processing — French text read from pictures writes Il where Tesseract read two bars.** No line
+  of 400,000 typed French subtitle lines holds a bar, so two bars standing alone as a word are
+  written Il.
+- **Processing — English text read from pictures keeps the note that opens a lyric line.** A J that
+  starts an English line before a word is written as the note again whether or not the line ends
+  with one, because Tesseract misreads or drops the closing note of real lyric lines, and so is a
+  note before an I that Tesseract read as | or 1. Other
+  languages still need the closing note, because their lines start with J as a word.
+- **MediaInfo — An Opus track that opusenc encoded with no mode named has the Bit Rate Mode VBR.**
+  opusenc encodes with a variable bitrate unless it is told otherwise, so a track whose encoder
+  options are opusenc's, such as `--bitrate 192`, shows VBR, and a track whose options name a mode
+  keeps it. Tracks already read are worked out again in the background, without reading the files
+  again.
+- **Connections — Plex adds and takes away a file that lies directly in a library's own folder.** A
+  library scan that finds such a file asks Plex for a library scan of the folder that holds it,
+  because Plex reaches nothing through a library scan whose path names the file. A task that
+  changes such a file asks Plex for one library scan of the library's own folder at the end of the
+  run, which walks less than a library scan of the whole library where the library has several
+  folders.
+- **Library — Turning Monitoring on or off in Setup and importing settings keep a library another
+  page adds at the same moment.** Each saves every library, and a library added on the Settings →
+  Libraries page in another tab while it ran could be left out of that save and deleted. Both now
+  wait for an edit of the libraries on another page to finish, as two edits on the Libraries page
+  already did.
+- **Connections — A library scan reaches a series that another program moved episodes into through
+  its own folder.** When a library scan finds files that another program moved into a title folder
+  that already held files, Jellyfin and Emby get a library scan of that title folder, as after a
+  task's own move, instead of a library scan of the whole library. A task that changes a file in
+  its own folder, such as Convert Dolby Vision Profile 7 to 8.1, sends Jellyfin and Emby that title
+  folder even when Tabularr has not yet read that the server holds the title, and Jellyfin still
+  reads a movie's folder through its whole library.
+- **Tasks — A split part that starts far from its cut says so.** When no keyframe lies within 15
+  seconds of a cut, the row of Split Multi-Episode Files says how far after the cut the part
+  starts and why, such as "Part 2 starts 24 seconds after its cut, on the first keyframe after it,
+  because no keyframe lies within 15 seconds of the cut."
+- **Tasks — The pictures that Tesseract reads have room in the temp folder, and Stop deletes them.**
+  Convert Embedded Picture Subtitles to SRT Files and Set Languages of Undetermined Subtitle Tracks
+  check the temp folder's free space for the pictures of the cues before Tesseract reads them, and
+  say how much the pictures need when the disk is too full, where the read failed partway. Stop
+  deletes the pictures at once, where they stayed until Clean Up Tabularr Data found them a day
+  later.
+- **Tasks — Every copy a task writes checks the free space first.** Copy Files, Import Files, Move
+  Files to another drive, and Upload Subtitles check the disk they write to before they copy, and
+  Copy Files and Move Files count the subtitles and NFO files that go with the video. The copies
+  kept in the trash by Check Actual Subtitle Language, Fix Audio Sync Delay, the subtitle
+  conversions, and the NFO writer check the trash disk too, and a copy that is only kept for you to
+  read is left out when the disk is full while the task goes on. A refusal names the video whose
+  track was copied, and says "1.62 MB free, less than the 1.79 MB" where both figures read 2 MB.
+- **Tasks — A refused copy of a picture subtitle track is logged once.** "Could not extract the
+  picture subtitles" appears once on the Events page and in the log, where it appeared twice.
+- **Library — A scan pairs a subtitle with its video in other letters on a drive that ignores
+  case.** On NTFS, on an ext4 folder that ignores case, and on other drives that ignore case, a scan
+  gives `GOEDAM - S01E02.en.srt` to the video `Goedam - S01E02.mkv` that Sonarr placed, as the
+  tasks that rename, move, and trash a video take the subtitle along. A drive that tells case apart
+  keeps the two names apart.
+- **Tasks — An NFO file that went to the trash with its video says where it went.** In Move to
+  Trash and Delete Title, the file button of the NFO file's row says that the file went to the trash
+  with the video and that Restore Original on the video's row brings both back. Move to Trash
+  claims the NFO file with its video, so no other run changes it while it moves, and the warning
+  that it changed without a claim is gone from the Events page.
+- **Tasks — An Accept that the trash refuses says so, and the advice fits the trash folder.** When
+  the trash folder cannot take the original an Accept moves there, the run says "The trash could
+  not take a file that Accept moves there." For a trash folder on a read-only drive the advice is to
+  make the drive writable or choose another trash folder on Settings → Trash, and a folder whose
+  owner or permissions refuse keeps advice of its own kind.
+
 - **Processing — A subtitle read from pictures has fewer wrong cues.** Convert Embedded Picture
   Subtitles to SRT Files writes the star a French broadcaster sets before a line to show who speaks
-  as the star, where Tesseract read an x, and keeps a cue that shows only dots as "...". The name
+  as the star, where Tesseract read an x before a capital, a small letter, or a dash, and keeps a
+  cue that shows only dots as "...". The name
   Ian is no longer written lan in English, while LAN stays. A J at the start of a line becomes a
   music note only when the line also ends with one, so a French, Italian, or Portuguese line that
   starts with a J word stays as it is, and the repair of a dash read in a DVB track's word is made
   only in the languages whose subtitles write a hyphen for dialogue, so Russian and Greek keep
-  their dashes. On a public French recording, 36 of 43 cues are now right, where 16 were.
+  their dashes. On a public French recording, 37 of 43 cues are now right, where 16 were.
 - **Tasks — A subtitle written over its original checks the free space first.** Fix Subtitle Files,
   Edit Subtitle Files, and every other task that writes a changed subtitle in place, or keeps a copy
   of the original in the trash, checks the disk first, as an output written beside its file

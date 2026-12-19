@@ -318,6 +318,7 @@ class LibraryScanSystemTask implements ExecutableTask
             $context->getTriggerSource(),
             $this->libraryScanner->moveDestinations(),
             $this->libraryScanner->sidecarOnlyTitlePaths(),
+            $this->libraryScanner->heldMoveDestinations(),
         );
         // A person's decision on Metadata Matches reaches the media servers that take the Tabularr
         // Metadata Provider's text once the fetch it queued is done.

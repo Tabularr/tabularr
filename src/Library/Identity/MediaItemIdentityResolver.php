@@ -7,6 +7,8 @@ namespace App\Library\Identity;
 use App\Config\Cli\RunEnvironment;
 use App\Config\Model\MediaKind;
 use App\Config\Model\MediaKindGrain;
+use App\Core\Files\FileTypeService;
+use App\Core\Files\FolderCase;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -14,7 +16,6 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
-use App\Library\Extensions\FileTypeService;
 use App\Library\Paths\MediaTypeClassifier;
 use App\Library\Rename\SidecarFiles;
 use App\Library\Scanner\AbsoluteEpisodeName;
@@ -60,7 +61,7 @@ use App\Library\ValueObjects\TitleResolution;
  *
  * Primary media never shares the title-level item outside movies, because that would merge
  * unrelated episodes or tracks into one identity. What each file is comes from the one policy in
- * {@see \App\Library\Extensions\FileTypeService::isPrimaryMediaExtension()}.
+ * {@see \App\Core\Files\FileTypeService::isPrimaryMediaExtension()}.
  *
  * Each branch stamps `media_items.kind`, and the title branch reads it back. A title item and a
  * dedicated item are the same shape in every other column, both carrying no `media_entry_items`
@@ -273,6 +274,10 @@ class MediaItemIdentityResolver
      *        as a home video or an episode file that reads as no episode is. A new item there
      *        would start the file's history again at every replacement. See
      *        docs/MEDIA_IDENTITY.md "A file replaced under its own name keeps its item".
+     * @param int|null $formerItemId The line of the file this one renamed or replaced, which a
+     *        video continues first where it links the same episodes.
+     * @param bool $startsLine Whether a video starts a line of its own whatever lines its episodes
+     *        have, as each part a split cuts from a file does.
      */
     public function resolveItemIdForEntries(
         int $titleId,
@@ -285,18 +290,30 @@ class MediaItemIdentityResolver
         string $filePath = '',
         string $titlePath = '',
         ?int $replacedFileId = null,
+        ?int $formerItemId = null,
+        bool $startsLine = false,
     ): int {
         if ($titleId < 1) {
             return 0;
         }
         $grain = $mediaKind?->grain();
         if ($grain === MediaKindGrain::Title) {
-            $extraItemId = $filePath === '' ? null : $this->findOrCreateFilmExtraItem($titleId, $filePath, $titlePath, $fileExtension, $now);
+            $extraItemId = $filePath === '' ? null : $this->findOrCreateFilmExtraItem($titleId, $filePath, $titlePath, $fileExtension, $now, $formerItemId, $startsLine);
             if ($extraItemId !== null) {
                 return $extraItemId;
             }
             $partNumber = $filePath === '' ? 1 : $this->filmPartStacks->partFor($titleId, $filePath, $titlePath, $fileExtension, $now);
-            $result = $this->mediaIdentityRepository->findOrCreateTitleItem($titleId, $partNumber, $now);
+            if (!$this->carriesMedia($fileExtension)) {
+                $ofVideo = $this->itemOfItsPlacedVideo($titleId, $filePath, $mediaKind, null, []);
+                if ($ofVideo !== null) {
+                    return $ofVideo;
+                }
+            }
+            $result = match (true) {
+                !$this->carriesMedia($fileExtension) => $this->mediaIdentityRepository->findOrCreateTitleItem($titleId, $partNumber, $now),
+                $startsLine                         => $this->mediaIdentityRepository->newLineForTitle($titleId, $partNumber, $now),
+                default                             => $this->mediaIdentityRepository->lineForTitle($titleId, $partNumber, $now),
+            };
             return $result->isSuccess() ? $result->getValue() : 0;
         }
         if ($mediaKind !== null && $grain === MediaKindGrain::VolumeAndEntry && $volumeNumber !== null && $entryNumbers !== []) {
@@ -310,6 +327,8 @@ class MediaItemIdentityResolver
                     $now,
                     $absoluteNumbers,
                     $replacedFileId,
+                    $formerItemId,
+                    $startsLine,
                 );
             }
 
@@ -395,7 +414,7 @@ class MediaItemIdentityResolver
 
             return $found->isSuccess() ? $found->getValue() : null;
         }
-        $item = $this->mediaIdentityRepository->findOrCreateEntryItem($titleId, $entries->getValue(), $partNumber, $now);
+        $item = $this->mediaIdentityRepository->lineForEntries($titleId, $entries->getValue(), $partNumber, $now);
 
         return $item->isSuccess() ? $item->getValue() : 0;
     }
@@ -424,19 +443,23 @@ class MediaItemIdentityResolver
     /**
      * The extra item a movie file belongs to, or null when it belongs to the title's item.
      *
-     * A video whose path reads as an extra finds or creates the item for its key. Any other
-     * file joins an existing extra whose key its own key equals or extends, so
-     * `Trailers/Teaser.srt` and `Trailers/Teaser.en.srt` ride `Trailers/Teaser.mkv`, and it
-     * never creates one. A video is told by its extension alone here, so a file with none never
-     * mints an extra.
+     * A video whose path reads as an extra goes on a line of the extra of its key, which a second
+     * copy of the extra makes anew, as {@see MediaIdentityRepository::lineForExtra()} says, and on a
+     * new line where it starts one. Any other file joins an existing extra whose key its own key
+     * equals or extends, so `Trailers/Teaser.srt` and `Trailers/Teaser.en.srt` ride
+     * `Trailers/Teaser.mkv`, and it never creates one. A video is told by its extension alone here,
+     * so a file with none never mints an extra.
      */
-    private function findOrCreateFilmExtraItem(int $titleId, string $filePath, string $titlePath, string $fileExtension, string $now): ?int
+    private function findOrCreateFilmExtraItem(int $titleId, string $filePath, string $titlePath, string $fileExtension, string $now, ?int $formerItemId, bool $startsLine): ?int
     {
         if ($fileExtension !== '' && FileTypeService::isPrimaryMediaExtension($fileExtension)) {
             if (!$this->filmFileRoleParser->parse($filePath, $titlePath)->isExtra()) {
                 return null;
             }
-            $created = $this->mediaIdentityRepository->findOrCreateExtraItem($titleId, $this->filmFileRoleParser->extraKey($filePath, $titlePath), $now);
+            $key = $this->filmFileRoleParser->extraKey($filePath, $titlePath);
+            $created = $startsLine
+                ? $this->mediaIdentityRepository->newLineForExtra($titleId, $key, $now)
+                : $this->mediaIdentityRepository->lineForExtra($titleId, $key, $now, $formerItemId);
             if ($created->isFailure()) {
                 $this->logger->error($created->getMessage(), LogCategory::forClass(self::class));
                 return null;
@@ -488,6 +511,8 @@ class MediaItemIdentityResolver
         string $now,
         array $absoluteNumbers,
         ?int $replacedFileId = null,
+        ?int $formerItemId = null,
+        bool $startsLine = false,
     ): int {
         $entryIds = $this->findOrCreateEntries($titleId, $volumeNumber, $entryNumbers, $absoluteNumbers, $now);
         if ($entryIds === []) {
@@ -495,7 +520,9 @@ class MediaItemIdentityResolver
             return $this->keptOrNewDedicatedItem($titleId, $replacedFileId, $now, $partNumber);
         }
 
-        $result = $this->mediaIdentityRepository->findOrCreateEntryItem($titleId, $entryIds, $partNumber, $now);
+        $result = $startsLine
+            ? $this->mediaIdentityRepository->newLineForEntries($titleId, $entryIds, $partNumber, $now)
+            : $this->mediaIdentityRepository->lineForEntries($titleId, $entryIds, $partNumber, $now, $formerItemId);
 
         return $result->isSuccess() ? $result->getValue() : 0;
     }
@@ -723,13 +750,14 @@ class MediaItemIdentityResolver
     }
 
     /**
-     * The item of the video a companion of a series belongs to by its name, where the numbers in its
-     * name do not say it: the video is on other episodes than its name numbers, because Sonarr has it
-     * there, or its name holds no number, as a file named by its air date. Null where the numbers say
-     * it, or no such video is found, so the caller goes by them.
+     * The line of the video a companion of a series or a film belongs to by its name, or null where no
+     * one such video is found, so the caller goes by the numbers in its name. Each copy of an episode
+     * has a line of its own, so a subtitle named for the 720p copy rides that copy's line even where
+     * the numbers in its name say only the episode, and it follows a video that Sonarr has on other
+     * episodes than its name numbers, or whose name holds no number, as a file named by its air date.
      *
      * The video is the one of the same folder, or of the folder above a `Subs` folder, whose name without its extension starts the companion's
-     * name, the longest such name. A companion that numbers its episode and starts with no video's whole
+     * name, the longest such name, in any letter case where the folder ignores case, as {@see FolderCase} asks it. A companion that numbers its episode and starts with no video's whole
      * name, as `Show.S01E02.en.srt` beside `Show.S01E02.720p.mkv`, belongs to the videos of its folder
      * that start with the same words and number the same episode, when they are all on one item.
      *
@@ -737,7 +765,7 @@ class MediaItemIdentityResolver
      */
     private function itemOfItsPlacedVideo(int $titleId, string $filePath, ?MediaKind $mediaKind, ?int $volumeNumber, array $entryNumbers): ?int
     {
-        if ($filePath === '' || $mediaKind !== MediaKind::Series) {
+        if ($filePath === '' || ($mediaKind !== MediaKind::Series && $mediaKind !== MediaKind::Movie)) {
             return null;
         }
         $path = PathNormalizer::normalize($filePath);
@@ -755,7 +783,15 @@ class MediaItemIdentityResolver
         if ($starts === [] || ($numbered && $words === null)) {
             return null;
         }
-        $videos = $this->mediaIdentityRepository->findLiveVideosNamed($titleId, $folder, $words === null ? $starts : [], $words);
+        // A folder that ignores letter case finds the video by its name in any letters, as the tasks
+        // that take a companion along do, so its videos are read whole and compared by their keys.
+        $ignoresCase = FolderCase::ignoresCase(dirname($path), [$name]);
+        $key = static fn(string $name): string => FolderCase::key($name, $ignoresCase);
+        $startKeys = array_map($key, $starts);
+        $onEpisodes = $mediaKind === MediaKind::Series;
+        $videos = $ignoresCase
+            ? $this->mediaIdentityRepository->findLiveVideosNamed($titleId, $folder, [], '', $onEpisodes)
+            : $this->mediaIdentityRepository->findLiveVideosNamed($titleId, $folder, $words === null ? $starts : [], $words, $onEpisodes);
         if ($videos->isFailure()) {
             $this->logger->warning('Read no video for the companion ' . LogText::path($filePath) . ': ' . $videos->getMessage(), LogCategory::forClass(self::class));
 
@@ -764,8 +800,10 @@ class MediaItemIdentityResolver
         $items = [];
         foreach ($videos->getValue() as $video) {
             $stem = SidecarFiles::stem(basename($video['file_path']));
-            if (!$numbered || $numbers($stem) === [$volumeNumber, $entryNumbers]) {
-                $items[in_array($stem, $starts, true) ? strlen($stem) : 0][$video['media_item_id']] = true;
+            $stemKey = $key($stem);
+            $named = $words === null ? in_array($stemKey, $startKeys, true) : str_starts_with($stemKey, $key($words));
+            if ($named && (!$numbered || $numbers($stem) === [$volumeNumber, $entryNumbers])) {
+                $items[in_array($stemKey, $startKeys, true) ? strlen($stem) : 0][$video['media_item_id']] = true;
             }
         }
         krsort($items);
@@ -773,12 +811,8 @@ class MediaItemIdentityResolver
         if (count($of) !== 1) {
             return null;
         }
-        if (!$numbered) {
-            return $of[0];
-        }
-        $on = $this->isOnEpisodes($of[0], $volumeNumber, $entryNumbers);
 
-        return $on->isFailure() || $on->getValue() ? null : $of[0];
+        return $of[0];
     }
 
     /**

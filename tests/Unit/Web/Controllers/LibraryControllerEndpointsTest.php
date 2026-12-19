@@ -37,7 +37,7 @@ use App\Core\Utils\SettingsPath;
 use App\Library\Access\LibraryRootWriteVerifier;
 use App\Library\Libraries\LibraryRepository;
 use App\Library\Libraries\TopLevelFolderRepository;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsSave;
 use App\Library\Statistics\LibraryStatisticsService;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
@@ -77,8 +77,8 @@ final class LibraryControllerEndpointsTest extends TestCase
     private LibraryRepository $libraryRepo;
     /** @var Stub&Config */
     private Config $config;
-    /** @var MockObject&LibraryConfigSyncService */
-    private LibraryConfigSyncService $syncService;
+    /** @var MockObject&LibrariesAndConnectionsSave */
+    private LibrariesAndConnectionsSave $syncService;
     /** @var MockObject&ViewRenderer */
     private ViewRenderer $viewRenderer;
     /** @var Stub&ResultHandler */
@@ -138,7 +138,7 @@ final class LibraryControllerEndpointsTest extends TestCase
         $this->config = self::createStub(Config::class);
         $this->connectionRegistry = $this->createMock(ConnectionRegistry::class);
         $this->libraryRegistry = self::createStub(LibraryRegistry::class);
-        $this->syncService = $this->createMock(LibraryConfigSyncService::class);
+        $this->syncService = $this->createMock(LibrariesAndConnectionsSave::class);
         // The live path hint asks whether the folder can be written, and a mock cannot invent
         // a final Result. Writable is the ordinary answer, and the case about a refusal says
         // so for itself.

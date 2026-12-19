@@ -1688,9 +1688,9 @@ class TaskJobLifecycleRepository implements JobCancelRequests
                     $this->closingUpdates->publish($jobId);
                     // The worker never cleaned up after the file it was writing, so its unfinished
                     // output, as large as that file, is removed from the hidden .tmp folder.
-                    $removed = $this->endedOutputs?->removeOutputsOf($workerPid) ?? 0;
-                    if ($removed > 0) {
-                        $this->logger->info(sprintf('Removed %s task run #%d left unfinished when its worker stopped.', CountFormatter::withNoun($removed, 'output file', 'output files'), $jobId), LogCategory::forClass(self::class));
+                    $removed = $this->endedOutputs?->removeOutputsOf($workerPid);
+                    if ($removed !== null && $removed->count() > 0) {
+                        $this->logger->info(sprintf('Removed %s task run #%d left unfinished when its worker stopped.', $removed->phrase(), $jobId), LogCategory::forClass(self::class));
                     }
                 }
                 // A dead worker never reached its own terminal sweep.

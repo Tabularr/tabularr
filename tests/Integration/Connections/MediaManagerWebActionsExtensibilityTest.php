@@ -42,7 +42,7 @@ use App\Library\Libraries\LibraryRepository;
 use App\Library\Merge\MetadataSourcePrecedence;
 use App\Library\Release\MediaFileReleaseRepository;
 use App\Library\Release\ReleaseFactsParser;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsSave;
 use App\MediaManager\MediaManagerFilenameLayoutSources;
 use App\MediaManager\MediaManagerLibraryRescans;
 use App\MediaManager\MediaManagerReleaseEditors;
@@ -294,7 +294,7 @@ final class MediaManagerWebActionsExtensibilityTest extends TestCase
             self::createStub(LibraryRepository::class),
             self::createStub(ViewRenderer::class),
             new ResultHandler(self::createStub(LoggerInterface::class)),
-            self::createStub(LibraryConfigSyncService::class),
+            self::createStub(LibrariesAndConnectionsSave::class),
             self::createStub(ConnectionProbe::class),
             self::createStub(LoggerInterface::class),
             $registry,

@@ -197,6 +197,34 @@ final class AudioProcessorTest extends TestCase
      */
     public function testTheFixedAudioBackupIsRecordedInTheTrashLedger(): void
     {
+        $this->fixDelayWith($this->processor, true);
+    }
+
+    /**
+     * The FIXED copy is a courtesy, so a trash disk without the room an output needs leaves it
+     * unwritten and unrecorded, and the delay fix goes on.
+     */
+    public function testAFullTrashDiskWritesNoFixedCopyAndTheFixGoesOn(): void
+    {
+        $processor = new AudioProcessor(
+            $this->logger,
+            $this->resultHandler,
+            $this->audioExtractor,
+            $this->audioEmbedder,
+            $this->audioHelper,
+            $this->fileInstaller,
+            $this->execCommand,
+            $this->ffprobeClient,
+            ToolPaths::offPath(),
+            new FlatTrashPathProvider(fn(): string => $this->config->getTrashDir(), FileTransferFactory::sameDeviceWithFreeSpace(10.0)),
+            FileTransferFactory::sameDeviceWithFreeSpace(10.0),
+        );
+
+        $this->fixDelayWith($processor, false);
+    }
+
+    private function fixDelayWith(AudioProcessor $processor, bool $copyKept): void
+    {
         $workDir = $this->createTemporaryDirectory('audioproc') . '/audioproc';
         $trashDir = $workDir . '/trash';
         mkdir($trashDir, 0777, true);
@@ -225,14 +253,19 @@ final class AudioProcessorTest extends TestCase
         $track->setEncoder('aac');
         $taskRunFile = new TaskRunFile($workDir . '/Show - S01E01.mkv');
 
-        $result = $this->processor->extractFixDelayEmbed($taskRunFile, [$track], [0, 1]);
+        $result = $processor->extractFixDelayEmbed($taskRunFile, [$track], [0, 1]);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
 
         /** @var list<array{role: string, filename: string, track: int|null}> $recorded */
         $recorded = $taskRunFile->getItemDataValue('__trash_files') ?? [];
         $roles = array_column($recorded, 'role');
-        self::assertContains('fixed_audio', $roles, 'The backup must be recorded, or retention can never reach it.');
+        if ($copyKept) {
+            self::assertContains('fixed_audio', $roles, 'The backup must be recorded, or retention can never reach it.');
+        } else {
+            self::assertNotContains('fixed_audio', $roles);
+            self::assertSame(['.', '..'], scandir($trashDir));
+        }
 
         $this->deleteDirectory($workDir);
     }

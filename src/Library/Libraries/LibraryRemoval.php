@@ -15,7 +15,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryRootWriteVerifier;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsSave;
 
 /**
  * Removes a library or one of its paths from the configuration, as Delete Library and Delete
@@ -32,7 +32,7 @@ class LibraryRemoval
     public function __construct(
         private readonly LibraryRepository $libraryRepository,
         private readonly LibraryRegistry $libraryRegistry,
-        private readonly LibraryConfigSyncService $libraryConfigSyncService,
+        private readonly LibrariesAndConnectionsSave $librariesAndConnectionsSave,
         private readonly LibraryRootWriteVerifier $libraryRootWriteVerifier,
         private readonly LibraryEditLock $libraryEditLock,
         private readonly ResultHandler $resultHandler,
@@ -195,7 +195,7 @@ class LibraryRemoval
      */
     private function saved(array $libraries, string $message): Result
     {
-        $saved = $this->libraryConfigSyncService->saveLibraries($libraries)->asAnswer()->log($this->resultHandler, __METHOD__);
+        $saved = $this->librariesAndConnectionsSave->saveLibraries($libraries)->asAnswer()->log($this->resultHandler, __METHOD__);
         if ($saved->isFailure()) {
             return $saved;
         }

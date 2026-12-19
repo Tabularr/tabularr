@@ -42,10 +42,10 @@ vocabularies are unrelated.
 
 | Value | Created by | Holds |
 |---|---|---|
-| `title` | `findOrCreateTitleItem()` | The title's own item for a part number. Every file of a movie title, the film included, and elsewhere the companions that named no entry. |
-| `entry` | `findOrCreateEntryItem()`, `createMediaItem()` when an entry is linked, and `replaceItemEntryLinks()` | One file's line on an exact ordered entry set: an episode, a track, or the set a multi-episode file carries. Two copies of an episode are two such items. |
+| `title` | `findOrCreateTitleItem()`, and `lineForTitle()` and `newLineForTitle()` for a film's file | A film file's line for a part number, with the companions that ride it, and elsewhere the title's own item for the companions that named no entry. Two copies of a film are two such items. |
+| `entry` | `lineForEntries()`, `newLineForEntries()`, `createMediaItem()` when an entry is linked, and `replaceItemEntryLinks()` | One file's line on an exact ordered entry set: an episode, a track, or the set a multi-episode file carries. Two copies of an episode are two such items. |
 | `dedicated` | `createMediaItem()` with no entry | One file's own item, for primary media whose entry would not resolve. It is refined later by tags or by a media server, and it never takes a companion. A file replaced under the same name keeps it, as [A file replaced under its own name keeps its item](#a-file-replaced-under-its-own-name-keeps-its-item) says. |
-| `extra` | `findOrCreateExtraItem()` | One extra of a film, a trailer or a featurette, found by its title and `extra_key`. It holds the extra's video, its replaced versions, and the companions whose key extends its key. |
+| `extra` | `lineForExtra()` and `newLineForExtra()` | One file's line of an extra of a film, a trailer or a featurette, which names the extra's row in `media_title_extras` and carries its key in `extra_key`. It holds the video, its replaced versions, and the companions whose key extends its key. Two copies of an extra are two such items. |
 
 The column exists because a title item and a dedicated item both carry no `media_entry_items`
 rows, so the absence test `findOrCreateTitleItem()` used could not separate them and returned
@@ -70,27 +70,49 @@ Plex's suffixes, `-trailer` and its seven siblings, and Plex's eight extras fold
 `Extras`. Two versions of the film, its parts, and a `BDMV` or `VIDEO_TS` tree keep the title
 item.
 
-`media_items.extra_key` is the extra's path below the title path, lowercased and without its
-extension, and it is set on an extra alone. A unique index on `media_title_id, extra_key` for
-kind `extra` means a trailer deleted and downloaded again, in any container, finds the item it
-had, which is the rule that a returning file reconnects. A dedicated item could not stand in,
-because `createMediaItem()` never finds one again.
+An extra is a row of `media_title_extras`, found by its title and its key, the extra's path below
+the title path, lowercased and without its extension, which a unique index holds. That row is the
+extra's identity, and each physical file of the extra has a line of versions of its own, an item of
+kind `extra` that names the row in `media_title_extra_id` and carries the extra's key in
+`extra_key`, so two copies of one trailer, `Teaser.mkv` and `Teaser.mp4`, are two lines of the one
+extra. `MediaIdentityRepository::lineForExtra()` gives a new video of the extra the first line that
+holds no live media file, so a trailer deleted and downloaded again, in any container, continues the
+line it had, which is the rule that a returning file reconnects, and gives a second live copy a new
+line. The index `idx_media_items_extra_key` on a line's title and key is not unique, and it finds the
+lines a companion's key equals or extends. Every line of an extra carries the extra's key, which every
+writer of the key keeps, so a reader that compares keys compares extras.
 
 A companion joins an extra when its key equals the extra's key or extends it at a dot, so
 `Trailers/Teaser.srt` and `Trailers/Teaser.en.srt` ride `Trailers/Teaser.mkv`. The lookup is
-find-only, as an episode's sidecar's is. A scan walks a slice's videos before its companions,
-so a sidecar finds its extra in the same walk, and `CompanionItemReclaimer` moves one an earlier
-scan indexed once the extra's own scan has run. An extra renamed or moved inside its title keeps
-its item, whether a task renamed it or the scan found it renamed on disk, while its new path
-still reads as an extra. `FilmExtraKeyFollower` then moves the item's key to the video's new
-path, so the renamed video's sidecars find the item and a new file at the old path is another
-extra. A sidecar never moves the key, and a key another extra of the title holds stays with that
-extra.
+find-only, as an episode's sidecar's is, and it rides the extra's first line. A scan walks a
+slice's videos before its companions, so a sidecar finds its extra in the same walk, and
+`CompanionItemReclaimer` moves one an earlier scan indexed once the extra's own scan has run. An
+extra renamed or moved inside its title keeps its line, whether a task renamed it or the scan found
+it renamed on disk, while its new path still reads as an extra. `FilmExtraKeyFollower` then points
+the line at the extra of the video's new path, through `followExtraKey()`, so the renamed video's
+sidecars find it and a new file at the old path is another extra:
 
-Re-read Names moves extras that sit on a title item onto their own items, through
+- Where the title holds an extra of the new key, the line joins it, because its video is a copy of
+  that extra now, and the extra it left keeps its key.
+- Where another line of its extra still holds a live video, that copy keeps the extra, and the line
+  takes a new extra of the new key.
+- Otherwise the extra goes with its one video and takes the new key, with every line of it, so a
+  renamed trailer keeps its identity.
+
+A sidecar never moves the key.
+
+Re-read Names moves extras that sit on a title item onto lines of their own, through
 `FilmExtraItemMover`, and an upgrade from a schema before V154 leaves that owed to every movie
-library. It moves an extra's replaced versions and its companions with it, finding them by key and by the rename and
-conversion chain in `media_file_events`, and moves nothing off any item but a title item.
+library. It joins the rows of one key into physical files by their path and by the rename and
+conversion chain in `media_file_events`, gives each video file a line of the extra, the line a scan
+already gave a row of the same file where there is one, puts the companions on the extra's first
+line, and moves nothing off any item but a title item.
+
+The schema step V356 makes each extra item an extra of its own key and splits every extra item that
+held two physical files, as V355 split every other item, the line of the newest live video keeping
+the item's ID. A merge gives the kept title the extra of the same key and a new line of it, and Split
+Apart takes back an extra the merge made that no line names any more. Purge Scanned Data deletes an
+extra with the last line it deletes.
 
 ### Split files
 
@@ -322,7 +344,7 @@ the item stays, and every other line gets a new item with the same title, part, 
 side file stays on the line of the video whose name, now or in an earlier version, starts its own,
 because the readers of a video's side files find them on the video's item, so a subtitle that went
 missing before its video was renamed to another episode still goes with the video. A film's extra
-stays whole, because the unique index on its key lets one item hold it. A subtitle check goes with
+stays whole in that step, and V356 splits it, as [Film extras](#film-extras) says. A subtitle check goes with
 every line whose video had the bytes it was made on, and where that line holds the same check
 already, made by Tabularr, it takes the kind of a person's check, because only the kind says a
 person made it. A new subtitle follows its file.
@@ -347,9 +369,54 @@ Every reader that asks about an identity rather than a line goes through
 key that link the same entries at the same positions. A dedicated item is only itself. A media
 server's count of the files on an episode, the media table's running time of a title and its item
 and file counts, the Library History's removal of an episode, and the stand-in a missing file has in
-a new file all count an identity once however many lines hold it. A scan that finds a new copy of
-an episode puts it on the line with the lowest item ID of that episode, because
-`findOrCreateEntryItem()` finds an item by its entries.
+a new file all count an identity once however many lines hold it.
+
+### A line per file
+
+A new video or audio file of an episode, a track, or a film goes on a line of its own, so two
+copies of an episode never share an item. `MediaIdentityRepository::lineForEntries()` finds the
+lines that link exactly the file's episodes, in their order, at its part, and continues the first
+of them that holds no live media file on the disk, because a line whose file is gone, as after an
+upgrade or a rename, takes the next file of its episodes as its next version. The line of the file the new one renamed or replaced is asked first, through the
+`$formerItemId` that `LiveFileRegistrar` passes, so a renamed file continues its own line where
+several lines of the episode hold no live file. Where every line of the episodes holds a live file,
+the new file is a copy and gets a new line linked to the same episodes. `lineForTitle()` does the
+same for a film's title lines.
+
+A scan marks a file missing only at its end, after it wrote the new files, so a file that replaces
+another under a new name, as a Sonarr upgrade does, finds the old file's row still live. A live row
+whose path is gone from the disk counts as gone there, so the upgrade still continues the old
+file's line, and the run of a task that listed the old file finds its new version.
+
+Every writer keeps the file's own line:
+
+- A rename that keeps the file on its episodes continues its line. A task's rename that takes it to
+  other episodes points its own line at them, `RenumberedItems::follow()` and
+  `MediaItemIdentityResolver::renumberItem()`, with the episodes it left kept in
+  `media_entry_item_spans`. A rename a scan finds that takes the file to other episodes puts it on
+  a line of those episodes, as before, because the scan carries a person's choice of the file's
+  episode to its new row by that move, as "A file renamed to another episode" says.
+- Sonarr's placement, `RenumberedItems::putOn()`, points the file's own line at the episodes Sonarr
+  has it on, and a file on another line of those episodes stays a copy on its own line. A line that
+  another video still shares stays with that video, and the file moves to a new line of its own,
+  `newLineForEntries()`.
+- A scan that relinks a video of a series inside its title, as it does for a file of several
+  episodes found on its first episode alone, points the file's own line at the episodes its name
+  gives, `ScannedFilePipeline::ownLineRenumbered()`.
+- A part renumbered by a stack changes its own line's part in place, `renumberEntryItem()` and
+  `renumberTitleItem()`, because another line at that part is another file.
+- A merge of two titles gives each line of the merged title a new line on the kept title, linked to
+  the kept title's episodes, `newLineForEntries()` and `newLineForTitle()`, and Split Apart takes
+  those lines back with the other rows the merge made. A merged line that holds no live file joins
+  the kept title's line whose live file has the bytes of its newest file, the edge hash and the
+  size, because that is the same file moved there, as when a title folder renamed outside Tabularr
+  is scanned as a new title before the old title merges into it.
+
+A side file rides the line of the video its name belongs to, the longest video name that starts
+its own, through `itemOfItsPlacedVideo()`, also where the numbers in its name say only the episode,
+so a subtitle named for the 720p copy stays with that copy. A side file whose name fits no one video
+of its folder goes on the first line of its episodes, or the film's first title line, as the schema
+step left such files. A film's extra has a line per file too, as [Film extras](#film-extras) says.
 
 ### A file renamed to another episode
 
@@ -418,7 +485,10 @@ second scan move nothing. No file on disk changes, so the folder watcher sees no
 - Its subtitles and other side files go along too. A side file belongs to the video whose name starts its
   own, or, when it names only the episode, to the one video of its folder that numbers that episode,
   `MediaItemIdentityResolver::itemOfItsPlacedVideo()`. So a subtitle that arrives later, named with the
-  old number, joins the video and not the episode of that number.
+  old number, joins the video and not the episode of that number. In a folder that ignores letter case,
+  as `FolderCase` reads it, the names are compared in any letters, so `GOEDAM - S01E02.en.srt` joins
+  `Goedam - S01E02.mkv` as the tasks that take a side file along find it, while a folder that tells case
+  apart keeps `Haneul - S01E02.mkv` and `haneul - S01E02.mkv` two videos with a side file each.
 
 A sync can move a file while a task works. Nothing a task writes speaks of the episode the file left:
 
@@ -1224,7 +1294,7 @@ row the replacement's reason, because the file did not leave the library.
 | A scan finds a file missing, `finalizeMissingFiles` | Soft-deleted | Purged, tier 1 | Kept | Kept |
 | A scan finds a file changed at its own path, `applyChange` | Old soft-deleted, new row | Old snapshotted and purged, new read again | Kept | Inherited by the new row |
 | A library or path is removed, `LibraryPathDeletionCleaner` | Soft-deleted | Purged, tier 1 | Kept | Kept |
-| A path moves to another library, Move to Library or one config.json edit | Kept live, `library_id` set to the other library | Kept | Kept | Kept |
+| A path moves to another library, Move to Library or one save of the libraries | Kept live, `library_id` set to the other library | Kept | Kept | Kept |
 | A task replaces the file, `processed`, `replaceProcessedFile` | Old soft-deleted, new row | Old snapshotted and purged, new repopulated | Kept | Inherited by the new row |
 | Purge Orphaned Files, `LibraryDataPurger::purgeOrphanedFiles` | Hard-deleted | Purged | Kept, except titles with an empty `title_path` | Not applicable, the row is gone |
 | Purge Scanned Data, `LibraryDataPurger::purgeByPath` and `purgeByLibrary` | Hard-deleted | Purged | Deleted, ref-counted | Nulled first |
@@ -1361,14 +1431,17 @@ find-or-create at every layer through `MediaItemIdentityResolver`:
   season or disc, for that `(title, number)`.
 - `findOrCreateMediaEntry($titleId, $volumeId, $episode)` reuses the existing entry, meaning
   the episode or track, for that `(volume, number)`.
-- `findOrCreateEntryItem($titleId, [$entryId], $partNumber)` reuses the existing item for
-  that complete ordered entry set and part number.
-- `findOrCreateExtraItem($titleId, $extraKey)` reuses a film extra's item for its key.
+- `lineForEntries($titleId, [$entryId], $partNumber)` continues a line of that complete
+  ordered entry set and part number that holds no live video or audio file, and otherwise makes a
+  new line linked to them, as [A line per file](#a-line-per-file) says. A film's file goes through
+  `lineForTitle()` the same way.
+- `lineForExtra($titleId, $extraKey)` finds or makes the film extra of that key and continues a
+  line of it that holds no live video, and otherwise makes a new line of it.
 
-A replacement or additional file, such as a re-encode under a new filename or a fresh
-episode for a show that already exists, therefore attaches to the same `media_item_id` and
-appears in that item's history. This works because the identity rows are never
-auto-deleted.
+A file that replaces another of its episode, such as an upgrade whose old file a scan closed
+before, therefore continues that file's line and appears in its History, and a second copy of the
+episode gets a line of its own and appears in the first one's History under the other files of the
+episode. This works because the identity rows are never auto-deleted.
 
 ### On-the-fly registration is episode-aware too
 

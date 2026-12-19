@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Files\FileTypeService;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ListWords;
-use App\Library\Extensions\FileTypeService;
 use App\Tasks\Execution\TaskRegistry;
 use App\Web\Config\Icon;
 use App\Web\Services\FolderEvents\FolderEvent;

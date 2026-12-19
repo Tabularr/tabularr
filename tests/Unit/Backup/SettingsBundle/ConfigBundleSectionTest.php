@@ -28,7 +28,8 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\MountMapResolver;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathPresence;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Libraries\LibraryEditLock;
+use App\Library\Services\LibrariesAndConnectionsSave;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -50,7 +51,7 @@ final class ConfigBundleSectionTest extends TestCase
 
     private string $configPath;
     private ConfigBundleSection $section;
-    private LibraryConfigSyncService&\PHPUnit\Framework\MockObject\MockObject $syncService;
+    private LibrariesAndConnectionsSave&\PHPUnit\Framework\MockObject\MockObject $syncService;
     /** @var array<string, mixed>|null */
     private ?array $savedConnections = null;
 
@@ -58,6 +59,12 @@ final class ConfigBundleSectionTest extends TestCase
     private array $events = [];
 
     private RecordingConnectionServingSave $serving;
+
+    /** The runtime folder of the edit lock of the libraries. */
+    private string $lockDir = '';
+
+    /** @var list<bool> whether the edit lock was held at each save of the libraries */
+    private array $lockHeldAtSave = [];
 
     protected function setUp(): void
     {
@@ -111,7 +118,7 @@ final class ConfigBundleSectionTest extends TestCase
             new Library('downloads', 'Downloads', '', [new LibraryPath('/downloads', 'unknown', 1, null, false)], LibraryKind::WorkFolder),
         ]);
 
-        $this->syncService = $this->createMock(LibraryConfigSyncService::class);
+        $this->syncService = $this->createMock(LibrariesAndConnectionsSave::class);
         $this->syncService->method('saveConnections')->willReturnCallback(
             /** @param array<int|string, mixed> $saved */
             function (array $saved, array $deletedKeys = []) use ($connectionFailure): Result {
@@ -128,6 +135,7 @@ final class ConfigBundleSectionTest extends TestCase
         );
         $this->syncService->method('saveLibraries')->willReturnCallback(function () use ($libraryFailure): Result {
             $this->events[] = 'libraries';
+            $this->lockHeldAtSave[] = $this->editLockIsHeld();
 
             return $libraryFailure ?? Result::success();
         });
@@ -152,7 +160,43 @@ final class ConfigBundleSectionTest extends TestCase
             // Nothing under /srv/library exists here, which is the case a bundle is for.
             new LibraryPathPresence(new MountMapResolver($config, $logger), ProbeGuardFactory::probesEverything()),
             $this->serving,
+            LibraryEditLock::in($this->lockDir = $this->createTemporaryDirectory('config-bundle-lock')),
         );
+    }
+
+    /** Whether a holder has the edit lock of the libraries, which a second handle on its file shows. */
+    private function editLockIsHeld(): bool
+    {
+        $file = $this->lockDir . '/' . LibraryEditLock::FILE_NAME;
+        if (!is_file($file)) {
+            return false;
+        }
+        $handle = fopen($file, 'c');
+        self::assertNotFalse($handle);
+        try {
+            if (!flock($handle, LOCK_EX | LOCK_NB)) {
+                return true;
+            }
+            flock($handle, LOCK_UN);
+
+            return false;
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    /**
+     * An import holds the edit lock of the libraries from their read to their save, as an edit on
+     * the Settings, Libraries page does, so a library another page adds in that moment is not saved
+     * over, and it lets the lock go when it ends.
+     */
+    public function testAnImportSavesTheLibrariesHoldingTheEditLock(): void
+    {
+        $skipped = [];
+        $this->ok($this->section->import(['libraries' => [['id' => 'films', 'name' => 'Films', 'paths' => []]]], $skipped));
+
+        self::assertSame([true], $this->lockHeldAtSave);
+        self::assertFalse($this->editLockIsHeld());
     }
 
     /**
@@ -1048,7 +1092,7 @@ final class ConfigBundleSectionTest extends TestCase
     // Helpers
 
     /**
-     * The payload {@see LibraryConfigSyncService::saveConnections()} was handed, for the
+     * The payload {@see LibrariesAndConnectionsSave::saveConnections()} was handed, for the
      * given connection id. Captured through the double rather than read back off disk:
      * this section's contract is what it asks the config writer to persist.
      *

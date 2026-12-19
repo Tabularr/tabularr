@@ -801,21 +801,21 @@ class FileInstaller
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
-        $trashResult = $this->trashPathProvider->getTrashVariantFile($path, $path, 'ORIGINAL', TrashFolder::ofTheRun());
+        // Each refusal of the trash says so with its reason, so Accept says that the trash refused.
+        // The trash disk is asked for the copy's room before a folder is made for it.
+        $trashResult = $this->trashPathProvider->getTrashVariantFile($path, $path, 'ORIGINAL', TrashFolder::ofTheRun(), copy: OutputRoom::trashCopyOf($path))
+            ->log($this->resultHandler, __METHOD__);
         if ($trashResult->isFailure()) {
-            return $trashResult->log($this->resultHandler, __METHOD__);
+            return $trashResult->getFailureReason() === TrashFailure::NoRoom
+                ? Result::fileSystemFailure('Could not archive the original: ' . $trashResult->getMessage())->withFailureReason(TrashFailure::CopyRefused)
+                : $trashResult->withFailureReason(TrashFailure::CopyRefused);
         }
         $trashPath = $trashResult->getValue();
-        $room = $this->fileTransfer->roomToCopy($path, $trashPath, OutputRoom::trashCopyOf($path))
-            ->log($this->resultHandler, __METHOD__);
-        if ($room->isFailure()) {
-            return Result::fileSystemFailure('Could not archive the original: ' . $room->getMessage());
-        }
 
         $archived = $this->fileTransfer->copy($path, $trashPath, $this->transferOptions($taskRunFile, 'trash-original-subtitle'))
             ->log($this->resultHandler, __METHOD__);
         if ($archived->isFailure()) {
-            return Result::fileSystemFailure('Could not archive the original: ' . $archived->getMessage());
+            return Result::fileSystemFailure('Could not archive the original: ' . $archived->getMessage())->withFailureReason(TrashFailure::CopyRefused);
         }
 
         $installed = $this->fileTransfer->move($tempFile, $path, $this->transferOptions($taskRunFile, 'install-in-place')->overwriting())

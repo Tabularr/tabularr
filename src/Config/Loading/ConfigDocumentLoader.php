@@ -21,7 +21,7 @@ use App\Core\Utils\PathNormalizer;
  * a template when the file is missing and a template is supplied, strips a UTF-8 BOM, which
  * some editors add and which breaks `json_decode`, and decodes the JSON. The boot path
  * through {@see \App\Config\Config} and the save path through
- * {@see \App\Library\Services\LibraryConfigSyncService} both go through here, so they cannot
+ * {@see \App\Library\Services\LibrariesAndConnectionsSave} both go through here, so they cannot
  * drift on a detail such as BOM handling.
  *
  * It is stateless and dependency-free, returning errors as a {@see Result} rather than

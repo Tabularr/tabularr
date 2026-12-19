@@ -712,8 +712,8 @@ until the item's metadata answers, so a failed enrichment batch cannot empty a t
 
 ### A scan reads only the media servers a path names
 
-Each library path names its media servers in config.json `media_servers`, and an empty list is
-None. `MediaServerPathPolicy` turns the list into the paths each connection serves, and every
+Each library path names its media servers, which the database keeps with the path in
+`library_path_media_servers`, and an empty list is None. `MediaServerPathPolicy` turns the list into the paths each connection serves, and every
 media-server phase of a scan reads it as it is: the overlap gate, the targeted fetch, the
 owed reads, and the notifier. A path that names no server is read by none, and a server the
 path does not name is never walked or asked for it. Inside a named path the server's own

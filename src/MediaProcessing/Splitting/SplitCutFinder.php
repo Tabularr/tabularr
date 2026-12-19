@@ -257,8 +257,9 @@ final class SplitCutFinder
     public function keyframeCuts(string $filePath, SplitCutPlan $plan): SplitCutPlan
     {
         $sent = [];
+        $far = [];
         $unread = false;
-        foreach ($plan->cuts as $cut) {
+        foreach ($plan->cuts as $position => $cut) {
             $read = $this->ffprobe
                 ->keyframeTimes($filePath, $cut - self::KEYFRAME_REACH_SECONDS, $cut + self::KEYFRAME_REACH_SECONDS)
                 ->log($this->resultHandler, __METHOD__);
@@ -275,8 +276,9 @@ final class SplitCutFinder
             }
             if ($nearest === null) {
                 // No keyframe within reach, so the part starts on the first one after the cut
-                // whichever time is sent.
+                // whichever time is sent, and its row says so.
                 $sent[] = floor($cut);
+                $far[] = $position;
                 continue;
             }
             $sent[] = max(0.0, round($nearest - 0.001, 3));
@@ -300,6 +302,7 @@ final class SplitCutFinder
             $notes,
             $sent,
             $plan->weakSigns,
+            $far,
         );
     }
 

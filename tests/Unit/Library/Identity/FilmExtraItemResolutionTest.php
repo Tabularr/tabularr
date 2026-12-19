@@ -205,23 +205,83 @@ final class FilmExtraItemResolutionTest extends TestCase
         self::assertNotSame($film, $newcomer);
     }
 
-    /** A sidecar, a path that reads as the film and a key another extra holds all leave the key. */
+    /** A sidecar and a path that reads as the film leave the key. */
     public function testAKeyStaysWhereNoVideoOfTheExtraMoved(): void
     {
         $title = $this->root . '/Nosferatu (1922)';
         $titleId = $this->title($title);
         $teaser = $this->resolve($titleId, $title, 'Trailers/Teaser.mkv');
-        $other = $this->resolve($titleId, $title, 'Trailers/Other.mkv');
         $sidecar = $this->record($teaser, $title . '/Trailers/Renamed.en.srt');
         $feature = $this->record($teaser, $title . '/Nosferatu (1922) - Teaser Cut.mkv');
-        $clash = $this->record($teaser, $title . '/Trailers/Other.mp4');
 
         $this->follower()->follow($sidecar, $title . '/Trailers/Renamed.en.srt', $this->now);
         $this->follower()->follow($feature, $title . '/Nosferatu (1922) - Teaser Cut.mkv', $this->now);
-        $this->follower()->follow($clash, $title . '/Trailers/Other.mp4', $this->now);
 
         self::assertSame('trailers/teaser', $this->keyOf($teaser));
-        self::assertSame('trailers/other', $this->keyOf($other));
+    }
+
+    /**
+     * A video renamed to the key another extra of the title holds is a copy of that extra now, so its
+     * line joins that extra and the extra it left keeps its key.
+     */
+    public function testAVideoRenamedToTheKeyOfAnotherExtraJoinsThatExtra(): void
+    {
+        $title = $this->root . '/Nosferatu (1922)';
+        $titleId = $this->title($title);
+        $teaser = $this->resolve($titleId, $title, 'Trailers/Teaser.mkv');
+        $other = $this->resolve($titleId, $title, 'Trailers/Other.mkv');
+        $teaserExtra = $this->extraOf($teaser);
+        $clash = $this->record($teaser, $title . '/Trailers/Other.mp4');
+
+        $this->follower()->follow($clash, $title . '/Trailers/Other.mp4', $this->now);
+
+        self::assertSame('trailers/other', $this->keyOf($teaser));
+        self::assertSame($this->extraOf($other), $this->extraOf($teaser));
+        self::assertSame('trailers/teaser', $this->extraKey($teaserExtra), 'The extra the video left keeps its key.');
+    }
+
+    /** Two copies of one extra on the disk are two lines of the one extra. */
+    public function testTwoCopiesOfAnExtraAreTwoLinesOfTheOneExtra(): void
+    {
+        $title = $this->root . '/Metropolis (1927)';
+        $titleId = $this->title($title);
+
+        $first = $this->resolve($titleId, $title, 'Trailers/Teaser.mkv');
+        $this->recordOnDisk($first, $title . '/Trailers/Teaser.mkv');
+        $second = $this->resolve($titleId, $title, 'Trailers/Teaser.mp4');
+
+        self::assertNotSame($first, $second);
+        self::assertSame([MediaItemKind::EXTRA, 'trailers/teaser'], [$this->kindOf($second), $this->keyOf($second)]);
+        self::assertSame($this->extraOf($first), $this->extraOf($second));
+        self::assertSame(1, RowCast::int($this->mainDatabase()->getDb()->querySingle('SELECT COUNT(*) FROM media_title_extras')));
+    }
+
+    /**
+     * A copy renamed to a new key, while the other copy stays at the old one, leaves the extra to the
+     * copy that stays and takes an extra of its new key, and a lone copy renamed takes its extra along.
+     */
+    public function testARenamedCopyLeavesItsExtraToTheCopyThatStays(): void
+    {
+        $title = $this->root . '/Metropolis (1927)';
+        $titleId = $this->title($title);
+        $first = $this->resolve($titleId, $title, 'Trailers/Teaser.mkv');
+        $this->recordOnDisk($first, $title . '/Trailers/Teaser.mkv');
+        $second = $this->resolve($titleId, $title, 'Trailers/Teaser.mp4');
+        $extra = $this->extraOf($first);
+        $renamed = $this->record($second, $title . '/Trailers/Teaser Two.mp4');
+
+        $this->follower()->follow($renamed, $title . '/Trailers/Teaser Two.mp4', $this->now);
+
+        self::assertSame($extra, $this->extraOf($first));
+        self::assertSame('trailers/teaser', $this->extraKey($extra));
+        self::assertNotSame($extra, $this->extraOf($second));
+        self::assertSame(['trailers/teaser two', 'trailers/teaser two'], [$this->keyOf($second), $this->extraKey($this->extraOf($second))]);
+
+        $alone = $this->record($first, $title . '/Trailers/Teaser One.mkv');
+        $this->follower()->follow($alone, $title . '/Trailers/Teaser One.mkv', $this->now);
+
+        self::assertSame($extra, $this->extraOf($first), 'The lone copy keeps its extra and gives it its new key.');
+        self::assertSame(['trailers/teaser one', 'trailers/teaser one'], [$this->keyOf($first), $this->extraKey($extra)]);
     }
 
     /** A caller with no path, and a series library, resolve as they did before extras had items. */
@@ -279,6 +339,26 @@ final class FilmExtraItemResolutionTest extends TestCase
         self::assertNotFalse($insert->execute());
 
         return (int) $db->lastInsertRowID();
+    }
+
+    private function recordOnDisk(int $itemId, string $filePath): int
+    {
+        if (!is_dir(dirname($filePath))) {
+            mkdir(dirname($filePath), 0777, true);
+        }
+        file_put_contents($filePath, 'video');
+
+        return $this->record($itemId, $filePath);
+    }
+
+    private function extraOf(int $itemId): int
+    {
+        return RowCast::int($this->mainDatabase()->getDb()->querySingle('SELECT media_title_extra_id FROM media_items WHERE id = ' . $itemId));
+    }
+
+    private function extraKey(int $extraId): string
+    {
+        return RowCast::string($this->mainDatabase()->getDb()->querySingle('SELECT extra_key FROM media_title_extras WHERE id = ' . $extraId));
     }
 
     private function kindOf(int $itemId): string

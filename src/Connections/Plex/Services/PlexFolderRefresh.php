@@ -21,8 +21,9 @@ use App\MediaServer\Notify\MediaServerSender;
  * Every request is a library scan of the folder, never `force=1`, which Plex turns into a metadata
  * refresh of every item in the section. The folders are the locations {@see PlexSectionIndex} reads for
  * every section of the server, and a scan of a path that is or holds one of them is not sent unless
- * a person asked for the rescan. Each request left out is logged with its path and the
- * work that asked for it. A client that builds its requests before it sends them asks
+ * a person asked for the rescan, or it is the one library scan of a library's own folder a run
+ * sends at its end for a change that lies directly in that folder, {@see refreshLibraryFolder()}.
+ * Each request left out is logged with its path and the work that asked for it. A client that builds its requests before it sends them asks
  * {@see leavesOut()} first, so the work that asked does not count one left out as sent. When Plex
  * does not list its sections, nothing can be checked, so the request is not sent either.
  * `ServerScanRequestsPassTheGuardTest` keeps every other caller away from
@@ -54,6 +55,23 @@ final readonly class PlexFolderRefresh
             return Result::successWithBool(false, '', LogLevel::Debug);
         }
         $sent = $this->plexApiClient->refreshSectionPath($baseUrl, $connection->apiKey, $sectionKey, $serverPath);
+
+        return $sent->isFailure() ? $sent : Result::successWithBool(true, $sent->getMessage(), $sent->getLogLevel())->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Asks Plex to scan one of the section's own folders, as Plex lists it, for a change that lies
+     * directly in that folder, which no library scan of a folder below it reaches. A run sends it
+     * once, at its end, as the notify client holds it. It walks the whole library where the library
+     * has that folder alone, and only that folder where the library has others, while a library scan
+     * whose path names the changed file itself reaches nothing (Plex 1.43.x, 782, lab guest 1515,
+     * 2026-12-18). It is a library scan, never a metadata refresh.
+     *
+     * @return Result<bool> whether the request was sent
+     */
+    public function refreshLibraryFolder(Connection $connection, string $baseUrl, string $sectionKey, string $location): Result
+    {
+        $sent = $this->plexApiClient->refreshSectionPath($baseUrl, $connection->apiKey, $sectionKey, $location);
 
         return $sent->isFailure() ? $sent : Result::successWithBool(true, $sent->getMessage(), $sent->getLogLevel())->withCategory(LogCategory::forClass(self::class));
     }

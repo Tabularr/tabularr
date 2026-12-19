@@ -20,7 +20,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryRootWriteVerifier;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsSave;
 
 /**
  * Creates the libraries the Libraries step has checked, through the library and path services
@@ -46,7 +46,7 @@ class SetupLibraryCreation
     public const string DIALOG_PATH_KEY = 'new';
 
     public function __construct(
-        private readonly LibraryConfigSyncService   $libraryConfigSyncService,
+        private readonly LibrariesAndConnectionsSave   $librariesAndConnectionsSave,
         private readonly ConnectionPathMappingStore $mappingStore,
         private readonly LibraryRootWriteVerifier   $libraryRootWriteVerifier,
         private readonly LibraryRegistry            $libraryRegistry,
@@ -98,7 +98,7 @@ class SetupLibraryCreation
             return $refusal;
         }
 
-        $created = $this->libraryConfigSyncService->addLibraries($entries);
+        $created = $this->librariesAndConnectionsSave->addLibraries($entries);
         if ($created->isFailure()) {
             $this->putMappingsBack($before);
 

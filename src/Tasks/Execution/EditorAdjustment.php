@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution;
 
+use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
-use App\Library\Extensions\FileTypeService;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService;
 use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Jobs\TaskJob;

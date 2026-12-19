@@ -366,19 +366,36 @@ needs anyway.
   file of Convert Embedded Picture Subtitles to SRT Files and the ASS cover of Cover Burned-in
   Subtitles are. An output that holds more than its source is sized by all it holds: a music tag
   task gives `$outputBytes` as the file plus the most bytes its edit adds, a cover or tags, and
-  an embedder gives `forSources()` the video and every file it adds. An output whose estimate is
-  under a hundredth of the margin needs only its own
-  size free, because a subtitle file cannot fill a disk, so it is written on a nearly full one. The
-  refusal gives each size as a person reads it, such as 299 KB, and names the margin and the
-  output's estimate.
+  an embedder gives `forSources()` the video and every file it adds. `RoomKind` sizes an output
+  by its kind, read from its extension: a video, an audio file, or a disc image keeps the margin,
+  because media is what fills a disk, and a subtitle, a text file such as an NFO file, or a
+  picture needs only its own size free, because such a file cannot fill a disk, so it is written on
+  a nearly full one. A file of no kind Tabularr knows keeps the margin when it is a hundredth of
+  the margin or more. The refusal gives each size as a person reads it, such as 299 KB, and names
+  the margin and the output's estimate.
 - `OutputRoom` holds that rule and its refusal, so an output written without a temp asks the same
   question. `FileTransfer` asks it with the bytes a text write or a rewrite in place adds, as
   `SubtitleFileInstall` writes a changed subtitle over its original, and `roomToCopy()` asks it for
   the copy of an original a task keeps in the trash before it writes over the original, which
-  Fix Subtitle Files, Edit Subtitle Files, the subtitle workflow, and `FileInstaller` keep. Convert
+  Fix Subtitle Files, Edit Subtitle Files, the subtitle workflow, and `FileInstaller` keep. Such a
+  copy is sized by the kind of the file it copies, as that file's output is, so the copy of a
+  subtitle needs only its own size and the copy of a video keeps the margin. `TrashPathProvider`
+  asks for the copy's room before it makes the copy's folder in the trash, so a refusal leaves no
+  empty folder there. Convert
   Embedded Picture Subtitles to SRT Files and Set Languages of Undetermined Subtitle Tracks ask it
   for the temp folder's room by the track's stream size before they copy a VobSub or DVB track
-  there, and record the copy, so Stop removes it at once.
+  there, and record the copy, so Stop removes it at once. `TesseractReader` asks it for the folder
+  of cue pictures, an `ocr-*` folder of `temp_dir` sized by its largest batch, before it draws them,
+  and records the folder, so Stop deletes it at once too.
+- `roomToCopyAll()` asks for one copy of several files, as Copy Files copies a video with its
+  subtitles and NFO files and Upload Subtitles copies an upload, and `roomToMove()` asks for a move,
+  which needs no room when its first source is renamed on its own device and the room of a copy of
+  every source otherwise, as Move Files and Import Files move a video and what follows it. A copy a
+  task keeps in the trash only for a person to read, as Check Actual Subtitle Language keeps a
+  flagged track, is left out when the trash disk has no room, and the task goes on. A refusal names
+  such a copy by its video's track, through `OutputRoom::trashCopyOfTrack()`, rather than by the
+  temporary file it was extracted into, and gives the bytes where the free space and the size round
+  to the same figure.
 - A tool that names its own files beside an issued temp, as ffmpeg's segment muxer writes a split's
   segments and their list, writes names no `forSource()` handed out. `recordWritten()` records each
   of them against the source before the tool starts, so a stop or the next run on the file removes

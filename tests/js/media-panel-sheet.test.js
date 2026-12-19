@@ -30,10 +30,12 @@ const SHELL = `<section id="media-panel-shell" data-band="full" data-sheet="clos
                data-action-change="media-panel.save-option" data-setting-key="ui.media_panel_band" data-shell-attribute="band">
         <input type="radio" name="media-panel-band" value="slim"
                data-action-change="media-panel.save-option" data-setting-key="ui.media_panel_band" data-shell-attribute="band">
-        <input type="checkbox" id="ratings" checked
-               data-action-change="media-panel.save-option" data-setting-key="ui.media_panel_ratings" data-shell-attribute="ratings">
-        <input type="checkbox" id="numbers" checked data-inverted="1"
-               data-action-change="media-panel.save-option" data-setting-key="ui.external_ids_compact_in_detail" data-shell-attribute="id-numbers">
+        <div id="detail-only" data-options-detail-only>
+            <input type="checkbox" id="ratings" checked
+                   data-action-change="media-panel.save-option" data-setting-key="ui.media_panel_ratings" data-shell-attribute="ratings">
+            <input type="checkbox" id="numbers" checked data-inverted="1"
+                   data-action-change="media-panel.save-option" data-setting-key="ui.external_ids_compact_in_detail" data-shell-attribute="id-numbers">
+        </div>
         <input type="checkbox" id="keep" data-action-change="media-panel.save-option"
                data-setting-key="ui.media_panel_sheet_keep_open" data-shell-attribute="keep-open">
     </div>
@@ -543,6 +545,37 @@ describe("the band options", () => {
 
         expect(shell().dataset.band).toBe("slim");
         expect(shell().dataset.sheet).toBe("closed");
+    });
+
+    it("shows only the Band and Sheet sections when the library band opens it, and all of it from a band", () => {
+        const library = document.createElement("button");
+        library.type = "button";
+        library.dataset.action = "media-panel.toggle-options";
+        library.dataset.optionsScope = "library";
+        library.setAttribute("aria-controls", "media-panel-options");
+        library.setAttribute("aria-expanded", "false");
+        shell().append(library);
+        const menu = /** @type {HTMLElement} */ (document.getElementById("media-panel-options"));
+        const detailOnly = /** @type {HTMLElement} */ (document.getElementById("detail-only"));
+
+        library.focus();
+        library.click();
+        expect(menu.hidden).toBe(false);
+        expect(detailOnly.hidden).toBe(true);
+        expect(document.querySelector('input[value="slim"]')?.closest("[hidden]")).toBeNull();
+        expect(document.getElementById("keep")?.closest("[hidden]")).toBeNull();
+
+        /** @type {HTMLInputElement} */ (document.querySelector('input[value="slim"]')).click();
+        expect(shell().dataset.band).toBe("slim");
+        expect(postForm).toHaveBeenCalledWith("/settings/save", {key: "ui.media_panel_band", value: "slim"});
+
+        document.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true}));
+        expect(menu.hidden).toBe(true);
+        expect(document.activeElement).toBe(library);
+
+        /** @type {HTMLElement} */ (document.querySelector('.media-detail [data-action="media-panel.toggle-options"]')).click();
+        expect(menu.hidden).toBe(false);
+        expect(detailOnly.hidden).toBe(false);
     });
 
     it("puts the value back when the save fails", async () => {

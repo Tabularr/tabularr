@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\User\Manage;
 
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
+use App\Config\SettingsRegistry;
 use App\Connections\Servarr\Updates\ServarrProcessor;
 use App\Connections\Servarr\Updates\ServarrSyncCoordinator;
 use App\Core\Logging\LoggerInterface;
@@ -1011,6 +1012,42 @@ final class MoveFilesTest extends TestCase
         self::assertSame('Would move to dest', $result->getValue()->report?->summary);
         self::assertSame('content', file_get_contents($src));
         self::assertDirectoryDoesNotExist($destDir);
+    }
+
+    /**
+     * A move to another drive is a copy, so it asks the destination's disk for the room of the
+     * video and the margin a video keeps first, as every output asks, and a disk one byte short
+     * keeps the video where it is.
+     */
+    public function testAMoveToAnotherDriveWithoutRoomKeepsTheVideo(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        $dest = $this->tmp . '/dest';
+        $this->seed($dest, $src);
+
+        $result = $this->task(transfer: FileTransferFactory::crossDeviceWithFreeSpace((float) (filesize($src) + SettingsRegistry::TEMP_FREE_SPACE_MARGIN_BYTES - 1)))->processItem($this->taskRunFile($src));
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('a.mkv, about 7 B, was not written.', (string) $result->getCause()?->getMessage());
+        self::assertSame(['content', false], [file_get_contents($src), file_exists($dest . '/a.mkv')]);
+    }
+
+    /**
+     * The subtitle that follows the video to another drive asks for its room with the video, so a
+     * disk with room for the video alone moves neither, and the refusal counts both.
+     */
+    public function testAMoveToAnotherDriveCountsTheSubtitleThatFollowsTheVideo(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        $subtitle = $this->makeFile('src/a.en.srt');
+        $dest = $this->tmp . '/dest';
+        $this->seed($dest, $src);
+
+        $result = $this->task(transfer: FileTransferFactory::crossDeviceWithFreeSpace((float) (filesize($src) + SettingsRegistry::TEMP_FREE_SPACE_MARGIN_BYTES)))->processItem($this->taskRunFile($src));
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('a.mkv and of the file that goes with it, about 14 B, was not written.', (string) $result->getCause()?->getMessage());
+        self::assertSame([true, true, false, false], [file_exists($src), file_exists($subtitle), file_exists($dest . '/a.mkv'), file_exists($dest . '/a.en.srt')]);
     }
 
     /** A cross-device move preserves bytes and modification time before removing the source. */

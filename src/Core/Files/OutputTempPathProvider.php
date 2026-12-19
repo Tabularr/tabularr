@@ -67,8 +67,9 @@ class OutputTempPathProvider
      *                              script it has written, which takes the place of every other
      *                              estimate. A task whose output can be larger than its source,
      *                              such as a music file with a cover added, gives it or sizes the
-     *                              output by every file it holds, because an estimate under a
-     *                              hundredth of the margin keeps no margin.
+     *                              output by every file it holds, so the room asked for holds the
+     *                              whole output. {@see RoomKind} says how much room each kind of
+     *                              output keeps beside it.
      * @return Result<string>
      */
     public function forSource(string $sourcePath, ?string $extension = null, ?array $sizedBy = null, ?int $outputBytes = null): Result
@@ -129,13 +130,16 @@ class OutputTempPathProvider
             )->withCause($created)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $spaceResult = $this->checkFreeSpace($root, $sourcePath, $sizedBy ?? [$sourcePath], $outputBytes);
+        // The output is of the kind of the file it is written as, which is the name's own unless
+        // a conversion gives it another extension, as a subtitle file read from a video is.
+        $output = OutputRoom::outputOf($sourcePath, $extension ?? pathinfo($namePath, PATHINFO_EXTENSION));
+        $spaceResult = $this->checkFreeSpace($root, $output, $sizedBy ?? [$sourcePath], $outputBytes);
         if ($spaceResult->isFailure()) {
             return $spaceResult;
         }
         $beside = dirname($sourcePath);
         if ($installsBeside && !PathNormalizer::equalsOnDisk($root, TempDirectoryNames::outputTempDirectoryFor($beside))) {
-            $besideResult = $this->checkFreeSpace($beside, $sourcePath, $sizedBy ?? [$sourcePath], $outputBytes);
+            $besideResult = $this->checkFreeSpace($beside, $output, $sizedBy ?? [$sourcePath], $outputBytes);
             if ($besideResult->isFailure()) {
                 return $besideResult;
             }
@@ -182,7 +186,12 @@ class OutputTempPathProvider
             if (TempDirectoryNames::isMoveFinishingName(basename($path))) {
                 continue;
             }
-            if (is_file(WindowsLongPath::forPhp($path)) && !@unlink(WindowsLongPath::forPhp($path))) {
+            if (is_dir(WindowsLongPath::forPhp($path))) {
+                // Only a Tesseract read's folder of pictures goes, and any other folder stays.
+                if (!EndedOutputTemps::removeOcrPicturesDirectory($path)) {
+                    continue;
+                }
+            } elseif (is_file(WindowsLongPath::forPhp($path)) && !@unlink(WindowsLongPath::forPhp($path))) {
                 $this->logger->notice('Could not remove the output an earlier run left: ' . LogText::path($path), LogCategory::forClass(self::class));
                 continue;
             }
@@ -357,7 +366,7 @@ class OutputTempPathProvider
      * @param list<string> $sizedBy
      * @return Result<string>
      */
-    private function checkFreeSpace(string $root, string $sourcePath, array $sizedBy, ?int $outputBytes = null): Result
+    private function checkFreeSpace(string $root, WrittenFile $output, array $sizedBy, ?int $outputBytes = null): Result
     {
         $needed = $outputBytes ?? 0;
         foreach ($outputBytes === null ? $sizedBy : [] as $path) {
@@ -380,7 +389,7 @@ class OutputTempPathProvider
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
-        $message = OutputRoom::refusal($free, $needed, $root, OutputRoom::outputOf($sourcePath));
+        $message = OutputRoom::refusal($free, $needed, $root, $output);
         if ($message === null) {
             return Result::successWithString($root, 'Enough free space.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));

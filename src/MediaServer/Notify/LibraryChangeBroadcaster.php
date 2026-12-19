@@ -255,9 +255,10 @@ class LibraryChangeBroadcaster
      * @param list<string> $changedTitlePaths
      * @param array<string, list<string>> $moveDestinations Title folders files left => the title folders they went to.
      * @param list<string> $sidecarOnlyTitlePaths The changed titles and the folders files left whose every changed or departed file is an NFO file, other text, or an image.
+     * @param list<string> $heldDestinations The title folders files went to that held files before the scan.
      */
-    public function afterScanLedger(array $changedTitlePaths, string $triggerSource, array $moveDestinations = [], array $sidecarOnlyTitlePaths = []): void
+    public function afterScanLedger(array $changedTitlePaths, string $triggerSource, array $moveDestinations = [], array $sidecarOnlyTitlePaths = [], array $heldDestinations = []): void
     {
-        $this->mediaServerNotifier->afterScanLedger($changedTitlePaths, $triggerSource, $moveDestinations, $sidecarOnlyTitlePaths);
+        $this->mediaServerNotifier->afterScanLedger($changedTitlePaths, $triggerSource, $moveDestinations, $sidecarOnlyTitlePaths, $heldDestinations);
     }
 }

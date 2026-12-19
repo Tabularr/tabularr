@@ -1707,7 +1707,7 @@ final class MediaServerNotifierTest extends TestCase
 
     /**
      * Files moved or renamed one by one are sent one library scan of their title folder, and a
-     * folder moved into the library's own folder is sent as one library scan of the whole section.
+     * folder moved into the library's own folder is sent as one library scan of that folder.
      */
     public function testMovedFilesAreAskedForPlainlyAndALibraryRootIsLeftOut(): void
     {
@@ -1720,7 +1720,7 @@ final class MediaServerNotifierTest extends TestCase
             ['kind' => 'folder', 'oldPath' => 'C:/media/TV/Box', 'newPath' => 'C:/media/TV'],
         ], true);
 
-        self::assertSame([['7', '/srv/media/TV/Show'], ['7', self::WHOLE_SECTION]], $sent->getArrayCopy());
+        self::assertSame([['7', '/srv/media/TV/Show'], ['7', '/srv/media/TV']], $sent->getArrayCopy());
     }
 
     /** A scan's moved titles follow the same rule, and a title files also left is asked for last. */
@@ -2287,11 +2287,14 @@ final class MediaServerNotifierTest extends TestCase
 
     /**
      * A change directly in a library's own folder, which no library scan of a folder below it
-     * reaches, is sent to Plex as one library scan of the whole section, never a library scan of the
-     * folder and never a metadata refresh, whichever sender asks. In a run it is sent once, at the
-     * run's end. A rescan a person asked for is sent as a library scan of the folder.
+     * reaches, is sent to Plex as one library scan of that folder, as Plex names it, never of the
+     * file, never of the section's other folders, and never a metadata refresh, whichever sender
+     * asks. A library scan of the folder that holds the file walks no more than one of the whole
+     * section, and less where the section has other folders (Plex 1.43.x, 782, lab guest 1515,
+     * 2026-12-18). In a run it is sent once, at the run's end. A rescan a person asked for is sent as
+     * a library scan of the folder.
      */
-    public function testAChangeInALibrarysOwnFolderIsOneLibraryScanOfTheSection(): void
+    public function testAChangeInALibrarysOwnFolderIsOneLibraryScanOfThatFolder(): void
     {
         [$notifier, $plex] = $this->notifier([$this->connection('plex', 'plex')]);
         $sent = $this->plexSections($plex, ['7' => ['/srv/media/TV/'], '8' => ['/srv/media/Movies', '/srv/more/Movies']]);
@@ -2299,7 +2302,7 @@ final class MediaServerNotifierTest extends TestCase
         $notifier->afterCopy(['C:/media/TV/Loose.mkv']);
         $notifier->afterInPlaceChange(['C:/media/Movies/Loose.mkv']);
         $notifier->afterRenumber(['C:/media/TV']);
-        self::assertSame([['7', self::WHOLE_SECTION], ['8', self::WHOLE_SECTION], ['7', self::WHOLE_SECTION]], $sent->getArrayCopy());
+        self::assertSame([['7', '/srv/media/TV/'], ['8', '/srv/media/Movies'], ['7', '/srv/media/TV/']], $sent->getArrayCopy());
 
         $sent->exchangeArray([]);
         $notifier->beginRun();
@@ -2308,11 +2311,30 @@ final class MediaServerNotifierTest extends TestCase
         $notifier->afterMoveOrRename([['kind' => 'folder', 'oldPath' => 'C:/media/TV/Box', 'newPath' => 'C:/media/TV']], true);
         self::assertSame([], $sent->getArrayCopy(), 'Nothing is sent before the run ends.');
         $notifier->endRun();
-        self::assertSame([['7', self::WHOLE_SECTION]], $sent->getArrayCopy(), 'Once at the run\'s end, however many changes.');
+        self::assertSame([['7', '/srv/media/TV/']], $sent->getArrayCopy(), 'Once at the run\'s end, however many changes.');
 
         $sent->exchangeArray([]);
         self::assertSame(['Plex'], $notifier->rescanOnRequest(['C:/media/TV/Loose.mkv']));
         self::assertSame([['7', '/srv/media/TV']], $sent->getArrayCopy(), 'A rescan a person asked for is sent.');
+    }
+
+    /**
+     * A library scan that finds a file directly in a library's own folder, whose ledger names the
+     * title by the file itself, asks Plex for that folder as a run's change there does, because Plex
+     * reads a library scan whose path names a file as a folder it holds no item in, and neither adds
+     * a new such file nor takes a gone one away (Plex 1.43.x, 782, lab guest 1515, 2026-12-18). It is
+     * one library scan of the folder at the scan's end, whether the file is new or gone, never of the
+     * file and never a metadata refresh.
+     */
+    public function testAScanThatFindsALooseFileAsksPlexForTheFolderThatHoldsIt(): void
+    {
+        $movies = new LibraryPath('C:/media/Movies', 'movies', 2, null, false, ['plex']);
+        [$notifier, $plex] = $this->notifier([$this->connection('plex', 'plex')], $movies);
+        $sent = $this->plexSections($plex, ['8' => ['/srv/media/Movies', '/srv/more/Movies']]);
+
+        $notifier->afterScanLedger(['C:/media/Movies/Loose (2001).mkv', 'C:/media/Movies/Gone (2002).mkv', 'C:/media/Movies/Film (2003)'], 'manual');
+
+        self::assertSame([['8', '/srv/media/Movies/Film (2003)'], ['8', '/srv/media/Movies']], $sent->getArrayCopy());
     }
 
     /**
@@ -2475,6 +2497,109 @@ final class MediaServerNotifierTest extends TestCase
         $notifier->afterMoveOrRename([['kind' => 'file', 'oldPath' => $root . '/Movie A/y.mkv', 'newPath' => $root . '/New C/y.mkv']], true);
         $notifier->endRun();
         self::assertContains(['http://jellyfin', ['/srv/media']], $told->getArrayCopy(), 'A title folder that holds only what arrived is reached through the whole library.');
+    }
+
+    /**
+     * A library scan that finds files another program moved into a series folder that held files
+     * before them reaches Jellyfin and Emby through that folder, as a run's move does, when the
+     * server held the title at its last reading. The scan names such a folder among the folders it
+     * found held. A folder files went to that holds nothing but what arrived, such as a folder
+     * renamed whole, is new to the server and is reached through the whole library.
+     */
+    public function testAScanReachesAFolderThatHeldFilesBeforeThroughThatFolder(): void
+    {
+        $root = \App\Core\Utils\PathNormalizer::normalize($this->createTemporaryDirectory('scan-into-held-title'));
+        foreach (['Show A/Season 01/a1.mkv', 'Show B/Season 01/b1.mkv', 'Show B/Season 01/a2.mkv', 'Renamed C/c1.mkv'] as $file) {
+            @mkdir(dirname($root . '/' . $file), 0777, true);
+            file_put_contents($root . '/' . $file, 'v');
+        }
+        $connection = static fn(string $id): Connection => new Connection(id: $id, name: ucfirst($id), type: $id, enabled: true, address: $id, port: 1, ssl: false, baseUrl: '', apiKey: 'token', webUrl: '', pathMappings: [['remote' => '/srv/media', 'local' => $root]], scanRequests: \App\Connections\Registry\ScanRequests::All);
+        [$notifier, , $jellyfin] = $this->notifier(
+            [$connection('jellyfin'), $connection('emby')],
+            libraryPath: new LibraryPath($root, 'series', 1, null, false, ['jellyfin', 'emby']),
+            jellyfinFolders: ['/srv/media'],
+            held: [$root . '/Show A' => 'series', $root . '/Show B' => 'series', $root . '/Renamed C' => 'series'],
+        );
+        $told = new \ArrayObject();
+        $jellyfin->method('notifyLibraryUpdates')->willReturnCallback(static function (string $baseUrl, string $token, array $updates) use ($told): Result {
+            /** @var list<array{path: string, type: MediaServerUpdateType}> $updates */
+            $told->append([$baseUrl, array_column($updates, 'path')]);
+
+            return Result::success();
+        });
+
+        $notifier->afterScanLedger([$root . '/Show B'], 'watch', [$root . '/Show A' => [$root . '/Show B']], [], [$root . '/Show B']);
+        self::assertSame([
+            ['http://jellyfin', ['/srv/media/Show B', '/srv/media/Show A']],
+            ['http://emby', ['/srv/media/Show B', '/srv/media/Show A']],
+        ], $told->getArrayCopy(), 'The series folder the files reached and the one they left, and no library scan of the library.');
+
+        $told->exchangeArray([]);
+        $notifier->afterScanLedger([$root . '/Renamed C'], 'watch', [$root . '/Gone C' => [$root . '/Renamed C']]);
+        self::assertContains(['http://jellyfin', ['/srv/media']], $told->getArrayCopy(), 'A folder that holds only what arrived is reached through the whole library.');
+    }
+
+    /**
+     * A change in place, such as a converted video written over its source, moves no file, so its
+     * title folder is neither new nor gone, and Emby is sent a library scan of that folder whether or
+     * not Tabularr has read yet that Emby holds the title. Jellyfin holds a movie as its video file
+     * and reaches a movie's folder only through its whole library, so it still gets one library scan
+     * of the whole library at the end of the run, while a series folder reaches it alone. A file
+     * directly in the library's own folder still reaches both through the whole library.
+     */
+    public function testAChangeInPlaceSendsItsTitleFolderWhenTheServerHasNotBeenReadYet(): void
+    {
+        $root = \App\Core\Utils\PathNormalizer::normalize($this->createTemporaryDirectory('in-place-unread'));
+        foreach (['Film (2001)/Film (2001).mkv', 'Loose.mkv'] as $file) {
+            @mkdir(dirname($root . '/' . $file), 0777, true);
+            file_put_contents($root . '/' . $file, 'v');
+        }
+        $connection = static fn(string $id): Connection => new Connection(id: $id, name: ucfirst($id), type: $id, enabled: true, address: $id, port: 1, ssl: false, baseUrl: '', apiKey: 'token', webUrl: '', pathMappings: [['remote' => '/srv/media', 'local' => $root]], scanRequests: \App\Connections\Registry\ScanRequests::All);
+        $told = new \ArrayObject();
+        $tell = static function (string $baseUrl, string $token, array $updates) use ($told): Result {
+            /** @var list<array{path: string, type: MediaServerUpdateType}> $updates */
+            $told->append([$baseUrl, array_column($updates, 'path')]);
+
+            return Result::success();
+        };
+
+        [$notifier, , $jellyfin] = $this->notifier(
+            [$connection('jellyfin'), $connection('emby')],
+            libraryPath: new LibraryPath($root, 'movie', 1, null, false, ['jellyfin', 'emby']),
+            jellyfinFolders: ['/srv/media'],
+        );
+        $jellyfin->method('notifyLibraryUpdates')->willReturnCallback($tell);
+        $notifier->beginRun();
+        $notifier->afterInPlaceChange([$root . '/Film (2001)/Film (2001).mkv']);
+        $notifier->endRun();
+        self::assertSame([
+            ['http://emby', ['/srv/media/Film (2001)']],
+            ['http://jellyfin', ['/srv/media']],
+        ], $told->getArrayCopy(), 'Emby is sent the movie folder, and Jellyfin, which reaches a movie folder only through its whole library, the library at the end of the run.');
+
+        $told->exchangeArray([]);
+        $notifier->beginRun();
+        $notifier->afterInPlaceChange([$root . '/Loose.mkv']);
+        $notifier->endRun();
+        self::assertSame([
+            ['http://jellyfin', ['/srv/media']],
+            ['http://emby', ['/srv/media']],
+        ], $told->getArrayCopy(), "A file directly in the library's own folder reaches both through the whole library.");
+
+        [$notifier, , $jellyfin] = $this->notifier(
+            [$connection('jellyfin'), $connection('emby')],
+            libraryPath: new LibraryPath($root, 'series', 1, null, false, ['jellyfin', 'emby']),
+            jellyfinFolders: ['/srv/media'],
+        );
+        $told->exchangeArray([]);
+        $jellyfin->method('notifyLibraryUpdates')->willReturnCallback($tell);
+        $notifier->beginRun();
+        $notifier->afterInPlaceChange([$root . '/Film (2001)/Film (2001).mkv']);
+        $notifier->endRun();
+        self::assertSame([
+            ['http://jellyfin', ['/srv/media/Film (2001)']],
+            ['http://emby', ['/srv/media/Film (2001)']],
+        ], $told->getArrayCopy(), 'A series folder reaches both alone.');
     }
 
     /**

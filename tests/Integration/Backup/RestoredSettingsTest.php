@@ -10,7 +10,9 @@ use App\Config\AppSettingsRepository;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Config\Loading\ConfigNormalizer;
+use App\Config\Writing\LibrariesAndConnectionsCopy;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\StoredLibrariesAndConnections;
 use App\Core\Cache\VersionedCache;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Migration\SchemaMigrator;
@@ -100,6 +102,28 @@ final class RestoredSettingsTest extends TestCase
         self::assertEquals([RecordingConnectionServingSave::snapshot()], $serving->handedAfter, 'The connections are compared with what they served before the restore.');
     }
 
+    /**
+     * A restore of a backup whose config.json holds no libraries changes them in the database alone,
+     * and the copy beside config.json then describes the restored database rather than the one
+     * before, because the Windows installer and a new database read it.
+     */
+    public function testTheCopyDescribesTheRestoredDatabase(): void
+    {
+        $copy = $this->tempDir . '/' . LibrariesAndConnectionsCopy::FILE_NAME;
+        file_put_contents($copy, '{"format":1,"connections":{"before_restore":{"name":"Before","type":"sonarr"}},"libraries":[]}');
+        self::assertTrue($this->mainDatabase()->getDb()->exec("INSERT INTO connections (config_key, name, type, address, port) VALUES ('restored', 'Restored', 'radarr', 'fixture.invalid', 7878)"));
+        $this->leaveWaiting('{"schema_version":5,"global_config":{}}', []);
+        $section = self::createStub(ConfigRestoreSection::class);
+        $section->method('apply')->willReturn(Result::successWithArray(['libraries' => 0, 'connections' => 0, 'global' => 0, 'keys' => 0], 'applied', LogLevel::Debug));
+
+        $applied = $this->restored($section)->applyIfWaiting();
+
+        self::assertTrue($applied->isSuccess(), $applied->getMessage());
+        $written = json_decode((string) file_get_contents($copy), true);
+        self::assertIsArray($written);
+        self::assertSame(['restored'], array_keys(is_array($written['connections'] ?? null) ? $written['connections'] : []));
+    }
+
     /** What the settings left out is in the report that waits beside the database, once. */
     public function testWhatTheSettingsLeftOutIsInTheReport(): void
     {
@@ -134,6 +158,36 @@ final class RestoredSettingsTest extends TestCase
         $waiting = $this->settings()->getByKey(RestoredSettings::KEY);
         self::assertTrue($waiting->isSuccess(), $waiting->getMessage());
         self::assertNotSame('', \App\Core\Utils\Cast::toString($waiting->getValue()['value'] ?? ''), 'They still wait.');
+    }
+
+    /**
+     * Settings that cannot be applied are taken away all the same, so a start does not try them at
+     * every start and the restore's other parts stand.
+     */
+    public function testSettingsThatFailToApplyAreNotTriedAgain(): void
+    {
+        $this->leaveWaiting('not json', []);
+        $section = $this->createMock(ConfigRestoreSection::class);
+        $section->expects(self::once())->method('apply')->willReturn(Result::invalidArgumentFailure('The snapshot is not JSON.'));
+
+        $first = $this->restored($section)->applyIfWaiting();
+        $second = $this->restored($section)->applyIfWaiting();
+
+        self::assertTrue($first->isSuccess(), $first->getMessage());
+        self::assertSame(['libraries' => 0, 'connections' => 0, 'global' => 0, 'keys' => 0], $first->getValue()['summary'] ?? null);
+        self::assertTrue($second->isSuccess(), $second->getMessage());
+        self::assertSame([], $second->getValue());
+    }
+
+    /** Settings a start stopped applying, whose claim ran out, are applied by the next start. */
+    public function testSettingsAStartStoppedApplyingAreAppliedByTheNextStart(): void
+    {
+        $this->leaveWaiting('{}', []);
+        self::assertTrue($this->mainDatabase()->getDb()->exec("INSERT INTO app_settings (setting_key, setting_value) VALUES ('restore.waiting_settings_claim', '" . (time() - 1) . "')"));
+        $section = $this->createMock(ConfigRestoreSection::class);
+        $section->expects(self::once())->method('apply')->willReturn(Result::successWithArray(['libraries' => 0, 'connections' => 0, 'global' => 0, 'keys' => 0], 'applied', LogLevel::Debug));
+
+        self::assertNotSame([], $this->restored($section)->applyIfWaiting()->getValue());
     }
 
     /** A later restore's settings replace those an earlier one left. */
@@ -174,6 +228,11 @@ final class RestoredSettingsTest extends TestCase
             $this->mainDatabase(),
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
+            new LibrariesAndConnectionsCopy(
+                $this->config(),
+                new StoredLibrariesAndConnections($this->mainDatabase(), new SqliteRunnerFactory(), self::createStub(LoggerInterface::class)),
+                self::createStub(LoggerInterface::class),
+            ),
         );
     }
 
@@ -188,13 +247,20 @@ final class RestoredSettingsTest extends TestCase
     private function mainDatabase(): MainDatabase
     {
         if ($this->mainDatabase === null) {
-            $config = self::createStub(Config::class);
-            $config->method('runOptions')->willReturn(self::createStub(RunOptions::class));
-            $config->method('getDbDir')->willReturn($this->tempDir);
-            $this->mainDatabase = new MainDatabase(new SystemMonotonicClock(), $config, self::createStub(LoggerInterface::class));
+            $this->mainDatabase = new MainDatabase(new SystemMonotonicClock(), $this->config(), self::createStub(LoggerInterface::class));
         }
 
         return $this->mainDatabase;
+    }
+
+    private function config(): Config
+    {
+        $config = self::createStub(Config::class);
+        $config->method('runOptions')->willReturn(self::createStub(RunOptions::class));
+        $config->method('getDbDir')->willReturn($this->tempDir);
+        $config->method('getConfigJsonPath')->willReturn($this->tempDir . '/config.json');
+
+        return $config;
     }
 
     private function migrate(): void

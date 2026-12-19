@@ -6,6 +6,8 @@ namespace App\Config\Writing;
 
 use App\Config\Config;
 use App\Connections\Registry\StoredLibrariesAndConnections;
+use App\Core\Files\FolderListing;
+use App\Core\Files\PrivateDataFile;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -23,8 +25,10 @@ use App\Core\Utils\Json;
  * read the library paths from it while Tabularr is stopped. A hand edit of it changes nothing,
  * because nothing reads it at a start whose database holds the libraries already.
  *
- * It holds the connections' API keys, as config.json does, so it is written with config.json's
- * own file mode, or readable by its owner alone where config.json is missing.
+ * It holds the connections' API keys, so it is written to a temporary file that is readable by its
+ * owner alone from its first byte, then given config.json's own file mode, or kept readable by its
+ * owner alone where config.json is missing, and renamed into place. A temporary file that a write
+ * which stopped before the rename left is taken away by the next write.
  *
  * A write that fails is logged with the reason and changes nothing else, because the database
  * holds the change. The next change writes the whole copy again.
@@ -92,7 +96,7 @@ final class LibrariesAndConnectionsCopy
 
     /**
      * The libraries and the connections the copy holds, or an empty array when there is no copy.
-     * A copy that does not read is a failure, so a new database never imports half of one.
+     * A copy Tabularr cannot read is a failure, so a new database never imports half of one.
      *
      * @return Result<array{}|array{connections: array<array-key, mixed>, libraries: list<mixed>}>
      */
@@ -109,7 +113,7 @@ final class LibrariesAndConnectionsCopy
         $document = Json::decodeValue(Json::withoutBom($text), $problem);
         if (!is_array($document) || !is_array($document['connections'] ?? null) || !is_array($document['libraries'] ?? null)) {
             return Result::invalidJsonFailure(sprintf(
-                'The copy of the libraries and the connections at %s does not read%s.',
+                'Tabularr cannot read the copy of the libraries and the connections at %s%s.',
                 LogText::path($path),
                 $problem === null ? '' : ': ' . $problem,
             ))->withCategory(LogCategory::forClass(self::class));
@@ -139,7 +143,9 @@ final class LibrariesAndConnectionsCopy
         }
         $contents = $encoded . "\n";
 
+        $this->removeStoppedWrites($path);
         $temporary = $path . '.' . getmypid() . '.tmp';
+        (new PrivateDataFile())->createEmpty($temporary);
         if (@file_put_contents($temporary, $contents, LOCK_EX) !== strlen($contents)) {
             @unlink($temporary);
 
@@ -160,5 +166,20 @@ final class LibrariesAndConnectionsCopy
         }
 
         return Result::success('The copy of the libraries and the connections was written in place.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Deletes the temporary files of the copy that writes which stopped before their rename left,
+     * `libraries-and-connections.json.<process id>.tmp`, because each holds the API keys. It runs
+     * under the lock, so no write of another process is between its temporary file and its rename.
+     */
+    private function removeStoppedWrites(string $path): void
+    {
+        $folder = dirname($path);
+        foreach (@FolderListing::scan($folder) ?: [] as $name) {
+            if (preg_match('/^' . preg_quote(self::FILE_NAME, '/') . '\.\d+\.tmp$/D', $name) === 1) {
+                @unlink($folder . '/' . $name);
+            }
+        }
     }
 }

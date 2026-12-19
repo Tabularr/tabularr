@@ -167,8 +167,9 @@ final class CurrentSchema
             // exact entry set, one file's dedicated item, or a film's extra. A title item and a
             // dedicated item are otherwise the same shape, both entry-less, which is what let a
             // companion join a media file's identity. The CHECK lists MediaItemKind::all(), and
-            // MediaItemKindTest fails when the two differ. `extra_key` is set on an extra alone
-            // and is unique within its title.
+            // MediaItemKindTest fails when the two differ. An extra's line names its extra in
+            // `media_title_extra_id` and carries the extra's key in `extra_key`, which is set on an
+            // extra alone, so two copies of one extra are two lines with the same key.
             "CREATE TABLE IF NOT EXISTS media_items (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 media_title_id INTEGER NOT NULL,
@@ -177,10 +178,15 @@ final class CurrentSchema
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL,
                 extra_key TEXT CHECK ((kind = 'extra') = (extra_key IS NOT NULL)),
+                media_title_extra_id INTEGER REFERENCES media_title_extras(id),
                 FOREIGN KEY(media_title_id) REFERENCES media_titles(id),
                 UNIQUE (id, media_title_id)
             )",
         );
+
+        foreach (self::MEDIA_TITLE_EXTRAS_DDL as $statement) {
+            $this->db->exec($statement);
+        }
 
         $this->db->exec(
             'CREATE TABLE IF NOT EXISTS media_entry_items (
@@ -2136,15 +2142,50 @@ SQL);
         'CREATE INDEX IF NOT EXISTS idx_media_entry_item_spans_item ON media_entry_item_spans(media_item_id)',
     ];
 
-    /** The unique index that lets a returning film extra find its item by its key. */
+    /**
+     * The index on the key of a film's extras as `V154FilmExtraItems` made it, unique in its title,
+     * which that released step still calls. {@see CURRENT_MEDIA_ITEMS_EXTRA_KEY_INDEX} is the index
+     * a database holds now.
+     */
     public const string MEDIA_ITEMS_EXTRA_KEY_INDEX = "CREATE UNIQUE INDEX IF NOT EXISTS idx_media_items_extra_key
         ON media_items(media_title_id, extra_key) WHERE kind = 'extra'";
+
+    /**
+     * The index that finds the lines of a film's extras by the key, which a companion's key equals or
+     * extends. It is not unique, because two copies of one extra are two lines with the extra's key,
+     * and the key is unique on `media_title_extras`.
+     */
+    public const string CURRENT_MEDIA_ITEMS_EXTRA_KEY_INDEX = "CREATE INDEX IF NOT EXISTS idx_media_items_extra_key
+        ON media_items(media_title_id, extra_key) WHERE kind = 'extra'";
+
+    /**
+     * `media_title_extras` holds one row for each extra of a film, a trailer or a featurette, found by
+     * its title and its key, the extra's path below the title path, lowercased and without its
+     * extension. It is the extra's identity, and each line of versions of a file of the extra names it
+     * in `media_items.media_title_extra_id`, which the second index finds. See docs/MEDIA_IDENTITY.md
+     * "Film extras".
+     */
+    public const array MEDIA_TITLE_EXTRAS_DDL = [
+        "CREATE TABLE IF NOT EXISTS media_title_extras (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            media_title_id INTEGER NOT NULL,
+            extra_key TEXT NOT NULL CHECK (extra_key <> ''),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            FOREIGN KEY (media_title_id) REFERENCES media_titles(id)
+        )",
+        'CREATE UNIQUE INDEX IF NOT EXISTS idx_media_title_extras_key ON media_title_extras(media_title_id, extra_key)',
+    ];
+
+    /** The index that finds the lines of one extra, which a delete of the extra reads too. */
+    public const string MEDIA_ITEMS_TITLE_EXTRA_INDEX = 'CREATE INDEX IF NOT EXISTS idx_media_items_title_extra ON media_items(media_title_extra_id)';
 
     /** Creates the media_items and entry/item junction indexes. Idempotent. */
     private function createMediaItemsIndexes(): void
     {
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_media_items_lookup ON media_items(media_title_id, part_number)');
-        $this->db->exec(self::MEDIA_ITEMS_EXTRA_KEY_INDEX);
+        $this->db->exec(self::CURRENT_MEDIA_ITEMS_EXTRA_KEY_INDEX);
+        $this->db->exec(self::MEDIA_ITEMS_TITLE_EXTRA_INDEX);
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_media_entry_items_title ON media_entry_items(media_title_id)');
     }
 

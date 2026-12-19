@@ -568,8 +568,10 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             if ($others !== []) {
                 $report = $report->withDetail(self::othersDetail($others));
             }
-            if ($cutNote !== null) {
-                $report = $report->withDetail(FileReportDetail::text($cutNote));
+            // Before the split nobody knows yet how far a part with no keyframe near its cut lands.
+            $dryNote = self::joinedReasons([$cutNote, ...$plan->farCutNotes(null)]);
+            if ($dryNote !== null) {
+                $report = $report->withDetail(FileReportDetail::text($dryNote));
             }
             $doubt = self::uncutReason($uncuttable, self::NO_TEXT_FORMAT);
             if ($doubt !== null) {
@@ -602,6 +604,9 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         if ($cutResult->isFailure()) {
             return Result::commandFailure('Could not split the file')->withCause($cutResult);
         }
+        // A part whose cut has no keyframe within reach starts on the first keyframe after it, and
+        // the segment list says where, so its row says how far.
+        $cutNote = self::joinedReasons([$cutNote, ...$plan->farCutNotes(array_map(static fn(SplitSegment $segment): float => $segment->startSeconds, $cutResult->getValue()))]);
 
         $subtitleParts = [];
         $timeless = [];

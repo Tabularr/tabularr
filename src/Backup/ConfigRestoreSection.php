@@ -29,7 +29,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Access\LibraryPathPresence;
 use App\Library\Services\LibrariesAndConnectionsImport;
-use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibrariesAndConnectionsSave;
 
 /**
  * Puts back the part of a backup that its database does not hold: the portable preferences of its
@@ -68,7 +68,7 @@ class ConfigRestoreSection
 {
     public function __construct(
         private readonly Config                   $config,
-        private readonly LibraryConfigSyncService $saves,
+        private readonly LibrariesAndConnectionsSave $saves,
         private readonly LibrariesAndConnectionsImport $import,
         private readonly ConnectionRegistry       $connectionRegistry,
         private readonly ConfigJsonStore          $configJsonStore,

@@ -62,6 +62,12 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
     /** What the report says of the black screen at 19:21, which is 3:39 from the cut expected at 23:00. */
     private const string FAR_CUT_NOTE = 'The black screen for the cut at 19:21 is 3:39 from where the cut was expected, at 23:00.';
 
+    /**
+     * What the report says of the second part, because the stand-in ffprobe reads no keyframe within
+     * 15 seconds of any cut and writes no segment list, so how far the part starts is not known.
+     */
+    private const string NO_KEYFRAME_NEAR = 'Part 2 starts on the first keyframe after its cut, because no keyframe lies within 15 seconds of the cut.';
+
     private string $season;
     private string $source;
 
@@ -430,7 +436,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         self::assertFalse($outcome->isStaged());
         self::assertNull($outcome->reviewReason);
         self::assertSame('Split into 2 parts', $outcome->report?->summary);
-        self::assertSame('No black screen or chapter mark near 22:30, so the cut is at the exact half.', $outcome->report->details[1]->text);
+        self::assertSame('No black screen or chapter mark near 22:30, so the cut is at the exact half.' . ' ' . self::NO_KEYFRAME_NEAR, $outcome->report->details[1]->text);
     }
 
     /** With Finished Output set to Always Wait, an unconfirmed cut waits in Staged Files like any split, with no look asked for. */
@@ -441,7 +447,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         self::assertTrue($outcome->isStaged());
         self::assertNull($outcome->reviewReason);
         self::assertSame(1350.0, $outcome->stagedFiles[1]->startSeconds, 'the cut falls on the exact half');
-        self::assertSame('No black screen or chapter mark near 22:30, so the cut is at the exact half.', $outcome->report?->details[1]->text);
+        self::assertSame('No black screen or chapter mark near 22:30, so the cut is at the exact half.' . ' ' . self::NO_KEYFRAME_NEAR, $outcome->report?->details[1]->text);
     }
 
     /**
@@ -459,7 +465,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
 
         self::assertFalse($outcome->isStaged());
         self::assertNull($outcome->reviewReason);
-        self::assertSame(self::FAR_CUT_NOTE, $outcome->report?->details[1]->text, 'the task monitor says why the cut is where it is');
+        self::assertSame(self::FAR_CUT_NOTE . ' ' . self::NO_KEYFRAME_NEAR, $outcome->report?->details[1]->text, 'the task monitor says why the cut is where it is');
     }
 
     /** With Finished Output set to Always Wait, a far cut waits in Staged Files like any split, with no look asked for and the same note. */
@@ -469,7 +475,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
 
         self::assertTrue($outcome->isStaged());
         self::assertNull($outcome->reviewReason);
-        self::assertSame(self::FAR_CUT_NOTE, $outcome->report?->details[1]->text);
+        self::assertSame(self::FAR_CUT_NOTE . ' ' . self::NO_KEYFRAME_NEAR, $outcome->report?->details[1]->text);
     }
 
     /**
@@ -487,7 +493,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
 
         self::assertFalse($outcome->isStaged());
         self::assertNull($outcome->reviewReason);
-        self::assertSame('No black screen near 22:30, so the cut is at the chapter mark at 22:45.', $outcome->report?->details[1]->text);
+        self::assertSame('No black screen near 22:30, so the cut is at the chapter mark at 22:45.' . ' ' . self::NO_KEYFRAME_NEAR, $outcome->report?->details[1]->text);
     }
 
     /** With Finished Output set to Always Wait, a chapter cut waits in Staged Files with no look asked for and the same note. */
@@ -498,7 +504,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         self::assertTrue($outcome->isStaged());
         self::assertNull($outcome->reviewReason);
         self::assertSame(1365.0, $outcome->stagedFiles[1]->startSeconds, 'FFmpeg is asked to cut at the chapter mark, rounded down to a second');
-        self::assertSame('No black screen near 22:30, so the cut is at the chapter mark at 22:45.', $outcome->report?->details[1]->text);
+        self::assertSame('No black screen near 22:30, so the cut is at the chapter mark at 22:45.' . ' ' . self::NO_KEYFRAME_NEAR, $outcome->report?->details[1]->text);
     }
 
     /**
@@ -626,7 +632,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         self::assertTrue($outcome->isStaged());
         self::assertNull($outcome->reviewReason);
         self::assertSame(1340.0, $outcome->stagedFiles[1]->startSeconds);
-        self::assertSame('No black screen near 22:30, so the cut is at the chapter mark at 22:20.', $outcome->report?->details[1]->text);
+        self::assertSame('No black screen near 22:30, so the cut is at the chapter mark at 22:20.' . ' ' . self::NO_KEYFRAME_NEAR, $outcome->report?->details[1]->text);
     }
 
     /**
