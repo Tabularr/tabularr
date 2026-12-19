@@ -569,6 +569,10 @@ final class RuntimeSchema
             /* sql-identifier: speechCheckStatements() returns only literal DDL */
             $main->exec($sql);
         }
+        foreach (self::waveformStatements() as $sql) {
+            /* sql-identifier: waveformStatements() returns only literal DDL */
+            $main->exec($sql);
+        }
 
         // After every table it watches, because a trigger needs its table. See R85TableChangeCounts
         // and R86OwedReadCountsWithoutOldPlexRequests.
@@ -1940,6 +1944,30 @@ final class RuntimeSchema
                 refused_at        TEXT
             )',
             'CREATE INDEX IF NOT EXISTS "runtime"."idx_media_file_owed_speech_profiles_next" ON "media_file_owed_speech_profiles" (asked_at, media_file_id) WHERE refused_kind IS NULL',
+        ];
+    }
+
+    /**
+     * `runtime.cache_waveforms`, the waveform of each video whose Edit step showed one: one byte for
+     * each hundredth of a second of its audio track, the mean level from -60 to 0 dB in 255 steps,
+     * with the file's size and modified time when it was read, so a changed file is read again.
+     *
+     * @return list<string>
+     */
+    public static function waveformStatements(): array
+    {
+        return [
+            'CREATE TABLE IF NOT EXISTS "runtime"."cache_waveforms" (
+                media_file_id INTEGER NOT NULL PRIMARY KEY,
+                file_size     INTEGER NOT NULL,
+                file_mtime    INTEGER NOT NULL,
+                audio_stream  INTEGER NOT NULL,
+                levels        BLOB    NOT NULL,
+                read_at       TEXT    NOT NULL,
+                read_ms       INTEGER NOT NULL,
+                used_at       TEXT    NOT NULL
+            )',
+            'CREATE INDEX IF NOT EXISTS "runtime"."idx_cache_waveforms_used_at" ON "cache_waveforms" (used_at)',
         ];
     }
 

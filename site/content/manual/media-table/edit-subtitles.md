@@ -123,6 +123,17 @@ The buttons above the table act on the selected cues, or on the cue you are in:
 | *Shift Checked Cues* | Moves the checked cues later by the seconds you type, or earlier with a minus sign |
 | *Find Next* and *Replace All* | Find the next cue that holds the text, and replace it in every cue |
 | *Download* | Downloads the file as it was last saved, under the name the list shows, a file that waits in [Staged Files](/manual/tasks/staged-files) included. Edits you have not saved are not in it |
+| *Show Waveform* and *Hide Waveform* | Show or hide the waveform of the video above the table, described below |
+
+#### The waveform
+
+*Show Waveform* draws the sound of the video as a strip above the table, with a box for each cue at its times, so you can see where speech starts and stops. The first time for a video, Tabularr reads its sound, which takes a few seconds for an episode and up to a minute and a half for a long film with lossless sound, and keeps it, so it shows at once the next time. It keeps it under {setting:speech_profiles.keep_days} and {setting:speech_profiles.max_mb}, with the speech it reads for [Sync to Audio](#sync-to-audio). The strip stays shown for every file until you press *Hide Waveform* or close the page.
+
+- Drag the left or right edge of a cue's box to change its start or end, or drag its middle to move the whole cue. The row's times change as you drag, and each drag is one change for *Undo*.
+- Click a box to select its row, with Ctrl and Shift as in the table, and click the sound to move the video there. A red line shows the video's time.
+- A cue that starts before the one before it ends sits on a second row, so both boxes stay whole and you can drag either.
+- The strip moves only when you scroll it with the mouse wheel, zoom it with Ctrl and the mouse wheel or its *Zoom in* and *Zoom out* buttons, from 3 to 60 seconds, or drag the frame on the line under it, which shows the whole video. A drag and the playing video leave it where it is.
+- With the strip focused, the left and right arrow keys scroll it and the plus and minus keys zoom it. With one cue selected, Shift and an arrow key moves the cue, Ctrl and an arrow key moves its start, and Ctrl, Shift, and an arrow key move its end, each by a tenth of a second.
 
 A line above the table counts the cues that overlap the next one, end before they start, or hold no text, and each such cue has a warning sign. *Save* writes each file you changed with [Edit Subtitle Files](/manual/subtitle-tasks/edit-subtitle-files), and keeps the original in the trash. A WebVTT file and a track inside the video cannot be edited here yet, and the list says so beside each.
 

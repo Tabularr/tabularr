@@ -375,6 +375,14 @@ All notable changes to this project are documented here. The format follows
   keys in a time change the hours, minutes, seconds, or milliseconds the cursor is on, and the left
   and right arrow keys move the cursor between them. Download downloads the file as it was last saved, a file that waits in
   Staged Files included.
+- **UI — The Edit step of Edit Subtitles draws the sound of the video, with a box for each cue to
+  drag.** Show Waveform draws the waveform above the cues, and a box for each cue at its times. Drag
+  an edge of a box to change the cue's start or end, or its middle to move the cue, and the cue's
+  row follows as you drag, with each drag one change for Undo. A cue that overlaps the one before
+  it sits on a second row, so both stay whole. The strip moves only when you scroll it, zoom it from
+  3 to 60 seconds, or drag the frame on the line under it, and a click on the sound moves the video
+  there. The first time for a video, Tabularr reads its sound, which takes a few seconds for an
+  episode, and keeps it under Audio Reading Retention and Most Space for Audio Readings.
 
 - **Tasks — A finished dry run runs for real on the files it found.** The task monitor of a dry
   run that found files offers Run for Real on 5 Files, which runs the task only on the files the dry
@@ -1102,6 +1110,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Staged Files counts a file a task adds beside its original as added.** A row of
+  Convert Embedded Picture Subtitles to SRT Files read like 3.58 GB to 69.35 KB, 0%, and the page's
+  Originals and Change counted every video as replaced, although Accept adds the SRT file beside its
+  video and the video stays. Such a row now shows the size it adds, such as +69.35 KB Added, with no
+  share or bar, the totals and the sorts by size and by share count only what Accept replaces, and
+  the page and the Accept button say that a new file is put beside its original.
 - **Connections — Restore Watch History After Renames puts the marks back where two libraries
   show a series in two episode orders.** Two Plex libraries over one folder that number a series in
   two orders, such as the aired order and the DVD order, show a renamed file as a different episode
@@ -1110,6 +1124,13 @@ All notable changes to this project are documented here. The format follows
   and when both libraries still disagree it puts each mark back on the episode it belongs to in
   every library that shows that episode, and its closing line names the libraries and says how many
   marks each one got back. No metadata refresh is sent.
+- **Tasks — The Find Mixed and Find Abnormal Episode tasks compare each file with its own season
+  in every batch mode.** A run of a Find Mixed task in batches of a title or of every file, which
+  only `--batch-mode` on the command line sets, compared each file with the files of other
+  seasons, and in batches of every file it listed every value of the library in each file's
+  result. The three Find Abnormal Episode tasks did the same, and in batches of a folder or of one
+  file they compared a file with the other files of its folder or with none. These tasks now work
+  one season at a time whatever batch mode is asked, and their task log says so.
 - **UI — The Status column of Edit Subtitles shows every chip whole.** The column takes the width of
   its widest chips, such as Waiting in Staged Files, where it cut a chip at its left, and two chips
   of one subtitle stack within the column.
@@ -1117,6 +1138,12 @@ All notable changes to this project are documented here. The format follows
   `bin/library-scan.php` sends Plex, Jellyfin, and Emby a library scan of each folder it found
   changed, by the rules the Library Scan task follows, for files added and files gone alike, where
   it sent none before. No metadata refresh is sent.
+- **Connections — Tabularr keeps knowing that a server holds a title whose files are gone.** A
+  read of Plex, Jellyfin, or Emby, such as the ones Scan & Update and Get Latest from Plex make, kept
+  the row of a movie, series, or album only through a file Tabularr still tracks, so once the title's
+  files were gone its row went while the server still listed it, and the library scan Tabularr sent
+  that server next could name the whole library where it could have named the title's folder. The row
+  now stays until the server no longer lists the title. No metadata refresh is sent.
 - **Tasks — A title run that deferred every file counts the files.** A season or title run in which
   nothing changed and every title was deferred reads "Nothing was processed: 5 files were deferred
   because they are recently modified." for two titles that deferred five files, where it read "2
@@ -1542,7 +1569,9 @@ All notable changes to this project are documented here. The format follows
   Bitrate for Resolution at about 2.5 million. A task that works one file, one title, or one season
   at a time now keeps the run's list in a temporary file and holds a few thousand files at a time,
   with the same results, rows, and counts. A run stopped while it is still finding files now keeps
-  no file rows, and its Task Monitor says it was canceled while it was finding files.
+  no file rows, and its Task Monitor says it was canceled while it was finding files. A run that
+  was sent back to the queue and is stopped while it finds its files again keeps the rows of the
+  files it worked on before, and its Task Monitor shows them.
 - **Tasks — Renames, Write NFO Files, and the .plexmatch tasks keep a few thousand files at a time.**
   Rename from Template, Rename from MediaInfo, Rename Files in Media Manager, Move Episodes into
   Season Folders, Remove Release Leftover Files, Write NFO Files, Write .plexmatch Files, and Remove
@@ -1554,13 +1583,20 @@ All notable changes to this project are documented here. The format follows
   Title Folders from Template, Rename Title Folders to Match Media Manager, and Rename Files to
   Episode Order now keep the run's list in a temporary file and read one title's files at a time
   before the first file, with the same results.
-- **Tasks — Every batch mode but all keeps a few thousand files at a time.**
-  A run in batches of a folder no longer holds the run's whole list of files. Accept Staged
-  Output, Move Files, and Shorten Long Paths for Windows keep their whole list as before, because
-  they took longer a few thousand files at a time. Repair Files Missing Audio or Video now
-  works one title at a time by default, so its task log names each title it works on. A run whose
-  batch mode is `all`, which `--batch-mode all` on the command line or an API call sets, still
-  holds every file at once, because it works them as one batch.
+- **Tasks — Every batch mode keeps a few thousand files at a time.**
+  A run in batches of a folder no longer holds the run's whole list of files, and neither do
+  Add Titles Back to Media Manager, List Library File History, and Shorten Long Paths for Windows. Repair Files Missing Audio
+  or Video now works one title at a time by default, so its task log names each title it works on.
+  A run whose batch mode is `all`, which only `--batch-mode all` on the command line sets, works
+  every file as one batch, so it holds the list of its files, but it writes the results of each
+  500 files it finishes as it goes and no longer holds a report of every file.
+- **Tasks — Run for Real on the files a dry run found, and a run limited by title tags, hold no
+  list of every file.** Run for Real on N Files now names the dry run, and the real run reads the
+  files it found a thousand at a time, so its task worker no longer holds the path of every file
+  the dry run found. A run with Required Title Tags or Excluded Title Tags reads the files of its
+  tagged titles the same way. The Task Monitor's Target line names the files, as in "5 files that
+  dry run #32 found". Retry of such a run is refused once the task history has cleared the dry
+  run's list, as Run for Real on N Files is.
 - **Tasks — The tasks that make their own list of files work a few thousand files at a time.**
   Rename Files, Upload Files, Upload Subtitles, and Remove Empty Title Folders now keep the run's
   list in a temporary file once the task made it, with the same files in the same order. List

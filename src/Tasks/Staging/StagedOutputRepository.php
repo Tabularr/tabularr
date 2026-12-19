@@ -454,22 +454,32 @@ class StagedOutputRepository implements HeldOutputTemps
 
     /**
      * The bytes Accept replaces for row `s`, as {@see StagedOutput::replacedBytes()} counts them:
-     * the original's size and the size each file of the row sends to the trash, except part 1's
-     * own entry and an archive entry of the original itself. An entry that names no temp path or
-     * no known role is not a file of the row, as {@see StagedFile::fromArray()} reads it.
+     * the original's size when the row takes the original away, as
+     * {@see StagedOutput::removesOriginal()} decides, and the size each file of the row sends to the
+     * trash, except part 1's own entry and an archive entry of the original itself. An entry that
+     * names no temp path or no known role is not a file of the row, as {@see StagedFile::fromArray()}
+     * reads it.
      */
     private static function replacedBytesSql(): string
     {
         $roles = implode(', ', array_map(static fn(StagedFileRole $role): string => "'" . $role->value . "'", StagedFileRole::cases()));
-
-        return "(s.source_size + COALESCE((SELECT SUM(COALESCE(CAST(json_extract(f.value, '$.source_size') AS INTEGER), 0))
-               FROM json_each(CASE WHEN json_valid(s.outputs_json) AND json_type(s.outputs_json) = 'array' THEN s.outputs_json ELSE '[]' END) f
+        $takesOriginal = implode(', ', array_map(
+            static fn(StagedFileRole $role): string => "'" . $role->value . "'",
+            array_filter(StagedFileRole::cases(), static fn(StagedFileRole $role): bool => $role->replaces() || $role === StagedFileRole::Part || $role === StagedFileRole::ReplacedPart),
+        ));
+        $files = "json_each(CASE WHEN json_valid(s.outputs_json) AND json_type(s.outputs_json) = 'array' THEN s.outputs_json ELSE '[]' END) f
               WHERE json_type(f.value) = 'object'
                 AND COALESCE(json_extract(f.value, '$.temp_path'), '') <> ''
-                AND json_extract(f.value, '$.role') IN ({$roles})
+                AND json_extract(f.value, '$.role') IN ({$roles})";
+        $archivesOriginal = "(json_extract(f.value, '$.role') = '" . StagedFileRole::Archive->value . "'
+                         AND " . self::SAME_PATH_FUNCTION . "(json_extract(f.value, '$.temp_path'), s.source_path))";
+
+        return "(CASE WHEN EXISTS (SELECT 1 FROM {$files}
+                AND (json_extract(f.value, '$.role') IN ({$takesOriginal}) OR {$archivesOriginal})) THEN s.source_size ELSE 0 END
+            + COALESCE((SELECT SUM(COALESCE(CAST(json_extract(f.value, '$.source_size') AS INTEGER), 0))
+               FROM {$files}
                 AND json_extract(f.value, '$.role') <> '" . StagedFileRole::ReplacedPart->value . "'
-                AND NOT (json_extract(f.value, '$.role') = '" . StagedFileRole::Archive->value . "'
-                         AND " . self::SAME_PATH_FUNCTION . "(json_extract(f.value, '$.temp_path'), s.source_path))), 0))";
+                AND NOT {$archivesOriginal}), 0))";
     }
 
     /**
@@ -501,7 +511,8 @@ class StagedOutputRepository implements HeldOutputTemps
         $column = match ($order) {
             WaitingRowsOrder::Date    => "s.staged_at {$direction}",
             WaitingRowsOrder::File    => self::FILE_NAME_FUNCTION . '(s.source_path) COLLATE ' . NaturalCollation::NAME . " {$direction}",
-            WaitingRowsOrder::Size    => "{$replaced} {$direction}",
+            // A row that replaces nothing leads its size column with the size it adds.
+            WaitingRowsOrder::Size    => "COALESCE(NULLIF({$replaced}, 0), s.bytes) {$direction}",
             WaitingRowsOrder::Percent => "({$replaced} = 0) {$direction}, s.bytes * 1.0 / NULLIF({$replaced}, 0) {$direction}",
         };
 

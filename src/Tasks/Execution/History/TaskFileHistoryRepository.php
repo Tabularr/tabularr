@@ -915,6 +915,43 @@ class TaskFileHistoryRepository
     }
 
     /**
+     * The files {@see foundFilesOfDryRun()} takes, a page at a time in the dry run's order: the
+     * page after the row at `$afterSeq`, each file with its row's place, at the path it has now.
+     *
+     * @return Result<list<array{seq: int, path: string}>>
+     */
+    public function foundFilePageOfDryRun(int $jobId, int $afterSeq, int $limit): Result
+    {
+        $fetched = $this->sqliteStatementRunner->fetchAll(
+            /* sql-identifier: literal predicates from this class and DryRunLeftOutRows */
+            'SELECT l.seq AS seq, COALESCE(mf.file_path, tfh.file_path) AS file_path
+             FROM "runtime"."job_listed_files" l
+             LEFT JOIN "runtime"."job_files" tfh ON tfh.id = l.job_file_id
+             LEFT JOIN media_files mf ON mf.id = l.media_file_id
+             WHERE ' . self::foundByDryRun() . ' AND l.seq > :after
+             ORDER BY l.seq
+             LIMIT :limit',
+            [
+                ':job_id' => [$jobId, SQLITE3_INTEGER],
+                ':left_out_key' => [DryRunLeftOutRows::GROUP_KEY, SQLITE3_TEXT],
+                ':after' => [$afterSeq, SQLITE3_INTEGER],
+                ':limit' => [$limit, SQLITE3_INTEGER],
+            ],
+            'foundFilePageOfDryRun',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetched->isFailure()) {
+            return $fetched;
+        }
+        $files = [];
+        foreach ($fetched->getValue() as $row) {
+            $files[] = ['seq' => RowCast::int($row['seq'] ?? 0), 'path' => RowCast::string($row['file_path'] ?? '')];
+        }
+
+        return Result::successWithArray($files, 'A page of the files the dry run found is loaded.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * How many files, and how many seasons or titles, {@see foundFilesOfDryRun()} takes, for the
      * label of its button, without reading their paths.
      *

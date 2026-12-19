@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution;
 
+use App\Config\Cli\NamedFilePages;
 use App\Config\Cli\RunOptions;
+use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -25,6 +27,7 @@ use App\Tasks\Cli\CliTaskCatalog;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\History\JobSettingsRepository;
+use App\Tasks\Execution\History\TaskFileHistoryRepository;
 use App\Tasks\Execution\Models\TaskRunSummary;
 use App\Tasks\Execution\Support\BatchRunStages;
 use App\Tasks\Execution\Support\StaleTargetResolver;
@@ -67,7 +70,60 @@ final class BatchTaskAdapter implements ExecutableTask
         private readonly ?TitleTagTaskScope                 $titleTagTaskScope = null,
         private readonly ?LibraryChangeBroadcaster          $libraryChangeBroadcaster = null,
         private readonly ?TaskNeeds                         $taskNeeds = null,
+        private readonly ?TaskFileHistoryRepository         $taskFileHistory = null,
     ) {}
+
+    /**
+     * The run's named files read a page at a time through `$readPage`, which answers the page after
+     * a cursor with its paths and the cursor of the next page, or null after the last. Each page is
+     * taken through the steps a run of named paths takes over its list: a file that moved since is
+     * named at its place now, its sidecars join it, and the run's title tags, when `$tags` names
+     * them, keep the files of the titles they pick.
+     *
+     * @param \Closure(mixed): Result<mixed> $readPage
+     * @param array{0: array<int|string, mixed>, 1: array<int|string, mixed>, 2: string}|null $tags
+     */
+    private function namedFilePages(\Closure $readPage, \App\Tasks\Execution\Models\TaskDefinition $definition, string $taskKey, ?array $tags, bool $resolves = true): NamedFilePages
+    {
+        $staleJobId = (int) trim((string) getenv('TASK_JOB_ID'));
+
+        return new NamedFilePages(function (NamedFilePages $pages) use ($readPage, $definition, $taskKey, $tags, $resolves, $staleJobId): \Generator {
+            $cursor = null;
+            while (true) {
+                $read = $readPage($cursor)->log($this->resultHandler, __METHOD__);
+                if ($read->isFailure()) {
+                    $pages->fail($read);
+
+                    return;
+                }
+                $page = $read->getValue();
+                $paths = is_array($page) ? Cast::toStringList($page['paths'] ?? []) : [];
+                $next = is_array($page) ? ($page['next'] ?? null) : null;
+                if ($resolves && $paths !== []) {
+                    if ($definition->resolvesStaleTargets()) {
+                        $paths = $this->staleTargetResolver->resolve($paths, $taskKey, $staleJobId, $definition->removesFiles());
+                    }
+                    $paths = $this->targetPathResolver->resolve($paths, $definition->resolvesSidecars(), $this->runOptions->getIncludeExtensions());
+                }
+                if ($tags !== null && $paths !== [] && $this->titleTagTaskScope !== null) {
+                    $tagged = $this->titleTagTaskScope->resolve(array_values($paths), $tags[0], $tags[1], $tags[2])->log($this->resultHandler, __METHOD__);
+                    if ($tagged->isFailure()) {
+                        $pages->fail($tagged);
+
+                        return;
+                    }
+                    $paths = $tagged->getValue()['paths'];
+                }
+                if ($paths !== []) {
+                    yield array_values($paths);
+                }
+                if ($next === null) {
+                    return;
+                }
+                $cursor = $next;
+            }
+        });
+    }
 
     /** @return Result<null> */
     public function validate(TaskExecutionContext $context): Result
@@ -229,6 +285,59 @@ final class BatchTaskAdapter implements ExecutableTask
             }
         }
 
+        $requiredTitleTags = is_array($runOptions['required_title_tags'] ?? null)
+            ? $runOptions['required_title_tags']
+            : [];
+        $excludedTitleTags = is_array($runOptions['excluded_title_tags'] ?? null)
+            ? $runOptions['excluded_title_tags']
+            : [];
+        $tags = ($requiredTitleTags !== [] || $excludedTitleTags !== []) && $this->titleTagTaskScope !== null
+            ? [$requiredTitleTags, $excludedTitleTags, Cast::toString($runOptions['required_title_tag_mode'] ?? 'any')]
+            : null;
+
+        // A real run on the files a dry run found reads them from the dry run's rows a page at a
+        // time, and takes each page through the steps a run of named paths takes over its list
+        // below. Its targets are the dry run's scope, which only its path locks read.
+        $foundByDryRun = $planSeeded ? 0 : TaskJob::foundByDryRunOf($runOptions);
+        $pages = null;
+        if ($foundByDryRun > 0) {
+            // Its targets name the dry run's whole scope, so a run that cannot read the found files
+            // fails here rather than walk that scope.
+            if ($this->taskFileHistory === null) {
+                return Result::dependencyFailure('The run cannot read the files dry run #' . $foundByDryRun . ' found, so it takes none.', LogLevel::Error)
+                    ->withCategory(LogCategory::forClass(self::class));
+            }
+            $history = $this->taskFileHistory;
+            $readPage = static function (mixed $after) use ($history, $foundByDryRun): Result {
+                $read = $history->foundFilePageOfDryRun($foundByDryRun, Cast::toInt($after), SettingsRegistry::TASK_NAMED_FILE_PAGE_PATHS);
+                if ($read->isFailure()) {
+                    return $read;
+                }
+                $rows = $read->getValue();
+                $last = $rows === [] ? null : $rows[count($rows) - 1]['seq'];
+
+                return Result::successWithArray([
+                    'rows' => count($rows),
+                    'paths' => array_values(array_filter(array_column($rows, 'path'), static fn(string $path): bool => $path !== '')),
+                    'next' => count($rows) < SettingsRegistry::TASK_NAMED_FILE_PAGE_PATHS ? null : $last,
+                ]);
+            };
+            // The launch refuses a dry run that found no file, so a list with no row is one the task
+            // history cleared while the run waited.
+            $first = $readPage(0)->log($this->resultHandler, __METHOD__);
+            if ($first->isFailure()) {
+                return $first;
+            }
+            $firstPage = $first->getValue();
+            if (!is_array($firstPage) || ($firstPage['rows'] ?? 0) === 0) {
+                return Result::invalidArgumentFailure('The task history no longer keeps the files dry run #' . $foundByDryRun . ' found, so this run has none to take.', LogLevel::Notice)
+                    ->withCategory(LogCategory::forClass(self::class));
+            }
+            $pages = $this->namedFilePages($readPage, $definition, $taskKey, $tags);
+            $targetPaths = [];
+            $tags = null;
+        }
+
         // Re-resolve any missing file target to its current live file for the same durable
         // identity, before sidecar and target resolution, so a webhook-chain task whose
         // file an earlier task already renamed processes the renamed file instead of dying
@@ -251,39 +360,41 @@ final class BatchTaskAdapter implements ExecutableTask
             $this->runOptions->getIncludeExtensions(),
         );
 
-        $requiredTitleTags = is_array($runOptions['required_title_tags'] ?? null)
-            ? $runOptions['required_title_tags']
-            : [];
-        $excludedTitleTags = is_array($runOptions['excluded_title_tags'] ?? null)
-            ? $runOptions['excluded_title_tags']
-            : [];
-        if (($requiredTitleTags !== [] || $excludedTitleTags !== []) && $this->titleTagTaskScope !== null) {
+        if ($tags !== null && $this->titleTagTaskScope !== null) {
             // A whole-scope run asks the tags across every library, and the tagged files then
-            // are the run's whole scope. Its run_all is cleared, so a run whose tags match
-            // nothing fails with "No directories or files to process" below.
+            // are the run's whole scope. Its run_all is cleared. The files are read a page at a
+            // time, and a run whose tags match nothing fails with the error below.
             $wholeLibrary = $targetPaths === [] && $this->runOptions->isRunAll();
-            $tagScope = $this->titleTagTaskScope->resolve(
-                array_values($targetPaths),
-                $requiredTitleTags,
-                $excludedTitleTags,
-                Cast::toString($runOptions['required_title_tag_mode'] ?? 'any'),
-                $wholeLibrary,
-            )->log($this->resultHandler, __METHOD__);
-            if ($tagScope->isFailure()) {
-                return $tagScope;
+            $tagScope = $this->titleTagTaskScope;
+            $targets = array_values($targetPaths);
+            $readPage = static function (mixed $after) use ($tagScope, $targets, $tags, $wholeLibrary): Result {
+                $read = $tagScope->resolve($targets, $tags[0], $tags[1], $tags[2], $wholeLibrary, [Cast::toString($after), SettingsRegistry::TASK_NAMED_FILE_PAGE_PATHS]);
+                if ($read->isFailure()) {
+                    return $read;
+                }
+                $paths = $read->getValue()['paths'];
+
+                return Result::successWithArray([
+                    'paths' => $paths,
+                    'next' => count($paths) < SettingsRegistry::TASK_NAMED_FILE_PAGE_PATHS ? null : $paths[count($paths) - 1],
+                ]);
+            };
+            $first = $readPage('')->log($this->resultHandler, __METHOD__);
+            if ($first->isFailure()) {
+                return $first;
             }
-            $targetPaths = $tagScope->getValue()['paths'];
+            $firstPage = $first->getValue();
+            $pages = is_array($firstPage) && ($firstPage['paths'] ?? []) !== [] ? $this->namedFilePages($readPage, $definition, $taskKey, null, false) : null;
+            $targetPaths = [];
             if ($wholeLibrary) {
                 $this->runOptions->setScriptDefaults(['run_all' => false]);
             }
-            $reporter->emit(
-                'running',
-                4,
-                $tagScope->getMessage(),
-                null,
-                'info',
-                ['tag_scope_excluded' => $tagScope->getValue()['excluded']],
-            );
+            $reporter->emit('running', 4, 'The run takes the files whose titles match its title tags.', null, 'info');
+        }
+
+        if ($pages !== null) {
+            $this->runOptions->setScriptDefaults(['files' => [], 'directories' => [], 'run_all' => false]);
+            $this->runOptions->setNamedFilePages($pages);
         }
 
         // Set the target paths on Config so the batch processor processes only the scoped
@@ -313,7 +424,7 @@ final class BatchTaskAdapter implements ExecutableTask
             $scope = $this->runOptions->getDirectories();
             $left = $settles->settleFolders(array_values($scope));
             $sentence = $settles->closingSentence();
-            if ($left === [] && $this->runOptions->getFiles() === [] && $sentence !== null) {
+            if ($left === [] && !$this->runOptions->namesFiles() && $sentence !== null) {
                 $this->logger->info($sentence, LogCategory::forClass(self::class));
                 return Result::successWithObject(new TaskRunSummary(
                     total          : 0,
@@ -334,8 +445,7 @@ final class BatchTaskAdapter implements ExecutableTask
         // would run against every configured library path, so this aborts unless the run
         // asked for that with run_all.
         $dirs = $this->runOptions->getDirectories();
-        $files = $this->runOptions->getFiles();
-        if ($dirs === [] && $files === [] && !$this->runOptions->isRunAll()) {
+        if ($dirs === [] && !$this->runOptions->namesFiles() && !$this->runOptions->isRunAll()) {
             return Result::invalidArgumentFailure(
                 'The paths of this run name no folder and no file, so nothing is worked on.',
                 LogLevel::Error,
@@ -347,7 +457,7 @@ final class BatchTaskAdapter implements ExecutableTask
             // discovery, to Mercure and the task reporter through an explicit listener.
             // Nothing survives past this run.
             $taskJobId = (int) trim((string) getenv('TASK_JOB_ID'));
-            $primaryPath = $targetPaths[0] ?? null;
+            $primaryPath = $targetPaths[0] ?? $context->getPrimaryPath();
 
             // Every batch run reports the engine's stage checklist, which the task monitor
             // shows beside the files. Each progress write carries its snapshot. A task that

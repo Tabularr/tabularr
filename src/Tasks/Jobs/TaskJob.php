@@ -37,6 +37,14 @@ final readonly class TaskJob
     public const string REPLACES_STAGED_OPTION = 'replaces_staged';
 
     /**
+     * The dry run whose found files a real run takes, which Run for Real on the files a dry run
+     * found names in place of their paths, so the run reads them from the dry run's rows a page at
+     * a time. The run's targets are the dry run's scope, which its path locks hold. It is engine
+     * plumbing that lands on the job past the option sanitizer, and a retry of the run keeps it.
+     */
+    public const string FOUND_BY_DRY_RUN_OPTION = 'found_by_dry_run';
+
+    /**
      * The option that holds the names of the libraries a schedule's scan left out, because
      * their first scan has not started. It is engine plumbing, as `scan_gates` is, and the scan
      * names them in its task log.
@@ -380,6 +388,35 @@ final readonly class TaskJob
     }
 
     /**
+     * The dry run whose found files the run takes, from a run's options, or 0 for a run of its own
+     * scope. See {@see FOUND_BY_DRY_RUN_OPTION}.
+     *
+     * @param array<string, mixed> $options
+     */
+    public static function foundByDryRunOf(array $options): int
+    {
+        return max(0, Cast::toInt($options[self::FOUND_BY_DRY_RUN_OPTION] ?? 0));
+    }
+
+    /** The dry run whose found files this run takes, or 0. See {@see FOUND_BY_DRY_RUN_OPTION}. */
+    public function foundByDryRun(): int
+    {
+        return self::foundByDryRunOf($this->options);
+    }
+
+    /**
+     * The paths a page lists as the run's scope. A real run on the files a dry run found lists
+     * none, because its targets are the dry run's folders, which only its path locks read, and its
+     * target summary names the files it takes.
+     *
+     * @return list<string>
+     */
+    public function listedTargetPaths(): array
+    {
+        return $this->foundByDryRun() > 0 ? [] : $this->targetPaths;
+    }
+
+    /**
      * The staged outputs a run replaces, from its options, as ids above zero.
      *
      * @param array<array-key, mixed> $options
@@ -527,7 +564,7 @@ final readonly class TaskJob
     public function taskOptions(): array
     {
         $options = $this->options;
-        unset($options['run_all'], $options['scan_gates'], $options[self::REPLACES_STAGED_OPTION], $options[self::WATCHED_FILES_OPTION], $options[self::LEFT_OUT_LIBRARIES_OPTION], $options[self::FEED_ITEM_IDS_OPTION], $options[self::DECIDED_TITLES_OPTION]);
+        unset($options['run_all'], $options['scan_gates'], $options[self::REPLACES_STAGED_OPTION], $options[self::FOUND_BY_DRY_RUN_OPTION], $options[self::WATCHED_FILES_OPTION], $options[self::LEFT_OUT_LIBRARIES_OPTION], $options[self::FEED_ITEM_IDS_OPTION], $options[self::DECIDED_TITLES_OPTION]);
         unset($options[self::OWED_FOLDERS_OPTION], $options[self::SCAN_REQUESTS_OPTION], $options[self::OWED_READ_OPTION]);
 
         return $options;

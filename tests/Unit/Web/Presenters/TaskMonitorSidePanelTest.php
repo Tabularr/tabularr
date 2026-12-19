@@ -392,6 +392,30 @@ final class TaskMonitorSidePanelTest extends TestCase
         self::assertSame('Started by Webhook', TaskHistorySearch::startedLabel('webhook'));
     }
 
+    /**
+     * A real run on the files a dry run found lists no folder as its scope, because its targets
+     * are the dry run's folders, which it does not walk, and its Target line names the files it takes.
+     */
+    public function testARealRunOnTheFilesADryRunFoundListsNoFolderAsItsScope(): void
+    {
+        $job = self::assertSucceeded(TaskJob::fromRow([
+            'id' => 8,
+            'task_key' => 'inspect',
+            'status' => 'completed',
+            'target_paths_json' => json_encode(['/media/Show', '/media/Movies']),
+            'target_summary' => '5 files that dry run #7 found',
+            'options_json' => json_encode([TaskJob::FOUND_BY_DRY_RUN_OPTION => 7]),
+        ]));
+
+        $panel = TaskMonitorSidePanel::build($job, []);
+
+        self::assertSame([], $panel['scope']);
+        self::assertSame([], $panel['scopeFolded']);
+        self::assertSame(0, $panel['scopeUnlisted']);
+        self::assertSame([], $job->listedTargetPaths());
+        self::assertSame('5 files that dry run #7 found', TaskMonitorSidePanel::targetDescription($job, null));
+    }
+
     public function testScopeListsUpToTheListedLimitAndCountsTheRest(): void
     {
         $listed = \App\Config\SettingsRegistry::TASK_TARGET_PATHS_LISTED;

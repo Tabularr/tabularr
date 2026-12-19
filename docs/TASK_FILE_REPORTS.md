@@ -262,9 +262,10 @@ Finalization moves every list row still queued or processing to a resolution. A 
 run's unreached files become skipped with "Not reached before the run was canceled", and the
 same sweep runs where a cancel is recorded, because a terminated worker never reaches its
 own. A run that ended while its stage list still says it is finding files, which a run that works
-a page of titles at a time writes before its list is whole, keeps none of its rows: the sweep
-removes its file rows and its season or title rows, because a part of a list would read as the
-run's whole list.
+a page of titles at a time writes before its list is whole, keeps none of the rows its listing
+wrote: the sweep removes its file rows still queued and the season or title rows left with no
+file, because a part of a list would read as the run's whole list. A run that waited and finds its
+files again keeps the rows of the files its first look worked on, because they hold what it did.
 
 ## A run that only reports
 

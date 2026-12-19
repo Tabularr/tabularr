@@ -191,7 +191,8 @@ final class TasksDefinitions
             BatchTaskAdapter::class                           => autowire()
                 ->constructorParameter('titleTagTaskScope', get(\App\Library\TitleTags\TitleTagTaskScope::class))
                 ->constructorParameter('libraryChangeBroadcaster', get(\App\MediaServer\Notify\LibraryChangeBroadcaster::class))
-                ->constructorParameter('taskNeeds', get(\App\Tasks\Execution\TaskNeeds::class)),
+                ->constructorParameter('taskNeeds', get(\App\Tasks\Execution\TaskNeeds::class))
+                ->constructorParameter('taskFileHistory', get(\App\Tasks\Execution\History\TaskFileHistoryRepository::class)),
             SyncTitleTagsSystemTask::class                => autowire(),
             // Ask Connections to Rescan asks no media manager the run watch holds back, and PHP-DI
             // skips the optional parameter the tests leave out.

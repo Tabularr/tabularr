@@ -361,6 +361,26 @@ final class StagedFilesViewTest extends TestCase
         );
     }
 
+    public function testARowThatOnlyAddsFilesReadsAsAddedWithNoShareOrBar(): void
+    {
+        $season = $this->createTemporaryDirectory('staged-added') . '/Season 01';
+        mkdir($season . '/.tmp', 0777, true);
+        file_put_contents($season . '/.tmp/Show S01E04.1a2b3c4d.srt', "1\n00:00:01,000 --> 00:00:02,000\nHi\n");
+        $html = $this->render([new StagedOutput(8, 12, TaskKeys::of(ConvertEmbeddedPictureSubtitlesToSrtFiles::class), 41, $season . '/Show S01E04.mkv', 3_580_000_000, 1, [
+            new StagedFile($season . '/.tmp/Show S01E04.1a2b3c4d.srt', $season . '/Show S01E04.en.srt', StagedFileRole::Beside, OutputKind::AddIndependent),
+        ], 71_014, '2026-09-24 10:00:00')], registry: new TaskRegistry());
+
+        self::assertMatchesRegularExpression(
+            '~<div role="cell" class="sf-size sf-size--added" data-tooltip="Accept adds this new file beside its original, which stays where it is\.">\s*'
+            . '<span class="sf-size-line"><b>\+69\.35 KB</b></span>\s*<span class="sf-size-ratio"><strong>Added</strong></span>\s*</div>~',
+            $html,
+        );
+        self::assertStringNotContainsString('sf-size-bar', $html, 'a row with no original has no bar against one');
+        self::assertStringNotContainsString('3.58 GB', $html);
+        self::assertStringContainsString('data-tooltip="Install the new file beside its original"', $html);
+        self::assertStringContainsString('When a task adds a new file, such as an SRT file for a video,', $html);
+    }
+
     public function testACleanedSubtitleKeepsOpenInEditSubtitlesInTheHeaderOfOutputs(): void
     {
         $folder = $this->createTemporaryDirectory('staged-clean');

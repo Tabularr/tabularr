@@ -167,7 +167,14 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         // A batch of several files is made before the first one is worked on, so a later one can
         // have moved by its turn. A batch of one was checked a moment ago.
         $checksForMoves = $itemCount > 1;
+        // A file is finished once the loop moves past it, by every path through the loop, and the
+        // last one with the batch.
+        $previous = null;
         foreach ($batch->getTaskRunFiles() as $taskRunFile) {
+            if ($previous !== null) {
+                $batch->itemFinished($previous);
+            }
+            $previous = $taskRunFile;
             // Stop is asked between two files, so the file in work is finished and no other is
             // started. The files left get no outcome here, and the worker records them as not
             // reached before the run was canceled.

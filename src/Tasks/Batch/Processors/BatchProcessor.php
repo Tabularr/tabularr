@@ -19,6 +19,7 @@ use App\Library\Paths\TitlePathResolver;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Contracts\ClosingNoteInterface;
+use App\Tasks\Batch\Contracts\ComparesSeasonFilesInterface;
 use App\Tasks\Batch\Contracts\LeadsWithConnectionsNotReadInterface;
 use App\Tasks\Batch\Contracts\LeavesScopeUncheckedInterface;
 use App\Tasks\Batch\Contracts\NarrowsFoundFilesInterface;
@@ -28,7 +29,6 @@ use App\Tasks\Batch\Contracts\ProvidesOwnFilesInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
-use App\Tasks\Batch\Contracts\SettlesLibraryFilesInterface;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Batch\Models\ReportUnit;
@@ -49,6 +49,9 @@ use App\Tasks\Logging\BatchLogPresenter;
  */
 class BatchProcessor
 {
+    /** Whether this run's log already says a task that compares seasons works in season batches. */
+    private bool $seasonBatchesSaid = false;
+
     /**
      * @param RunOptions $runOptions
      * @param ProcessorInterface $processorInterface
@@ -132,6 +135,7 @@ class BatchProcessor
     public function run(int $jobId = 0): void
     {
         $codeStart = $this->monotonicClock->now();
+        $this->seasonBatchesSaid = false;
         // Off by default: without --perf-trace no window opens, so every probe across the
         // codebase stays a two-instruction no-op and nothing is printed.
         if ($this->runOptions->isPerfTrace()) {
@@ -200,6 +204,12 @@ class BatchProcessor
                 $this->listsGoneFiles,
             );
             PerfTrace::add('discover', $perfMark);
+            $pagesFailure = $this->runOptions->getNamedFilePages()?->failure();
+            if ($pagesFailure !== null) {
+                $this->listNotWritten(ReaderMessage::of($pagesFailure));
+
+                return;
+            }
             if ($this->stopsForMissingNeeds(array_chunk(array_values(array_map(strval(...), $files)), self::NEEDS_PAGE_ROWS))) {
                 return;
             }
@@ -243,9 +253,7 @@ class BatchProcessor
             $groupTracker->buildGroupIndex($files);
             PerfTrace::add('group_index', $perfMark);
 
-            $effectiveMode = BatchMode::normalize($this->runOptions->getBatchMode())
-                ?? BatchMode::normalize($this->processorInterface->getDefaultBatchMode())
-                ?? BatchMode::SINGLE;
+            $effectiveMode = $this->askedBatchMode();
             // A unit's work and its row need all of the unit's files in one batch, so a smaller
             // mode is raised to the unit, and a stop between batches leaves whole units done or
             // not reached.
@@ -337,9 +345,9 @@ class BatchProcessor
     /**
      * Whether this run lists its files in the working table and works a page of whole batches at a
      * time, so it holds no list of the whole run: every run but one whose batch is every file,
-     * which asks for the whole list in one batch, one of a task that settles its own library
-     * files, which holds them all itself, and one of a task that relocates sources, whose run by
-     * pages measured slower than its whole list. The processor's steps over the found files, its
+     * which asks for the whole list in one batch, and one of a task that relocates the files the
+     * run names one by one, as Move Files does with its plan, which holds those files already. The
+     * processor's steps over the found files, its
      * sidecars, its narrowing, and its order, are taken a buffer or a folder at a time, and one
      * that looks at the whole run before its first file reads the run's title folders one at a
      * time. A processor that provides its own files lists them in its own order, and a batch of a
@@ -350,17 +358,16 @@ class BatchProcessor
         if ($this->runList === null || $this->titlePathResolver === null) {
             return false;
         }
-        $processor = $this->processorInterface;
-        // A task that settles its own library files, as List Library File History does, holds
-        // every file it hands over with its library record, so a working table would hold them a
-        // second time and save no memory, and it measured slower. A task that relocates sources,
-        // as Shorten Long Paths for Windows does, measured slower by pages too, for a third of its
-        // memory.
-        if ($processor instanceof RelocatesSourcesInterface || $processor instanceof SettlesLibraryFilesInterface) {
+        // A task that relocates the files a run names one by one, as Move Files and Accept Staged
+        // Output do with the files their plan names, keeps its whole list, because the run holds
+        // the named files already, so a working table saves it no memory, and a real move of
+        // 12,183 files took 3 to 12% longer by pages. Files named by reference, as a Run for Real
+        // on a dry run's found files names them, still go a page at a time.
+        if ($this->processorInterface instanceof RelocatesSourcesInterface && $this->runOptions->getFiles() !== []) {
             return false;
         }
 
-        return $this->effectiveMode(ReportUnits::of($processor)) !== BatchMode::ALL;
+        return $this->effectiveMode(ReportUnits::of($this->processorInterface)) !== BatchMode::ALL;
     }
 
     /**
@@ -384,12 +391,32 @@ class BatchProcessor
         return null;
     }
 
+    /**
+     * The batch mode the run asks for, else the task's own, and a season for a task that compares
+     * the files of each season, whatever the run asks for, which it says once in the run's log.
+     */
+    private function askedBatchMode(): string
+    {
+        $asked = BatchMode::normalize($this->runOptions->getBatchMode());
+        if ($this->processorInterface instanceof ComparesSeasonFilesInterface) {
+            if ($asked !== null && $asked !== BatchMode::SEASON && !$this->seasonBatchesSaid) {
+                $this->seasonBatchesSaid = true;
+                $this->logger->info(sprintf(
+                    'This task compares the files of each season, so its batches hold one season rather than the "%s" batches asked for.',
+                    $asked,
+                ), LogCategory::forClass(self::class));
+            }
+
+            return BatchMode::SEASON;
+        }
+
+        return $asked ?? BatchMode::normalize($this->processorInterface->getDefaultBatchMode()) ?? BatchMode::SINGLE;
+    }
+
     /** The run's batch mode, raised to the unit a task reports by when the mode asked for would split one. */
     private function effectiveMode(ReportUnit $unit): string
     {
-        $mode = BatchMode::normalize($this->runOptions->getBatchMode())
-            ?? BatchMode::normalize($this->processorInterface->getDefaultBatchMode())
-            ?? BatchMode::SINGLE;
+        $mode = $this->askedBatchMode();
         $unitMode = $unit->batchMode();
 
         return $unitMode !== null && !$unit->keptWholeBy($mode) ? $unitMode : $mode;
@@ -417,9 +444,7 @@ class BatchProcessor
             return;
         }
         $unit = ReportUnits::of($this->processorInterface);
-        $asked = BatchMode::normalize($this->runOptions->getBatchMode())
-            ?? BatchMode::normalize($this->processorInterface->getDefaultBatchMode())
-            ?? BatchMode::SINGLE;
+        $asked = $this->askedBatchMode();
         $effectiveMode = $this->effectiveMode($unit);
         $unitMode = $unit->batchMode();
         if ($unitMode !== null && !$unit->keptWholeBy($asked)) {
@@ -450,7 +475,7 @@ class BatchProcessor
             // lists as given, as a run with the whole list keeps them.
             $provided = null;
             if ($this->processorInterface instanceof ProvidesOwnFilesInterface) {
-                $found = $opened->isFailure() ? $opened : Result::successWithArray([], 'Files provided.', LogLevel::Debug);
+                $found = $opened->isFailure() ? $opened : Result::successWithArray(['relocated' => [], 'missing' => []], 'Files provided.', LogLevel::Debug);
                 $provided = $opened->isFailure() ? [] : array_values(array_map(strval(...), $this->fileDiscoverer->discover(
                     $this->processorInterface,
                     $effectiveSearchMode,
@@ -509,15 +534,20 @@ class BatchProcessor
 
                     return $failure === null;
                 });
+            // The named files the processor says are elsewhere now come after the files the run
+            // found and take the processor's steps with them, as discover() appends them.
+            $relocated = $found->getValue()['relocated'];
             if ($failure === null && $added->isSuccess() && $stepped) {
-                $failure = $this->addListed($list, $titles, $folders, [...$steps->buffer($processor, $buffer), ...$steps->end($processor)]);
+                $failure = $this->addListed($list, $titles, $folders, [...$steps->buffer($processor, [...$buffer, ...$relocated]), ...$steps->end($processor)]);
                 $buffer = [];
+            } elseif ($failure === null && $added->isSuccess() && $relocated !== []) {
+                $failure = $this->addListed($list, $titles, $folders, $relocated);
             }
             if ($failure === null && $added->isSuccess() && $processor instanceof OrdersFoundFilesInterface && !$processor instanceof ProvidesOwnFilesInterface) {
                 $ordered = $list->reorder(static fn(array $paths): array => $processor->orderFoundFiles($paths));
                 $failure = $ordered->isFailure() ? Result::databaseFailure($ordered->getMessage()) : null;
             }
-            foreach ($found->getValue() as $gone) {
+            foreach ($found->getValue()['missing'] as $gone) {
                 if ($failure === null) {
                     $kept = $list->add((string) $gone, $titles->getTitlePath((string) $gone), $folders === null ? '' : BatchFileDiscoverer::folderBatchOf($folders, (string) $gone));
                     $failure = $kept->isFailure() ? $kept : null;
@@ -568,6 +598,9 @@ class BatchProcessor
             }
 
             $groupTracker = $this->groupCompletionTrackerFactory->create();
+            if ($this->processorInterface instanceof RelocatesSourcesInterface) {
+                $groupTracker->followMovedFolders($this->processorInterface->relocatedSource(...));
+            }
             $unitTracker = $unitCount > 0 && $this->reportUnits !== null ? $this->reportUnits->trackerForPages($jobId, $unitCount) : ReportUnitTracker::none();
             $itemProcessor = $this->itemProcessorFactory->create(
                 $this->processorInterface,
@@ -604,7 +637,7 @@ class BatchProcessor
                         $after = $rows === [] ? $after : $rows[count($rows) - 1]['seq'];
                     }
                     if ($page->isFailure()) {
-                        $this->logger->error('The run could not read its next files from its working table: ' . $page->getMessage(), LogCategory::forClass(self::class));
+                        $this->logger->error('The run stopped before its next files, because their list could not be read: ' . $page->getMessage(), LogCategory::forClass(self::class));
                         break;
                     }
                     if ($rows === []) {
@@ -632,7 +665,7 @@ class BatchProcessor
         } finally {
             $closed = $list->close();
             if ($closed->isFailure()) {
-                $this->logger->warning('The run\'s working table could not be dropped, and the worker drops it when it ends: ' . $closed->getMessage(), LogCategory::forClass(self::class));
+                $this->logger->warning('The run\'s temporary list of files could not be removed, so it is removed when the worker ends: ' . $closed->getMessage(), LogCategory::forClass(self::class));
             }
         }
     }
@@ -803,46 +836,26 @@ class BatchProcessor
     /**
      * Writes the run's list of files in the order the run sorts them, each with its season or
      * title row, a few thousand at a time, and keeps each file's library ID in the working table.
-     * Answers false when the run ends here, because the list could not be written or Stop was asked.
+     * The list is written in SQL from the working table, whose places run from 1 to the count of
+     * listed files, so no file passes through PHP. Answers false when the run ends here, because
+     * the list could not be written or Stop was asked.
      */
     private function listFiles(RunList $list): bool
     {
-        $after = 0;
-        while (true) {
+        $total = $list->count();
+        for ($after = 0; $after < $total; $after += SettingsRegistry::TASK_DISCOVERY_SEED_CHUNK_PATHS) {
             if ($this->stoppedWhileListing()) {
                 return false;
             }
-            $read = $list->rowsAfter($after, SettingsRegistry::TASK_DISCOVERY_SEED_CHUNK_PATHS);
-            if ($read->isFailure()) {
-                $this->listNotWritten(ReaderMessage::of($read));
-
-                return false;
-            }
-            $rows = $read->getValue();
-            if ($rows === []) {
-                return true;
-            }
-            $after = $rows[count($rows) - 1]['seq'];
-            $ids = $this->progressListener->onFilesListed(array_map(
-                static fn(array $row): array => ['path' => $row['path'], 'unitId' => $row['unit_id']],
-                $rows,
-            ));
+            $this->progressListener->onFilesListedInTable($list, $after, min($total, $after + SettingsRegistry::TASK_DISCOVERY_SEED_CHUNK_PATHS));
             if ($this->progressListener->listNotWritten() !== '') {
                 $this->listNotWritten($this->progressListener->listNotWritten());
 
                 return false;
             }
-            $bySeq = [];
-            foreach ($rows as $row) {
-                $bySeq[$row['seq']] = $ids[$row['path']] ?? 0;
-            }
-            $kept = $list->setIds($bySeq);
-            if ($kept->isFailure()) {
-                $this->listNotWritten(ReaderMessage::of($kept));
-
-                return false;
-            }
         }
+
+        return true;
     }
 
     /**
@@ -855,7 +868,7 @@ class BatchProcessor
         if (!$this->deadline->stopAsked()) {
             return false;
         }
-        $this->logger->info('Stop was asked while the run was listing its files, so it works on none of them.', LogCategory::forClass(self::class));
+        $this->logger->info('Stop was asked while the run was finding its files, so it works on none of them.', LogCategory::forClass(self::class));
 
         return true;
     }

@@ -272,7 +272,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                 $logText = $rowPresenter->cleanLog($queuedWaits->lineFor($job, $job->latestLogLine ?? ''));
                 $intakeLine = $scanIntake->lineForRunningJob($job->id);
                 $sourcesLine = $scanSources[$job->id] ?? '';
-                $pathPreview = array_slice($job->targetPaths, 0, 3);
+                $pathPreview = array_slice($job->listedTargetPaths(), 0, 3);
                 // A run that reports by season or title draws its bar from its units, as its text counts them.
                 $barJob = $job->inReportedUnits();
                 $bars = $rowPresenter->breakdown(
@@ -292,7 +292,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                      class="card card--flush card--stripe td-run td-is-<?= ViewEscape::escape($jobStatus) ?> is-<?= ViewEscape::escape($jobStatus) ?> is-<?= ViewEscape::escape($scope) ?>"
                      data-task-active-card<?= $cardShown ? '' : ' hidden' ?><?= $cardWaitsForStart ? ' data-task-waits-for-start' : '' ?>
                      <?= RowMenu::row('task-run', ($taskLabels[$job->taskKey] ?? $job->taskKey) . ' #' . (int) $job->id) ?>
-                     <?= $job->targetPaths !== [] ? RowMenu::pathsUrl('/ui/tasks/' . (int) $job->id . '/paths') : '' ?>
+                     <?= $job->listedTargetPaths() !== [] ? RowMenu::pathsUrl('/ui/tasks/' . (int) $job->id . '/paths') : '' ?>
                      <?php
                      /**
                       * When the server last heard from this job, in epoch milliseconds.
@@ -661,7 +661,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                     $dur = $rowPresenter->duration($job->startedAt, $endedAt);
                     $summaryText = $rowPresenter->resultSummary($job, $resultSnapshots, $resultPresenter, $jobStaged, $blockedCounts[$job->id] ?? null);
                     $rel = $dateFormatter !== null ? $dateFormatter->eventHtml($job->updatedAt) : ViewEscape::escape($job->updatedAt);
-                    $pathPreview = array_slice($job->targetPaths, 0, 3);
+                    $pathPreview = array_slice($job->listedTargetPaths(), 0, 3);
                     ['error' => $errText, 'notice' => $noticeText] = $rowPresenter->rowMessages($job, $failureReasons, $resultPresenter, $resultSnapshots);
                     // A failure reason can carry a whole path, so the notice clips it as the
                     // error line does. A stored notice is shown whole.
@@ -687,7 +687,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                          class="td-row<?= $nothingDone ? ' td-is-nothing-done' : '' ?> td-is-<?= ViewEscape::escape($jobStatus) ?><?= $row->allReviewed() ? ' is-reviewed' : '' ?>"
                          data-task-status="<?= ViewEscape::escape($jobStatus) ?>"
                          <?= RowMenu::row('task-run', ($taskLabels[$job->taskKey] ?? $job->taskKey) . ' #' . (int) $job->id) ?>
-                         <?= $job->targetPaths !== [] ? RowMenu::pathsUrl('/ui/tasks/' . (int) $job->id . '/paths') : '' ?>>
+                         <?= $job->listedTargetPaths() !== [] ? RowMenu::pathsUrl('/ui/tasks/' . (int) $job->id . '/paths') : '' ?>>
                         <?php
                         // A group's checkbox selects every run in it. Groups hold finished
                         // error runs only, so a group is never unfinished.
