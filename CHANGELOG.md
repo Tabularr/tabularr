@@ -363,6 +363,17 @@ All notable changes to this project are documented here. The format follows
   size and modified time are what the dialog read, so a second save a moment after the first is
   written at once, and a file another program changed is left as it is, with a message that names
   it and tells you to open it again.
+- **UI — The Edit step of Edit Subtitles measures each cue, selects rows by a click, and sets a
+  cue's start and end from the video.** Three new columns show how long each cue shows, the gap to
+  the next cue, and the cue's reading speed in characters a second, each tinted past the limits of
+  Netflix's subtitle guide, and they change as you type. The table takes only the width it needs,
+  at the left. A click on a row selects it, Ctrl and Shift add a row or a range as in the other
+  tables of Edit Subtitles, and a selected row is a checked row. A double-click on a row moves the
+  video to the cue's start. Set In and Set Out, or Alt+I and Alt+O, set the start or the end of the
+  selected cue to the video's time, in place of the button beside each time. The up and down arrow
+  keys in a time change the hours, minutes, seconds, or milliseconds the cursor is on, and the left
+  and right arrow keys move the cursor between them. Download downloads the file as it was last saved, a file that waits in
+  Staged Files included.
 
 - **Tasks — A finished dry run runs for real on the files it found.** The task monitor of a dry
   run that found files offers Run for Real on 5 Files, which runs the task only on the files the dry
@@ -558,6 +569,12 @@ All notable changes to this project are documented here. The format follows
 - **UI — Install and update commands stand one a line in a block with a Copy button.** Each command
   on the Updates card and on the pages that say how to install tools is a line of its own, the Copy
   button copies all of them, and the notes about them open from the help icon beside them.
+- **Tasks — Staged Files opens each SRT file that Tesseract read from its own row, and copies where
+  a waiting file is.** Under Outputs of a Convert Embedded Picture Subtitles to SRT Files row, Edit
+  Cues sits in the row of each SRT file and opens that file in the Edit step of Edit Subtitles, in
+  place of Open in Edit Subtitles in the header, while Clean, Fix, Retime, and Cover keep theirs.
+  The copy button of a file that waits copies the path where it is now, in the hidden .tmp folder,
+  and its tooltip names the path Accept installs it at.
 - **Tasks — The Live and Dry Run switch of Run Task sits in the footer.** It sits left of Cancel,
   beside the buttons that run, with a thin line between them, so you choose a dry run once you have
   filled in the options without going back to the top of the dialog. A preset still saves it, and
@@ -657,6 +674,18 @@ All notable changes to this project are documented here. The format follows
   A person's check of a subtitle and its row on the New Subtitles page stay where they were. Two
   identical subtitles of two episodes renamed in the same second no longer make one episode's
   History list the other episode's files. The update gives each side file its own line once.
+- **Library — An audio track that Extract Audio writes beside its video has a line of versions of
+  its own.** A video or audio file a task added beside its source was listed in the source's History
+  as a later version of the source. It now starts a line of its own on the same episodes, the same
+  film, or the same extra, and the source keeps its History, its subtitles, and a person's checks.
+  On a folder that ignores the case of letters, a subtitle whose file name differs from its video's
+  only in case, such as `show - s01e03.en.srt` beside `Show - S01E03.mkv`, goes with that video, as
+  a scan already treats it. The update does both once for the files already in the library.
+- **Library — A whole album in one audio file holds each track its cue sheet lists.** An album
+  ripped to one FLAC or APE file with a cue sheet beside it linked to one track at most, so the
+  album showed one song. The file now links each track the sheet lists, in order, the tracks the
+  sheet adds take their titles from it, and the cue sheet goes with the file. A cue sheet beside one
+  file per track changes nothing. The update links the whole-album files already in the library.
 - **Performance — A filter on an episode field that most files match loads faster in Folder
   view.** A rule such as Episode Number is not empty read every episode link again for each folder
   of the page, in an order that made each read slower as later files of old episodes arrived. It
@@ -1049,6 +1078,19 @@ All notable changes to this project are documented here. The format follows
 - **Deploy — A build newer than every release is no longer called the newest release.** Check for
   Updates and the Updates card say that the running build is newer than the newest release on its
   channel, and name that release.
+- **UI — The Status column of Edit Subtitles shows every chip whole.** The column takes the width of
+  its widest chips, such as Waiting in Staged Files, where it cut a chip at its left, and two chips
+  of one subtitle stack within the column.
+- **Settings — An open tab no longer keeps the web workers from Release Idle Memory.** A page that
+  refreshes itself, such as the task activity during a running task or the library figures' timer,
+  and the pictures a page loads no longer count as use, so the web workers restart and give their memory back once nobody has
+  opened a page, clicked, or typed for the idle time, even with tabs left open. Each release that
+  gives memory back writes its "Idle release" line to the log at the info level, where it was at
+  the debug level before.
+- **Settings — The "Idle release" line in the log says how much memory the release gave back.** It
+  gives the web server's memory before the release and after the web workers restart. Before, it
+  added up one reading of the whole web server once for each worker, so four workers that gave back
+  82 MB read as 251.80 MB.
 - **Library — A new folder on a watched Windows share is scanned once.** A title folder made with
   its file, or a season folder that took a new episode, on a share that Watch for Changes watches
   from Windows started a second Library Scan of the same folder about 16 seconds after the first,

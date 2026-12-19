@@ -104,19 +104,27 @@ A save writes a file only while its size and modified time are what the dialog r
 
 ### Edit cues
 
-*Edit* opens a table of the cues of one SRT or ASS file at a time, beside the video. Change a cue's start, end, or text in its box, which takes the change when you leave the box or press Enter in a time. The buttons above the table act on the cue you are in:
+*Edit* opens a table of the cues of one SRT or ASS file at a time, beside the video. Change a cue's start, end, or text in its box, which takes the change when you leave the box or press Enter in a time. In a start or an end, the up and down arrow keys change the hours, minutes, seconds, or milliseconds the cursor is on by one, carrying over as a clock does, and the left and right arrow keys move the cursor to the unit before or after it.
+
+Click a row to select it, Ctrl+click a row to add it or take it away, and Shift+click a row to select every row from the last one you clicked, as in the other tables of this dialog. A selected row is a checked row, so its checkbox selects it too, and typing in a row's boxes selects nothing. Double-click a row to move the video to the start of its cue, or click the cue's number to play the video from it.
+
+Beside the times, *Duration* is how long the cue shows, *Gap* is the time until the next cue starts, and *Chars/sec* is the cue's reading speed, its characters with the spaces divided by its seconds on screen. Each changes as you type, and each is tinted past a limit of [Netflix's Timed Text Style Guide](https://partnerhelp.netflixstudios.com/hc/en-us/articles/215758617-Timed-Text-Style-Guide-General-Requirements): a cue that shows for less than five sixths of a second or for more than 7 seconds, a gap shorter than two frames of a 24-frame video, 0.083 seconds, or a cue that asks for more than 20 characters a second. Point at a tinted value to see which limit it passes.
+
+The buttons above the table act on the selected cues, or on the cue you are in:
 
 | Button | What it does |
 |---|---|
 | *Undo* and *Redo* | Take back or make again the last change, as Ctrl+Z and Ctrl+Y do outside a text box |
+| *Set In* and *Set Out* | Set the start or the end of the selected cue to the video's time, as Alt+I and Alt+O do. They work while one cue is selected and the video shows |
 | *Insert Cue* | Adds a cue at the video's time, or after the cue you are in when the video is not shown |
 | *Split at Cursor* | Splits the cue at the cursor in its text, at the video's time when it falls inside the cue |
 | *Merge with Next* | Joins the cue with the cue after it, each text on its own line |
 | *Delete* | Deletes the checked cues, or the cue you are in when none is checked |
 | *Shift Checked Cues* | Moves the checked cues later by the seconds you type, or earlier with a minus sign |
 | *Find Next* and *Replace All* | Find the next cue that holds the text, and replace it in every cue |
+| *Download* | Downloads the file as it was last saved, under the name the list shows, a file that waits in [Staged Files](/manual/tasks/staged-files) included. Edits you have not saved are not in it |
 
-The target beside each time sets it to the video's time, and the cue's number plays the video from it. A line above the table counts the cues that overlap the next one, end before they start, or hold no text, and each such cue has a warning sign. *Save* writes each file you changed with [Edit Subtitle Files](/manual/subtitle-tasks/edit-subtitle-files), and keeps the original in the trash. A WebVTT file and a track inside the video cannot be edited here yet, and the list says so beside each.
+A line above the table counts the cues that overlap the next one, end before they start, or hold no text, and each such cue has a warning sign. *Save* writes each file you changed with [Edit Subtitle Files](/manual/subtitle-tasks/edit-subtitle-files), and keeps the original in the trash. A WebVTT file and a track inside the video cannot be edited here yet, and the list says so beside each.
 
 Under its rows, *Label* lists the number, start time, and text of each cue of the first subtitle, or of the subtitle you click, so you can read a subtitle before you set its language. The list changes nothing.
 
@@ -124,7 +132,7 @@ The options of *Clean* and *Fix* are those of their tasks, and the result update
 
 With {setting:tasks.default_finished_output} at *Always Wait*, a note beside *Apply* says each new file will wait in [Staged Files](/manual/tasks/staged-files). *Open in Edit Subtitles*, on a row in [Staged Files](/manual/tasks/staged-files#adjust-a-tasks-output) of a task that cleans, fixes, retimes, or covers subtitles, opens this dialog on the row's original, on that task's step with the options of its run. Its *Apply* runs the task again, and the note beside *Apply* says the new file takes the place of the output that waits in *Staged Files*. An action that writes no new file, such as a *Label* change in an MKV, takes effect at once.
 
-An SRT file that {task:38fe7369} read from pictures waits in [Staged Files](/manual/tasks/staged-files) beside its video, and *Open in Edit Subtitles* on its row opens this dialog on the *Edit* step with the file chosen and marked *Waiting in Staged Files*. *Apply* writes your corrections into the waiting file, which keeps waiting until you accept it there, and every other action leaves a waiting file alone until you accept it.
+An SRT file that {task:38fe7369} read from pictures waits in [Staged Files](/manual/tasks/staged-files) beside its video, and *Edit Cues*, in the file's row under *Outputs* there, opens this dialog on the *Edit* step with the file chosen and marked *Waiting in Staged Files*. *Apply* writes your corrections into the waiting file, which keeps waiting until you accept it there, and every other action leaves a waiting file alone until you accept it.
 
 ### Watch the result
 
@@ -136,11 +144,13 @@ An SRT file that {task:38fe7369} read from pictures waits in [Staged Files](/man
 | *Small* | The video in a column at the right, with its controls and the options under it |
 | *Large* | The video above the cues, with its controls beside it |
 
+At every size, the buttons of *Edit* stay above its cues, because they act on the rows under them, while the options of *Clean* and *Fix*, which apply to the whole file, go under a *Small* video.
+
 When fewer than four cues would fit, the video starts *Hidden* until you choose a size, and the counts fit on one scrolling line. *Cover Burned-in Subtitles* always keeps its video. The size is remembered, and *Cover Burned-in Subtitles* remembers its own, because you drag its box on the video. *Convert* shows a sample cue until you press its play button.
 
 A video with more than one audio track has an *Audio* menu under the player, here and in the preview panel beside the list, which names each track by its language, format, and channels, as the player of the {page:MediaTable} does. It starts on the audio in the subtitle's language, because you check the timing of a subtitle against the speech it writes down, and on the video's default audio when no track has that language. In the *Sync to Audio* step it starts on the track the check listened to instead, so you hear the speech the lines were compared with. Choosing another track keeps playing from the same moment. The track you choose stays chosen for that video while the dialog is open, in every step and for every subtitle of the video, and a new dialog starts over.
 
-Double-clicking a cue plays the video from the start of that cue. Some files, such as a TS or an FLV, hold no list of the points their picture can start at. The video then usually plays from the cue as well. When it cannot, it goes on from a later or an earlier moment, and the player names both times for a few seconds. [File Preview](the-detail-panel.md) says which files those are.
+Double-clicking a cue plays the video from the start of that cue, and in *Edit* it moves the video there without playing it. Some files, such as a TS or an FLV, hold no list of the points their picture can start at. The video then usually plays from the cue as well. When it cannot, it goes on from a later or an earlier moment, and the player names both times for a few seconds. [File Preview](the-detail-panel.md) says which files those are.
 
 With one subtitle selected, or in a narrow window, the list on the left starts folded to a narrow strip. The arrow on the strip opens it.
 

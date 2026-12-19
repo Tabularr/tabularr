@@ -15,6 +15,7 @@ use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ReportFormatNames;
 use App\Tasks\Contracts\StagedAdjustment;
 use App\Tasks\Contracts\StagedAdjustmentKind;
+use App\Tasks\Execution\EditorAdjustment;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJob;
@@ -42,8 +43,8 @@ use App\Web\Config\Icon;
  * The Changes panel needs the original's MediaInfo and is built on demand by
  * {@see StagedChangesPresenter}.
  *
- * @phpstan-type StagedSubtitleView array{name: string, path: string, size: string, missing: bool}
- * @phpstan-type StagedOutputView array{index: int, name: string, path: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, placed: bool, subtitles: list<StagedSubtitleView>}
+ * @phpstan-type StagedSubtitleView array{name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, size: string, missing: bool}
+ * @phpstan-type StagedOutputView array{index: int, name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, placed: bool, editCues: bool, subtitles: list<StagedSubtitleView>}
  * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{original: string, output: string, percent: string, diff: string, state: string, fill: float}, outputs: list<StagedOutputView>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool}
  * @phpstan-type StagedPageView array{
  *     totals: array{count: int, originals: string, outputs: string, change: string, state: string},
@@ -217,6 +218,19 @@ final class StagedFilesPresenter
             $outputs[] = $this->output($index, $file);
         }
         $outputs = self::withPartSubtitles($outputs, $partSubtitles);
+        $adjustments = $accepting || $installing ? [] : $this->adjustments($row);
+        // A new subtitle file that Edit Subtitles opens itself, in place of the original, is one
+        // output, so its Edit Cues button sits in that file's row rather than in the header,
+        // which holds what acts on the whole row.
+        $ownFiles = array_filter($row->files, static fn(StagedFile $file): bool => EditorAdjustment::opensWaitingFile($row, $file));
+        foreach ($adjustments as $at => $adjustment) {
+            if ($ownFiles !== [] && $adjustment['kind'] === StagedAdjustmentKind::OpenEditor->value && $adjustment['editor'] === 'edit-subtitles') {
+                unset($adjustments[$at]);
+                foreach ($outputs as $position => $output) {
+                    $outputs[$position]['editCues'] = isset($ownFiles[$output['index']]) && !$output['missing'];
+                }
+            }
+        }
 
         $replaced = $row->replacedBytes();
         $sourceName = basename(PathNormalizer::toUnix($row->sourcePath));
@@ -257,7 +271,7 @@ final class StagedFilesPresenter
             'installing'   => $installing,
             'trashed'      => $trashed,
             'originalInTrash' => $this->originalInTrash($row),
-            'adjustments'  => $accepting || $installing ? [] : $this->adjustments($row),
+            'adjustments'  => array_values($adjustments),
             'rerunnable'   => !$accepting && !$installing && ($this->taskRegistry->get($row->taskKey)?->isTaskPickerEligible() ?? false),
         ];
     }
@@ -387,10 +401,18 @@ final class StagedFilesPresenter
         $placed = $size === false && StagedOutputInstaller::isPlaced($file) && is_array($this->rootGuard->stat($file->finalPath));
         $length = $file->lengthSeconds ?? $file->probe?->durationSeconds;
 
+        $final = PathNormalizer::forDisplay($file->finalPath);
+        // While the file waits where its run wrote it, the copy button copies that path, which
+        // is where the file is, and names the path Accept installs it at, where nothing is yet.
+        $waits = $size !== false;
+
         return [
             'index'        => $index,
             'name'         => $name,
-            'path'         => PathNormalizer::forDisplay($file->finalPath),
+            'path'         => $final,
+            'copyPath'     => $waits ? PathNormalizer::forDisplay($file->tempPath) : $final,
+            'copyTip'      => $waits ? 'Copy the full path where the file waits now. Accept installs it at ' . $final . '.' : 'Copy the full path',
+            'copyLabel'    => $waits ? 'Copy the full path where ' . $name . ' waits now' : 'Copy the full path of ' . $name,
             'extension'    => strtolower((string) pathinfo($name, PATHINFO_EXTENSION)),
             'isPart'       => $file->role === StagedFileRole::Part,
             'startSeconds' => $file->startSeconds,
@@ -400,6 +422,7 @@ final class StagedFilesPresenter
             'size'         => $size !== false ? $this->bytes->format($size) : ($placed ? 'In the folder' : 'Missing'),
             'missing'      => $size === false && !$placed,
             'placed'       => $placed,
+            'editCues'     => false,
             'subtitles'    => [],
         ];
     }
@@ -450,6 +473,9 @@ final class StagedFilesPresenter
                 // The path from the part's folder takes the separator the full path shows.
                 'name'    => str_contains($subtitle['path'], '\\') ? str_replace('/', '\\', $label) : $label,
                 'path'    => $subtitle['path'],
+                'copyPath' => $subtitle['copyPath'],
+                'copyTip' => $subtitle['copyTip'],
+                'copyLabel' => $subtitle['copyLabel'],
                 'size'    => $subtitle['size'],
                 'missing' => $subtitle['missing'],
             ];

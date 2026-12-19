@@ -1,8 +1,15 @@
 /**
  * The Edit step of Edit Subtitles: a table of the focused subtitle's cues, where a person edits
- * a cue's text, start, and end, sets a start or an end to the video's time, splits a cue at the
- * cursor, merges a cue with the next, deletes and inserts cues, finds and replaces text, shifts
- * the checked cues by a time, and undoes and redoes each of these.
+ * a cue's text, start, and end, sets the start or the end of the selected cue to the video's
+ * time, splits a cue at the cursor, merges a cue with the next, deletes and inserts cues, finds
+ * and replaces text, shifts the checked cues by a time, and undoes and redoes each of these.
+ *
+ * Each row shows how long its cue shows, the gap to the next cue, and its reading speed, tinted
+ * past the limits of Netflix's Timed Text Style Guide. A row is selected by a click, as every
+ * table of Edit Subtitles selects rows, and a selected row is a checked row, so the selection is
+ * what the toolbar's buttons for the checked cues act on. The boxes of a row select nothing, so
+ * editing a cue never changes the selection. Every listener of the rows is one listener on the
+ * document, so a file of thousands of cues draws no listener per row.
  *
  * The page keeps the person's list in `app/subtitle-step-table`, which the Apply sends as the
  * subtitle's `cues`, and Edit Subtitle Files writes it. A list that is the file's own again is
@@ -20,15 +27,22 @@ import {toast} from "app/toast";
 import {calloutHtml} from "app/callout";
 import {iconHtml} from "app/icons";
 import {countNoun, countText, formatCount} from "app/count-formatter";
-import {cuesOf, focusKey, requestStepRender, setCues} from "app/subtitle-step-table";
+import {clickSelection, cuesOf, focusKey, requestStepRender, setCues} from "app/subtitle-step-table";
 import {stepPlayer, useSubtitles} from "app/subtitle-step-player";
+import {VIDEO_SIZE_EVENT} from "app/subtitle-step-layout";
 
 /**
  * A cue of the file as the server reads it, with the key Edit Subtitle Files finds it by.
  *
+ * `checked` is the selection, which the rows' checkboxes show, `anchor` the row a Shift-click
+ * selects from, and `current` the cue a person is in, by a click on its row or the focus in one
+ * of its boxes, which Split, Merge, and Insert act on.
+ *
  * @typedef {{key: string, start: number, end: number, text: string}} FileCue
  * @typedef {import("app/subtitle-step-table").EditedCue} EditedCue
- * @typedef {{original: EditedCue[], undo: EditedCue[][], redo: EditedCue[][], checked: Set<number>, current: number}} Model
+ * @typedef {{original: EditedCue[], undo: EditedCue[][], redo: EditedCue[][], checked: Set<number>, anchor: number, current: number}} Model
+ * @typedef {{duration: string, gap: string, cps: string}} Tints the reason each measure is tinted, or ""
+ * @typedef {{duration: number, gap: number | null, cps: number | null, tints: Tints}} Measures
  */
 
 /** How long an inserted cue shows, in milliseconds, unless the next cue starts sooner. */
@@ -37,6 +51,31 @@ export const INSERTED_LENGTH = 2000;
 export const WARN_OVERLAP = "This cue overlaps the next cue.";
 export const WARN_BACKWARDS = "This cue ends before it starts.";
 export const WARN_EMPTY = "This cue has no text, so saving leaves it out.";
+
+// The limits each measure is tinted past. All four are Netflix's Timed Text Style Guide: the
+// shortest and the longest time a subtitle shows from its General Requirements, the shortest gap,
+// two frames, at 24 frames a second from its Subtitle Timing Guidelines, and the reading speed
+// of adult programs from its English (USA) guide. Subtitle Edit's defaults are looser, 1 and 8
+// seconds, 24 milliseconds, and 25 characters a second, so a file within its rules can be tinted
+// here.
+
+/** The shortest time a cue shows, five sixths of a second, in milliseconds. */
+export const MIN_DURATION = 833;
+/** The longest time a cue shows, in milliseconds. */
+export const MAX_DURATION = 7000;
+/** The shortest gap to the next cue, two frames at 24 frames a second, in milliseconds. */
+export const MIN_GAP = 83;
+/** The fastest reading speed, in characters a second. */
+export const MAX_CPS = 20;
+
+const TINT_SHORT = "Shows for less than 0.833 seconds, the shortest time Netflix's subtitle guide allows.";
+const TINT_LONG = "Shows for more than 7 seconds, the longest time Netflix's subtitle guide allows.";
+const TINT_OVERLAP = "The next cue starts before this cue ends.";
+const TINT_GAP = "The next cue follows in less than 0.083 seconds, two frames of a 24-frame video, the shortest gap Netflix's subtitle guide allows.";
+const TINT_FAST = "Asks the viewer to read more than 20 characters a second, the most Netflix's subtitle guide allows for adults.";
+
+/** The units of a time box from the left, in milliseconds. */
+const TIME_UNITS = [3600000, 60000, 1000, 1];
 
 /** @type {Map<string, Model>} each subtitle's list and its undo history, by the subtitle's key */
 const models = new Map();
@@ -117,6 +156,133 @@ export function cueWarnings(cues) {
         }
         return warnings;
     });
+}
+
+/**
+ * How many characters a viewer reads in a cue's text: spaces and punctuation count, and the
+ * line breaks and the tags of SubRip and ASS, which a viewer never sees, do not.
+ *
+ * @param {string} text
+ * @returns {number}
+ */
+export function readingLength(text) {
+    const shown = text.replace(/\{[^}]*\}/g, "").replace(/<[^>]*>/g, "").replace(/\\[Nn]/g, "").replace(/\\h/g, " ").replace(/\r?\n/g, "");
+    return [...shown].length;
+}
+
+/**
+ * The measures of one cue: how long it shows, the gap to the next cue, which a last cue has
+ * not, and its reading speed, which a cue that shows for no time has not, each with the reason
+ * it is tinted, or "".
+ *
+ * @param {EditedCue} cue
+ * @param {EditedCue | undefined} next
+ * @returns {Measures}
+ */
+export function cueMeasure(cue, next) {
+    const duration = cue.end - cue.start;
+    const gap = next ? next.start - cue.end : null;
+    const cps = duration > 0 ? readingLength(cue.text) / (duration / 1000) : null;
+    return {
+        duration,
+        gap,
+        cps,
+        tints: {
+            duration: duration < MIN_DURATION ? TINT_SHORT : duration > MAX_DURATION ? TINT_LONG : "",
+            gap: gap === null ? "" : gap < 0 ? TINT_OVERLAP : gap < MIN_GAP ? TINT_GAP : "",
+            cps: cps !== null && cps > MAX_CPS ? TINT_FAST : "",
+        },
+    };
+}
+
+/**
+ * The measures of every cue, in the order of their starts.
+ *
+ * @param {EditedCue[]} cues
+ * @returns {Measures[]}
+ */
+export function cueMeasures(cues) {
+    return cues.map((cue, index) => cueMeasure(cue, cues[index + 1]));
+}
+
+/**
+ * The places of a time's units in its text, from the left, by its separators: the last part is
+ * the milliseconds when a point or a comma comes before it, and the seconds otherwise.
+ *
+ * @param {string} text
+ * @returns {{start: number, end: number, unit: number}[]} each part, with the index of its unit in {@link TIME_UNITS}
+ */
+function timeParts(text) {
+    /** @type {{start: number, end: number, unit: number}[]} */
+    const parts = [];
+    let start = 0;
+    for (let index = 0; index <= text.length; index++) {
+        if (index === text.length || /[:.,]/.test(text[index])) {
+            parts.push({start, end: index, unit: 0});
+            start = index + 1;
+        }
+    }
+    const last = /[.,]/.test(text) ? 3 : 2;
+    parts.forEach((part, index) => {
+        part.unit = Math.max(0, last - (parts.length - 1 - index));
+    });
+    return parts;
+}
+
+/**
+ * The part of a time's text the caret stands in: the one after the last separator before it.
+ *
+ * @param {ReturnType<typeof timeParts>} parts
+ * @param {number} caret
+ */
+function partAt(parts, caret) {
+    let found = parts[0];
+    for (const part of parts) {
+        if (part.start <= caret) {
+            found = part;
+        }
+    }
+    return found;
+}
+
+/**
+ * Steps the unit of a time the caret is on, the hours, the minutes, the seconds, or the
+ * milliseconds, by one, carrying into the next unit as a clock does and never below zero. The
+ * time is written out whole, and the caret stays in its unit.
+ *
+ * @param {string} text the time in the box
+ * @param {number} caret
+ * @param {1 | -1} direction
+ * @returns {{text: string, caret: number} | null} null for text that is not a time
+ */
+export function stepTime(text, caret, direction) {
+    const ms = parseTime(text);
+    if (ms === null) {
+        return null;
+    }
+    const at = Math.min(Math.max(0, caret), text.length);
+    const part = partAt(timeParts(text), at);
+    const written = formatTime(Math.max(0, ms + direction * TIME_UNITS[part.unit]));
+    const target = timeParts(written)[part.unit];
+    return {text: written, caret: Math.min(target.start + (at - part.start), target.end)};
+}
+
+/**
+ * Where the caret goes in a time when Left or Right moves it to the previous or the next unit:
+ * the start of that unit, or the start of its own at either end.
+ *
+ * @param {string} text
+ * @param {number} caret
+ * @param {1 | -1} direction
+ * @returns {number | null} null for text that is not a time
+ */
+export function moveTimeCaret(text, caret, direction) {
+    if (parseTime(text) === null) {
+        return null;
+    }
+    const parts = timeParts(text);
+    const index = parts.indexOf(partAt(parts, caret));
+    return parts[Math.min(Math.max(0, index + direction), parts.length - 1)].start;
 }
 
 /**
@@ -257,7 +423,7 @@ export function paintEdit(root) {
     const original = fileCues.map((cue) => ({start: cue.start, end: cue.end, text: cue.text, from: cue.key}));
     const known = models.get(key);
     if (!known || !sameAsFile(known.original, original)) {
-        models.set(key, {original, undo: [], redo: [], checked: new Set(), current: 0});
+        models.set(key, {original, undo: [], redo: [], checked: new Set(), anchor: -1, current: 0});
     }
     paintTable(root, key);
 }
@@ -269,6 +435,17 @@ export function paintEdit(root) {
 function listOf(key) {
     return cuesOf(key) ?? models.get(key)?.original.map((cue) => ({...cue})) ?? [];
 }
+
+/** The heads of the table, after the checkbox's, with what each column holds. */
+const HEADS = [
+    ["Cue", "data-table__num", ""],
+    ["Start", "", ""],
+    ["End", "", ""],
+    ["Duration", "data-table__num", "How long the cue shows, in seconds. A tinted time is shorter or longer than a viewer can read comfortably."],
+    ["Gap", "data-table__num", "The seconds from the end of this cue to the start of the next. A tinted gap is too short for a viewer to see that the subtitle changed."],
+    ["Chars/sec", "data-table__num", "The cue's reading speed: its characters, spaces included, divided by its seconds on screen. A tinted speed is faster than a viewer can read."],
+    ["Text", "", ""],
+];
 
 /**
  * @param {HTMLElement} root
@@ -282,24 +459,30 @@ function paintTable(root, key) {
     }
     const cues = listOf(key);
     const warnings = cueWarnings(cues);
+    const measures = cueMeasures(cues);
     const table = document.createElement("table");
-    table.className = "data-table data-table--sm data-table--sticky data-table--top";
+    table.className = "data-table data-table--sm data-table--sticky data-table--top data-table--select sm-edit-table";
     const head = table.createTHead().insertRow();
-    head.innerHTML = '<th scope="col" class="data-table__select"><input type="checkbox" data-action-change="subtitles.edit-check-all" aria-label="Check every cue"></th>'
-        + '<th scope="col" class="data-table__num">Cue</th><th scope="col">Start</th><th scope="col">End</th><th scope="col">Text</th>';
-    const all = /** @type {HTMLInputElement} */ (head.querySelector("input"));
-    all.checked = cues.length > 0 && model.checked.size === cues.length;
-    all.indeterminate = model.checked.size > 0 && model.checked.size < cues.length;
+    head.innerHTML = '<th scope="col" class="data-table__select"><input type="checkbox" data-action-change="subtitles.edit-check-all" aria-label="Check every cue"></th>';
+    for (const [label, className, tip] of HEADS) {
+        const th = document.createElement("th");
+        th.scope = "col";
+        th.className = className;
+        th.textContent = label;
+        if (tip !== "") {
+            th.dataset.tooltip = tip;
+        }
+        head.append(th);
+    }
     const body = table.createTBody();
     cues.forEach((cue, index) => {
         const row = body.insertRow();
         row.dataset.editRow = String(index);
         row.classList.toggle("is-warned", warnings[index].length > 0);
-        row.classList.toggle("is-selected", index === model.current);
         const number = index + 1;
         const check = row.insertCell();
         check.className = "data-table__select";
-        check.append(checkbox(model.checked.has(index), number));
+        check.append(checkbox(number));
         const play = row.insertCell();
         play.className = "data-table__num";
         const playButton = button(String(number), `Play cue ${number}`, "sm-edit-play");
@@ -316,6 +499,12 @@ function paintTable(root, key) {
         }
         row.insertCell().append(timeField(cue.start, "start", number));
         row.insertCell().append(timeField(cue.end, "end", number));
+        for (const measure of ["duration", "gap", "cps"]) {
+            const cell = row.insertCell();
+            cell.className = "data-table__num sm-edit-measure";
+            cell.dataset.editMeasure = measure;
+        }
+        paintMeasures(row, measures[index]);
         const text = document.createElement("textarea");
         text.className = "control control--sm control--fit sm-edit-text";
         text.value = cue.text;
@@ -327,8 +516,10 @@ function paintTable(root, key) {
         row.insertCell().append(text);
     });
     host.replaceChildren(table);
+    paintSelection(root, model);
     paintWarnings(root, warnings);
     paintHistory(root, model);
+    paintDownload(root, key);
     useSubtitles(root, [{kind: "text", text: srtOf(cues)}]);
     if (focusAfterPaint !== null) {
         const {index, field} = focusAfterPaint;
@@ -345,15 +536,122 @@ function paintTable(root, key) {
 }
 
 /**
- * @param {boolean} checked
+ * Writes a row's measures in its cells, tinting each past its limit with the reason as its
+ * tooltip.
+ *
+ * @param {HTMLTableRowElement} row
+ * @param {Measures} measures
+ */
+function paintMeasures(row, measures) {
+    const values = {
+        duration: (measures.duration / 1000).toFixed(3),
+        gap: measures.gap === null ? "" : (measures.gap / 1000).toFixed(3),
+        cps: measures.cps === null ? "" : measures.cps.toFixed(1),
+    };
+    for (const cell of row.querySelectorAll("[data-edit-measure]")) {
+        const measure = /** @type {"duration" | "gap" | "cps"} */ (/** @type {HTMLElement} */ (cell).dataset.editMeasure);
+        const tint = measures.tints[measure];
+        cell.textContent = values[measure];
+        cell.classList.toggle("sm-edit-over", tint !== "");
+        if (tint === "") {
+            delete (/** @type {HTMLElement} */ (cell)).dataset.tooltip;
+        } else {
+            /** @type {HTMLElement} */ (cell).dataset.tooltip = tint;
+        }
+    }
+}
+
+/**
+ * Measures a row again from what its boxes hold now, and the row above it, whose gap ends at
+ * this row's start, so the measures follow a person's typing before the change is taken. A
+ * time that is not a time yet counts as the cue's own.
+ *
+ * @param {HTMLTableRowElement} row
+ * @param {EditedCue[]} cues
+ */
+function measureLive(row, cues) {
+    const typed = (/** @type {HTMLTableRowElement | null} */ tr) => {
+        const cue = tr ? cues[Number(tr.dataset.editRow)] : undefined;
+        if (!tr || !cue) {
+            return undefined;
+        }
+        const box = (/** @type {string} */ field) => tr.querySelector(`[data-edit-field="${field}"]`);
+        const start = box("start");
+        const end = box("end");
+        const text = box("text");
+        return {
+            ...cue,
+            start: start instanceof HTMLInputElement ? parseTime(start.value) ?? cue.start : cue.start,
+            end: end instanceof HTMLInputElement ? parseTime(end.value) ?? cue.end : cue.end,
+            text: text instanceof HTMLTextAreaElement ? text.value : cue.text,
+        };
+    };
+    const above = /** @type {HTMLTableRowElement | null} */ (row.previousElementSibling);
+    const below = /** @type {HTMLTableRowElement | null} */ (row.nextElementSibling);
+    const own = typed(row);
+    if (!own) {
+        return;
+    }
+    paintMeasures(row, cueMeasure(own, typed(below)));
+    const before = typed(above);
+    if (above && before) {
+        paintMeasures(above, cueMeasure(before, own));
+    }
+}
+
+/**
+ * Shows the selection on the rows and their checkboxes, and turns Set In and Set Out on for
+ * one selected cue while the video shows.
+ *
+ * @param {HTMLElement} root
+ * @param {Model} model
+ */
+function paintSelection(root, model) {
+    const host = root.querySelector("[data-edit-table]");
+    const rows = host ? host.querySelectorAll("[data-edit-row]") : [];
+    for (const row of rows) {
+        const on = model.checked.has(Number(/** @type {HTMLElement} */ (row).dataset.editRow));
+        row.classList.toggle("is-selected", on);
+        const box = row.querySelector('[data-edit-field="check"]');
+        if (box instanceof HTMLInputElement) {
+            box.checked = on;
+        }
+    }
+    const all = host?.querySelector('[data-action-change="subtitles.edit-check-all"]');
+    if (all instanceof HTMLInputElement) {
+        all.checked = rows.length > 0 && model.checked.size === rows.length;
+        all.indeterminate = model.checked.size > 0 && !all.checked;
+    }
+    const shown = videoShown(root);
+    const usable = model.checked.size === 1 && shown;
+    root.querySelectorAll('[data-action="subtitles.edit-set-in"], [data-action="subtitles.edit-set-out"]').forEach((setter) => {
+        const edge = /** @type {HTMLElement} */ (setter).dataset.action === "subtitles.edit-set-in" ? "start" : "end";
+        /** @type {HTMLButtonElement} */ (setter).disabled = !usable;
+        /** @type {HTMLElement} */ (setter).dataset.tooltip = usable
+            ? `Sets the ${edge} of the selected cue to the video's time (Alt+${edge === "start" ? "I" : "O"})`
+            : shown ? `Select one cue to set its ${edge} to the video's time.` : `Show the video to set a cue's ${edge} to its time.`;
+    });
+}
+
+/**
+ * Whether the step's video shows, which Set In and Set Out need. A video that is still loading
+ * shows, and a press before it plays says so as Insert Cue does.
+ *
+ * @param {HTMLElement} root
+ * @returns {boolean}
+ */
+function videoShown(root) {
+    const host = root.querySelector("[data-step-player]");
+    return host instanceof HTMLElement && !host.hidden;
+}
+
+/**
  * @param {number} number
  * @returns {HTMLInputElement}
  */
-function checkbox(checked, number) {
+function checkbox(number) {
     const input = document.createElement("input");
     input.type = "checkbox";
-    input.checked = checked;
-    input.dataset.actionChange = "subtitles.edit-check";
     input.dataset.editField = "check";
     input.setAttribute("aria-label", `Check cue ${number}`);
     return input;
@@ -375,16 +673,14 @@ function button(label, name, className) {
 }
 
 /**
- * A time box with the button that sets it to the video's time.
+ * A time box, which Up and Down step and Left and Right move through by its units.
  *
  * @param {number} ms
  * @param {"start" | "end"} edge
  * @param {number} number
- * @returns {HTMLElement}
+ * @returns {HTMLInputElement}
  */
 function timeField(ms, edge, number) {
-    const field = document.createElement("span");
-    field.className = "sm-edit-time";
     const input = document.createElement("input");
     input.type = "text";
     input.className = "control control--sm control--mono sm-edit-time-input";
@@ -394,13 +690,7 @@ function timeField(ms, edge, number) {
     input.dataset.actionChange = "subtitles.edit-field";
     input.setAttribute("aria-label", `${edge === "start" ? "Start" : "End"} of cue ${number}`);
     input.setAttribute("spellcheck", "false");
-    const set = button("", `Set the ${edge} of cue ${number} to the video's time`, "btn btn--xs btn--icon btn--ghost");
-    set.dataset.action = "subtitles.edit-set-time";
-    set.dataset.edge = edge;
-    set.dataset.tooltip = `Sets the ${edge} to the video's time`;
-    set.innerHTML = '<i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i>';
-    field.append(input, set);
-    return field;
+    return input;
 }
 
 /**
@@ -424,6 +714,22 @@ function paintWarnings(root, warnings) {
     if (lines.length > 0) {
         host.innerHTML = calloutHtml(lines.join(" "), {tone: "warning", small: true, extra: "sm-note", tag: "p"});
     }
+}
+
+/**
+ * Download downloads the file as it was last saved, so while the list holds edits that are not
+ * saved, its tooltip says they are not in it.
+ *
+ * @param {HTMLElement} root
+ * @param {string} key
+ */
+function paintDownload(root, key) {
+    const link = root.querySelector("[data-edit-download]");
+    if (!(link instanceof HTMLElement)) {
+        return;
+    }
+    link.dataset.savedTip ??= String(link.dataset.tooltip || "");
+    link.dataset.tooltip = cuesOf(key) === null ? link.dataset.savedTip : `${link.dataset.savedTip}, without the edits you have not saved`;
 }
 
 /**
@@ -463,6 +769,7 @@ function commit(root, next, focus, history = true) {
     const {cues, order} = sortCues(next);
     const moved = new Map(order.map((old, index) => [old, index]));
     model.checked = new Set(Array.from(model.checked).map((old) => moved.get(old)).filter((index) => index !== undefined));
+    model.anchor = moved.get(model.anchor) ?? -1;
     const wasOwn = sameAsFile(before, model.original);
     const isOwn = sameAsFile(cues, model.original);
     setCues(key, isOwn ? null : cues);
@@ -581,7 +888,29 @@ function step(element, redo) {
     }
     to.push(at.cues);
     at.model.checked.clear();
+    at.model.anchor = -1;
     commit(at.root, list, null, false);
+}
+
+/**
+ * Sets the start or the end of the one selected cue to the video's time, which Set In and Set
+ * Out do, and their buttons are off unless one cue is selected and the video shows.
+ *
+ * @param {HTMLElement} element
+ * @param {"start" | "end"} edge
+ */
+function setEdge(element, edge) {
+    const at = context(element);
+    if (!at || at.model.checked.size !== 1 || !videoShown(at.root)) {
+        return;
+    }
+    const ms = videoTime(at.root);
+    const index = Array.from(at.model.checked)[0];
+    if (ms === null || !at.cues[index]) {
+        return;
+    }
+    at.cues[index] = {...at.cues[index], [edge]: ms};
+    commit(at.root, at.cues, null);
 }
 
 registerActions({
@@ -620,19 +949,8 @@ registerActions({
             element.value = formatTime(ms);
         }
     },
-    "subtitles.edit-set-time": (element) => {
-        const at = context(element);
-        const ms = at ? videoTime(at.root) : null;
-        if (!at || ms === null) {
-            return;
-        }
-        const index = rowOf(element, at.model);
-        const edge = element.dataset.edge === "end" ? "end" : "start";
-        if (at.cues[index]) {
-            at.cues[index] = {...at.cues[index], [edge]: ms};
-            commit(at.root, at.cues, {index, field: edge});
-        }
-    },
+    "subtitles.edit-set-in": (element) => setEdge(element, "start"),
+    "subtitles.edit-set-out": (element) => setEdge(element, "end"),
     "subtitles.edit-play": (element) => {
         const at = context(element);
         const player = at ? stepPlayer(at.root) : null;
@@ -648,32 +966,14 @@ registerActions({
         player.seek(cue.start / 1000);
         player.play();
     },
-    "subtitles.edit-check": (element) => {
-        const at = context(element);
-        if (!at || !(element instanceof HTMLInputElement)) {
-            return;
-        }
-        const index = rowOf(element, at.model);
-        if (element.checked) {
-            at.model.checked.add(index);
-        } else {
-            at.model.checked.delete(index);
-        }
-        const all = at.root.querySelector('[data-action-change="subtitles.edit-check-all"]');
-        if (all instanceof HTMLInputElement) {
-            all.checked = at.model.checked.size === at.cues.length;
-            all.indeterminate = at.model.checked.size > 0 && !all.checked;
-        }
-    },
     "subtitles.edit-check-all": (element) => {
         const at = context(element);
         if (!at || !(element instanceof HTMLInputElement)) {
             return;
         }
         at.model.checked = element.checked ? new Set(at.cues.map((_, index) => index)) : new Set();
-        at.root.querySelectorAll('[data-action-change="subtitles.edit-check"]').forEach((box) => {
-            /** @type {HTMLInputElement} */ (box).checked = element.checked;
-        });
+        at.model.anchor = -1;
+        paintSelection(at.root, at.model);
     },
     "subtitles.edit-undo": (element) => step(element, false),
     "subtitles.edit-redo": (element) => step(element, true),
@@ -721,6 +1021,7 @@ registerActions({
         }
         const gone = at.model.checked.size > 0 ? new Set(at.model.checked) : new Set([at.model.current]);
         at.model.checked = new Set();
+        at.model.anchor = -1;
         const index = Math.min(...gone);
         commit(at.root, at.cues.filter((_, position) => !gone.has(position)), {index: Math.max(0, Math.min(index, at.cues.length - gone.size - 1)), field: "text"});
     },
@@ -793,20 +1094,158 @@ document.addEventListener("focusin", (event) => {
     const at = row instanceof HTMLElement ? context(row) : null;
     if (at && row instanceof HTMLElement) {
         at.model.current = Number(row.dataset.editRow);
-        row.closest("tbody")?.querySelectorAll(".is-selected").forEach((other) => other.classList.remove("is-selected"));
-        row.classList.add("is-selected");
     }
 });
 
+/**
+ * The row of the Edit step's table an event happened in, with the step's state.
+ *
+ * @param {EventTarget | null} target
+ * @returns {{row: HTMLTableRowElement, index: number, at: NonNullable<ReturnType<typeof context>>} | null}
+ */
+function rowEvent(target) {
+    if (!(target instanceof Element)) {
+        return null;
+    }
+    const row = target.closest("#subtitle-manager [data-edit-table] [data-edit-row]");
+    const at = row instanceof HTMLTableRowElement ? context(row) : null;
+    return row instanceof HTMLTableRowElement && at ? {row, index: Number(row.dataset.editRow), at} : null;
+}
+
+// A click on a row selects it as a click on the main page's rows does, and its checkbox is a
+// Ctrl-click, while a click in one of its boxes or on its play button is the box's or the
+// button's. The second click of a double-click leaves the selection to the first.
+document.addEventListener("click", (event) => {
+    const found = rowEvent(event.target);
+    const target = /** @type {Element} */ (event.target);
+    if (!found || event.detail > 1) {
+        return;
+    }
+    const box = target.closest('[data-edit-field="check"]') !== null;
+    if (!box && target.closest("input, textarea, button, select, a, label") !== null) {
+        return;
+    }
+    const {at, index} = found;
+    const order = at.cues.map((_, position) => position);
+    const modifiers = box ? {ctrl: !event.shiftKey, shift: event.shiftKey} : {ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey};
+    at.model.anchor = clickSelection(at.model.checked, at.model.anchor, index, modifiers, order);
+    at.model.current = index;
+    paintSelection(at.root, at.model);
+});
+
+// A double-click on a row, outside its boxes, moves the video to the cue's start.
+document.addEventListener("dblclick", (event) => {
+    const found = rowEvent(event.target);
+    if (!found || /** @type {Element} */ (event.target).closest("input, textarea, button, select, a, label") !== null) {
+        return;
+    }
+    const cue = found.at.cues[found.index];
+    const player = stepPlayer(found.at.root);
+    if (!cue) {
+        return;
+    }
+    if (!player) {
+        videoTime(found.at.root);
+        return;
+    }
+    player.seek(cue.start / 1000);
+});
+
+// The measures follow what a person types in a row, before the change is taken.
+document.addEventListener("input", (event) => {
+    const found = rowEvent(event.target);
+    if (found && /** @type {Element} */ (event.target).matches("[data-edit-field]")) {
+        measureLive(found.row, found.at.cues);
+    }
+});
+
+// A time the arrow keys stepped is taken as one change when its box is left, as a typed one is.
+document.addEventListener("focusout", (event) => {
+    const box = event.target;
+    if (box instanceof HTMLInputElement && box.dataset.editStepped !== undefined) {
+        delete box.dataset.editStepped;
+        box.dispatchEvent(new Event("change", {bubbles: true}));
+    }
+});
+
+// Set In and Set Out need the video, so they turn off while it is hidden.
+document.addEventListener(VIDEO_SIZE_EVENT, (event) => {
+    const root = event.target;
+    const model = root instanceof HTMLElement ? models.get(currentKey(root)) : undefined;
+    if (root instanceof HTMLElement && model) {
+        paintSelection(root, model);
+    }
+}, true);
+
+/**
+ * Up and Down step the unit of a time the caret is on, and Left and Right move the caret to the
+ * previous or the next unit. A box that holds no time keeps the keys' own meaning.
+ *
+ * @param {KeyboardEvent} event
+ * @param {HTMLInputElement} box
+ * @returns {boolean} whether the key was taken
+ */
+function timeKey(event, box) {
+    const caret = box.selectionStart ?? box.value.length;
+    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+        const stepped = stepTime(box.value, caret, event.key === "ArrowUp" ? 1 : -1);
+        if (stepped === null) {
+            return false;
+        }
+        box.value = stepped.text;
+        box.setSelectionRange(stepped.caret, stepped.caret);
+        box.dataset.editStepped = "";
+        const found = rowEvent(box);
+        if (found) {
+            measureLive(found.row, found.at.cues);
+        }
+        return true;
+    }
+    const moved = moveTimeCaret(box.value, caret, event.key === "ArrowRight" ? 1 : -1);
+    if (moved === null) {
+        return false;
+    }
+    box.setSelectionRange(moved, moved);
+    return true;
+}
+
 document.addEventListener("keydown", (event) => {
     const target = event.target;
-    if (!(target instanceof HTMLElement) || target.closest("#subtitle-manager [data-step-action=\"edit\"]") === null) {
+    if (!(target instanceof HTMLElement)) {
+        return;
+    }
+    // Set In and Set Out, which a person presses while the video plays, work wherever the focus
+    // is in the dialog while it shows the Edit step, a box included, because Alt with a letter
+    // types nothing there on Windows and Linux, and after a click on a row, which leaves the
+    // focus on the dialog itself.
+    const edit = document.querySelector("#subtitle-manager [data-step-action=\"edit\"]");
+    if (edit && (target === document.body || target.closest("#subtitle-manager") !== null) && event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
+        && (event.code === "KeyI" || event.code === "KeyO")) {
+        event.preventDefault();
+        const setter = edit.querySelector(`[data-action="subtitles.edit-set-${event.code === "KeyI" ? "in" : "out"}"]`);
+        if (setter instanceof HTMLButtonElement && !setter.disabled) {
+            setter.click();
+        }
+        return;
+    }
+    if (target.closest("#subtitle-manager [data-step-action=\"edit\"]") === null) {
         return;
     }
     if (event.key === "Enter" && !event.shiftKey && (target.matches("[data-edit-find]") || target.matches("[data-edit-shift]"))) {
         event.preventDefault();
         const action = target.matches("[data-edit-find]") ? "subtitles.edit-find" : "subtitles.edit-shift";
         target.closest("#subtitle-manager")?.querySelector(`[data-action="${action}"]`)?.dispatchEvent(new MouseEvent("click", {bubbles: true}));
+        return;
+    }
+    const plain = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
+    if (plain && target instanceof HTMLInputElement && target.matches('[data-edit-field="start"], [data-edit-field="end"]')
+        && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key) && timeKey(event, target)) {
+        event.preventDefault();
+        return;
+    }
+    if (event.key === "Enter" && target instanceof HTMLInputElement && target.dataset.editStepped !== undefined) {
+        delete target.dataset.editStepped;
+        target.dispatchEvent(new Event("change", {bubbles: true}));
         return;
     }
     const typing = target.matches("input[type=text], input[type=search], textarea");

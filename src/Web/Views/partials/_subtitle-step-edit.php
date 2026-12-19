@@ -40,10 +40,20 @@ $ready = $panel['state'] === 'ready';
             <?php if ($ready): ?>
                 <script nonce="<?= ViewEscape::escape(Cast::toString($cspNonce ?? '')) ?>" type="application/json" data-edit-cues data-key="<?= ViewEscape::escape($panel['focus']) ?>"><?= ViewEscape::jsonElement($panel['cues']) ?></script>
                 <div class="sm-vl-notes" data-edit-warnings aria-live="polite"></div>
+                <?php
+                // Edit keeps its toolbar above the cues at every video size, where Fix and Clean
+                // put their options under the video when it is Small, because these buttons act
+                // on the rows below them, while the options of Fix and Clean set one pass over
+                // the whole file. Keep the two apart.
+                ?>
                 <div class="sm-vl-kinds sm-edit-tools" role="toolbar" aria-label="Edit the cues">
                     <span class="sm-edit-group">
                         <button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="subtitles.edit-undo" aria-label="Undo" aria-keyshortcuts="Control+Z" data-tooltip="Undo (Ctrl+Z)" disabled><?= Icon::Undo->html() ?></button>
                         <button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="subtitles.edit-redo" aria-label="Redo" aria-keyshortcuts="Control+Y" data-tooltip="Redo (Ctrl+Y)" disabled><i class="fa-solid fa-rotate-right" aria-hidden="true"></i></button>
+                    </span>
+                    <span class="sm-edit-group">
+                        <button type="button" class="btn btn--xs" data-action="subtitles.edit-set-in" aria-keyshortcuts="Alt+I" data-tooltip="Select one cue to set its start to the video's time." disabled>Set In</button>
+                        <button type="button" class="btn btn--xs" data-action="subtitles.edit-set-out" aria-keyshortcuts="Alt+O" data-tooltip="Select one cue to set its end to the video's time." disabled>Set Out</button>
                     </span>
                     <span class="sm-edit-group">
                         <button type="button" class="btn btn--xs" data-action="subtitles.edit-insert" data-tooltip="Adds a cue at the video's time, or after the cue you are in when the video is not shown">Insert Cue</button>
@@ -60,6 +70,14 @@ $ready = $panel['state'] === 'ready';
                         <input type="text" class="control control--sm sm-edit-find" data-edit-replace placeholder="Replace with" aria-label="Text to put in its place">
                         <button type="button" class="btn btn--xs" data-action="subtitles.edit-find">Find Next</button>
                         <button type="button" class="btn btn--xs" data-action="subtitles.edit-replace">Replace All</button>
+                    </span>
+                    <?php
+                    // The file as it was last saved, a file that waits in Staged Files included, under
+                    // the name the list shows. Edits that are not saved yet are not in it, which the
+                    // editor's tooltip says while there are any.
+                    ?>
+                    <span class="sm-edit-group">
+                        <a class="btn btn--xs" href="/ui/subtitles/source-file?source=<?= ViewEscape::escape(rawurlencode($panel['focus'])) ?>&amp;download=1" download data-edit-download data-tooltip="Downloads <?= ViewEscape::escape($panel['name']) ?> as it was last saved"><?= Icon::Download->html() ?> Download</a>
                     </span>
                 </div>
             <?php endif; ?>

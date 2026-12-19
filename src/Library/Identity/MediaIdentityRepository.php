@@ -2310,6 +2310,96 @@ class MediaIdentityRepository
     }
 
     /**
+     * Names in the side file's line `$sideLineId` the line `$videoLineId` of the file it goes with, as
+     * a cue sheet names the audio file of the album it describes, so the triggers give the side file's
+     * line that file's links. It changes nothing where the line names that file already.
+     *
+     * @return Result<int> The lines changed, 0 or 1.
+     */
+    public function nameSideFileVideo(int $sideLineId, int $videoLineId, string $now): Result
+    {
+        return $this->sqliteStatementRunner->execute(
+            'UPDATE media_items SET video_item_id = :video, updated_at = :now
+              WHERE id = :side AND kind = :kind AND video_item_id IS NOT :video
+                AND media_title_id = (SELECT v.media_title_id FROM media_items v WHERE v.id = :video)',
+            [
+                ':video' => [$videoLineId, SQLITE3_INTEGER],
+                ':now' => [$now, SQLITE3_TEXT],
+                ':side' => [$sideLineId, SQLITE3_INTEGER],
+                ':kind' => [MediaItemKind::COMPANION, SQLITE3_TEXT],
+            ],
+            'nameSideFileVideo',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * The line of a video or audio file a task adds beside the file `$sourceFileId`, as a converted
+     * copy kept with its original: the line of the live video or audio file already at `$newPath`, so
+     * a file written at the same path again continues its line, or a new line that holds what the
+     * source's line holds, the same episodes or tracks at the same positions, the same part, or the
+     * same extra, because the new file is another physical file of the same identities. A side file's
+     * source lends the line of the video it names. It is null where the source has no line, so the
+     * caller keeps its own rule. See docs/MEDIA_IDENTITY.md "A line per file".
+     *
+     * @return Result<int|null>
+     */
+    public function lineForAddedMediaFile(int $sourceFileId, string $newPath, string $now): Result
+    {
+        $category = LogCategory::forClass(self::class);
+        $existing = $this->sqliteStatementRunner->fetchOne(
+            'SELECT i.id FROM media_files f JOIN media_items i ON i.id = f.media_item_id
+              WHERE f.file_path = :path AND f.deleted_at IS NULL AND i.kind IN (:media, :extra)',
+            [
+                ':path' => [PathNormalizer::normalize($newPath), SQLITE3_TEXT],
+                ':media' => [MediaItemKind::MEDIA, SQLITE3_TEXT],
+                ':extra' => [MediaItemKind::EXTRA, SQLITE3_TEXT],
+            ],
+            'lineForAddedMediaFile existing',
+            $category,
+        );
+        if ($existing->isFailure()) {
+            return Result::databaseFailure($existing->getMessage());
+        }
+        if ($existing->getValue() !== null) {
+            return Result::successWithNullableInt(RowCast::int($existing->getValue()['id'] ?? null));
+        }
+        $source = $this->sqliteStatementRunner->fetchOne(
+            'SELECT v.id, v.media_title_id, v.part_number, v.kind, v.extra_key
+               FROM media_files f JOIN media_items i ON i.id = f.media_item_id
+               JOIN media_items v ON v.id = COALESCE(i.video_item_id, i.id)
+              WHERE f.id = :file',
+            [':file' => [$sourceFileId, SQLITE3_INTEGER]],
+            'lineForAddedMediaFile source',
+            $category,
+        );
+        if ($source->isFailure()) {
+            return Result::databaseFailure($source->getMessage());
+        }
+        $row = $source->getValue();
+        if ($row === null) {
+            return Result::successWithNullableInt(null);
+        }
+        $titleId = RowCast::int($row['media_title_id'] ?? null);
+        $part = max(1, RowCast::int($row['part_number'] ?? 1));
+        $extraKey = RowCast::nullableString($row['extra_key'] ?? null);
+        if (RowCast::string($row['kind'] ?? null) === MediaItemKind::EXTRA && $extraKey !== null && $extraKey !== '') {
+            $line = $this->newLineForExtra($titleId, $extraKey, $now);
+        } else {
+            $links = $this->findEntryIdsForItem(RowCast::int($row['id'] ?? null));
+            if ($links->isFailure()) {
+                return Result::databaseFailure($links->getMessage());
+            }
+            $entries = $links->getValue();
+            $line = $entries === []
+                ? $this->insertLineWithoutLinks($titleId, $part, $now)
+                : $this->createEntryItem($titleId, $entries, $part, $now);
+        }
+
+        return $line->isFailure() ? Result::databaseFailure($line->getMessage()) : Result::successWithNullableInt($line->getValue());
+    }
+
+    /**
      * The line of a side file of title `$mediaTitleId`, a subtitle, an NFO file, a poster, or a cue
      * sheet, of the kind `companion`. It names `$videoLineId`, the line of the video its name belongs
      * to, whose links, part, and extra the triggers then give it, or, where its name belongs to no one

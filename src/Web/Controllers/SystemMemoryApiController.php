@@ -94,7 +94,12 @@ class SystemMemoryApiController
             );
         }
 
+        // The worker's own memory is its PHP memory, which PHP's allocator holds for this thread
+        // alone. The release's other figures are the whole web server's, because every worker
+        // is a thread of the one process, and other workers release at the same moment.
+        $ownBefore = memory_get_usage(true);
         $result = $this->memoryReclaimer->reclaim();
+        $ownAfter = memory_get_usage(true);
         $this->workerActivity->markReleased();
         // The release gives back the caches, but most of an idle worker's memory goes back to the
         // operating system only when its script ends, so a worker past the idle window restarts
@@ -106,14 +111,15 @@ class SystemMemoryApiController
         }
 
         $this->logger->debug(sprintf(
-            'Idle release on worker %s after %.0fs idle: freed %s (%s → %s, trim=%s)%s.',
+            'Idle release on worker %s after %.0fs idle: its own PHP memory went from %s to %s%s. The whole web server went from %s to %s (trim=%s), a reading that every worker releasing at the same moment moves.',
             $workerId,
             $idleSeconds,
-            $this->byteFormatter->format($result->freedBytes()),
+            $this->byteFormatter->format($ownBefore),
+            $this->byteFormatter->format($ownAfter),
+            $restarts ? ', and the worker restarts to give back the rest' : '',
             $result->beforeBytes === null ? 'unknown' : $this->byteFormatter->format($result->beforeBytes),
             $result->afterBytes === null ? 'unknown' : $this->byteFormatter->format($result->afterBytes),
             $result->allocatorTrimmed === null ? 'unavailable: ' . ($result->trimGap->value ?? 'unknown') : ($result->allocatorTrimmed ? 'released' : 'nothing-to-release'),
-            $restarts ? ', and the worker restarts to give back the rest' : '',
         ), LogCategory::forClass(self::class));
 
         return ApiResponder::ok([
@@ -121,6 +127,8 @@ class SystemMemoryApiController
             'reason'            => MemoryReleaseReason::RELEASED,
             'worker_id'         => $workerId,
             'idle_seconds'      => round($idleSeconds, 1),
+            'own_php_bytes_before' => $ownBefore,
+            'own_php_bytes_after'  => $ownAfter,
             'freed_bytes'       => $result->freedBytes(),
             'freed'             => $this->byteFormatter->format($result->freedBytes()),
             'before_bytes'      => $result->beforeBytes,

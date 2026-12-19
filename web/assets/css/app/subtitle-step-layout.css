@@ -230,7 +230,9 @@
 }
 
 /* Small: a column for the video, the controls and the options. The video stays in view while
-   the rest of the column scrolls. */
+   the rest of the column scrolls. Edit's toolbar is its kinds row, so it stays above the cues it
+   acts on, while the options of Fix and Clean, which set a pass over the whole file, go under
+   the video; `_subtitle-step-edit.php` says why they stay apart. */
 
 @container sm-vl (width >= 900px) {
     .sm-vl[data-video-size="small"],
