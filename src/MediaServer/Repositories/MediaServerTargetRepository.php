@@ -27,6 +27,7 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\StoredJsonProblem;
 use App\Library\Exclusions\ScanExclusionPolicyFactory;
+use App\Library\Identity\MediaItemKind;
 use App\Library\Identity\SameIdentitySql;
 use App\MediaServer\MediaServerService;
 use App\MediaServer\Sync\MediaServerServedPaths;
@@ -177,7 +178,8 @@ class MediaServerTargetRepository
     }
 
     /**
-     * How many sets of episodes hold an entry, or how many items where `$copiesCountOnce` is false,
+     * How many sets of episodes hold an entry, or how many lines of a video or audio file where
+     * `$copiesCountOnce` is false, because a side file's line holds no file of its own on the server,
      * or 0 when the read failed. The copies of one set of episodes each have a line of versions of
      * their own, and they count once, because {@see SameIdentitySql} groups them. A track's entry
      * counts each item, because two files on one track number can be two songs.
@@ -186,10 +188,11 @@ class MediaServerTargetRepository
     {
         $count = $this->sqliteStatementRunner->fetchScalarInt(
             'SELECT COUNT(*) FROM media_entry_items l JOIN media_items i ON i.id = l.media_item_id
-              WHERE l.media_entry_id = :entry_id
+              WHERE l.media_entry_id = :entry_id AND i.kind <> \'' . MediaItemKind::COMPANION . '\'
                 AND (:each_item = 1
                      OR NOT EXISTS (SELECT 1 FROM media_entry_items lo JOIN media_items o ON o.id = lo.media_item_id
-                                     WHERE lo.media_entry_id = :entry_id AND o.id < i.id AND ' . SameIdentitySql::condition('o', 'i')->sql . '))',
+                                     WHERE lo.media_entry_id = :entry_id AND o.id < i.id AND o.kind <> \'' . MediaItemKind::COMPANION . '\'
+                                       AND ' . SameIdentitySql::condition('o', 'i')->sql . '))',
             [':entry_id' => [$entryId, SQLITE3_INTEGER], ':each_item' => [$copiesCountOnce ? 0 : 1, SQLITE3_INTEGER]],
             'countItemsOnEntry',
             LogCategory::forClass(self::class),

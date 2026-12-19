@@ -101,13 +101,16 @@ final class V150AddedDatesTest extends TestCase
     {
         $this->downgrade();
         $this->seedSources();
+        // The objects of later steps whose names hold the word, as the trigger of a side file's line
+        // that follows a link added to its video's, stay; the step's own must be gone.
+        $before = $this->db->querySingle("SELECT group_concat(name) FROM (SELECT name FROM sqlite_master WHERE name LIKE '%added%' ORDER BY name)");
         $this->db->failNext('exec', $needle);
 
         $result = (new V150AddedDates())->apply($this->db, $this->ddl, $this->logger)->log(new ResultHandler($this->logger));
 
         self::assertTrue($result->isFailure());
         self::assertFalse($this->ddl->columnExists('media_titles', 'added_at'));
-        self::assertSame(0, $this->db->querySingle("SELECT COUNT(*) FROM sqlite_master WHERE name LIKE '%added%'"));
+        self::assertSame($before, $this->db->querySingle("SELECT group_concat(name) FROM (SELECT name FROM sqlite_master WHERE name LIKE '%added%' ORDER BY name)"));
     }
 
     /** @return array<string, array{string}> */

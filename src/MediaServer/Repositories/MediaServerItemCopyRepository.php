@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaServer\Repositories;
 
+use App\Config\Model\MediaKind;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlBoundList;
 use App\Core\Database\SqlFragment;
@@ -16,6 +17,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
+use App\Library\Identity\MediaItemKind;
 
 /**
  * Finds the live files that hold the movie, episode, or track another file holds, so a media
@@ -138,6 +140,17 @@ class MediaServerItemCopyRepository
     }
 
     /**
+     * The condition that the line aliased `$line` is a film's own: a line of a movie title that links
+     * no episode and is of no extra. A line of a series that links no episode is a file nothing
+     * identified, which holds nothing another file could hold too.
+     */
+    private static function filmLine(string $line): string
+    {
+        return $line . '.media_title_extra_id IS NULL AND NOT EXISTS (SELECT 1 FROM media_entry_items fl WHERE fl.media_item_id = ' . $line . '.id)'
+            . ' AND (SELECT ft.kind FROM media_titles ft WHERE ft.id = ' . $line . ".media_title_id) = '" . MediaKind::Movie->titleKind() . "'";
+    }
+
+    /**
      * Adds the files of the same work's other titles that hold the same season and episode, or
      * the whole title when the file does.
      *
@@ -170,7 +183,7 @@ class MediaServerItemCopyRepository
                JOIN media_entry_items l ON l.media_item_id = f.media_item_id
                JOIN media_entries e ON e.id = l.media_entry_id
                JOIN media_volumes v ON v.id = e.media_volume_id
-               JOIN media_items oi ON ' . $others->sql . '
+               JOIN media_items oi ON ' . $others->sql . ' AND ' . MediaItemKind::holdsItsEntriesSql('oi') . '
                JOIN media_entry_items ol ON ol.media_item_id = oi.id
                JOIN media_entries oe ON oe.id = ol.media_entry_id AND oe.number = e.number
                JOIN media_volumes ov ON ov.id = oe.media_volume_id AND ov.number IS v.number
@@ -187,8 +200,8 @@ class MediaServerItemCopyRepository
         return $this->collect(
             'SELECT f.id AS file_id, g.file_path
                FROM media_files f
-               JOIN media_items i ON i.id = f.media_item_id AND i.kind = \'title\'
-               JOIN media_items oi ON oi.kind = \'title\' AND ' . $others->sql . '
+               JOIN media_items i ON i.id = f.media_item_id AND i.kind = \'' . MediaItemKind::MEDIA . '\' AND ' . self::filmLine('i') . '
+               JOIN media_items oi ON oi.kind = \'' . MediaItemKind::MEDIA . '\' AND ' . $others->sql . ' AND ' . self::filmLine('oi') . '
                JOIN media_files g ON g.media_item_id = oi.id AND g.deleted_at IS NULL
               WHERE ' . $files->sql,
             [...$files->bindings, ...$others->bindings],

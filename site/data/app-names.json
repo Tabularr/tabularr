@@ -1699,7 +1699,7 @@
         },
         "20c92dd9": {
             "label": "Lock Titles and Summaries in Media Servers",
-            "description": "Plex, Jellyfin, and Emby keep the title and the summary they show now for each episode and movie, through every refresh and every change of episode order. It suits a series that has ended and whose episodes are right today, and a movie whose title is right today.",
+            "description": "Plex, Jellyfin, and Emby keep the title and the summary they show now for each episode and movie, through every metadata refresh and every change of episode order. It suits a series that has ended and whose episodes are right today, and a movie whose title is right today.",
             "icon": "fa-lock"
         },
         "229f8faa": {
@@ -1979,7 +1979,7 @@
         },
         "748b6b6d": {
             "label": "Prune History and Logs",
-            "description": "Maintenance prunes per-run task and event history from runtime.db, prunes old task metadata, expired sign-in attempts, and expired MediaInfo History from the main database, deletes expired metadata provider data, images, and credits, people no credit names, and overviews and encoder settings nothing uses, compresses rotated log files, deletes expired logs, refreshes Automatic Sonarr/Radarr filename layouts, and rebuilds query planner statistics. Running tasks and media identity stay unchanged.",
+            "description": "Maintenance prunes per-run task and event history from runtime.db, prunes old task metadata, expired sign-in attempts, and expired MediaInfo History from the main database, deletes expired metadata provider data, images, and credits, people no credit names, and overviews and encoder settings nothing uses, compresses rotated log files, deletes expired logs, refreshes the Automatic naming formats from Sonarr and Radarr, and rebuilds query planner statistics. Running tasks and media identity stay unchanged.",
             "icon": "fa-calendar-xmark"
         },
         "7587aec0": {
@@ -2199,7 +2199,7 @@
         },
         "bc2eaf70": {
             "label": "Look for New Orders",
-            "description": "The orders of series are fetched from TMDB and TVDB again, and the media server is asked to refresh each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Media Servers dialog starts this task and reads the series again when it ends.",
+            "description": "The orders of series are fetched from TMDB and TVDB again, and the media server is asked for a metadata refresh of each series, which is when Plex adds an order TMDB offers. The Set Episode Order in Media Servers dialog starts this task and reads the series again when it ends.",
             "icon": "fa-list-check"
         },
         "bc92b037": {
@@ -2414,7 +2414,7 @@
         },
         "f716a4f8": {
             "label": "Unlock Titles and Summaries in Media Servers",
-            "description": "Titles and summaries are unlocked in Plex, Jellyfin, and Emby, whose next refresh fetches them again. Only the locks that Tabularr set are taken away, unless Keep Other Locks is off.",
+            "description": "Titles and summaries are unlocked in Plex, Jellyfin, and Emby, whose next metadata refresh fetches them again. Only the locks that Tabularr set are taken away, unless Keep Other Locks is off.",
             "icon": "fa-lock-open"
         },
         "f728f9a2": {
@@ -3889,6 +3889,8 @@
         "Set Episode Order",
         "Set Flags",
         "Set Group",
+        "Set In",
+        "Set Out",
         "Set Titles",
         "Set in Tabularr",
         "Set in {}",
@@ -4168,6 +4170,7 @@
         "Details",
         "Direction",
         "Dry Run",
+        "Edit Cues",
         "Files",
         "Flags",
         "Hide",

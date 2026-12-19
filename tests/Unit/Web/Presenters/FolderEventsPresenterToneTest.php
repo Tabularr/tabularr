@@ -54,7 +54,7 @@ final class FolderEventsPresenterToneTest extends TestCase
     private function row(FolderEventGroup $group): array
     {
         $presenter = new FolderEventsPresenter(new TaskRegistry(), new DateFormatterFactory(self::createStub(Config::class), new AutomaticSettings()));
-        $rows = $presenter->rows([$group], new FolderEventScope(10, 'D:/TV/Show', 'D:/TV/Show', false), []);
+        $rows = $presenter->rows([$group], new FolderEventScope(10, 'D:/TV/Show', 'D:/TV/Show'), []);
         self::assertCount(1, $rows);
 
         return $rows[0];
@@ -62,6 +62,6 @@ final class FolderEventsPresenterToneTest extends TestCase
 
     private static function file(int $id, string $name, string $reason = ''): FolderFile
     {
-        return new FolderFile($id, 10, 'episode', 'D:/TV/Show/' . $name, $name, 'mkv', 1024, null, '2026-12-05 10:00:00', 1_700_000_000, null, $reason);
+        return new FolderFile($id, 10, 'D:/TV/Show/' . $name, $name, 'mkv', 1024, null, '2026-12-05 10:00:00', 1_700_000_000, null, $reason);
     }
 }

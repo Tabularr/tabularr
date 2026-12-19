@@ -614,7 +614,7 @@ class MediaIdentityRepository
     /**
      * Finds or creates the media_entries row, which is the episode or track leaf, for a volume
      * id and a number under a title id. It returns null when the leaf ordinal is unknown, and the
-     * caller then gives the file a dedicated item.
+     * caller then gives the file a line that links no episode.
      *
      * The name, runtime and release_date columns are left null, because the Servarr and Plex
      * syncs populate them later. media_title_id is denormalized from the group.
@@ -721,35 +721,30 @@ class MediaIdentityRepository
             return Result::invalidArgumentFailure('Entry/item link values must be positive.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $stmt = $this->db->prepare(
+        $linked = $this->sqliteStatementRunner->execute(
             'INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at)
              VALUES (:entry_id, :item_id, :title_id, :position, :created_at)',
+            [
+                ':entry_id'   => [$mediaEntryId, SQLITE3_INTEGER],
+                ':item_id'    => [$mediaItemId, SQLITE3_INTEGER],
+                ':title_id'   => [$mediaTitleId, SQLITE3_INTEGER],
+                ':position'   => [$position, SQLITE3_INTEGER],
+                ':created_at' => [$now, SQLITE3_TEXT],
+            ],
+            'linkEntryToItem',
+            LogCategory::forClass(self::class),
         );
-        if ($stmt === false) {
-            return Result::databaseFailure('Could not prepare entry/item link: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
-        }
-        $stmt->bindValue(':entry_id', $mediaEntryId, SQLITE3_INTEGER);
-        $stmt->bindValue(':item_id', $mediaItemId, SQLITE3_INTEGER);
-        $stmt->bindValue(':title_id', $mediaTitleId, SQLITE3_INTEGER);
-        $stmt->bindValue(':position', $position, SQLITE3_INTEGER);
-        $stmt->bindValue(':created_at', $now, SQLITE3_TEXT);
-        if ($stmt->execute() === false) {
-            return Result::databaseFailure('Could not insert entry/item link: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+        if ($linked->isFailure()) {
+            return Result::databaseFailure('Could not insert entry/item link: ' . $linked->getMessage())->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::success('Entry/item link created.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
-     * Points an item at exactly this ordered entry set, and marks it `entry` for holding one.
-     *
-     * The `kind` write is part of the rule rather than bookkeeping. Every item a
-     * `media_entry_items` row names is {@see MediaItemKind::ENTRY}, and this is the one
-     * runtime path that links an entry to an item that already exists. Without the write a
-     * tag refinement leaves an
-     * item carrying an entry and marked `dedicated`, so a fresh install never has the column
-     * right and a migrated one loses it at the first refinement. A lab scan of 165 files
-     * produced 20 such rows.
+     * Points a line at exactly this ordered entry set. The lines of the side files that name it as
+     * their video's line take the same links, which the triggers of
+     * {@see \App\Core\Database\Schema\CurrentSchema::sideFileLineTriggers()} write.
      *
      * @param list<int> $orderedEntryIds
      * @param bool $keepsDropped Whether the item may hold links this drops, which are kept in
@@ -788,35 +783,20 @@ class MediaIdentityRepository
             if ($kept->isFailure()) {
                 return $kept;
             }
-            $delete = $this->db->prepare('DELETE FROM media_entry_items WHERE media_item_id = :item_id');
-            if ($delete === false) {
-                return Result::databaseFailure('Could not prepare old link deletion: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
-            }
-            $delete->bindValue(':item_id', $mediaItemId, SQLITE3_INTEGER);
-            if ($delete->execute() === false) {
-                return Result::databaseFailure('Could not delete old entry links: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+            $deleted = $this->sqliteStatementRunner->execute(
+                'DELETE FROM media_entry_items WHERE media_item_id = :item_id',
+                [':item_id' => [$mediaItemId, SQLITE3_INTEGER]],
+                'replaceItemEntryLinks delete',
+                LogCategory::forClass(self::class),
+            );
+            if ($deleted->isFailure()) {
+                return Result::databaseFailure('Could not delete old entry links: ' . $deleted->getMessage())->withCategory(LogCategory::forClass(self::class));
             }
             foreach (array_values($orderedEntryIds) as $index => $entryId) {
                 $link = $this->linkEntryToItem($entryId, $mediaItemId, $mediaTitleId, $index + 1, $now);
                 if ($link->isFailure()) {
                     return $link;
                 }
-            }
-
-            // The item now holds entries, so it is an entry item. The guard keeps this off the
-            // rows createEntryItem() already stamped, where it would only move updated_at.
-            $kind = $this->db->prepare(
-                'UPDATE media_items SET kind = :kind, updated_at = :updated_at
-                  WHERE id = :item_id AND kind <> :kind',
-            );
-            if ($kind === false) {
-                return Result::databaseFailure('Could not prepare item kind update: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
-            }
-            $kind->bindValue(':kind', MediaItemKind::ENTRY, SQLITE3_TEXT);
-            $kind->bindValue(':updated_at', $now, SQLITE3_TEXT);
-            $kind->bindValue(':item_id', $mediaItemId, SQLITE3_INTEGER);
-            if ($kind->execute() === false) {
-                return Result::databaseFailure('Could not mark item as an entry item: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
             }
 
             return Result::success('Entry links replaced.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -1149,8 +1129,9 @@ class MediaIdentityRepository
     }
 
     /**
-     * Every item linked to exactly the episodes or tracks `$orderedEntryIds`, in that order, for part
-     * `$partNumber`, lowest ID first: each is a line of one file of those episodes.
+     * Every line of a video or audio file linked to exactly the episodes or tracks `$orderedEntryIds`,
+     * in that order, for part `$partNumber`, lowest ID first: each is a line of one file of those
+     * episodes. The lines of their side files, which hold the same links, are left out.
      *
      * @param list<int> $orderedEntryIds
      * @return Result<list<int>>
@@ -1164,11 +1145,12 @@ class MediaIdentityRepository
             'SELECT mi.id, mei.media_entry_id, mei.position
              FROM media_items mi
              JOIN media_entry_items mei ON mei.media_item_id = mi.id
-             WHERE mi.media_title_id = :title_id AND mi.part_number = :part_number
+             WHERE mi.media_title_id = :title_id AND mi.part_number = :part_number AND mi.kind = :kind
              ORDER BY mi.id, mei.position',
             [
                 ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
                 ':part_number' => [$partNumber, SQLITE3_INTEGER],
+                ':kind' => [MediaItemKind::MEDIA, SQLITE3_TEXT],
             ],
             'findExactItemForEntries',
             LogCategory::forClass(self::class),
@@ -1186,74 +1168,47 @@ class MediaIdentityRepository
     }
 
     /**
-     * The title's own item for this part number, found or created.
-     *
-     * The lookup asks for `kind = 'title'` rather than for an item with no `media_entry_items`
-     * rows. A dedicated item, minted for primary media whose entry would not resolve, has no
-     * junction rows either, so the absence test could not tell the two apart and returned
-     * whichever had the lower id. In an unknown-type or music library that put a companion
-     * walked after a media file onto that file's identity. See {@see MediaItemKind}.
+     * A new line of a video or audio file with no link, for part `$partNumber` of title
+     * `$mediaTitleId`: a film's line, or the line of a file nothing identified yet.
      *
      * @return Result<int>
      */
-    public function findOrCreateTitleItem(int $mediaTitleId, int $partNumber, string $now): Result
+    private function insertLineWithoutLinks(int $mediaTitleId, int $partNumber, string $now): Result
     {
-        if ($mediaTitleId < 1 || $partNumber < 1) {
-            return Result::invalidArgumentFailure('Title item values must be positive.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
-        }
-        $result = $this->sqliteStatementRunner->fetchOne(
-            'SELECT mi.id FROM media_items mi WHERE mi.media_title_id = :title_id AND mi.part_number = :part_number AND mi.kind = :kind ORDER BY mi.id',
+        // One SQL text for every new line, which the runner prepares once per connection, because
+        // preparing an insert into media_items compiles every trigger the insert can reach.
+        $inserted = $this->sqliteStatementRunner->executeReturning(
+            'INSERT INTO media_items (media_title_id, part_number, kind, created_at, updated_at)
+             VALUES (:title_id, :part_number, :kind, :created_at, :updated_at) RETURNING id',
             [
-                ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
+                ':title_id'    => [$mediaTitleId, SQLITE3_INTEGER],
                 ':part_number' => [$partNumber, SQLITE3_INTEGER],
-                ':kind' => [MediaItemKind::TITLE, SQLITE3_TEXT],
+                ':kind'        => [MediaItemKind::MEDIA, SQLITE3_TEXT],
+                ':created_at'  => [$now, SQLITE3_TEXT],
+                ':updated_at'  => [$now, SQLITE3_TEXT],
             ],
-            'findOrCreateTitleItem',
+            'insertLineWithoutLinks',
             LogCategory::forClass(self::class),
         );
-        if ($result->isFailure()) {
-            return Result::databaseFailure($result->getMessage());
+        if ($inserted->isFailure()) {
+            return Result::databaseFailure('Could not insert a line: ' . $inserted->getMessage())->withCategory(LogCategory::forClass(self::class));
         }
-        $row = $result->getValue();
-        if ($row !== null) {
-            return Result::successWithInt(RowCast::int($row['id'] ?? null));
-        }
+        $id = RowCast::int($inserted->getValue()[0]['id'] ?? null);
 
-        return $this->insertTitleItem($mediaTitleId, $partNumber, $now);
+        return $id > 0 ? Result::successWithInt($id) : Result::databaseFailure('The insert of a line returned no ID.')->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
-     * A new item of kind `title` for part `$partNumber` of title `$mediaTitleId`.
+     * Every live file of a title, with its line's id, kind, part number, and whether it links an
+     * episode or a track, which the part stacks are read from.
      *
-     * @return Result<int>
-     */
-    private function insertTitleItem(int $mediaTitleId, int $partNumber, string $now): Result
-    {
-        $insert = $this->db->prepare('INSERT INTO media_items (media_title_id, part_number, kind, created_at, updated_at) VALUES (:title_id, :part_number, :kind, :created_at, :updated_at)');
-        if ($insert === false) {
-            return Result::databaseFailure('Could not prepare title item insert: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
-        }
-        $insert->bindValue(':title_id', $mediaTitleId, SQLITE3_INTEGER);
-        $insert->bindValue(':part_number', $partNumber, SQLITE3_INTEGER);
-        $insert->bindValue(':kind', MediaItemKind::TITLE, SQLITE3_TEXT);
-        $insert->bindValue(':created_at', $now, SQLITE3_TEXT);
-        $insert->bindValue(':updated_at', $now, SQLITE3_TEXT);
-        if ($insert->execute() === false) {
-            return Result::databaseFailure('Could not insert title item: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
-        }
-        return Result::successWithInt((int) $this->db->lastInsertRowID());
-    }
-
-    /**
-     * Every live file of a title, with its item's id, kind and part number, which a film's
-     * part stacks are read from.
-     *
-     * @return Result<list<array{id: int, file_path: string, file_extension: string, media_item_id: int, item_kind: string, item_part: int}>>
+     * @return Result<list<array{id: int, file_path: string, file_extension: string, media_item_id: int, item_kind: string, item_linked: bool, item_part: int}>>
      */
     public function findLiveTitleFiles(int $mediaTitleId): Result
     {
         $result = $this->sqliteStatementRunner->fetchAll(
-            'SELECT mf.id, mf.file_path, mf.file_extension, mi.id AS media_item_id, mi.kind AS item_kind, mi.part_number AS item_part
+            'SELECT mf.id, mf.file_path, mf.file_extension, mi.id AS media_item_id, mi.kind AS item_kind, mi.part_number AS item_part,
+                    EXISTS (SELECT 1 FROM media_entry_items mei WHERE mei.media_item_id = mi.id) AS item_linked
                FROM media_items mi
                JOIN media_files mf ON mf.media_item_id = mi.id
               WHERE mi.media_title_id = :title_id AND mf.deleted_at IS NULL
@@ -1272,6 +1227,7 @@ class MediaIdentityRepository
             'file_extension' => RowCast::string($row['file_extension'] ?? ''),
             'media_item_id'  => RowCast::int($row['media_item_id'] ?? null),
             'item_kind'      => RowCast::string($row['item_kind'] ?? ''),
+            'item_linked'    => RowCast::int($row['item_linked'] ?? null) === 1,
             'item_part'      => RowCast::int($row['item_part'] ?? null),
         ], $result->getValue()));
     }
@@ -1295,11 +1251,12 @@ class MediaIdentityRepository
         $lines = $this->sqliteStatementRunner->fetchColumnList(
             'SELECT mi.id FROM media_items mi
               WHERE mi.media_title_id = :title_id AND mi.part_number = :part_number AND mi.kind = :kind AND mi.id <> :item_id
+                AND NOT EXISTS (SELECT 1 FROM media_entry_items mei WHERE mei.media_item_id = mi.id)
               ORDER BY mi.id',
             [
                 ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
                 ':part_number' => [$partNumber, SQLITE3_INTEGER],
-                ':kind' => [MediaItemKind::TITLE, SQLITE3_TEXT],
+                ':kind' => [MediaItemKind::MEDIA, SQLITE3_TEXT],
                 ':item_id' => [$mediaItemId, SQLITE3_INTEGER],
             ],
             'renumberTitleItem lines',
@@ -1313,7 +1270,7 @@ class MediaIdentityRepository
             return $free;
         }
 
-        return $this->moveItemToPart($mediaItemId, $free->getValue(), $partNumber, MediaItemKind::TITLE, $now);
+        return $this->moveItemToPart($mediaItemId, $free->getValue(), $partNumber, $now);
     }
 
     /**
@@ -1344,7 +1301,7 @@ class MediaIdentityRepository
             return $free;
         }
 
-        return $this->moveItemToPart($mediaItemId, $free->getValue(), $partNumber, MediaItemKind::ENTRY, $now);
+        return $this->moveItemToPart($mediaItemId, $free->getValue(), $partNumber, $now);
     }
 
     /**
@@ -1353,7 +1310,7 @@ class MediaIdentityRepository
      *
      * @return Result<int>
      */
-    private function moveItemToPart(int $mediaItemId, ?int $occupantId, int $partNumber, string $kind, string $now): Result
+    private function moveItemToPart(int $mediaItemId, ?int $occupantId, int $partNumber, string $now): Result
     {
         $stmt = $occupantId === null
             ? $this->db->prepare('UPDATE media_items SET part_number = :part_number, updated_at = :updated_at WHERE id = :item_id AND kind = :kind')
@@ -1365,7 +1322,7 @@ class MediaIdentityRepository
         if ($occupantId === null) {
             $stmt->bindValue(':part_number', $partNumber, SQLITE3_INTEGER);
             $stmt->bindValue(':updated_at', $now, SQLITE3_TEXT);
-            $stmt->bindValue(':kind', $kind, SQLITE3_TEXT);
+            $stmt->bindValue(':kind', MediaItemKind::MEDIA, SQLITE3_TEXT);
         } else {
             $stmt->bindValue(':target_id', $occupantId, SQLITE3_INTEGER);
         }
@@ -1512,29 +1469,27 @@ class MediaIdentityRepository
     }
 
     /**
-     * The extra item a companion belongs to, or null. It is the title's extra whose key equals
-     * the companion's key or, followed by a dot, begins it, and the longest such key when
-     * several do. It never creates one.
+     * The extra a side file of a film belongs to, or null. It is the title's extra whose key equals
+     * the side file's key or, followed by a dot, begins it, and the longest such key when several do.
+     * It never creates one.
      *
      * `Trailers/Teaser.srt` has the key of `Trailers/Teaser.mkv` itself, and
-     * `Trailers/Teaser.en.srt` extends it. The kind is a literal rather than a binding, so the
-     * planner matches the partial index's predicate and reads the title's extras alone.
+     * `Trailers/Teaser.en.srt` extends it.
      *
      * @return Result<int|null>
      */
-    public function findExtraItemForCompanion(int $mediaTitleId, string $companionKey): Result
+    public function findExtraForCompanion(int $mediaTitleId, string $companionKey): Result
     {
         $result = $this->sqliteStatementRunner->fetchOne(
-            "SELECT mi.id FROM media_items mi INDEXED BY idx_media_items_extra_key
-              WHERE mi.media_title_id = :title_id AND mi.kind = '" . MediaItemKind::EXTRA . "'
-                AND (mi.extra_key = :companion_key
-                     OR substr(:companion_key, 1, length(mi.extra_key) + 1) = mi.extra_key || '.')
-              ORDER BY length(mi.extra_key) DESC, mi.id",
+            'SELECT e.id FROM media_title_extras e
+              WHERE e.media_title_id = :title_id
+                AND (e.extra_key = :companion_key OR substr(:companion_key, 1, length(e.extra_key) + 1) = e.extra_key || \'.\')
+              ORDER BY length(e.extra_key) DESC, e.id',
             [
                 ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
                 ':companion_key' => [$companionKey, SQLITE3_TEXT],
             ],
-            'findExtraItemForCompanion',
+            'findExtraForCompanion',
             LogCategory::forClass(self::class),
         );
         if ($result->isFailure()) {
@@ -1543,6 +1498,43 @@ class MediaIdentityRepository
         $row = $result->getValue();
 
         return Result::successWithNullableInt($row === null ? null : RowCast::int($row['id'] ?? null));
+    }
+
+    /**
+     * Whether the side file's line `$lineId` names no video and holds exactly the episodes or tracks
+     * `$orderedEntryIds` in their order, the extra `$titleExtraId`, and part `$partNumber`, so placing
+     * the side file there would change nothing.
+     *
+     * @param list<int> $orderedEntryIds
+     * @return Result<bool>
+     */
+    public function sideFileLineHolds(int $lineId, array $orderedEntryIds, ?int $titleExtraId, int $partNumber): Result
+    {
+        $read = $this->sqliteStatementRunner->fetchOne(
+            "SELECT mi.part_number, mi.media_title_extra_id, mi.video_item_id,
+                    (SELECT json_group_array(media_entry_id) FROM (SELECT media_entry_id FROM media_entry_items WHERE media_item_id = mi.id ORDER BY position)) AS entries
+               FROM media_items mi WHERE mi.id = :item",
+            [':item' => [$lineId, SQLITE3_INTEGER]],
+            'sideFileLineHolds',
+            LogCategory::forClass(self::class),
+        );
+        if ($read->isFailure()) {
+            return Result::databaseFailure($read->getMessage());
+        }
+        $row = $read->getValue();
+        if ($row === null) {
+            return Result::successWithBool(false, '', LogLevel::Debug);
+        }
+        $entries = array_map(RowCast::int(...), Json::decodeArrayOrEmpty(RowCast::string($row['entries'] ?? '[]')));
+
+        return Result::successWithBool(
+            ($row['video_item_id'] ?? null) === null
+                && RowCast::int($row['part_number'] ?? null) === $partNumber
+                && RowCast::nullableInt($row['media_title_extra_id'] ?? null) === $titleExtraId
+                && $entries === $orderedEntryIds,
+            '',
+            LogLevel::Debug,
+        );
     }
 
     /**
@@ -1690,9 +1682,10 @@ class MediaIdentityRepository
      * Moves the live file row `$fileId` from item `$fromItemId` to item `$toItemId`, and returns
      * the rows moved.
      *
-     * When `$withEarlierVersions` is true the removed rows of the old item go along, which a
-     * dedicated item holds only of the file itself, so the file's history stays one timeline and
-     * the old item is left with no file. The item itself stays, because identity is durable.
+     * When `$withEarlierVersions` is true the removed rows of the old line go along, which the line
+     * of a file nothing identified yet holds only of the file itself, so the file's history stays
+     * one timeline and the old line is left with no file. The line itself stays, because identity
+     * is durable.
      *
      * @return Result<int>
      */
@@ -1717,14 +1710,15 @@ class MediaIdentityRepository
 
     /**
      * The live videos of a title directly in one folder whose names without their extension are one of
-     * `$stems`, or start with `$words` where that is given, and that are on an item with an episode,
-     * or on any item where `$onEpisodes` is false, as a film's are.
+     * `$stems`, or start with `$words` where that is given, each on its own line, a film's, an
+     * episode's, or the line of a video nothing identified yet, as a video named by its air date is
+     * until Sonarr's read puts it on its episode. A film's extra is left out.
      *
      * @param string $folder The folder's normalized path with a slash at its end.
      * @param list<string> $stems
      * @return Result<list<array{file_path: string, media_item_id: int}>>
      */
-    public function findLiveVideosNamed(int $mediaTitleId, string $folder, array $stems, ?string $words, bool $onEpisodes = true): Result
+    public function findLiveVideosNamed(int $mediaTitleId, string $folder, array $stems, ?string $words): Result
     {
         $extensions = FileTypeService::extensionsIn(FileTypeService::CATEGORY_VIDEO);
         $bindings = [
@@ -1751,7 +1745,7 @@ class MediaIdentityRepository
             'SELECT /* bulk-read-allow: the videos of one folder whose names start alike */ mf.file_path, mf.media_item_id FROM ' . $from . '
                JOIN media_items mi ON mi.id = mf.media_item_id AND mi.media_title_id = :title_id
               WHERE ' . $where . ' AND mf.deleted_at IS NULL AND lower(mf.file_extension) IN (SELECT value FROM json_each(:extensions))
-                AND ' . ($onEpisodes ? 'EXISTS (SELECT 1 FROM media_entry_items mei WHERE mei.media_item_id = mi.id)' : 'mi.kind = \'' . MediaItemKind::TITLE . '\''),
+                AND mi.kind = \'' . MediaItemKind::MEDIA . '\'',
             $bindings,
             'findLiveVideosNamed',
             LogCategory::forClass(self::class),
@@ -1887,33 +1881,6 @@ class MediaIdentityRepository
         );
 
         return $count->isFailure() ? Result::databaseFailure($count->getMessage()) : Result::successWithBool($count->getValue() > 0, '', LogLevel::Debug);
-    }
-
-    /**
-     * The dedicated item of the title that holds one file row, live or soft-deleted, or null when
-     * the row is on any other item. A file replaced under its own name keeps it, see
-     * {@see MediaItemIdentityResolver::resolveItemIdForEntries()}.
-     *
-     * @return Result<int|null>
-     */
-    public function findDedicatedItemOfFile(int $mediaFileId, int $mediaTitleId): Result
-    {
-        $result = $this->sqliteStatementRunner->fetchOne(
-            "SELECT mi.id FROM media_files mf JOIN media_items mi ON mi.id = mf.media_item_id
-              WHERE mf.id = :file_id AND mi.media_title_id = :title_id AND mi.kind = '" . MediaItemKind::DEDICATED . "'",
-            [
-                ':file_id' => [$mediaFileId, SQLITE3_INTEGER],
-                ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
-            ],
-            'findDedicatedItemOfFile',
-            LogCategory::forClass(self::class),
-        );
-        if ($result->isFailure()) {
-            return Result::databaseFailure($result->getMessage());
-        }
-        $row = $result->getValue();
-
-        return Result::successWithNullableInt($row === null ? null : RowCast::int($row['id'] ?? null));
     }
 
     /**
@@ -2145,13 +2112,15 @@ class MediaIdentityRepository
     }
 
     /**
-     * The line of versions a new media file of film `$mediaTitleId` and part `$partNumber` goes on:
-     * the first of the title's own lines for that part that holds no live media file, or else a new
-     * one, as {@see lineForEntries()} does for an episode.
+     * The line of versions a media file of film `$mediaTitleId` and part `$partNumber` goes on: the
+     * line of the file this one replaced or of this file itself, `$formerItemId`, where that is one
+     * of the title's lines for that part, because a file continues its line by its path; else the
+     * first of those lines that holds no live media file, or else a new one, as
+     * {@see lineForEntries()} does for an episode.
      *
      * @return Result<int>
      */
-    public function lineForTitle(int $mediaTitleId, int $partNumber, string $now): Result
+    public function lineForTitle(int $mediaTitleId, int $partNumber, string $now, ?int $formerItemId = null): Result
     {
         if ($mediaTitleId < 1 || $partNumber < 1) {
             return Result::invalidArgumentFailure('Title item values must be positive.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
@@ -2160,27 +2129,32 @@ class MediaIdentityRepository
         if ($lines->isFailure()) {
             return $lines;
         }
+        if ($formerItemId !== null && in_array($formerItemId, $lines->getValue(), true)) {
+            return Result::successWithInt($formerItemId);
+        }
         $free = $this->firstWithoutLiveMedia($lines->getValue());
         if ($free->isFailure() || $free->getValue() !== null) {
             return $free->isFailure() ? $free : Result::successWithInt((int) $free->getValue());
         }
 
-        return $this->insertTitleItem($mediaTitleId, $partNumber, $now);
+        return $this->insertLineWithoutLinks($mediaTitleId, $partNumber, $now);
     }
 
     /**
-     * The lines of film `$mediaTitleId` for part `$partNumber`, oldest first.
+     * The lines of film `$mediaTitleId` for part `$partNumber`, oldest first: the lines of its video
+     * files, which link no episode.
      *
      * @return Result<list<int>>
      */
     private function titleLines(int $mediaTitleId, int $partNumber): Result
     {
         $lines = $this->sqliteStatementRunner->fetchColumnList(
-            'SELECT mi.id FROM media_items mi WHERE mi.media_title_id = :title_id AND mi.part_number = :part_number AND mi.kind = :kind ORDER BY mi.id',
+            'SELECT mi.id FROM media_items mi WHERE mi.media_title_id = :title_id AND mi.part_number = :part_number AND mi.kind = :kind
+                AND NOT EXISTS (SELECT 1 FROM media_entry_items mei WHERE mei.media_item_id = mi.id) ORDER BY mi.id',
             [
                 ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
                 ':part_number' => [$partNumber, SQLITE3_INTEGER],
-                ':kind' => [MediaItemKind::TITLE, SQLITE3_TEXT],
+                ':kind' => [MediaItemKind::MEDIA, SQLITE3_TEXT],
             ],
             'titleLines',
             LogCategory::forClass(self::class),
@@ -2237,7 +2211,303 @@ class MediaIdentityRepository
             }
         }
 
-        return $this->insertTitleItem($mediaTitleId, $partNumber, $now);
+        return $this->insertLineWithoutLinks($mediaTitleId, $partNumber, $now);
+    }
+
+    /**
+     * The line of a video or audio file that nothing identified yet, of title `$mediaTitleId` and part
+     * `$partNumber`, which links no episode or track: the line of the file this one renamed or
+     * replaced, or of this file itself, `$formerItemId`, where that is such a line of the title,
+     * because the file continues its line by its path, or else a new line. See
+     * docs/MEDIA_IDENTITY.md "A file replaced under its own name keeps its line".
+     *
+     * @return Result<int>
+     */
+    public function lineWithoutLinks(int $mediaTitleId, int $partNumber, string $now, ?int $formerItemId = null): Result
+    {
+        if ($mediaTitleId < 1 || $partNumber < 1) {
+            return Result::invalidArgumentFailure('A line needs a title and a positive part.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+        }
+        if ($formerItemId !== null && $formerItemId > 0) {
+            $former = $this->sqliteStatementRunner->fetchScalarInt(
+                'SELECT COUNT(*) FROM media_items mi WHERE mi.id = :item AND mi.media_title_id = :title_id AND mi.kind = :kind
+                    AND NOT EXISTS (SELECT 1 FROM media_entry_items mei WHERE mei.media_item_id = mi.id)',
+                [':item' => [$formerItemId, SQLITE3_INTEGER], ':title_id' => [$mediaTitleId, SQLITE3_INTEGER], ':kind' => [MediaItemKind::MEDIA, SQLITE3_TEXT]],
+                'lineWithoutLinks former',
+                LogCategory::forClass(self::class),
+            );
+            if ($former->isFailure()) {
+                return Result::databaseFailure($former->getMessage());
+            }
+            if ($former->getValue() > 0) {
+                return Result::successWithInt($formerItemId);
+            }
+        }
+
+        return $this->insertLineWithoutLinks($mediaTitleId, $partNumber, $now);
+    }
+
+    /**
+     * The line of a side file a task adds beside the file `$sourceFileId`, as a subtitle extracted from
+     * a video or the subtitle a join writes: the line of the live file already at `$newPath` where that
+     * is a side file's line, so the file there continues its line, or a new side file's line that names
+     * the source's video, the source itself or the video the source's own line names, or, where the
+     * source is a side file that names no video, holds what the source's line holds. It is null where
+     * the source has no line, so the caller keeps its own rule.
+     *
+     * @return Result<int|null>
+     */
+    public function lineForAddedSideFile(int $sourceFileId, string $newPath, string $now): Result
+    {
+        $category = LogCategory::forClass(self::class);
+        $existing = $this->sqliteStatementRunner->fetchOne(
+            'SELECT i.id FROM media_files f JOIN media_items i ON i.id = f.media_item_id
+              WHERE f.file_path = :path AND f.deleted_at IS NULL AND i.kind = :kind',
+            [':path' => [PathNormalizer::normalize($newPath), SQLITE3_TEXT], ':kind' => [MediaItemKind::COMPANION, SQLITE3_TEXT]],
+            'lineForAddedSideFile existing',
+            $category,
+        );
+        if ($existing->isFailure()) {
+            return Result::databaseFailure($existing->getMessage());
+        }
+        if ($existing->getValue() !== null) {
+            return Result::successWithNullableInt(RowCast::int($existing->getValue()['id'] ?? null));
+        }
+        $source = $this->sqliteStatementRunner->fetchOne(
+            'SELECT i.id, i.media_title_id, i.part_number, i.kind, i.video_item_id, i.media_title_extra_id
+               FROM media_files f JOIN media_items i ON i.id = f.media_item_id WHERE f.id = :file',
+            [':file' => [$sourceFileId, SQLITE3_INTEGER]],
+            'lineForAddedSideFile source',
+            $category,
+        );
+        if ($source->isFailure()) {
+            return Result::databaseFailure($source->getMessage());
+        }
+        $row = $source->getValue();
+        if ($row === null) {
+            return Result::successWithNullableInt(null);
+        }
+        $sourceLine = RowCast::int($row['id'] ?? null);
+        $video = RowCast::string($row['kind'] ?? null) === MediaItemKind::COMPANION ? RowCast::nullableInt($row['video_item_id'] ?? null) : $sourceLine;
+        $entries = [];
+        if ($video === null) {
+            $links = $this->findEntryIdsForItem($sourceLine);
+            if ($links->isFailure()) {
+                return Result::databaseFailure($links->getMessage());
+            }
+            $entries = $links->getValue();
+        }
+        $line = $this->lineForSideFile(
+            RowCast::int($row['media_title_id'] ?? null),
+            max(1, RowCast::int($row['part_number'] ?? 1)),
+            $video,
+            $entries,
+            RowCast::nullableInt($row['media_title_extra_id'] ?? null),
+            $now,
+        );
+
+        return $line->isFailure() ? Result::databaseFailure($line->getMessage()) : Result::successWithNullableInt($line->getValue());
+    }
+
+    /**
+     * Names in the side file's line `$sideLineId` the line `$videoLineId` of the file it goes with, as
+     * a cue sheet names the audio file of the album it describes, so the triggers give the side file's
+     * line that file's links. It changes nothing where the line names that file already.
+     *
+     * @return Result<int> The lines changed, 0 or 1.
+     */
+    public function nameSideFileVideo(int $sideLineId, int $videoLineId, string $now): Result
+    {
+        return $this->sqliteStatementRunner->execute(
+            'UPDATE media_items SET video_item_id = :video, updated_at = :now
+              WHERE id = :side AND kind = :kind AND video_item_id IS NOT :video
+                AND media_title_id = (SELECT v.media_title_id FROM media_items v WHERE v.id = :video)',
+            [
+                ':video' => [$videoLineId, SQLITE3_INTEGER],
+                ':now' => [$now, SQLITE3_TEXT],
+                ':side' => [$sideLineId, SQLITE3_INTEGER],
+                ':kind' => [MediaItemKind::COMPANION, SQLITE3_TEXT],
+            ],
+            'nameSideFileVideo',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * The line of a video or audio file a task adds beside the file `$sourceFileId`, as a converted
+     * copy kept with its original: the line of the live video or audio file already at `$newPath`, so
+     * a file written at the same path again continues its line, or a new line that holds what the
+     * source's line holds, the same episodes or tracks at the same positions, the same part, or the
+     * same extra, because the new file is another physical file of the same identities. A side file's
+     * source lends the line of the video it names. It is null where the source has no line, so the
+     * caller keeps its own rule. See docs/MEDIA_IDENTITY.md "A line per file".
+     *
+     * @return Result<int|null>
+     */
+    public function lineForAddedMediaFile(int $sourceFileId, string $newPath, string $now): Result
+    {
+        $category = LogCategory::forClass(self::class);
+        $existing = $this->sqliteStatementRunner->fetchOne(
+            'SELECT i.id FROM media_files f JOIN media_items i ON i.id = f.media_item_id
+              WHERE f.file_path = :path AND f.deleted_at IS NULL AND i.kind IN (:media, :extra)',
+            [
+                ':path' => [PathNormalizer::normalize($newPath), SQLITE3_TEXT],
+                ':media' => [MediaItemKind::MEDIA, SQLITE3_TEXT],
+                ':extra' => [MediaItemKind::EXTRA, SQLITE3_TEXT],
+            ],
+            'lineForAddedMediaFile existing',
+            $category,
+        );
+        if ($existing->isFailure()) {
+            return Result::databaseFailure($existing->getMessage());
+        }
+        if ($existing->getValue() !== null) {
+            return Result::successWithNullableInt(RowCast::int($existing->getValue()['id'] ?? null));
+        }
+        $source = $this->sqliteStatementRunner->fetchOne(
+            'SELECT v.id, v.media_title_id, v.part_number, v.kind, v.extra_key
+               FROM media_files f JOIN media_items i ON i.id = f.media_item_id
+               JOIN media_items v ON v.id = COALESCE(i.video_item_id, i.id)
+              WHERE f.id = :file',
+            [':file' => [$sourceFileId, SQLITE3_INTEGER]],
+            'lineForAddedMediaFile source',
+            $category,
+        );
+        if ($source->isFailure()) {
+            return Result::databaseFailure($source->getMessage());
+        }
+        $row = $source->getValue();
+        if ($row === null) {
+            return Result::successWithNullableInt(null);
+        }
+        $titleId = RowCast::int($row['media_title_id'] ?? null);
+        $part = max(1, RowCast::int($row['part_number'] ?? 1));
+        $extraKey = RowCast::nullableString($row['extra_key'] ?? null);
+        if (RowCast::string($row['kind'] ?? null) === MediaItemKind::EXTRA && $extraKey !== null && $extraKey !== '') {
+            $line = $this->newLineForExtra($titleId, $extraKey, $now);
+        } else {
+            $links = $this->findEntryIdsForItem(RowCast::int($row['id'] ?? null));
+            if ($links->isFailure()) {
+                return Result::databaseFailure($links->getMessage());
+            }
+            $entries = $links->getValue();
+            $line = $entries === []
+                ? $this->insertLineWithoutLinks($titleId, $part, $now)
+                : $this->createEntryItem($titleId, $entries, $part, $now);
+        }
+
+        return $line->isFailure() ? Result::databaseFailure($line->getMessage()) : Result::successWithNullableInt($line->getValue());
+    }
+
+    /**
+     * The line of a side file of title `$mediaTitleId`, a subtitle, an NFO file, a poster, or a cue
+     * sheet, of the kind `companion`. It names `$videoLineId`, the line of the video its name belongs
+     * to, whose links, part, and extra the triggers then give it, or, where its name belongs to no one
+     * video, it links the episodes or tracks `$orderedEntryIds` and the extra `$titleExtraId` its name
+     * gives, and part `$partNumber`, or nothing below the title. A side file continues the line of the
+     * file it renamed or replaced, `$formerItemId`, where that is a side file's line of the title, so
+     * its versions stay one line, and otherwise starts a line of its own. See docs/MEDIA_IDENTITY.md
+     * "A side file has a line of its own".
+     *
+     * @param list<int> $orderedEntryIds
+     * @return Result<int>
+     */
+    public function lineForSideFile(int $mediaTitleId, int $partNumber, ?int $videoLineId, array $orderedEntryIds, ?int $titleExtraId, string $now, ?int $formerItemId = null): Result
+    {
+        if ($mediaTitleId < 1 || $partNumber < 1) {
+            return Result::invalidArgumentFailure('A side file\'s line needs a title and a positive part.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+        }
+        $continued = null;
+        if ($formerItemId !== null && $formerItemId > 0) {
+            $former = $this->sqliteStatementRunner->fetchScalarInt(
+                'SELECT COUNT(*) FROM media_items WHERE id = :item AND media_title_id = :title_id AND kind = :kind',
+                [':item' => [$formerItemId, SQLITE3_INTEGER], ':title_id' => [$mediaTitleId, SQLITE3_INTEGER], ':kind' => [MediaItemKind::COMPANION, SQLITE3_TEXT]],
+                'lineForSideFile former',
+                LogCategory::forClass(self::class),
+            );
+            if ($former->isFailure()) {
+                return Result::databaseFailure($former->getMessage());
+            }
+            $continued = $former->getValue() > 0 ? $formerItemId : null;
+        }
+
+        $lineId = 0;
+        $written = $this->withSavepoint('sp_line_for_side_file', function () use (&$lineId, $mediaTitleId, $partNumber, $videoLineId, $orderedEntryIds, $titleExtraId, $now, $continued): Result {
+            $bindings = [
+                ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
+                ':part'     => [$partNumber, SQLITE3_INTEGER],
+                ':extra'    => [$videoLineId === null ? $titleExtraId : null, $videoLineId === null && $titleExtraId !== null ? SQLITE3_INTEGER : SQLITE3_NULL],
+                ':video'    => [$videoLineId, $videoLineId === null ? SQLITE3_NULL : SQLITE3_INTEGER],
+                ':now'      => [$now, SQLITE3_TEXT],
+            ];
+            if ($continued === null) {
+                $written = $this->sqliteStatementRunner->executeReturning(
+                    "INSERT INTO media_items (media_title_id, part_number, kind, extra_key, media_title_extra_id, video_item_id, created_at, updated_at)
+                     VALUES (:title_id, :part, 'companion', (SELECT extra_key FROM media_title_extras WHERE id = :extra), :extra, :video, :now, :now) RETURNING id",
+                    $bindings,
+                    'lineForSideFile insert',
+                    LogCategory::forClass(self::class),
+                );
+                $lineId = $written->isFailure() ? 0 : RowCast::int($written->getValue()[0]['id'] ?? null);
+                $written = $written->isFailure() ? $written : Result::success('', LogLevel::Debug);
+            } else {
+                // The video is named last, because the trigger that takes the video's links runs on that write.
+                $written = $this->sqliteStatementRunner->execute(
+                    'UPDATE media_items SET video_item_id = NULL, part_number = :part, media_title_extra_id = :extra,
+                            extra_key = (SELECT extra_key FROM media_title_extras WHERE id = :extra), updated_at = :now
+                      WHERE id = :item AND media_title_id = :title_id AND :video IS NULL',
+                    [...$bindings, ':item' => [$continued, SQLITE3_INTEGER]],
+                    'lineForSideFile leave video',
+                    LogCategory::forClass(self::class),
+                );
+                if ($written->isSuccess()) {
+                    $written = $this->sqliteStatementRunner->execute(
+                        'UPDATE media_items SET video_item_id = :video, updated_at = :now WHERE id = :item AND :video IS NOT NULL AND video_item_id IS NOT :video',
+                        [':video' => $bindings[':video'], ':now' => $bindings[':now'], ':item' => [$continued, SQLITE3_INTEGER]],
+                        'lineForSideFile take video',
+                        LogCategory::forClass(self::class),
+                    );
+                }
+                $lineId = $continued;
+            }
+            if ($written->isFailure() || $lineId < 1) {
+                return Result::databaseFailure('Could not give a side file its line: ' . $written->getMessage())->withCategory(LogCategory::forClass(self::class));
+            }
+            if ($videoLineId === null) {
+                $linked = $orderedEntryIds === []
+                    ? $this->unlinkSideFileLine($lineId, $now)
+                    : $this->replaceItemEntryLinks($lineId, $mediaTitleId, $orderedEntryIds, $now, keepsDropped: $continued !== null);
+                if ($linked->isFailure()) {
+                    return $linked;
+                }
+            }
+
+            return Result::success('The side file has its line.', LogLevel::Debug);
+        });
+
+        return $written->isFailure() ? Result::databaseFailure($written->getMessage()) : Result::successWithInt($lineId);
+    }
+
+    /**
+     * Drops every link of a side file's line that holds the title as a whole, keeping each in
+     * `media_entry_item_spans`, as {@see replaceItemEntryLinks()} keeps a dropped link.
+     *
+     * @return Result<null>
+     */
+    private function unlinkSideFileLine(int $lineId, string $now): Result
+    {
+        $kept = $this->keepDroppedLinks($lineId, [], $now);
+        if ($kept->isFailure()) {
+            return $kept;
+        }
+        $dropped = $this->sqliteStatementRunner->execute(
+            'DELETE FROM media_entry_items WHERE media_item_id = :item',
+            [':item' => [$lineId, SQLITE3_INTEGER]],
+            'unlinkSideFileLine',
+            LogCategory::forClass(self::class),
+        );
+
+        return $dropped->isFailure() ? Result::databaseFailure($dropped->getMessage()) : Result::success('', LogLevel::Debug);
     }
 
     /**
@@ -2321,31 +2591,22 @@ class MediaIdentityRepository
     }
 
     /**
-     * A new item of kind `entry`, linked to `$orderedEntryIds` in their order.
+     * A new line of a video or audio file, linked to `$orderedEntryIds` in their order.
      *
      * @param list<int> $orderedEntryIds
      * @return Result<int>
      */
     private function createEntryItem(int $mediaTitleId, array $orderedEntryIds, int $partNumber, string $now): Result
     {
-        // The item insert and the entry links are one atomic unit, because a crash between them
-        // would leave an item carrying no links. Its `kind` keeps findOrCreateTitleItem() off
-        // it, so it no longer re-merges unrelated episodes, and it is still a stray.
+        // The line and its links are one atomic unit, because a crash between them would leave a
+        // line of an episode carrying no link, which reads as a file nothing identified yet.
         $itemId = 0;
         $txn = $this->withSavepoint('sp_create_entry_item', function () use (&$itemId, $mediaTitleId, $orderedEntryIds, $partNumber, $now): Result {
-            $insert = $this->db->prepare('INSERT INTO media_items (media_title_id, part_number, kind, created_at, updated_at) VALUES (:title_id, :part_number, :kind, :created_at, :updated_at)');
-            if ($insert === false) {
-                return Result::databaseFailure('Could not prepare entry item insert: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+            $inserted = $this->insertLineWithoutLinks($mediaTitleId, $partNumber, $now);
+            if ($inserted->isFailure()) {
+                return $inserted;
             }
-            $insert->bindValue(':title_id', $mediaTitleId, SQLITE3_INTEGER);
-            $insert->bindValue(':part_number', $partNumber, SQLITE3_INTEGER);
-            $insert->bindValue(':kind', MediaItemKind::ENTRY, SQLITE3_TEXT);
-            $insert->bindValue(':created_at', $now, SQLITE3_TEXT);
-            $insert->bindValue(':updated_at', $now, SQLITE3_TEXT);
-            if ($insert->execute() === false) {
-                return Result::databaseFailure('Could not insert entry item: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
-            }
-            $itemId = (int) $this->db->lastInsertRowID();
+            $itemId = $inserted->getValue();
             $links = $this->replaceItemEntryLinks($itemId, $mediaTitleId, $orderedEntryIds, $now, keepsDropped: false);
             if ($links->isFailure()) {
                 return Result::databaseFailure('Could not link entry item: ' . $links->getMessage())->withCategory(LogCategory::forClass(self::class));
@@ -2359,40 +2620,23 @@ class MediaIdentityRepository
     }
 
     /**
-     * Inserts a new media_item unconditionally, with no reuse lookup.
+     * Inserts a new line of a video or audio file unconditionally, with no reuse lookup, linked to
+     * `$mediaEntryId` where one is given.
      *
-     * A series file whose episode could not be parsed uses it, so each such file gets its own
-     * identity rather than piling onto the shared title-level item, which had hundreds of
-     * unrelated episodes sharing one item. The row is `dedicated`, which is what keeps
-     * {@see findOrCreateTitleItem()} from handing a companion this file's identity, and `entry`
-     * when the caller links an entry here.
+     * A file whose episode or track could not be read uses it with no entry, so each such file has a
+     * line of its own that links nothing, which no other file of the title shares.
      */
     public function createMediaItem(int $mediaTitleId, ?int $mediaEntryId, string $now, int $partNumber = 1): int
     {
-        // The item insert and the optional entry link are one atomic unit, because a failure
-        // between them would leave an item whose kind says it holds an entry and which holds
-        // none.
+        // The line and its optional link are one atomic unit, because a failure between them would
+        // leave the line of an episode with no link.
         $id = 0;
-        $kind = $mediaEntryId === null ? MediaItemKind::DEDICATED : MediaItemKind::ENTRY;
-        $txn = $this->withSavepoint('sp_create_media_item', function () use (&$id, $mediaTitleId, $mediaEntryId, $kind, $now, $partNumber): Result {
-            $insert = $this->db->prepare(
-                'INSERT INTO media_items (media_title_id, part_number, kind, created_at, updated_at)
-                 VALUES (:media_title_id, :part_number, :kind, :created_at, :updated_at)',
-            );
-            if ($insert === false) {
-                return Result::databaseFailure('createMediaItem insert prepare failed: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+        $txn = $this->withSavepoint('sp_create_media_item', function () use (&$id, $mediaTitleId, $mediaEntryId, $now, $partNumber): Result {
+            $inserted = $this->insertLineWithoutLinks($mediaTitleId, max(1, $partNumber), $now);
+            if ($inserted->isFailure()) {
+                return Result::databaseFailure('createMediaItem insert failed: ' . $inserted->getMessage())->withCategory(LogCategory::forClass(self::class));
             }
-
-            $insert->bindValue(':media_title_id', $mediaTitleId, SQLITE3_INTEGER);
-            $insert->bindValue(':part_number', max(1, $partNumber), SQLITE3_INTEGER);
-            $insert->bindValue(':kind', $kind, SQLITE3_TEXT);
-            $insert->bindValue(':created_at', $now, SQLITE3_TEXT);
-            $insert->bindValue(':updated_at', $now, SQLITE3_TEXT);
-            if ($this->sqliteStatementRunner->executeWrite($insert, 'createMediaItem(insert)', LogCategory::forClass(self::class)) === false) {
-                return Result::databaseFailure('createMediaItem insert failed: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
-            }
-
-            $id = (int) $this->db->lastInsertRowID();
+            $id = $inserted->getValue();
 
             if ($mediaEntryId !== null) {
                 $link = $this->linkEntryToItem($mediaEntryId, $id, $mediaTitleId, 1, $now);

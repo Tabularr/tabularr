@@ -16,9 +16,9 @@ use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagVerdict;
  * something of a subtitle exactly when the task lists it. It warns about a subtitle tagged with the
  * wrong language, and notes the language of a subtitle with no tag whose text reads clearly as one,
  * which asks for no look, because a missing tag is not a wrong one. A subtitle whose language could
- * not be told says Language unclear, and one whose tag names a language the detector cannot read
- * says Language not checked, because the check did not decide and the row's green check says
- * that every check found nothing.
+ * not be told says Language unclear, one whose tag names a language the detector cannot read
+ * says Language not checked, and one with no visible text says Blank subtitle, because the check
+ * did not decide and the row's green check says that every check found nothing.
  */
 final readonly class SubtitleTextLanguage
 {
@@ -59,10 +59,14 @@ final readonly class SubtitleTextLanguage
         return $this->verdict === LanguageTagVerdict::Untagged;
     }
 
-    /** Whether the check did not decide: it could not tell the language of the text, or it cannot read the language of the tag. */
+    /**
+     * Whether the check did not decide: it could not tell the language of the text, it cannot read
+     * the language of the tag, or the subtitle has no visible text.
+     */
     public function undecided(): bool
     {
-        return $this->verdict === LanguageTagVerdict::Undetermined || $this->verdict === LanguageTagVerdict::Unchecked;
+        return $this->verdict === LanguageTagVerdict::Undetermined || $this->verdict === LanguageTagVerdict::Unchecked
+            || $this->verdict === LanguageTagVerdict::Blank;
     }
 
     /**
@@ -79,6 +83,9 @@ final readonly class SubtitleTextLanguage
         }
         if ($this->verdict === LanguageTagVerdict::Unchecked) {
             return 'Language not checked';
+        }
+        if ($this->verdict === LanguageTagVerdict::Blank) {
+            return 'Blank subtitle';
         }
         $label = $this->notes() ? $this->readsAs . ', no tag' : 'Reads as ' . $this->readsAs;
         if ($this->readsAs !== '' && mb_strlen($label) <= 20 && !str_contains($this->readsAs, ' ')) {
@@ -98,6 +105,9 @@ final readonly class SubtitleTextLanguage
         }
         if ($this->verdict === LanguageTagVerdict::Unchecked) {
             return 'Tabularr cannot recognize text in ' . $this->tagged . ', so it could not check the language of this subtitle.';
+        }
+        if ($this->verdict === LanguageTagVerdict::Blank) {
+            return 'The subtitle is blank, so it has no language to check.';
         }
 
         return $this->notes()

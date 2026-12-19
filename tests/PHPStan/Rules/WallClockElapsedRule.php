@@ -34,6 +34,9 @@ final class WallClockElapsedRule implements Rule
 
     /** @var array<string, array<string, string>> */
     public const array WALL_CLOCK_CASES = [
+        'Backup/Recovery/BackgroundRestore.php' => [
+            'time() - $snapshot->startedAt' => 'A page reads when the restore process of another process started, which the record keeps as a calendar moment.',
+        ],
         'Backup/BackupService.php' => [
             'time() - SettingsRegistry::BACKUP_SCRATCH_TTL_SECONDS' => 'Backup scratch files survive the process and expire by filesystem timestamps.',
         ],

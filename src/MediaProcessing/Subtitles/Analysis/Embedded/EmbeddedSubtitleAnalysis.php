@@ -23,7 +23,7 @@ final readonly class EmbeddedSubtitleAnalysis
         public array $dialogue,
         public bool $dialogueAvailable,
         public bool $readableText,
-        public bool $placeholder,
+        public bool $blank,
         public ?LanguageDetection $language,
     ) {}
 
@@ -32,7 +32,7 @@ final readonly class EmbeddedSubtitleAnalysis
     {
         return ['track_key' => $this->trackKey, 'format' => $this->format, 'signature' => $this->signature,
             'ends' => $this->ends, 'dialogue' => $this->dialogue, 'dialogue_available' => $this->dialogueAvailable,
-            'readable_text' => $this->readableText, 'placeholder' => $this->placeholder,
+            'readable_text' => $this->readableText, 'blank' => $this->blank,
             'language' => $this->language === null ? null : ['language' => $this->language->language,
                 'confidence' => $this->language->confidence, 'runner_up' => $this->language->runnerUp,
                 'runner_up_ratio' => $this->language->runnerUpRatio, 'evidence' => $this->language->evidence->value]];
@@ -41,7 +41,9 @@ final readonly class EmbeddedSubtitleAnalysis
     /** @param array<string,mixed> $raw */
     public static function fromArray(array $raw): ?self
     {
-        if (!is_array($raw['ends'] ?? null) || !is_array($raw['dialogue'] ?? null)) {
+        // An analysis without `blank` is a cache miss, and the track is read again. Every analysis
+        // an earlier version saved has one, because R122EmbeddedSubtitleAnalysisSaysBlank gave it.
+        if (!is_array($raw['ends'] ?? null) || !is_array($raw['dialogue'] ?? null) || !is_bool($raw['blank'] ?? null)) {
             return null;
         }
         $ends = [];
@@ -77,7 +79,7 @@ final readonly class EmbeddedSubtitleAnalysis
             $dialogue,
             Cast::toBool($raw['dialogue_available'] ?? false),
             Cast::toBool($raw['readable_text'] ?? false),
-            Cast::toBool($raw['placeholder'] ?? false),
+            Cast::toBool($raw['blank']),
             $detection,
         );
     }

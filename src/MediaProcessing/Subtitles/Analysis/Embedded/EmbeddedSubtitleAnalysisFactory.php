@@ -7,10 +7,12 @@ namespace App\MediaProcessing\Subtitles\Analysis\Embedded;
 use App\Core\Utils\Json;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagChecker;
 use App\MediaProcessing\Subtitles\Cues\CueList;
-use App\MediaProcessing\Subtitles\Embedding\BlankSubtitleFormat;
 use App\MediaProcessing\Subtitles\Timing\DialogueCues;
 
-/** Derives content signatures, timing, dialogue hashes and trusted placeholder identity. */
+/**
+ * Derives content signatures, timing, dialogue hashes, and whether a track is blank, which is a
+ * track with no visible text by {@see CueList::isBlank()}, whichever tool made it.
+ */
 final class EmbeddedSubtitleAnalysisFactory
 {
     public function __construct(private readonly LanguageTagChecker $languages) {}
@@ -19,8 +21,7 @@ final class EmbeddedSubtitleAnalysisFactory
     {
         $format = strtolower($format);
         $styled = in_array($format, ['ass', 'ssa'], true);
-        $blank = BlankSubtitleFormat::tryFrom($format);
-        $placeholder = $text && $blank !== null && str_replace("\r\n", "\n", trim($contents)) === trim($blank->contents());
+        $blank = $text && $cues->isBlank();
         $events = [];
         $ends = [];
         $dialogue = [];
@@ -29,7 +30,7 @@ final class EmbeddedSubtitleAnalysisFactory
         foreach ($cues->cues as $cue) {
             $ends[] = $cue->endMs;
             $events[] = [$cue->startMs, $cue->endMs, $cue->markup];
-            if (!$text || $placeholder || $cue->soundDescription || $cue->lyrics) {
+            if (!$text || $blank || $cue->soundDescription || $cue->lyrics) {
                 continue;
             }
             $visible = DialogueCues::visibleText($cue->text);
@@ -60,8 +61,8 @@ final class EmbeddedSubtitleAnalysisFactory
             $dialogue = $merged;
         }
         $signature = $text && $events !== [] ? hash('sha256', (Json::encodeValue($events) ?? serialize($events)) . ($styled ? str_replace("\r\n", "\n", $contents) : '')) : '';
-        $language = $text && !$placeholder ? $this->languages->check(implode("\n", $lines), LanguageTagChecker::UNDETERMINED_TAG)->detection : null;
+        $language = $text && !$blank ? $this->languages->check(implode("\n", $lines), LanguageTagChecker::UNDETERMINED_TAG)->detection : null;
 
-        return new EmbeddedSubtitleAnalysis($trackKey, $format, $signature, $ends, $dialogue, $available, $text, $placeholder, $language);
+        return new EmbeddedSubtitleAnalysis($trackKey, $format, $signature, $ends, $dialogue, $available, $text, $blank, $language);
     }
 }

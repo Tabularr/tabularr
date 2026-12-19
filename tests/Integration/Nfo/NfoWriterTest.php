@@ -84,7 +84,7 @@ final class NfoWriterTest extends NfoWriterDatabaseTest
     {
         $loose = dirname($this->movie) . '/Brazil (1985).mkv';
         $this->insert('media_titles', ['id' => 3, 'title' => 'Brazil', 'title_path' => $loose, 'kind' => 'movie']);
-        $this->insert('media_items', ['id' => 60, 'media_title_id' => 3, 'kind' => 'title']);
+        $this->insert('media_items', ['id' => 60, 'media_title_id' => 3, 'kind' => 'media']);
         $this->mediaFile(60, $loose);
 
         self::assertSame([dirname($this->movie) . '/Brazil (1985).nfo'], array_column(self::value($this->targets()->ofVideo($loose, true)), 'path'));
@@ -109,12 +109,13 @@ final class NfoWriterTest extends NfoWriterDatabaseTest
 
     public function testAVideoWithoutNumbersAnExtraAndAnAlbumHaveNone(): void
     {
-        $this->insert('media_items', ['id' => 70, 'media_title_id' => 1, 'kind' => 'dedicated']);
+        $this->insert('media_items', ['id' => 70, 'media_title_id' => 1, 'kind' => 'media']);
         $refusal = null;
         self::assertSame([], self::value($this->targets()->ofVideo($this->mediaFile(70, $this->show . '/Season 01/Extra.mkv'), false, $refusal)));
         self::assertSame(NfoVideoRefusal::NoNumbers, $refusal);
 
-        $this->insert('media_items', ['id' => 71, 'media_title_id' => 2, 'kind' => 'extra', 'extra_key' => 'trailer']);
+        $this->insert('media_title_extras', ['id' => 71, 'media_title_id' => 2, 'extra_key' => 'trailer']);
+        $this->insert('media_items', ['id' => 71, 'media_title_id' => 2, 'kind' => 'extra', 'extra_key' => 'trailer', 'media_title_extra_id' => 71]);
         self::assertSame([], self::value($this->targets()->ofVideo($this->mediaFile(71, $this->movie . '/Alien (1979)-trailer.mkv'), false, $refusal)));
         self::assertSame(NfoVideoRefusal::NotCovered, $refusal);
 

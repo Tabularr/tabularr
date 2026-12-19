@@ -18,7 +18,7 @@ final class FolderEventGroupsTest extends TestCase
 
     private static function event(FolderEventKind $kind, int $at, int $id, ?int $job = null, string $task = '', string $reason = ''): FolderEvent
     {
-        $file = new FolderFile($id, 1, 'entry', '/t/' . $id . '.mkv', $id . '.mkv', 'mkv', 1, null, '', self::T + $at, null, '');
+        $file = new FolderFile($id, 1, '/t/' . $id . '.mkv', $id . '.mkv', 'mkv', 1, null, '', self::T + $at, null, '');
 
         return new FolderEvent($kind, self::T + $at, null, $file, $job, $task, reason: $reason);
     }

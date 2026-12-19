@@ -46,7 +46,7 @@ final class SonarrAbsoluteEpisodesTest extends LibraryMutationDatabaseTest
     {
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr-1', 'Sonarr', 'sonarr')");
         $this->exec("INSERT INTO media_titles (id, title_path, kind, created_at, updated_at) VALUES (1, '/tv/Ippo', 'series', 'n', 'n')");
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (40, 1, 'dedicated', 'n', 'n')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (40, 1, 'media', 'n', 'n')");
         $this->exec("INSERT INTO media_files (media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (40, '/tv/Ippo/Ippo - 076 - The Boxer.mkv', 'Ippo - 076 - The Boxer.mkv', 'mkv', 5, 1, 'n')");
         $episodes = self::createStub(SonarrEpisodeClient::class);
         $episodes->method('getEpisodes')->willReturn([

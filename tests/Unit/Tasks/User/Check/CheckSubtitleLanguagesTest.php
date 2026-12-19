@@ -8,6 +8,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Library\Cleanup\TrashPathProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Subtitles\Embedding\BlankSubtitleFormat;
 use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingFfmpeg;
 use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingMkvMerge;
 use App\MediaProcessing\Subtitles\Metadata\ContainerSubtitleTracks;
@@ -685,5 +686,95 @@ final class CheckSubtitleLanguagesTest extends TestCase
         self::assertNotNull($outcome);
         self::assertTrue($outcome->isFailed());
         self::assertStringContainsString('The folder could not be listed', (string) $outcome->report?->summary);
+    }
+
+    private const string BLANK = 'The track is blank, so it has no language to check';
+
+    /** An SRT of markup and spaces another tool made, which is as blank as Tabularr's own. */
+    private const string OTHER_BLANK_SRT = "1\n00:00:01,000 --> 00:00:02,000\n<i> </i>\n\n2\n00:00:05,000 --> 00:00:06,000\n\u{200B}\n";
+
+    /** @return list<string> */
+    private static function lines(?ProcessOutcome $outcome): array
+    {
+        return array_map(static fn($detail): string => $detail->text, $outcome?->report->details ?? []);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function blankTracks(): iterable
+    {
+        yield "Tabularr's own blank SRT" => [BlankSubtitleFormat::Srt->contents(), 'srt'];
+        yield "Tabularr's own blank ASS" => [BlankSubtitleFormat::Ass->contents(), 'ass'];
+        yield "Tabularr's own blank WebVTT" => [BlankSubtitleFormat::Vtt->contents(), 'vtt'];
+        yield 'an SRT of markup and spaces' => [self::OTHER_BLANK_SRT, 'srt'];
+    }
+
+    /** A video whose only subtitle is blank is a skip, never blocked, and the detection never runs on it. */
+    #[DataProvider('blankTracks')]
+    public function testAVideoWhoseOnlySubtitleIsBlankIsSkippedAsBlank(string $contents, string $extension): void
+    {
+        $outcome = $this->runOne($this->task(tracks: [$this->track(2, 'eng', $contents, $extension)]), $this->file('Movie.mkv'));
+
+        self::assertNotFlagged($outcome);
+        self::assertSame(ItemResolution::Skipped, $outcome?->resolution, 'A file whose only subtitle is blank is not counted under Skipped.');
+        self::assertSame('The subtitle is blank, so it has no language to check', $outcome->report?->summary);
+        self::assertSame([], self::lines($outcome));
+    }
+
+    public function testAVideoWhoseSubtitlesAreAllBlankSaysSoForEach(): void
+    {
+        $video = $this->file('Movie.mkv');
+        $this->file('Movie.en.srt', self::OTHER_BLANK_SRT);
+        $tracks = [$this->track(2, 'eng', BlankSubtitleFormat::Ass->contents(), 'ass'), $this->track(3, 'fre', BlankSubtitleFormat::Vtt->contents(), 'vtt')];
+
+        $outcome = $this->runOne($this->task(['languages' => []], $tracks), $video);
+
+        self::assertSame(ItemResolution::Skipped, $outcome?->resolution);
+        self::assertSame('Every subtitle is blank, so none has a language to check', $outcome->report?->summary);
+        self::assertSame(['Movie.en.srt: ' . self::BLANK, 'Track 2: ' . self::BLANK, 'Track 3: ' . self::BLANK], self::lines($outcome));
+    }
+
+    public function testABlankSubtitleFileOnItsOwnIsSkippedAsBlank(): void
+    {
+        $outcome = $this->runOne($this->task(), $this->file('Movie.en.srt', BlankSubtitleFormat::Srt->contents()));
+
+        self::assertSame(ItemResolution::Skipped, $outcome?->resolution);
+        self::assertSame('The subtitle is blank, so it has no language to check', $outcome->report?->summary);
+        self::assertSame([], self::lines($outcome));
+    }
+
+    /** A blank subtitle beside one that matches leaves the answer the matching one gives, and is named below it. */
+    public function testABlankSubtitleBesideAMatchingOneLeavesItsAnswerAndIsNamed(): void
+    {
+        $video = $this->file('Movie.mkv');
+        $this->file('Movie.en.srt', self::OTHER_BLANK_SRT);
+        $tracks = [$this->track(2, 'eng', self::english()), $this->track(3, 'eng', BlankSubtitleFormat::Srt->contents())];
+
+        $outcome = $this->runOne($this->task(tracks: $tracks), $video);
+
+        self::assertNotFlagged($outcome);
+        self::assertSame(ItemResolution::Evaluated, $outcome?->resolution);
+        self::assertSame("The subtitle's text matches its English tag", $outcome->report?->summary);
+        self::assertSame(['Movie.en.srt: ' . self::BLANK, 'Track 3: ' . self::BLANK], self::lines($outcome));
+    }
+
+    public function testABlankSubtitleBesideAMislabeledOneLeavesItFlaggedAndIsNamed(): void
+    {
+        $tracks = [$this->track(2, 'eng', self::spanish()), $this->track(3, 'eng', BlankSubtitleFormat::Srt->contents())];
+
+        $outcome = $this->runOne($this->task(tracks: $tracks), $this->file('Movie.mkv'));
+
+        self::assertFlagged($outcome, 'Track 2: Tagged English, but the text reads as Spanish');
+        self::assertSame(['Track 3: ' . self::BLANK], self::lines($outcome));
+    }
+
+    /** A blank subtitle beside one the check could not judge leaves that answer as it is. */
+    public function testABlankSubtitleBesideOneTheCheckCouldNotJudgeLeavesThatAnswer(): void
+    {
+        $tracks = [$this->track(2, 'fre', self::SHORT_TEXT), $this->track(3, 'eng', BlankSubtitleFormat::Srt->contents())];
+
+        $outcome = $this->runOne($this->task(['languages' => []], $tracks), $this->file('Movie.mkv'));
+
+        self::assertSame('The check could not judge the language of any subtitle', $outcome?->report?->summary);
+        self::assertSame(['Track 2: Tagged French, but the language of the text could not be told', 'Track 3: ' . self::BLANK], self::lines($outcome));
     }
 }

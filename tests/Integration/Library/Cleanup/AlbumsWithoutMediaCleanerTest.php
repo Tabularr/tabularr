@@ -181,7 +181,7 @@ final class AlbumsWithoutMediaCleanerTest extends TestCase
         if ($film === 0) {
             $this->exec("INSERT INTO media_titles (kind, title, title_path, created_at, updated_at) VALUES ('movie', 'Film', '" . $this->movies . "/Film (2001)', '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
             $film = RowCast::int($this->db()->lastInsertRowID());
-            $this->exec("INSERT INTO media_items (media_title_id, kind, created_at, updated_at) VALUES ($film, 'title', '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
+            $this->exec("INSERT INTO media_items (media_title_id, kind, created_at, updated_at) VALUES ($film, 'media', '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
             $this->exec('UPDATE media_files SET media_item_id = ' . $this->db()->lastInsertRowID() . " WHERE filename = 'disc.img'");
         }
 
@@ -201,7 +201,7 @@ final class AlbumsWithoutMediaCleanerTest extends TestCase
         $path = $this->music . '/' . $relative;
         $this->exec("INSERT INTO media_titles (kind, title, artist, title_path, created_at, updated_at) VALUES ('album', '" . $title . "', 'Kelp', '" . $path . "', '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
         $titleId = RowCast::int($this->db()->lastInsertRowID());
-        $this->exec("INSERT INTO media_items (media_title_id, kind, created_at, updated_at) VALUES ($titleId, 'title', '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
+        $this->exec("INSERT INTO media_items (media_title_id, kind, created_at, updated_at) VALUES ($titleId, 'media', '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
         $itemId = RowCast::int($this->db()->lastInsertRowID());
         $this->exec("UPDATE media_files SET media_item_id = $itemId WHERE file_path LIKE '" . $path . "/%' AND deleted_at IS NULL AND media_item_id IS NULL");
 

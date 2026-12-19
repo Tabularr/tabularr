@@ -20,7 +20,7 @@ final class NfoAbsoluteEpisodesTest extends NfoWriterDatabaseTest
         $this->insert('media_volumes', ['id' => 10, 'media_title_id' => 1, 'number' => 0]);
         $this->insert('media_entries', ['id' => 30, 'media_volume_id' => 10, 'media_title_id' => 1, 'number' => 1, 'absolute_number' => 76]);
         $this->insert('mediamanager_entries', ['media_entry_id' => 30, 'connection_id' => 1, 'service' => 'sonarr', 'title' => 'The Boxer', 'release_date' => '2001-04-04']);
-        $this->insert('media_items', ['id' => 60, 'media_title_id' => 1, 'kind' => 'entry']);
+        $this->insert('media_items', ['id' => 60, 'media_title_id' => 1, 'kind' => 'media']);
         $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (30, 60, 1, 1, 'n')");
         $video = $this->mediaFile(60, $this->show . '/Firefly (2002) - 076 - The Boxer.mkv');
         $this->merged();
@@ -47,7 +47,7 @@ final class NfoAbsoluteEpisodesTest extends NfoWriterDatabaseTest
         $this->insert('media_volumes', ['id' => 10, 'media_title_id' => 1, 'number' => 21]);
         $this->insert('media_entries', ['id' => 30, 'media_volume_id' => 10, 'media_title_id' => 1, 'number' => 4, 'absolute_number' => 1001]);
         $this->insert('mediamanager_entries', ['media_entry_id' => 30, 'connection_id' => 1, 'service' => 'sonarr', 'title' => 'The Return', 'release_date' => '2021-04-04']);
-        $this->insert('media_items', ['id' => 60, 'media_title_id' => 1, 'kind' => 'entry']);
+        $this->insert('media_items', ['id' => 60, 'media_title_id' => 1, 'kind' => 'media']);
         $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (30, 60, 1, 1, 'n')");
         $video = $this->mediaFile(60, $this->show . '/Firefly (2002) - 1001 - The Return.mkv');
         $this->merged();

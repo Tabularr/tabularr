@@ -185,6 +185,30 @@ final class BulkReadMustBeBoundedRule implements Rule
     }
 
     /**
+     * Whether `$sql` carries one of the bounds the strict reading accepts: a top-level `LIMIT`, a
+     * pin on a row-identifying column with a value or a bound list, or a projection of nothing
+     * but aggregates. It reads the statement whatever tables it names, so
+     * {@see SchemaStepReadMustBeBoundedRule} holds a schema step's reads to it.
+     */
+    public static function isBoundedStatement(string $sql): bool
+    {
+        return self::isBounded($sql, true);
+    }
+
+    /**
+     * The SQL texts the strict reading reads out of the statement a call passes, which
+     * {@see SchemaStepReadMustBeBoundedRule} judges with {@see isBoundedStatement()}.
+     *
+     * @return list<string>
+     */
+    public function sqlTextsOf(MethodCall $call, Scope $scope): array
+    {
+        $sqlArg = $this->findSqlArg($call);
+
+        return $sqlArg === null ? [] : $this->readableSqlTexts($call, $sqlArg, $scope, true);
+    }
+
+    /**
      * An error for each column of a `SqlBoundList::in()` call that is not row-identifying, since
      * the rule reads every such list as a pin on one.
      *

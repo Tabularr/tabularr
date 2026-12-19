@@ -19,6 +19,7 @@ use App\Web\WebKernel;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Backup\BackgroundRestoreWait;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -176,6 +177,9 @@ final class WebKernelUnavailableDatabaseTest extends TestCase
 
         $restored = $kernel->handle($this->post(['action' => 'restore', 'backup' => 'backup_good.db', 'form_token' => $this->formToken($page->getBody())]));
         self::assertSame(303, $restored->getStatusCode(), $restored->getBody());
+        // The restore runs in the process the page started, and the page reloads once it ends.
+        $failed = BackgroundRestoreWait::untilItEnds($this->root . '/runtime');
+        self::assertNull($failed, $failed->error ?? '');
 
         $health = $kernel->handle(new Request('GET', '/api/health'));
         self::assertSame(200, $health->getStatusCode(), $health->getBody());

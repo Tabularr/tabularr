@@ -8,7 +8,6 @@ use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
-use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -17,11 +16,9 @@ use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
-use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\Identity\MediaIdentityRepository;
-use App\Library\Identity\MediaItemIdentityResolver;
 use App\Library\Identity\RenumberedItems;
 use App\Library\Scanner\CompanionItemReclaimer;
 use App\MediaServer\Repositories\MediaServerEntryRepository;
@@ -54,9 +51,7 @@ class SonarrFilePlacer
         private readonly MediaWriteTransaction $transaction,
         private readonly RenumberedItems $items,
         private readonly MediaIdentityRepository $identity,
-        private readonly MediaItemIdentityResolver $resolver,
         private readonly MediaFileRepository $files,
-        private readonly MediaFileLifecycleRepository $fileRows,
         private readonly CompanionItemReclaimer $companions,
         private readonly RenumberedFileAnswers $answers,
         private readonly MediaServerEntryRepository $serverEntries,
@@ -156,7 +151,6 @@ class SonarrFilePlacer
     {
         $now = DbClock::now();
         $moves = [];
-        $left = [];
         foreach ($misplaced as $fileId => $episodes) {
             $entryIds = array_map(static fn(SonarrEpisode $episode): int => $episode->entryId, $episodes);
             $put = $this->items->putOn($fileId, $entryIds, $now);
@@ -164,7 +158,6 @@ class SonarrFilePlacer
                 return $put;
             }
             $moves[$fileId] = ['before' => $put->getValue()['before'], 'after' => $entryIds];
-            $left[$put->getValue()['from']] = true;
         }
         foreach ($moves as $fileId => $move) {
             $pairs = [];
@@ -176,7 +169,7 @@ class SonarrFilePlacer
                 return $followed;
             }
         }
-        foreach ([$this->bringCompanions($titleId, $titlePath, array_keys($left)), $this->companions->reclaim([$titlePath]), $this->joinNfoFiles($titlePath, array_keys($moves)), $this->answers->carryPlaced($titleId, $moves)] as $step) {
+        foreach ([$this->companions->reclaim([$titlePath]), $this->joinNfoFiles($titlePath, array_keys($moves)), $this->answers->carryPlaced($titleId, $moves)] as $step) {
             if ($step->isFailure()) {
                 return $step;
             }
@@ -188,33 +181,6 @@ class SonarrFilePlacer
         ), LogCategory::forClass(self::class));
 
         return self::placed(array_keys($moves), array_values(array_unique(array_merge(...array_map(static fn(array $move): array => [...$move['before'], ...$move['after']], array_values($moves))))));
-    }
-
-    /**
-     * Moves the side files on the items the videos left to the item of the video each belongs to.
-     *
-     * @param list<int> $itemIds
-     * @return Result<null>
-     */
-    private function bringCompanions(int $titleId, string $titlePath, array $itemIds): Result
-    {
-        foreach ($itemIds as $itemId) {
-            foreach ($this->files->findLiveFilesByMediaItemId($itemId) as $file) {
-                if (FileTypeService::isPrimaryMediaExtension(pathinfo($file['file_path'], PATHINFO_EXTENSION))) {
-                    continue;
-                }
-                $belongsTo = $this->resolver->findItemForCompanion($titleId, $file['file_path'], $titlePath);
-                if ($belongsTo === null || $belongsTo === $itemId) {
-                    continue;
-                }
-                $moved = $this->fileRows->relinkMediaFileItem($file['id'], $belongsTo);
-                if ($moved->isFailure()) {
-                    return Result::databaseFailure($moved->getMessage())->withCategory(LogCategory::forClass(self::class));
-                }
-            }
-        }
-
-        return Result::success('The side files are beside their videos.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

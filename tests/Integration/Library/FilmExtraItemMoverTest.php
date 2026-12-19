@@ -67,27 +67,35 @@ final class FilmExtraItemMoverTest extends TestCase
     {
         $title = $this->root . '/Metropolis (1927)';
         $titleId = $this->title($title);
-        $titleItem = self::assertSucceeded($this->identity()->findOrCreateTitleItem($titleId, 1, $this->now));
+        // Each file on a line of its own, as the schema step V358 leaves a film whose extras sat on
+        // the film's line, and each side file on a line that names its video.
+        $titleItem = self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, 1, $this->now));
+        $trailerLine = self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, 1, $this->now));
+        $teaserLine = self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, 1, $this->now));
+        $clipLine = self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, 1, $this->now));
         $film = $this->file($titleItem, $title . '/Metropolis (1927).mkv');
-        $filmSidecar = $this->file($titleItem, $title . '/Metropolis (1927).en.srt');
-        $oldTrailer = $this->file($titleItem, $title . '/Metropolis (1927)-trailer.mkv', false);
-        $trailer = $this->file($titleItem, $title . '/Metropolis (1927)-trailer.mkv');
-        $trailerSidecar = $this->file($titleItem, $title . '/Metropolis (1927)-trailer.en.srt');
-        $beforeRename = $this->file($titleItem, $title . '/Teaser.mkv', false);
-        $teaser = $this->file($titleItem, $title . '/Trailers/Teaser.mkv');
+        $filmSidecarLine = self::assertSucceeded($this->identity()->lineForSideFile($titleId, 1, $titleItem, [], null, $this->now));
+        $filmSidecar = $this->file($filmSidecarLine, $title . '/Metropolis (1927).en.srt');
+        $oldTrailer = $this->file($trailerLine, $title . '/Metropolis (1927)-trailer.mkv', false);
+        $trailer = $this->file($trailerLine, $title . '/Metropolis (1927)-trailer.mkv');
+        $trailerSidecarLine = self::assertSucceeded($this->identity()->lineForSideFile($titleId, 1, $trailerLine, [], null, $this->now));
+        $trailerSidecar = $this->file($trailerSidecarLine, $title . '/Metropolis (1927)-trailer.en.srt');
+        $beforeRename = $this->file($teaserLine, $title . '/Teaser.mkv', false);
+        $teaser = $this->file($teaserLine, $title . '/Trailers/Teaser.mkv');
         $this->hop($beforeRename, $teaser);
-        $clip = $this->file($titleItem, $title . '/BDMV/STREAM/00800.m2ts');
+        $clip = $this->file($clipLine, $title . '/BDMV/STREAM/00800.m2ts');
 
         $counts = self::assertSucceeded($this->mover()->moveUnder([$this->root]));
 
-        self::assertSame(['extras' => 2, 'moved' => 5, 'failed' => 0], $counts);
+        self::assertSame(['extras' => 2, 'moved' => 4, 'failed' => 0], $counts);
         self::assertSame($titleItem, $this->itemOf($film));
-        self::assertSame($titleItem, $this->itemOf($filmSidecar));
-        self::assertSame($titleItem, $this->itemOf($clip));
+        self::assertSame($filmSidecarLine, $this->itemOf($filmSidecar));
+        self::assertSame($clipLine, $this->itemOf($clip));
         $trailerItem = $this->itemOf($trailer);
         self::assertSame(MediaItemKind::EXTRA, $this->kindOf($trailerItem));
         self::assertSame($trailerItem, $this->itemOf($oldTrailer), 'A replaced version moves with its extra.');
-        self::assertSame($trailerItem, $this->itemOf($trailerSidecar));
+        self::assertSame($trailerSidecarLine, $this->itemOf($trailerSidecar), 'The subtitle keeps its own line.');
+        self::assertSame($trailerItem, Cast::toInt($this->mainDatabase()->getDb()->querySingle('SELECT video_item_id FROM media_items WHERE id = ' . $trailerSidecarLine)), 'The subtitle\'s line follows its video.');
         $teaserItem = $this->itemOf($teaser);
         self::assertNotSame($trailerItem, $teaserItem);
         self::assertSame($teaserItem, $this->itemOf($beforeRename), 'A renamed extra\'s old row follows its chain.');
@@ -98,7 +106,7 @@ final class FilmExtraItemMoverTest extends TestCase
     {
         $title = $this->root . '/Nosferatu (1922)';
         $titleId = $this->title($title);
-        $titleItem = self::assertSucceeded($this->identity()->findOrCreateTitleItem($titleId, 1, $this->now));
+        $titleItem = self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, 1, $this->now));
         $extraItem = self::assertSucceeded($this->identity()->lineForExtra($titleId, 'featurettes/the restoration', $this->now));
         $oldVersion = $this->file($titleItem, $title . '/Featurettes/The Restoration.mkv', false);
         $current = $this->file($extraItem, $title . '/Featurettes/The Restoration.mkv');
@@ -117,7 +125,7 @@ final class FilmExtraItemMoverTest extends TestCase
     {
         $title = $this->root . '/Metropolis (1927)';
         $titleId = $this->title($title);
-        $titleItem = self::assertSucceeded($this->identity()->findOrCreateTitleItem($titleId, 1, $this->now));
+        $titleItem = self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, 1, $this->now));
         $mkv = $this->file($titleItem, $title . '/Trailers/Teaser.mkv');
         $beforeRename = $this->file($titleItem, $title . '/Teaser.mp4', false);
         $mp4 = $this->file($titleItem, $title . '/Trailers/Teaser.mp4');
@@ -134,7 +142,7 @@ final class FilmExtraItemMoverTest extends TestCase
     {
         $this->kind = MediaKind::Series;
         $title = $this->root . '/Show';
-        $titleItem = self::assertSucceeded($this->identity()->findOrCreateTitleItem($this->title($title), 1, $this->now));
+        $titleItem = self::assertSucceeded($this->identity()->lineWithoutLinks($this->title($title), 1, $this->now));
         $featurette = $this->file($titleItem, $title . '/Featurettes/Making Of.mkv');
 
         self::assertSame(['extras' => 0, 'moved' => 0, 'failed' => 0], self::assertSucceeded($this->mover()->moveUnder([$this->root])));
@@ -178,7 +186,7 @@ final class FilmExtraItemMoverTest extends TestCase
     private function title(string $titlePath): int
     {
         return self::assertSucceeded($this->identity()->createTitle(
-            new TitleMetadata($titlePath, basename($titlePath), null, null, null, null),
+            new TitleMetadata($titlePath, basename($titlePath), null, null, null, 'movie'),
             $this->now,
         ));
     }

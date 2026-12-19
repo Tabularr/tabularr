@@ -63,6 +63,12 @@ final class MigrationCoordinator implements PendingSchemaMigration
         // keeps serving the failure page, and only after the hold does a request trigger the
         // retry by falling through to the announce and spawn below. A restore is no retry, so
         // it is not held.
+        // A stopped update waits for a person, who chooses Try Again or goes back to the version
+        // they had, so no request starts it.
+        if ($startsFromBackup === '' && $snapshot->status === MigrationStatus::Stopped) {
+            return;
+        }
+
         if ($startsFromBackup === ''
             && $snapshot->status->retriesAfterHold()
             && (time() - $snapshot->updatedAt) < SettingsRegistry::MIGRATION_FAILED_RETRY_HOLD_SECONDS

@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Web\Services;
 
 use App\Auth\RecoveryAccount;
+use App\Backup\Recovery\BackgroundRestore;
+use App\Backup\Recovery\BackgroundRestoreKind;
+use App\Backup\Recovery\BackgroundRestoreLauncher;
 use App\Backup\Recovery\DatabaseRecovery;
 use App\Config\SettingsRegistry;
 use App\Core\Database\DatabaseFileState;
@@ -75,6 +78,9 @@ final readonly class DatabaseRecoveryGate
         private ResultHandler         $resultHandler,
         private PublicRouteRegistry   $publicRouteRegistry,
         private AppHostNames          $hostNames,
+        private BackgroundRestore     $background,
+        private BackgroundRestoreLauncher $launcher,
+        private BackgroundRestorePage $progressPage,
     ) {}
 
     /**
@@ -102,6 +108,10 @@ final readonly class DatabaseRecoveryGate
 
         if ($path === '/api/health') {
             return HealthResponse::build('database_unavailable', true, null);
+        }
+
+        if ($path === BackgroundRestorePage::PROGRESS_PATH && $request->isMethod('GET')) {
+            return BackgroundRestorePage::state($this->background->running());
         }
 
         if ($path === self::ACTION_PATH && $request->isMethod('POST')) {
@@ -159,8 +169,10 @@ final readonly class DatabaseRecoveryGate
         if ($account !== null && $account->isFailure()) {
             return $this->page($unavailable, $cspNonce, $readsDetails, ReaderMessage::of($account), 422);
         }
+        if ($action === 'restore') {
+            return $this->restoreInBackground($request->getStringInput('backup'));
+        }
         $result = match ($action) {
-            'restore' => $this->recovery->restore($request->getStringInput('backup')),
             'new'     => $account !== null ? $this->startNewWithAccount($account->getValue()['username'], $account->getValue()['hash']) : $this->recovery->startNew(),
             default   => null,
         };
@@ -175,13 +187,29 @@ final readonly class DatabaseRecoveryGate
         }
 
         $this->codes->clear();
-        if ($action === 'restore') {
-            // The restored backup brings its own account.
-            $this->recoveryAccount->clear();
-        }
 
         // The next request boots again, finds the database usable and serves the app, or the
         // migration page while an older backup is brought up to date.
+        return Response::redirect('/', 303)->withHeader('Cache-Control', 'no-store');
+    }
+
+    /**
+     * Starts the restore of the chosen backup in a process of its own, so the page shows its
+     * progress at once and closing the page does not stop it, and answers with a redirect to the
+     * page. A restore that runs already, started from this browser or another, starts no second
+     * one. The process clears the recovery code and the recovery account once the backup is in
+     * place, because the restored backup brings its own account.
+     */
+    private function restoreInBackground(string $backup): Response
+    {
+        $file = $this->recovery->findBackup($backup);
+        if ($this->background->claim(BackgroundRestoreKind::Recovery, $backup, $file !== null ? $file->bytes : 0)) {
+            $started = $this->launcher->start(BackgroundRestoreKind::Recovery, $backup)->log($this->resultHandler, __METHOD__);
+            if ($started->isFailure()) {
+                $this->background->fail('The restore could not be started. ' . ReaderMessage::of($started), true);
+            }
+        }
+
         return Response::redirect('/', 303)->withHeader('Cache-Control', 'no-store');
     }
 
@@ -255,6 +283,17 @@ final readonly class DatabaseRecoveryGate
     /** `$errorHidden` says that `$error` stands in for a reason this visitor may not read. */
     private function page(DatabaseUnavailable $unavailable, string $cspNonce, bool $readsDetails, string $error, int $status = 503, bool $errorHidden = false): Response
     {
+        $running = $this->background->running();
+        if ($running !== null) {
+            return $this->progressPage->response($running, $cspNonce);
+        }
+        $failed = $this->background->read();
+        if ($error === '' && $failed !== null && $failed->failed() && $failed->kind === BackgroundRestoreKind::Recovery) {
+            // Why a restore failed can name the backup folder or the database's.
+            $errorHidden = !$readsDetails && $failed->errorNamesFolders;
+            $error = $errorHidden ? self::HIDDEN_FAILURE : $failed->error . ' To try again, choose a backup and then Restore Backup.';
+            $status = 422;
+        }
         $dates = new DateFormatter(DateFormatter::FORMAT_ISO, date_default_timezone_get());
         $bytes = new ByteFormatter();
         $backups = [];

@@ -66,7 +66,7 @@ final class WebhookUpgradeCleanupTest extends LibraryMutationDatabaseTest
         self::assertNotFalse($executed);
         $executed->finalize();
         $stmt->close();
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (1, 1, 'title', '2026-01-01', '2026-01-01')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (1, 1, 'media', '2026-01-01', '2026-01-01')");
         $this->seedFile(1, $this->old, DeleteReason::PROCESSED);
         $this->seedFile(2, $this->installed);
         // The installed version's MediaInfo, probed from its own bytes.

@@ -43,11 +43,13 @@ A beta works and is meant to be used, but it is still changing. Every version is
 
 When the database needs converting, Tabularr shows the progress instead of its pages, and opens by itself once it is done. A large library takes longer. Leave the computer on until it finishes.
 
-Before it converts the database, Tabularr backs it up in the backup folder, as a scheduled backup does, with a name that starts with `pre_update_` and says which version made it and which schema version it was made from. The backup holds a copy of `config.json` too. Tabularr checks the copy before it converts anything. Five minutes after the update has finished, {task:54e25720} compresses it when {setting:backups.compress} is on, and the {page:Tasks} shows when it starts and then how far it is. Tabularr keeps the newest of these backups outside *Retention Count* until the next update makes another, and {page:Settings.Backups} marks it *Kept*, because it is the backup an older version offers to restore when you go back. When the backup before the update cannot be made, for example because the disk that holds the database is full, Tabularr changes nothing and shows *The database was not updated* with the reason in place of its pages. Free up space on that disk, and Tabularr tries the backup again about every two minutes and then converts the database. You can also install the version you had before, which starts as it did, because nothing was changed.
+Before it converts the database, Tabularr backs it up in the backup folder, as a scheduled backup does, with a name that starts with `pre_update_` and says which version made it and which schema version it was made from. The backup holds a copy of `config.json` too, and Tabularr also keeps `config.json` as it was beside the backup, under the same name with `.config.json` at its end, which you put back when you go back to an older version. Tabularr checks the copy of the database before it converts anything. Five minutes after the update has finished, {task:54e25720} compresses it when {setting:backups.compress} is on, and the {page:Tasks} shows when it starts and then how far it is. Tabularr keeps the newest of these backups outside *Retention Count* until the next update makes another, and {page:Settings.Backups} marks it *Kept*, because it is the backup an older version offers to restore when you go back. When the backup before the update cannot be made, for example because the disk that holds the database is full, Tabularr changes nothing and shows *The database was not updated* with the reason in place of its pages. Free up space on that disk, and Tabularr tries the backup again about every two minutes and then converts the database. You can also install the version you had before, which starts as it did, because nothing was changed.
 
 A backup of your own, with *Create Backup* on {page:Settings.Backups}, is still a good idea before a large update, because you choose when it is made and how long it is kept.
 
 A conversion that stops partway, for example because the disk filled up during it, shows *The database could not be updated* and names the backup made before it, which is the one to restore when you go back. When that backup is no longer in its folder, the page says so, because Tabularr does not make a second backup of a database that the conversion has partly changed, and going back then needs an older backup. The message that says what went wrong can name folders on the computer Tabularr runs on, so once sign-in is on, the page shows it only in a browser that was signed in to Tabularr before the update, or in a browser on that computer, and anyone else reads a sentence that says so.
+
+Tabularr tries a step that fails again a few times, and a step that fails three times in a row stops the update, because a step that fails each time would otherwise hold every page at the same place. The page then says *The Database Update Stopped* at which step and what went wrong, and gives the way back: the version that last opened the database, the command or steps that install it on your kind of install, and the backup that version then offers to restore, as [Go back to an older version](#go-back-to-an-older-version) says. When the message names a cause you can remove, such as a full disk, remove it and choose *Try Again*, which gives the update three more tries.
 
 <!-- fold What is the database? -->
 It is one file, `tabularr.db`, that holds what Tabularr knows: your library's index, your presets, your schedules, and your settings. Your videos, music, and subtitles aren't in it. A newer version sometimes needs the file organized differently, and rewrites it when it first starts.
@@ -71,20 +73,66 @@ A backup protects Tabularr's own data, not your media files. Keep copies of any 
 
 ## Go back to an older version
 
-Install the older version over the newer one, the way your system installs an older version:
+Install the older version over the newer one, the way your system installs an older version. In a command, `<version>` is the older version's number, such as `0.2.0-beta`, and `<package version>` is the same number with `~` in place of `-`, such as `0.2.0~beta`, as a package names it. When an update stops, its page names the version you had and shows the command for the way this copy of Tabularr was installed, so you can copy it from there.
 
 | System | How |
 |---|---|
-| Debian and Ubuntu | Add `--allow-downgrades` after `apt install` |
-| Fedora, Rocky, and RHEL | `dnf downgrade` in place of `dnf install` |
-| openSUSE | Add `--oldpackage` after `zypper install` |
-| Arch Linux | `pacman -U` with the older package |
-| Windows | Run the older installer. When a newer version changed the data, *Setup* says so, names the backup the older version can go back to, and asks whether to install it anyway, so choose *Yes* |
-| Mac app | Drag the older app to Applications, as for an update |
-| Homebrew | It only installs the newest version. Run `brew services stop tabularr`, then install the older [Mac app](../../guides/getting-started/mac-app.md), which uses the same data folder |
-| Docker and Podman | Replace the image's tag in `compose.yaml`, or in the quadlet, with the older version's number |
+| Debian and Ubuntu | Download the .deb package of Tabularr `<version>` from https://tabularr.com/download into an empty folder, and in that folder run `sudo apt install --allow-downgrades ./tabularr_<package version>_*.deb` |
+| Fedora, Rocky, and RHEL | Download the .rpm package of Tabularr `<version>` from https://tabularr.com/download into an empty folder, and in that folder run `sudo dnf downgrade ./tabularr-<package version>-*.rpm` |
+| openSUSE | Download the .rpm package of Tabularr `<version>` from https://tabularr.com/download into an empty folder, and in that folder run `sudo zypper install --oldpackage ./tabularr-<package version>-*.rpm` |
+| Arch Linux | Download the package of Tabularr `<version>` from https://tabularr.com/download into an empty folder, and in that folder run `sudo pacman -U ./tabularr-<package version>-*.pkg.tar.zst` |
+| Windows | Download the installer of Tabularr `<version>` from https://tabularr.com/download and run it. Setup says that a newer version changed the data and names the backup the older version can go back to, so choose *Yes*. |
+| Mac app | Quit Tabularr from its menu bar icon, download the disk image of Tabularr `<version>` from https://tabularr.com/download, open it, and drag Tabularr onto Applications. |
+| Homebrew | Homebrew installs only the newest version, so stop its server with `brew services stop tabularr`. Then download the Mac app of Tabularr `<version>` from https://tabularr.com/download, which uses the same data folder, open its disk image, and drag Tabularr onto Applications. |
+| Docker | In compose.yaml, change the tag of the image to `<version>`, and in the folder that holds compose.yaml run `docker compose up -d` |
+| Podman | In the quadlet, change the tag of the image on its Image line to `<version>`, then run `systemctl --user daemon-reload` and then `systemctl --user restart tabularr` |
 
 After an update that only changed the last number, that is all, because the database is the same.
+
+After an update that changed the middle or the first number, the newer version may also have changed the settings file, `config.json`, and an older version stops partway through its install when it finds one a newer version wrote. So put back the copy of `config.json` from before the update first, and then install the older version. Before the update changed anything, Tabularr kept that copy in the backup folder, beside the backup of the database, with the same name and `.config.json` at its end. The commands below put back the newest copy for the usual data folders. Run them before you install the older version.
+
+<!-- tabs -->
+<!-- tab Linux -->
+
+`sudo` asks for your password and shows nothing as you type it. The first command stops Tabularr, so it cannot write the settings file again before the older version is installed.
+
+```console title="Terminal"
+$ sudo systemctl stop tabularr
+$ sudo sh -c 'cp "$(ls -t /var/lib/tabularr/backups/pre_update_*.config.json | head -n 1)" /var/lib/tabularr/config.json'
+```
+
+<!-- tab Windows -->
+
+```powershell title="PowerShell as administrator"
+$copy = Get-ChildItem C:\ProgramData\Tabularr\backups\pre_update_*.config.json | Sort-Object LastWriteTime | Select-Object -Last 1
+Copy-Item -LiteralPath $copy.FullName -Destination C:\ProgramData\Tabularr\config.json
+```
+
+<!-- tab Mac -->
+
+Quit Tabularr from its menu bar icon first.
+
+```console title="Terminal"
+$ cp "$(ls -t ~/Library/Application\ Support/Tabularr/backups/pre_update_*.config.json | head -n 1)" ~/Library/Application\ Support/Tabularr/config.json
+```
+
+<!-- tab Docker -->
+
+Run it while the newer version's container still runs, before you change the tag of the image.
+
+```console title="Terminal"
+$ docker exec tabularr sh -c 'cp "$(ls -t /data/backups/pre_update_*.config.json | head -n 1)" /data/config.json'
+```
+
+<!-- tab Rootless Podman -->
+
+Run it while the newer version's container still runs, before you change the tag of the image.
+
+```console title="Terminal"
+$ podman exec tabularr sh -c 'cp "$(ls -t /data/backups/pre_update_*.config.json | head -n 1)" /data/config.json'
+```
+
+<!-- /tabs -->
 
 After an update that changed the middle or the first number, the newer version changed the database or the settings file, `config.json`, and the older version cannot read them. It changes nothing by itself, and shows *This Data Comes from a Newer Version* in place of its pages. The page names the backup Tabularr made just before the update changed the database, and says when it was made and by which update. It offers to restore that backup:
 
@@ -92,11 +140,11 @@ After an update that changed the middle or the first number, the newer version c
 - Your media files stay as they are now, so a file that a task changed since then stays changed.
 - The newer database is moved aside in the same folder, not deleted, with a name that starts with `tabularr.db.set-aside-`. So is the settings file when the newer version changed it.
 
-Check the box that says you understand what is lost, and choose *Restore Backup*. Tabularr then converts the backup for the version you installed, shows the progress, and opens by itself once it is done.
+Check the box that says you understand what is lost, and choose *Restore Backup*. The page then shows each step of the restore and how much of the backup is copied, and Tabularr converts the backup for the version you installed and opens by itself once it is done. A backup of several gigabytes takes a few minutes, and closing the page does not stop the restore.
 
 To keep everything instead, install the newer version again. It opens the database and the settings file as they are, and nothing is lost.
 
-When you open the page in a browser on another computer, it also asks for a *Recovery Code*, because it cannot check a sign-in against a database it cannot read. The code is in a file in the data folder, which only someone who can read the files of the computer Tabularr runs on can open:
+When you open the page in a browser on another computer, it also asks for a *Recovery Code*, because it cannot check a sign-in against a database it cannot read. The code is in a file in the data folder, which only someone who can read the files of the computer Tabularr runs on can open. Under the field, the page gives the command that reads the file on your install, with its real path and a *Copy* button, and the commands for the usual data folders are these:
 
 <!-- tabs -->
 <!-- tab Linux -->

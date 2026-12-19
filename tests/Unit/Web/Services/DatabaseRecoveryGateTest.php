@@ -7,6 +7,8 @@ namespace Tests\Unit\Web\Services;
 use App\Auth\RecoveryAccount;
 use App\Backup\BackupFileProbe;
 use App\Backup\BackupStaging;
+use App\Backup\Recovery\BackgroundRestore;
+use App\Backup\Recovery\BackgroundRestoreKind;
 use App\Backup\Recovery\DatabaseRecovery;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
@@ -37,9 +39,12 @@ use App\Web\Security\PasswordHasher;
 use App\Web\Security\PlainHttpVisitorSighting;
 use App\Web\Security\PublicRouteRegistry;
 use App\Web\Security\UntrustedProxySighting;
+use App\Web\Services\BackgroundRestorePage;
+use App\Web\Services\BackgroundRestoreRun;
 use App\Web\Services\DatabaseRecoveryCodes;
 use App\Web\Services\DatabaseRecoveryGate;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Backup\InlineRestoreLauncher;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Database\DatabaseFileFixtures;
 use Tests\Support\Logging\SpyLogger;
@@ -60,6 +65,8 @@ final class DatabaseRecoveryGateTest extends TestCase
     private DatabaseRecoveryCodes $codes;
     private NewDatabaseConsent $consent;
     private RecoveryAccount $account;
+
+    private ?InlineRestoreLauncher $launcher = null;
     private ?string $savedRemoteAddr = null;
 
     protected function setUp(): void
@@ -236,18 +243,52 @@ final class DatabaseRecoveryGateTest extends TestCase
         self::assertFalse($this->account->exists());
     }
 
+    /**
+     * While a restore runs in the background, the page shows its progress to every browser, and a
+     * second choice of Restore Backup starts no second restore. The test records a running restore
+     * and holds the lock its process would hold.
+     */
+    public function testARunningRestoreShowsItsProgressAndAPressStartsNoOther(): void
+    {
+        $gate = $this->gate();
+        $record = BackgroundRestore::in($this->dir . '/runtime');
+        self::assertTrue($record->claim(BackgroundRestoreKind::Recovery, 'backup_good.db', 1000));
+        $held = $record->holdForRun();
+        self::assertIsResource($held);
+        $before = (string) file_get_contents($this->databasePath);
+
+        $page = $gate->response(new Request('GET', '/'), $this->damaged(), 'nonce');
+        self::assertSame(503, $page->getStatusCode());
+        $text = (string) preg_replace('/\s+/', ' ', strip_tags((string) preg_replace('#<script\b.*?</script>#s', '', $page->getBody())));
+        self::assertStringContainsString('Restoring the Backup Tabularr is restoring backup_good.db', $text);
+        self::assertStringContainsString('Copying the backup Checking the copy Setting the database that does not open aside Bringing the backup up to date', $text);
+
+        $again = $this->post(['action' => 'restore', 'backup' => 'backup_good.db', 'form_token' => $this->codes->formToken()]);
+        self::assertSame(303, $again->getStatusCode());
+        self::assertSame([], $this->launcher?->started, 'A second choice starts no second restore.');
+        self::assertSame($before, file_get_contents($this->databasePath));
+        flock($held, LOCK_UN);
+        fclose($held);
+    }
+
     public function testAFailedChoiceShowsWhyOnThePage(): void
     {
-        $response = $this->gate()->response(
+        $gate = $this->gate();
+        $started = $gate->response(
             new Request('POST', DatabaseRecoveryGate::ACTION_PATH, [], [], ['action' => 'restore', 'backup' => 'backup_gone.db', 'form_token' => $this->codes->formToken()]),
             $this->damaged(),
             'nonce',
             static fn(): bool => true,
         );
+        self::assertSame(303, $started->getStatusCode(), 'The restore starts in the background, and the page shows how it went.');
+        $response = $gate->response(new Request('GET', '/'), $this->damaged(), 'nonce', static fn(): bool => true);
 
         self::assertSame(422, $response->getStatusCode());
         self::assertStringContainsString('The last choice did not finish', $response->getBody());
         self::assertStringContainsString('No backup named backup_gone.db', $response->getBody());
+        // The page lists every backup, so a backup that is damaged is no reason to press again
+        // on the same one.
+        self::assertStringContainsString('To try again, choose a backup and then Restore Backup.', $response->getBody());
     }
 
     /**
@@ -262,12 +303,14 @@ final class DatabaseRecoveryGateTest extends TestCase
         $hidden = static fn(): bool => false;
         $page = $this->gate('forms')->response(new Request('GET', '/'), $this->damaged(), 'nonce', $hidden);
         $json = $this->gate('forms')->response(new Request('GET', '/ui/tasks', [], ['Accept' => 'application/json']), $this->damaged(), 'nonce', $hidden);
-        $failed = $this->gate()->response(
+        $gate = $this->gate();
+        $gate->response(
             new Request('POST', DatabaseRecoveryGate::ACTION_PATH, [], [], ['action' => 'restore', 'backup' => 'backup_gone.db', 'form_token' => $this->codes->formToken()]),
             $this->damaged(),
             'nonce',
             $hidden,
         );
+        $failed = $gate->response(new Request('GET', '/'), $this->damaged(), 'nonce', $hidden);
 
         foreach (['page' => $page, 'json' => $json, 'failed choice' => $failed] as $what => $response) {
             $body = str_replace(['\\\\', '\\'], '/', $response->getBody());
@@ -445,17 +488,26 @@ final class DatabaseRecoveryGateTest extends TestCase
         $logger = new SpyLogger();
         $policies = new AuthPolicyFactory($config);
 
+        $recovery = new DatabaseRecovery(
+            $config,
+            new BackupStaging($logger),
+            $this->consent,
+            DatabaseDamageMarker::in($this->dir . '/runtime'),
+            new ResultHandler($logger),
+            new DatabaseFileInspector($logger),
+            DatabaseRecoveryLock::in($this->dir . '/runtime'),
+            new BackupFileProbe(new DatabaseFileInspector($logger)),
+            new \App\Core\Database\Migration\MigrationState($this->dir . '/runtime/' . \App\Core\Database\Migration\MigrationState::FILE_NAME),
+        );
+        $record = BackgroundRestore::in($this->dir . '/runtime');
+        $run = new BackgroundRestoreRun($record, $this->codes, $this->account, new ResultHandler($logger));
+        // The restore runs inside the test, as its own process would run it.
+        $this->launcher = new InlineRestoreLauncher(static function (BackgroundRestoreKind $kind, string $backup) use ($run, $recovery): void {
+            $run->run($kind, static fn(\Closure $onStep): \App\Core\Models\Result => $recovery->restore($backup, $onStep));
+        });
+
         return new DatabaseRecoveryGate(
-            new DatabaseRecovery(
-                $config,
-                new BackupStaging($logger),
-                $this->consent,
-                DatabaseDamageMarker::in($this->dir . '/runtime'),
-                new ResultHandler($logger),
-                new DatabaseFileInspector($logger),
-                DatabaseRecoveryLock::in($this->dir . '/runtime'),
-                new BackupFileProbe(new DatabaseFileInspector($logger)),
-            ),
+            $recovery,
             $this->codes,
             new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             new NetworkAccessGuard($policies, $config, new PublicRouteRegistry(), new UntrustedProxySighting($this->dir . '/sighting.json', '4242'), $logger, new PlainHttpVisitorSighting($this->dir . '/plain-http.json', '4242'), new LoopbackRelay(new ThisMachineNames(new SettableMonotonicClock(), static fn(): array => []), $config, true), new LoopbackRelaySighting($this->dir . '/loopback-relay.json', '4242')),
@@ -466,6 +518,9 @@ final class DatabaseRecoveryGateTest extends TestCase
             new ResultHandler($logger),
             new PublicRouteRegistry(),
             new AppHostNames(new ThisMachineNames(new SettableMonotonicClock(), static fn(): array => []), $config, new AppAddress($config), false),
+            $record,
+            $this->launcher,
+            new BackgroundRestorePage(new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views')),
         );
     }
 }

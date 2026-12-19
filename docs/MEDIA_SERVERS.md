@@ -718,7 +718,7 @@ request and no walk.
   the stamp that moves when the server scans its folders. Plex's is `scannedAt`. The Jellyfin
   family's joins the end of the last completed `RefreshLibrary` run from `/ScheduledTasks`, read
   once per listing, with the library's newest `DateCreated` and item count from the probe, read
-  once per library, because a refresh of one library and the path scan Sonarr and Radarr ask for
+  once per library, because a library scan of one library and the path scan Sonarr and Radarr ask for
   run no task and move only the items. A move of any part both stamps give counts as a library
   scan, so a scan that changed nothing in the library is counted only when it ran the task. A failed Jellyfin family probe gives no
   library state, which an owed read takes as no answer. On a connection whose change feed the scan
@@ -886,7 +886,9 @@ and which events each choice permits.
 keeps those whose choice covers the event, raises each created or changed folder to the title folder it lies in, coalesces the paths to one
 request per folder and connection, and maps each through the connection's `PathMapper`. A move
 tells both ends, the old parent as deleted and the new place as created, and names the folder files
-left with the folders they went to. Every request is a library scan, never a metadata refresh, as
+left with the folders they went to. A library scan, whether it runs as a task or from
+`bin/library-scan.php`, tells of the files it found gone as it tells of the files it found new: the title folder each left is sent as deleted, once per run, and a file gone
+from a library's own folder is sent as that folder's one library scan at the run's end. Every request is a library scan, never a metadata refresh, as
 "Library scans and metadata refreshes" below lists. In a run that `LibraryChangeBroadcaster::beginRun()`
 opened, a server is sent each library scan of a folder once, however many batches name it, and past
 `SettingsRegistry::MEDIA_SERVER_NOTIFY_STORM_CAP`, 25 folders, the client's one library scan of the
@@ -917,7 +919,7 @@ evidence is in the private `verify/plex-force-investigation-and-requests-2026-12
 
 | Server | Request | Sent when | Which it is | What the server did |
 |---|---|---|---|---|
-| Plex | `GET /library/sections/{key}/refresh?path={title folder}` | A move, rename, copy, change in place, or deletion of files, new episode numbers, a follow-up read, Watch History put back, a `.plexmatch` file, and an NFO file for a title Plex does not list, each under Scan Requests | Library scan | Walked the 2 folders of the title folder and nothing else, whether Plex knew the folder or not. It refreshed no metadata, except of a show it never had, which it matched: 1 show, 2 match jobs, and an analysis of the 2 new files. |
+| Plex | `GET /library/sections/{key}/refresh?path={title folder}` | A move, rename, copy, change in place, or deletion of files, files a library scan found new or gone, new episode numbers, a follow-up read, Watch History put back, a `.plexmatch` file, and an NFO file for a title Plex does not list, each under Scan Requests | Library scan | Walked the 2 folders of the title folder and nothing else, whether Plex knew the folder or not. It refreshed no metadata, except of a show it never had, which it matched: 1 show, 2 match jobs, and an analysis of the 2 new files. |
 | Plex | `GET /library/sections/{key}/refresh` | Once at the end of a run: a deletion beside a copy under another location, or past 25 folders; once at the end of a run of Write NFO Files for the NFO files of movies directly in the section's own folder | Library scan | Walked 461 folders and skipped every one, in under a second. It refreshed no metadata. In a section of 150 movies on Plex NFO Movie it added a new loose movie with its NFO file's text and queued that movie alone. |
 | Plex | `GET /library/sections/{key}/refresh?path={the section's own folder}` | Once at the end of a run for each of a section's own folders that a changed file lies directly in, whether a task changed the file or a library scan found it new or gone | Library scan | In a section of one folder of 112 movies, walked 113 folders and skipped 112, added a new loose movie and matched it alone, and took a gone one away, in about 1 s, the same walk as a library scan of the whole section. In a section of two folders of 20 and 30 movies, walked 21 folders where a library scan of the whole section walked 52. A library scan whose path names the loose file itself walked that one path, added nothing, and took nothing away (Plex 1.43.6.11212, 2026-12-18). |
 | Plex | `PUT /library/metadata/{rating key}/refresh` | A Confirm on Metadata Matches, for the title confirmed; an NFO file for a title Plex lists; Set Episode Order and Look for New Orders; at the end of a run, a title folder Tabularr moved or renamed, or asked Sonarr or Radarr to, whose modified time was not set, once Plex lists the title away from the folder it left, waiting at most one minute after Plex last listed one of the run's moved titles, so the titles of one run share that wait | Metadata refresh of one item | Queued that show alone: 1 show, 2 match jobs, 0.5 s. For 40 moved movies in one run, 40 queued, 40 match jobs, and every external subtitle answered 200 again. |
@@ -947,6 +949,33 @@ one. The evidence is in the private `verify/every-app-request-audit-2026-12-16/`
 | A deleted movie folder | The whole library, 7,259 calls | The whole library, 2,924 calls |
 | A file directly in the library's own folder, which Tabularr sends only as the one library scan of the whole library at the run's end | The whole library, 3,818 calls | The whole library, 4,704 calls |
 | Two new folders 1 s apart | One walk of the whole library, 3,941 calls | Two walks of the whole library, 8,173 calls |
+
+A library scan that found files gone was measured on lab guest 1521 on 2026-12-19, with Plex
+1.43.6, Jellyfin 10.11.11, and Emby 4.9.5, in a library of 112 movies and one of 22 series. Plex was
+sent a library scan of each title folder a file left, and of the section's own folder for a file gone
+from it, Jellyfin and Emby a library scan of each title folder they hold and of the whole library for
+a gone folder, a movie's folder in Jellyfin, and a file gone from the library's own folder. Each
+server then stopped listing every gone file and kept the files left beside it. Past 25 title folders
+in one scan no server was sent anything, as for files a scan finds new. The evidence is in the
+private `verify/tray-wash-gone-file-lyric-notes-pool-2026-12-19/`.
+
+Jellyfin seemed there to keep an episode gone from a season folder after a library scan of its
+series folder, so Jellyfin was measured again on lab guest 1534 on 2026-12-19, in a library of 22
+series and 1,147 to 1,186 episodes, with each server's own folder watching off, five minutes between
+cases, and what Jellyfin listed read 120 s and 300 s after each request. On Jellyfin 10.11.11 an
+episode gone from a season folder, a whole season folder gone, and a file gone from a series folder
+with no season folders were each dropped, and no other title changed, whether the request named the
+series folder, the season folder, or the gone file's own path, and so were two series' folders in
+one request and a series folder followed 5 s later by a library scan of the whole library, which is
+how a run sends them. On Jellyfin 12.4.0 an episode gone from a season folder was dropped in the same
+way for the series folder, the season folder, and the file's own path. Jellyfin takes a gone episode
+away only once its library queue reaches the refresh, though, and on the sealed lab guest that queue
+was held by metadata provider calls that waited 100 s each for a host the guest could not reach, so
+a removal came up to six minutes late, at the next refresh, for a series folder and for a file's own
+path alike. With those calls failing at once, every removal came in the second Jellyfin refreshed
+the folder, 60 s after the request. So Tabularr sends Jellyfin the series folder, as it sends Plex
+and Emby. The evidence is in the private
+`verify/deferred-count-gone-episode-cli-scan-lyrics-emby-dv7-2026-12-19/`.
 
 An analyze is neither and is never sent: an analyze of a moved show, or of each moved episode, ran
 one analysis per request in 0.06 to 0.24 s per item on already analyzed files and changed no
@@ -1092,8 +1121,8 @@ Jellyfin and Emby notify client and NFO reader, which hold it for the end of a r
   in. Plex drops the rest from it at its own next scan.
 - Jellyfin gives a moved title a new ID in any order, because the ID is the hash of the path, and
   reads its subtitles afresh. It ignores the kind of change.
-- Each server counts a scan's changed-title ledger over the folders of the libraries of every
-  connection to it, against `SettingsRegistry::MEDIA_SERVER_NOTIFY_STORM_CAP`, 25 folders. The
+- Each server counts a scan's changed-title ledger, with the title folders of the files it found
+  gone, over the folders of the libraries of every connection to it, against `SettingsRegistry::MEDIA_SERVER_NOTIFY_STORM_CAP`, 25 folders. The
   server is the one `ServerKeys` names below, so two connections to one Plex, one for each
   library root, share one cap, and so do two connections that reach one server by two addresses.
   A server whose folders with a changed video, audio, or subtitle file pass the

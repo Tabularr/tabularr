@@ -91,7 +91,7 @@ abstract class EpisodeRenameDatabaseTest extends LibraryMutationDatabaseTest
         }
         $itemId = ++$this->next;
         $this->exec("INSERT OR IGNORE INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (1{$season}, 1, {$season}, '" . self::NOW . "', '" . self::NOW . "')");
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$itemId}, 1, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$itemId}, 1, 'media', '" . self::NOW . "', '" . self::NOW . "')");
         foreach ($numbers as $index => $number) {
             $this->exec("INSERT OR IGNORE INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES ({$this->entryId($season, $number)}, 1{$season}, 1, {$number}, '" . self::NOW . "', '" . self::NOW . "')");
             $position = $index + 1;

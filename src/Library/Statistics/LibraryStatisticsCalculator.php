@@ -30,7 +30,6 @@ use App\Library\Artwork\ArtworkSourceRepository;
 use App\Library\Exclusions\EnrichmentScopePredicate;
 use App\Library\Exclusions\ScanExclusionPolicyFactory;
 use App\Library\Extensions\ExtensionGroupService;
-use App\Library\Identity\MediaItemKind;
 use App\MediaInfo\Display\ServiceKind;
 use App\MediaInfo\MainVideoStream;
 use App\MediaInfo\VideoResolution;
@@ -100,12 +99,12 @@ final class LibraryStatisticsCalculator
     public const int BACKDROP_CANDIDATES_N = self::BACKDROP_POOL_N * 2;
 
     /**
-     * Leaves a film's extras out of the track breakdowns, so a library's resolutions and
-     * languages count its films rather than their trailers. SQLite reads the few extras once
+     * Leaves a film's extras and their side files out of the track breakdowns, so a library's
+     * resolutions and languages count its films rather than their trailers. SQLite reads the few extras once
      * into a list, and the video sweep of the reference library took 640 ms with it and
      * 600 ms without.
      */
-    private const string FEATURES_ONLY = "COALESCE(mf.media_item_id, 0) NOT IN (SELECT mi_x.id FROM media_items mi_x WHERE mi_x.kind = '" . MediaItemKind::EXTRA . "') AND ";
+    private const string FEATURES_ONLY = 'COALESCE(mf.media_item_id, 0) NOT IN (SELECT mi_x.id FROM media_items mi_x WHERE mi_x.media_title_extra_id IS NOT NULL) AND ';
 
     private const int MEBIBYTE = 1_048_576;
     private const int GIBIBYTE = 1_073_741_824;

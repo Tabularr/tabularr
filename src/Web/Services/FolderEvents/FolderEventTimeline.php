@@ -11,7 +11,6 @@ use App\Library\Files\DeleteReason;
 use App\Library\Files\MediaFileEventRepository;
 use App\Library\Restore\FileRestoreService;
 use App\Tasks\Batch\Results\MetadataChangeKind;
-use App\Web\Repositories\EpisodeFileKey;
 
 /**
  * Turns a title's file rows and its change log into events, with one event for a file that
@@ -49,7 +48,7 @@ final class FolderEventTimeline
      * @param list<FolderFile> $titleFiles every row of the title
      * @param list<FolderFile> $others rows of other titles a change names, or that moved in or out
      */
-    private function __construct(private readonly array $titleFiles, array $others, private readonly bool $isMovie)
+    private function __construct(private readonly array $titleFiles, array $others)
     {
         $files = [];
         $byContent = [];
@@ -77,9 +76,9 @@ final class FolderEventTimeline
      * @param list<FolderFileChange> $changes
      * @return list<FolderEvent> in no order
      */
-    public static function events(array $titleFiles, array $others, array $changes, bool $isMovie): array
+    public static function events(array $titleFiles, array $others, array $changes): array
     {
-        $timeline = new self($titleFiles, $others, $isMovie);
+        $timeline = new self($titleFiles, $others);
         $timeline->readChanges($changes);
         $timeline->readEndedRows();
         $timeline->readFoundRows();
@@ -218,9 +217,9 @@ final class FolderEventTimeline
     }
 
     /**
-     * The later version that took a file's place: a row of the same item and file type, found
-     * later than the file was, closest to its end and inside the replacement window. An item
-     * that spans a title's episodes also needs the same episode in the file's name.
+     * The later version that took a file's place: a row of the same line and file type, found later
+     * than the file was, closest to its end and inside the replacement window. A line holds the
+     * versions of one file, so the type alone tells a file's versions from nothing else.
      */
     private function replacementOf(FolderFile $file, int $at): ?FolderFile
     {
@@ -240,10 +239,8 @@ final class FolderEventTimeline
     private function slot(FolderFile $file): string
     {
         $isPrimary = $file->extension === '' || FileTypeService::isPrimaryMediaExtension($file->extension);
-        $type = $isPrimary ? $file->category() : implode('.', array_slice(explode('.', strtolower($file->filename)), -2));
-        $oneFilePerItem = in_array($file->itemKind, ['entry', 'dedicated'], true) || ($this->isMovie && $isPrimary);
 
-        return $type . '|' . ($oneFilePerItem ? '' : EpisodeFileKey::of($file->filename));
+        return $isPrimary ? $file->category() : implode('.', array_slice(explode('.', strtolower($file->filename)), -2));
     }
 
     /** Whatever was found and no event explains: new files, and files back at a path that had one. */

@@ -196,7 +196,9 @@ Content checks cover identical parsed events, cue ends beyond the video, reliabl
 mismatches, and forced tracks containing at least 90% of a likely full reference's dialogue.
 Dialogue matches are one-to-one text matches within 500 ms of both cue endpoints.
 Ambiguous ASS/SSA segmentation remains unavailable. Styled duplicate signatures preserve
-rendering differences. Only byte-verified app-generated blank subtitles establish placeholder identity.
+rendering differences. A track is blank when it has no cue, or when every cue holds only spaces,
+zero-width spaces, or markup, whichever program wrote it, by `CueList::isBlank()`, the one rule
+Check Actual Subtitle Language reads too, so a blank track is never checked for its language.
 Pending language edits change the verdict without changing the cached detection.
 
 The editor subscribes while analysis is pending and accepts completion only for the current
@@ -591,6 +593,16 @@ changed since its preview. A WebVTT file and an embedded track cannot be edited 
 `SubtitleFormatter` writes SRT and ASS alone and the track rewrite runs through the Clean and
 Fix workflow.
 
+A row of the Edit step is selected as a row of the Media table is, by a click, a Ctrl-click, or a
+Shift-click from the row clicked last, which `clickSelection()` of `subtitle-step-table` decides for
+both, and its checkbox is the same selection, so every button that acts on checked cues acts on the
+selected rows. Duration, Gap, and Chars/sec are measured in the page from each cue and the next, and
+a cell past a limit of Netflix's subtitle guide is tinted with the limit in its tooltip. One keydown
+listener on the document steps the unit of a time box under the caret, and the stepped time reaches
+the undo history as one change when the box loses the focus. Set In and Set Out act on exactly one
+selected cue while the video shows. Download is a link to `/ui/subtitles/source-file` with
+`download=1`, so it serves the file as last saved, a waiting staged file included.
+
 ## Label
 
 Label sets a subtitle's language, its role, its flags, and an embedded track's title, and
@@ -634,7 +646,9 @@ Files beside its video, and Edit Subtitles lists it beside the video with the st
 Staged Files. `StagedSubtitleFiles` finds those files for the `WaitingSubtitleFiles` port of the
 inventory, `SubtitleInventoryService` adds each as a `SubtitleSource` that carries its staged row's
 ID, and `EditorAdjustment::forStaged()` opens the editor on the Edit step with the waiting file
-chosen by its key. Apply of the Edit step writes the cues into the waiting temp file itself, with
+chosen by its key. Staged Files offers that as Edit Cues in the row of each such file, which
+`EditorAdjustment::opensWaitingFile()` decides, and sends the file's index so that only that file
+opens. Apply of the Edit step writes the cues into the waiting temp file itself, with
 no trash copy, so the file keeps waiting until a person accepts it, and Edit Subtitle Files declares
 it an untracked output, because the library holds no row for it. The run registers none for it
 either, because `LiveFileRegistrar` leaves a file in the output temp folder alone, as every scan
@@ -895,10 +909,12 @@ A check belongs to a subtitle's exact content and the video it was checked on, b
 sync belongs to the pair. `media_subtitle_checks` therefore keys it by the xxh128 of the subtitle
 file's whole content, which also reads the middle of a subtitle larger than the 128 KB the edge
 hash covers, and by the edge hash and size of the video, so a rename or a move of either file
-keeps the check without anyone carrying it. The video of a subtitle file is a live video of the
-media item they share, as [MEDIA_IDENTITY.md](MEDIA_IDENTITY.md) describes, and when the item
-holds more than one it is the video in the same folder whose name the subtitle's name starts
-with. A row of `media_new_subtitles` is one subtitle on the page, and it follows its subtitle file
+keeps the check without anyone carrying it. A subtitle file has a line of versions of its own,
+which names the line of its video, as [MEDIA_IDENTITY.md](MEDIA_IDENTITY.md) "A side file has a
+line of its own" describes, so the video of a subtitle file is a live video of that line, the
+subtitle's line read as `COALESCE(video_item_id, id)`, and a check and a row of the page stay on
+the video's line. A subtitle whose line names no video, as one whose name starts with neither copy
+of an episode, keeps them on its own line. A row of `media_new_subtitles` is one subtitle on the page, and it follows its subtitle file
 to each new `media_files` row. A subtitle track inside
 a video is a row that names the video's `media_files` row and the track's `track_number`, and its
 hash is the key the caller gives the track's content.
@@ -1170,7 +1186,7 @@ alone, because counts of 0 would say no row holds a kind when nobody knows.
 | `video_changed` | A `reason_kind` that is not `new` |
 | `not_read` | A pending fact, `not_read`, `no_cues`, `unreadable`, or `no_video_length`, and a row whose kinds are not kept |
 | `audio_not_checked` | A row with no check against the audio, which draws Audio not checked in the muted color with why in its tooltip and offers Check Against Audio, or whose check waits |
-| `not_all_checked` | A `not_all_checked` fact of `SubtitleRowFacts`: the cleaner did not run, as on a track whose text is not read yet, an image subtitle, or a WebVTT file, or the language verdict is Undetermined or Unchecked, drawn muted as Not all checked, Language unclear, or Language not checked |
+| `not_all_checked` | A `not_all_checked` fact of `SubtitleRowFacts`: the cleaner did not run, as on a track whose text is not read yet, an image subtitle, or a WebVTT file, or the language verdict is Undetermined, Unchecked, or Blank, drawn muted as Not all checked, Language unclear, Language not checked, or Blank subtitle |
 | `no_alerts` | A row of `NewSubtitleAlerts::isQuiet()`, the green check, which says that every check ran and found nothing, so a row the audio has not checked, or whose check waits, is not, and neither is one of `not_all_checked` |
 
 ### Mark as Checked of a large selection
@@ -1733,9 +1749,10 @@ that row whether the tree holds it or not, so it names no row as missing.
 
 ### A row follows its file to the episode
 
-`media_new_subtitles.media_item_id` is the media item of the file the row names. A subtitle that
-a subtitle manager reports before a scan has registered its video joins the title's own item,
-because a companion may find an episode and never create one. Until its video is registered, the
+`media_new_subtitles.media_item_id` is the line of the video the row's file goes with, which is
+`COALESCE(video_item_id, id)` of the file's own line. A subtitle that a subtitle manager reports
+before a scan has registered its video gets a line of its own that names no video, because a
+companion may find an episode and never create one. Until its video is registered, the
 group of a series row with no episode says "Episode not matched", and
 `NewSubtitleRowText::groupSub()` says Movie only for a title whose kind is movie.
 
@@ -1744,17 +1761,20 @@ Registering a video is a scan's work, as LIBRARY_SCAN_CONTRACT.md says, so
 live video on the subtitle's item. It queues a plain scan of the title's folder through
 `ChangeScanQueue`, as the folder watcher queues one, so a scan that already waits takes the folder
 in, and a library whose first scan has not started reads the folder then. That scan registers the
-video, and its `CompanionItemReclaimer` moves the subtitle file to the episode's item.
+video, and its `CompanionItemReclaimer` gives the subtitle's line the video's line.
 
 The row follows its file through the trigger `media_new_subtitles_follow_file`, which
-`CurrentSchema::newSubtitlesFollowFileTrigger()` declares on `media_files`. Whenever a file gets
-another media item, its rows take that item, so the page shows the season and the episode and a
-request to Bazarr names the episode. It is a trigger because several statements write
-`media_files.media_item_id`: `relinkMediaFileItem()` for the reclaimer, `UnparsedNameRereader`,
-`FilmExtraItemMover`, and the revive after a purge, and the statements that renumber a part and fold
-two titles into one. The check the row names moves with it when it was made on the earlier item,
-so a later rewrite of the video still carries it, and when the new item already holds the same
-check the row names that one. A file that loses its item keeps its row where it was. Schema step
+`CurrentSchema::newSubtitlesFollowFileTrigger()` declares on `media_files`, and through the triggers
+of `CurrentSchema::sideFileLineTriggers()`, which move the rows when a subtitle's line takes or leaves
+a video. Whenever a file gets another line, or its line another video, its rows take the line of the
+video it goes with, so the page shows the season and the episode and a
+request to Bazarr names the episode. They are triggers because several statements write
+`media_files.media_item_id` or `media_items.video_item_id`: `placeSideFile()` for the reclaimer,
+`UnparsedNameRereader`, `FilmExtraItemMover`, and the revive after a purge, and the statements that
+renumber a part and fold two titles into one. The check the row names moves with it when it was
+made on the earlier line, so a later rewrite of the video still carries it, and when the new line
+already holds the same check the row names that one. A file that loses its line keeps its row where
+it was. Schema step
 276 adds the trigger and moves the rows an earlier version left on the item of a series.
 
 ## Routes

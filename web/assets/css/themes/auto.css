@@ -50,11 +50,6 @@
            step stronger than a panel's --border, so it reads on the dark grounds a panel's edge fades
            into. At 1.5 to 1 on a menu or a field it stays a quiet line rather than an outline. */
         --edge: oklch(37.5% 0.010 250);
-        /* A task row on the Run Task dialog's Recently Used tray takes about a third of the tray's
-           5% accent tint and the tray's own faint accent edge, so the tray reads as one set apart
-           from the category list without glowing. */
-        --task-picker-recent-bg: color-mix(in oklab, var(--accent) 1.5%, var(--bg-surface));
-        --task-picker-recent-border: var(--accent-border-muted);
         --border-hover: oklch(58.0% 0.085 185);
 
         /* Text */

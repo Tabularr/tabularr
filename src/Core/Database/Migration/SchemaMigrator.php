@@ -43,6 +43,8 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteFreeSpace;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
+use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\MonotonicClock;
@@ -89,7 +91,7 @@ class SchemaMigrator
      * The current main-database schema version. Every {@see migrate()} call compares it against
      * the header's `PRAGMA user_version`, and a header at or above it skips the whole block.
      */
-    public const int SCHEMA_VERSION = 356;
+    public const int SCHEMA_VERSION = 359;
 
     /**
      * The oldest `user_version` that can be brought current, which is the oldest install's
@@ -452,6 +454,9 @@ class SchemaMigrator
             new Steps\V354TitleHistoryStart(),
             new Steps\V355FileLineages(),
             new Steps\V356TitleExtras(),
+            new Steps\V357JobMessageIsFailureCount(),
+            new Steps\V358SideFileLines(),
+            new Steps\V359SongIdentities(),
         ];
     }
 
@@ -814,94 +819,128 @@ class SchemaMigrator
         // endpoint. A migration that announced itself only on completion would be invisible for
         // the interval that matters.
         $fromVersion = $currentVersion;
+        // A try that starts where the last one ended counts, also when the last one ended without
+        // a word, so a step that cannot finish is tried a bounded number of times and then waits
+        // for a person rather than being started again for good.
+        $last = $this->state->read();
+        $sameUpdate = $last->targetVersion === self::SCHEMA_VERSION && $last->status !== MigrationStatus::Idle;
+        // A stopped update waits for Try Again, which records it as running with no try made.
+        if ($sameUpdate && $last->status === MigrationStatus::Stopped) {
+            $this->attachSiblingDatabases();
+
+            return;
+        }
+        $tries = $sameUpdate && $last->currentVersion === $currentVersion
+            && in_array($last->status, [MigrationStatus::Running, MigrationStatus::Failed, MigrationStatus::NotBackedUp], true)
+            ? $last->tries + 1 : 1;
+        $previousVersion = $sameUpdate && $last->previousVersion !== '' ? $last->previousVersion : $this->lastSeenVersion();
+        if ($tries > SettingsRegistry::MIGRATION_TRIES) {
+            $this->stopUpdate($last, $tries - 1);
+
+            return;
+        }
         $backup = $this->backUpBeforeTheFirstStep($currentVersion);
         if ($backup === null) {
             return;
         }
         $this->updateBackupPath = $backup;
-        $this->state->markRunning($fromVersion, self::SCHEMA_VERSION, $this->firstPendingLabel($currentVersion), $backup, $this->backupStep, $this->backupSkipped)->log($this->resultHandler, __METHOD__);
+        $this->state->markRunning($fromVersion, self::SCHEMA_VERSION, $this->firstPendingLabel($currentVersion), $backup, $this->backupStep, $this->backupSkipped, $tries, $previousVersion)->log($this->resultHandler, __METHOD__);
+        // A fatal error inside a step, running out of memory among them, ends the process past any
+        // catch, so the watch names the step and the reason from PHP's shutdown and records the
+        // failure here, after rolling the step's transaction back.
+        $watch = StepWatch::forThisProcess($this->logger);
+        $watch->arm(function (MigrationStep $step, string $reason) use ($fromVersion, &$currentVersion): void {
+            $this->recordFatal($step, $reason, $fromVersion, $currentVersion);
+        });
 
-        // Read before the first step, so what {@see upgradeFreedBytes()} reports is this
-        // walk's own doing rather than a freelist an earlier upgrade or a large delete left.
-        // Both pragmas are header reads, so this costs nothing next to the steps themselves.
-        $freeBytesBefore = SqliteFreeSpace::bytes($this->db);
+        try {
+            // Read before the first step, so what {@see upgradeFreedBytes()} reports is this
+            // walk's own doing rather than a freelist an earlier upgrade or a large delete left.
+            // Both pragmas are header reads, so this costs nothing next to the steps themselves.
+            $freeBytesBefore = SqliteFreeSpace::bytes($this->db);
 
-        // A step at any version may leave a refresh owed, so the table that records it
-        // exists before the first step rather than from v129 on.
-        $tableResult = $this->owedRefreshes->ensureTable();
-        if ($tableResult->isFailure()) {
-            $this->failWalk('Creating the notices table', $tableResult->getMessage(), $fromVersion, $currentVersion);
-            return;
-        }
-
-        // A refusal from before the walk belongs to no step.
-        $this->ddl->takeFailures();
-        foreach (self::migrationSteps() as $step) {
-            if ($step->targetVersion() <= $currentVersion) {
-                continue; // Already applied on an earlier boot.
-            }
-            $stepResult = $step->apply($this->db, $this->ddl, $this->logger);
-            if ($stepResult->isFailure()) {
-                $this->ddl->takeFailures();
-                $this->failStep($step, $stepResult->getMessage(), $fromVersion, $currentVersion);
+            // A step at any version may leave a refresh owed, so the table that records it
+            // exists before the first step rather than from v129 on.
+            $tableResult = $this->owedRefreshes->ensureTable();
+            if ($tableResult->isFailure()) {
+                $this->failWalk('Creating the notices table', $tableResult->getMessage(), $fromVersion, $currentVersion);
                 return;
             }
-            // A step that reports success over a column, index, or name SQLite refused would be
-            // stamped without it for good, so the refusal fails the step.
-            $refused = $this->ddl->takeFailures();
-            if ($refused !== []) {
-                $this->failStep($step, implode(' ', $refused), $fromVersion, $currentVersion);
-                return;
-            }
-            // Recorded before the stamp, so a crash between the two runs the step and the
-            // record again, and the second insert writes nothing.
-            if ($step instanceof LeavesRefreshOwed) {
-                $recorded = $this->owedRefreshes->record($step);
-                if ($recorded->isFailure()) {
-                    $this->failStep($step, $recorded->getMessage(), $fromVersion, $currentVersion);
+
+            // A refusal from before the walk belongs to no step.
+            $this->ddl->takeFailures();
+            foreach (self::migrationSteps() as $step) {
+                if ($step->targetVersion() <= $currentVersion) {
+                    continue; // Already applied on an earlier boot.
+                }
+                $stepResult = $watch->run($step, fn(): Result => $step->apply($this->db, $this->ddl, $this->logger));
+                if ($stepResult->isFailure()) {
+                    $this->ddl->takeFailures();
+                    $this->failStep($step, $stepResult->getMessage(), $fromVersion, $currentVersion);
                     return;
                 }
-                $this->logger->verbose(sprintf(
-                    'Migration step to v%d left %d refreshes owed.',
-                    $step->targetVersion(),
-                    $recorded->getValue(),
-                ), LogCategory::forClass(self::class));
+                // A step that reports success over a column, index, or name SQLite refused would be
+                // stamped without it for good, so the refusal fails the step.
+                $refused = $this->ddl->takeFailures();
+                if ($refused !== []) {
+                    $this->failStep($step, implode(' ', $refused), $fromVersion, $currentVersion);
+                    return;
+                }
+                // Recorded before the stamp, so a crash between the two runs the step and the
+                // record again, and the second insert writes nothing.
+                if ($step instanceof LeavesRefreshOwed) {
+                    $recorded = $this->owedRefreshes->record($step);
+                    if ($recorded->isFailure()) {
+                        $this->failStep($step, $recorded->getMessage(), $fromVersion, $currentVersion);
+                        return;
+                    }
+                    $this->logger->verbose(sprintf(
+                        'Migration step to v%d left %d refreshes owed.',
+                        $step->targetVersion(),
+                        $recorded->getValue(),
+                    ), LogCategory::forClass(self::class));
+                }
+                $this->db->exec('PRAGMA user_version = ' . $step->targetVersion());
+                $currentVersion = $step->targetVersion();
+                $this->state->markStepComplete(
+                    $fromVersion,
+                    $currentVersion,
+                    self::SCHEMA_VERSION,
+                    $this->firstPendingLabel($currentVersion),
+                    $backup,
+                    $this->backupStep,
+                    $this->backupSkipped,
+                )->log($this->resultHandler, __METHOD__);
             }
-            $this->db->exec('PRAGMA user_version = ' . $step->targetVersion());
-            $currentVersion = $step->targetVersion();
-            $this->state->markStepComplete(
-                $fromVersion,
-                $currentVersion,
-                self::SCHEMA_VERSION,
-                $this->firstPendingLabel($currentVersion),
-                $backup,
-                $this->backupStep,
-                $this->backupSkipped,
-            )->log($this->resultHandler, __METHOD__);
-        }
 
-        $this->currentSchema->ensure();
-        // A step that rebuilds or renames a table, or adds an index, leaves a table or an index
-        // without planner statistics until Prune History and Logs refreshes them that night. On a
-        // library migrated from schema 278 this took 1.8 s, and it kept a metadata merge at 0.3 s
-        // rather than 117 s.
-        $analyzed = $this->ddl->analyzeTablesWithoutStatistics();
-        $this->ddl->forgetEmptyStatistics();
-        $this->db->exec('PRAGMA user_version = ' . self::SCHEMA_VERSION);
-        $this->state->markComplete(self::SCHEMA_VERSION)->log($this->resultHandler, __METHOD__);
-        $this->attachSiblingDatabases();
-        $this->upgradeFreedBytes = $this->freedSince($freeBytesBefore);
-        // Only the forward walk announces, because a fresh build is an installation rather than
-        // an upgrade and there is nobody it would be news to. The composition root reads this and
-        // records the event, so this class stays free of the recorder and its forty-odd test
-        // construction sites stay free of a stub for it.
-        $this->upgradeAnnouncement = sprintf('Database upgraded to schema version %d.', self::SCHEMA_VERSION);
-        $this->logger->verbose(sprintf(
-            'Database migrated forward to schema version %d (%.2fms), and analyzed %s table(s) that had no statistics or an index without them.',
-            self::SCHEMA_VERSION,
-            ($this->monotonicClock->now() - $startedAt) * 1000,
-            CountFormatter::format(count($analyzed)),
-        ), LogCategory::forClass(self::class));
+            $this->currentSchema->ensure();
+            // A step that rebuilds or renames a table, or adds an index, leaves a table or an index
+            // without planner statistics until Prune History and Logs refreshes them that night. On a
+            // library migrated from schema 278 this took 1.8 s, and it kept a metadata merge at 0.3 s
+            // rather than 117 s.
+            $analyzed = $this->ddl->analyzeTablesWithoutStatistics();
+            $this->ddl->forgetEmptyStatistics();
+            $this->db->exec('PRAGMA user_version = ' . self::SCHEMA_VERSION);
+            $this->state->markComplete(self::SCHEMA_VERSION)->log($this->resultHandler, __METHOD__);
+            $this->attachSiblingDatabases();
+            $this->upgradeFreedBytes = $this->freedSince($freeBytesBefore);
+            // Only the forward walk announces, because a fresh build is an installation rather than
+            // an upgrade and there is nobody it would be news to. The composition root reads this and
+            // records the event, so this class stays free of the recorder and its forty-odd test
+            // construction sites stay free of a stub for it.
+            $this->upgradeAnnouncement = sprintf('Database upgraded to schema version %d.', self::SCHEMA_VERSION);
+            $this->logger->verbose(sprintf(
+                'Database migrated forward to schema version %d (%.2fms), and analyzed %s table(s) that had no statistics or an index without them.',
+                self::SCHEMA_VERSION,
+                ($this->monotonicClock->now() - $startedAt) * 1000,
+                CountFormatter::format(count($analyzed)),
+            ), LogCategory::forClass(self::class));
+        } finally {
+            // The watch's shutdown function holds it for the rest of the process, so the walk
+            // takes back what it handed the watch, which holds this migrator and its database.
+            // A fatal error skips this, so the watch still records it.
+            $watch->disarm();
+        }
     }
 
     /**
@@ -914,13 +953,84 @@ class SchemaMigrator
     {
         $this->logger->error(sprintf(
             'Migration step to v%d (%s) failed: %s. '
-            . 'Database left at v%d; will retry on next boot.',
+            . 'Database left at v%d.',
             $step->targetVersion(),
             $step->describe(),
             $error,
             $currentVersion,
         ), LogCategory::forClass(self::class));
         $this->failWalk($step->describe(), $error, $fromVersion, $currentVersion);
+    }
+
+    /**
+     * Records a step that PHP stopped with a fatal error, from the shutdown of the process. The
+     * step's open transaction is rolled back first, so the step changes nothing, and the sibling
+     * databases are attached after the record, so the events of the failure land in runtime.db
+     * before the process ends.
+     */
+    private function recordFatal(MigrationStep $step, string $reason, int $fromVersion, int $currentVersion): void
+    {
+        if ($this->db->inTransaction()) {
+            $this->db->exec('ROLLBACK');
+        }
+        $this->logger->error(sprintf(
+            'Migration step to v%d (%s) failed: %s Database left at v%d.',
+            $step->targetVersion(),
+            $step->describe(),
+            $reason,
+            $currentVersion,
+        ), LogCategory::forClass(self::class));
+        $this->state->markFailed($fromVersion, $currentVersion, self::SCHEMA_VERSION, $step->describe(), $reason, $this->updateBackupPath, $this->backupStep, $this->backupSkipped)->log($this->resultHandler, __METHOD__);
+        $this->attachSiblingDatabases();
+    }
+
+    /**
+     * Stops an update that failed at one step on every one of its tries, so nothing starts it
+     * again until a person chooses Try Again or goes back to the version they had. The reason is
+     * the one the last failed try recorded, which the record keeps though each start records the
+     * update as running before the runner takes it.
+     */
+    private function stopUpdate(MigrationSnapshot $last, int $tries): void
+    {
+        $reason = match (true) {
+            $last->error !== ''        => $last->error,
+            $last->lastTryError !== '' => $last->lastTryError,
+            default                    => 'Each try ended without a word, as a process does when the system stops it, for example for using too much memory.',
+        };
+        $this->logger->error(sprintf(
+            'The database update stopped after %d tries at %s, with the database at schema v%d, and it does not start again by itself: %s',
+            $tries,
+            $last->stepLabel === '' ? 'its first step' : LogText::name($last->stepLabel),
+            $last->currentVersion,
+            $reason,
+        ), LogCategory::forClass(self::class));
+        $this->state->markStopped($last, $reason)->log($this->resultHandler, __METHOD__);
+        $this->attachSiblingDatabases();
+    }
+
+    /**
+     * The version of Tabularr that last started on this database, which the web tier records in
+     * `app.last_seen_version`, or '' when the database holds none.
+     */
+    private function lastSeenVersion(): string
+    {
+        $exists = $this->db->querySingle("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'app_settings'");
+        if ($exists !== 1) {
+            return '';
+        }
+        $statement = $this->db->prepare('SELECT setting_value FROM app_settings WHERE setting_key = :key');
+        if ($statement === false) {
+            // The page of a stopped update then names no version to go back to, and the update goes on.
+            $this->logger->warning('Could not read the version that last opened the database: ' . $this->db->lastErrorMsg(), LogCategory::forClass(self::class));
+
+            return '';
+        }
+        $statement->bindValue(':key', 'app.last_seen_version', SQLITE3_TEXT);
+        $rows = $statement->execute();
+        $row = $rows === false ? false : $rows->fetchArray(SQLITE3_NUM);
+        $statement->close();
+
+        return is_array($row) && is_string($row[0] ?? null) ? $row[0] : '';
     }
 
     /** Records a walk that stopped at `$currentVersion` and attaches the sibling databases. */

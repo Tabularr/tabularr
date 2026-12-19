@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Web;
 
+use App\Backup\Recovery\BackgroundRestoreKind;
+use App\Backup\Recovery\BackgroundRestoreLauncher;
 use App\Config\AppDataRoot;
 use App\Config\ConfigSchema;
 use App\Config\Loading\ConfigDocumentLoader;
@@ -23,6 +25,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Backup\BackgroundRestoreWait;
 use Tests\Support\MigrationV81Fixture;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -32,9 +35,10 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  *
  * The restore writes the swap's journal, moves the newer `runtime.db` aside, puts the backup in
  * `tabularr.db`'s place and keeps the newer one aside, and then puts the settings file back. A
- * restore stopped after each of those renames runs in a process of its own here, and the next
- * start must finish it or take it back, keep the newer files, and never find the database missing.
- * The states an older restore could leave are built by hand.
+ * restore runs in a process of its own, `bin/restore-in-background.php`, which a test stops after
+ * each of those renames, and the next start must finish it or take it back, keep the newer files,
+ * and never find the database missing. The states an older restore could leave are built by hand,
+ * and a restore confirmed on the page runs in the process the page starts, which the test waits for.
  */
 #[RunTestsInSeparateProcesses]
 #[PreserveGlobalState(false)]
@@ -123,8 +127,9 @@ final class RestoreOfferInterruptedTest extends TestCase
 
             return;
         }
-        self::assertSame(503, $page->getStatusCode());
+        self::assertSame(422, $page->getStatusCode(), 'The page says the restore did not finish.');
         self::assertStringContainsString('This Data Comes from a Newer Version', $text);
+        self::assertStringContainsString('The restore stopped without a word', $text);
         self::assertSame(SchemaMigrator::SCHEMA_VERSION + 1, $this->schemaOf($this->root . '/db/tabularr.db'), 'The newer database is back.');
         self::assertSame(['job_logs'], $this->tablesOf($this->root . '/db/runtime.db'), 'The newer runtime database is back.');
         self::assertSame([], [...$keptDatabases, ...$keptRuntimes]);
@@ -146,6 +151,7 @@ final class RestoreOfferInterruptedTest extends TestCase
         $restored = $kernel->handle($this->confirm($page));
 
         self::assertSame(303, $restored->getStatusCode(), $this->text($restored));
+        $this->assertTheRestoreEnded();
         self::assertSame(81, $this->schemaOf($this->root . '/db/tabularr.db'));
         self::assertCount(1, glob($this->root . '/db/tabularr.db.set-aside-*') ?: [], 'The newer database is kept.');
         self::assertCount(1, glob($this->root . '/db/runtime.db.set-aside-*') ?: [], 'The newer runtime database is kept.');
@@ -194,6 +200,7 @@ final class RestoreOfferInterruptedTest extends TestCase
         $restored = $kernel->handle($this->confirm($page));
 
         self::assertSame(303, $restored->getStatusCode(), $this->text($restored));
+        $this->assertTheRestoreEnded();
         $settings = json_decode((string) file_get_contents($this->root . '/config.json'), true);
         self::assertIsArray($settings);
         self::assertSame(ConfigSchema::VERSION, $settings['schema_version'] ?? null);
@@ -219,11 +226,20 @@ final class RestoreOfferInterruptedTest extends TestCase
         $restored = $kernel->handle($this->confirm($page));
 
         self::assertSame(303, $restored->getStatusCode(), $this->text($restored));
+        $this->assertTheRestoreEnded();
         self::assertSame(81, $this->schemaOf($this->root . '/db/tabularr.db'));
     }
 
+    /** Waits for the restore the page started in its own process, which put the backup in place. */
+    private function assertTheRestoreEnded(): void
+    {
+        $failed = BackgroundRestoreWait::untilItEnds($this->root . '/runtime');
+        self::assertNull($failed, $failed->error ?? '');
+    }
+
     /**
-     * Confirms the offer in a process that ends, as a killed one does, right after the swap's
+     * Runs the restore the offer starts, `bin/restore-in-background.php` as the page claims and
+     * starts it, in a process that ends, as a killed one does, right after the swap's
      * `$renames`-th rename of a file in the database folder.
      */
     private function restoreInAProcessThatStops(int $renames): void
@@ -233,17 +249,14 @@ final class RestoreOfferInterruptedTest extends TestCase
             . ' require ' . var_export($repository . '/tests/Support/Database/SqliteSwapFaults.php', true) . ';'
             . ' putenv(' . var_export(BackgroundSupervisor::DISABLED_ENV . '=1', true) . ');'
             . ' putenv(' . var_export(AppDataRoot::ENV_VAR . '=' . $this->root, true) . ');'
-            . ' \\App\\Core\\Logging\\BootError::setStderrSink(static function (string $line): void {});'
-            . ' $_SERVER[\'REMOTE_ADDR\'] = \'127.0.0.1\';'
-            . ' $kernel = new \\App\\Web\\WebKernel(new \\App\\Kernel\\Bootstrap());'
-            . ' $page = $kernel->handle(new \\App\\Web\\Http\\Request(\'GET\', \'/\'));'
-            . ' preg_match(\'/name="form_token" value="([0-9a-f]+)"/\', $page->getBody(), $match);'
+            . ' \\App\\Backup\\Recovery\\BackgroundRestore::in(' . var_export($this->root . '/runtime', true) . ')'
+            . '->claim(\\App\\Backup\\Recovery\\BackgroundRestoreKind::Offer, ' . var_export(self::BACKUP, true) . ', 0);'
             . ' $folder = ' . var_export($this->root . '/db/', true) . '; $left = ' . $renames . ';'
             . ' \\Tests\\Support\\Database\\SqliteSwapFaults::$afterRename = static function (string $from, string $to) use ($folder, &$left): void {'
             . ' if (str_starts_with(str_replace(\'\\\\\', \'/\', $to), $folder) && --$left === 0) { exit(9); } };'
-            . ' $kernel->handle(new \\App\\Web\\Http\\Request(\'POST\', ' . var_export(RestoreOfferGate::ACTION_PATH, true) . ', [],'
-            . ' [\'Content-Type\' => \'application/x-www-form-urlencoded\'],'
-            . ' [\'form_token\' => $match[1] ?? \'\', \'backup\' => ' . var_export(self::BACKUP, true) . ', \'understood\' => \'1\']));';
+            . ' $GLOBALS[\'argv\'] = ' . var_export(['restore-in-background.php', ...BackgroundRestoreLauncher::arguments(BackgroundRestoreKind::Offer, self::BACKUP)], true) . ';'
+            . ' $_SERVER[\'argv\'] = $GLOBALS[\'argv\'];'
+            . ' require ' . var_export($repository . '/bin/restore-in-background.php', true) . ';';
         $process = proc_open([PHP_BINARY, '-r', $code], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         self::assertIsResource($process);
         $output = (string) stream_get_contents($pipes[1]) . (string) stream_get_contents($pipes[2]);

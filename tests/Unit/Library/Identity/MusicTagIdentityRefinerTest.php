@@ -112,33 +112,35 @@ final class MusicTagIdentityRefinerTest extends TestCase
     public function testARelinkedItemIsMarkedAnEntryItem(): void
     {
         $db = $this->libraryDb->getDb();
-        // A track whose number the scan could not read gets its own item, marked dedicated.
-        $db->exec("INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) VALUES (1, 1, 1, 'dedicated', '{$this->now}', '{$this->now}')");
+        // A track whose number the scan could not read has a line with no links yet.
+        $db->exec("INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) VALUES (1, 1, 1, 'media', '{$this->now}', '{$this->now}')");
         $this->seedFile(10, 1, '/lib/Artist/Album/Everything.flac', 'flac');
         $this->seedMusic(10, disc: 1, track: 5, title: 'Everything', mbRecording: 'rec-5');
 
         self::assertSame(1, $this->refiner()->refineFiles([10])->getValue());
 
         self::assertSame((string) $this->tagEntryId(5), $this->scalar('SELECT group_concat(media_entry_id) FROM media_entry_items WHERE media_item_id = 1'));
-        self::assertSame('entry', $this->scalar('SELECT kind FROM media_items WHERE id = 1'), 'An item a junction row names is an entry item.');
+        self::assertSame('media', $this->scalar('SELECT kind FROM media_items WHERE id = 1'), 'A song\'s line stays a line of media once it holds its track.');
     }
 
     /**
-     * A song on the title's own item, as a library once read as movies leaves it, takes its track
-     * alone. The cover stays with the title, and nothing is deleted.
+     * A song on a line with no links, as a library once read as movies leaves it, takes its track
+     * alone. The cover, on a line of its own that names no video, stays with the title, and
+     * nothing is deleted.
      */
     public function testACoverDoesNotFollowASongOntoItsTrack(): void
     {
         $db = $this->libraryDb->getDb();
-        $db->exec("INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) VALUES (1, 1, 1, 'title', '{$this->now}', '{$this->now}')");
+        $db->exec("INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) VALUES (1, 1, 1, 'media', '{$this->now}', '{$this->now}')");
+        $db->exec("INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) VALUES (2, 1, 1, 'companion', '{$this->now}', '{$this->now}')");
         $this->seedFile(10, 1, '/lib/Artist/Album/01 - A.flac', 'flac');
-        $this->seedFile(11, 1, '/lib/Artist/Album/cover.jpg', 'jpg');
+        $this->seedFile(11, 2, '/lib/Artist/Album/cover.jpg', 'jpg');
         $this->seedMusic(10, disc: 1, track: 1, title: 'A');
 
         self::assertSame(1, $this->refiner()->refineFiles([10])->getValue());
 
         self::assertSame('1', $this->scalar('SELECT media_item_id FROM media_files WHERE id = 10'), 'The song keeps its item.');
-        self::assertSame('title', $this->scalar('SELECT mi.kind FROM media_files mf JOIN media_items mi ON mi.id = mf.media_item_id WHERE mf.id = 11'));
+        self::assertSame('2', $this->scalar('SELECT media_item_id FROM media_files WHERE id = 11'), 'The cover keeps its own line.');
         self::assertSame('0', $this->scalar('SELECT COUNT(*) FROM media_files mf JOIN media_entry_items mei ON mei.media_item_id = mf.media_item_id WHERE mf.id = 11'));
         self::assertSame('2', $this->scalar('SELECT COUNT(*) FROM media_files WHERE deleted_at IS NULL'));
         self::assertSame('2', $this->scalar('SELECT COUNT(*) FROM media_items'));
@@ -148,7 +150,7 @@ final class MusicTagIdentityRefinerTest extends TestCase
     public function testACoverLinkedBeforeToATrackThatIsRightIsLeftAlone(): void
     {
         $db = $this->libraryDb->getDb();
-        $db->exec("INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) VALUES (1, 1, 1, 'entry', '{$this->now}', '{$this->now}')");
+        $db->exec("INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) VALUES (1, 1, 1, 'media', '{$this->now}', '{$this->now}')");
         $db->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (101, 5, 1, 1, '{$this->now}', '{$this->now}')");
         $this->linkItemEntry(101, 1, 1);
         $this->seedFile(10, 1, '/lib/Artist/Album/01 - A.flac', 'flac');

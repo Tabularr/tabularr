@@ -65,6 +65,20 @@ final class NewSubtitleGreenCheckTest extends TestCase
         self::assertSame([['Language not checked', 'Tabularr cannot recognize text in Klingon, so it could not check the language of this subtitle.']], self::muted($alerts));
     }
 
+    /**
+     * A subtitle with no visible text has no language to check, as Check Actual Subtitle Language
+     * says of it, so the row shows Blank subtitle in place of the green check.
+     */
+    public function testABlankSubtitleTakesTheGreenCheckAway(): void
+    {
+        $language = new SubtitleTextLanguage(LanguageTagVerdict::Blank, 'English', '', '');
+        $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(0, $language), SpeechCheckExamples::late(40));
+
+        self::assertFalse($alerts->isQuiet(), 'The language check had no text to read.');
+        self::assertNotSame(0, $alerts->kinds & NewSubtitleAlertKind::NotAllChecked->bit());
+        self::assertSame([['Blank subtitle', 'The subtitle is blank, so it has no language to check.']], self::muted($alerts));
+    }
+
     /** A subtitle whose text the cleaner read but the language check never did has no language check behind it. */
     public function testASubtitleWhoseLanguageWasNeverCheckedShowsNoGreenCheck(): void
     {

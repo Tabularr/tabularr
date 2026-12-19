@@ -58,8 +58,18 @@ class JoinableStackReader
         if ($item === null) {
             return self::found(JoinableStack::problem(JoinableStackProblem::NotIndexed));
         }
-        $kind = RowCast::string($item['kind'] ?? '');
-        if (!in_array($kind, [MediaItemKind::TITLE, MediaItemKind::ENTRY], true)) {
+        $linked = $this->mediaIdentityRepository->findEntryIdsForItem(RowCast::int($item['id'] ?? null))->log($this->resultHandler, __METHOD__);
+        if ($linked->isFailure()) {
+            return Result::databaseFailure('The database did not answer for the episodes of the file')->withCause($linked);
+        }
+        // A film's video and an episode's stack, and a video nothing identified or an extra does not.
+        $onEpisodes = $linked->getValue() !== [];
+        $title = $this->mediaIdentityRepository->findTitleById(RowCast::int($item['media_title_id'] ?? null))->log($this->resultHandler, __METHOD__);
+        if ($title->isFailure()) {
+            return Result::databaseFailure('The database did not answer for the title of the file')->withCause($title);
+        }
+        $isMovie = RowCast::string($title->getValue()['kind'] ?? '') === MediaKind::Movie->titleKind();
+        if (RowCast::string($item['kind'] ?? '') !== MediaItemKind::MEDIA || (!$onEpisodes && !$isMovie)) {
             return self::found(JoinableStack::problem(JoinableStackProblem::NoStack));
         }
 
@@ -94,7 +104,7 @@ class JoinableStackReader
         $indexed = [];
         $items = [];
         foreach ($titleFiles->getValue() as $file) {
-            if ($file['item_kind'] === $kind) {
+            if ($file['item_kind'] === MediaItemKind::MEDIA && $file['item_linked'] === $onEpisodes) {
                 $indexed[PathNormalizer::normalize($file['file_path'])] = $file['item_part'];
                 $items[PathNormalizer::normalize($file['file_path'])] = $file['media_item_id'];
             }

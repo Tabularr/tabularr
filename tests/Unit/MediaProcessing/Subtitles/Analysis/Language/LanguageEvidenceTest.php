@@ -15,7 +15,7 @@ final class LanguageEvidenceTest extends TestCase
     public function testTheValuesAreStable(): void
     {
         self::assertSame(
-            ['sufficient', 'too_short', 'mixed', 'close', 'unrecognized'],
+            ['sufficient', 'too_short', 'mixed', 'close', 'unrecognized', 'blank'],
             array_map(static fn(LanguageEvidence $evidence): string => $evidence->value, LanguageEvidence::cases()),
         );
     }

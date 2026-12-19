@@ -390,7 +390,7 @@ final class DesktopOpener
             exit [TabularrReveal]::Show('__PATH__')
             POWERSHELL;
 
-        $script = str_replace('__PATH__', str_replace("'", "''", $path), $script);
+        $script = str_replace('__PATH__', PowerShellLiteral::escape($path), $script);
 
         // UTF-16LE with no byte-order mark is the encoding -EncodedCommand decodes, and a
         // mark would land in the script as a leading character PowerShell cannot parse.

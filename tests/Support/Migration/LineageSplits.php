@@ -16,13 +16,21 @@ use Tests\Support\Logging\SpyLogger;
  */
 final class LineageSplits
 {
-    /** @return array{ok: bool, message: string, counts: array<string, int>|null, peak: int} */
-    public static function runRolledBack(string $path): array
+    /**
+     * Splits as V355FileLineages does, or, with `$sideFilesApart`, as V358SideFileLines does, which
+     * gives each side file a line of its own over every item.
+     *
+     * @return array{ok: bool, message: string, counts: array<string, int>|null, peak: int}
+     */
+    public static function runRolledBack(string $path, bool $sideFilesApart = false): array
     {
         $db = new SqliteConnection($path);
         $db->exec('BEGIN IMMEDIATE');
         $runner = new SqliteStatementRunner($db, new SpyLogger());
-        $split = (new FileLineageSplit($runner, new LineageStatements($runner), sideFilesApart: false))->run('2026-12-18 12:00:00');
+        $split = $sideFilesApart
+            ? new FileLineageSplit($runner, new LineageStatements($runner), sideFilesApart: true, scope: FileLineageSplit::SCOPE_ALL)
+            : new FileLineageSplit($runner, new LineageStatements($runner), sideFilesApart: false);
+        $split = $split->run('2026-12-18 12:00:00');
         $db->exec('ROLLBACK');
         $db->close();
 

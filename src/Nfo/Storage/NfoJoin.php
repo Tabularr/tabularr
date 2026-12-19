@@ -67,7 +67,7 @@ class NfoJoin
             }
             $video = $found->getValue();
             // An extra's file says nothing of its movie.
-            $isMovie = $role === NfoRole::Movie && ($video['kind'] ?? null) === MediaItemKind::TITLE;
+            $isMovie = $role === NfoRole::Movie && ($video['kind'] ?? null) === MediaItemKind::MEDIA;
             $title = Result::successWithNullableInt($isMovie || $role === NfoRole::Episode ? $video['title'] ?? null : null, '', LogLevel::Debug);
         }
         if ($title->isFailure()) {

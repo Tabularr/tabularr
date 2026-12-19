@@ -16,12 +16,16 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatement;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Files\CueSheet;
 use App\Core\Files\FileTypeService;
+use App\Core\Files\FolderCase;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Library\Files\MediaWriteTransaction;
 
@@ -49,6 +53,13 @@ use App\Library\Files\MediaWriteTransaction;
  * would merge tracks. An enrichment field is filled only when the entry column is still NULL,
  * so a value the merge set from a higher-precedence source such as Lidarr or Plex is kept,
  * except on a track a song just moved onto alone, which takes that song's tags.
+ *
+ * A whole album in one audio file with a cue sheet beside it, `Album.flac` and `Album.cue`, holds
+ * every track the sheet lists, so the file's line links each of them, in the sheet's order, and the
+ * sheet's line names the file's line, which gives it the same tracks. The sheet's titles fill the
+ * names of tracks that have none. Such a file is decided by its sheet and never by its tags, which
+ * name the album and at most one track. {@see refineCueSheetTitles()} decides the albums with a cue
+ * sheet among the titles a scan changed, so a sheet added beside a file already read is read too.
  *
  * {@see refineFiles()} decides the albums of the files the mediainfo step just tagged.
  * {@see refineTitles()} decides the albums a media server pass found numbered differently.
@@ -133,6 +144,75 @@ class MusicTagIdentityRefiner
     }
 
     /**
+     * Decides the albums among the titles `$mediaTitleIds` a scan changed that hold a cue sheet, so a
+     * sheet added beside a whole-album file an earlier scan read gives the file its tracks. A title
+     * that holds no cue sheet costs one indexed read for all of them together.
+     *
+     * @param list<int> $mediaTitleIds
+     * @return Result<int> number of files reconciled
+     */
+    public function refineCueSheetTitles(array $mediaTitleIds): Result
+    {
+        $ids = array_values(array_unique(array_filter($mediaTitleIds, static fn(int $id): bool => $id > 0)));
+        if ($ids === []) {
+            return Result::successWithInt(0, 'No title to read cue sheets of.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $titles = $this->titlesWithCueSheets(null, $ids);
+        if ($titles->isFailure()) {
+            return $titles;
+        }
+        $reconciled = 0;
+        foreach ($titles->getValue() as $titleId) {
+            $reconciled += $this->refineTitle($titleId, []);
+        }
+
+        return Result::successWithInt($reconciled, 'Cue sheets read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The albums that hold a live cue sheet and a live audio file in one folder, among the titles of
+     * the files `$mediaFileIds`, or the titles `$mediaTitleIds`, or every album when both are null.
+     *
+     * @param list<int>|null $mediaFileIds
+     * @param list<int>|null $mediaTitleIds
+     * @return Result<list<int>>
+     */
+    private function titlesWithCueSheets(?array $mediaFileIds, ?array $mediaTitleIds): Result
+    {
+        $params = [':title_kind' => [MediaKind::Music->titleKind(), SQLITE3_TEXT]];
+        $scope = '';
+        $ids = array_values($mediaFileIds ?? $mediaTitleIds ?? []);
+        if (($mediaFileIds !== null || $mediaTitleIds !== null) && $ids === []) {
+            return Result::successWithArray([]);
+        }
+        if ($mediaFileIds !== null && $ids !== []) {
+            $in = SqlFragment::placeholders($ids, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+            $params += $in->bindings;
+            $scope = ' AND cue.directory IN (SELECT f.directory FROM media_files f WHERE f.id IN (' . $in->sql . '))';
+        } elseif ($ids !== []) {
+            $in = SqlFragment::placeholders($ids, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+            $params += $in->bindings;
+            $scope = ' AND i.media_title_id IN (' . $in->sql . ')';
+        }
+        /* sql-identifier: the scope is a literal predicate built above, with every value bound */
+        $titles = $this->runner->fetchAll(
+            "SELECT /* bulk-read-allow: the albums with a cue sheet, a few in a library */ DISTINCT i.media_title_id AS title_id
+               FROM media_files cue
+               JOIN media_items i ON i.id = cue.media_item_id
+               JOIN media_titles t ON t.id = i.media_title_id AND t.kind = :title_kind
+              WHERE cue.deleted_at IS NULL AND lower(cue.file_extension) = 'cue'" . $scope . '
+              ORDER BY i.media_title_id',
+            $params,
+            'albums with cue sheets',
+            LogCategory::forClass(self::class),
+        );
+
+        return $titles->isFailure()
+            ? $titles
+            : Result::successWithArray(array_map(static fn(array $row): int => RowCast::int($row['title_id'] ?? null), $titles->getValue()));
+    }
+
+    /**
      * @param non-empty-list<int>|null $mediaFileIds Null asks for a whole-library sweep.
      * @param (callable(int): void)|null $onProgress Called once per batch with the running count
      *        of candidates examined, including rows it skips. A sweep whose rows are all skipped
@@ -151,6 +231,16 @@ class MusicTagIdentityRefiner
         $examined = 0;
         /** @var array<int, true> $decidedTitles */
         $decidedTitles = [];
+        // An album with a cue sheet beside the files is decided first, because its whole-album file
+        // carries no track tag and would never be a candidate of the tags.
+        $cueTitles = $this->titlesWithCueSheets($mediaFileIds, null);
+        if ($cueTitles->isFailure()) {
+            return $cueTitles;
+        }
+        foreach ($cueTitles->getValue() as $titleId) {
+            $decidedTitles[$titleId] = true;
+            $reconciled += $this->refineTitle($titleId, array_fill_keys($mediaFileIds ?? [], true));
+        }
 
         // It keyset-paginates by media_files.id, so a whole-library sweep never holds more than
         // one bounded batch in memory. A reconciled row drops out of the needs-work predicate and
@@ -287,16 +377,17 @@ class MusicTagIdentityRefiner
      */
     private function refineTitle(int $titleId, array $candidateFileIds): int
     {
-        $songs = $this->loadSongs($titleId);
+        [$cuedFiles, $cued] = $this->applyCueSheets($titleId);
+        $songs = array_diff_key($this->loadSongs($titleId), $cuedFiles);
         if ($songs === []) {
-            return 0;
+            return $cued;
         }
         $positions = AlbumTrackNumbers::decide(array_map(
             static fn(array $song): AlbumTrackFile => $song['facts'],
             array_values($songs),
         ));
         if ($positions === []) {
-            return 0;
+            return $cued;
         }
 
         $now = DbClock::now();
@@ -384,17 +475,156 @@ class MusicTagIdentityRefiner
 
         if (!$outcome instanceof Result || $outcome->isFailure()) {
             $this->logger->warning('Refine failed for album ' . $titleId . ': ' . ($outcome instanceof Result ? $outcome->getMessage() : 'transaction failed.'), LogCategory::forClass(self::class));
-            return 0;
+            return $cued;
         }
 
-        return $count;
+        return $count + $cued;
+    }
+
+    /**
+     * Links each whole-album file of the album to the tracks its cue sheet lists, in the sheet's
+     * order, fills the names of those tracks that have none from the sheet, and names the file in the
+     * line of a sheet that describes it alone. A sheet that cannot be read, a file two sheets describe,
+     * and a sheet that lists a track twice decide nothing, so nothing is linked by a guess. A sheet
+     * that lists one track for each of the album's files, as a sheet of a rip split into tracks does,
+     * decides nothing either, because the tags name those tracks.
+     *
+     * @return array{array<int, true>, int} The files the sheets decide, and how many of them were relinked.
+     */
+    private function applyCueSheets(int $titleId): array
+    {
+        $category = LogCategory::forClass(self::class);
+        $rows = $this->runner->fetchAll(
+            "SELECT f.id AS file_id, f.file_path AS path, f.filename AS name, f.file_extension AS extension, f.media_item_id AS line_id
+               FROM media_files f JOIN media_items i ON i.id = f.media_item_id
+              WHERE i.media_title_id = :title_id AND f.deleted_at IS NULL
+                AND (lower(f.file_extension) = 'cue' OR i.kind = 'media')
+              ORDER BY f.id",
+            [':title_id' => [$titleId, SQLITE3_INTEGER]],
+            'album cue sheets',
+            $category,
+        );
+        if ($rows->isFailure() || $rows->getValue() === []) {
+            return [[], 0];
+        }
+        $sheets = [];
+        $audio = [];
+        foreach ($rows->getValue() as $row) {
+            $extension = strtolower(RowCast::string($row['extension'] ?? ''));
+            $file = [
+                'id' => RowCast::int($row['file_id'] ?? null), 'path' => PathNormalizer::normalize(RowCast::string($row['path'] ?? '')),
+                'name' => RowCast::string($row['name'] ?? ''), 'line' => RowCast::int($row['line_id'] ?? null),
+            ];
+            if ($extension === 'cue') {
+                $sheets[] = $file;
+            } elseif (FileTypeService::isPrimaryAudioExtension($extension)) {
+                $audio[dirname($file['path'])][] = $file;
+            }
+        }
+        /** @var array<int, array{line: int, tracks: list<array{number: int, title: ?string}>, disc: int, sheet_line: int, sheet_files: int}> $plans */
+        $plans = [];
+        /** @var array<int, true> $contested */
+        $contested = [];
+        foreach ($sheets as $sheetFile) {
+            $folder = dirname($sheetFile['path']);
+            if (!isset($audio[$folder])) {
+                continue;
+            }
+            $sheet = CueSheet::read($sheetFile['path']);
+            if ($sheet->isFailure()) {
+                $this->logger->verbose('Could not read the cue sheet ' . LogText::path($sheetFile['path']) . ': ' . $sheet->getMessage(), $category);
+                continue;
+            }
+            $ignoresCase = FolderCase::ignoresCase($folder, [$sheetFile['name']]);
+            $key = static fn(string $name): string => FolderCase::key($name, $ignoresCase);
+            $described = [];
+            foreach ($audio[$folder] as $file) {
+                $tracks = $sheet->getValue()->fileFor($file['name'], $sheetFile['name'], $key);
+                $numbers = array_column($tracks ?? [], 'number');
+                if ($tracks === null || count($tracks) < 2 || count($numbers) !== count(array_unique($numbers))) {
+                    continue;
+                }
+                if (isset($plans[$file['id']])) {
+                    $contested[$file['id']] = true;
+                }
+                $described[$file['id']] = ['line' => $file['line'], 'tracks' => $tracks, 'disc' => $sheet->getValue()->disc, 'sheet_line' => $sheetFile['line']];
+            }
+            foreach ($described as $fileId => $plan) {
+                $plans[$fileId] = $plan + ['sheet_files' => count($described)];
+            }
+        }
+        $plans = array_diff_key($plans, $contested);
+        if ($plans === []) {
+            return [[], 0];
+        }
+
+        $now = DbClock::now();
+        $relinked = 0;
+        $outcome = $this->mediaWriteTransaction->run(function () use ($titleId, $plans, $now, &$relinked, $category): Result {
+            $relinked = 0;
+            foreach ($plans as $plan) {
+                $volumeId = $this->mediaIdentityRepository->findOrCreateMediaVolume($titleId, $plan['disc'], $now);
+                if ($volumeId < 1) {
+                    return Result::databaseFailure('could not resolve the disc of a cue sheet.')->withCategory($category);
+                }
+                $entryIds = [];
+                foreach ($plan['tracks'] as $track) {
+                    $entryId = $this->mediaIdentityRepository->findOrCreateMediaEntry($titleId, $volumeId, $track['number'], $now);
+                    if ($entryId === null || $entryId < 1) {
+                        return Result::databaseFailure('could not resolve a track of a cue sheet.')->withCategory($category);
+                    }
+                    $entryIds[] = $entryId;
+                    if ($track['title'] !== null && !$this->enrichEntryName($entryId, $track['title'], $now)) {
+                        return Result::databaseFailure('could not name a track of a cue sheet.')->withCategory($category);
+                    }
+                }
+                $current = $this->mediaIdentityRepository->findEntryIdsForItem($plan['line']);
+                if ($current->isFailure()) {
+                    return $current;
+                }
+                if ($current->getValue() !== $entryIds) {
+                    $linked = $this->mediaIdentityRepository->replaceItemEntryLinks($plan['line'], $titleId, $entryIds, $now);
+                    if ($linked->isFailure()) {
+                        return $linked;
+                    }
+                    $relinked++;
+                }
+                if ($plan['sheet_files'] === 1) {
+                    $named = $this->mediaIdentityRepository->nameSideFileVideo($plan['sheet_line'], $plan['line'], $now);
+                    if ($named->isFailure()) {
+                        return $named;
+                    }
+                }
+            }
+
+            return Result::success('cue sheets applied.', LogLevel::Debug)->withCategory($category);
+        });
+        if (!$outcome instanceof Result || $outcome->isFailure()) {
+            $this->logger->warning('Could not apply the cue sheets of album ' . $titleId . ': ' . ($outcome instanceof Result ? $outcome->getMessage() : 'transaction failed.'), $category);
+
+            return [[], 0];
+        }
+
+        return [array_fill_keys(array_keys($plans), true), $relinked];
+    }
+
+    /** Fills the name of the track `$entryId` from a cue sheet where it has none. */
+    private function enrichEntryName(int $entryId, string $name, string $now): bool
+    {
+        return $this->runner->execute(
+            'UPDATE media_entries SET name = :name, updated_at = :now WHERE id = :entry_id AND name IS NULL',
+            [':name' => [$name, SQLITE3_TEXT], ':now' => [$now, SQLITE3_TEXT], ':entry_id' => [$entryId, SQLITE3_INTEGER]],
+            'name a track from its cue sheet',
+            LogCategory::forClass(self::class),
+        )->isSuccess();
     }
 
     /**
      * The album's songs that can be decided: live primary audio files with a tags row, each
-     * the only song of its item. `companions` are the live files on the item that carry no media.
+     * the only song of its line. A side file has a line of its own, which follows the song's line
+     * onto its track when it names the song and stays where it is otherwise, so no side file moves here.
      *
-     * @return array<int, array{item_id: int, companions: list<int>, facts: AlbumTrackFile, track_title: ?string, disc_subtitle: ?string,
+     * @return array<int, array{item_id: int, facts: AlbumTrackFile, track_title: ?string, disc_subtitle: ?string,
      *     mb_recording: ?string, mb_track: ?string, mb_work: ?string, duration: ?float}>
      */
     private function loadSongs(int $titleId): array
@@ -418,14 +648,6 @@ class MusicTagIdentityRefiner
         );
         if ($result->isFailure()) {
             return [];
-        }
-        /** @var array<int, list<int>> $companions by item */
-        $companions = [];
-        foreach ($result->getValue() as $row) {
-            $extension = RowCast::string($row['extension'] ?? '');
-            if ($extension !== '' && !FileTypeService::isPrimaryMediaExtension($extension)) {
-                $companions[RowCast::int($row['item_id'] ?? null)][] = RowCast::int($row['file_id'] ?? null);
-            }
         }
         $rows = array_values(array_filter(
             $result->getValue(),
@@ -453,7 +675,6 @@ class MusicTagIdentityRefiner
             $duration = RowCast::nullableFloat($row['duration_seconds'] ?? null);
             $songs[$fileId] = [
                 'item_id' => RowCast::int($row['item_id'] ?? null),
-                'companions' => $companions[RowCast::int($row['item_id'] ?? null)] ?? [],
                 // The disc defaults to 1, which matches Plex's parentIndex and prevents split
                 // volumes.
                 'facts' => new AlbumTrackFile(
@@ -558,7 +779,7 @@ class MusicTagIdentityRefiner
      * Links a song's item to the track at its position, creating the track when none is there,
      * and moves the song's server rows along. Returns the failure, or null.
      *
-     * @param array{item_id: int, companions: list<int>, ...} $song
+     * @param array{item_id: int, ...} $song
      * @param array{disc: int, track: int} $position
      * @param array{entries: array<string, int>, links: array<int, list<int>>, holders: array<int, int>, members: array<int, array<int, true>>} $layout
      * @param array<int, int> $moved
@@ -581,9 +802,6 @@ class MusicTagIdentityRefiner
         if ($relink->isFailure()) {
             return 'relink: ' . $relink->getMessage();
         }
-        if ($song['companions'] !== [] && !$this->moveToTitleItem($titleId, $song['companions'], $now)) {
-            return 'could not move the companion files.';
-        }
         foreach ($current as $oldEntryId) {
             $layout['holders'][$oldEntryId] = max(0, ($layout['holders'][$oldEntryId] ?? 0) - 1);
             unset($layout['members'][$oldEntryId][$itemId]);
@@ -597,33 +815,6 @@ class MusicTagIdentityRefiner
         $moved[$fileId] = $entryId;
 
         return null;
-    }
-
-    /**
-     * Moves files onto the title's own item, found or created. The song's item is an entry item
-     * by now, so it is never the one found.
-     *
-     * @param list<int> $fileIds
-     */
-    private function moveToTitleItem(int $titleId, array $fileIds, string $now): bool
-    {
-        $titleItem = $this->mediaIdentityRepository->findOrCreateTitleItem($titleId, 1, $now);
-        if ($titleItem->isFailure()) {
-            return false;
-        }
-        foreach ($fileIds as $fileId) {
-            $moved = $this->runner->execute(
-                'UPDATE media_files SET media_item_id = :item_id WHERE id = :file_id',
-                [':item_id' => [$titleItem->getValue(), SQLITE3_INTEGER], ':file_id' => [$fileId, SQLITE3_INTEGER]],
-                'move companion to the title',
-                LogCategory::forClass(self::class),
-            );
-            if ($moved->isFailure()) {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     /**

@@ -58,7 +58,7 @@ final class TitleColumnValues
         'calc_title.total_duration' => 'SELECT y.t AS id, SUM(y.d) AS v FROM (SELECT k.title_id AS t, MAX(x.d) AS d'
             . ' FROM (SELECT f.media_item_id AS m, MAX(g.duration) AS d FROM mediainfo_general_tracks g'
             . ' CROSS JOIN media_files f ON f.id = g.media_file_id WHERE f.deleted_at IS NULL GROUP BY f.media_item_id) x'
-            . " CROSS JOIN ({{IDENTITY_ITEMS}}) k ON k.id = x.m WHERE k.kind <> '" . MediaItemKind::EXTRA . "' GROUP BY k.title_id, k.identity_key) y GROUP BY y.t",
+            . ' CROSS JOIN ({{IDENTITY_ITEMS}}) k ON k.id = x.m WHERE k.extra_id IS NULL GROUP BY k.title_id, k.identity_key) y GROUP BY y.t',
     ];
 
     /** The other columns over a title's files, as an aggregate of its live files `f` and, where it reads one, of a file's track `g`. */
@@ -256,11 +256,17 @@ final class TitleColumnValues
         return self::normalized(self::column($columnKey) ?? []);
     }
 
-    /** The condition that a file's item is its title's own rather than an extra. */
+    /**
+     * The condition that a video's line is its title's own rather than an extra's: a line of its
+     * episodes or tracks, a film's line, or a line nothing identified in a title none of whose lines
+     * links an episode or a track yet.
+     */
     public static function ownItemSql(string $item): string
     {
-        return "({$item}.kind IN ('" . MediaItemKind::ENTRY . "', '" . MediaItemKind::TITLE . "') OR ({$item}.kind = '" . MediaItemKind::DEDICATED . "'"
-            . " AND NOT EXISTS (SELECT 1 FROM media_items e WHERE e.media_title_id = {$item}.media_title_id AND e.kind = '" . MediaItemKind::ENTRY . "')))";
+        return "({$item}.kind = '" . MediaItemKind::MEDIA . "'"
+            . " AND (EXISTS (SELECT 1 FROM media_entry_items l WHERE l.media_item_id = {$item}.id)"
+            . " OR NOT EXISTS (SELECT 1 FROM media_items e WHERE e.media_title_id = {$item}.media_title_id"
+            . " AND EXISTS (SELECT 1 FROM media_entry_items el WHERE el.media_item_id = e.id))))";
     }
 
     /**

@@ -217,6 +217,11 @@ class ReportUnitTracker
         $this->resolvedCount++;
         $state = ReportUnitState::worstOf($tally);
         $this->runTally = $this->runTally->plus($state->tab());
+        // A unit's tab is the worst of its files', so a title that changed one file and deferred
+        // another ends deferred, and the tally counts it among the units that also changed.
+        if ($tally->of(TaskMonitorTab::Changed) > 0 && OutcomeTally::setsChangesAside($state->tab())) {
+            $this->runTally = $this->runTally->plusAlsoChanged();
+        }
         $report = $this->reports[$unitId] ?? null;
         if ($report === null && $state === ReportUnitState::Deferred && isset($this->holds[$unitId])) {
             $report = self::heldBy(...$this->holds[$unitId]);

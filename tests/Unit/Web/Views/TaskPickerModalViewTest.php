@@ -24,9 +24,11 @@ final class TaskPickerModalViewTest extends TestCase
             self::assertLessThan($frame, (int) strpos($configure, $outside), $outside);
             self::assertStringContainsString($outside, $configure);
         }
-        foreach (['id="task-picker-preset-bar"', 'data-preset-says', 'id="task-picker-saved-banner"', 'id="task-picker-reset-all"', 'data-run-mode-host', 'id="task-picker-option-fields"'] as $inside) {
+        foreach (['id="task-picker-preset-bar"', 'data-preset-says', 'id="task-picker-saved-banner"', 'id="task-picker-reset-all"', 'id="task-picker-option-fields"'] as $inside) {
             self::assertGreaterThan($frame, (int) strpos($configure, $inside), $inside);
         }
+        $frameMarkup = substr($configure, (int) $frame, (int) strpos($configure, 'class="modal-footer') - (int) $frame);
+        self::assertStringNotContainsString('run-mode-host', $frameMarkup, 'The Live and Dry Run switch still has a place in the frame.');
         self::assertGreaterThan((int) strpos($configure, 'id="task-picker-option-fields"'), (int) strpos($configure, 'id="task-picker-summary"'));
     }
 
@@ -42,6 +44,23 @@ final class TaskPickerModalViewTest extends TestCase
             self::assertStringNotContainsString($gone, $footer);
         }
         self::assertStringContainsString('id="task-picker-launch-status"', $footer);
+    }
+
+    /**
+     * Whether to dry run is decided at the moment of running, after the options, so the Live and Dry
+     * Run switch takes its place in the footer, left of Cancel, after the status line and before the
+     * buttons that run, which the tab order follows. Back stays first.
+     */
+    public function testTheRunModeSwitchSitsInTheFooterLeftOfCancel(): void
+    {
+        $configure = $this->configureStep();
+        $footer = substr($configure, (int) strpos($configure, 'class="modal-footer'));
+        $host = strpos($footer, 'id="task-picker-run-mode-host"');
+        self::assertNotFalse($host, 'The footer has no place for the Live and Dry Run switch.');
+        self::assertLessThan($host, (int) strpos($footer, 'data-action="task-picker.back"'));
+        self::assertLessThan($host, (int) strpos($footer, 'id="task-picker-launch-status"'));
+        self::assertLessThan((int) strpos($footer, 'data-action="task-picker.close"'), $host);
+        self::assertStringContainsString('task-picker-footer-run-mode', $footer);
     }
 
     /** The markup of the configure step alone. */

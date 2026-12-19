@@ -546,9 +546,10 @@ class MediaFileLifecycleRepository
     }
 
     /**
-     * Registers a produced sidecar under the source file's media item.
-     * An earlier live row at the destination is soft-deleted in the same transaction.
-     * The source file remains untouched.
+     * Registers a file a task produced beside the source file, on the line `$lineId` where the caller
+     * gives one, as it does for a side file, which has a line of its own, and on the source file's line
+     * otherwise. An earlier live row at the destination is soft-deleted in the same transaction, and
+     * the source file remains untouched.
      *
      * @param string|null $edgeHashBinary The produced file's edge hash, or null when it cannot be read.
      * @return Result<array{new_media_file_id: int}>
@@ -558,6 +559,7 @@ class MediaFileLifecycleRepository
         string  $newPath,
         string  $now,
         ?string $edgeHashBinary,
+        ?int    $lineId = null,
     ): Result {
         $sourceRead = $this->mediaFileRepository->findFileById($sourceMediaFileId);
         if ($sourceRead->isFailure()) {
@@ -570,7 +572,9 @@ class MediaFileLifecycleRepository
             );
         }
 
-        $mediaItemId = $sourceFile->mediaItemId;
+        // A file the task adds has a line of its own, which the caller gives, and a file whose source
+        // has no line the caller could read goes on the source's item.
+        $mediaItemId = $lineId ?? $sourceFile->mediaItemId;
         if ($mediaItemId < 1) {
             return Result::databaseFailure('Invalid media_item_id on source record.');
         }

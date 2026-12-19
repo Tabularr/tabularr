@@ -161,7 +161,7 @@ final class RereadNamesReadsThePathSettingTest extends TestCase
         foreach (self::NAMES as $index => $name) {
             $itemId = $firstItemId + $index;
             $this->db->exec(sprintf(
-                "INSERT INTO media_items (id, media_title_id, kind) VALUES (%d, %d, 'dedicated')",
+                "INSERT INTO media_items (id, media_title_id, kind) VALUES (%d, %d, 'media')",
                 $itemId,
                 $titleId,
             ));

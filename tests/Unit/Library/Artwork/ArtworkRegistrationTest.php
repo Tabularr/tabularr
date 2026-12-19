@@ -49,7 +49,7 @@ final class ArtworkRegistrationTest extends LibraryMutationDatabaseTest
         $registrar = $this->registrar($kind);
         $registered = $registrar->register($path, $title);
         self::assertNotNull($registered);
-        self::assertSame([['kind' => 'title']], $this->rows('SELECT kind FROM media_items'));
+        self::assertSame([['kind' => 'companion']], $this->rows('SELECT kind FROM media_items'));
         self::assertSame([['kind' => $kind->titleKind()]], $this->rows('SELECT kind FROM media_titles'));
         self::assertSame([], $this->rows('SELECT * FROM media_entries'));
         self::assertSame([], $this->rows('SELECT * FROM media_volumes'));

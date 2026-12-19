@@ -480,7 +480,7 @@ final class WindowsDataDeletionTest extends TestCase
         $hash = str_repeat('a1', 20);
         $runtime = [
             'admin-port.json', 'boot-banner.pid', 'boot-error.log', 'migrate.log', 'worker-bootstrap.log', 'embedded-text-extract.log',
-            'notification-worker.log', 'script-task-probe.log', 'restore-report.json', 'Caddyfile', 'shutdown-intent', 'refused-start',
+            'notification-worker.log', 'script-task-probe.log', 'restore-report.json', \App\Backup\Recovery\BackgroundRestore::FILE_NAME, \App\Backup\Recovery\BackgroundRestore::LOCK_NAME, \App\Backup\Recovery\BackgroundRestore::CLAIM_NAME, \App\Backup\Recovery\BackgroundRestoreLauncher::LOG_FILE_NAME, 'Caddyfile', 'shutdown-intent', 'refused-start',
             'supervisor.lock', 'provision-preflight.out', 'provision-preflight.err', PortChangeNotice::FILE_NAME, 'startup-issue.txt',
             'database-recovery-form', 'database-recovery-code', 'database-recovery-attempts', 'database-recovery-account',
             PowerIntentFile::FILE_NAME, PowerIntentFile::FILE_NAME . '.tray-4120.tmp', StopRecord::FILE_NAME, MigrationLock::FILE_NAME,

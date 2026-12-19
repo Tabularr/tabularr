@@ -113,6 +113,41 @@
     margin: 0;
 }
 
+/* Run Task's switch sits in the footer, left of Cancel, with a thin divider after it, so the
+   choice of how to run reads apart from the buttons that run. */
+.task-picker-footer-run-mode {
+    display: flex;
+    align-items: center;
+    padding-right: var(--space-4);
+    border-right: 1px solid var(--border);
+}
+
+.task-picker-footer-run-mode:empty {
+    display: none;
+}
+
+.task-picker-footer-run-mode > .task-picker-run-mode {
+    margin: 0;
+}
+
+/* Below the compact tier the dialog is too narrow for a message beside the switch and the
+   buttons, which would leave the message a column a few words wide. The end group then takes
+   the width beside Back, so it never drops below Back, and a message takes a row of its own
+   in it above the switch and the buttons, while Back stays level with the buttons. */
+@media (width < 960px) {
+    .task-picker-dialog .modal-footer__actions {
+        flex: 1 1 0;
+    }
+
+    .task-picker-dialog .modal-footer__actions > .inline-status {
+        flex-basis: 100%;
+    }
+
+    .task-picker-back-btn {
+        align-self: flex-end;
+    }
+}
+
 .task-picker-panels {
     flex: 1 1 auto;
     min-height: 0;
@@ -402,9 +437,9 @@
     transition: border-color 0.15s, background 0.15s;
 }
 
-/* A row on the Recently Used tray takes a faint share of the tray's tint and a faint accent
-   edge, so the tray reads as set apart from the categories below. It comes before the hover
-   rule, which wins over it by order. */
+/* A row on the Recently Used tray takes the tray's own accent wash over its card and the tray's
+   accent edge, so the tray and its rows read as one panel set apart from the categories below.
+   It comes before the hover rule, which wins over it by order and lays its wash over this one. */
 .task-picker-category--recent .task-picker-tile {
     border-color: var(--task-picker-recent-border);
     background-color: var(--task-picker-recent-bg);
@@ -423,9 +458,15 @@
     cursor: not-allowed;
 }
 
+/* Under the pointer a disabled row keeps its own ground, the card or the Recently Used wash,
+   and takes no hover wash or hover edge. */
 .task-picker-tile.is-disabled:hover {
-    background: var(--bg-surface);
+    background-image: none;
     border-color: var(--border);
+}
+
+.task-picker-category--recent .task-picker-tile.is-disabled:hover {
+    border-color: var(--task-picker-recent-border);
 }
 
 .task-picker-tile-icon {

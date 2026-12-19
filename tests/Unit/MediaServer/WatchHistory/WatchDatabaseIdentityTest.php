@@ -19,7 +19,7 @@ final class WatchDatabaseIdentityTest extends WatchHistoryDatabaseTest
         $saved = $this->current();
 
         self::assertTrue($this->holds($saved));
-        $this->exec("INSERT INTO media_items (media_title_id, kind, created_at, updated_at) VALUES (1, 'entry', '2026-11-25 08:00:00', '2026-11-25 08:00:00')");
+        $this->exec("INSERT INTO media_items (media_title_id, kind, created_at, updated_at) VALUES (1, 'media', '2026-11-25 08:00:00', '2026-11-25 08:00:00')");
         self::assertTrue($this->holds($saved), 'A database that grew since is the same one.');
         $this->installation = 'fedcba9876543210';
         self::assertFalse($this->holds($saved));
@@ -36,7 +36,7 @@ final class WatchDatabaseIdentityTest extends WatchHistoryDatabaseTest
 
     public function testADatabaseThatHasNotNumberedThatFarIsAnOlderOne(): void
     {
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (400, 1, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (400, 1, 'media', '" . self::NOW . "', '" . self::NOW . "')");
         $saved = $this->current();
         $this->exec('DELETE FROM media_items WHERE id = 400');
         $this->exec("UPDATE sqlite_sequence SET seq = 301 WHERE name = 'media_items'");

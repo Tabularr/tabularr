@@ -255,7 +255,7 @@ final class MatcherCalibrationTest extends LibraryMutationDatabaseTest
     private function title(int $id, string $path, string $kind): void
     {
         $this->exec("INSERT INTO media_titles (id, title_path, kind, created_at, updated_at) VALUES ({$id}, '{$path}', '{$kind}', '" . self::NOW . "', '" . self::NOW . "')");
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$id}, {$id}, 'title', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$id}, {$id}, 'media', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec("INSERT INTO media_files (media_item_id, library_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ({$id}, 1, '{$path}/a.mkv', 'a.mkv', 'mkv', 1, 1, '" . self::NOW . "')");
     }
 }

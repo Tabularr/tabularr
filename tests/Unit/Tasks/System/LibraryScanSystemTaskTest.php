@@ -760,8 +760,10 @@ final class LibraryScanSystemTaskTest extends TestCase
         $scanner->method('changedTitlePaths')->willReturn(['/lib/Show', '/lib/Nfo']);
         $scanner->method('moveDestinations')->willReturn(['/lib/Old' => ['/lib/Show']]);
         $scanner->method('sidecarOnlyTitlePaths')->willReturn(['/lib/Nfo']);
+        $scanner->method('heldMoveDestinations')->willReturn([]);
+        $scanner->method('goneFiles')->willReturn(['/lib/Gone/Gone.mkv']);
         $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
-        $broadcaster->expects(self::once())->method('afterScanLedger')->with(['/lib/Show', '/lib/Nfo'], 'watch', ['/lib/Old' => ['/lib/Show']], ['/lib/Nfo']);
+        $broadcaster->expects(self::once())->method('afterScanLedger')->with(['/lib/Show', '/lib/Nfo'], 'watch', ['/lib/Old' => ['/lib/Show']], ['/lib/Nfo'], [], ['/lib/Gone/Gone.mkv']);
         $task = $this->createTask(scanner: $scanner, broadcaster: $broadcaster);
 
         $result = $task->execute(

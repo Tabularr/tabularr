@@ -23,7 +23,7 @@ final class MediaServerTargetRepositoryItemsOnEntryTest extends TestCase
         $this->setUpSatelliteDatabase();
         $this->seedTitleChain(1, '/media/Show', '/media/Show/S01E01.mkv');
         $this->db()->exec("INSERT INTO media_entries (media_volume_id, media_title_id, number, created_at, updated_at) VALUES (1, 1, 2, '" . self::NOW . "', '" . self::NOW . "')");
-        $this->db()->exec("UPDATE media_items SET kind = 'entry' WHERE id = 1");
+        $this->db()->exec("UPDATE media_items SET kind = 'media' WHERE id = 1");
         $this->link(1, 1, 1);
     }
 
@@ -53,7 +53,7 @@ final class MediaServerTargetRepositoryItemsOnEntryTest extends TestCase
 
     private function item(): int
     {
-        $this->db()->exec("INSERT INTO media_items (media_title_id, part_number, kind, created_at, updated_at) VALUES (1, 1, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->db()->exec("INSERT INTO media_items (media_title_id, part_number, kind, created_at, updated_at) VALUES (1, 1, 'media', '" . self::NOW . "', '" . self::NOW . "')");
 
         return $this->db()->lastInsertRowID();
     }

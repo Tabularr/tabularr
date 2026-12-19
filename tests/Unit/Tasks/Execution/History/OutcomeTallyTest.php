@@ -57,6 +57,22 @@ final class OutcomeTallyTest extends TestCase
         self::assertSame([], OutcomeTally::fromStored(null)->counts);
     }
 
+    /** A unit that changed a file and ended deferred counts apart from the tabs, and the stored shape keeps it. */
+    public function testTheUnitsThatAlsoChangedRoundTripApartFromTheTabs(): void
+    {
+        $tally = new OutcomeTally()->plus(TaskMonitorTab::Deferred, 2)->plus(TaskMonitorTab::Changed)->plusAlsoChanged();
+
+        self::assertSame(3, $tally->total());
+        self::assertSame(2, $tally->changedUnits());
+        self::assertSame('{"deferred":2,"changed":1,"also_changed":1}', $tally->toJson());
+        self::assertSame(1, OutcomeTally::fromStored($tally->toJson())->alsoChanged);
+        self::assertSame(3, OutcomeTally::fromStored($tally->toJson())->total());
+        self::assertTrue(OutcomeTally::setsChangesAside(TaskMonitorTab::Deferred));
+        self::assertTrue(OutcomeTally::setsChangesAside(TaskMonitorTab::Skipped));
+        self::assertFalse(OutcomeTally::setsChangesAside(TaskMonitorTab::Failed));
+        self::assertFalse(OutcomeTally::setsChangesAside(TaskMonitorTab::Changed));
+    }
+
     public function testAUnitTakesTheStateOfItsWorstFile(): void
     {
         $failedOne = new OutcomeTally()->plus(TaskMonitorTab::Changed, 19)->plus(TaskMonitorTab::Failed);

@@ -146,7 +146,7 @@ final class WatchHistoryTest extends WatchHistoryDatabaseTest
         $save = $this->save();
 
         $this->exec("UPDATE media_files SET deleted_at = '" . self::NOW . "', deleted_reason = 'changed' WHERE id = 101");
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (199, 1, 'dedicated', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (199, 1, 'media', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (1010, 199, 1, 1, '" . self::NOW . "')");
         $this->dbFile(199, 199, 'S01E01 better.mkv', 6101);
         unset($this->server->items['5101']);

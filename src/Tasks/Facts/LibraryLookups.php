@@ -50,9 +50,9 @@ final readonly class LibraryLookups
     }
 
     /**
-     * The paths of the other live files of the file's media item, newest first. The list is
-     * empty when the path has no live row or its media item names no episode, so a file whose
-     * episode did not resolve has no siblings. It is empty too when the database did not answer,
+     * The paths of the other live files of the episodes the file holds, its copies and their side
+     * files among them, newest first. The list is empty when the path has no live row or its line
+     * names no episode, so a file whose episode did not resolve has no siblings. It is empty too when the database did not answer,
      * which the database layer logs, so a run then names no tracked twin for the file and still
      * says that the media manager does not track it.
      *
@@ -71,8 +71,12 @@ final readonly class LibraryLookups
         }
 
         $ownId = RowCast::int($row['media_file_id'] ?? null);
+        $siblings = $this->mediaFileRepository->findLiveFilesOfIdentity($mediaItemId);
+        if ($siblings->isFailure()) {
+            return [];
+        }
         $paths = [];
-        foreach ($this->mediaFileRepository->findLiveFilesByMediaItemId($mediaItemId) as $sibling) {
+        foreach ($siblings->getValue() as $sibling) {
             if ($sibling['id'] !== $ownId) {
                 $paths[] = $sibling['file_path'];
             }

@@ -125,7 +125,7 @@ final class StyleWhenQueryBuilderTest extends TestCase
         foreach ([
             "INSERT INTO connections (id, config_key, name, type) VALUES (3, 'tmdb', 'TMDB', 'themoviedb')",
             "INSERT INTO media_titles (id, title_path, kind, title, created_at, updated_at) VALUES (1, '/one', 'series', 'One', {$now}), (2, '/two', 'movie', 'Two', {$now})",
-            "INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (1, 1, 'entry', {$now}), (2, 2, 'title', {$now})",
+            "INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (1, 1, 'media', {$now}), (2, 2, 'media', {$now})",
             "INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES
                 (1, 1, '/a', 'a', 'mkv', 1, 0, '2026-01-01'), (2, 1, '/b', 'b', 'mkv', 1, 0, '2026-01-01'),
                 (3, 2, '/c', 'c', 'mkv', 1, 0, '2026-01-01'), (4, NULL, '/d', 'd', 'mkv', 1, 0, '2026-01-01')",

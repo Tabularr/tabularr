@@ -44,7 +44,7 @@ final class AbsoluteEpisodeLinksTest extends LibraryMutationDatabaseTest
             $this->rows('SELECT media_item_id, media_entry_id, position FROM media_entry_items ORDER BY media_item_id, position'),
         ));
         self::assertSame(
-            [$boxer => MediaItemKind::ENTRY, $both => MediaItemKind::ENTRY, $road => MediaItemKind::ENTRY, $unheld => MediaItemKind::DEDICATED, $numbered => MediaItemKind::DEDICATED],
+            [$boxer => MediaItemKind::MEDIA, $both => MediaItemKind::MEDIA, $road => MediaItemKind::MEDIA, $unheld => MediaItemKind::MEDIA, $numbered => MediaItemKind::MEDIA],
             array_column($this->rows('SELECT id, kind FROM media_items ORDER BY id'), 'kind', 'id'),
             'A number no episode holds, and a name that holds its own episode, join nothing here.',
         );
@@ -64,7 +64,7 @@ final class AbsoluteEpisodeLinksTest extends LibraryMutationDatabaseTest
 
         self::assertSame([1001], $this->links()->linkTitle(1, self::NOW)->getValue());
         self::assertSame(
-            [$long => MediaItemKind::ENTRY, $year => MediaItemKind::DEDICATED, $resolution => MediaItemKind::DEDICATED],
+            [$long => MediaItemKind::MEDIA, $year => MediaItemKind::MEDIA, $resolution => MediaItemKind::MEDIA],
             array_column($this->rows('SELECT id, kind FROM media_items ORDER BY id'), 'kind', 'id'),
         );
     }
@@ -75,7 +75,7 @@ final class AbsoluteEpisodeLinksTest extends LibraryMutationDatabaseTest
         $video = $this->video(1, 'Hajime no Ippo (2000) - 076 - Either.mkv');
 
         self::assertSame([], $this->links()->linkTitle(1, self::NOW)->getValue());
-        self::assertSame(MediaItemKind::DEDICATED, $this->rows("SELECT kind FROM media_items WHERE id = {$video}")[0]['kind']);
+        self::assertSame(MediaItemKind::MEDIA, $this->rows("SELECT kind FROM media_items WHERE id = {$video}")[0]['kind']);
     }
 
     private function links(): AbsoluteEpisodeLinks
@@ -85,7 +85,7 @@ final class AbsoluteEpisodeLinksTest extends LibraryMutationDatabaseTest
 
     private function video(int $titleId, string $name): int
     {
-        $this->exec("INSERT INTO media_items (media_title_id, kind, created_at, updated_at) VALUES ({$titleId}, 'dedicated', 'n', 'n')");
+        $this->exec("INSERT INTO media_items (media_title_id, kind, created_at, updated_at) VALUES ({$titleId}, 'media', 'n', 'n')");
         $item = (int) $this->db->lastInsertRowID();
         $path = str_replace("'", "''", '/tv/Ippo/' . $name);
         $file = str_replace("'", "''", $name);

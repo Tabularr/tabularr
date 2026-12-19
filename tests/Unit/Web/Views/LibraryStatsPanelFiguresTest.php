@@ -52,6 +52,16 @@ final class LibraryStatsPanelFiguresTest extends TestCase
         self::assertStringContainsString('Nothing in the last 30 days', self::render(['title_count' => 0, 'file_count' => 0, 'total_size_bytes' => 0, 'recently_added_title_count_30d' => 0], ['tmdb']));
     }
 
+    public function testTheDrawerOfALibraryNotCountedYetSaysSoInPlaceOfNoAddedDate(): void
+    {
+        $notCounted = self::render([], ['tmdb'], true);
+        $counted = self::render(['title_count' => 0, 'file_count' => 0, 'total_size_bytes' => 0], ['tmdb']);
+
+        self::assertStringContainsString('<p class="library-stats-drawer__note">Not counted yet</p>', $notCounted);
+        self::assertStringNotContainsString('Nothing in the library carries an added date yet.', $notCounted);
+        self::assertStringContainsString('Nothing in the library carries an added date yet.', $counted);
+    }
+
     public function testAHeaderWithoutAStripOfPostersMarksItsRow(): void
     {
         $nothingAdded = self::render(['title_count' => 0, 'file_count' => 0, 'total_size_bytes' => 0], ['tmdb']);

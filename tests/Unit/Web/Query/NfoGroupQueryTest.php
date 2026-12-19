@@ -32,13 +32,13 @@ final class NfoGroupQueryTest extends LibraryMutationDatabaseTest
         $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (10, 1, 1, 'n', 'n')");
         foreach ([1, 2, 3, 4] as $number) {
             $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES ({$number}, 10, 1, {$number}, 'n', 'n')");
-            $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$number}, 1, 'entry', 'n', 'n')");
+            $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$number}, 1, 'media', 'n', 'n')");
             $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES ({$number}, {$number}, 1, 1, 'n')");
             $this->media($number, $number, "/tv/Show/S1/E{$number}.mkv");
         }
         $this->media(5, 1, '/tv/Show/S1/E1.srt');
         foreach ([20 => 2, 30 => 3] as $item => $title) {
-            $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$item}, {$title}, 'title', 'n', 'n')");
+            $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$item}, {$title}, 'media', 'n', 'n')");
         }
         // Two versions of a film: one with a file of its own, one with a release's text file beside movie.nfo.
         $this->media(21, 20, '/m/Film (2001)/Film 1080p.mkv');
@@ -154,7 +154,7 @@ final class NfoGroupQueryTest extends LibraryMutationDatabaseTest
     {
         $this->exec("INSERT INTO media_titles (id, title_path, kind, created_at, updated_at) VALUES (4, '/music/Band/One', 'album', 'n', 'n'), (5, '/music/Band/Two', 'album', 'n', 'n')");
         foreach ([40 => 4, 50 => 5] as $item => $title) {
-            $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$item}, {$title}, 'entry', 'n', 'n')");
+            $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$item}, {$title}, 'media', 'n', 'n')");
         }
         $this->media(41, 40, '/music/Band/One/01.flac');
         $this->media(42, 40, '/music/Band/One/cover.jpg');

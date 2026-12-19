@@ -151,7 +151,8 @@ $shelfHasPoster = array_filter($shelf, static fn(array $item): bool => trim(Cast
 // posters come from instead of showing a row of blank tiles. MediaInfo and NFO files bring no artwork.
 $artworkSources = array_diff($enabledProviderServices, ['mediainfo', 'nfo']);
 // Until Update Library Statistics counts the library the payload holds no figures, so the shelf
-// says it is not counted yet and shows nothing else, rather than state a count that has not run.
+// and the drawer's place for the Added chart say it is not counted yet and show nothing else,
+// rather than state a count that has not run.
 $notCountedYet = $isStale && !array_key_exists('file_count', $stats);
 $showArtworkHint = !$notCountedYet && !$backdrop->hasArtwork() && !$shelfHasPoster && $artworkSources === [];
 
@@ -718,6 +719,8 @@ $libraryComputeUrl = '/partials/library-panel/compute';
                                 </p>
                             </div>
                         </div>
+                    <?php elseif ($notCountedYet): ?>
+                        <p class="library-stats-drawer__note">Not counted yet</p>
                     <?php else: ?>
                         <p class="library-stats-drawer__note">Nothing in the library carries an added date yet. A media manager or media server dates each title once it is linked.</p>
                     <?php endif; ?>

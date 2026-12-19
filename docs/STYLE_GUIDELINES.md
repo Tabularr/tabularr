@@ -772,10 +772,11 @@ role offers gets a component token in `tokens.css`, never a mix in its own style
 - `--task-status-*-bg` and `--task-status-*-border` are the wash and edge of each run state,
   for the task card's status badge.
 - `--task-picker-recent-bg` and `--task-picker-recent-border` are the ground and edge of a task
-  row on the Run Task dialog's Recently Used tray. The dark theme gives the row about a third
-  of the tray's 5% accent tint and the tray's faint accent edge, so the tray reads as set
-  apart from the category list, and the light theme keeps the card and `--border`, because
-  its tray already stands out. A row's hover draws over both.
+  row on the Run Task dialog's Recently Used tray: the tray's own 5% accent wash over the card
+  and the tray's faint accent edge, in every theme, so the tray and its rows read as one panel
+  set apart from the category list. A row's hover lays `--bg-hover`, the accent at 8%, over
+  that ground, so a hovered row stays a step stronger, and a disabled row keeps the ground and
+  the edge under the pointer.
 - `--header-control-bg-hover` and `--header-control-border-hover` are a control on artwork
   under the pointer or open, such as the details panel's title menu. The picture has no
   surface for an item state, so they lift the header text's color behind the glyph.

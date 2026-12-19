@@ -72,7 +72,7 @@ final class ProcessedFileLineageMoveIdentityTest extends LibraryMutationDatabase
         $destination = $this->moveOnDisk($this->beta . '/in-1.avi', $this->obrien . '/in-1.avi');
 
         self::assertSame(21, $this->itemAfterMovingFile100To($destination), 'The moved file belongs to the title it was moved into.');
-        self::assertSame([['media_title_id' => 2, 'kind' => 'title']], $this->rows('SELECT media_title_id, kind FROM media_items WHERE id = 21'));
+        self::assertSame([['media_title_id' => 2, 'kind' => 'media']], $this->rows('SELECT media_title_id, kind FROM media_items WHERE id = 21'));
         self::assertSame(
             [['id' => 100, 'media_item_id' => 10, 'deleted_reason' => 'moved']],
             $this->rows('SELECT id, media_item_id, deleted_reason FROM media_files WHERE id = 100'),
@@ -195,7 +195,7 @@ final class ProcessedFileLineageMoveIdentityTest extends LibraryMutationDatabase
         $cleaner = self::createStub(RegenerableFileDataCleaner::class);
         $cleaner->method('purgeByMediaFileIds')->willReturn(Result::successWithArray([], '', LogLevel::Debug));
 
-        return new ProcessedFileLineageService($lifecycle, $this->logger, $cleaner, $results, $edgeHashes, $follower, $registrar, $titlePaths, new \Tests\Support\MediaInfo\RecordingMediaInfoHistory());
+        return new ProcessedFileLineageService($lifecycle, $this->logger, $cleaner, $results, $edgeHashes, $follower, $registrar, $titlePaths, new \Tests\Support\MediaInfo\RecordingMediaInfoHistory(), self::createStub(\App\Library\Identity\MediaIdentityRepository::class));
     }
 
     private function seedMovie(int $id, string $titlePath): void
@@ -206,7 +206,7 @@ final class ProcessedFileLineageMoveIdentityTest extends LibraryMutationDatabase
             \SQLite3::escapeString($titlePath),
         ));
         $this->exec(sprintf(
-            "INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) VALUES (%d, %d, 1, 'title', '2026-01-01 00:00:00', '2026-01-01 00:00:00')",
+            "INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) VALUES (%d, %d, 1, 'media', '2026-01-01 00:00:00', '2026-01-01 00:00:00')",
             $id * 10,
             $id,
         ));

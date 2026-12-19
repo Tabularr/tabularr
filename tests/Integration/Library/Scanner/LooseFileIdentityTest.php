@@ -132,7 +132,8 @@ final class LooseFileIdentityTest extends TestCase
             'Movies/Heat.1995.1080p.BluRay.x264-GROUP.mkv'    => 'Movies/Heat.1995.1080p.BluRay.x264-GROUP.mkv',
             'Movies/notes.txt'                                => null,
         ], $this->fileTitles());
-        self::assertSame(1, RowCast::int($this->value("SELECT COUNT(DISTINCT f.media_item_id) FROM media_files f WHERE f.file_path LIKE '%/Alien (1979)%'")), 'The side files share the film\'s item.');
+        self::assertSame(5, RowCast::int($this->value("SELECT COUNT(DISTINCT f.media_item_id) FROM media_files f WHERE f.file_path LIKE '%/Alien (1979)%'")), 'Each file has a line of its own.');
+        self::assertSame(1, RowCast::int($this->value("SELECT COUNT(DISTINCT COALESCE(i.video_item_id, i.id)) FROM media_files f JOIN media_items i ON i.id = f.media_item_id WHERE f.file_path LIKE '%/Alien (1979)%'")), 'The line of each side file names the film\'s line.');
     }
 
     /** An Other path keeps a title for each file, because nothing there says which files belong together. */
@@ -192,7 +193,7 @@ final class LooseFileIdentityTest extends TestCase
         $now = '2026-12-01 00:00:00';
         $this->db->exec("INSERT INTO media_titles (title, title_normalized, title_path, kind, created_at, updated_at) VALUES ('Alien en', 'alien en', '" . $subtitle . "', 'movie', '{$now}', '{$now}')");
         $oldTitle = RowCast::int($this->db->lastInsertRowID());
-        $this->db->exec("INSERT INTO media_items (media_title_id, part_number, kind, created_at, updated_at) VALUES ({$oldTitle}, 1, 'title', '{$now}', '{$now}')");
+        $this->db->exec("INSERT INTO media_items (media_title_id, part_number, kind, created_at, updated_at) VALUES ({$oldTitle}, 1, 'media', '{$now}', '{$now}')");
         $this->db->exec('UPDATE media_files SET media_item_id = ' . RowCast::int($this->db->lastInsertRowID()) . " WHERE id = {$subtitleRow}");
 
         $stats = $this->scan();
@@ -232,19 +233,20 @@ final class LooseFileIdentityTest extends TestCase
     }
 
     /**
-     * When a path set from Other to Movie gives a title its kind, the scan places the title's files
-     * again: the film, its earlier version, and its subtitle end on the title's own item, and the
-     * film's dedicated item stays as an item with no file.
+     * When a path set from Other to Movie gives a title its kind, the film and its earlier version
+     * keep the line of versions they had, because a film's line links no episode, as a line under
+     * Other links none, and the subtitle written after it takes a line of its own that names the
+     * film's line.
      */
-    public function testAFilmMadeUnderOtherMovesToItsTitlesItemWhenThePathBecomesMovie(): void
+    public function testAFilmMadeUnderOtherKeepsItsLineWhenThePathBecomesMovie(): void
     {
         $this->openLibrary();
         $film = $this->writeAt($this->other . '/The Quiet Harbor (2020)/The Quiet Harbor (2020).mkv');
         $this->scan();
         $this->rewrite($film);
         $this->scan();
-        $dedicated = $this->itemsByPath()['Other/The Quiet Harbor (2020)/The Quiet Harbor (2020).mkv'];
-        self::assertSame('dedicated', $this->value('SELECT kind FROM media_items WHERE id = ' . $dedicated));
+        $line = $this->itemsByPath()['Other/The Quiet Harbor (2020)/The Quiet Harbor (2020).mkv'];
+        self::assertSame('media', $this->value('SELECT kind FROM media_items WHERE id = ' . $line));
         $itemsBefore = RowCast::int($this->value('SELECT COUNT(*) FROM media_items'));
 
         $this->types['Other'] = 'movie';
@@ -253,12 +255,11 @@ final class LooseFileIdentityTest extends TestCase
         $this->scan();
 
         $items = $this->itemsByPath();
-        self::assertSame($items['Other/The Quiet Harbor (2020)/The Quiet Harbor (2020).mkv'], $items['Other/The Quiet Harbor (2020)/The Quiet Harbor (2020).en.srt'], 'The film and its subtitle share the title item.');
-        self::assertSame('title', $this->value('SELECT kind FROM media_items WHERE id = ' . $items['Other/The Quiet Harbor (2020)/The Quiet Harbor (2020).mkv']));
-        self::assertSame(0, RowCast::int($this->value('SELECT COUNT(*) FROM media_files WHERE media_item_id = ' . $dedicated)), 'The earlier version left the dedicated item with the film.');
-        self::assertSame(1, RowCast::int($this->value('SELECT COUNT(*) FROM media_items WHERE id = ' . $dedicated)), 'The dedicated item stays.');
-        self::assertGreaterThanOrEqual($itemsBefore, RowCast::int($this->value('SELECT COUNT(*) FROM media_items')), 'No item was deleted.');
-        self::assertSame(2, RowCast::int($this->value('SELECT COUNT(*) FROM media_files WHERE media_item_id = ' . $items['Other/The Quiet Harbor (2020)/The Quiet Harbor (2020).mkv'] . " AND file_path LIKE '%.mkv'")), 'Both versions of the film are on one item.');
+        self::assertSame($line, $items['Other/The Quiet Harbor (2020)/The Quiet Harbor (2020).mkv'], 'The film keeps its line.');
+        self::assertSame($line, $this->videoLineOf($items['Other/The Quiet Harbor (2020)/The Quiet Harbor (2020).en.srt']), 'The subtitle goes with the film.');
+        self::assertSame('companion', $this->value('SELECT kind FROM media_items WHERE id = ' . $items['Other/The Quiet Harbor (2020)/The Quiet Harbor (2020).en.srt']));
+        self::assertSame($itemsBefore + 1, RowCast::int($this->value('SELECT COUNT(*) FROM media_items')), 'Only the subtitle\'s line is new.');
+        self::assertSame(2, RowCast::int($this->value('SELECT COUNT(*) FROM media_files WHERE media_item_id = ' . $line . " AND file_path LIKE '%.mkv'")), 'Both versions of the film are on one line.');
 
         $after = $this->itemsByPath();
         $this->scan();
@@ -289,7 +290,8 @@ final class LooseFileIdentityTest extends TestCase
         $two = $items['Other/Tide Watch (2021)/Season 01/Tide Watch (2021) - S01E02.mkv'];
         self::assertSame(['1x1'], $this->episodesOf($one));
         self::assertSame(['1x2'], $this->episodesOf($two));
-        self::assertSame($one, $items['Other/Tide Watch (2021)/Season 01/Tide Watch (2021) - S01E01.en.srt'], 'The subtitle joins its episode.');
+        self::assertSame($one, $this->videoLineOf($items['Other/Tide Watch (2021)/Season 01/Tide Watch (2021) - S01E01.en.srt']), 'The subtitle goes with its episode\'s video.');
+        self::assertSame(['1x1'], $this->episodesOf($items['Other/Tide Watch (2021)/Season 01/Tide Watch (2021) - S01E01.en.srt']));
         foreach ([$before['Other/Tide Watch (2021)/Season 01/Tide Watch (2021) - S01E01.mkv'], $before['Other/Tide Watch (2021)/Season 01/Tide Watch (2021) - S01E02.mkv']] as $old) {
             self::assertSame(1, RowCast::int($this->value('SELECT COUNT(*) FROM media_items WHERE id = ' . $old)), 'The dedicated item stays.');
             self::assertSame(0, RowCast::int($this->value('SELECT COUNT(*) FROM media_files WHERE media_item_id = ' . $old)));
@@ -390,7 +392,7 @@ final class LooseFileIdentityTest extends TestCase
         $this->writeAt($this->movies . '/Alien (1979).nfo');
         $this->scan();
         $before = $this->rows('SELECT id, file_path, media_item_id FROM media_files WHERE deleted_at IS NULL ORDER BY id');
-        self::assertSame(1, RowCast::int($this->value('SELECT COUNT(DISTINCT media_item_id) FROM media_files')), 'The side files joined the film.');
+        self::assertSame(1, RowCast::int($this->value('SELECT COUNT(DISTINCT COALESCE(i.video_item_id, i.id)) FROM media_files f JOIN media_items i ON i.id = f.media_item_id')), 'The side files went with the film.');
 
         $failing = self::createStub(MediaIdentityRepository::class);
         $failing->method('findTitlePathsNamed')->willReturn(Result::databaseFailure('The database is locked.'));
@@ -441,7 +443,8 @@ final class LooseFileIdentityTest extends TestCase
         $items = $this->itemsByPath();
         self::assertSame(['1x4', '1x5'], $this->episodesOf($items[$storm]));
         self::assertSame(['1x6', '1x7'], $this->episodesOf($items[$calm]));
-        self::assertSame($items[$storm], $items['Shows/Tide Watch (2021)/Season 01/Tide Watch (2021) - S01E04E05 - Storm.en.srt'], 'The subtitle moves with its video.');
+        self::assertSame($items[$storm], $this->videoLineOf($items['Shows/Tide Watch (2021)/Season 01/Tide Watch (2021) - S01E04E05 - Storm.en.srt']), 'The subtitle goes with its video.');
+        self::assertSame(['1x4', '1x5'], $this->episodesOf($items['Shows/Tide Watch (2021)/Season 01/Tide Watch (2021) - S01E04E05 - Storm.en.srt']), 'The subtitle\'s line holds what its video\'s holds.');
         self::assertSame($before[$pilot], $items[$pilot], 'A name that always read as two episodes stays where it is.');
         self::assertSame(2, $stats->getRelinked(), 'Each video moves its own line onto its episodes, and the subtitle on that line goes with it.');
         self::assertSame($rows, $this->rows('SELECT id, file_path FROM media_files ORDER BY id'), 'Every file keeps its row and no row was written.');
@@ -494,7 +497,7 @@ final class LooseFileIdentityTest extends TestCase
         $items = $this->itemsByPath();
         self::assertSame(['1x4', '1x5'], $this->episodesOf($items[$storm]));
         self::assertSame($firstItem, $items[$storm], 'The file keeps its line of versions.');
-        self::assertSame($items[$storm], $items[$subtitle]);
+        self::assertSame($items[$storm], $this->videoLineOf($items[$subtitle]));
         $countsAfter = $this->rows($counted);
         $countsAfter[0]['(SELECT COUNT(*) FROM media_entries)'] = RowCast::int($countsAfter[0]['(SELECT COUNT(*) FROM media_entries)']) - 1;
         self::assertSame($countsBefore, $countsAfter, 'Only the entry of episode 5 is new, and no row is lost or written twice.');
@@ -598,7 +601,7 @@ final class LooseFileIdentityTest extends TestCase
         $now = '2026-12-01 00:00:00';
         $this->db->exec("INSERT INTO media_titles (title, title_normalized, title_path, kind, created_at, updated_at) VALUES ('Echo - cd3', 'echo cd3', '" . $this->movies . "/Echo (2005) - cd3.mkv', 'movie', '{$now}', '{$now}')");
         $split = RowCast::int($this->db->lastInsertRowID());
-        $this->db->exec("INSERT INTO media_items (media_title_id, part_number, kind, created_at, updated_at) VALUES ({$split}, 1, 'title', '{$now}', '{$now}')");
+        $this->db->exec("INSERT INTO media_items (media_title_id, part_number, kind, created_at, updated_at) VALUES ({$split}, 1, 'media', '{$now}', '{$now}')");
         $this->db->exec('UPDATE media_files SET media_item_id = ' . RowCast::int($this->db->lastInsertRowID()) . " WHERE filename IN ('Echo (2005) - cd3.mkv', 'Echo (2005) - cd3.en.srt')");
 
         self::assertSame(2, $this->scan()->getRelinked());
@@ -671,7 +674,7 @@ final class LooseFileIdentityTest extends TestCase
         $now = '2026-12-01 00:00:00';
         $this->db->exec("INSERT INTO media_titles (title, title_normalized, title_path, kind, created_at, updated_at) VALUES ('Dune - cd2', 'dune cd2', '" . $this->movies . "/Dune (1984) - cd2.mkv', 'movie', '{$now}', '{$now}')");
         $oldTitle = RowCast::int($this->db->lastInsertRowID());
-        $this->db->exec("INSERT INTO media_items (media_title_id, part_number, kind, created_at, updated_at) VALUES ({$oldTitle}, 1, 'title', '{$now}', '{$now}')");
+        $this->db->exec("INSERT INTO media_items (media_title_id, part_number, kind, created_at, updated_at) VALUES ({$oldTitle}, 1, 'media', '{$now}', '{$now}')");
         $this->db->exec('UPDATE media_files SET media_item_id = ' . RowCast::int($this->db->lastInsertRowID()) . " WHERE id = {$partRow}");
 
         $stats = $this->scan();
@@ -919,6 +922,12 @@ final class LooseFileIdentityTest extends TestCase
     private function titleNames(): array
     {
         return array_map(static fn(array $row): string => RowCast::string($row['title']), $this->rows('SELECT title FROM media_titles ORDER BY title_path'));
+    }
+
+    /** The line of the video that line `$lineId` goes with, which is the line itself for a video. */
+    private function videoLineOf(int $lineId): int
+    {
+        return RowCast::int($this->value('SELECT COALESCE(video_item_id, id) FROM media_items WHERE id = ' . $lineId));
     }
 
     /** The part number of item `$itemId`. */

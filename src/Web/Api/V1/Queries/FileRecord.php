@@ -15,11 +15,22 @@ use App\Core\Utils\RowCast;
  */
 final readonly class FileRecord
 {
-    /** The columns {@see fromRow()} reads, with `f` for the file and `mi` for its item. */
-    public const string COLUMNS = 'f.id, f.media_item_id, f.library_id, f.file_path, f.filename, f.file_extension,
+    /**
+     * The columns {@see fromRow()} reads, with `f` for the file and `mi` for its item. The role keeps
+     * the values `api/openapi.yaml` publishes, read from the line: a film's extra and its side files
+     * are `extra`, a line that links an episode or a track is `entry`, a film's own line and a side
+     * file that links nothing are `title`, and a video that links nothing outside a film is
+     * `dedicated`.
+     */
+    public const string COLUMNS = "f.id, f.media_item_id, f.library_id, f.file_path, f.filename, f.file_extension,
         f.file_size, f.file_mtime, f.created_at, f.deleted_at, f.deleted_reason,
-        mi.media_title_id, mi.kind AS item_kind, mi.part_number,
-        (SELECT l.config_key FROM libraries l WHERE l.id = f.library_id) AS library_key';
+        mi.media_title_id, mi.part_number,
+        CASE WHEN mi.id IS NULL THEN NULL
+             WHEN mi.media_title_extra_id IS NOT NULL THEN 'extra'
+             WHEN EXISTS (SELECT 1 FROM media_entry_items mei WHERE mei.media_item_id = mi.id) THEN 'entry'
+             WHEN mi.kind = 'companion' OR (SELECT t.kind FROM media_titles t WHERE t.id = mi.media_title_id) = 'movie' THEN 'title'
+             ELSE 'dedicated' END AS item_kind,
+        (SELECT l.config_key FROM libraries l WHERE l.id = f.library_id) AS library_key";
 
     /** The FROM clause {@see COLUMNS} reads. */
     public const string FROM = 'media_files f LEFT JOIN media_items mi ON mi.id = f.media_item_id';

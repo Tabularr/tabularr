@@ -98,15 +98,19 @@ final class FilmPartStackResolutionTest extends TestCase
         self::assertSame($early, $this->itemOfFile($replaced));
     }
 
-    public function testACompanionRidesThePartWhoseStemItExtends(): void
+    /** A side file goes with the part whose name it extends, and a poster names no part. */
+    public function testASideFileGoesWithThePartWhoseStemItExtends(): void
     {
         $title = $this->root . '/Sherlock Jr. (1924)';
         $titleId = $this->title($title);
         $this->arrive($titleId, $title, 'Sherlock Jr. (1924) - cd1.mkv');
         $two = $this->arrive($titleId, $title, 'Sherlock Jr. (1924) - cd2.mkv');
 
-        self::assertSame($two, $this->arrive($titleId, $title, 'Sherlock Jr. (1924) - cd2.en.srt'));
-        self::assertSame(1, $this->partOf($this->arrive($titleId, $title, 'poster.jpg')));
+        $subtitle = $this->arrive($titleId, $title, 'Sherlock Jr. (1924) - cd2.en.srt');
+        $poster = $this->arrive($titleId, $title, 'poster.jpg');
+
+        self::assertSame([$two, 2], [$this->videoOf($subtitle), $this->partOf($subtitle)]);
+        self::assertSame([0, 1], [$this->videoOf($poster), $this->partOf($poster)]);
     }
 
     public function testALonePartTwoInItsTitleIsTheWholeFilm(): void
@@ -175,6 +179,14 @@ final class FilmPartStackResolutionTest extends TestCase
         self::assertNotFalse($insert->execute());
 
         return (int) $db->lastInsertRowID();
+    }
+
+    /** The line of the video the side file's line `$itemId` names, or 0 where it names none. */
+    private function videoOf(int $itemId): int
+    {
+        $row = $this->mainDatabase()->getDb()->querySingle('SELECT video_item_id FROM media_items WHERE id = ' . $itemId, true);
+
+        return is_array($row) ? RowCast::int($row['video_item_id'] ?? 0) : 0;
     }
 
     private function partOf(int $itemId): int

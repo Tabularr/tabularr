@@ -46,7 +46,7 @@ final class V327TitleAddedDatesFromFilesTest extends TestCase
         $this->exec("INSERT INTO media_titles (id, title_path, created_at, updated_at) VALUES
             (1, '/m/A', 'now', 'now'), (2, '/m/B', 'now', 'now'), (3, '/m/C', 'now', 'now')");
         $this->exec("INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) VALUES
-            (1, 1, 1, 'title', 'now', 'now'), (2, 1, 2, 'title', 'now', 'now'), (3, 2, 1, 'title', 'now', 'now'), (4, 3, 1, 'title', 'now', 'now')");
+            (1, 1, 1, 'media', 'now', 'now'), (2, 1, 2, 'media', 'now', 'now'), (3, 2, 1, 'media', 'now', 'now'), (4, 3, 1, 'media', 'now', 'now')");
     }
 
     protected function tearDown(): void

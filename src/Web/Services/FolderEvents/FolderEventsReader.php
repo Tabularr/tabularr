@@ -41,7 +41,7 @@ final class FolderEventsReader
             return $othersResult;
         }
 
-        $events = FolderEventTimeline::events($files, $othersResult->getValue(), $changes, $scope->isMovie);
+        $events = FolderEventTimeline::events($files, $othersResult->getValue(), $changes);
         $events = array_values(array_filter(
             $events,
             static fn(FolderEvent $event): bool => ($event->old !== null && $scope->holds($event->old->path)) || ($event->new !== null && $scope->holds($event->new->path)),

@@ -7,6 +7,7 @@ namespace App\Nfo\Source;
 use App\Config\Model\MediaKind;
 use App\Core\Database\SqlFragment;
 use App\Core\Files\FileTypeService;
+use App\Library\Identity\MediaItemKind;
 
 /**
  * Which NFO row speaks for a file, a title, or an episode, as SQL the media table and its filters
@@ -48,7 +49,7 @@ final class NfoWinningRow
         $path = $fileAlias . '.file_path';
         $named = 'substr(' . $path . ', 1, length(' . $path . ') - length(' . $fileAlias . ".file_extension)) || 'nfo'";
         $movie = "(SELECT _nft.title_path || '/movie.nfo' FROM media_items _nfi JOIN media_titles _nft ON _nft.id = _nfi.media_title_id"
-            . " WHERE _nfi.id = " . $fileAlias . ".media_item_id AND _nfi.kind = 'title' AND _nft.kind = 'movie')";
+            . " WHERE _nfi.id = " . $fileAlias . ".media_item_id AND _nfi.kind = '" . MediaItemKind::MEDIA . "' AND _nft.kind = '" . MediaKind::Movie->titleKind() . "')";
 
         $album = "(SELECT _nft.title_path || '/album.nfo' FROM media_items _nfi JOIN media_titles _nft ON _nft.id = _nfi.media_title_id"
             . ' WHERE _nfi.id = ' . $fileAlias . ".media_item_id AND _nft.kind = '" . MediaKind::Music->titleKind() . "')";
@@ -72,7 +73,7 @@ final class NfoWinningRow
             . ' AND length(_nfv.file_path) = length(_nf.file_path) - 3 + length(_nfv.file_extension)'
             . ' WHERE ' . $live . ' AND ' . $video . " AND (_nf.role_kind = 'episode' OR " . $speaks . ')'
             . ' UNION SELECT _nfv.id AS id FROM nfo_files _nf'
-            . " CROSS JOIN media_items _nfm ON _nfm.media_title_id = _nf.media_title_id AND _nfm.kind = 'title'"
+            . " CROSS JOIN media_items _nfm ON _nfm.media_title_id = _nf.media_title_id AND _nfm.kind = '" . MediaItemKind::MEDIA . "'"
             . ' CROSS JOIN media_files _nfv ON _nfv.media_item_id = _nfm.id'
             . " WHERE _nf.role_kind = 'movie' AND substr(_nf.file_path, -10) = '/movie.nfo' AND " . $live . ' AND ' . $video . ' AND ' . $speaks
             . ' UNION SELECT _nfv.id AS id FROM nfo_files _nf'

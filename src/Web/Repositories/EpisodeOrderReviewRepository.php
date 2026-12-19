@@ -432,7 +432,7 @@ class EpisodeOrderReviewRepository
     }
 
     /**
-     * Every live video or audio file of a series that a scan gave an item of its own, because it
+     * Every live video or audio file of a series on a line that links no episode, because a scan
      * read no episode from the file's name, with the series' ID and the file's path, the series in
      * the order of their names. A file whose name holds a number that names no episode, such as
      * S08E00, is among them, so {@see \App\Web\Services\EpisodeOrderReview::filesWithoutEpisodeNumber()}
@@ -449,7 +449,7 @@ class EpisodeOrderReviewRepository
             /* sql-identifier: the kind constants are literal, and the extension list is bound */
             "SELECT /* bulk-read-allow: one row per series file a scan placed on no episode, one on the reference library */ mt.id AS title, mf.id, mf.file_path AS path
                FROM media_titles mt
-               JOIN media_items mi ON mi.media_title_id = mt.id AND mi.kind = '" . MediaItemKind::DEDICATED . "'
+               JOIN media_items mi ON mi.media_title_id = mt.id AND mi.kind = '" . MediaItemKind::MEDIA . "'
                JOIN media_files mf ON mf.media_item_id = mi.id AND mf.deleted_at IS NULL
               WHERE mt.kind = '" . MediaKind::Series->titleKind() . "'
                 AND (mf.file_extension = '' OR " . $extensions->sql . ")

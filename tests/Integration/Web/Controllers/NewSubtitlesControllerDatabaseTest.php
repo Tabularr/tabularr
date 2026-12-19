@@ -1045,7 +1045,7 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
         $now = "'2026-11-28 10:00:00'";
         $this->db->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (70, 1, 4, $now, $now)");
         $this->db->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (71, 70, 1, 9, $now, $now)");
-        $this->db->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (72, 1, 'entry', $now, $now)");
+        $this->db->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (72, 1, 'media', $now, $now)");
         $this->db->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (71, 72, 1, 1, $now)");
 
         $this->db->exec('UPDATE media_files SET media_item_id = 72 WHERE id = 4');

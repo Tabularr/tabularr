@@ -180,7 +180,7 @@ final class TaskJobLifecycle
 
         $this->taskJobLifecycleRepository->finalizeUnresolvedJobFiles($jobId, $verdict->status)
             ->log($this->resultHandler, __METHOD__);
-        $this->taskJobLifecycleRepository->markFinished($jobId, $verdict->status, $verdict->storedMessage(), $verdict->cause)
+        $this->taskJobLifecycleRepository->markFinished($jobId, $verdict->status, $verdict->storedMessage(), $verdict->cause, $verdict->messageIsFailureCount)
             ->log($this->resultHandler, __METHOD__);
     }
 

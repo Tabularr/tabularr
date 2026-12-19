@@ -87,7 +87,7 @@ class SeriesEpisodeLength
                 JOIN media_entry_items mei ON mei.media_item_id = mi.id
                 JOIN media_entries e ON e.id = mei.media_entry_id
                 JOIN media_volumes v ON v.id = e.media_volume_id
-                WHERE mi.media_title_id = :title
+                WHERE mi.media_title_id = :title AND mi.kind = \'media\'
                   AND g.duration > 0
                   AND (:season IS NULL OR v.number = :season)
                   AND (SELECT COUNT(*) FROM media_entry_items x WHERE x.media_item_id = mi.id) = 1

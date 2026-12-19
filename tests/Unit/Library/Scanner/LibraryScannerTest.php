@@ -472,6 +472,7 @@ final class LibraryScannerTest extends TestCase
                 $mediaIdentityRepository,
                 $resolver,
                 $logger,
+                new \Tests\Support\Identity\CueSheetsReadNothing(),
             ),
             new \App\Library\Scanner\ScanPlannerStatistics(
                 $plannerStatisticsRefresher ?? self::outgrowsNothing(),
@@ -1169,9 +1170,10 @@ final class LibraryScannerTest extends TestCase
         $mediaIdentityRepository->expects($this->never())->method('findOrCreateMediaEntry');
         $mediaIdentityRepository->expects($this->never())->method('lineForEntries');
 
+        // A text file is a side file, which names no video and holds no episode here.
         $mediaIdentityRepository->expects($this->once())
-            ->method('findOrCreateTitleItem')
-            ->with(200, 1, $this->isString())
+            ->method('lineForSideFile')
+            ->with(200, 1, null, [], null, $this->isString())
             ->willReturn(Result::successWithInt(400));
 
         $mediaLifecycleRepository->expects($this->once())
@@ -1546,15 +1548,16 @@ final class LibraryScannerTest extends TestCase
         $mediaIdentityRepository->expects($this->never())->method('findOrCreateMediaVolume');
 
         $mediaIdentityRepository->method('findLiveVideosNamed')->willReturn(Result::successWithArray([]));
+        // A movie's side file first asks for an extra its key extends, and this title has none, so
+        // its line names no video and holds the film as a whole.
         $mediaIdentityRepository->expects($this->once())
-            ->method('findOrCreateTitleItem')
-            ->with(200, 1, $this->isString())
-            ->willReturn(Result::successWithInt(400));
-        // A movie's companion first asks for an extra its key extends, and this title has none.
-        $mediaIdentityRepository->expects($this->once())
-            ->method('findExtraItemForCompanion')
+            ->method('findExtraForCompanion')
             ->with(200, $this->isString())
             ->willReturn(Result::successWithNullableInt(null));
+        $mediaIdentityRepository->expects($this->once())
+            ->method('lineForSideFile')
+            ->with(200, 1, null, [], null, $this->isString())
+            ->willReturn(Result::successWithInt(400));
 
         $mediaLifecycleRepository->expects($this->once())
             ->method('insertMediaFile')
@@ -3503,11 +3506,12 @@ final class LibraryScannerTest extends TestCase
         $mediaIdentityRepository->method('findExactItemForEntries')->willReturn(Result::successWithNullableInt(401));
         $mediaIdentityRepository->method('findOrCreateMediaEntry')->willReturn(300);
         $mediaIdentityRepository->method('lineForEntries')->willReturn(Result::successWithInt(401));
-        $mediaIdentityRepository->expects($this->never())->method('findOrCreateTitleItem');
+        $mediaIdentityRepository->expects($this->never())->method('lineWithoutLinks');
+        $mediaIdentityRepository->method('lineForSideFile')->willReturn(Result::successWithInt(402));
         $mediaIdentityRepository->method('findTitleIdentitiesByPaths')
             ->willReturn(Result::successWithArray([$titlePath => ['id' => 200, 'music' => false]]));
 
-        $mediaRepository->method('findLiveCompanionsOnEntrylessItems')->willReturn(Result::successWithArray([]));
+        $mediaRepository->method('findLiveSideFilesWithoutVideo')->willReturn(Result::successWithArray([]));
         $mediaLifecycleRepository->expects($this->never())->method('relinkMediaFileItem');
 
         $scanner = $this->assembleReclaimScanner($walked, $titlePath, $mediaIdentityRepository, $mediaRepository, $mediaLifecycleRepository, $mediaRemovalRepository);
@@ -3521,8 +3525,8 @@ final class LibraryScannerTest extends TestCase
     }
 
     /**
-     * The watcher's order is the same hole. A subtitle indexed by its own targeted scan sits on
-     * the show's item until the video arrives, and the video's scan is what marks the title
+     * The watcher's order is the same hole. A subtitle indexed by its own targeted scan has a line
+     * that holds no episode until the video arrives, and the video's scan is what marks the title
      * changed, so the reclaim reaches the subtitle without the walk ever seeing it again.
      */
     public function testATargetedScanOfTheVideoReclaimsASubtitleIndexedEarlier(): void
@@ -3551,14 +3555,17 @@ final class LibraryScannerTest extends TestCase
             ->willReturn(Result::successWithArray([$titlePath => ['id' => 200, 'music' => false]]));
 
         $mediaRepository->expects($this->once())
-            ->method('findLiveCompanionsOnEntrylessItems')
+            ->method('findLiveSideFilesWithoutVideo')
             ->willReturn(Result::successWithArray([
                 200 => [['id' => 500, 'file_path' => $subtitlePath, 'media_item_id' => 400]],
             ]));
-        $mediaLifecycleRepository->expects($this->once())
-            ->method('relinkMediaFileItem')
-            ->with(500, 401)
-            ->willReturn(Result::success());
+        // The subtitle's own line takes the episode the video was just given.
+        $mediaIdentityRepository->method('sideFileLineHolds')->willReturn(Result::successWithBool(false));
+        $mediaIdentityRepository->expects($this->once())
+            ->method('lineForSideFile')
+            ->with(200, 1, null, [300], null, $this->isString(), 400)
+            ->willReturn(Result::successWithInt(400));
+        $mediaLifecycleRepository->expects($this->never())->method('relinkMediaFileItem');
 
         $scanner = $this->assembleReclaimScanner([$videoPath], $titlePath, $mediaIdentityRepository, $mediaRepository, $mediaLifecycleRepository, $mediaRemovalRepository);
 
@@ -3588,7 +3595,7 @@ final class LibraryScannerTest extends TestCase
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
         $mediaIdentityRepository->expects($this->never())->method('findTitleIdentitiesByPaths');
-        $mediaRepository->expects($this->never())->method('findLiveCompanionsOnEntrylessItems');
+        $mediaRepository->expects($this->never())->method('findLiveSideFilesWithoutVideo');
         $mediaLifecycleRepository->expects($this->never())->method('relinkMediaFileItem');
 
         $titlePath = '/media/Series/Show (2026) {tvdb-1}';

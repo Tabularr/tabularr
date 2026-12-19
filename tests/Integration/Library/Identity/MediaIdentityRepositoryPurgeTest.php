@@ -146,7 +146,7 @@ final class MediaIdentityRepositoryPurgeTest extends TestCase
         $keptId = $this->seedTitle('/lib/Keep Me');
         $this->seedEveryTitleDependent($orphanId);
         $this->seedEveryTitleDependent($keptId);
-        $item = $repo->findOrCreateTitleItem($keptId, 1, $this->now);
+        $item = $repo->lineWithoutLinks($keptId, 1, $this->now);
         self::assertTrue($item->isSuccess());
 
         $purged = $purge->deleteOrphanedMediaTitles([$orphanId, $keptId]);
@@ -271,7 +271,7 @@ final class MediaIdentityRepositoryPurgeTest extends TestCase
         $repo = $this->repository();
         $purge = $this->purgeRepository();
         $titleId = $this->seedTitle('/lib/Untouched');
-        $item = $repo->findOrCreateTitleItem($titleId, 1, $this->now);
+        $item = $repo->lineWithoutLinks($titleId, 1, $this->now);
         self::assertTrue($item->isSuccess());
 
         foreach ([
@@ -520,7 +520,7 @@ final class MediaIdentityRepositoryPurgeTest extends TestCase
         $titleId = $this->seedTitle('/lib/' . $name);
         $this->exec(
             "INSERT INTO media_items (media_title_id, part_number, kind, created_at, updated_at)
-             VALUES ({$titleId}, 1, 'title', '{$this->now}', '{$this->now}')",
+             VALUES ({$titleId}, 1, 'media', '{$this->now}', '{$this->now}')",
         );
         $itemId = (int) $this->db->lastInsertRowID();
 

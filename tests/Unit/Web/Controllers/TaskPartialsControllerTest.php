@@ -2397,15 +2397,16 @@ final class TaskPartialsControllerTest extends TestCase
     /** Only the error runs whose message is the count sentence get a reason, all from one grouped read. */
     public function testTheDashboardReadsFailureReasonsOnceForTheCountSentenceRows(): void
     {
-        $row = static fn(int $id, string $status, string $message): TaskJob => self::assertSucceeded(TaskJob::fromRow([
-            'id' => $id, 'task_key' => TaskKeys::of(RemoveNonEnglishSubtitles::class), 'status' => $status, 'error_message' => $message, 'updated_at' => '2026-10-16 10:00:00',
+        $row = static fn(int $id, string $status, string $message, bool $isCount = true): TaskJob => self::assertSucceeded(TaskJob::fromRow([
+            'id' => $id, 'task_key' => TaskKeys::of(RemoveNonEnglishSubtitles::class), 'status' => $status, 'error_message' => $message,
+            'message_is_failure_count' => $isCount ? 1 : 0, 'updated_at' => '2026-10-16 10:00:00',
         ]));
         $this->taskRegistry->method('all')->willReturn([]);
         $this->taskJobRepository->method('countHistory')->willReturn(Result::successWithInt(4));
         $this->taskJobRepository->method('listHistory')->willReturn(Result::successWithArray([
             $row(21, 'completed_with_errors', 'Finished with 1 error(s) (0 checked of 1).'),
             $row(22, 'failed', '2 files failed (0 checked of 2).'),
-            $row(23, 'failed', 'ffmpeg exited with code 1'),
+            $row(23, 'failed', 'ffmpeg exited with code 1', false),
             $row(24, 'completed', 'Finished with 1 error(s) (0 checked of 1).'),
         ]));
         $this->taskJobRepository->method('summarizeHistory')->willReturn(Result::successWithObject(new TaskHistorySummary()));

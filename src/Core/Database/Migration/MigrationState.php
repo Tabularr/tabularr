@@ -6,6 +6,7 @@ namespace App\Core\Database\Migration;
 
 use App\Config\AppDataRoot;
 use App\Core\Logging\BootError;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
@@ -90,19 +91,24 @@ final class MigrationState
             updateBackup: Cast::toString($decoded['updateBackup'] ?? ''),
             backupStep: Cast::toBool($decoded['backupStep'] ?? false),
             backupSkipped: Cast::toBool($decoded['backupSkipped'] ?? false),
+            tries: Cast::toInt($decoded['tries'] ?? 0),
+            previousVersion: Cast::toString($decoded['previousVersion'] ?? ''),
+            lastTryError: Cast::toString($decoded['lastTryError'] ?? ''),
         );
     }
 
     /**
-     * A migration has begun, so normal traffic is held. `$backupStep` says the run makes its
+     * A migration has begun, so normal traffic is held. A null `$tries` or `$previousVersion` keeps
+     * what the file holds for the same update, as every write of a running or failed update does,
+     * because the web tier announces an update it hands off without knowing either. `$backupStep` says the run makes its
      * own backup first, which {@see MigrationSnapshot::$backupStep} counts as a step, and
      * `$backupSkipped` that it makes none because the data root holds throwaway data.
      *
      * @return Result<null>
      */
-    public function markRunning(int $fromVersion, int $targetVersion, string $stepLabel = '', string $updateBackup = '', bool $backupStep = false, bool $backupSkipped = false): Result
+    public function markRunning(int $fromVersion, int $targetVersion, string $stepLabel = '', string $updateBackup = '', bool $backupStep = false, bool $backupSkipped = false, ?int $tries = null, ?string $previousVersion = null): Result
     {
-        return $this->write(new MigrationSnapshot(
+        return $this->writeCarrying($tries, $previousVersion, new MigrationSnapshot(
             status: MigrationStatus::Running,
             fromVersion: $fromVersion,
             currentVersion: $fromVersion,
@@ -120,7 +126,8 @@ final class MigrationState
      */
     public function markStepComplete(int $fromVersion, int $currentVersion, int $targetVersion, string $nextLabel = '', string $updateBackup = '', bool $backupStep = false, bool $backupSkipped = false): Result
     {
-        return $this->write(new MigrationSnapshot(
+        // A step that finished is progress, so the next step starts its tries afresh.
+        return $this->writeCarrying(1, null, new MigrationSnapshot(
             status: MigrationStatus::Running,
             fromVersion: $fromVersion,
             currentVersion: $currentVersion,
@@ -155,7 +162,7 @@ final class MigrationState
      */
     public function markFailed(int $fromVersion, int $currentVersion, int $targetVersion, string $stepLabel, string $error, string $updateBackup = '', bool $backupStep = false, bool $backupSkipped = false): Result
     {
-        return $this->write(new MigrationSnapshot(
+        return $this->writeCarrying(null, null, new MigrationSnapshot(
             status: MigrationStatus::Failed,
             fromVersion: $fromVersion,
             currentVersion: $currentVersion,
@@ -176,7 +183,7 @@ final class MigrationState
      */
     public function markNotBackedUp(int $version, int $targetVersion, string $stepLabel, string $error): Result
     {
-        return $this->write(new MigrationSnapshot(
+        return $this->writeCarrying(null, null, new MigrationSnapshot(
             status: MigrationStatus::NotBackedUp,
             fromVersion: $version,
             currentVersion: $version,
@@ -221,6 +228,89 @@ final class MigrationState
     }
 
     /**
+     * The update failed {@see \App\Config\SettingsRegistry::MIGRATION_TRIES} times at one step,
+     * so nothing starts it again until a person chooses Try Again. It keeps everything the failed
+     * try recorded, the step, the backup, and the version to go back to, with `$error` as the
+     * reason the last try gave.
+     *
+     * @return Result<null>
+     */
+    public function markStopped(MigrationSnapshot $last, string $error): Result
+    {
+        return $this->write(new MigrationSnapshot(
+            status: MigrationStatus::Stopped,
+            fromVersion: $last->fromVersion,
+            currentVersion: $last->currentVersion,
+            targetVersion: $last->targetVersion,
+            stepLabel: $last->stepLabel,
+            error: $error,
+            updateBackup: $last->updateBackup,
+            backupStep: $last->backupStep,
+            backupSkipped: $last->backupSkipped,
+            tries: $last->tries,
+            previousVersion: $last->previousVersion,
+        ));
+    }
+
+    /**
+     * Starts the tries of a stopped update again, for a person who removed the cause, as Try Again
+     * on its page does. The update is recorded as running with no try made, so the next request
+     * starts the runner, and the bounded tries apply again. Anything but a stopped update is left
+     * as it is, and false says so.
+     */
+    public function tryAgain(): bool
+    {
+        $last = $this->read();
+        if ($last->status !== MigrationStatus::Stopped) {
+            return false;
+        }
+
+        return $this->write(new MigrationSnapshot(
+            status: MigrationStatus::Running,
+            fromVersion: $last->fromVersion,
+            currentVersion: $last->currentVersion,
+            targetVersion: $last->targetVersion,
+            stepLabel: $last->stepLabel,
+            updateBackup: $last->updateBackup,
+            backupStep: $last->backupStep,
+            backupSkipped: $last->backupSkipped,
+            tries: 0,
+            previousVersion: $last->previousVersion,
+        ))->isSuccess();
+    }
+
+    /**
+     * Records the update of a database a restore just put in place, which starts from the backup
+     * that was restored and makes no copy of its own, because that backup is already the copy of
+     * everything the update changes. The restore on Settings, Backups hands its backup over the
+     * same way, through {@see MigrationCoordinator::handOff()}, and the restores of the gate pages,
+     * which run where no migrator is built, record it here. The update reads the backup from this
+     * record as a retry reads the backup its failed try made, so it counts its tries afresh.
+     *
+     * A restored database at `$targetVersion` or newer has nothing to update, so the record is
+     * cleared, and the next start opens it.
+     *
+     * @return Result<null>
+     */
+    public function startFromRestoredBackup(int $restoredVersion, int $targetVersion, string $backupPath): Result
+    {
+        if ($restoredVersion < 1 || $restoredVersion >= $targetVersion || $backupPath === '') {
+            $this->clear();
+
+            return Result::success('The restored database needs no update.', LogLevel::Debug);
+        }
+
+        return $this->writeCarrying(0, '', new MigrationSnapshot(
+            status: MigrationStatus::Running,
+            fromVersion: $restoredVersion,
+            currentVersion: $restoredVersion,
+            targetVersion: $targetVersion,
+            stepLabel: '',
+            updateBackup: $backupPath,
+        ));
+    }
+
+    /**
      * Forgets the recorded failure, so the next boot may retry.
      *
      * The migrator never stamps `user_version` for a failed step, so the retry is the ordinary
@@ -230,6 +320,39 @@ final class MigrationState
     public function clear(): void
     {
         @unlink($this->path);
+    }
+
+    /**
+     * Writes `$snapshot` with the tries and the version to go back to that the file holds for the
+     * same update, wherever `$tries` or `$previousVersion` is null. A file of another update, or of
+     * none, carries nothing. The reason the last try failed is the snapshot's own error when it
+     * records a failure, and otherwise is carried while the tries at the same step go on, so a
+     * first try, or a step that finished, which `$tries` of 1 says, starts without one.
+     *
+     * @return Result<null>
+     */
+    private function writeCarrying(?int $tries, ?string $previousVersion, MigrationSnapshot $snapshot): Result
+    {
+        $held = $tries === null || $tries > 1 || $previousVersion === null ? $this->read() : null;
+        $same = $held !== null && $held->status !== MigrationStatus::Idle && $held->targetVersion === $snapshot->targetVersion;
+        $failure = in_array($snapshot->status, [MigrationStatus::Failed, MigrationStatus::NotBackedUp], true) ? $snapshot->error : '';
+        $lastTryError = $failure !== '' ? $failure : ($same && ($tries === null || $tries > 1) ? $held->lastTryError : '');
+
+        return $this->write(new MigrationSnapshot(
+            status: $snapshot->status,
+            fromVersion: $snapshot->fromVersion,
+            currentVersion: $snapshot->currentVersion,
+            targetVersion: $snapshot->targetVersion,
+            stepLabel: $snapshot->stepLabel,
+            error: $snapshot->error,
+            oldestVersion: $snapshot->oldestVersion,
+            updateBackup: $snapshot->updateBackup,
+            backupStep: $snapshot->backupStep,
+            backupSkipped: $snapshot->backupSkipped,
+            tries: $tries ?? ($same ? $held->tries : 0),
+            previousVersion: $previousVersion ?? ($same ? $held->previousVersion : ''),
+            lastTryError: $lastTryError,
+        ));
     }
 
     /** @return Result<null> */

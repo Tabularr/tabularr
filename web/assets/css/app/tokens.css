@@ -451,11 +451,12 @@
     --lane-unchanged-fill: color-mix(in srgb, var(--elevated-bg-mix) 75%, var(--neutral) 25%);
     --lane-unchanged-ink: var(--text);
 
-    /* A task row on the Run Task dialog's Recently Used tray. A light ground sets the tray's
-       tint apart from its plain rows well enough, so a row keeps the card and its edge, and
-       the dark theme gives the rows a share of the tray's tint and an accent edge. */
-    --task-picker-recent-bg: var(--bg-surface);
-    --task-picker-recent-border: var(--border);
+    /* A task row on the Run Task dialog's Recently Used tray takes the tray's own 5% accent wash
+       over its card and the tray's faint accent edge, in every theme, so the tray and its rows
+       read as one panel. The pointer's --bg-hover, the accent at 8%, lays over that ground, so a
+       hovered row stays a step stronger than the others. */
+    --task-picker-recent-bg: color-mix(in oklab, var(--accent) 5%, var(--bg-surface));
+    --task-picker-recent-border: var(--accent-border-muted);
 
     /* Style decoration tint scale (pill backgrounds at 15% opacity) */
     --style-red-15: color-mix(in oklab, var(--style-red) 15%, transparent);

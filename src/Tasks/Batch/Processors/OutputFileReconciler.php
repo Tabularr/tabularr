@@ -408,9 +408,10 @@ class OutputFileReconciler
     }
 
     /**
-     * Register an OutputKind::Add sidecar, a new file that belongs to the same media_item as
-     * the source, such as a subtitle extracted from an episode. Returns the new
-     * media_file_id, or 0 on a logged failure.
+     * Register an OutputKind::Add output, a new file of the source's identity, such as a subtitle
+     * extracted from an episode, whose line names the source's video, or an audio track Extract
+     * Audio writes beside its video, which gets a line of its own linked to the same episodes. Returns the
+     * new media_file_id, or 0 on a logged failure.
      */
     private function registerSidecarFile(TaskRunFile $taskRunFile, string $path): int
     {

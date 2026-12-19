@@ -631,10 +631,14 @@ class JobReportUnitRepository
      */
     private function unitTally(int $jobId): Result
     {
+        // A unit's state is the worst of its files', so a unit whose own tally counts a changed
+        // file and whose state is another counts apart, as a unit that also changed.
         $rows = $this->runner->fetchAll(
-            'SELECT state, COUNT(1) AS total FROM "runtime"."job_data_groups"
+            'SELECT state, COUNT(1) AS total,
+                    SUM(CASE WHEN json_valid(counts_json) AND json_extract(counts_json, :changed_path) > 0 THEN 1 ELSE 0 END) AS with_changes
+               FROM "runtime"."job_data_groups"
              WHERE job_id = :job_id AND seq IS NOT NULL GROUP BY state',
-            [':job_id' => [$jobId, SQLITE3_INTEGER]],
+            [':job_id' => [$jobId, SQLITE3_INTEGER], ':changed_path' => ['$.' . TaskMonitorTab::Changed->value, SQLITE3_TEXT]],
             'unitTally',
             LogCategory::forClass(self::class),
         );
@@ -645,6 +649,9 @@ class JobReportUnitRepository
         foreach ($rows->getValue() as $row) {
             $state = ReportUnitState::tryFrom(RowCast::int($row['state'])) ?? ReportUnitState::Queued;
             $tally = $tally->plus($state->tab(), RowCast::int($row['total']));
+            if (OutcomeTally::setsChangesAside($state->tab())) {
+                $tally = $tally->plusAlsoChanged(RowCast::int($row['with_changes'] ?? 0));
+            }
         }
 
         return Result::successWithObject($tally, 'Units counted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));

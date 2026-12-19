@@ -75,20 +75,21 @@ final class ParseStateExecutionTest extends TestCase
             (10, 'BDMV',      '/m/BDMV',            'movie')");
 
         $db->exec("INSERT INTO media_items (id, media_title_id, part_number, kind) VALUES
-            (1, 1, 1, 'entry'),
-            (2, 2, 1, 'entry'),
-            (3, 3, 1, 'title'),
-            (4, 4, 1, 'title'),
-            (5, 5, 1, 'title'),
-            (6, 6, 1, 'dedicated'),
-            (7, 7, 1, 'title'),
+            (1, 1, 1, 'media'),
+            (2, 2, 1, 'media'),
+            (3, 3, 1, 'media'),
+            (4, 4, 1, 'media'),
+            (5, 5, 1, 'companion'),
+            (6, 6, 1, 'media'),
+            (7, 7, 1, 'media'),
             (8, 8, 1, 'extra'),
-            (9, 9, 1, 'title'),
-            (10, 10, 1, 'title')");
+            (9, 9, 1, 'media'),
+            (10, 10, 1, 'media'),
+            (11, 1, 1, 'companion')");
 
         $db->exec('INSERT INTO media_volumes (id, media_title_id, number) VALUES (1, 1, 1), (2, 2, 1)');
-        $db->exec('INSERT INTO media_entries (id, media_volume_id, media_title_id, number) VALUES (1, 1, 1, 1), (2, 2, 2, 1)');
-        $db->exec('INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position) VALUES (1, 1, 1, 1), (2, 2, 2, 1)');
+        $db->exec('INSERT INTO media_entries (id, media_volume_id, media_title_id, number) VALUES (1, 1, 1, 1), (2, 2, 2, 1), (1, 11, 1, 1)');
+        $db->exec('INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position) VALUES (1, 1, 1, 1), (2, 2, 2, 1), (1, 11, 1, 1)');
 
         $rows = [
             // id, item, path, extension
@@ -99,8 +100,8 @@ final class ParseStateExecutionTest extends TestCase
             [5, 5, '/m/Companions/poster.jpg', 'jpg'],
             [6, 6, '/m/Unreadable/56 Days 1x01.mkv', 'mkv'],
             [7, 7, '/m/loose.mkv', 'mkv'],
-            // The subtitle that rides episode 1's own item.
-            [8, 1, '/m/Show/S01E01.en.srt', 'srt'],
+            // The subtitle of episode 1, whose own line holds the episode.
+            [8, 11, '/m/Show/S01E01.en.srt', 'srt'],
             // A file no item owns yet, which is a row mid-scan rather than a state.
             [9, null, '/m/Show/S01E02.mkv', 'mkv'],
             // A film's trailer on its own item, and the subtitle that rides it.

@@ -76,7 +76,7 @@ For the newer agents, a Plex developer [answered on Plex's forum](https://forums
 |---|---|
 | Leave it alone | Nothing now. A Plex employee [wrote on its forum](https://forums.plex.tv/t/tvdb-metadata-being-removed-issues/946220/53) that, as far as they know, new episodes get TMDB's data for the same number. That data is wrong where the two count differently |
 | TMDB's order | Files named in TVDB's numbers show another episode or none wherever the two differ |
-| A TMDB episode group for one show | A refresh, a check, and only the groups Plex lists. The files have to be numbered the way the group is |
+| A TMDB episode group for one show | A metadata refresh, a check, and only the groups Plex lists. The files have to be numbered the way the group is |
 | A `.plexmatch` file for one show | A small text file in the show's folder, and the posters you chose for episodes that move |
 | NFO files from Sonarr | A file beside every video, a library on another agent, and some things Plex fills in by itself today |
 | Tabularr as a second provider | A library on the agent *Tabularr Metadata Provider (TV Shows)*, which keeps *Plex Series* as its primary provider, and your own TVDB API key. It fills in only the episodes Plex leaves empty |
@@ -286,7 +286,7 @@ Watched marks, how far you got in an episode, your own ratings, and labels stay 
 
 Plex reads an NFO file when it adds a video. It does not read one that changes or arrives later when it scans. Choose *Refresh Metadata* on the show when an episode is called Episode 5 and its file is there, or after you edit a file.
 
-[Write NFO Files](/manual/metadata-tasks/write-nfo-files) asks Plex for that refresh of each show and movie it wrote for, once its run is over, when Plex's *Scan Requests* takes Tabularr's changes. Sonarr's files get no such refresh from Tabularr.
+[Write NFO Files](/manual/metadata-tasks/write-nfo-files) asks Plex for that metadata refresh of each show and movie it wrote for, once its run is over, when Plex's *Scan Requests* takes Tabularr's changes. Sonarr's files get no such metadata refresh from Tabularr.
 
 ### Go back
 

@@ -181,7 +181,7 @@ class NfoTargets
         $titleId = RowCast::int($video['title_id'] ?? null);
         $titlePath = RowCast::string($video['title_path'] ?? null);
         $itemKind = RowCast::string($video['item_kind'] ?? null);
-        if ($kind === MediaKind::Movie && $itemKind === MediaItemKind::TITLE && NfoRole::besideVideo(NfoRole::pathNamedAfter($path), $titlePath, $path, $kind) !== null) {
+        if ($kind === MediaKind::Movie && $itemKind === MediaItemKind::MEDIA && NfoRole::besideVideo(NfoRole::pathNamedAfter($path), $titlePath, $path, $kind) !== null) {
             return $this->movie($path, $titleId, $titlePath, $movieNfo);
         }
         if ($kind !== MediaKind::Series) {

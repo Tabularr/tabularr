@@ -206,29 +206,47 @@ export function setRowValue(key, field, value) {
  */
 export function selectRow(key, modifiers, order) {
     step.focused = key;
-    if (modifiers.shift && step.anchor !== "" && order.includes(step.anchor)) {
-        const from = order.indexOf(step.anchor);
+    step.anchor = clickSelection(step.selected, step.anchor, key, modifiers, order);
+}
+
+/**
+ * Changes a selection as a click on a row with these modifier keys does, which is the one rule
+ * every table of Edit Subtitles selects by: a plain click selects that row alone, or clears it
+ * when it was the only one, Ctrl-click adds or removes it, and Shift-click selects the rows
+ * between the last clicked row and it, added to the selection when Ctrl is held too.
+ *
+ * @template T
+ * @param {Set<T>} selected the selection, changed in place
+ * @param {T} anchor the last row clicked without Shift, or a value no row has
+ * @param {T} key the row clicked
+ * @param {{ctrl?: boolean, shift?: boolean}} modifiers
+ * @param {T[]} order the table's rows, top to bottom
+ * @returns {T} the row a later Shift-click selects from
+ */
+export function clickSelection(selected, anchor, key, modifiers, order) {
+    if (modifiers.shift && order.includes(anchor)) {
+        const from = order.indexOf(anchor);
         const to = order.indexOf(key);
         const [low, high] = from < to ? [from, to] : [to, from];
         if (!modifiers.ctrl) {
-            step.selected.clear();
+            selected.clear();
         }
-        order.slice(low, high + 1).forEach((rowKey) => step.selected.add(rowKey));
-        return;
+        order.slice(low, high + 1).forEach((rowKey) => selected.add(rowKey));
+        return anchor;
     }
     if (modifiers.ctrl) {
-        if (step.selected.has(key)) {
-            step.selected.delete(key);
+        if (selected.has(key)) {
+            selected.delete(key);
         } else {
-            step.selected.add(key);
+            selected.add(key);
         }
-    } else if (step.selected.size === 1 && step.selected.has(key)) {
-        step.selected.clear();
+    } else if (selected.size === 1 && selected.has(key)) {
+        selected.clear();
     } else {
-        step.selected.clear();
-        step.selected.add(key);
+        selected.clear();
+        selected.add(key);
     }
-    step.anchor = key;
+    return key;
 }
 
 /** Clears the table's selection. */

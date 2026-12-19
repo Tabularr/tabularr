@@ -305,7 +305,7 @@ final class DeletedFolderReconcileTest extends TestCase
                 new TitleMetadata($titlePath, basename($titlePath), null, null, null),
                 $this->now,
             ));
-        $itemResult = $identity->findOrCreateTitleItem($titleId, 1, $this->now);
+        $itemResult = $identity->lineWithoutLinks($titleId, 1, $this->now);
         self::assertTrue($itemResult->isSuccess(), $itemResult->getMessage());
 
         self::assertSucceeded($this->fileLifecycleRepository()->insertMediaFile(

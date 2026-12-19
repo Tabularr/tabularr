@@ -12,38 +12,40 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Progress\NullWorkProgress;
 use App\Core\Progress\WorkProgressListener;
+use App\Core\Utils\DbClock;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MediaItemIdentityResolver;
+use App\Library\Identity\MusicTagIdentityRefiner;
 
 /**
- * Moves a companion file onto the episode, the track or the film extra it names, once the media
+ * Gives a side file the video, the episode, the track, or the film extra it names, once the media
  * that names the same one has been walked.
  *
- * A companion may find an entry item and never create one, which is what stops a
+ * A side file may find an episode or a video and may never create one, which is what stops a
  * `Show - S01E11 - Name.mkv.part` minting an episode the show does not have. The cost is an
- * order dependency: a companion resolved before its media finds nothing, joins the title's own
- * item, and stays there, because {@see FileChangeClassifier}'s fast path re-resolves nothing
- * that has not changed.
+ * order dependency: a side file resolved before its video names no video, and stays so, because
+ * {@see FileChangeClassifier}'s fast path re-resolves nothing that has not changed.
  *
- * A walk processes a slice's media before its companions, so a first scan places every
- * companion at its first resolve and this moves nothing. The order still arises across scans:
- * a subtitle whose own watch scan runs before its video's, or one in a later slice than its
- * video on a scan of an indexed library.
+ * A walk processes a slice's media before its side files, so a first scan places every side file
+ * at its first resolve and this changes nothing. The order still arises across scans: a subtitle
+ * whose own watch scan runs before its video's, or one in a later slice than its video on a scan of
+ * an indexed library.
  *
  * This runs once at the end of the file pass, over
  * {@see ScanState::getChangedTitlePaths()} and nothing wider. That is the scope
  * docs/LIBRARY_SCAN_CONTRACT.md requires: a scan that changed no title issues no statement,
  * a scan that inserted a video has that video's title in the ledger, and a first full scan has
- * every title. It asks the resolver's find-only lookup, which reads the part as the scan does,
- * so there is one identity rule, a part 2 subtitle finds part 2, and this never creates an item.
+ * every title. It asks the resolver's find-only placement, which reads the part as the scan does,
+ * so there is one identity rule, a part 2 subtitle finds part 2, and this never creates an episode.
  *
- * It is self-extinguishing in the contract's sense: moving a file off the title item removes
- * it from the candidate read, so the same rows never come back on the next run.
+ * It is self-extinguishing in the contract's sense: a side file's line that names a video leaves
+ * the candidate read, and one whose name still belongs to no video is written only where what it
+ * holds changed, so the same rows change nothing on the next run.
  *
- * A row of the New Subtitles page follows its subtitle file to the item the file is moved to,
- * through the trigger of {@see \App\Core\Database\Schema\CurrentSchema::newSubtitlesFollowFileTrigger()}.
+ * A row of the New Subtitles page follows its subtitle file to the line of the video it names,
+ * through the triggers of {@see \App\Core\Database\Schema\CurrentSchema::sideFileLineTriggers()}.
  */
 final class CompanionItemReclaimer
 {
@@ -53,13 +55,14 @@ final class CompanionItemReclaimer
         private readonly MediaIdentityRepository   $mediaIdentityRepository,
         private readonly MediaItemIdentityResolver $mediaItemIdentityResolver,
         private readonly LoggerInterface           $logger,
+        private readonly MusicTagIdentityRefiner   $musicTagIdentityRefiner,
     ) {}
 
     /**
      * `$progress` counts the changed titles checked, which is every one with a row.
      *
      * @param list<string> $changedTitlePaths The scan's changed-title ledger.
-     * @return Result<int> Number of files moved onto an entry item.
+     * @return Result<int> Number of side files given a video or what their names hold.
      */
     public function reclaim(array $changedTitlePaths, WorkProgressListener $progress = new NullWorkProgress()): Result
     {
@@ -87,7 +90,7 @@ final class CompanionItemReclaimer
 
         $titles = count($titlePaths);
         $progress->advance(0, $titles);
-        $candidates = $this->mediaFileRepository->findLiveCompanionsOnEntrylessItems(
+        $candidates = $this->mediaFileRepository->findLiveSideFilesWithoutVideo(
             array_keys($titlePaths),
             FileTypeService::primaryMediaExtensions(),
         );
@@ -113,9 +116,16 @@ final class CompanionItemReclaimer
             $moved += $titleMoved->getValue();
         }
 
+        // A cue sheet names the tracks of the whole-album file beside it, so the changed albums that
+        // hold one are decided again, and a sheet added beside a file an earlier scan read is read.
+        $cued = $this->musicTagIdentityRefiner->refineCueSheetTitles(array_keys($titlePaths));
+        if ($cued->isFailure()) {
+            $this->logger->warning('Could not read the cue sheets of the changed albums: ' . $cued->getMessage(), LogCategory::forClass(self::class));
+        }
+
         $moved > 0
-            ? $this->logger->info('Moved ' . $moved . ' companion file(s) onto the entry or the extra they name.', LogCategory::forClass(self::class))
-            : $this->logger->debug('No companion file was waiting for its media.', LogCategory::forClass(self::class));
+            ? $this->logger->info('Gave ' . $moved . ' side file(s) the video, the episode, or the extra they name.', LogCategory::forClass(self::class))
+            : $this->logger->debug('No side file was waiting for its video.', LogCategory::forClass(self::class));
 
         return Result::successWithInt($moved, 'Reclaim complete.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
@@ -127,20 +137,26 @@ final class CompanionItemReclaimer
     private function reclaimTitle(int $titleId, string $titlePath, array $candidates): Result
     {
         $moved = 0;
+        $now = DbClock::now();
         foreach ($candidates as $candidate) {
-            $foundItemId = $this->mediaItemIdentityResolver->findItemForCompanion($titleId, $candidate['file_path'], $titlePath);
-            if ($foundItemId === null || $foundItemId === $candidate['media_item_id']) {
+            $placed = $this->mediaItemIdentityResolver->placeSideFile($titleId, $candidate['media_item_id'], $candidate['file_path'], $titlePath, $now);
+            if ($placed->isFailure()) {
+                return $placed;
+            }
+            $lineId = $placed->getValue();
+            if ($lineId === null) {
                 continue;
             }
-
-            $relink = $this->mediaFileLifecycleRepository->relinkMediaFileItem($candidate['id'], $foundItemId);
-            if ($relink->isFailure()) {
-                return $relink;
+            if ($lineId !== $candidate['media_item_id']) {
+                $relink = $this->mediaFileLifecycleRepository->relinkMediaFileItem($candidate['id'], $lineId);
+                if ($relink->isFailure()) {
+                    return $relink;
+                }
             }
             $this->logger->verbose(sprintf(
-                'Moved %s onto media_item %d, which its media created.',
+                'Gave %s line %d what its name holds.',
                 LogText::name(basename($candidate['file_path'])),
-                $foundItemId,
+                $lineId,
             ), LogCategory::forClass(self::class));
             $moved++;
         }

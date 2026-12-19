@@ -182,6 +182,11 @@ final readonly class TaskJob
          * or null for a query that does not read it. See {@see \App\Tasks\Execution\TaskOptionHistory}.
          */
         public ?int $optionsVersion = null,
+        /**
+         * Whether {@see $errorMessage} is the failure count sentence alone, which the Task Dashboard
+         * shows the run's leading failure reason in place of. False for a query that does not read it.
+         */
+        public bool $messageIsFailureCount = false,
     ) {
         $this->origin = $origin !== '' ? $origin : $triggerSource;
     }
@@ -284,6 +289,7 @@ final readonly class TaskJob
             reportUnit       : ReportUnit::fromStored($row['report_unit'] ?? null),
             unitCounts       : OutcomeTally::fromStored($row['unit_counts_json'] ?? null),
             optionsVersion   : array_key_exists('options_version', $row) ? RowCast::int($row['options_version']) : null,
+            messageIsFailureCount: RowCast::bool($row['message_is_failure_count'] ?? null),
         );
         return Result::successWithObject($model, implode(' ', $problems), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
     }
@@ -305,7 +311,9 @@ final readonly class TaskJob
             return $this;
         }
         $units = $this->unitCounts;
-        $changed = $units->of(TaskMonitorTab::Changed);
+        // A unit that changed a file and ended in another tab, as a title whose other file was
+        // deferred, counts as changed beside that tab, so the run never reads as having done nothing.
+        $changed = $units->changedUnits();
         $dryRun = $this->isDryRun();
 
         return clone($this, [

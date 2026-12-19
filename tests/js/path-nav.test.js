@@ -411,6 +411,49 @@ describe('pathNavIsAllowed()', () => {
 
 // Back / forward stack
 
+describe('the check for subfolders', () => {
+    /** @returns {string[][]} The folders each check asked about, in order. */
+    const checks = () => fetchMock.mock.calls.map((/** @type {*} */ call) => String(call[0])).filter((url) => url.includes('check-subfolders'))
+        .map((url) => new URL(url, 'http://localhost').searchParams.getAll('paths[]'));
+
+    beforeEach(() => {
+        fetchMock.mockImplementation((/** @type {string} */ url) => Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(String(url).includes('check-subfolders')
+                ? {ok: true, data: {'/mnt/movies': true, '/mnt/movies/Arrival (2016)': false, '/mnt/movies/Heat (1995)': false}}
+                : {ok: true, data: {}}),
+        }));
+    });
+
+    it('asks once for a click, though the path bar is drawn when the click goes and again when its page arrives', async () => {
+        bootNavBar('["/mnt/movies"]');
+
+        nav.pathNavGoTo('/mnt/movies/Arrival (2016)');
+        nav.pathNavRenderCrumbs('/mnt/movies/Arrival (2016)');
+        await vi.waitFor(() => expect(checks()).toHaveLength(1));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(checks()).toEqual([['/mnt/movies', '/mnt/movies/Arrival (2016)']]);
+        const chevron = /** @type {HTMLButtonElement} */ (document.querySelector('[data-action="path-nav-open-subfolders"][data-path="/mnt/movies"]'));
+        expect(chevron.hidden).toBe(false);
+    });
+
+    it('keeps the answer of a library folder while the page is open, and asks again about the folder a person opens', async () => {
+        bootNavBar('["/mnt/movies"]');
+
+        nav.pathNavGoTo('/mnt/movies/Arrival (2016)');
+        await vi.waitFor(() => expect(checks()).toHaveLength(1));
+        nav.pathNavGoTo('/mnt/movies/Heat (1995)');
+        await vi.waitFor(() => expect(checks()).toHaveLength(2));
+        nav.pathNavGoTo('/mnt/movies');
+        await vi.waitFor(() => expect(checks()).toHaveLength(3));
+        nav.pathNavRenderCrumbs('/mnt/movies');
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(checks()).toEqual([['/mnt/movies', '/mnt/movies/Arrival (2016)'], ['/mnt/movies/Heat (1995)'], ['/mnt/movies']]);
+    });
+});
+
 describe('the back/forward stack', () => {
     it('starts with both buttons disabled and Up refusing an empty path', () => {
         bootNavBar();

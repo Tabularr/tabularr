@@ -138,13 +138,17 @@ final class EntryPartStackResolutionTest extends TestCase
         self::assertSame([1, 2], [$this->partOf($one), $this->partOf($early)]);
     }
 
-    public function testACompanionRidesThePartWhoseStemItExtends(): void
+    /** A side file goes with the part whose name it extends, and takes that part's number. */
+    public function testASideFileGoesWithThePartWhoseStemItExtends(): void
     {
         [$titleId, $folder] = $this->season("Grey's Anatomy (2005)");
         $this->arrive($titleId, $folder, "Grey's Anatomy (2005) - s01e01 - pt1.avi", 1, [1]);
         $two = $this->arrive($titleId, $folder, "Grey's Anatomy (2005) - s01e01 - pt2.avi", 1, [1]);
 
-        self::assertSame($two, $this->arrive($titleId, $folder, "Grey's Anatomy (2005) - s01e01 - pt2.en.srt", 1, [1]));
+        $subtitle = $this->arrive($titleId, $folder, "Grey's Anatomy (2005) - s01e01 - pt2.en.srt", 1, [1]);
+
+        self::assertNotSame($two, $subtitle);
+        self::assertSame([$two, 2], [$this->videoOf($subtitle), $this->partOf($subtitle)]);
     }
 
     public function testAMultiEpisodeFileSplitsByTheSameRule(): void
@@ -219,6 +223,14 @@ final class EntryPartStackResolutionTest extends TestCase
         $update->bindValue(':now', $this->now, SQLITE3_TEXT);
         $update->bindValue(':path', $filePath, SQLITE3_TEXT);
         self::assertNotFalse($update->execute());
+    }
+
+    /** The line of the video the side file's line `$itemId` names, or 0 where it names none. */
+    private function videoOf(int $itemId): int
+    {
+        $row = $this->mainDatabase()->getDb()->querySingle('SELECT video_item_id FROM media_items WHERE id = ' . $itemId, true);
+
+        return is_array($row) ? RowCast::int($row['video_item_id'] ?? 0) : 0;
     }
 
     private function partOf(int $itemId): int

@@ -46,8 +46,8 @@ class TrackIssueEvaluationService
         $source = $projection->source;
         $fileId = $source->mediaFileId;
         $analysisResults = $this->analysisResults->ready($fileId, $source->path);
-        $placeholders = array_keys(array_filter($analysisResults, static fn($analysis): bool => $analysis->placeholder));
-        $issues = [...$this->metadata->evaluate($projection, $placeholders), ...$this->subtitles->evaluate($projection, $analysisResults)];
+        $blankKeys = array_keys(array_filter($analysisResults, static fn($analysis): bool => $analysis->blank));
+        $issues = [...$this->metadata->evaluate($projection, $blankKeys), ...$this->subtitles->evaluate($projection, $analysisResults)];
         foreach ($source->warnings as $warning) {
             $issues[] = new TrackIssue(
                 $warning->issueCode(),

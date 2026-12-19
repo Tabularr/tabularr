@@ -503,7 +503,7 @@ final class NfoMusicScanTest extends LibraryMutationDatabaseTest
         touch($path . '/01.flac');
         $this->exec("INSERT INTO media_titles (title_path, kind, created_at, updated_at) VALUES ('{$path}', 'album', 'n', 'n')");
         $title = $this->db->lastInsertRowID();
-        $this->exec("INSERT INTO media_items (media_title_id, kind, created_at, updated_at) VALUES ({$title}, 'entry', 'n', 'n')");
+        $this->exec("INSERT INTO media_items (media_title_id, kind, created_at, updated_at) VALUES ({$title}, 'media', 'n', 'n')");
         $this->exec('INSERT INTO media_files (media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
             VALUES (' . $this->db->lastInsertRowID() . ", '{$path}/01.flac', '01.flac', 'flac', 0, 1, 'n')");
 

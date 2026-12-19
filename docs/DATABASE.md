@@ -192,6 +192,23 @@ left, and fails a step that fails there or changes the schema again. A step copi
 behavior never changes after it ships. `SchemaDdlOperations` holds the shared DDL helpers. Each
 keeps a statement SQLite refuses, and the runner fails a step that leaves one, whatever the step
 returned, so no version is stamped over a column, index, or name that is not there.
+A step holds its memory to a batch of rows, because an update runs under the package's PHP
+memory limit of 128 MB on a library of any size, and a step that runs out of memory ends in a
+fatal error that leaves the app unable to open. The step that gave each file its own line of
+versions once read every item with more than one file in one `fetchAll()`, which took 466 MB on a
+library of four million files and stopped every update of it. A step reads a batch at a time,
+keyed on the last ID it read or over a batch of IDs, or streams its rows with `fetchUntil()` or a
+`fetchArray()` loop, and keeps in PHP only what the batch needs. `SchemaStepReadMustBeBoundedRule`
+refuses a read of a whole result in `App\Core\Database\Migration` unless a `LIMIT` or a batch of
+IDs bounds it or the class has an entry with its reason, and `SchemaStepMemoryTest` runs each
+step in a child process under that limit on two generated databases, one four times the size of
+the other, and fails a step whose peak heap grows with the library. The runner logs each step's
+time and peak heap beside the limit, and a step that passes half the limit writes a warning that
+becomes a row on the Events page, while the update goes on. A step's peak heap is the most memory
+the update's values held while it ran, not the memory PHP holds for them, because PHP keeps the
+pages of a step's freed rows while a few values made beside them live on, so that figure stays
+at the size of the largest step and would name every later step too.
+
 A step's `describe()` is its name, which says what Tabularr is doing while the step runs. The
 Updating the Database page shows it after "Step N of M:" while the step runs and after "Failed
 while" when it failed, and the error lines of `SchemaMigrator` and `RuntimeSchemaMigrator` quote
@@ -220,7 +237,10 @@ apart. Before the first step of an upgrade changes the database, `SchemaMigrator
 `UpdateBackup` port, which `App\Backup\PreUpdateBackup` implements, for a backup in the backup
 folder named `pre_update_`, which `App\Backup\Recovery\PreUpdateBackupName` spells and reads
 back, because an older version offers the newest one when it finds this database newer than it
-reads. The backup stays uncompressed while the update runs, and the Compress Update Backups task
+reads. Beside it, under the same name with `.config.json` in place of `.db`, it keeps
+`config.json` as it was, because a released version's installer stops at a `config.json` a newer
+version wrote, so a person who goes back puts that copy in place first, as the manual's "Go back
+to an older version" says, and retention deletes the copy with its backup. The backup stays uncompressed while the update runs, and the Compress Update Backups task
 compresses it once the update has finished, as HEALTH.md "The migration gate" says. A backup that cannot be made runs no step and records
 `not_backed_up`, and a retry of a failed step or an upgrade that follows a restore makes no
 second one. An update that stopped before its first step and whose backup is gone since makes
@@ -341,6 +361,14 @@ video whose MediaInfo gives no track delay, whose start the player and the speec
 ffprobe, which a step does not run. It is safe to
 empty, because a lost check is asked for again. SUBTITLE_MANAGER.md
 "Sync to Audio" describes it.
+
+`cache_embedded_subtitle_analyses` in `runtime.db` holds the analysis of each embedded subtitle track
+that the Track Editor's subtitle content checks read, one row for each media file and track, with the
+cache key of the video's size and modification time it was read at and the analysis itself in
+`payload_json`, which `EmbeddedSubtitleAnalysis` reads. An analysis names a track with no visible text
+`blank`, and R122 gives each analysis an earlier version saved that name in place of its
+`placeholder`, so an update keeps them. It is safe to empty, because Check Subtitle Content reads a
+lost track again.
 
 `cache_subtitle_timing_comparisons` in `runtime.db` keeps, beside each timing comparison of New
 Subtitles, what the comparison counted of the subtitle's lines: `spoken_lines` and `track_lines`,
@@ -580,6 +608,37 @@ featurette belongs to, and splits the lines of two copies of one extra apart wit
 without its uniqueness. `CurrentSchema::MEDIA_ITEMS_EXTRA_KEY_INDEX` is still the unique form, which
 the released `V154FilmExtraItems` calls, and `CurrentSchema::CURRENT_MEDIA_ITEMS_EXTRA_KEY_INDEX` is
 the index a database holds now. MEDIA_IDENTITY.md "Film extras" covers the rest.
+
+`V357JobMessageIsFailureCount` adds `jobs.message_is_failure_count`, which says whether a run's
+message is the failure count sentence and nothing else, so the Task Dashboard shows the run's leading
+failure reason in its place without reading the words of the message. A run sets it as it ends, from
+`TaskRunSummary::messageIsFailureCount()`, and a sentence added to the message afterwards clears it.
+The step marks each run that ended in an error and is stored already by the three wordings the
+dashboard matched before, which the step keeps, so a stored run shows the same reason after the update
+as before it. It reads the runs 500 at a time in the order of their IDs.
+
+`V358SideFileLines` gives each side file a line of versions of its own. It rebuilds `media_items`,
+because SQLite cannot change a CHECK in place, with every ID, every row, and the AUTOINCREMENT
+high-water mark kept, the kinds `title`, `entry`, and `dedicated` becoming `media`, and the new column
+`video_item_id`, which names the line of a side file's video. The triggers that name the table are set
+aside for the rebuild and made again, the table's indexes are made again with the same names, columns,
+and conditions, and `idx_media_items_video` is new. `FileLineageSplit` then runs again over every item
+with the side files apart, a line that holds side files alone becomes a `companion` line, and the
+triggers of `CurrentSchema::sideFileLineTriggers()` keep each side file's line in step with its video's
+line from then on. `CurrentSchema::newSubtitlesFollowFileTrigger()` is still the form the released
+steps before it call, and `currentNewSubtitlesFollowFileTrigger()` is the one a database holds now.
+MEDIA_IDENTITY.md "A side file has a line of its own" covers the rest.
+
+`V359SongIdentities` gives each video or audio file a task added beside its source a line of
+versions of its own. It sets aside the trigger `media_new_subtitles_follow_file` and runs
+`FileLineageSplit` over every item with the side files apart, the first file of an item keeping the
+item's ID, so the task's source keeps its line and each copy takes a new line with the same links,
+and makes the trigger again. It then names the video of each side file's line that names no video,
+whatever it links, by the scan's rule, comparing the file names without case on a folder that ignores
+case, and links
+each whole-album file that a cue sheet describes to every track the sheet lists, inserting the missing
+volume, tracks, and links and deleting none. One transaction covers it. MEDIA_IDENTITY.md "A line per
+file", "A side file has a line of its own", and "A whole album in one file" cover the rest.
 
 ### Change journal
 

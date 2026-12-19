@@ -629,7 +629,7 @@ final class EmptiedTitleHandoverTest extends TestCase
 
     private function titleItem(int $titleId, int $part): int
     {
-        return self::assertSucceeded($this->identity()->findOrCreateTitleItem($titleId, $part, self::BEFORE));
+        return self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, $part, self::BEFORE));
     }
 
     private function file(int $itemId, string $path): int

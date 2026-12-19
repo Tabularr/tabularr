@@ -81,7 +81,7 @@ final class MediaIdentityRepositoryTest extends TestCase
 
         self::assertNotSame($first, $second);
         self::assertSame([[$entryId, 1]], $this->linksOf($db, $second));
-        self::assertSame('entry', $this->itemKind($second));
+        self::assertSame('media', $this->itemKind($second));
     }
 
     /** A line whose videos are gone, as after an upgrade, takes the next video of its episodes as its next version. */
@@ -127,7 +127,7 @@ final class MediaIdentityRepositoryTest extends TestCase
         $third = self::assertSucceeded($repo->lineForTitle($titleId, 1, $this->now));
 
         self::assertNotSame($first, $second);
-        self::assertSame('title', $this->itemKind($second));
+        self::assertSame('media', $this->itemKind($second));
         self::assertSame($first, $third);
     }
 
@@ -211,46 +211,40 @@ final class MediaIdentityRepositoryTest extends TestCase
         self::assertSame([], self::assertSucceeded($repo->countTitlesByKindUnder('/elsewhere')));
     }
 
-    public function testFindOrCreateTitleItemReusesTitleLevelItemForMovies(): void
+    /**
+     * A video with no episode, film, or extra starts a line of its own, because a line holds the
+     * versions of one file, and only the line its file was on before is continued.
+     */
+    public function testALineWithoutLinksContinuesOnlyTheFormerLineOfItsFile(): void
     {
         $repo = $this->createMediaIdentityRepository();
         $titleId = self::assertSucceeded($repo->createTitle($this->titleMetadata('/lib/Movie (2020)'), $this->now));
 
-        $firstResult = $repo->findOrCreateTitleItem($titleId, 1, $this->now);
-        $secondResult = $repo->findOrCreateTitleItem($titleId, 1, $this->now);
-        self::assertTrue($firstResult->isSuccess());
-        self::assertTrue($secondResult->isSuccess());
-        $first = $firstResult->getValue();
-        $second = $secondResult->getValue();
+        $first = self::assertSucceeded($repo->lineWithoutLinks($titleId, 1, $this->now));
+        $second = self::assertSucceeded($repo->lineWithoutLinks($titleId, 1, $this->now));
+        $continued = self::assertSucceeded($repo->lineWithoutLinks($titleId, 1, $this->now, $first));
 
         self::assertGreaterThan(0, $first);
-        self::assertSame($first, $second, 'A movie (episode NULL) must share one title-level media_item.');
+        self::assertNotSame($first, $second, 'Two videos are two lines.');
+        self::assertSame($first, $continued, 'A video keeps the line it was on.');
+        self::assertSame('media', $this->itemKind($first));
     }
 
-    public function testFindOrCreateEntryItemDoesNotStampEpisodeOntoTitleLevelItem(): void
+    /** A line of an episode is never a line without links, and a line without links gains no episode. */
+    public function testAnEpisodeLineIsNotALineWithoutLinks(): void
     {
         $repo = $this->createMediaIdentityRepository();
         $titleId = self::assertSucceeded($repo->createTitle($this->titleMetadata('/lib/Show2'), $this->now));
+        $withoutLinks = self::assertSucceeded($repo->lineWithoutLinks($titleId, 1, $this->now));
 
-        // A title-level item already exists (e.g. legacy data or a movie).
-        $titleResult = $repo->findOrCreateTitleItem($titleId, 1, $this->now);
-        self::assertTrue($titleResult->isSuccess());
-        $titleLevelItemId = $titleResult->getValue();
-
-        // Resolving a real episode must create a NEW item…
         $groupId = $repo->findOrCreateMediaVolume($titleId, 1, $this->now);
         $memberId = $repo->findOrCreateMediaEntry($titleId, $groupId, 5, $this->now);
         self::assertNotNull($memberId);
-        $episodeResult = $repo->lineForEntries($titleId, [$memberId], 1, $this->now);
-        self::assertTrue($episodeResult->isSuccess());
-        $episodeItemId = $episodeResult->getValue();
+        $episodeItemId = self::assertSucceeded($repo->lineForEntries($titleId, [$memberId], 1, $this->now));
 
-        self::assertNotSame($titleLevelItemId, $episodeItemId);
-
-        // …and the existing title-level item must remain member-less.
-        $links = $repo->findEntryIdsForItem($titleLevelItemId);
-        self::assertTrue($links->isSuccess());
-        self::assertSame([], $links->getValue(), 'The shared title-level item must remain entry-less.');
+        self::assertNotSame($withoutLinks, $episodeItemId);
+        self::assertSame([], self::assertSucceeded($repo->findEntryIdsForItem($withoutLinks)), 'The line without links stays without links.');
+        self::assertNotSame($episodeItemId, self::assertSucceeded($repo->lineWithoutLinks($titleId, 1, $this->now, $episodeItemId)), 'An episode\'s line is not continued as a line without links.');
     }
 
     // Identity reuse across scans (self-healing regression)
@@ -400,33 +394,23 @@ final class MediaIdentityRepositoryTest extends TestCase
         self::assertNull($row['kind'], 'A title with no resolved kind stores NULL, not a placeholder.');
     }
 
-    /**
-     * Relinking a dedicated item marks it an entry item.
-     *
-     * `V74MediaItemKind` states `kind = 'entry'` for every item a `media_entry_items` row names,
-     * and this is the one runtime path that links an entry to an item that already exists. A
-     * music item minted dedicated and refined by its tags reaches it, and before the write the
-     * item carried an entry while still reading `dedicated`.
-     */
-    public function testRelinkingADedicatedItemMarksItAnEntryItem(): void
+    /** A line keeps its kind when it gains episodes, because the kind says what its files are, not what they hold. */
+    public function testALineKeepsItsKindWhenItGainsEpisodes(): void
     {
         $repo = $this->createMediaIdentityRepository();
         $titleId = self::assertSucceeded($repo->createTitle($this->titleMetadata('/lib/Artist/Album', 'album'), $this->now));
         $volumeId = $repo->findOrCreateMediaVolume($titleId, 1, $this->now);
         $entryId = $repo->findOrCreateMediaEntry($titleId, $volumeId, 5, $this->now);
         self::assertNotNull($entryId);
-
-        // A track whose number could not be parsed gets its own item, marked dedicated.
         $itemId = $repo->createMediaItem($titleId, null, $this->now);
-        self::assertSame('dedicated', $this->itemKind($itemId));
 
         $linked = $repo->replaceItemEntryLinks($itemId, $titleId, [$entryId], $this->now);
 
         self::assertTrue($linked->isSuccess(), $linked->getMessage());
-        self::assertSame('entry', $this->itemKind($itemId));
+        self::assertSame('media', $this->itemKind($itemId));
+        self::assertSame([$entryId], self::assertSucceeded($repo->findEntryIdsForItem($itemId)));
     }
 
-    /** A title item that gains an entry set is an entry item too, by the same rule. */
     /**
      * A file renamed to other episodes keeps its line of versions, and the links the line leaves
      * are kept with when they ended, so its History still lists the other files of the episode it
@@ -458,29 +442,11 @@ final class MediaIdentityRepositoryTest extends TestCase
         self::assertFalse($result->fetchArray(SQLITE3_ASSOC));
     }
 
-    public function testRelinkingATitleItemMarksItAnEntryItem(): void
-    {
-        $repo = $this->createMediaIdentityRepository();
-        $titleId = self::assertSucceeded($repo->createTitle($this->titleMetadata('/lib/Show'), $this->now));
-        $volumeId = $repo->findOrCreateMediaVolume($titleId, 1, $this->now);
-        $entryId = $repo->findOrCreateMediaEntry($titleId, $volumeId, 2, $this->now);
-        self::assertNotNull($entryId);
-        $itemId = $this->createTitleItem($repo, $titleId);
-        self::assertSame('title', $this->itemKind($itemId));
-
-        self::assertTrue($repo->replaceItemEntryLinks($itemId, $titleId, [$entryId], $this->now)->isSuccess());
-
-        self::assertSame('entry', $this->itemKind($itemId));
-    }
-
     /**
-     * A failed link leaves the kind alone, because the whole call is one savepoint.
-     *
-     * The entry belongs to another title, so the validation refuses it before any write. A kind
-     * stamped outside the savepoint would survive the refusal and label an item that holds
-     * nothing.
+     * A refused link leaves the line as it was, because the whole call is one savepoint. The entry
+     * belongs to another title, so the validation refuses it before any write.
      */
-    public function testARefusedRelinkLeavesTheItemKindUntouched(): void
+    public function testARefusedRelinkLeavesTheLineUntouched(): void
     {
         $repo = $this->createMediaIdentityRepository();
         $titleA = self::assertSucceeded($repo->createTitle($this->titleMetadata('/lib/A'), $this->now));
@@ -492,7 +458,8 @@ final class MediaIdentityRepositoryTest extends TestCase
 
         self::assertTrue($repo->replaceItemEntryLinks($itemA, $titleA, [$entryB], $this->now)->isFailure());
 
-        self::assertSame('title', $this->itemKind($itemA));
+        self::assertSame('media', $this->itemKind($itemA));
+        self::assertSame([], self::assertSucceeded($repo->findEntryIdsForItem($itemA)));
     }
 
     private function itemKind(int $mediaItemId): string
@@ -539,13 +506,9 @@ final class MediaIdentityRepositoryTest extends TestCase
         $after = $db->querySingle('SELECT COUNT(*) FROM media_items');
         self::assertSame($before, $after, 'A failed entry-item attempt must leave zero new media_items.');
 
-        // The title-level path must therefore create a fresh item, never reuse a
-        // phantom entry-less item left behind by the failed attempt.
-        $titleItem = $repo->findOrCreateTitleItem($titleA, 1, $this->now);
-        self::assertTrue($titleItem->isSuccess());
-        $links = $repo->findEntryIdsForItem($titleItem->getValue());
-        self::assertTrue($links->isSuccess());
-        self::assertSame([], $links->getValue(), 'The title item must be clean, not a resurrected orphan.');
+        // A line without links is therefore a fresh line, never a phantom left by the failed attempt.
+        $line = self::assertSucceeded($repo->lineWithoutLinks($titleA, 1, $this->now));
+        self::assertSame([], self::assertSucceeded($repo->findEntryIdsForItem($line)), 'The line must be clean, not a resurrected orphan.');
     }
 
     public function testEntryItemCreationIsAtomicInsideAnOuterTransaction(): void
@@ -581,7 +544,7 @@ final class MediaIdentityRepositoryTest extends TestCase
         $purge = $this->createMediaIdentityPurgeRepository();
         $orphanTitleId = self::assertSucceeded($repo->createTitle($this->titleMetadata('/lib/Purge Me'), $this->now));
         $referencedTitleId = self::assertSucceeded($repo->createTitle($this->titleMetadata('/lib/Keep Me'), $this->now));
-        $item = $repo->findOrCreateTitleItem($referencedTitleId, 1, $this->now);
+        $item = $repo->lineWithoutLinks($referencedTitleId, 1, $this->now);
         self::assertTrue($item->isSuccess());
 
         $db = $this->createDatabaseConnection();
@@ -768,7 +731,7 @@ final class MediaIdentityRepositoryTest extends TestCase
 
     private function createTitleItem(MediaIdentityRepository $repo, int $titleId): int
     {
-        $item = $repo->findOrCreateTitleItem($titleId, 1, $this->now);
+        $item = $repo->lineWithoutLinks($titleId, 1, $this->now);
         self::assertTrue($item->isSuccess(), $item->getMessage());
 
         return $item->getValue();
@@ -852,7 +815,7 @@ final class MediaIdentityRepositoryTest extends TestCase
             ['id' => $first, 'number' => 3],
         ], $repo->findMediaEntriesForFile($file)->getValue());
         $row = $repo->findMediaItemById($item)->getValue();
-        self::assertSame([$item, $title, 'entry'], [$row['id'] ?? null, $row['media_title_id'] ?? null, $row['kind'] ?? null]);
+        self::assertSame([$item, $title, 'media'], [$row['id'] ?? null, $row['media_title_id'] ?? null, $row['kind'] ?? null]);
         $titleRow = $repo->findTitleById($title)->getValue();
         self::assertSame(['/lib/Combined', null], [$titleRow['title_path'] ?? null, $titleRow['release_date'] ?? null]);
         self::assertSame([], $repo->findMediaEntriesForFile($file + 100)->getValue());

@@ -33,7 +33,7 @@ covers:
 
 Open *Run Task* and choose the task. *Run Task* sits above the *Media Table* and on the {page:Tasks}, and a row's right-click menu holds it too, with the row as its target.
 
-Set the switch above the options from *Live* to *Dry Run*. The run buttons change too: the *Run* button becomes the *Dry Run* button, and *Run & Monitor* becomes *Dry Run & Monitor*, which opens the task monitor as the run starts.
+Set the switch in the footer, left of *Cancel*, from *Live* to *Dry Run*, once you have filled in the options. The run buttons change too: the *Run* button becomes the *Dry Run* button, and *Run & Monitor* becomes *Dry Run & Monitor*, which opens the task monitor as the run starts.
 
 The dialog remembers the switch with the task's other options in this browser, so the next run of that task opens on *Dry Run* too. *Reset All* above the options returns every option to the task's defaults, the switch with them.
 

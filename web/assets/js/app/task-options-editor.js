@@ -28,20 +28,23 @@ let editorSequence = 0;
 /** @type {WeakMap<Element, ReturnType<typeof createTaskOptionsEditor>>} */
 const editors = new WeakMap();
 
-/** @typedef {{presetHost?: HTMLElement|null, idPrefix?: string, readOnly?: boolean, onChange?: () => void,
- * onPresetSelected?: () => void}} EditorOptions */
+/** @typedef {{presetHost?: HTMLElement|null, runModeHost?: HTMLElement|null, idPrefix?: string, readOnly?: boolean,
+ * onChange?: () => void, onPresetSelected?: () => void}} EditorOptions */
 
 /**
  * Mounts task options and presets on caller-owned elements.
  *
  * A `.task-picker-frame` around the fields may hold a `[data-preset-says]` line, which says what
  * the selected preset does not hold yet, and a `[data-run-mode-host]`, which takes the run mode
- * switch of a task with no tab strip. `readOnly` leaves the tabs working and nothing else.
+ * switch of a task with no tab strip. A `runModeHost` takes the switch whatever the strip, as Run
+ * Task's footer does, where whether to dry run is decided at the moment of running. `readOnly`
+ * leaves the tabs working and nothing else.
  * @param {HTMLElement} fields @param {Record<string, any>} def
  * @param {EditorOptions} [options]
  */
 export function createTaskOptionsEditor(fields, def, options = {}) {
     const bar = options.presetHost ?? null;
+    const runModeHost = options.runModeHost ?? null;
     const frame = /** @type {HTMLElement|null} */ (fields.closest(".task-picker-frame"));
     const prefix = options.idPrefix ?? `task-options-${++editorSequence}`;
     const taskKey = String(def.key || "");
@@ -244,19 +247,28 @@ export function createTaskOptionsEditor(fields, def, options = {}) {
         refresh(def);
     }
 
-    /** Moves the run mode switch of a form with no strip into the frame, when the frame takes it. */
+    /**
+     * Moves the run mode switch into the host given for it, whatever the form's strip, or else the
+     * switch of a form with no strip into the frame, when the frame takes it.
+     */
     function placeRunModeSwitch() {
-        const host = frame?.querySelector("[data-run-mode-host]");
         const row = fields.querySelector("[data-run-mode-row]");
+        if (runModeHost) {
+            const drawn = fields.querySelector("[data-run-mode-switch]");
+            runModeHost.replaceChildren(...(drawn ? [drawn] : []));
+            row?.remove();
+            return;
+        }
+        const host = frame?.querySelector("[data-run-mode-host]");
         host?.replaceChildren(...(row?.children ?? []));
         if (host) {
             row?.remove();
         }
     }
 
-    /** The Live and Dry Run buttons, in the form or in the frame. @returns {HTMLButtonElement[]} */
+    /** The Live and Dry Run buttons, in the form, the frame, or the host given for them. @returns {HTMLButtonElement[]} */
     function runModeButtons() {
-        return /** @type {HTMLButtonElement[]} */ ([...(frame ?? fields).querySelectorAll("[data-run-mode-switch] [data-run-mode-value]")]);
+        return /** @type {HTMLButtonElement[]} */ ([...(runModeHost ?? frame ?? fields).querySelectorAll("[data-run-mode-switch] [data-run-mode-value]")]);
     }
 
     /** Whether a dry run is chosen. */
@@ -997,7 +1009,8 @@ export function createTaskOptionsEditor(fields, def, options = {}) {
         destroyWidgets(fields);
         destroyWidgets(bar);
         editors.delete(fields);
-        [bar, frame].forEach((host) => {
+        runModeHost?.replaceChildren();
+        [bar, frame, runModeHost].forEach((host) => {
             if (host && editors.get(host) === api) {
                 editors.delete(host);
             }
@@ -1012,7 +1025,7 @@ export function createTaskOptionsEditor(fields, def, options = {}) {
         changedCount, presetOptionKeys, setRunMode, closeMenus, destroy,
     };
     editors.set(fields, api);
-    [bar, frame].forEach((host) => {
+    [bar, frame, runModeHost].forEach((host) => {
         if (host) {
             editors.set(host, api);
         }

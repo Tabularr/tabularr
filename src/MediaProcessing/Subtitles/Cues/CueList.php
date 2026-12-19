@@ -28,6 +28,23 @@ final readonly class CueList
         return $this->cues === [];
     }
 
+    /**
+     * Whether no cue holds text a viewer sees: the list has no cues, or every cue holds only
+     * spaces, zero-width spaces, or markup, whichever tool made it. Tabularr's own blank track,
+     * which Add Blank Forced Subtitle Tracks writes, is one. The language check and the stored
+     * analysis of an embedded track both ask this, so the two never tell blank apart differently.
+     */
+    public function isBlank(): bool
+    {
+        foreach ($this->cues as $cue) {
+            if (preg_match('/[^\s\p{Z}\p{Cf}]/u', $cue->text) === 1) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /** The earliest start of any cue, or null for an empty list. */
     public function firstStartMs(): ?int
     {

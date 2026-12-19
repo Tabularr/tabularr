@@ -13,6 +13,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
+use App\Library\Identity\MediaItemKind;
 use App\Nfo\Source\NfoWinningRow;
 
 /**
@@ -105,9 +106,10 @@ class NfoDetailRepository
      */
     public function episodeCounts(int $mediaTitleId): Result
     {
+        /* sql-identifier: MediaItemKind::holdsItsEntriesSql() is literal SQL over a literal alias */
         $row = $this->runner->fetchOne(
             "SELECT (SELECT COUNT(*) FROM media_entries me WHERE me.media_title_id = :id AND EXISTS (
-                        SELECT 1 FROM media_entry_items mei JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
+                        SELECT 1 FROM media_entry_items mei JOIN media_items hi ON hi.id = mei.media_item_id AND " . MediaItemKind::holdsItsEntriesSql('hi') . " JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
                          WHERE mei.media_entry_id = me.id)) AS episodes,
                     (SELECT COUNT(DISTINCT e.media_entry_id) FROM nfo_entries e WHERE e.media_title_id = :id AND e.is_winner = 1) AS speaking,
                     SUM(f.written_hash IS NOT NULL AND f.written_hash = f.content_hash) AS written,

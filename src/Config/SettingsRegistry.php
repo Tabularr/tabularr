@@ -2907,11 +2907,29 @@ final class SettingsRegistry
     public const int MIGRATION_FAILED_RETRY_HOLD_SECONDS = 120;
 
     /**
+     * How many times {@see \App\Core\Database\Migration\SchemaMigrator} starts the update at one
+     * step before it stops and waits for a person. A try that ends without a word, as a process
+     * the system killed does, counts as a try too, so a step that cannot finish is tried three
+     * times, about four minutes with the holds between them, and then the page says the update
+     * stopped and what the person can do.
+     */
+    public const int MIGRATION_TRIES = 3;
+
+    /**
      * How long a migration runner {@see \App\Core\Database\Migration\MigrationRunnerLauncher}
      * started may take to claim the migration lock before another is started. A runner that
      * died before claiming it is replaced after this wait.
      */
     public const int MIGRATION_RUNNER_START_WINDOW_SECONDS = 15;
+
+    /**
+     * How long after a gate page started a restore in the background
+     * {@see \App\Backup\Recovery\BackgroundRestore} counts it as running before its process holds
+     * the restore's lock. A record still running past this wait with nothing holding the lock
+     * belongs to a process that stopped, and the page says the restore stopped. A process that
+     * recorded its first step gets no wait, because it held the lock and let it go when it ended.
+     */
+    public const int BACKGROUND_RESTORE_START_WINDOW_SECONDS = 30;
 
     /**
      * How long a stopping server waits for open connections after its PHP requests finish,
@@ -4516,6 +4534,16 @@ final class SettingsRegistry
      * finds no new worker.
      */
     public const int IDLE_RELEASE_PROBE_ROUNDS = 2;
+
+    /**
+     * How long the idle release waits for the web workers that restart before it reads the web
+     * server's memory again, in seconds. Every request sent while the workers restarted was
+     * answered within 0.3 s on a Debian 13 guest and 0.61 s on a Windows 11 guest, and within
+     * 1.3 s while FrankenPHP started two workers' threads again on a Debian 13 guest with
+     * 167,267 files, so the workers are back well inside it. It runs once for each idle window,
+     * on the background runner.
+     */
+    public const int IDLE_RELEASE_RESTART_SETTLE_SECONDS = 5;
 
     /**
      * How long, in milliseconds, a web worker holds a release request before answering, so

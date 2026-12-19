@@ -290,11 +290,11 @@ final class TemplateContextLoader implements TemplateContextSource
                 manager.type AS manager_type, manager_version.version AS manager_version,
                 mme.title AS mme_title, mme.release_date AS mme_release_date, mme.absolute_number AS mme_absolute_number,
                 mg.format AS general_format, mg.duration AS general_duration, mg.file_extension AS general_file_extension,
-                mi.kind AS item_kind,
+                mi.kind AS item_kind, mi.media_title_extra_id AS item_extra_id,
                 (SELECT COUNT(DISTINCT parts.part_number)
                    FROM media_items parts
                    JOIN media_files pf ON pf.media_item_id = parts.id AND pf.deleted_at IS NULL
-                  WHERE parts.media_title_id = mi.media_title_id AND parts.kind = \'' . MediaItemKind::TITLE . '\') AS title_part_count,
+                  WHERE parts.media_title_id = mi.media_title_id AND parts.kind = \'' . MediaItemKind::MEDIA . '\') AS title_part_count,
                 (SELECT COUNT(DISTINCT eparts.part_number)
                    FROM media_entry_items emei
                    JOIN media_items eparts ON eparts.id = emei.media_item_id
@@ -419,17 +419,20 @@ final class TemplateContextLoader implements TemplateContextSource
         $values['file.library_id'] = RowCast::nullableInt($row['library_id'] ?? null);
         $path = RowCast::nullableString($row['file_path'] ?? null);
         $values['file.folder_name'] = $path === null ? null : basename(dirname(PathNormalizer::toUnix($path)));
-        $role = $this->filmRole($scope, $path, RowCast::string($row['title_title_path'] ?? null), RowCast::string($row['item_kind'] ?? null));
+        // A side file of an extra is the extra's as its video is.
+        $itemKind = ($row['item_extra_id'] ?? null) !== null ? MediaItemKind::EXTRA : RowCast::string($row['item_kind'] ?? null);
+        $role = $this->filmRole($scope, $path, RowCast::string($row['title_title_path'] ?? null), $itemKind);
         if ($role !== FilmFileRole::Feature) {
             $values[FilenameTemplateEngine::FILM_ROLE_KEY] = $role->value;
         }
-        // A film or an episode in parts holds a live file on items of more than one part number.
-        // Two items of one part number are not parts: on a film they are two versions, such as a
-        // 1080p and a 480p copy, because each version has an item of its own, and on an episode
-        // they are a file that also holds the next episode and a file of that episode alone. The
-        // folder's names count too, because a run over files no scan has read registers each file
-        // only when it reaches it, so a pt1 comes before the library knows its pt2.
-        if ($scope === MediaKind::Movie && RowCast::string($row['item_kind'] ?? null) === MediaItemKind::TITLE) {
+        // A film in parts holds a live video on lines of more than one part number, and an episode
+        // in parts holds a live file on lines of more than one part number. Two copies of a film
+        // are two lines of one part number, and two lines of one episode and part are a file that
+        // also holds the next episode and a file of that episode alone, so neither is parts. A side
+        // file of the film counts its parts too, and an extra's does not. The folder's names count
+        // too, because a run over files no scan has read registers each file only when it reaches
+        // it, so a pt1 comes before the library knows its pt2.
+        if ($scope === MediaKind::Movie && $itemKind !== MediaItemKind::EXTRA) {
             $partCount = max(RowCast::int($row['title_part_count'] ?? null), $this->partsOnDisk($path, $scope));
             if ($partCount > 1) {
                 $values[FilenameTemplateEngine::FILM_PARTS_KEY] = $partCount;

@@ -842,7 +842,13 @@ Sign-in and the session's CSRF token both need the database, so two files in the
 directory stand in for them. A form token is written into the page, so another site cannot
 post a choice. When sign-in is turned on, the choice also needs a recovery code that is
 written only to `runtime/database-recovery-code` on the server, so making it proves the person
-can read the server's files. Five wrong codes replace the code, so guessing starts over. A typed
+can read the server's files. Under the field the page gives the command that reads the code on
+this kind of install, built by `App\Tools\Provisioning\RecoveryCodeCommand` from the real path:
+`sudo cat` on Linux, `Get-Content` in PowerShell run as administrator on Windows, `cat` in
+Terminal on a Mac, and `docker exec` or `podman exec` with the container's ID in a container, or a
+placeholder for its name where the host name is not that ID. That path is the one folder the page
+names to a browser on another computer, because the person has to type it on the server anyway.
+Five wrong codes replace the code, so guessing starts over. A typed
 code is compared and counted under one lock, so codes sent at the same moment all count. The
 network access rule applies before either.
 
@@ -929,6 +935,33 @@ and no journal, where the start shows the recovery page for a missing database.
 
 The migration state is cleared, the restore leaves the report the next start
 shows, and that start converts the backup behind the progress page.
+
+### A restore from a gate page runs in the background
+
+A backup of several gigabytes takes minutes to copy and judge, and a browser that waited on the
+request showed nothing meanwhile, so *Restore Backup* on the offer page and on the recovery page
+starts the restore in a process of its own and answers at once. `App\Backup\Recovery\BackgroundRestore`
+claims the restore in `runtime/background-restore.json` under a lock, so a second press or a second
+browser finds the claim and starts nothing, and `BackgroundRestoreLauncher` starts
+`bin/restore-in-background.php`, which holds the record's lock while it runs and records each
+`RestoreStep` as `NewerDataRestore` or `DatabaseRecovery` reaches it: copying the backup, checking
+the copy, setting the other database aside, and bringing the backup up to date. While the record
+says running, both gates answer every page with the progress page, which reads
+`/restore-progress` every two seconds and shows how much of the backup the staging file holds, and
+the app opens by itself once the record is gone. Closing the page does not stop the process. A
+restore that fails records its reason, which the gate shows on its page with the choice to try
+again, naming folders only to a visitor `mayReadDetails()` lets read them, and a record whose
+process stopped without a word, as one the system ends does, reads as that failure as soon as its
+lock is free, or `BACKGROUND_RESTORE_START_WINDOW_SECONDS` after the page claimed it when the
+process never recorded its first step. `RestoreOfferTest` and `DatabaseRecoveryGateTest` hold both
+pages to this, and `RestoreOfferInterruptedTest` stops the restore's own process after each rename.
+
+A backup restored from either gate page whose schema is behind this version's is the backup of
+everything the update that brings it up to date changes, so that update makes no copy of its own,
+as after the restore on Settings, Backups. The restore records the update as running from that
+backup with `MigrationState::startFromRestoredBackup()`, which the next start finds before it hands
+the update to its runner, and the update reads the backup from the record as a retry reads the one
+its failed try made. `bin/restore-backup.php --backup` records it the same way.
 
 The newest backup an update made stays outside Retention Count, as [Retention deletes only
 backups](#retention-deletes-only-backups) says, so the offer still has it weeks later. Windows

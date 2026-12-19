@@ -249,10 +249,10 @@ class JoinVideoParts extends AbstractBatchProcessor
                 SELECT first.id
                   FROM media_items later
                   JOIN media_items first ON first.media_title_id = later.media_title_id
-                                        AND first.kind = later.kind AND first.part_number = 1
-                 WHERE later.part_number > 1 AND later.kind IN ('title', 'entry')
+                                        AND first.kind = 'media' AND first.part_number = 1
+                 WHERE later.part_number > 1 AND later.kind = 'media'
                    AND EXISTS (SELECT 1 FROM media_files lf WHERE lf.media_item_id = later.id AND lf.deleted_at IS NULL)
-                   AND (later.kind = 'title' OR EXISTS (
+                   AND ((SELECT t.kind FROM media_titles t WHERE t.id = later.media_title_id) = 'movie' OR EXISTS (
                         SELECT 1 FROM media_entry_items fe
                           JOIN media_entry_items le ON le.media_entry_id = fe.media_entry_id
                          WHERE fe.media_item_id = first.id AND le.media_item_id = later.id

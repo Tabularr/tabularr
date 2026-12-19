@@ -8,7 +8,7 @@ namespace App\Core\Database\Changes;
  * Tells whether a piece of work in this process wrote a table a change count covers, and when it
  * did, has {@see SharedCountRefresher} count the stale shared values again before the work ends.
  * The web kernel runs a request that may write through {@see settling()}, so a decision a person
- * made, such as Keep Both on a moved title, shows in the top bar of the next page.
+ * made, such as a match confirmed on Metadata Matches, shows in the top bar of the next page.
  *
  * Only the values that read a table the work's own statements wrote are counted again, which
  * {@see ConnectionChangeProbe::writtenBy()} learns from SQLite. While a scan runs, its commits leave

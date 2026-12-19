@@ -7,6 +7,7 @@ use App\Core\Database\Migration\MigrationStatus;
 use App\Core\Database\RuntimeDatabase;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Tools\Provisioning\InstallInstruction;
 use App\Web\Presenters\Progress;
 use App\Web\Presenters\Spinner;
 use App\Web\Presenters\ViewEscape;
@@ -39,6 +40,12 @@ use App\Web\Presenters\ViewEscape;
  * @var string $logPath       Where the full detail was written.
  * @var string $updateBackup  The backup the update made before its first step, or ''.
  * @var bool   $backupSkipped Whether the update made no backup, because the data root holds throwaway data.
+ * @var int    $tries         How many times the update started at the step it stopped at.
+ * @var bool   $mayAct        Whether this visitor may go back or try again, which is who may read the text of a failure.
+ * @var string $previousVersion The version that last opened the database before the update, for a visitor who may act, or ''.
+ * @var ?\App\Tools\Provisioning\InstallInstruction $goingBack How this install goes back to that version, or null.
+ * @var string $tryAgainPath  Where Try Again posts.
+ * @var string $returnPath    The page Try Again comes back to.
  */
 
 $status = Cast::toString($status ?? MigrationStatus::Running->value);
@@ -46,6 +53,13 @@ $failed = $status === MigrationStatus::Failed->value;
 $tooOld = $status === MigrationStatus::TooOld->value;
 $tooNew = $status === MigrationStatus::TooNew->value;
 $notBackedUp = $status === MigrationStatus::NotBackedUp->value;
+$stopped = $status === MigrationStatus::Stopped->value;
+$tries = Cast::toInt($tries ?? 0);
+$mayAct = ($mayAct ?? false) === true;
+$previousVersion = Cast::toString($previousVersion ?? '');
+$goingBack = ($goingBack ?? null) instanceof InstallInstruction ? $goingBack : null;
+$tryAgainPath = Cast::toString($tryAgainPath ?? '');
+$returnPath = Cast::toString($returnPath ?? '/');
 $updateBackup = Cast::toString($updateBackup ?? '');
 $retryEvery = CountFormatter::withNoun(intdiv(SettingsRegistry::MIGRATION_FAILED_RETRY_HOLD_SECONDS, 60), 'minute', 'minutes');
 $stepLine = Cast::toString($stepLine ?? '');
@@ -69,7 +83,7 @@ $logPath = Cast::toString($logPath ?? '');
 require __DIR__ . '/../partials/_path-display.php';
 /** @var callable(string): string $showHostPath */
 ?>
-<div class="card card--lg card--raised<?= $failed || $notBackedUp ? ' card--danger' : '' ?>">
+<div class="card card--lg card--raised<?= $failed || $notBackedUp || $stopped ? ' card--danger' : '' ?>">
 
     <?php if ($tooNew): ?>
         <h1 class="gate-title">This database comes from a newer release</h1>
@@ -187,6 +201,80 @@ require __DIR__ . '/../partials/_path-display.php';
         </div>
 
         <p class="gate-foot">This page refreshes itself and opens Tabularr once the update finishes.</p>
+    <?php elseif ($stopped): ?>
+        <h1 class="gate-title">The Database Update Stopped</h1>
+        <p class="gate-lead">
+            The update failed at the same step <?= ViewEscape::escape(CountFormatter::withNoun($tries, 'time', 'times')) ?>, so Tabularr
+            stopped trying. That step changed nothing, and Tabularr waits here until you go back to the
+            version you had or try the update again.
+        </p>
+
+        <dl class="gate-facts">
+            <div class="gate-fact">
+                <dt>Stopped at</dt>
+                <dd><?= $stepLine !== '' ? ViewEscape::escape($stepLine) . ': ' : '' ?><?= $stepLabel === '' ? 'Updating the database' : ViewEscape::escape($stepLabel) ?></dd>
+            </div>
+            <div class="gate-fact">
+                <dt>Database schema</dt>
+                <dd>v<?= $fromVersion ?>, and this version of Tabularr needs v<?= $targetVersion ?></dd>
+            </div>
+        </dl>
+
+        <?php if ($error !== ''): ?>
+            <p class="gate-error-label">What went wrong</p>
+            <pre class="gate-error"><?= ViewEscape::escape($error) ?></pre>
+        <?php elseif ($errorHidden): ?>
+            <p class="gate-error-label">What went wrong</p>
+            <p class="gate-error-hidden"><?= ViewEscape::escape($hiddenSentence('what went wrong')) ?></p>
+        <?php endif; ?>
+
+        <div class="gate-next">
+            <h2 class="gate-next-title">What to Do</h2>
+            <ol class="gate-steps">
+                <?php if (!$mayAct): ?>
+                    <li>Go back to the version of Tabularr you had before the update. This page names that
+                        version and how to install it only in a browser that was signed in to Tabularr
+                        before the update, or in a browser on the computer Tabularr runs on.</li>
+                <?php elseif ($previousVersion === ''): ?>
+                    <li>Go back to the version of Tabularr you had before the update, and install it the way
+                        you installed this one.</li>
+                <?php else: ?>
+                    <li>Go back to Tabularr <?= ViewEscape::escape($previousVersion) ?>, the version that last
+                        opened this database.
+                        <?php if ($goingBack === null): ?>
+                            Install it the way you installed this one.
+                        <?php else: ?>
+                            <?= ViewEscape::escape($goingBack->lead) ?><?= $goingBack->commands === [] ? '' : ':' ?>
+                            <?php foreach ($goingBack->commands as $command): ?>
+                                <span class="gate-command"><code><?= ViewEscape::escape($command) ?></code><button type="button" class="btn btn--xs btn--quiet gate-copy" data-copy-text="<?= ViewEscape::escape($command) ?>" aria-label="Copy command">Copy</button></span>
+                            <?php endforeach; ?>
+                            <?php foreach ($goingBack->notes as $note): ?>
+                                <?= ViewEscape::escape($note) ?>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </li>
+                <?php endif; ?>
+                <?php if ($backupSkipped): ?>
+                    <li><?= ViewEscape::escape($noBackupSentence) ?></li>
+                <?php elseif ($updateBackup !== ''): ?>
+                    <li>The older version then offers to restore the backup Tabularr made before the update,
+                        <code><?= ViewEscape::name($updateBackupName) ?></code>, and opens once it is restored.</li>
+                <?php endif; ?>
+                <?php if ($mayAct): ?>
+                    <li>Or, when the message names a cause you can remove, such as a full disk, remove it and
+                        try the update again.
+                        <form method="post" action="<?= ViewEscape::escape($tryAgainPath) ?>" class="gate-try-again">
+                            <input type="hidden" name="back" value="<?= ViewEscape::escape($returnPath) ?>">
+                            <button type="submit" class="btn btn--primary">Try Again</button>
+                        </form>
+                    </li>
+                <?php endif; ?>
+                <?php if ($logPath !== ''): ?>
+                    <li>The full detail is in
+                        <code><?= ViewEscape::shownPath($showHostPath($logPath)) ?></code>.</li>
+                <?php endif; ?>
+            </ol>
+        </div>
     <?php elseif ($failed): ?>
         <h1 class="gate-title">The database could not be updated</h1>
         <p class="gate-lead">

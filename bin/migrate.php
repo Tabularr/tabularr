@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\Background\BackgroundSupervisor;
 use App\Core\Database\Migration\MigrationLock;
 use App\Core\Database\Migration\MigrationState;
+use App\Core\Database\Migration\MigrationStatus;
 use App\Core\Logging\BootError;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\System\CompressUpdateBackupsLauncher;
@@ -62,13 +63,13 @@ try {
     [$bootstrap, $container] = cli_boot([
         'write-log-file' => true,
         'formatting' => false,  // no terminal in a detached process
-    ]);
+    ], landsEventsOfAnEarlyEnd: true);
 
     $snapshot = MigrationState::atDefaultPath()->read();
-    if ($snapshot->status->retriesAfterHold()) {
+    if ($snapshot->status->retriesAfterHold() || $snapshot->status === MigrationStatus::Stopped) {
         // Kept separate from the success line below so the exit code and the log agree.
         BootError::log(
-            'Migration FAILED at ' . $snapshot->stepLabel . ': ' . $snapshot->error,
+            'Migration ' . ($snapshot->status === MigrationStatus::Stopped ? 'STOPPED' : 'FAILED') . ' at ' . $snapshot->stepLabel . ': ' . $snapshot->error,
             'migrate',
             'ERROR',
         );

@@ -2794,6 +2794,72 @@ final class MediaServerNotifierTest extends TestCase
         self::assertCount(1, array_filter($this->spyLogger->messagesAt(LogLevel::Info), static fn(string $line): bool => str_contains($line, 'more than 25 folders')));
     }
 
+    /**
+     * A library scan that finds files gone asks Plex for a library scan of each title's folder, once
+     * per title however many of its files went, as it asks for a file the scan finds added. A title
+     * folder that went whole is asked for by its own path, which Plex reads as gone and takes its
+     * items away. Never a metadata refresh.
+     */
+    public function testAScanThatFindsFilesGoneAsksForEachTitlesFolderOnce(): void
+    {
+        [$notifier, $plex] = $this->notifier([$this->connection('plex', 'plex')], copies: $this->copies([]));
+        $sent = $this->plexSections($plex, ['7' => ['/srv/media']]);
+
+        $notifier->afterScanLedger([], 'manual', goneFiles: [
+            'C:/media/TV/Show/Season 01/a.mkv',
+            'C:/media/TV/Show/Season 02/b.mkv',
+            'C:/media/TV/Show/c.mkv',
+            'C:/media/TV/Gone Show/Season 01/d.mkv',
+        ]);
+
+        self::assertSame([['7', '/srv/media/TV/Show'], ['7', '/srv/media/TV/Gone Show']], $sent->getArrayCopy());
+    }
+
+    /** A title the scan found both changed and short of a file is asked for once. */
+    public function testATitleThatGainedAndLostFilesIsAskedForOnce(): void
+    {
+        [$notifier, $plex] = $this->notifier([$this->connection('plex', 'plex')]);
+        $sent = $this->plexSections($plex, ['7' => ['/srv/media']]);
+
+        $notifier->afterScanLedger(['C:/media/TV/Show'], 'manual', goneFiles: ['C:/media/TV/Show/Season 01/a.mkv']);
+
+        self::assertSame([['7', '/srv/media/TV/Show']], $sent->getArrayCopy());
+    }
+
+    /** A file gone from a library's own folder is one library scan of that folder, as a loose file added is. */
+    public function testAScanThatFindsALooseFileGoneAsksPlexForTheFolderThatHeldIt(): void
+    {
+        $movies = new LibraryPath('C:/media/Movies', 'movies', 2, null, false, ['plex']);
+        [$notifier, $plex] = $this->notifier([$this->connection('plex', 'plex')], $movies, copies: $this->copies([]));
+        $sent = $this->plexSections($plex, ['8' => ['/srv/media/Movies', '/srv/more/Movies']]);
+
+        $notifier->afterScanLedger([], 'manual', goneFiles: ['C:/media/Movies/Gone (2002).mkv', 'C:/media/Movies/Film (2003)/Film (2003).mkv']);
+
+        self::assertSame([['8', '/srv/media/Movies/Film (2003)'], ['8', '/srv/media/Movies']], $sent->getArrayCopy());
+    }
+
+    /** Titles that lost files count toward the cap with the titles that gained them, and past it nothing is sent, as for files added. */
+    public function testGoneTitlesCountTowardTheScanCap(): void
+    {
+        [$notifier, $plex] = $this->notifier([$this->connection('plex', 'plex')], copies: $this->copies([]));
+        $sent = $this->plexSections($plex, ['7' => ['/srv/media']]);
+        $gone = array_map(static fn(int $n): string => 'C:/media/Show-' . $n . '/a.mkv', range(1, SettingsRegistry::MEDIA_SERVER_NOTIFY_STORM_CAP));
+
+        $notifier->afterScanLedger(['C:/media/New'], 'manual', goneFiles: $gone);
+
+        self::assertSame([], $sent->getArrayCopy());
+    }
+
+    public function testADryRunSendsNothingForGoneFiles(): void
+    {
+        [$notifier, $plex] = $this->notifier([$this->connection('plex', 'plex')], dryRun: true);
+        $sent = $this->plexSections($plex, ['7' => ['/srv/media']]);
+
+        $notifier->afterScanLedger([], 'manual', goneFiles: ['C:/media/Show/a.mkv']);
+
+        self::assertSame([], $sent->getArrayCopy());
+    }
+
     private function folderTimesSpy(bool $refuse = false): \Tests\Support\Files\RecordingFolderTimes
     {
         return new \Tests\Support\Files\RecordingFolderTimes($refuse);

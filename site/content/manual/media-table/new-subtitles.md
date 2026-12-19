@@ -149,6 +149,7 @@ An alert you can press is a button, with the corners of the buttons beside it an
 | Not all checked | The cleaner and the checks for long lines and text errors have not run on the subtitle, and the tooltip says why: a track inside a video whose text Tabularr has not read yet, which it reads when it checks the track against the audio, a track whose text Tabularr failed to read, which *New Subtitles* reads again once 5 minutes have passed since the failure, a track whose text Tabularr could not get out of the video, a subtitle made of pictures, whose text none of them can read, or a WebVTT file, which the cleaner does not work on. It is muted and takes the place of the green check |
 | Language unclear | Tabularr could not tell what language the text is in, because the text is too short, mixed, or close to another language, so it could not confirm the subtitle's tag. It is muted and takes the place of the green check |
 | Language not checked | The subtitle's tag names a language whose text Tabularr cannot recognize, so it could not check the language. It is muted and takes the place of the green check |
+| Blank subtitle | The subtitle has no visible text, only spaces or formatting, so it has no language to check. It is muted and takes the place of the green check. A subtitle with no cues at all says *No cues* instead |
 | No cues | The subtitle holds no lines at all |
 | Not read yet | Tabularr has not read the subtitle's lines yet, which it does in the background as [When the alerts are worked out](#when-the-alerts-are-worked-out) describes |
 | Read failed | Tabularr could not read the subtitle track from its video, and the tooltip says when *New Subtitles* reads it again, which it does once 5 minutes have passed since the read failed |
@@ -183,7 +184,7 @@ The *Alerts* filter groups the subtitles by the kind of alert they show, so you 
 | *Timing* | Stops at 79%, *Starts after video*, Ends 4 min 4 s late, Runs 1.4 s late, or Speed 25 to 23.976 |
 | *Audio Sync* | Lines 2.7 s late, Lines in 3 parts, *No sync found*, or another alert of the [check against the audio](#checking-against-the-audio) |
 | *Audio Not Checked* | *Audio not checked*, and every subtitle whose check against the audio is still running |
-| *Not All Checked* | *Not all checked*, *Language unclear*, and *Language not checked* |
+| *Not All Checked* | *Not all checked*, *Language unclear*, *Language not checked*, and *Blank subtitle* |
 | *May Be Forced* | *May be forced* |
 | *Lines Missing* | Lines missing 4 min, or any other length |
 | *No Language Tag* | French, no tag, or another language, the note that gives a language to a subtitle whose name has none |

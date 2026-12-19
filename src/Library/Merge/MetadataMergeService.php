@@ -1856,7 +1856,7 @@ class MetadataMergeService
         }
         $files = $this->sqliteStatementRunner->fetchAll(
             "SELECT f.file_path FROM media_files f JOIN media_items i ON i.id = f.media_item_id
-              WHERE i.media_title_id = :title_id AND i.kind = 'title' AND f.deleted_at IS NULL",
+              WHERE i.media_title_id = :title_id AND i.media_title_extra_id IS NULL AND f.deleted_at IS NULL",
             [':title_id' => [$titleId, SQLITE3_INTEGER]],
             'stackedName',
             LogCategory::forClass(self::class),

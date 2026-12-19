@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Subtitles\Facts;
 
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\ListWords;
+use App\MediaProcessing\Subtitles\Analysis\Language\LanguageDetection;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagChecker;
 use App\MediaProcessing\Subtitles\Analysis\Language\TextLanguageDetector;
 use App\MediaProcessing\Subtitles\Cleaning\CleanPreview;
@@ -94,7 +95,9 @@ final readonly class SubtitleContentFactsReader
         /** @var CueList $cues */
         $cues = $loaded->getValue();
         [$removals, $note, $findings, $corrected, $removed] = $this->cleanCount($text, $extension);
-        $language = $this->languages->detect(LanguageTagChecker::cueText($cues));
+        // A subtitle with no visible text keeps the detection that says so, which the language
+        // check reads as blank, as the task that checks languages does from the cues.
+        $language = $cues->isBlank() ? LanguageDetection::blank() : $this->languages->detect(LanguageTagChecker::cueText($cues));
 
         return new SubtitleContentFacts(
             $cues->count(),

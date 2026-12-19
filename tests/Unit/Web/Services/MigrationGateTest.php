@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Services;
 
 use App\Core\Database\Migration\MigrationRunnerLauncher;
 use App\Core\Database\Migration\MigrationState;
+use App\Core\Database\Migration\MigrationStatus;
 use App\Core\Files\AppDiskSpace;
 use App\Core\Files\AppStorageVerdict;
 use App\Core\Files\WriteProbeResult;
@@ -419,6 +420,75 @@ final class MigrationGateTest extends TestCase
 
         (new MigrationGate($this->state(), new CheckedViewRenderer(__DIR__ . '/../../../../src/Web/Views'), $logger, AppStorageVerdict::fromBootProbes([]), $this->idleLauncher(), self::disk(false)))
             ->blockingResponse($this->jsonRequest('/ui/tasks'), 'test-nonce');
+    }
+
+    /** A stopped update as the migrator records it after its tries, from a database 0.2.0-beta last opened. */
+    private function stoppedState(): MigrationState
+    {
+        $state = $this->state();
+        self::assertTrue($state->markRunning(347, 356, 'Giving each file its own line of versions', '/var/lib/tabularr/backups/pre_update_v0.2.1-beta_from_v347_20261218_225114.db', true, tries: 3, previousVersion: '0.2.0-beta')->isSuccess());
+        self::assertTrue($state->markStopped($state->read(), 'The update ran out of the 128 MB of memory that PHP lets it use, so PHP stopped it and the step changed nothing.')->isSuccess());
+
+        return $state;
+    }
+
+    /**
+     * The page of a stopped update says that it stopped, at which step and after how many tries,
+     * and for a visitor who may read why: the reason, the version to go back to with how this
+     * install gets it, the backup that version then offers, and Try Again.
+     */
+    public function testAStoppedUpdateNamesTheVersionToGoBackToTheBackupAndTryAgain(): void
+    {
+        $this->stoppedState();
+
+        $response = $this->gate()->blockingResponse($this->pageRequest('/media'), 'test-nonce', static fn(): bool => true);
+
+        self::assertNotNull($response);
+        self::assertSame(503, $response->getStatusCode());
+        $text = $this->visibleText((string) $response->getBody());
+        self::assertStringContainsString('The Database Update Stopped The update failed at the same step 3 times, so Tabularr stopped trying.', $text);
+        self::assertStringContainsString('Stopped at Step 2 of 10: Giving each file its own line of versions', $text);
+        self::assertStringContainsString('The update ran out of the 128 MB of memory that PHP lets it use', $text);
+        self::assertStringContainsString('Go back to Tabularr 0.2.0-beta, the version that last opened this database.', $text);
+        self::assertStringContainsString('The older version then offers to restore the backup Tabularr made before the update, pre_update_v0.2.1-beta_from_v347_20261218_225114.db, and opens once it is restored.', $text);
+        self::assertStringContainsString('Try Again', $text);
+        self::assertStringNotContainsString('/var/lib/tabularr/backups', $text, 'The backup is named by its file name alone.');
+    }
+
+    /** A visitor who may not read why the update stopped learns neither the version nor the reason, and gets no Try Again. */
+    public function testAStoppedUpdateShowsAStrangerNoVersionReasonOrTryAgain(): void
+    {
+        $this->stoppedState();
+
+        $text = $this->visibleText((string) $this->gate()->blockingResponse($this->pageRequest('/'), 'test-nonce', static fn(): bool => false)?->getBody());
+
+        self::assertStringContainsString('The Database Update Stopped', $text);
+        self::assertStringNotContainsString('0.2.0-beta', $text);
+        self::assertStringNotContainsString('128 MB', $text);
+        self::assertStringNotContainsString('Try Again', $text);
+        self::assertStringContainsString('This page names that version and how to install it only in a browser that was signed in to Tabularr before the update', $text);
+    }
+
+    /** Try Again starts the tries over and comes back to the page, and only for a visitor who may act, from this site. */
+    public function testTryAgainStartsTheTriesOverOnlyForAVisitorWhoMayActFromThisSite(): void
+    {
+        $state = $this->stoppedState();
+        $post = static fn(array $headers): Request => new Request('POST', MigrationGate::TRY_AGAIN_PATH, [], ['Host' => 'tabularr.local:7676', ...$headers], ['back' => '/media']);
+
+        $refused = $this->gate()->blockingResponse($post([]), 'test-nonce', static fn(): bool => false);
+        self::assertSame(403, $refused?->getStatusCode());
+        $crossSite = $this->gate()->blockingResponse($post(['Origin' => 'https://elsewhere.example', 'Sec-Fetch-Site' => 'cross-site']), 'test-nonce', static fn(): bool => true);
+        self::assertSame(403, $crossSite?->getStatusCode());
+        self::assertSame(MigrationStatus::Stopped, $state->read()->status, 'A refused Try Again changes nothing.');
+
+        $launcher = $this->createMock(MigrationRunnerLauncher::class);
+        $launcher->expects(self::once())->method('ensureRunning')->willReturn(Result::success('Started.')->withCategory('test'));
+        $accepted = $this->gate(launcher: $launcher)->blockingResponse($post(['Origin' => 'http://tabularr.local:7676', 'Sec-Fetch-Site' => 'same-origin']), 'test-nonce', static fn(): bool => true);
+
+        self::assertSame(303, $accepted?->getStatusCode());
+        self::assertSame('/media', $accepted->getHeaders()['Location'] ?? null);
+        self::assertSame(MigrationStatus::Running, $state->read()->status);
+        self::assertSame(0, $state->read()->tries);
     }
 
     /** The page's body text with its markup removed and its whitespace collapsed. */

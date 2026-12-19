@@ -71,7 +71,7 @@ final class TemplateContextLoaderTest extends TestCase
         $db->exec("INSERT INTO media_titles (id, title, title_path, kind, release_year, created_at, updated_at)
             VALUES (2, 'Metropolis', '/media/Metropolis (1927)', 'movie', 1927, '2020-01-01 00:00:00', '2020-01-01 00:00:00')");
         self::assertNotFalse($db->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES
-            (20, 2, 'title', '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
+            (20, 2, 'media', '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
             (21, 2, 'extra', '2020-01-01 00:00:00', '2020-01-01 00:00:00')"));
         $this->insertFileOnly($db, 1, 20, 'Metropolis (1927)/Metropolis (1927).mkv');
         $this->insertFileOnly($db, 2, 20, 'Metropolis (1927)/Trailers/Teaser.mkv');
@@ -101,13 +101,13 @@ final class TemplateContextLoaderTest extends TestCase
             (3, 'Sherlock Jr.', '/media/Sherlock Jr. (1924)', 'movie', 1924, '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
             (4, 'Nosferatu', '/media/Nosferatu (1922)', 'movie', 1922, '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
             (5, 'Metropolis', '/media/Metropolis (1927)', 'movie', 1927, '2020-01-01 00:00:00', '2020-01-01 00:00:00')");
-        self::assertNotFalse($db->exec("INSERT INTO media_items (id, media_title_id, kind, part_number, created_at, updated_at) VALUES
-            (30, 3, 'title', 1, '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
-            (31, 3, 'title', 2, '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
-            (40, 4, 'title', 1, '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
-            (41, 4, 'title', 2, '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
-            (50, 5, 'title', 1, '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
-            (51, 5, 'title', 1, '2020-01-01 00:00:00', '2020-01-01 00:00:00')"));
+        self::assertNotFalse($db->exec("INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) VALUES
+            (30, 3, 1, 'media', '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
+            (31, 3, 2, 'media', '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
+            (40, 4, 1, 'media', '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
+            (41, 4, 2, 'media', '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
+            (50, 5, 1, 'media', '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
+            (51, 5, 1, 'media', '2020-01-01 00:00:00', '2020-01-01 00:00:00')"));
         $this->insertFileOnly($db, 1, 30, 'Sherlock Jr. (1924)/Sherlock Jr. (1924) - cd1.mkv');
         $this->insertFileOnly($db, 2, 31, 'Sherlock Jr. (1924)/Sherlock Jr. (1924) - cd2.mkv');
         $this->insertFileOnly($db, 3, 40, 'Nosferatu (1922)/Nosferatu (1922).mkv');
@@ -135,7 +135,7 @@ final class TemplateContextLoaderTest extends TestCase
         $db = $this->openDatabase();
         $this->insertSeriesTitle($db);
         self::assertNotFalse($db->exec("INSERT INTO media_items (id, media_title_id, kind, part_number, created_at, updated_at) VALUES
-            (11, 1, 'entry', 2, '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
+            (11, 1, 'media', 2, '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
             (12, 1, 'entry', 1, '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
             (13, 1, 'entry', 1, '2020-01-01 00:00:00', '2020-01-01 00:00:00')"));
         $db->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, absolute_number, name, release_date)
@@ -171,7 +171,7 @@ final class TemplateContextLoaderTest extends TestCase
         $db = $this->openDatabase();
         $this->insertSeriesTitle($db);
         $db->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES
-            (11, 1, 'entry', '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
+            (11, 1, 'media', '2020-01-01 00:00:00', '2020-01-01 00:00:00'),
             (12, 1, 'entry', '2020-01-01 00:00:00', '2020-01-01 00:00:00')");
         $db->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, absolute_number, name, release_date)
             VALUES (2, 1, 1, 2, 2, 'Episode Title 2', '2010-01-08'), (3, 1, 1, 3, 3, 'Episode Title 3', '2010-01-15')");
@@ -193,7 +193,7 @@ final class TemplateContextLoaderTest extends TestCase
         }
         $db->exec("INSERT INTO media_titles (id, title, title_path, kind, release_year, created_at, updated_at)
             VALUES (3, 'Sherlock Jr.', '" . $filmFolder . "', 'movie', 1924, '2020-01-01 00:00:00', '2020-01-01 00:00:00')");
-        $db->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (30, 3, 'title', '2020-01-01 00:00:00', '2020-01-01 00:00:00')");
+        $db->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (30, 3, 'media', '2020-01-01 00:00:00', '2020-01-01 00:00:00')");
         $this->insertFileOnly($db, 4, 30, 'Sherlock Jr. (1924) - cd1.mkv', $filmFolder);
         self::assertSame(2, $this->loader($db)->load([4])->getValue()[4]->intOrNull(FilenameTemplateEngine::FILM_PARTS_KEY), 'A film part whose cd2 no scan has registered is still a part.');
     }
@@ -205,7 +205,7 @@ final class TemplateContextLoaderTest extends TestCase
         $db->exec("INSERT INTO media_titles (id, title, title_path, kind, artist, release_year, created_at, updated_at)
             VALUES (1, 'Destino', '/music/Alamat/Destino', 'album', 'Alamat', 2025, '2020-01-01 00:00:00', '2020-01-01 00:00:00')");
         $db->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at)
-            VALUES (10, 1, 'entry', '2020-01-01 00:00:00', '2020-01-01 00:00:00')");
+            VALUES (10, 1, 'media', '2020-01-01 00:00:00', '2020-01-01 00:00:00')");
         $db->exec('INSERT INTO media_volumes (id, media_title_id, number, name) VALUES (1, 1, 2, NULL)');
         $db->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, name)
             VALUES (1, 1, 1, 3, 'Hapag')");
@@ -866,7 +866,7 @@ final class TemplateContextLoaderTest extends TestCase
         $db->exec('PRAGMA foreign_keys = OFF');
         $db->exec('CREATE TABLE media_titles (id INTEGER PRIMARY KEY, title TEXT, title_path TEXT, kind TEXT, artist TEXT, release_year INTEGER, tvdb_id INTEGER, tmdb_id INTEGER, imdb_id TEXT, tvmaze_id INTEGER, created_at TEXT, updated_at TEXT)');
         $db->exec('CREATE TABLE media_title_details (media_title_id INTEGER PRIMARY KEY, release_date TEXT, original_language TEXT, status TEXT, duration REAL, certification TEXT, studio TEXT, collection TEXT)');
-        $db->exec('CREATE TABLE media_items (id INTEGER PRIMARY KEY, media_title_id INTEGER, part_number INTEGER NOT NULL DEFAULT 1, kind TEXT, created_at TEXT, updated_at TEXT)');
+        $db->exec('CREATE TABLE media_items (id INTEGER PRIMARY KEY, media_title_id INTEGER, part_number INTEGER NOT NULL DEFAULT 1, kind TEXT, created_at TEXT, updated_at TEXT, media_title_extra_id INTEGER, video_item_id INTEGER)');
         $db->exec('CREATE TABLE media_volumes (id INTEGER PRIMARY KEY, media_title_id INTEGER, number INTEGER, name TEXT)');
         $db->exec('CREATE TABLE media_entries (id INTEGER PRIMARY KEY, media_volume_id INTEGER, media_title_id INTEGER, number INTEGER, absolute_number INTEGER, name TEXT, duration REAL, release_date TEXT)');
         $db->exec('CREATE TABLE media_entry_items (media_entry_id INTEGER, media_item_id INTEGER, media_title_id INTEGER, position INTEGER)');
@@ -895,7 +895,7 @@ final class TemplateContextLoaderTest extends TestCase
         $db->exec("INSERT INTO media_titles (id, title, title_path, kind, release_year, created_at, updated_at)
             VALUES (1, 'The Series Title', '/show', 'series', 2010, '2020-01-01 00:00:00', '2020-01-01 00:00:00')");
         $db->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at)
-            VALUES (10, 1, 'entry', '2020-01-01 00:00:00', '2020-01-01 00:00:00')");
+            VALUES (10, 1, 'media', '2020-01-01 00:00:00', '2020-01-01 00:00:00')");
         $db->exec('INSERT INTO media_volumes (id, media_title_id, number, name) VALUES (1, 1, 1, NULL)');
         $db->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, absolute_number, name, release_date)
             VALUES (1, 1, 1, 1, 1, 'Episode Title 1', '2010-01-01')");
@@ -916,7 +916,7 @@ final class TemplateContextLoaderTest extends TestCase
         $db->exec("INSERT INTO media_title_details (media_title_id, release_date, original_language, status, duration, certification, studio)
             VALUES (1, '2010-01-01', 'en', 'ended', 1800.0, 'TV-14', 'A Studio')");
         $db->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at)
-            VALUES (10, 1, 'entry', '2020-01-01 00:00:00', '2020-01-01 00:00:00')");
+            VALUES (10, 1, 'media', '2020-01-01 00:00:00', '2020-01-01 00:00:00')");
         $db->exec("INSERT INTO media_volumes (id, media_title_id, number, name) VALUES (1, 1, 1, 'Season One')");
         $db->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, absolute_number, name, duration, release_date)
             VALUES (1, 1, 1, 1, 1, 'Episode Title 1', 1500.0, '2010-01-01')");

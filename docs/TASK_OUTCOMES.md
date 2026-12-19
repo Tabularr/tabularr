@@ -200,7 +200,14 @@ The task runner handles the unit, and no task groups its own rows.
 - A unit takes the state of its worst file, in this order: Failed, Blocked, Deferred, Staged,
   Changed or Would Change, Unchanged, Skipped. `ReportUnitState` stores it, with Blocked and
   Deferred as a unit's own states, so a unit's tab is its state alone and the chips count units
-  without reading the run's files.
+  without reading the run's files. A unit that changed a file and ended skipped or deferred, as a
+  title whose video went to the trash while its NFO file was in use, is counted apart in the run's
+  `unit_counts_json` as `also_changed`, so the run's line reads "1 title changed; 1 file deferred
+  because it is recently modified." and its row "1 title deleted; 1 deferred" rather than say that
+  nothing was processed. A unit run in which nothing changed and every unit was deferred counts the
+  files it deferred, not the units, because Retry Deferred retries files: two titles that deferred
+  five files read "Nothing was processed: 5 files were deferred because they are recently
+  modified." `TaskRunSummary::countsMessage()` writes both sentences.
 - A task gives a unit its report with `AbstractBatchProcessor::reportUnit()`. A season finder
   records the season's values with `recordGroupResult()` under the unit's own key, so they land on
   the unit's row, and reports a mixed season as "The season's episodes have 3 release groups".
@@ -305,7 +312,9 @@ is never wholly `failed` for a few failed files.
 whether the run needs attention. A run needs attention when it failed, when files failed,
 when every file was busy so nothing happened, or when it covered less than its scope. Such a
 run keeps its sentence on the job row and closes at warning level. Any other run closes at
-info and keeps no message.
+info and keeps no message. The verdict also says whether the sentence is only the count of the
+run's failures, which the row keeps in `jobs.message_is_failure_count`, so the Task Dashboard
+shows the run's leading failure reason in its place without matching the sentence's words.
 
 Terminal status has one owner. `TaskWorkerService` and `TaskJobLifecycle::finalize()`, for a
 CLI-owned job, both close through `TaskJobLifecycle::recordTerminal()`, and `markFinished()`

@@ -95,8 +95,9 @@ class LiveFileRegistrar
      * keeps that row's item, whose key follows the new path. See
      * {@see MediaItemIdentityResolver::extraItemKeptByRelocation()} and {@see FilmExtraKeyFollower}.
      * A set $replacedFileId names the row of the file this one replaced under the same name. An episode
-     * file then stays on that file's episodes, see {@see keptByReplacement()}, and any other file keeps
-     * its dedicated item, see {@see MediaItemIdentityResolver::resolveItemIdForEntries()}.
+     * file then stays on that file's episodes, see {@see keptByReplacement()}, and any other file
+     * continues that file's line where it is a line of the same kind, see
+     * {@see MediaItemIdentityResolver::resolveItemIdForEntries()}.
      *
      * @return Result<RegisteredFileRow>
      */
@@ -250,7 +251,6 @@ class LiveFileRegistrar
             $scanned->absoluteNumbers,
             $scanned->filePath,
             $scanned->titlePath,
-            $replacedFileId,
             $this->itemOfRow($relocatedFileId ?? $replacedFileId),
             $startsLine,
         );

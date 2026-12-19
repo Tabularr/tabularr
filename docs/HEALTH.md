@@ -378,7 +378,7 @@ start or that ended before it finished. The launcher reads the migration lock an
 and starts nothing while either says a runner is up.
 
 `MigrationState` is `<runtime dir>/migration-state.json`, which records `idle`, `running`,
-`failed`, `not_backed_up`, `too_old`, or `too_new` with the versions and the step. It also
+`failed`, `stopped`, `not_backed_up`, `too_old`, or `too_new` with the versions and the step. It also
 records `updateBackup`, the backup `SchemaMigrator` made before the first step through the
 `UpdateBackup` port, so a retry of a failed step makes no second backup and the failure page
 names the one to go back to, while a run that has changed nothing yet and finds that file gone
@@ -428,7 +428,29 @@ A failed step is a page to hold still on. `handOff()` leaves a failure, and an u
 backup could not be made, alone for `SettingsRegistry::MIGRATION_FAILED_RETRY_HOLD_SECONDS`,
 then retries once per hold. A fix
 shipped by an upgrade therefore recovers without anyone detecting the restart, and the
-failure page does not flap. `SchemaMigrator::clearStaleBlockingState()` clears a recorded
+failure page does not flap.
+
+A step that fails `SettingsRegistry::MIGRATION_TRIES` times in a row stops the update, because a
+step that fails each time, as one that runs out of memory does, otherwise started again for ever
+and held every page at the same step. `SchemaMigrator` counts the tries in the state file, counts
+a run that ended without recording anything as a try too, and after the last one records
+`stopped`, which `handOff()` never retries. The state file keeps the reason the last failed try
+gave as `lastTryError`, because each start is announced as `running` before the runner takes it,
+so the stop gives that reason rather than the plain error, which the announcement clears. A step
+that finishes starts the tries and that reason afresh. The page then says at which step the update stopped
+and what went wrong, and the way back: the version the database last opened with, which the
+migrator reads from `app.last_seen_version` and records as `previousVersion`, the command or steps
+that install it on this kind of install from `App\Tools\Provisioning\GoingBack`, which also builds the table of
+the manual's "Go back to an older version", and the backup the older version then offers. Its Try
+Again button posts to `/migration-try-again`, which `MigrationState::tryAgain()` turns back into
+`running` with no tries counted, for a visitor `MigrationGateVisitor` lets read the details. A step
+that fails and the stop each write an error that `bin/migrate.php` lands on the Events page,
+though its boot ends with exit code 1 before the rest of the script, through the
+`$landsEventsOfAnEarlyEnd` flag of `cli_boot()`. `StepWatch` logs each step's time and peak heap
+beside `memory_limit`, warns on a step past half of it, and turns a fatal error PHP ends the
+process with, such as running out of memory, into a failure that names the step in words.
+
+`SchemaMigrator::clearStaleBlockingState()` clears a recorded
 failure once the database is current, so a problem fixed outside the app does not gate it
 for ever.
 

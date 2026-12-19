@@ -539,7 +539,7 @@ final class MediaDetailRepositoryTest extends TestCase
         $this->seedTitle(1, 'The Show', '/media/tv/The Show', ['kind' => 'series']);
         $this->seedFile(100, 1, '/media/tv/The Show/S01E01-E02.mkv');
         $this->insert('media_files', ['id' => 102, 'media_item_id' => 10, 'file_path' => '/media/tv/The Show/S01E01-E02.mp4', 'filename' => 'S01E01-E02.mp4', 'file_extension' => 'mp4', 'file_size' => 1024, 'file_mtime' => 1, 'created_at' => '2026-08-31 00:00:00']);
-        $this->insert('media_items', ['id' => 11, 'media_title_id' => 1, 'kind' => 'entry', 'created_at' => '2026-08-31 00:00:00', 'updated_at' => '2026-08-31 00:00:00']);
+        $this->insert('media_items', ['id' => 11, 'media_title_id' => 1, 'kind' => 'media', 'created_at' => '2026-08-31 00:00:00', 'updated_at' => '2026-08-31 00:00:00']);
         $this->insert('media_files', ['id' => 101, 'media_item_id' => 11, 'file_path' => '/media/tv/The Show/S02E01.mkv', 'filename' => 'S02E01.mkv', 'file_extension' => 'mkv', 'file_size' => 1024, 'file_mtime' => 1, 'created_at' => '2026-08-31 00:00:00', 'deleted_at' => '2026-09-01 00:00:00']);
         foreach ([1, 2] as $season) {
             $this->insert('media_volumes', ['id' => $season, 'media_title_id' => 1, 'number' => $season, 'created_at' => '2026-08-31 00:00:00', 'updated_at' => '2026-08-31 00:00:00']);

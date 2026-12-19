@@ -153,24 +153,24 @@ final class VideoCopyRepositoryTest extends TestCase
         $e1 = $this->insert('media_entries', ['media_volume_id' => $season, 'media_title_id' => $show, 'number' => 1]);
         $e2 = $this->insert('media_entries', ['media_volume_id' => $season, 'media_title_id' => $show, 'number' => 2]);
         $e3 = $this->insert('media_entries', ['media_volume_id' => $season, 'media_title_id' => $show, 'number' => 3]);
-        $one = $this->item($show, 'entry', [$e1]);
+        $one = $this->item($show, [$e1]);
         $this->file($one, '/tv/Show/S01E01.mkv');
         $this->file($one, '/tv/Show/S01E01.v2.mkv');
-        $this->file($one, '/tv/Show/S01E01.en.srt');
+        $this->file($this->insert('media_items', ['media_title_id' => $show, 'kind' => 'companion', 'video_item_id' => $one]), '/tv/Show/S01E01.en.srt');
         $this->file($one, '/tv/Show/S01E01.old.mkv', deleted: true);
-        $this->file($this->item($show, 'dedicated', [$e1]), '/tv/Show/S01E01.mp4');
-        $this->file($this->item($show, 'entry', [$e1, $e2]), '/tv/Show/S01E01-E02.mkv');
-        $this->file($this->item($show, 'entry', [$e2]), '/tv/Show/S01E02.mkv');
-        $this->file($this->item($show, 'entry', [$e3]), '/tv/Show/S01E03.mkv');
-        $this->file($this->item($show, 'dedicated', []), '/tv/Show/Unknown.mkv');
+        $this->file($this->item($show, [$e1]), '/tv/Show/S01E01.mp4');
+        $this->file($this->item($show, [$e1, $e2]), '/tv/Show/S01E01-E02.mkv');
+        $this->file($this->item($show, [$e2]), '/tv/Show/S01E02.mkv');
+        $this->file($this->item($show, [$e3]), '/tv/Show/S01E03.mkv');
+        $this->file($this->item($show, []), '/tv/Show/Unknown.mkv');
 
         $film = $this->insert('media_titles', ['title_path' => '/movies/Film', 'kind' => 'movie']);
-        $this->file($this->item($film, 'title', [], 1), '/movies/Film/Film.cd1.mkv');
-        $this->file($this->item($film, 'title', [], 2), '/movies/Film/Film.cd2.mkv');
-        $this->file($this->item($film, 'extra', [], 1, 'trailer:film'), '/movies/Film/Film-trailer.mkv');
+        $this->file($this->item($film, [], 1), '/movies/Film/Film.cd1.mkv');
+        $this->file($this->item($film, [], 2), '/movies/Film/Film.cd2.mkv');
+        $this->file($this->item($film, [], 1, 'trailer:film'), '/movies/Film/Film-trailer.mkv');
 
         $other = $this->insert('media_titles', ['title_path' => '/movies/Other', 'kind' => 'movie']);
-        $otherItem = $this->item($other, 'title', []);
+        $otherItem = $this->item($other, []);
         $this->file($otherItem, '/movies/Other/Other.mkv');
         $cut = $this->file($otherItem, "/movies/Other/Other {edition-Director's Cut}.mkv");
         $this->insert('media_file_releases', ['media_file_id' => $cut, 'edition' => "Director's Cut", 'parsed_from' => 'name', 'parser_version' => 1]);
@@ -179,10 +179,20 @@ final class VideoCopyRepositoryTest extends TestCase
         $this->insert('mediaserver_files', ['media_file_id' => $extended, 'connection_id' => $connection, 'service' => 'plex', 'remote_file_id' => '7', 'edition_title' => 'Extended']);
     }
 
-    /** @param list<int> $entries */
-    private function item(int $title, string $kind, array $entries, int $part = 1, ?string $extraKey = null): int
+    /**
+     * A line of a video of the title, or of an extra of it when `$extraKey` names one, linked to
+     * `$entries` in their order.
+     *
+     * @param list<int> $entries
+     */
+    private function item(int $title, array $entries, int $part = 1, ?string $extraKey = null): int
     {
-        $item = $this->insert('media_items', ['media_title_id' => $title, 'kind' => $kind, 'part_number' => $part, ...($extraKey === null ? [] : ['extra_key' => $extraKey])]);
+        $extra = $extraKey === null ? [] : [
+            'kind' => 'extra',
+            'extra_key' => $extraKey,
+            'media_title_extra_id' => $this->insert('media_title_extras', ['media_title_id' => $title, 'extra_key' => $extraKey]),
+        ];
+        $item = $this->insert('media_items', ['media_title_id' => $title, 'kind' => 'media', 'part_number' => $part, ...$extra]);
         foreach ($entries as $position => $entry) {
             $this->insert('media_entry_items', ['media_entry_id' => $entry, 'media_item_id' => $item, 'media_title_id' => $title, 'position' => $position + 1], false);
         }

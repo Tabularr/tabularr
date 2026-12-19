@@ -910,7 +910,7 @@ final class MetadataLockRunTest extends WatchHistoryDatabaseTest
     private function movie(string $guid = 'plex://movie/a'): void
     {
         $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (2, 'A Film', '/tv/A Film (2020)', 'movie', '" . self::NOW . "', '" . self::NOW . "')");
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (90, 2, 'title', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (90, 2, 'media', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
             VALUES (90, 90, '" . self::FILM . "', 'A Film.mkv', 'mkv', 1, 1, '" . self::NOW . "')");
         $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, guid, title, created_at, updated_at) VALUES (2, 2, 'plex', '8', '700', '{$guid}', 'A Film', '" . self::NOW . "', '" . self::NOW . "')");

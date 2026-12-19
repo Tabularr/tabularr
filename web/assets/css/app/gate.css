@@ -147,6 +147,32 @@
     overflow-wrap: anywhere;
 }
 
+/* A command to run, on a line of its own with its copy button beside it. */
+.gate-command {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin: var(--space-2) 0;
+    padding: var(--space-2) var(--space-3);
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+}
+
+.gate-command code {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--font-mono);
+}
+
+.gate-copy {
+    flex: none;
+}
+
+.gate-try-again {
+    margin-top: var(--space-3);
+}
+
 .gate-foot {
     margin: var(--space-6) 0 0;
     font-size: var(--text-caption);
@@ -246,4 +272,23 @@
     flex-wrap: wrap;
     gap: var(--space-5);
     margin-top: var(--space-8);
+}
+
+/* The steps of a restore that runs in the background, in order: the step that runs in the
+   emphasis color, the steps done with a faint Done beside them, and the steps still to come
+   in the muted color. */
+.gate-restore-steps {
+    margin: 0 0 var(--space-6);
+    display: grid;
+    gap: var(--space-3);
+    color: var(--text-muted);
+}
+
+.gate-restore-step--current {
+    color: var(--text-emphasis);
+}
+
+.gate-restore-done {
+    margin-left: var(--space-2);
+    font-size: var(--text-label);
 }

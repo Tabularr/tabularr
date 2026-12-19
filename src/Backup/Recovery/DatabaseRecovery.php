@@ -17,6 +17,7 @@ use App\Core\Database\DatabaseFileInspector;
 use App\Core\Database\DatabaseFileState;
 use App\Core\Database\DatabaseRecoveryLock;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\Migration\MigrationState;
 use App\Core\Database\Migration\SchemaMigrator;
 use App\Core\Database\NewDatabaseConsent;
 use App\Core\Database\RuntimeDatabase;
@@ -60,6 +61,7 @@ final readonly class DatabaseRecovery
         private DatabaseFileInspector $inspector,
         private DatabaseRecoveryLock  $lock,
         private BackupFileProbe       $fileProbe,
+        private MigrationState        $migrationState,
     ) {}
 
     /** The database file this recovery replaces. */
@@ -142,15 +144,19 @@ final readonly class DatabaseRecovery
      * The backup is staged beside the database and judged first, so a refused backup changes
      * nothing. Only then is the current file set aside and the staged one renamed in.
      *
+     * @param (\Closure(RestoreStep, string): void)|null $onStep Told each step as it begins and where the backup is copied, for the progress page.
      * @return Result<string> A success message naming where the replaced file went.
      */
-    public function restore(string $fileName): Result
+    public function restore(string $fileName, ?\Closure $onStep = null): Result
     {
-        return $this->lock->run(fn(): Result => $this->restoreLocked($fileName));
+        return $this->lock->run(fn(): Result => $this->restoreLocked($fileName, $onStep ?? static function (RestoreStep $step, string $stagingPath): void {}));
     }
 
-    /** @return Result<string> */
-    private function restoreLocked(string $fileName): Result
+    /**
+     * @param \Closure(RestoreStep, string): void $onStep
+     * @return Result<string>
+     */
+    private function restoreLocked(string $fileName, \Closure $onStep): Result
     {
         $refusal = $this->refusalFor($this->inspector->inspectWithoutTrace($this->databasePath()));
         if ($refusal !== null) {
@@ -169,7 +175,7 @@ final readonly class DatabaseRecovery
         $stagingPath = SqliteFileSwap::stagingPath($dbPath);
 
         try {
-            $refusal = $this->stageAndJudge($backup, $stagingPath);
+            $refusal = $this->stageAndJudge($backup, $stagingPath, $onStep);
             if ($refusal !== null) {
                 return $refusal;
             }
@@ -192,6 +198,7 @@ final readonly class DatabaseRecovery
                 return $refusal;
             }
 
+            $onStep(RestoreStep::SetAside, $stagingPath);
             $setAside = SqliteFileSwap::setAside($dbPath)->log($this->resultHandler, __METHOD__);
             if ($setAside->isFailure()) {
                 return $setAside;
@@ -216,6 +223,10 @@ final readonly class DatabaseRecovery
         $this->damageMarker->forget($this->databasePath());
         $this->consent->clear();
         self::leaveReport($this->databasePath(), $backup, Cast::toInt($settled->getValue()), $this->resultHandler);
+        // A backup from an older schema is the backup of everything the update that brings it up
+        // to date changes, so that update starts from it and makes no copy of its own.
+        $this->migrationState->startFromRestoredBackup(BackupFileProbe::schemaVersion($this->databasePath()) ?? 0, SchemaMigrator::SCHEMA_VERSION, $backup->path)
+            ->log($this->resultHandler, __METHOD__);
 
         $message = 'Restored ' . $backup->name . '. ' . self::keptNote($setAside->getValue()) . $this->setAsideParkedRestore();
 
@@ -319,7 +330,7 @@ final readonly class DatabaseRecovery
     }
 
     /** A file named by hand is judged by what it holds, so the refusal says why. */
-    private function findBackup(string $fileName): ?BackupFile
+    public function findBackup(string $fileName): ?BackupFile
     {
         foreach ($this->folderFiles() as $file) {
             if ($file->name === $fileName) {
@@ -333,14 +344,17 @@ final readonly class DatabaseRecovery
     /**
      * Builds the backup at `$stagingPath` and returns why it may not become the database, or null.
      *
+     * @param \Closure(RestoreStep, string): void $onStep Told when the copy and the check begin.
      * @return Result<never>|null
      */
-    private function stageAndJudge(BackupFile $backup, string $stagingPath): ?Result
+    private function stageAndJudge(BackupFile $backup, string $stagingPath, \Closure $onStep): ?Result
     {
+        $onStep(RestoreStep::Copy, $stagingPath);
         $staged = $this->staging->materialiseSource($backup->path, $stagingPath)->log($this->resultHandler, __METHOD__);
         if ($staged->isFailure()) {
             return Result::fileSystemFailure(ReaderMessage::of($staged))->withCause($staged)->withCategory(LogCategory::forClass(self::class));
         }
+        $onStep(RestoreStep::Check, $stagingPath);
 
         return $this->staging->schemaRefusal($backup->path, $stagingPath, SchemaMigrator::SCHEMA_VERSION)
             ?? $this->staging->contentRefusal($backup->path, $stagingPath);

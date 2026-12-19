@@ -422,7 +422,7 @@ final class CalculatedFieldCatalogTest extends TestCase
     {
         $db = $this->rollupDatabase();
         self::assertTrue($db->exec("INSERT INTO media_titles (id, title_path, kind, created_at, updated_at) VALUES (1, '/a', 'album', '2026-01-01', '2026-01-01')"));
-        self::assertTrue($db->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (1, 1, 'entry', '2026-01-01', '2026-01-01')"));
+        self::assertTrue($db->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (1, 1, 'media', '2026-01-01', '2026-01-01')"));
         self::assertTrue($db->exec('UPDATE media_files SET media_item_id = 1 WHERE id = 1'));
         self::assertTrue($db->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (1, 1, 1, '2026-01-01', '2026-01-01'), (2, 1, 2, '2026-01-01', '2026-01-01')"));
         self::assertTrue($db->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (1, 2, 1, 7, '2026-01-01', '2026-01-01'), (2, 2, 1, 8, '2026-01-01', '2026-01-01')"));
@@ -439,7 +439,7 @@ final class CalculatedFieldCatalogTest extends TestCase
     {
         $db = $this->rollupDatabase();
         self::assertTrue($db->exec("INSERT INTO media_titles (id, title_path, kind, created_at, updated_at) VALUES (1, '/a', 'movie', '2026-01-01', '2026-01-01')"));
-        self::assertTrue($db->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (1, 1, 'title', '2026-01-01', '2026-01-01')"));
+        self::assertTrue($db->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (1, 1, 'media', '2026-01-01', '2026-01-01')"));
         self::assertTrue($db->exec('UPDATE media_files SET media_item_id = 1 WHERE id = 1'));
         $expression = CalculatedFieldCatalog::expression('calc_file', 'parse_state');
         self::assertNotNull($expression);

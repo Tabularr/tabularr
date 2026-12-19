@@ -579,7 +579,7 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
             "INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (1, 'Show', '/tv/Show', 'series', {$now}, {$now})",
             "INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (1, 1, 1, {$now}, {$now})",
             "INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (1, 1, 1, 1, {$now}, {$now}), (2, 1, 1, 2, {$now}, {$now})",
-            "INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) VALUES (10, 1, 1, 'entry', {$now}, {$now}), (11, 1, 1, 'entry', {$now}, {$now})",
+            "INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) VALUES (10, 1, 1, 'media', {$now}, {$now}), (11, 1, 1, 'media', {$now}, {$now})",
             "INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (1, 10, 1, 1, {$now}), (1, 11, 1, 1, {$now})",
             "INSERT INTO media_entry_item_spans (media_entry_id, media_item_id, position, started_at, ended_at) VALUES (2, 10, 1, {$now}, {$now})",
             "INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (100, 10, '/tv/Show/a.mkv', 'a.mkv', 'mkv', 1, 1, {$now}), (101, 11, '/tv/Show/b.mkv', 'b.mkv', 'mkv', 1, 1, {$now})",

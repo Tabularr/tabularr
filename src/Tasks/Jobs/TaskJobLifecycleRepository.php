@@ -848,13 +848,15 @@ class TaskJobLifecycleRepository implements JobCancelRequests
      * a `canceled` the cancel flow set, cannot be overwritten by a late `completed`. A
      * 0-row update is logged at warning, so a rejected double-finalization is visible, and
      * the write that wins raises the job's notification. $cause is kept for a failure whose
-     * cause lies outside this machine.
+     * cause lies outside this machine, and $messageIsFailureCount says whether $error is the
+     * failure count sentence alone, which the Task Dashboard reads to show the run's leading
+     * failure reason in its place.
      *
      * @return Result<null>
      */
-    public function markFinished(int $jobId, string $status, ?string $error = null, ?FailureCause $cause = null): Result
+    public function markFinished(int $jobId, string $status, ?string $error = null, ?FailureCause $cause = null, bool $messageIsFailureCount = false): Result
     {
-        $won = $this->finishRow($jobId, $status, $error, $cause);
+        $won = $this->finishRow($jobId, $status, $error, $cause, $messageIsFailureCount);
         if ($won->isFailure()) {
             return $won;
         }
@@ -868,13 +870,14 @@ class TaskJobLifecycleRepository implements JobCancelRequests
      *
      * @return Result<bool>
      */
-    private function finishRow(int $jobId, string $status, ?string $error, ?FailureCause $cause): Result
+    private function finishRow(int $jobId, string $status, ?string $error, ?FailureCause $cause, bool $messageIsFailureCount = false): Result
     {
         /* sql-identifier: JobLifecycle::terminalSqlList() spells its own enum cases as literals */
         $stmt = $this->db->prepare("UPDATE \"jobs\"
             SET status = :status,
                 percent = CASE WHEN :ends_full = 1 THEN 100 ELSE percent END,
                 error_message = :error_message,
+                message_is_failure_count = :failure_count,
                 failure_cause = :failure_cause,
                 canceled_at = CASE WHEN :status = 'canceled' THEN CURRENT_TIMESTAMP ELSE canceled_at END,
                 current_media_file_id = NULL,
@@ -893,6 +896,7 @@ class TaskJobLifecycleRepository implements JobCancelRequests
         $error = $error === null ? null : LogText::directionSafe($error);
         $stmt->bindValue(':error_message', $error, $error === null ? SQLITE3_NULL : SQLITE3_TEXT);
         $stmt->bindValue(':failure_cause', $cause?->value, $cause === null ? SQLITE3_NULL : SQLITE3_TEXT);
+        $stmt->bindValue(':failure_count', $messageIsFailureCount && $error !== null ? 1 : 0, SQLITE3_INTEGER);
         $stmt->bindValue(':id', $jobId, SQLITE3_INTEGER);
 
         $result = $this->sqliteStatementRunner->executeWrite($stmt, 'TaskJobLifecycleRepository markFinished');
@@ -940,7 +944,7 @@ class TaskJobLifecycleRepository implements JobCancelRequests
             return;
         }
         $noted = $this->sqliteStatementRunner->execute(
-            "UPDATE \"jobs\" SET error_message = CASE WHEN error_message IS NULL OR trim(error_message) = '' THEN :note ELSE error_message || ' ' || :note END WHERE id = :id",
+            "UPDATE \"jobs\" SET error_message = CASE WHEN error_message IS NULL OR trim(error_message) = '' THEN :note ELSE error_message || ' ' || :note END, message_is_failure_count = 0 WHERE id = :id",
             [':note' => [$note, SQLITE3_TEXT], ':id' => [$jobId, SQLITE3_INTEGER]],
             'noteUnfinishedFirstScan',
             LogCategory::forClass(self::class),
@@ -1453,6 +1457,10 @@ class TaskJobLifecycleRepository implements JobCancelRequests
                 error_message = CASE
                     WHEN :error_message IS NULL OR trim(:error_message) = '' THEN error_message
                     ELSE :error_message
+                END,
+                message_is_failure_count = CASE
+                    WHEN :error_message IS NULL OR trim(:error_message) = '' THEN message_is_failure_count
+                    ELSE 0
                 END,
                 cancel_requested_at = COALESCE(cancel_requested_at, CURRENT_TIMESTAMP),
                 canceled_at = COALESCE(canceled_at, CURRENT_TIMESTAMP),

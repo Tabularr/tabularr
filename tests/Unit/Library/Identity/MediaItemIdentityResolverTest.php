@@ -37,7 +37,7 @@ final class MediaItemIdentityResolverTest extends TestCase
     public function testRefusedItemCreationReturnsZeroForMoviesCompanionsAndEntries(): void
     {
         $identity = self::createStub(MediaIdentityRepository::class);
-        $identity->method('findOrCreateTitleItem')->willReturn(Result::databaseFailure('title refused'));
+        $identity->method('lineForSideFile')->willReturn(Result::databaseFailure('side file refused'));
         $identity->method('lineForTitle')->willReturn(Result::databaseFailure('title refused'));
         $identity->method('findOrCreateMediaVolume')->willReturn(1);
         $identity->method('findOrCreateMediaEntry')->willReturn(1);
@@ -50,15 +50,15 @@ final class MediaItemIdentityResolverTest extends TestCase
     }
 
     /**
-     * A file replaced under its own name keeps the dedicated item of the row it replaces. When the
-     * database does not answer which item that row is on, the resolver refuses the file rather than
-     * give it a new item, because a new item would start the file's history again and leave the old
-     * one empty. The caller then writes nothing and the next scan asks again.
+     * A file replaced under its own name keeps the line of the row it replaces. When the database
+     * does not answer which line that row is on, the resolver refuses the file rather than give it
+     * a new line, because a new line would start the file's history again and leave the old one
+     * empty. The caller then writes nothing and the next scan asks again.
      */
-    public function testAReplacedFileWhoseItemIsNotAnsweredGetsNoNewItem(): void
+    public function testAReplacedFileWhoseLineIsNotAnsweredGetsNoNewLine(): void
     {
         $identity = $this->createMock(MediaIdentityRepository::class);
-        $identity->method('findDedicatedItemOfFile')->willReturn(Result::databaseFailure('The database is locked.'));
+        $identity->method('lineWithoutLinks')->willReturn(Result::databaseFailure('The database is locked.'));
         $identity->method('findOrCreateMediaVolume')->willReturn(1);
         $identity->method('findOrCreateMediaEntry')->willReturn(0);
         $identity->expects(self::never())->method('createMediaItem');
@@ -157,7 +157,7 @@ final class MediaItemIdentityResolverTest extends TestCase
         );
         $identity->method('findLiveTitleFiles')->willReturn(Result::successWithArray([]));
         $identity->expects(self::once())->method('lineForEntries')->with(600, [81], 1)->willReturn(Result::successWithInt(920));
-        $identity->expects(self::once())->method('createMediaItem')->willReturn(930);
+        $identity->expects(self::once())->method('lineWithoutLinks')->willReturn(Result::successWithInt(930));
         $resolver = $this->makeResolver($identity, self::createStub(MediaTypeClassifier::class));
 
         foreach (['Show - 1001 - The Return.mkv' => 920, 'Show - 2019 - Title.mkv' => 930] as $name => $item) {
@@ -165,6 +165,14 @@ final class MediaItemIdentityResolverTest extends TestCase
             [, $volumeNumber, $entryNumbers] = $resolver->parseFileEntries($path);
             self::assertSame($item, $resolver->resolveItemIdForEntries(600, MediaKind::Series, $volumeNumber, $entryNumbers, '2026-01-01', 'mkv', [], $path, '/lib/Series/Show'), $name);
         }
+    }
+
+    /** Resolves a file of the series at `/lib/Series/Show` from the volume and entries its path names, with its path given. */
+    private static function resolvePlacedFile(MediaItemIdentityResolver $resolver, int $titleId, string $filePath): int
+    {
+        [$mediaKind, $volumeNumber, $entryNumbers] = $resolver->parseFileEntries($filePath);
+
+        return $resolver->resolveItemIdForEntries($titleId, $mediaKind, $volumeNumber, $entryNumbers, '2026-07-07 00:00:00', pathinfo($filePath, PATHINFO_EXTENSION), [], $filePath, '/lib/Series/Show');
     }
 
     /** Resolves a file from the volume and entries its path names, with no path given, so as part 1. */
@@ -176,84 +184,90 @@ final class MediaItemIdentityResolverTest extends TestCase
     }
 
     /**
-     * A `pt2` subtitle beside a split episode finds the part 2 item. The companion pass asked for
-     * part 1 and moved a part 2 subtitle onto part 1's item.
+     * A `pt2` subtitle beside a split episode whose video it does not name links the episode with
+     * part 2, so it never rides part 1's line.
      */
-    public function testACompanionFindsTheItemOfThePartItsVideoStacksTo(): void
+    public function testASideFileTakesThePartItsVideoStacksTo(): void
     {
-        $identity = $this->companionIdentity(2, [
+        $identity = $this->sideFileIdentity(2, [
             '/lib/Series/Show/Season 01/Show - S01E11 - pt1.mkv',
             '/lib/Series/Show/Season 01/Show - S01E11 - pt2.mkv',
         ]);
         $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
         $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Series);
 
-        $itemId = $this->makeResolver($identity, $mediaTypeClassifier)
-            ->findItemForCompanion(600, '/lib/Series/Show/Season 01/Show - S01E11 - pt2.en.srt', '/lib/Series/Show');
+        $placed = $this->makeResolver($identity, $mediaTypeClassifier)
+            ->placeSideFile(600, 950, '/lib/Series/Show/Season 01/Show - S01E11 - pt2.en.srt', '/lib/Series/Show', '2026-01-01');
 
-        self::assertSame(920, $itemId);
+        self::assertTrue($placed->isSuccess(), $placed->getMessage());
+        self::assertSame(950, $placed->getValue());
     }
 
-    /** An episode titled `Part 2` is one whole episode, so its subtitle finds part 1. */
-    public function testACompanionOfAnEpisodeTitledPartTwoFindsPartOne(): void
+    /** An episode titled `Part 2` is one whole episode, so its subtitle takes part 1. */
+    public function testASideFileOfAnEpisodeTitledPartTwoTakesPartOne(): void
     {
-        $identity = $this->companionIdentity(1, ['/lib/Series/Show/Season 01/Show - S01E11 - Tell All Part 2.mkv']);
+        $identity = $this->sideFileIdentity(1, ['/lib/Series/Show/Season 01/Show - S01E11 - Tell All Part 2.mkv']);
         $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
         $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Series);
 
-        $itemId = $this->makeResolver($identity, $mediaTypeClassifier)
-            ->findItemForCompanion(600, '/lib/Series/Show/Season 01/Show - S01E11 - Tell All Part 2.en.srt', '/lib/Series/Show');
+        $placed = $this->makeResolver($identity, $mediaTypeClassifier)
+            ->placeSideFile(600, 950, '/lib/Series/Show/Season 01/Show - S01E11 - Tell All Part 2.en.srt', '/lib/Series/Show', '2026-01-01');
 
-        self::assertSame(920, $itemId);
+        self::assertTrue($placed->isSuccess(), $placed->getMessage());
+        self::assertSame(950, $placed->getValue());
     }
 
     /**
-     * A repository that finds episode 81 of title 600, holds $videos on its entry items, expects
-     * the item lookup for $part once, and creates nothing.
+     * A repository that finds episode 81 of title 600, holds $videos on lines of their own, finds
+     * no video by the side file's name, expects the side file's line 950 to link episode 81 with
+     * $part once, and creates no episode and no line of media.
      *
      * @param list<string> $videos
      */
-    private function companionIdentity(int $part, array $videos): MediaIdentityRepository&MockObject
+    private function sideFileIdentity(int $part, array $videos): MediaIdentityRepository&MockObject
     {
         $identity = $this->createMock(MediaIdentityRepository::class);
-        foreach (['findOrCreateTitleItem', 'lineForTitle', 'findOrCreateMediaVolume', 'findOrCreateMediaEntry', 'lineForEntries', 'createMediaItem', 'lineForExtra', 'newLineForExtra', 'renumberEntryItem'] as $writes) {
+        foreach (['lineForTitle', 'lineWithoutLinks', 'findOrCreateMediaVolume', 'findOrCreateMediaEntry', 'lineForEntries', 'createMediaItem', 'lineForExtra', 'newLineForExtra', 'renumberEntryItem'] as $writes) {
             $identity->expects(self::never())->method($writes);
         }
         $identity->method('findMediaVolume')->willReturn(Result::successWithNullableInt(80));
         $identity->method('findMediaEntry')->willReturn(Result::successWithNullableInt(81));
         $rows = [];
         foreach ($videos as $index => $video) {
-            $rows[] = ['id' => $index + 1, 'file_path' => $video, 'file_extension' => 'mkv', 'media_item_id' => 900 + $index, 'item_kind' => MediaItemKind::ENTRY, 'item_part' => $index + 1];
+            $rows[] = ['id' => $index + 1, 'file_path' => $video, 'file_extension' => 'mkv', 'media_item_id' => 900 + $index, 'item_kind' => MediaItemKind::MEDIA, 'item_linked' => true, 'item_part' => $index + 1];
         }
         $identity->method('findLiveTitleFiles')->willReturn(Result::successWithArray($rows));
         $identity->method('findLiveVideosNamed')->willReturn(Result::successWithArray([]));
-        $identity->expects(self::once())->method('findExactItemForEntries')
-            ->with(600, [81], $part)->willReturn(Result::successWithNullableInt(920));
+        $identity->method('sideFileLineHolds')->willReturn(Result::successWithBool(false, 'Not held.'));
+        $identity->expects(self::once())->method('lineForSideFile')
+            ->with(600, $part, null, [81], null, '2026-01-01', 950)->willReturn(Result::successWithInt(950));
 
         return $identity;
     }
 
     /**
-     * A companion whose episode does not exist, and a file that carries media, find nothing
-     * and create nothing, so the companion pass can never mint an item.
+     * A side file whose episode does not exist links nothing and creates no episode, and a file
+     * that carries media or names no title is no side file to place.
      */
-    public function testTheCompanionLookupNeverCreatesAnItem(): void
+    public function testPlacingASideFileNeverCreatesAnEpisode(): void
     {
         $identity = $this->createMock(MediaIdentityRepository::class);
-        foreach (['findOrCreateTitleItem', 'lineForTitle', 'findOrCreateMediaVolume', 'findOrCreateMediaEntry', 'lineForEntries', 'createMediaItem', 'lineForExtra', 'newLineForExtra'] as $creates) {
+        foreach (['lineForTitle', 'lineWithoutLinks', 'findOrCreateMediaVolume', 'findOrCreateMediaEntry', 'lineForEntries', 'createMediaItem', 'lineForExtra', 'newLineForExtra'] as $creates) {
             $identity->expects(self::never())->method($creates);
         }
         $identity->method('findMediaVolume')->willReturn(Result::successWithNullableInt(80));
         $identity->method('findMediaEntry')->willReturn(Result::successWithNullableInt(null));
         $identity->method('findLiveVideosNamed')->willReturn(Result::successWithArray([]));
+        $identity->method('sideFileLineHolds')->willReturn(Result::successWithBool(true, 'Held.'));
+        $identity->expects(self::never())->method('lineForSideFile');
         $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
         $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Series);
         $resolver = $this->makeResolver($identity, $mediaTypeClassifier);
 
-        self::assertNull($resolver->findItemForCompanion(600, '/lib/Series/Show/Show - S01E11.en.srt', '/lib/Series/Show'));
-        self::assertNull($resolver->findItemForCompanion(600, '/lib/Series/Show/poster.png', '/lib/Series/Show'));
-        self::assertNull($resolver->findItemForCompanion(600, '/lib/Series/Show/Show - S01E01.mkv', '/lib/Series/Show'));
-        self::assertNull($resolver->findItemForCompanion(0, '/lib/Series/Show/Show - S01E01.en.srt', '/lib/Series/Show'));
+        self::assertNull($resolver->placeSideFile(600, 950, '/lib/Series/Show/Show - S01E11.en.srt', '/lib/Series/Show', '2026-01-01')->getValue());
+        self::assertNull($resolver->placeSideFile(600, 950, '/lib/Series/Show/poster.png', '/lib/Series/Show', '2026-01-01')->getValue());
+        self::assertNull($resolver->placeSideFile(600, 950, '/lib/Series/Show/Show - S01E01.mkv', '/lib/Series/Show', '2026-01-01')->getValue());
+        self::assertNull($resolver->placeSideFile(0, 950, '/lib/Series/Show/Show - S01E01.en.srt', '/lib/Series/Show', '2026-01-01')->getValue());
     }
 
     public function testSeriesFileWithEpisodeResolvesToPerEpisodeItem(): void
@@ -276,14 +290,14 @@ final class MediaItemIdentityResolverTest extends TestCase
         self::assertSame(900, $itemId);
     }
 
-    public function testSeriesFileWithoutParseableEpisodeGetsDedicatedItem(): void
+    public function testSeriesFileWithoutParseableEpisodeGetsALineOfItsOwn(): void
     {
         $identity = $this->createMock(MediaIdentityRepository::class);
         $identity->expects(self::never())->method('findOrCreateMediaVolume');
         $identity->expects(self::never())->method('findOrCreateMediaEntry');
-        // A dedicated item (not the shared title-level one) so unrelated files never merge.
-        $identity->expects(self::once())->method('createMediaItem')
-            ->with(93713, null, self::anything())->willReturn(901);
+        // A line of its own, so unrelated files never merge.
+        $identity->expects(self::once())->method('lineWithoutLinks')
+            ->with(93713, 1, self::anything(), null)->willReturn(Result::successWithInt(901));
 
         $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
         $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Series);
@@ -295,16 +309,16 @@ final class MediaItemIdentityResolverTest extends TestCase
     }
 
     /**
-     * A track number in a music name mints no entry. The file waits on a dedicated item until
-     * its tags link it, so two albums' track 5 in one folder never share an item.
+     * A track number in a music name mints no entry. The file waits on a line of its own until
+     * its tags link it, so two albums' track 5 in one folder never share a line.
      */
-    public function testAMusicFileWithATrackNumberInItsNameGetsADedicatedItem(): void
+    public function testAMusicFileWithATrackNumberInItsNameGetsALineOfItsOwn(): void
     {
         $identity = $this->createMock(MediaIdentityRepository::class);
         $identity->expects(self::never())->method('findOrCreateMediaVolume');
         $identity->expects(self::never())->method('lineForEntries');
-        $identity->expects(self::once())->method('createMediaItem')
-            ->with(700, null, self::anything())->willReturn(910);
+        $identity->expects(self::once())->method('lineWithoutLinks')
+            ->with(700, 1, self::anything(), null)->willReturn(Result::successWithInt(910));
 
         $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
         $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Music);
@@ -315,13 +329,13 @@ final class MediaItemIdentityResolverTest extends TestCase
         self::assertSame(910, $itemId);
     }
 
-    public function testMusicFileWithoutTrackGetsDedicatedItem(): void
+    public function testMusicFileWithoutTrackGetsALineOfItsOwn(): void
     {
         $identity = $this->createMock(MediaIdentityRepository::class);
         $identity->expects(self::never())->method('findOrCreateMediaVolume');
-        // No parseable track. Dedicated item; tags refine it later (Phase C.2).
-        $identity->expects(self::once())->method('createMediaItem')
-            ->with(700, null, self::anything())->willReturn(911);
+        // No parseable track, so a line of its own, which its tags link later.
+        $identity->expects(self::once())->method('lineWithoutLinks')
+            ->with(700, 1, self::anything(), null)->willReturn(Result::successWithInt(911));
 
         $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
         $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Music);
@@ -333,17 +347,17 @@ final class MediaItemIdentityResolverTest extends TestCase
     }
 
     /**
-     * Album artwork carries no media of its own, so it joins the ALBUM's item instead of
-     * minting one per image. Before this, a full music load produced 20,805 artwork items
-     *. An album's item count was tracks + covers, and an artwork-only folder became a
+     * Album artwork carries no media of its own, so it gets a side file's line that names no video
+     * and links no track, never a line of media of its own, so an artwork-only folder is never a
      * trackless album.
      */
-    public function testAlbumArtworkJoinsTheTitleLevelItem(): void
+    public function testAlbumArtworkGetsASideFileLineOfTheTitle(): void
     {
         $identity = $this->createMock(MediaIdentityRepository::class);
         $identity->expects(self::never())->method('createMediaItem');
-        $identity->expects(self::once())->method('findOrCreateTitleItem')
-            ->with(700, 1, self::anything())->willReturn(Result::successWithInt(912));
+        $identity->expects(self::never())->method('lineWithoutLinks');
+        $identity->expects(self::once())->method('lineForSideFile')
+            ->with(700, 1, null, [], null, self::anything(), null)->willReturn(Result::successWithInt(912));
 
         $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
         $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Music);
@@ -354,13 +368,13 @@ final class MediaItemIdentityResolverTest extends TestCase
         self::assertSame(912, $itemId);
     }
 
-    /** The same for a series: a season poster belongs to the show, not to an item of its own. */
-    public function testSeriesArtworkJoinsTheTitleLevelItem(): void
+    /** The same for a series: a season poster belongs to the show, not to a line of media. */
+    public function testSeriesArtworkGetsASideFileLineOfTheTitle(): void
     {
         $identity = $this->createMock(MediaIdentityRepository::class);
         $identity->expects(self::never())->method('createMediaItem');
-        $identity->expects(self::once())->method('findOrCreateTitleItem')
-            ->with(600, 1, self::anything())->willReturn(Result::successWithInt(913));
+        $identity->expects(self::once())->method('lineForSideFile')
+            ->with(600, 1, null, [], null, self::anything(), null)->willReturn(Result::successWithInt(913));
 
         $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
         $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Series);
@@ -372,16 +386,16 @@ final class MediaItemIdentityResolverTest extends TestCase
     }
 
     /**
-     * The rule must NOT widen to primary media. Two unparsable episodes sharing the
-     * title-level item would merge two different episodes into one identity. The exact
-     * collapse this resolver exists to prevent.
+     * Primary media never gets a side file's line. Two unparsable episodes sharing one line would
+     * merge two different episodes into one identity, the exact collapse this resolver exists to
+     * prevent.
      */
-    public function testUnparsablePrimaryMediaStillGetsItsOwnItem(): void
+    public function testUnparsablePrimaryMediaStillGetsItsOwnLine(): void
     {
         $identity = $this->createMock(MediaIdentityRepository::class);
-        $identity->expects(self::never())->method('findOrCreateTitleItem');
-        $identity->expects(self::once())->method('createMediaItem')
-            ->with(600, null, self::anything())->willReturn(914);
+        $identity->expects(self::never())->method('lineForSideFile');
+        $identity->expects(self::once())->method('lineWithoutLinks')
+            ->with(600, 1, self::anything(), null)->willReturn(Result::successWithInt(914));
 
         $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
         $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Series);
@@ -393,14 +407,12 @@ final class MediaItemIdentityResolverTest extends TestCase
     }
 
     /**
-     * A subtitle that DOES name its episode keeps riding that episode's item, and finds it
-     * without creating anything. The companion rule is a fallback, never an override of an
-     * episode that exists.
+     * A subtitle that names its episode, beside no video it names, links that episode on a line of
+     * its own, found and never created. The side file never decides what a line of media holds.
      */
-    public function testASubtitleThatNamesItsEpisodeStaysOnTheEpisodeItem(): void
+    public function testASubtitleThatNamesItsEpisodeLinksTheEpisode(): void
     {
         $identity = $this->createMock(MediaIdentityRepository::class);
-        $identity->expects(self::never())->method('findOrCreateTitleItem');
         $identity->expects(self::never())->method('findOrCreateMediaVolume');
         $identity->expects(self::never())->method('findOrCreateMediaEntry');
         $identity->expects(self::never())->method('lineForEntries');
@@ -408,14 +420,16 @@ final class MediaItemIdentityResolverTest extends TestCase
             ->with(600, 1)->willReturn(Result::successWithNullableInt(80));
         $identity->expects(self::once())->method('findMediaEntry')
             ->with(80, 3)->willReturn(Result::successWithNullableInt(81));
-        $identity->expects(self::once())->method('findExactItemForEntries')
-            ->with(600, [81], 1)->willReturn(Result::successWithNullableInt(915));
+        $identity->method('findLiveVideosNamed')->willReturn(Result::successWithArray([]));
+        $identity->method('findLiveTitleFiles')->willReturn(Result::successWithArray([]));
+        $identity->expects(self::once())->method('lineForSideFile')
+            ->with(600, 1, null, [81], null, self::anything(), null)->willReturn(Result::successWithInt(915));
 
         $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
         $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Series);
 
         $resolver = $this->makeResolver($identity, $mediaTypeClassifier);
-        $itemId = self::resolveFile($resolver, 600, '/lib/Series/Show/Show - S01E03.en.srt', '2026-07-07 00:00:00');
+        $itemId = $resolver->resolveItemIdForEntries(600, MediaKind::Series, 1, [3], '2026-07-07 00:00:00', 'srt', [], '/lib/Series/Show/Show - S01E03.en.srt', '/lib/Series/Show');
 
         self::assertSame(915, $itemId);
     }
@@ -426,92 +440,97 @@ final class MediaItemIdentityResolverTest extends TestCase
      * the extension was, so `.part`, `.!qB` and `.crdownload` minted episodes 11, 12 and 13 for
      * a show that has ten. Identity is durable, so those episodes outlived the download.
      */
-    public function testAPartialDownloadMintsNoEpisodeAndJoinsTheTitleItem(): void
+    public function testAPartialDownloadMintsNoEpisodeAndGetsASideFileLine(): void
     {
         $identity = $this->createMock(MediaIdentityRepository::class);
         $identity->expects(self::never())->method('findOrCreateMediaVolume');
         $identity->expects(self::never())->method('findOrCreateMediaEntry');
         $identity->expects(self::never())->method('lineForEntries');
         $identity->expects(self::never())->method('createMediaItem');
+        $identity->method('findLiveVideosNamed')->willReturn(Result::successWithArray([]));
+        $identity->method('findLiveTitleFiles')->willReturn(Result::successWithArray([]));
         // Season 1 exists, because the show's ten episodes are in it. Episode 11 does not.
         $identity->method('findMediaVolume')->willReturn(Result::successWithNullableInt(80));
         $identity->expects(self::once())->method('findMediaEntry')
             ->with(80, 11)->willReturn(Result::successWithNullableInt(null));
-        $identity->expects(self::once())->method('findOrCreateTitleItem')
-            ->with(600, 1, self::anything())->willReturn(Result::successWithInt(916));
+        $identity->expects(self::once())->method('lineForSideFile')
+            ->with(600, 1, null, [], null, self::anything(), null)->willReturn(Result::successWithInt(916));
 
         $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
         $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Series);
 
         $resolver = $this->makeResolver($identity, $mediaTypeClassifier);
-        $itemId = self::resolveFile($resolver, 600, '/lib/Series/Show/Show - S01E11 - Name.mkv.part', '2026-07-07 00:00:00');
+        $itemId = self::resolvePlacedFile($resolver, 600, '/lib/Series/Show/Show - S01E11 - Name.mkv.part');
 
         self::assertSame(916, $itemId);
     }
 
     /**
      * The stray-subtitle half of the same bug. A `.srt` for an episode no video exists for
-     * minted that episode, and it now joins the title item instead.
+     * minted that episode, and it now gets a line that links nothing instead.
      */
-    public function testASubtitleForAMissingEpisodeJoinsTheTitleItem(): void
+    public function testASubtitleForAMissingEpisodeLinksNothing(): void
     {
         $identity = $this->createMock(MediaIdentityRepository::class);
         $identity->expects(self::never())->method('findOrCreateMediaVolume');
         $identity->expects(self::never())->method('findOrCreateMediaEntry');
         $identity->expects(self::never())->method('lineForEntries');
+        $identity->method('findLiveVideosNamed')->willReturn(Result::successWithArray([]));
+        $identity->method('findLiveTitleFiles')->willReturn(Result::successWithArray([]));
         // Not even the season exists, which is the shape a subtitle-only folder has.
         $identity->expects(self::once())->method('findMediaVolume')
             ->with(600, 1)->willReturn(Result::successWithNullableInt(null));
         $identity->expects(self::never())->method('findMediaEntry');
-        $identity->expects(self::once())->method('findOrCreateTitleItem')
-            ->with(600, 1, self::anything())->willReturn(Result::successWithInt(917));
+        $identity->expects(self::once())->method('lineForSideFile')
+            ->with(600, 1, null, [], null, self::anything(), null)->willReturn(Result::successWithInt(917));
 
         $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
         $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Series);
 
         $resolver = $this->makeResolver($identity, $mediaTypeClassifier);
-        $itemId = self::resolveFile($resolver, 600, '/lib/Series/Show/Show - S01E11.en.srt', '2026-07-07 00:00:00');
+        $itemId = self::resolvePlacedFile($resolver, 600, '/lib/Series/Show/Show - S01E11.en.srt');
 
         self::assertSame(917, $itemId);
     }
 
     /**
-     * The entry exists and no item holds that exact ordered set, which is the combined-file
-     * shape: episode 4 is linked to an item for `[3, 4]` and to none for `[4]` alone. The
-     * companion joins the title rather than the combined file's item, because a companion
-     * never decides what an item's entry set is.
+     * The entry exists and no line holds that exact ordered set, which is the combined-file shape:
+     * episode 4 is linked to a line for `[3, 4]` and to none for `[4]` alone. The side file links
+     * episode 4 on its own line rather than ride the combined file's line, because a side file
+     * never decides what a line of media holds.
      */
-    public function testACompanionWhoseExactEntryItemIsMissingJoinsTheTitleItem(): void
+    public function testASideFileOfAnEpisodeInACombinedFileLinksItsOwnEpisode(): void
     {
         $identity = $this->createMock(MediaIdentityRepository::class);
         $identity->expects(self::never())->method('lineForEntries');
+        $identity->expects(self::never())->method('findExactItemForEntries');
         $identity->method('findMediaVolume')->willReturn(Result::successWithNullableInt(80));
         $identity->method('findMediaEntry')->willReturn(Result::successWithNullableInt(84));
-        $identity->expects(self::once())->method('findExactItemForEntries')
-            ->with(600, [84], 1)->willReturn(Result::successWithNullableInt(null));
-        $identity->expects(self::once())->method('findOrCreateTitleItem')
-            ->with(600, 1, self::anything())->willReturn(Result::successWithInt(918));
+        $identity->method('findLiveVideosNamed')->willReturn(Result::successWithArray([]));
+        $identity->method('findLiveTitleFiles')->willReturn(Result::successWithArray([]));
+        $identity->expects(self::once())->method('lineForSideFile')
+            ->with(600, 1, null, [84], null, self::anything(), null)->willReturn(Result::successWithInt(918));
 
         $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
         $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Series);
 
         $resolver = $this->makeResolver($identity, $mediaTypeClassifier);
-        $itemId = self::resolveFile($resolver, 600, '/lib/Series/Show/Show - S01E04.en.srt', '2026-07-07 00:00:00');
+        $itemId = $resolver->resolveItemIdForEntries(600, MediaKind::Series, 1, [4], '2026-07-07 00:00:00', 'srt', [], '/lib/Series/Show/Show - S01E04.en.srt', '/lib/Series/Show');
 
         self::assertSame(918, $itemId);
     }
 
     /**
-     * WavPack carries media, so it gets an item of its own rather than joining the album's
-     * title item as a companion does. Its tags link that item to its track later.
+     * WavPack carries media, so it gets a line of media of its own rather than a side file's
+     * line. Its tags link that line to its track later.
      */
-    public function testAWavPackTrackGetsAnItemOfItsOwn(): void
+    public function testAWavPackTrackGetsALineOfItsOwn(): void
     {
         $identity = $this->createMock(MediaIdentityRepository::class);
         $identity->expects(self::never())->method('findMediaVolume');
-        $identity->expects(self::never())->method('findOrCreateTitleItem');
-        $identity->expects(self::once())->method('createMediaItem')
-            ->with(700, null, self::anything())->willReturn(919);
+        $identity->expects(self::never())->method('lineForSideFile');
+        $identity->expects(self::once())->method('lineWithoutLinks')
+            ->with(700, 1, self::anything(), null)->willReturn(Result::successWithInt(919));
 
         $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
         $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Music);
@@ -658,12 +677,13 @@ final class MediaItemIdentityResolverTest extends TestCase
         self::assertSame(900, $resolver->resolveItemIdForEntries(93713, MediaKind::Series, null, [], '2026-07-07 00:00:00', 'mkv', [76]));
     }
 
-    public function testAFileWhoseAbsoluteNumberNoEpisodeHoldsGetsAnItemOfItsOwn(): void
+    public function testAFileWhoseAbsoluteNumberNoEpisodeHoldsGetsALineOfItsOwn(): void
     {
         $identity = $this->createMock(MediaIdentityRepository::class);
         $identity->method('findEntriesByAbsoluteNumbers')->willReturn(Result::successWithArray([]));
         $identity->expects(self::never())->method('lineForEntries');
-        $identity->expects(self::once())->method('createMediaItem')->with(93713, null, '2026-07-07 00:00:00')->willReturn(901);
+        $identity->expects(self::once())->method('lineWithoutLinks')
+            ->with(93713, 1, '2026-07-07 00:00:00', null)->willReturn(Result::successWithInt(901));
 
         $resolver = $this->makeResolver($identity, self::createStub(MediaTypeClassifier::class));
 
@@ -697,27 +717,26 @@ final class MediaItemIdentityResolverTest extends TestCase
         ));
     }
 
-    public function testResolveItemIdForEntriesSeriesWithoutEpisodeGetsDedicatedItem(): void
+    public function testResolveItemIdForEntriesSeriesWithoutEpisodeGetsALineOfItsOwn(): void
     {
         $identity = $this->createMock(MediaIdentityRepository::class);
         $identity->expects(self::never())->method('findOrCreateMediaVolume');
         $identity->expects(self::never())->method('findOrCreateMediaEntry');
-        $identity->expects(self::once())->method('createMediaItem')
-            ->with(93713, null, self::anything())->willReturn(901);
+        $identity->expects(self::once())->method('lineWithoutLinks')
+            ->with(93713, 1, self::anything(), null)->willReturn(Result::successWithInt(901));
 
         $resolver = $this->makeResolver($identity, self::createStub(MediaTypeClassifier::class));
         self::assertSame(901, $resolver->resolveItemIdForEntries(93713, MediaKind::Series, null, [], '2026-07-07 00:00:00'));
     }
 
-    public function testResolveItemIdForEntriesResolutionFailureGetsDedicatedItem(): void
+    public function testResolveItemIdForEntriesResolutionFailureGetsALineOfItsOwn(): void
     {
         $identity = $this->createMock(MediaIdentityRepository::class);
-        // A null member id (DB failure / degenerate) must NOT reuse the shared
-        // title-level item. It falls through to a dedicated one.
+        // A null member id (DB failure / degenerate) links no episode, so the video gets a line of its own.
         $identity->expects(self::once())->method('findOrCreateMediaVolume')->willReturn(5000);
         $identity->expects(self::once())->method('findOrCreateMediaEntry')->willReturn(null);
-        $identity->expects(self::once())->method('createMediaItem')
-            ->with(93713, null, self::anything())->willReturn(902);
+        $identity->expects(self::once())->method('lineWithoutLinks')
+            ->with(93713, 1, self::anything(), null)->willReturn(Result::successWithInt(902));
 
         $resolver = $this->makeResolver($identity, self::createStub(MediaTypeClassifier::class));
         self::assertSame(902, $resolver->resolveItemIdForEntries(93713, MediaKind::Series, 2, [5], '2026-07-07 00:00:00'));

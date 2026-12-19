@@ -558,15 +558,14 @@ final class LibraryHistoryRepositoryTest extends TestCase
     }
 
     /**
-     * An item of the title, linked to season 1 episodes in the given order, or an entry-less
-     * title item when there are none.
+     * A line of the title, linked to season 1 episodes in the given order, or a line that links
+     * nothing when there are none.
      *
      * @param list<int> $episodes
      */
     private function item(int $titleId, array $episodes, int $part = 1): int
     {
-        $kind = $episodes === [] ? 'title' : 'entry';
-        $this->db->exec("INSERT INTO media_items (media_title_id, kind, part_number, created_at, updated_at) VALUES ($titleId, '$kind', $part, '2026-08-13', '2026-08-13')");
+        self::assertTrue($this->db->exec("INSERT INTO media_items (media_title_id, kind, part_number, created_at, updated_at) VALUES ($titleId, 'media', $part, '2026-08-13', '2026-08-13')"), $this->db->lastErrorMsg());
         $itemId = $this->db->lastInsertRowID();
         if ($episodes === []) {
             return $itemId;

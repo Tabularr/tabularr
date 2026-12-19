@@ -17,7 +17,7 @@ use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
-/** Reclaim only moves changed titles' companions onto the items a find-only lookup names. */
+/** Reclaim gives the side files of changed titles the lines a find-only placement names. */
 final class CompanionItemReclaimerTest extends TestCase
 {
     use CreatesTemporaryDirectories;
@@ -40,8 +40,8 @@ final class CompanionItemReclaimerTest extends TestCase
     public function testAnEmptyLedgerIssuesNoReadOrWrite(): void
     {
         $this->identities->expects(self::never())->method('findTitleIdentitiesByPaths');
-        $this->files->expects(self::never())->method('findLiveCompanionsOnEntrylessItems');
-        $this->resolver->expects(self::never())->method('findItemForCompanion');
+        $this->files->expects(self::never())->method('findLiveSideFilesWithoutVideo');
+        $this->resolver->expects(self::never())->method('placeSideFile');
         $this->lifecycle->expects(self::never())->method('relinkMediaFileItem');
 
         self::assertSame(0, $this->reclaimer()->reclaim([])->getValue());
@@ -51,8 +51,8 @@ final class CompanionItemReclaimerTest extends TestCase
     {
         $this->identities->expects(self::once())->method('findTitleIdentitiesByPaths')
             ->with(['/changed'])->willReturn(Result::databaseFailure('identity read failed'));
-        $this->files->expects(self::never())->method('findLiveCompanionsOnEntrylessItems');
-        $this->resolver->expects(self::never())->method('findItemForCompanion');
+        $this->files->expects(self::never())->method('findLiveSideFilesWithoutVideo');
+        $this->resolver->expects(self::never())->method('placeSideFile');
         $this->lifecycle->expects(self::never())->method('relinkMediaFileItem');
 
         $result = $this->reclaimer()->reclaim(['/changed']);
@@ -62,20 +62,20 @@ final class CompanionItemReclaimerTest extends TestCase
     }
 
     #[DataProvider('foundItems')]
-    public function testOnlyADifferentFoundItemReceivesTheCompanion(?int $itemId): void
+    public function testOnlyADifferentLineReceivesTheSideFile(?int $itemId): void
     {
         $path = $this->createTemporaryDirectory('reclaim') . '/Show.S01E01.srt';
         $this->identities->expects(self::once())->method('findTitleIdentitiesByPaths')
             ->with(['/changed'])->willReturn(Result::successWithArray(['/changed' => ['id' => 3, 'music' => false]]));
-        $this->files->expects(self::once())->method('findLiveCompanionsOnEntrylessItems')->with([3], self::anything())
+        $this->files->expects(self::once())->method('findLiveSideFilesWithoutVideo')->with([3], self::anything())
             ->willReturn(Result::successWithArray([3 => [['id' => 7, 'file_path' => $path, 'media_item_id' => 4]]]));
-        $this->resolver->expects(self::once())->method('findItemForCompanion')
-            ->with(3, $path, '/changed')->willReturn($itemId);
+        $this->resolver->expects(self::once())->method('placeSideFile')
+            ->with(3, 4, $path, '/changed', self::anything())->willReturn(Result::successWithNullableInt($itemId));
         $moves = $itemId !== null && $itemId !== 4;
         $this->lifecycle->expects($moves ? self::once() : self::never())->method('relinkMediaFileItem')
             ->with(7, $itemId)->willReturn(Result::successWithInt(1));
 
-        self::assertSame($moves ? 1 : 0, $this->reclaimer()->reclaim(['/changed'])->getValue());
+        self::assertSame($itemId !== null ? 1 : 0, $this->reclaimer()->reclaim(['/changed'])->getValue(), 'A line placed in place is counted too.');
     }
 
     /** @return iterable<string, array{?int}> */
@@ -86,36 +86,36 @@ final class CompanionItemReclaimerTest extends TestCase
         yield 'already linked item' => [4];
     }
 
-    /** A film extra's subtitle walked before the extra moves onto the extra's item. */
-    public function testAnExtraItemReceivesItsCompanion(): void
+    /** A film extra's subtitle walked before the extra takes the line placement gives it. */
+    public function testAnExtrasSideFileTakesItsLine(): void
     {
         $title = $this->createTemporaryDirectory('reclaim');
         $path = $title . '/Trailers/Teaser.en.srt';
         $this->identities->expects(self::once())->method('findTitleIdentitiesByPaths')
             ->willReturn(Result::successWithArray([$title => ['id' => 3, 'music' => false]]));
-        $this->files->expects(self::once())->method('findLiveCompanionsOnEntrylessItems')
+        $this->files->expects(self::once())->method('findLiveSideFilesWithoutVideo')
             ->willReturn(Result::successWithArray([3 => [['id' => 7, 'file_path' => $path, 'media_item_id' => 4]]]));
-        $this->resolver->expects(self::once())->method('findItemForCompanion')
-            ->with(3, $path, $title)->willReturn(6);
+        $this->resolver->expects(self::once())->method('placeSideFile')
+            ->with(3, 4, $path, $title, self::anything())->willReturn(Result::successWithNullableInt(6));
         $this->lifecycle->expects(self::once())->method('relinkMediaFileItem')
             ->with(7, 6)->willReturn(Result::successWithInt(1));
 
         self::assertSame(1, $this->reclaimer()->reclaim([$title])->getValue());
     }
 
-    /** Companions that find nothing do not stop later candidates in the same title. */
-    public function testEarlierUnresolvedCompanionsDoNotHideLaterEntryItems(): void
+    /** Side files that find nothing do not stop later candidates in the same title. */
+    public function testEarlierUnplacedSideFilesDoNotHideLaterOnes(): void
     {
         $root = $this->createTemporaryDirectory('reclaim');
         $this->identities->expects(self::once())->method('findTitleIdentitiesByPaths')
             ->with([$root])->willReturn(Result::successWithArray([$root => ['id' => 1, 'music' => false]]));
-        $this->files->expects(self::once())->method('findLiveCompanionsOnEntrylessItems')->with([1], self::anything())
+        $this->files->expects(self::once())->method('findLiveSideFilesWithoutVideo')->with([1], self::anything())
             ->willReturn(Result::successWithArray([1 => [
                 ['id' => 7, 'file_path' => $root . '/unresolved.srt', 'media_item_id' => 4],
                 ['id' => 8, 'file_path' => $root . '/poster.png', 'media_item_id' => 4],
                 ['id' => 9, 'file_path' => $root . '/episode.srt', 'media_item_id' => 4],
             ]]));
-        $this->resolver->expects(self::exactly(3))->method('findItemForCompanion')->willReturn(null, null, 1);
+        $this->resolver->expects(self::exactly(3))->method('placeSideFile')->willReturn(Result::successWithNullableInt(null), Result::successWithNullableInt(null), Result::successWithNullableInt(1));
         $this->lifecycle->expects(self::once())->method('relinkMediaFileItem')
             ->with(9, 1)->willReturn(Result::successWithInt(1));
 
@@ -133,16 +133,16 @@ final class CompanionItemReclaimerTest extends TestCase
                 '/two' => ['id' => 8, 'music' => false],
                 '/three' => ['id' => 9, 'music' => false],
             ]));
-        $this->files->expects(self::once())->method('findLiveCompanionsOnEntrylessItems')->with([3, 8, 9], self::anything())
+        $this->files->expects(self::once())->method('findLiveSideFilesWithoutVideo')->with([3, 8, 9], self::anything())
             ->willReturn(Result::successWithArray([
                 3 => [['id' => 30, 'file_path' => $path, 'media_item_id' => 4]],
                 8 => [['id' => 80, 'file_path' => $path, 'media_item_id' => 4]],
             ]));
-        $this->resolver->expects(self::exactly(2))->method('findItemForCompanion')
-            ->willReturnCallback(static function (int $titleId, string $file, string $titlePath): int {
+        $this->resolver->expects(self::exactly(2))->method('placeSideFile')
+            ->willReturnCallback(static function (int $titleId, int $lineId, string $file, string $titlePath): Result {
                 self::assertSame($titleId === 3 ? '/one' : '/two', $titlePath);
 
-                return 5;
+                return Result::successWithNullableInt(5);
             });
         $this->lifecycle->expects(self::exactly(2))->method('relinkMediaFileItem')->willReturn(Result::successWithInt(1));
 
@@ -152,8 +152,8 @@ final class CompanionItemReclaimerTest extends TestCase
     public function testACandidateReadFailureIsReturnedWithoutAnyWrite(): void
     {
         $this->identities->expects(self::once())->method('findTitleIdentitiesByPaths')->willReturn(Result::successWithArray(['/one' => ['id' => 3, 'music' => false]]));
-        $this->files->expects(self::once())->method('findLiveCompanionsOnEntrylessItems')->willReturn(Result::databaseFailure('candidate read failed'));
-        $this->resolver->expects(self::never())->method('findItemForCompanion');
+        $this->files->expects(self::once())->method('findLiveSideFilesWithoutVideo')->willReturn(Result::databaseFailure('candidate read failed'));
+        $this->resolver->expects(self::never())->method('placeSideFile');
         $this->lifecycle->expects(self::never())->method('relinkMediaFileItem');
 
         $result = $this->reclaimer()->reclaim(['/one']);
@@ -170,11 +170,11 @@ final class CompanionItemReclaimerTest extends TestCase
             '/one' => ['id' => 3, 'music' => false],
             '/two' => ['id' => 8, 'music' => false],
         ]));
-        $this->files->expects(self::once())->method('findLiveCompanionsOnEntrylessItems')->willReturn(Result::successWithArray([
+        $this->files->expects(self::once())->method('findLiveSideFilesWithoutVideo')->willReturn(Result::successWithArray([
             3 => [['id' => 3, 'file_path' => $path, 'media_item_id' => 4]],
             8 => [['id' => 8, 'file_path' => $path, 'media_item_id' => 4]],
         ]));
-        $this->resolver->expects(self::exactly(2))->method('findItemForCompanion')->willReturn(5);
+        $this->resolver->expects(self::exactly(2))->method('placeSideFile')->willReturn(Result::successWithNullableInt(5));
         $this->lifecycle->expects(self::exactly(2))->method('relinkMediaFileItem')
             ->willReturnCallback(static fn(int $fileId): Result => $fileId === 3
                 ? Result::databaseFailure('relink failed') : Result::successWithInt(1));
@@ -189,8 +189,8 @@ final class CompanionItemReclaimerTest extends TestCase
             '/rolled-back' => ['id' => 0, 'music' => false],
             '/one' => ['id' => 3, 'music' => false],
         ]));
-        $this->files->expects(self::once())->method('findLiveCompanionsOnEntrylessItems')->willReturn(Result::successWithArray([]));
-        $this->resolver->expects(self::never())->method('findItemForCompanion');
+        $this->files->expects(self::once())->method('findLiveSideFilesWithoutVideo')->willReturn(Result::successWithArray([]));
+        $this->resolver->expects(self::never())->method('placeSideFile');
         $this->lifecycle->expects(self::never())->method('relinkMediaFileItem');
         $progress = new \Tests\Support\RecordingWorkProgress();
 
@@ -202,6 +202,6 @@ final class CompanionItemReclaimerTest extends TestCase
     /** Builds the real reclaimer over observed repository boundaries. */
     private function reclaimer(): CompanionItemReclaimer
     {
-        return new CompanionItemReclaimer($this->files, $this->lifecycle, $this->identities, $this->resolver, $this->logger);
+        return new CompanionItemReclaimer($this->files, $this->lifecycle, $this->identities, $this->resolver, $this->logger, new \Tests\Support\Identity\CueSheetsReadNothing());
     }
 }

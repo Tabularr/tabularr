@@ -175,7 +175,7 @@ final class MetadataMergeProviderEpisodesTest extends LibraryMutationDatabaseTes
     /** A video of the entry, under the name given. */
     private function file(int $entryId, string $name): void
     {
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$entryId}, 1, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$entryId}, 1, 'media', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES ({$entryId}, {$entryId}, 1, 1, '" . self::NOW . "')");
         $this->exec("INSERT INTO media_files (media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ({$entryId}, '/tv/Show/{$name}', '{$name}', 'mkv', 5, 1, '" . self::NOW . "')");
     }

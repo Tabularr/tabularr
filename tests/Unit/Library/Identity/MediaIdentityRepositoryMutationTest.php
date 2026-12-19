@@ -44,7 +44,7 @@ final class MediaIdentityRepositoryMutationTest extends LibraryMutationDatabaseT
         self::assertTrue($result->isFailure());
         self::assertSame(ResultSubtype::InvalidArgumentFailure, $result->getSubtype());
         self::assertSame([['media_entry_id' => 1, 'position' => 1]], $this->rows('SELECT media_entry_id, position FROM media_entry_items'));
-        self::assertSame([['kind' => 'entry', 'updated_at' => '2026-01-01 00:00:00']], $this->rows('SELECT kind, updated_at FROM media_items'));
+        self::assertSame([['kind' => 'media', 'updated_at' => '2026-01-01 00:00:00']], $this->rows('SELECT kind, updated_at FROM media_items'));
     }
 
     /** @return iterable<string, array{int, int, list<int>}> */

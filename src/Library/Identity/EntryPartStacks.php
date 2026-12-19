@@ -88,7 +88,7 @@ class EntryPartStacks
      * The live videos on the title's entry items in the file's folder, the file itself left out.
      * A failed read logs and gives none, so the file is part 1.
      *
-     * @return list<array{id: int, file_path: string, file_extension: string, media_item_id: int, item_kind: string, item_part: int}>
+     * @return list<array{id: int, file_path: string, file_extension: string, media_item_id: int, item_kind: string, item_linked: bool, item_part: int}>
      */
     private function folderVideos(int $titleId, string $path): array
     {
@@ -108,7 +108,7 @@ class EntryPartStacks
     }
 
     /**
-     * @param list<array{id: int, file_path: string, file_extension: string, media_item_id: int, item_kind: string, item_part: int}> $rows
+     * @param list<array{id: int, file_path: string, file_extension: string, media_item_id: int, item_kind: string, item_linked: bool, item_part: int}> $rows
      * @return list<string>
      */
     private static function basenames(array $rows): array
@@ -123,7 +123,7 @@ class EntryPartStacks
      * An item whose live videos stack to different parts, such as a version beside a part, is
      * left as it is, because renumbering it would carry the other file along.
      *
-     * @param list<array{id: int, file_path: string, file_extension: string, media_item_id: int, item_kind: string, item_part: int}> $folderRows
+     * @param list<array{id: int, file_path: string, file_extension: string, media_item_id: int, item_kind: string, item_linked: bool, item_part: int}> $folderRows
      * @return Result<int>
      */
     private function renumberFolder(int $titleId, MediaKind $kind, array $folderRows, string $arrivingBasename, string $now): Result
@@ -195,10 +195,10 @@ class EntryPartStacks
         return Result::successWithBool($occupantId !== null && ($target[$occupantId] ?? $part) !== $part);
     }
 
-    /** @param array{id: int, file_path: string, file_extension: string, media_item_id: int, item_kind: string, item_part: int} $row */
+    /** @param array{id: int, file_path: string, file_extension: string, media_item_id: int, item_kind: string, item_linked: bool, item_part: int} $row */
     private static function isEntryVideo(array $row): bool
     {
-        return $row['item_kind'] === MediaItemKind::ENTRY
+        return $row['item_kind'] === MediaItemKind::MEDIA && $row['item_linked']
             && $row['file_extension'] !== ''
             && FileTypeService::isPrimaryMediaExtension($row['file_extension']);
     }

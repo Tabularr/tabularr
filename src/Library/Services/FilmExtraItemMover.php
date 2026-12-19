@@ -30,14 +30,14 @@ use App\Library\Scanner\FilmFileRoleParser;
  * A trailer or a featurette sat on its film's title item, so the film's item counted it as a
  * version and its history ran into the film's. This finds every video whose path
  * {@see FilmFileRoleParser} reads as an extra, finds or creates the extra exactly as a scan
- * would, and moves each video onto a line of the extra with its replaced versions, and its
- * companions onto the extra's first line. A
- * replaced version is a row with the same key, or a row a rename or conversion chain leads from
- * into one that moves. Re-read Names runs it, and V154 leaves that refresh owed to every movie
- * library.
+ * would, and moves each video onto a line of the extra with its replaced versions. The line of each
+ * side file that names such a video follows it, and the line of a side file of the extra that names
+ * no video takes the extra. A replaced version is a row with the same key, or a row a rename or
+ * conversion chain leads from into one that moves. Re-read Names runs it, and V154 leaves that
+ * refresh owed to every movie library.
  *
- * Nothing is deleted and no path changes. Only `media_files.media_item_id` moves, only off a
- * title item, and the film's item keeps its id and the film's own timeline. Running it again
+ * Nothing is deleted and no path changes. Only `media_files.media_item_id` moves, only off a line
+ * of the film, and the film's line keeps its id and the film's own timeline. Running it again
  * finds nothing left to move. See docs/MEDIA_IDENTITY.md "Film extras".
  */
 class FilmExtraItemMover
@@ -183,8 +183,8 @@ class FilmExtraItemMover
 
     /**
      * Adds every row a rename or conversion chain leads from into an assigned row, walking back
-     * until no new row is found. Only this title's rows on its title item are followed, so a
-     * chain never pulls a file out of another title or another extra.
+     * until no new row is found. Only this title's rows on a line of the film's videos are followed,
+     * so a chain never pulls a file out of another title or another extra.
      *
      * @param list<array{id: int, file_path: string, file_extension: string, live: bool, media_item_id: int, item_kind: string, media_title_id: int, title_path: string}> $rows
      * @param array<int, string> $assigned
@@ -195,7 +195,7 @@ class FilmExtraItemMover
     {
         $onTitleItem = [];
         foreach ($rows as $row) {
-            if ($row['item_kind'] === MediaItemKind::TITLE) {
+            if ($row['item_kind'] === MediaItemKind::MEDIA) {
                 $onTitleItem[$row['id']] = true;
             }
         }
@@ -220,13 +220,15 @@ class FilmExtraItemMover
     }
 
     /**
-     * Moves each assigned row that sits on the title item onto a line of its extra.
+     * Moves each assigned video row that sits on a line of the film onto a line of its extra.
      *
      * The rows of one key are joined into physical files, by the same path and by the rename and
      * conversion chain, and each video file takes a line of its own, the oldest first, so two copies
      * of one trailer are two lines of the one extra. A file whose rows nothing joins is a file of its
-     * own, so nothing moves onto another file's line on a guess. A companion rides the extra's first
-     * line, as the scan puts it there.
+     * own, so nothing moves onto another file's line on a guess. A side file keeps its own line: one
+     * that names a video that moves follows it by the triggers of
+     * {@see \App\Core\Database\Schema\CurrentSchema::sideFileLineTriggers()}, and one that names no
+     * video takes the extra, as a scan gives it.
      *
      * @param list<array{id: int, file_path: string, file_extension: string, live: bool, media_item_id: int, item_kind: string, media_title_id: int, title_path: string}> $rows
      * @param array<int, string> $assigned
@@ -256,24 +258,6 @@ class FilmExtraItemMover
             $itemOfFile[$root] = $line->getValue();
             $firstLine[$file['key']] ??= $line->getValue();
         }
-        foreach ($files as $root => $file) {
-            if ($file['media']) {
-                continue;
-            }
-            if (!isset($firstLine[$file['key']])) {
-                $line = $this->mediaIdentityRepository->findExtraItemForCompanion($titleId, $file['key']);
-                if ($line->isFailure()) {
-                    return $line;
-                }
-                $found = $line->getValue();
-                if ($found === null) {
-                    continue;
-                }
-                $firstLine[$file['key']] = $found;
-            }
-            $itemOfFile[$root] = $firstLine[$file['key']];
-        }
-
         $moved = 0;
         foreach ($files as $root => $file) {
             foreach ($file['ids'] as $id) {
@@ -287,6 +271,11 @@ class FilmExtraItemMover
                 $moved++;
             }
         }
+        $sideFiles = $this->placeSideFiles($titleId, $rows, $assigned, $now);
+        if ($sideFiles->isFailure()) {
+            return $sideFiles;
+        }
+        $moved += $sideFiles->getValue();
         if ($moved > 0) {
             $this->logger->verbose(sprintf(
                 'Moved %s of %s onto its extras.',
@@ -299,11 +288,52 @@ class FilmExtraItemMover
     }
 
     /**
+     * Gives the extra of its key to the line of each live side file assigned to an extra that names
+     * no video and holds no extra yet, and returns the lines changed.
+     *
+     * @param list<array{id: int, file_path: string, file_extension: string, live: bool, media_item_id: int, item_kind: string, media_title_id: int, title_path: string}> $rows
+     * @param array<int, string> $assigned
+     * @return Result<int>
+     */
+    private function placeSideFiles(int $titleId, array $rows, array $assigned, string $now): Result
+    {
+        $placed = 0;
+        foreach ($rows as $row) {
+            if (!$row['live'] || $row['item_kind'] !== MediaItemKind::COMPANION || !isset($assigned[$row['id']])) {
+                continue;
+            }
+            $line = $this->mediaIdentityRepository->findMediaItemById($row['media_item_id']);
+            if ($line->isFailure()) {
+                return $line;
+            }
+            $held = $line->getValue();
+            if ($held === null || ($held['video_item_id'] ?? null) !== null || ($held['media_title_extra_id'] ?? null) !== null) {
+                continue;
+            }
+            $extra = $this->mediaIdentityRepository->findExtraForCompanion($titleId, $assigned[$row['id']]);
+            if ($extra->isFailure()) {
+                return $extra;
+            }
+            if ($extra->getValue() === null) {
+                continue;
+            }
+            $written = $this->mediaIdentityRepository->lineForSideFile($titleId, 1, null, [], $extra->getValue(), $now, $row['media_item_id']);
+            if ($written->isFailure()) {
+                return $written;
+            }
+            $placed++;
+        }
+
+        return Result::successWithInt($placed);
+    }
+
+    /**
      * The assigned rows joined into physical files, each keyed by its lowest row, in the order of
      * that row: rows at one path, and rows a hop leads from one to the other, are one file. A file is
      * a video when one of its rows is, and a file a row of which is on an extra's line already keeps
-     * that line, the line of its newest such row, so an old version on the title item joins the line
-     * a scan gave the file. Only the rows on the title item move, and a file with none is left out.
+     * that line, the line of its newest such row, so an old version on a line of the film joins the
+     * line a scan gave the file. Only the rows on a line of the film move, and a file with none is
+     * left out. A side file's rows are left to {@see placeSideFiles()}.
      *
      * @param list<array{id: int, file_path: string, file_extension: string, live: bool, media_item_id: int, item_kind: string, media_title_id: int, title_path: string}> $rows
      * @param array<int, string> $assigned
@@ -316,7 +346,7 @@ class FilmExtraItemMover
         $byPath = [];
         $byId = [];
         foreach ($rows as $row) {
-            if (!isset($assigned[$row['id']]) || !in_array($row['item_kind'], [MediaItemKind::TITLE, MediaItemKind::EXTRA], true)) {
+            if (!isset($assigned[$row['id']]) || !in_array($row['item_kind'], [MediaItemKind::MEDIA, MediaItemKind::EXTRA], true)) {
                 continue;
             }
             $byId[$row['id']] = $row;

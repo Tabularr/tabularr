@@ -273,6 +273,14 @@ waits in the buffer as one entry with a count. A fault held back by that spacing
 open transaction lands on the run's next progress write, the next fault, or the closing
 flush. The web worker installs no listener, because each request already ends in a flush.
 
+A fatal error ends a command-line process past every `catch`, so `bin/_cli_bootstrap.php`
+registers a shutdown function first, which hands PHP's last error to `BootError`. After a process
+ran out of memory it first raises `memory_limit` by 32 MB, because writing the line loads classes
+and allocates, and a shutdown function that runs out of memory itself ends the ones queued after
+it, such as the one `StepWatch` registers to name the schema step that stopped and the flush that
+`cli_boot()`'s `$landsEventsOfAnEarlyEnd` queues last to land that failure on the Events page.
+`CliOutOfMemoryLeavesRoomTest` holds this in a child process.
+
 `EventRepository::insertBatch()` writes a flush in one transaction that locks `runtime.db`
 alone. `runtime.db` is attached to the main connection, where `BEGIN IMMEDIATE` would also
 lock `tabularr.db` and hold up its writers, such as a scan, for the flush. It begins deferred

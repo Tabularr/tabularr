@@ -14,6 +14,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\BeforeSideFileLines;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -44,6 +45,7 @@ final class V356TitleExtrasTest extends TestCase
         $this->main = new MainDatabase(new SystemMonotonicClock(), $config, $logger);
         $this->db = $this->main->getDb();
         (new CurrentSchema($this->main, new SchemaDdlOperations($this->main, $logger)))->create();
+        BeforeSideFileLines::main($this->db);
         $this->asBeforeTheStep();
         foreach ([1 => 'Film (2001)', 2 => 'Other (2002)'] as $id => $name) {
             $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES ({$id}, '{$name}', '/movies/{$name}', 'movie', '" . self::THEN . "', '" . self::THEN . "')");

@@ -32,7 +32,7 @@ final class MediaItemKindTest extends TestCase
             self::fail('media_items.kind carries no default and CHECK list: ' . $sql);
         }
 
-        self::assertSame(MediaItemKind::TITLE, $match[1], 'The column default is the title kind.');
+        self::assertSame(MediaItemKind::MEDIA, $match[1], 'The column default is the title kind.');
         $listed = array_map(static fn(string $value): string => trim($value, " '"), explode(',', $match[2]));
         self::assertSame(MediaItemKind::all(), $listed);
 

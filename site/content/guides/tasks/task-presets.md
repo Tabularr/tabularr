@@ -41,11 +41,11 @@ help:
 
 Open *Run Task*, choose the task, and set its options the way you want them every time. *Save as Preset* beside the *Preset* menu asks for a name and a description, lists what the preset keeps, and saves it.
 
-A preset keeps everything inside the frame: the *Task Options* tab, the *Run Options* tab, and the *Live* and *Dry Run* switch. The files and folders are outside the frame, because you choose them for each run.
+A preset keeps everything inside the frame, the *Task Options* tab and the *Run Options* tab, and the *Live* and *Dry Run* switch in the footer, left of *Cancel*. The files and folders are outside the frame, because you choose them for each run.
 
 On a later run, choose the preset from the *Preset* menu and its options fill the dialog. The row says *Keeps both tabs* while the options match the preset. Once you change one, it names the tab that holds the change, and *Save* writes the change into the preset. A change you run without saving applies to that run only.
 
-The *Live* and *Dry Run* switch is saved with the options. A preset saved on *Dry Run* makes every run of it a [dry run](dry-runs.md), which suits a schedule that reports what it would change.
+The *Live* and *Dry Run* switch is saved with the options, and choosing a preset sets it in the footer. A preset saved on *Dry Run* makes every run of it a [dry run](dry-runs.md), which suits a schedule that reports what it would change.
 
 ## Manage them in one place
 

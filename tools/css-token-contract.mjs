@@ -222,11 +222,8 @@ const THEME_OVERRIDE_TOKENS = [
     "--bg-selected-hover",
     "--badge-row-ground",
     // The edge of a control, a chip, or a separator, which a dark theme sets a step stronger
-    // than its faint --border, and the Run Task dialog's Recently Used rows, which a dark theme
-    // tints.
+    // than its faint --border.
     "--edge",
-    "--task-picker-recent-bg",
-    "--task-picker-recent-border",
     // The NFO Files icon's slate blue, which a light theme deepens so the icon stands out on a card.
     "--file-nfo",
     // What a bar behind its number mixes over, which a dark theme makes the row at rest.

@@ -33,7 +33,7 @@ final class RunRemovedFileCountsTest extends TestCase
 
         foreach ([1 => '/lib/Show', 2 => '/lib/Film'] as $title => $path) {
             $this->exec("INSERT INTO media_titles (id, title_path, kind, title, created_at, updated_at) VALUES ({$title}, '{$path}', 'series', 'T', '2026-01-01', '2026-01-01')");
-            $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$title}, {$title}, 'entry', '2026-01-01', '2026-01-01')");
+            $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$title}, {$title}, 'media', '2026-01-01', '2026-01-01')");
         }
         // Files 1 to 3 are in Season 01 of title 1, file 4 in Season 02, file 5 in title 2, and file 6 in the folder 123.
         foreach ([1 => [1, '/lib/Show/Season 01'], 2 => [1, '/lib/Show/Season 01'], 3 => [1, '/lib/Show/Season 01'], 4 => [1, '/lib/Show/Season 02'], 5 => [2, '/lib/Film'], 6 => [2, '123']] as $id => [$item, $folder]) {

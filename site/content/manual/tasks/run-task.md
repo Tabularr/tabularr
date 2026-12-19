@@ -124,14 +124,14 @@ The last step shows what the run works on, and the task's options below it. The 
 
 The first row says how many files and folders the run works on. *Show Paths* lists them, and *Change* goes back to the folders. A note under it gives any rule the task always follows, such as never leaving a file without audio.
 
-Everything inside the frame below is what a preset saves.
+Everything inside the frame below, and the *Live* and *Dry Run* switch in the footer, is what a preset saves.
 
-| Part of the frame | Holds |
+| Part of the dialog | Holds |
 |---|---|
-| *Preset* | The task's presets, and *Save as Preset* to save the frame under a name. [Task presets](../../guides/tasks/task-presets.md) covers them. |
+| *Preset* | The task's presets, and *Save as Preset* to save the frame and the switch under a name. [Task presets](../../guides/tasks/task-presets.md) covers them. |
 | *Task Options* | The options that belong to this task |
 | *Run Options* | The options every task shares, with their defaults on {page:Settings.Tasks} |
-| *Live* and *Dry Run* | Whether the run changes files or only reports. [Dry runs](../../guides/tasks/dry-runs.md) covers the difference. |
+| *Live* and *Dry Run*, in the footer left of *Cancel* | Whether the run changes files or only reports, chosen beside the buttons that run. [Dry runs](../../guides/tasks/dry-runs.md) covers the difference. |
 
 *Task Options* and *Run Options* are tabs, and each shows how many of its options differ from the task's defaults. *Advanced* at the end of a tab holds the options most runs leave alone. An option that only works while a switch above it is on, such as *Rename in Media Managers* under *Ask Connections to Rescan*, is hidden while that switch is off and appears when you turn it on. An option under two such switches, such as *Merge Duplicates Only* under *Merge Duplicate Cues* under *Merge and Split Cues*, shows only while both are on, and a heading or an *Advanced* fold whose options are all hidden hides with them. Two of them: *Remove Temporary Tracks*, on by default, deletes the tracks a task extracted to work on, and only shows on such a task. *Write to Log File*, on by default, writes the run to its own file in the logs folder. A run with it off writes no line to any log file, and its warnings and errors still show in the task monitor and on {page:Settings.Events}. A task with no options of its own still shows the *Task Options* tab first, which says that the task has none and that *Run Options* holds the options every task shares, and the tab of {task:c89a360c} says that its changes come from the presets chosen in *Presets* above it. A task with only options of its own shows no tabs. An option that holds libraries or connections takes them by name, picked from its menu or typed. One you have since removed shows as *Removed Library* or *Removed Connection*.
 

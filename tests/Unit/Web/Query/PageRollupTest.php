@@ -46,12 +46,12 @@ final class PageRollupTest extends TestCase
         $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (1, 1, 1, '2026-01-01', '2026-01-01'), (2, 1, 2, '2026-01-01', '2026-01-01')");
         for ($id = 1; $id <= 6; $id++) {
             $volume = $id <= 4 ? 1 : 2;
-            $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$id}, 1, 'entry', '2026-01-01', '2026-01-01')");
+            $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$id}, 1, 'media', '2026-01-01', '2026-01-01')");
             $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES ({$id}, {$volume}, 1, {$id}, '2026-01-01', '2026-01-01')");
             $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES ({$id}, {$id}, 1, 1, '2026-01-01')");
             $this->file($id, $id, self::SHOW_DIR . "/e{$id}.mkv");
         }
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (7, 2, 'title', '2026-01-01', '2026-01-01')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (7, 2, 'media', '2026-01-01', '2026-01-01')");
         $this->file(7, 7, '/m/Movie/a.mkv');
         $this->file(8, 7, '/m/Movie/b.mp4');
         $this->file(9, null, '/m/loose.mkv');

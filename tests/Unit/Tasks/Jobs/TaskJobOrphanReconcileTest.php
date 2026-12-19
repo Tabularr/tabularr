@@ -104,7 +104,7 @@ final class TaskJobOrphanReconcileTest extends TestCase
             result_found INTEGER NOT NULL DEFAULT 0,
             options_json TEXT NOT NULL DEFAULT '{}', plan_json TEXT, result_columns_json TEXT, result_snapshot_json TEXT,
             worker_pid INTEGER, worker_start_mark TEXT NOT NULL DEFAULT '', cancel_requested_at TEXT, canceled_at TEXT,
-            launcher_pid INTEGER NOT NULL DEFAULT 0, launcher_start_mark TEXT NOT NULL DEFAULT '', launch_retries INTEGER NOT NULL DEFAULT 0, report_unit TEXT NOT NULL DEFAULT 'file', unit_counts_json TEXT, progress_stages_json TEXT,
+            launcher_pid INTEGER NOT NULL DEFAULT 0, launcher_start_mark TEXT NOT NULL DEFAULT '', launch_retries INTEGER NOT NULL DEFAULT 0, report_unit TEXT NOT NULL DEFAULT 'file', unit_counts_json TEXT, message_is_failure_count INTEGER NOT NULL DEFAULT 0, progress_stages_json TEXT,
             queued_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, started_at TEXT, finished_at TEXT, deadline_clock INTEGER,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )");

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Backup\Recovery;
 
+use App\Backup\BackupFileProbe;
 use App\Backup\BackupService;
 use App\Backup\BackupStaging;
 use App\Backup\BackupWorkingFolder;
@@ -112,15 +113,19 @@ final readonly class NewerDataRestore
     /**
      * Restores the backup named `$fileName`, which must be the one {@see offer()} names now.
      *
+     * @param (\Closure(RestoreStep, string): void)|null $onStep Told each step as it begins and where the backup is copied, for the progress page.
      * @return Result<string> A success message naming where the newer files went.
      */
-    public function restore(string $fileName): Result
+    public function restore(string $fileName, ?\Closure $onStep = null): Result
     {
-        return $this->lock->run(fn(): Result => $this->restoreLocked($fileName));
+        return $this->lock->run(fn(): Result => $this->restoreLocked($fileName, $onStep ?? static function (RestoreStep $step, string $stagingPath): void {}));
     }
 
-    /** @return Result<string> */
-    private function restoreLocked(string $fileName): Result
+    /**
+     * @param \Closure(RestoreStep, string): void $onStep
+     * @return Result<string>
+     */
+    private function restoreLocked(string $fileName, \Closure $onStep): Result
     {
         // The page was drawn from a look taken earlier, and another tab may have restored since.
         $newer = $this->newerData();
@@ -140,7 +145,7 @@ final readonly class NewerDataRestore
         $runtimePath = dirname($dbPath) . '/' . RuntimeDatabase::DB_FILE_NAME;
         $stagingPath = SqliteFileSwap::stagingPath($dbPath);
         try {
-            $staged = $this->stage($offer, $stagingPath, $newer);
+            $staged = $this->stage($offer, $stagingPath, $newer, $onStep);
             if ($staged->isFailure()) {
                 return $staged;
             }
@@ -151,6 +156,7 @@ final readonly class NewerDataRestore
                 return $settled;
             }
 
+            $onStep(RestoreStep::SetAside, $stagingPath);
             $setAside = self::setAsideNames($dbPath, $runtimePath);
             $databaseAside = $setAside[$dbPath] ?? '';
             $runtimeAside = $setAside[$runtimePath] ?? '';
@@ -171,8 +177,10 @@ final readonly class NewerDataRestore
 
         // Every connection this process holds reads the restored file at its next boundary.
         $this->databaseEpoch->bump()->log($this->resultHandler, __METHOD__);
-        // The page that said the database is newer reads this file, and the next start writes it again.
-        $this->migrationState->clear();
+        // The page that said the database is newer reads this file, so the restore writes it
+        // again: the update that brings the backup up to date starts from that backup.
+        $this->migrationState->startFromRestoredBackup(BackupFileProbe::schemaVersion($dbPath) ?? 0, SchemaMigrator::SCHEMA_VERSION, $offer->path)
+            ->log($this->resultHandler, __METHOD__);
         DatabaseRecovery::leaveReport(
             $dbPath,
             new BackupFile($offer->name->fileName, $offer->path, $offer->bytes, $offer->name->madeAt),
@@ -199,14 +207,17 @@ final readonly class NewerDataRestore
      * Builds the backup at `$stagingPath` and judges it, and reads the settings file it carries
      * when the one in place is newer.
      *
+     * @param \Closure(RestoreStep, string): void $onStep
      * @return Result<string> The settings file to put back, or '' when the one in place stays.
      */
-    private function stage(RestoreOffer $offer, string $stagingPath, NewerData $newer): Result
+    private function stage(RestoreOffer $offer, string $stagingPath, NewerData $newer, \Closure $onStep): Result
     {
+        $onStep(RestoreStep::Copy, $stagingPath);
         $staged = $this->staging->materialiseSource($offer->path, $stagingPath)->log($this->resultHandler, __METHOD__);
         if ($staged->isFailure()) {
             return Result::fileSystemFailure(ReaderMessage::of($staged))->withCause($staged)->withCategory(LogCategory::forClass(self::class));
         }
+        $onStep(RestoreStep::Check, $stagingPath);
         $refusal = $this->staging->schemaRefusal($offer->path, $stagingPath, SchemaMigrator::SCHEMA_VERSION)
             ?? $this->staging->contentRefusal($offer->path, $stagingPath);
         if ($refusal !== null) {

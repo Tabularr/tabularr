@@ -71,36 +71,39 @@ final class CompanionReclaimFindsThePartTest extends TestCase
     }
 
     /**
-     * Title 31644's shape: the subtitle sits on a part 2 title item. Its lone `pt2` video is the
-     * whole episode, so the subtitle moves onto that episode's item and the pass creates nothing.
+     * Title 31644's shape: the subtitle's line names no video and holds part 2 of nothing. Its lone
+     * `pt2` video is the whole episode, so the subtitle's line names that video and the pass creates
+     * nothing.
      */
-    public function testASubtitleOfALoneSplitNamedVideoMovesOntoItsEpisodeAndNothingIsCreated(): void
+    public function testASubtitleOfALoneSplitNamedVideoGoesWithItAndNothingIsCreated(): void
     {
         $titleId = $this->title();
         $resolver = $this->resolver();
-        $subtitleItem = self::assertSucceeded($this->identity()->findOrCreateTitleItem($titleId, 2, self::NOW));
+        $subtitleItem = self::assertSucceeded($this->identity()->lineForSideFile($titleId, 2, null, [], null, self::NOW));
         $episodeItem = $this->arrive($resolver, $titleId, 'Show - S01E11 - pt2.mkv');
         $itemsBefore = $this->itemCount();
 
         $moves = $this->reclaim($resolver, $titleId, self::SEASON . '/Show - S01E11 - pt2.en.srt', $subtitleItem);
 
-        self::assertSame([[500, $episodeItem]], $moves);
-        self::assertSame($itemsBefore, $this->itemCount(), 'the companion pass created no item');
+        self::assertSame([], $moves, 'The subtitle keeps its own line.');
+        self::assertSame([$episodeItem, 1], $this->videoAndPartOf($subtitleItem));
+        self::assertSame($itemsBefore, $this->itemCount(), 'the pass created no line');
     }
 
-    /** With both parts' videos indexed, a `pt2` subtitle never moves onto part 1's item. */
-    public function testAPartTwoSubtitleNeverMovesOntoPartOnesItem(): void
+    /** With both parts' videos indexed, a `pt2` subtitle goes with part 2 and never with part 1. */
+    public function testAPartTwoSubtitleNeverGoesWithPartOne(): void
     {
         $titleId = $this->title();
         $resolver = $this->resolver();
-        $subtitleItem = self::assertSucceeded($this->identity()->findOrCreateTitleItem($titleId, 2, self::NOW));
+        $subtitleItem = self::assertSucceeded($this->identity()->lineForSideFile($titleId, 2, null, [], null, self::NOW));
         $partOne = $this->arrive($resolver, $titleId, 'Show - S01E11 - pt1.mkv');
         $partTwo = $this->arrive($resolver, $titleId, 'Show - S01E11 - pt2.mkv');
         self::assertNotSame($partOne, $partTwo);
 
         $moves = $this->reclaim($resolver, $titleId, self::SEASON . '/Show - S01E11 - pt2.en.srt', $subtitleItem);
 
-        self::assertSame([[500, $partTwo]], $moves);
+        self::assertSame([], $moves);
+        self::assertSame([$partTwo, 2], $this->videoAndPartOf($subtitleItem));
     }
 
     /** Resolves an S01E11 video as the scan does, records it, and returns its item. */
@@ -129,7 +132,7 @@ final class CompanionReclaimFindsThePartTest extends TestCase
     private function reclaim(MediaItemIdentityResolver $resolver, int $titleId, string $subtitlePath, int $itemId): array
     {
         $files = self::createStub(MediaFileRepository::class);
-        $files->method('findLiveCompanionsOnEntrylessItems')->willReturn(Result::successWithArray([
+        $files->method('findLiveSideFilesWithoutVideo')->willReturn(Result::successWithArray([
             $titleId => [['id' => 500, 'file_path' => $subtitlePath, 'media_item_id' => $itemId]],
         ]));
         $moves = [];
@@ -141,7 +144,7 @@ final class CompanionReclaimFindsThePartTest extends TestCase
         });
 
         self::assertSucceeded(
-            (new CompanionItemReclaimer($files, $lifecycle, $this->identity(), $resolver, self::createStub(LoggerInterface::class)))
+            (new CompanionItemReclaimer($files, $lifecycle, $this->identity(), $resolver, self::createStub(LoggerInterface::class), new \Tests\Support\Identity\CueSheetsReadNothing()))
                 ->reclaim([self::TITLE]),
         );
 
@@ -154,6 +157,14 @@ final class CompanionReclaimFindsThePartTest extends TestCase
             new TitleMetadata(self::TITLE, 'Show', null, null, null, null),
             self::NOW,
         ));
+    }
+
+    /** @return array{int, int} The video line that line `$lineId` names, and its part. */
+    private function videoAndPartOf(int $lineId): array
+    {
+        $row = $this->mainDatabase()->getDb()->querySingle('SELECT video_item_id, part_number FROM media_items WHERE id = ' . $lineId, true);
+
+        return is_array($row) ? [RowCast::int($row['video_item_id'] ?? null), RowCast::int($row['part_number'] ?? null)] : [0, 0];
     }
 
     private function itemCount(): int

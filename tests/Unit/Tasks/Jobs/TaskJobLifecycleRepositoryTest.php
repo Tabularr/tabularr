@@ -82,7 +82,7 @@ final class TaskJobLifecycleRepositoryTest extends TestCase
             result_skipped INTEGER NOT NULL DEFAULT 0, result_deferred INTEGER NOT NULL DEFAULT 0, result_changed INTEGER NOT NULL DEFAULT 0,
             result_matched INTEGER NOT NULL DEFAULT 0, result_would_change INTEGER NOT NULL DEFAULT 0,
             deadline_clock INTEGER, deadline_reason TEXT, options_json TEXT NOT NULL DEFAULT '{}', options_version INTEGER NOT NULL DEFAULT 0, plan_json TEXT, result_columns_json TEXT, result_snapshot_json TEXT, worker_pid INTEGER, worker_start_mark TEXT NOT NULL DEFAULT '',
-            launcher_pid INTEGER NOT NULL DEFAULT 0, launcher_start_mark TEXT NOT NULL DEFAULT '', launch_retries INTEGER NOT NULL DEFAULT 0, report_unit TEXT NOT NULL DEFAULT 'file', unit_counts_json TEXT,
+            launcher_pid INTEGER NOT NULL DEFAULT 0, launcher_start_mark TEXT NOT NULL DEFAULT '', launch_retries INTEGER NOT NULL DEFAULT 0, report_unit TEXT NOT NULL DEFAULT 'file', unit_counts_json TEXT, message_is_failure_count INTEGER NOT NULL DEFAULT 0,
             cancel_requested_at TEXT, canceled_at TEXT,
             queued_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, started_at TEXT, finished_at TEXT,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -375,6 +375,23 @@ final class TaskJobLifecycleRepositoryTest extends TestCase
         self::assertSucceeded($this->repo->markFinished($id, 'completed'));
         self::assertSucceeded($this->repo->updateProgress($id, 'running', 30, 'Late', resultCounts: $tally(8)));
         self::assertSame([17, 1, 2, 0, 0, 0], $counts(), 'a finished run keeps its summary');
+    }
+
+    /**
+     * The row keeps whether its message is the failure count sentence, as the run's verdict says,
+     * so the Task Dashboard reads that and never the words.
+     */
+    public function testTheRowKeepsWhetherItsMessageIsTheFailureCountSentence(): void
+    {
+        $counted = self::assertSucceeded($this->repo->createJob(['result_snapshot' => TaskResultSnapshot::forProfile(TaskResultProfile::Mutation), 'task_key' => 'test-task']));
+        $plain = self::assertSucceeded($this->repo->createJob(['result_snapshot' => TaskResultSnapshot::forProfile(TaskResultProfile::Mutation), 'task_key' => 'test-task']));
+
+        self::assertSucceeded($this->repo->markFinished($counted, 'completed_with_errors', '1 of 1 file failed.', null, messageIsFailureCount: true));
+        self::assertSucceeded($this->repo->markFinished($plain, 'failed', 'ffmpeg exited with code 1'));
+
+        self::assertSame(1, $this->db->querySingle('SELECT message_is_failure_count FROM jobs WHERE id = ' . $counted));
+        self::assertSame(0, $this->db->querySingle('SELECT message_is_failure_count FROM jobs WHERE id = ' . $plain));
+        self::assertTrue(self::assertSucceeded($this->readRepo->getById($counted))->messageIsFailureCount);
     }
 
     /**

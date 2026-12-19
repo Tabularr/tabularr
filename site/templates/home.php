@@ -217,7 +217,7 @@ $releases = $view->releases;
         <div class="group-head">
             <div class="kicker caps">Auto Tagging</div>
             <h2>Sync tags to your apps automatically</h2>
-            <p>An Auto Tagging rule tags titles by anything the table filters on, the file name and every track included, and sends the tags to Sonarr, Radarr, and Lidarr.</p>
+            <p>An Auto Tagging rule tags titles by anything the table filters on, the file name and every track included, and sends the tags to Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby.</p>
         </div>
         <div class="row-split">
             <div class="copy">

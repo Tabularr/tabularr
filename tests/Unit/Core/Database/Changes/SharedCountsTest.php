@@ -137,7 +137,7 @@ final class SharedCountsTest extends LibraryMutationDatabaseTest
         self::assertSame(2, self::assertSucceeded($this->counts()->remember('both', $read, ['main.media_titles'])));
         self::assertSame(1, $this->reads);
 
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (1, 1, 'title', 'now', 'now')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (1, 1, 'media', 'now', 'now')");
         self::assertSame(4, self::assertSucceeded($this->counts()->remember('both', $read, ['main.media_titles'])));
         self::assertSame(2, $this->reads);
     }

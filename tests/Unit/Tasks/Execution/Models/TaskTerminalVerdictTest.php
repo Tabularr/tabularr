@@ -44,6 +44,21 @@ final class TaskTerminalVerdictTest extends TestCase
         self::assertSame('warning', $verdict->progressLevel());
     }
 
+    /**
+     * The verdict says whether the message it keeps on the job row is the failure count sentence,
+     * which the row stores beside the message so the Task Dashboard never reads the words again.
+     */
+    public function testTheVerdictSaysWhetherItsMessageIsTheFailureCountSentence(): void
+    {
+        $failing = TaskTerminalVerdict::fromOutcome(new TaskRunSummary(total: 3, evaluated: 2, failed: 1, skipped: 0, changed: 2));
+        $noted = TaskTerminalVerdict::fromOutcome(new TaskRunSummary(total: 3, evaluated: 2, failed: 1, skipped: 0, changed: 2, closingNote: 'Shorten the folder name.'));
+
+        self::assertTrue($failing->messageIsFailureCount);
+        self::assertFalse($noted->messageIsFailureCount);
+        self::assertFalse(TaskTerminalVerdict::fromOutcome(null)->messageIsFailureCount);
+        self::assertFalse(TaskTerminalVerdict::failed('1 of 1 file failed.')->messageIsFailureCount);
+    }
+
     /** Every file busy is work that did not happen, so it is not routine even though nothing failed. */
     public function testARunThatFoundEveryFileBusyNeedsAttention(): void
     {

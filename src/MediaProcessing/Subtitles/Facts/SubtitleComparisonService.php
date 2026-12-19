@@ -156,7 +156,7 @@ class SubtitleComparisonService
      * Compares one subtitle and keeps a settled answer. While the video's tracks are extracted for
      * it, and when a read failed, such as one of a drive that did not answer, it answers one that is
      * not settled and keeps nothing. A subtitle whose text holds no lines to read, such as a
-     * placeholder, is settled with no reference and no lines counted, and so is a track of a video
+     * blank track, is settled with no reference and no lines counted, and so is a track of a video
      * whose tracks cannot be extracted, as {@see EmbeddedTextLookup::$lasting} tells, because another
      * read of the same video would end the same way.
      */
@@ -198,7 +198,7 @@ class SubtitleComparisonService
                 $analysisByTrack = $lookup->manifest === null ? $analysisByTrack : $this->analysisService->analyze($lookup->manifest, $analysisByTrack);
                 $subject = $analysisByTrack[$request->trackKey()] ?? null;
             }
-            $lines = $subject === null || !$subject->readableText || $subject->placeholder ? null : $subject->dialogue;
+            $lines = $subject === null || !$subject->readableText || $subject->blank ? null : $subject->dialogue;
         } else {
             $cues = $this->cueLoader->fromPath((string) $request->filePath);
             if ($cues->isFailure()) {
@@ -465,14 +465,14 @@ class SubtitleComparisonService
     }
 
     /**
-     * The spoken lines a track's analysis holds. A placeholder or a track whose text cannot be read
+     * The spoken lines a track's analysis holds. A blank track or a track whose text cannot be read
      * holds none.
      *
      * @return list<array{start: int, end: int, text: string}>
      */
     private static function linesOf(EmbeddedSubtitleAnalysis $analysis): array
     {
-        return $analysis->readableText && !$analysis->placeholder ? $analysis->dialogue : [];
+        return $analysis->readableText && !$analysis->blank ? $analysis->dialogue : [];
     }
 
     /**

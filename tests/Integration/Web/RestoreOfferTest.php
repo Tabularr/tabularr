@@ -4,18 +4,26 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Web;
 
+use App\Backup\Recovery\BackgroundRestore;
+use App\Backup\Recovery\BackgroundRestoreKind;
+use App\Backup\Recovery\BackgroundRestoreLauncher;
 use App\Config\AppDataRoot;
 use App\Config\ConfigSchema;
 use App\Config\Loading\ConfigDocumentLoader;
 use App\Core\Background\BackgroundSupervisor;
+use App\Core\Database\Migration\MigrationState;
+use App\Core\Database\Migration\MigrationStatus;
 use App\Core\Database\Migration\SchemaMigrator;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteFileSwap;
 use App\Core\Logging\BootError;
 use App\Core\Utils\PathNormalizer;
 use App\Kernel\Bootstrap;
+use App\Tools\Provisioning\HostPackageManager;
+use App\Tools\Provisioning\RecoveryCodeCommand;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
+use App\Web\Services\BackgroundRestorePage;
 use App\Web\Services\DatabaseRecoveryCodes;
 use App\Web\Services\RestoreOfferGate;
 use App\Web\WebKernel;
@@ -183,7 +191,14 @@ final class RestoreOfferTest extends TestCase
         self::assertFileExists($codePath, 'The page issues the code into the runtime folder.');
         $code = (string) file_get_contents($codePath);
         self::assertStringNotContainsString($code, $page->getBody(), 'The code is never in the page.');
-        self::assertStringNotContainsString(str_replace('\\', '/', $this->root), str_replace('\\', '/', $page->getBody()), 'Another computer reads no folder of this one.');
+        // The page gives the command that reads the code on this install, with the real path of its
+        // file, and that path is the only one of this computer the page names.
+        $command = RecoveryCodeCommand::forHost(HostPackageManager::forThisHost(), $codePath, (string) gethostname());
+        $text = html_entity_decode($this->text($page), ENT_QUOTES | ENT_HTML5);
+        self::assertStringContainsString('On the computer Tabularr runs on, read it in ' . $command->where . ' with ' . $command->command, $text);
+        self::assertStringContainsString('data-copy-text="' . htmlspecialchars($command->command, ENT_QUOTES) . '"', $page->getBody(), 'The command has a copy button.');
+        $withoutTheCommand = str_replace([$command->command, htmlspecialchars($command->command, ENT_QUOTES)], '', $page->getBody());
+        self::assertStringNotContainsString(str_replace('\\', '/', $this->root), str_replace('\\', '/', $withoutTheCommand), 'Another computer reads no other folder of this one.');
         $token = $this->formToken($page);
 
         $refused = $kernel->handle($this->post(['form_token' => $token, 'backup' => self::BACKUP, 'understood' => '1', 'recovery_code' => 'AAAAAAAAAA'], $headers));
@@ -192,6 +207,7 @@ final class RestoreOfferTest extends TestCase
 
         $restored = $kernel->handle($this->post(['form_token' => $token, 'backup' => self::BACKUP, 'understood' => '1', 'recovery_code' => $code], $headers));
         self::assertSame(303, $restored->getStatusCode(), $this->text($restored));
+        $this->awaitTheRestore();
         self::assertSame(81, $this->schemaOf($this->root . '/db/tabularr.db'));
         self::assertFileDoesNotExist($codePath, 'A restore that succeeded removes the code.');
     }
@@ -225,6 +241,7 @@ final class RestoreOfferTest extends TestCase
         $restored = $kernel->handle($this->post(['form_token' => $token, 'backup' => self::BACKUP, 'understood' => '1']));
 
         self::assertSame(303, $restored->getStatusCode(), $this->text($restored));
+        $this->awaitTheRestore();
         self::assertSame(81, $this->schemaOf($this->root . '/db/tabularr.db'));
         $databases = glob($this->root . '/db/tabularr.db.set-aside-*') ?: [];
         self::assertCount(1, $databases);
@@ -237,6 +254,29 @@ final class RestoreOfferTest extends TestCase
         self::assertIsResource($lock);
         self::assertTrue(flock($lock, LOCK_EX | LOCK_NB), 'The restore holds no staging copy from the next start.');
         fclose($lock);
+    }
+
+    /**
+     * The update that brings the restored backup up to date starts from that backup and makes no
+     * copy of its own, as the restore on Settings, Backups hands its backup over, because the
+     * restored file is already the backup of everything the update changes. Before, the update
+     * made a second full copy first, 159 s and 3.2 GB more for a 3.2 GB backup.
+     */
+    public function testTheUpdateAfterTheRestoreStartsFromTheRestoredBackup(): void
+    {
+        $this->writeConfig();
+        $this->backup(self::BACKUP);
+        $kernel = $this->kernel();
+        $token = $this->formToken($kernel->handle(new Request('GET', '/')));
+
+        $kernel->handle($this->post(['form_token' => $token, 'backup' => self::BACKUP, 'understood' => '1']));
+        $this->awaitTheRestore();
+
+        $state = (new MigrationState($this->root . '/runtime/' . MigrationState::FILE_NAME))->read();
+        self::assertSame(
+            [MigrationStatus::Running, 81, SchemaMigrator::SCHEMA_VERSION, PathNormalizer::normalize($this->root . '/backups/' . self::BACKUP), false, 0],
+            [$state->status, $state->fromVersion, $state->targetVersion, PathNormalizer::normalize($state->updateBackup), $state->backupStep, $state->tries],
+        );
     }
 
     /** A settings file a newer version wrote is put back from the backup, and kept. */
@@ -255,6 +295,7 @@ final class RestoreOfferTest extends TestCase
         $restored = $kernel->handle($this->post(['form_token' => $this->formToken($page), 'backup' => self::BACKUP, 'understood' => '1']));
 
         self::assertSame(303, $restored->getStatusCode(), $this->text($restored));
+        $this->awaitTheRestore();
         $put = json_decode((string) file_get_contents($this->root . '/config.json'), true);
         self::assertIsArray($put);
         self::assertSame(ConfigSchema::VERSION, $put['schema_version'] ?? null);
@@ -262,6 +303,80 @@ final class RestoreOfferTest extends TestCase
         self::assertCount(1, $kept);
         self::assertSame($newer, file_get_contents($kept[0]), 'The newer settings file is kept as it was.');
         self::assertSame(81, $this->schemaOf($this->root . '/db/tabularr.db'));
+    }
+
+    /**
+     * While a restore runs in the background, every page request gets its progress, from this
+     * browser or another, a second press of Restore Backup starts no second restore, and the newer
+     * database stays as it is until the restore's own process puts the backup in place. The test
+     * records a running restore and holds the lock its process would hold.
+     */
+    public function testARunningRestoreShowsItsProgressAndAPressStartsNoOther(): void
+    {
+        $this->writeConfig();
+        $this->backup(self::BACKUP);
+        $kernel = $this->kernel();
+        $token = $this->formToken($kernel->handle(new Request('GET', '/')));
+        $record = BackgroundRestore::in($this->root . '/runtime');
+        self::assertTrue($record->claim(BackgroundRestoreKind::Offer, self::BACKUP, 1000));
+        $held = $record->holdForRun();
+        self::assertIsResource($held);
+        $started = $record->read();
+
+        $page = $kernel->handle(new Request('GET', '/'));
+        self::assertSame(503, $page->getStatusCode());
+        $text = $this->text($page);
+        self::assertStringContainsString('Restoring the Backup Tabularr is restoring ' . self::BACKUP . ', and it opens by itself once the backup is up to date. Closing this page does not stop the restore.', $text);
+        self::assertStringContainsString('Copying the backup Checking the copy Setting the newer database aside Bringing the backup up to date', $text);
+        $state = json_decode($kernel->handle(new Request('GET', BackgroundRestorePage::PROGRESS_PATH, [], ['Accept' => 'application/json']))->getBody(), true);
+        self::assertIsArray($state);
+        self::assertSame(['running', 'copy'], [$state['restore'] ?? null, $state['step'] ?? null]);
+
+        $again = $kernel->handle($this->post(['form_token' => $token, 'backup' => self::BACKUP, 'understood' => '1']));
+        self::assertSame(303, $again->getStatusCode());
+        self::assertEquals($started, $record->read(), 'A second press starts no second restore.');
+        self::assertFileDoesNotExist($this->root . '/runtime/' . BackgroundRestoreLauncher::LOG_FILE_NAME, 'No restore process was started.');
+        self::assertSame(SchemaMigrator::SCHEMA_VERSION + 1, $this->schemaOf($this->root . '/db/tabularr.db'), 'Nothing is put in place until the restore does it.');
+        flock($held, LOCK_UN);
+        fclose($held);
+    }
+
+    /** Waits for the restore the page started in the background, and fails with its reason when it failed. */
+    private function awaitTheRestore(): void
+    {
+        $record = BackgroundRestore::in($this->root . '/runtime');
+        $log = fn(): string => (string) @file_get_contents($this->root . '/runtime/' . BackgroundRestoreLauncher::LOG_FILE_NAME);
+        $until = microtime(true) + 60;
+        while (microtime(true) < $until) {
+            $restore = $record->read();
+            if ($restore === null) {
+                // The process holds the record's lock until it ends, so the test removes no
+                // folder while the process still holds a file in it.
+                $this->awaitTheRestoreProcess($record);
+
+                return;
+            }
+            self::assertFalse($restore->failed(), $restore->error . ' ' . $log());
+            usleep(100_000);
+        }
+        self::fail('The restore did not finish in 60 s. ' . $log());
+    }
+
+    /** Waits until the restore process ended, which frees the lock it holds for its whole run. */
+    private function awaitTheRestoreProcess(BackgroundRestore $record): void
+    {
+        $until = microtime(true) + 30;
+        while (microtime(true) < $until) {
+            $lock = $record->holdForRun();
+            if ($lock !== null) {
+                flock($lock, LOCK_UN);
+                fclose($lock);
+
+                return;
+            }
+            usleep(100_000);
+        }
+        self::fail('The restore process did not end in 30 s.');
     }
 
     private function kernel(): WebKernel

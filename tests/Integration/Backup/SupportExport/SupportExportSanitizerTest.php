@@ -816,6 +816,7 @@ final class SupportExportSanitizerTest extends TestCase
     private const array NOT_ADDRESSES = [
         'jobs.deadline_reason'                     => 'A sentence of fixed words and a duration.',
         'jobs.failure_cause'                       => 'An enum value.',
+        'jobs.message_is_failure_count'            => 'A 0 or a 1.',
         'jobs.review_source'                       => 'An enum value.',
         'media_files.deleted_reason'               => 'An enum value.',
         'media_file_trash_entries.deleted_reason'  => 'An enum value.',

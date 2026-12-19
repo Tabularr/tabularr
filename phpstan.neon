@@ -390,6 +390,9 @@ services:
                 - App\Core\Database\Migration\Steps\V352TrackAndStarterCopiesFollowTheirTemplate
                 - App\Core\Database\Migration\Steps\V355FileLineages
                 - App\Core\Database\Migration\Steps\V356TitleExtras
+                - App\Core\Database\Migration\Steps\V357JobMessageIsFailureCount
+                - App\Core\Database\Migration\Steps\V358SideFileLines
+                - App\Core\Database\Migration\Steps\V359SongIdentities
                 # Per-domain DI definition providers — composition-root data that
                 # Bootstrap merges. Building products is their job, exactly like the
                 # Bootstrap closures they were split out of. See
@@ -460,6 +463,12 @@ services:
                 # LineageSplits runs the real FileLineageSplit over a database file in a child process,
                 # because the heap a schema step's split takes under a memory_limit is what its test measures.
                 - Tests\Support\Migration\LineageSplits
+                # StepWatchRuns runs the real StepWatch in a child process under a low memory_limit,
+                # because a fatal error at that limit is what its test reads.
+                - Tests\Support\Migration\StepWatchRuns
+                # StepWatch makes the one watch of an update from the process's own memory_limit,
+                # which no container knows.
+                - App\Core\Database\Migration\StepWatch
                 # ConnectionReaches builds the real ConnectionReach over a stubbed connection
                 # monitor, so a task test words the outage sentence with the dates it ships with.
                 - Tests\Support\Connections\ConnectionReaches
@@ -533,6 +542,9 @@ services:
                 # resolve the same hub as its parent. Forwards the already-resolved
                 # values; it never decides what they should be.
                 - App\Core\Database\Migration\MigrationRunnerLauncher
+                # Spawns bin/restore-in-background.php, which boots a container and so must
+                # resolve the same hub as its parent. It forwards the already-resolved values.
+                - App\Backup\Recovery\BackgroundRestoreLauncher
                 # Spawns bin/embedded-text-extract.php, which boots the full container and
                 # publishes on the hub. It forwards the already-resolved values.
                 - App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextExtractionLauncher
@@ -606,6 +618,8 @@ services:
                 # the same idiom for a different language. Neither goes near SQL.
                 - App\Core\Process\DesktopOpener
                 - App\Core\Process\NonInheritingSpawn
+                # Builds the PowerShell command that reads the recovery code, for a person to run.
+                - App\Tools\Provisioning\RecoveryCodeCommand
         tags:
             - phpstan.rules.rule
     -
@@ -1055,6 +1069,8 @@ services:
                 # the checkout whose code owns a development data root's database copy, and the data root's
                 # own folders.
                 - App\Backup\Recovery\NewerDataRestore
+                - App\Backup\Recovery\BackgroundRestore
+                - App\Backup\Recovery\BackgroundRestoreLauncher
                 - App\Config\Deployment\ClaimCodeFile
                 - App\Config\Deployment\ListenScopeNotice
                 - App\Config\Deployment\PortChangeNotice
@@ -1163,9 +1179,11 @@ services:
                 - App\Auth\RecoveryAccount
                 - App\Web\Services\DatabaseRecoveryCodes
                 # Backups, support bundles and the restore report, in folders the user chose
-                # for them. They hold the configuration and its keys, so they keep the umask.
+                # for them, and the copy of config.json an update keeps beside its backup. They
+                # hold the configuration and its keys, so they keep the umask.
                 - App\Backup\BackupService
                 - App\Backup\LandingBackup
+                - App\Backup\PreUpdateBackup
                 # The run folders where a backup is made, beside the database in the data root.
                 - App\Backup\BackupWorkingFolder
                 - App\Backup\RestoredSettings
@@ -1300,6 +1318,15 @@ services:
             methods:
                 - fetchAll
                 - fetchColumnList
+        tags:
+            - phpstan.rules.rule
+    -
+        # A schema step holds its memory to a batch of rows, because an update runs under the
+        # package's 128 MB on a library of any size: the step that gave each file its own line
+        # of versions read 466 MB in one fetchAll() on four million files and stopped every
+        # update of that library. Shipped steps that read a whole result are allowed in the
+        # rule's own ALLOWED list, each with what bounds the read.
+        class: Tests\PHPStan\Rules\SchemaStepReadMustBeBoundedRule
         tags:
             - phpstan.rules.rule
     -
@@ -1471,6 +1498,9 @@ services:
                 # deleteMadeIdentity() lets a person's Split Apart take back the items, episodes,
                 # and seasons its own merge made on the kept title, while nothing came to them.
                 - App\Library\Identity\TitleMergeRepository
+                # The triggers of sideFileLineTriggers() rewrite the links of a side file's line to
+                # those of its video's line, which keeps the side file's identity its video's.
+                - App\Core\Database\Schema\CurrentSchema
         tags:
             - phpstan.rules.rule
     -

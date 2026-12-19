@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Backup\Recovery\BackgroundRestore;
+use App\Backup\Recovery\BackgroundRestoreKind;
+use App\Backup\Recovery\BackgroundRestoreLauncher;
 use App\Backup\Recovery\NewerDataRestore;
 use App\Config\ConfigSchema;
 use App\Config\SettingsRegistry;
@@ -15,6 +18,8 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\ResultHandler;
+use App\Tools\Provisioning\HostPackageManager;
+use App\Tools\Provisioning\RecoveryCodeCommand;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Security\AppHostNames;
@@ -56,6 +61,9 @@ final readonly class RestoreOfferGate
         private AppHostNames          $hostNames,
         private LoggerInterface       $logger,
         private ResultHandler         $resultHandler,
+        private BackgroundRestore     $background,
+        private BackgroundRestoreLauncher $launcher,
+        private BackgroundRestorePage $progressPage,
     ) {}
 
     /** Whether this gate answers `$request`: a page, or the confirmed restore. */
@@ -64,6 +72,9 @@ final readonly class RestoreOfferGate
         $path = $request->getPath();
         if ($path === self::ACTION_PATH) {
             return $request->isMethod('POST');
+        }
+        if ($path === BackgroundRestorePage::PROGRESS_PATH) {
+            return $request->isMethod('GET');
         }
 
         return $request->isMethod('GET') && !$request->wantsJson() && !$request->isHtmx()
@@ -88,6 +99,9 @@ final readonly class RestoreOfferGate
             return HostNameGuard::refusalResponse($request, AppHostNames::hostOf($host), $this->logger);
         }
 
+        if ($request->getPath() === BackgroundRestorePage::PROGRESS_PATH) {
+            return BackgroundRestorePage::state($this->background->running());
+        }
         $onThisComputer = $this->onThisComputer($request);
         if ($request->getPath() === self::ACTION_PATH && $request->isMethod('POST')) {
             return $this->confirm($request, $cspNonce, $onThisComputer);
@@ -96,7 +110,11 @@ final readonly class RestoreOfferGate
         return $this->page($cspNonce, $onThisComputer, '');
     }
 
-    /** Restores the offered backup once the form proves who sent it, and answers with a redirect into the app or the page with the reason. */
+    /**
+     * Starts the restore of the offered backup in the background once the form proves who sent
+     * it, and answers with a redirect to the page, which then shows the restore's progress, or
+     * the page with the reason it did not start.
+     */
     private function confirm(Request $request, string $cspNonce, bool $onThisComputer): Response
     {
         if (!$this->codes->acceptsFormToken($request->getStringInput('form_token'))) {
@@ -116,23 +134,36 @@ final readonly class RestoreOfferGate
             return $this->page($cspNonce, $onThisComputer, 'Check the box that says you understand what is lost, and choose Restore Backup again.', 422);
         }
 
-        $restored = $this->restore->restore($request->getStringInput('backup'))->log($this->resultHandler, __METHOD__);
-        if ($restored->isFailure()) {
-            // Why a restore failed can name folders, which only a browser on this computer reads.
-            return $this->page($cspNonce, $onThisComputer, $onThisComputer
-                ? ReaderMessage::of($restored)
-                : 'The restore did not finish. The reason can name folders on the computer Tabularr runs on, so this page shows it only in a browser on that computer. It is also in the log of Tabularr there.', 422);
+        // The restore runs in a process of its own, so the page shows its progress at once and
+        // closing the page does not stop it. A restore that runs already, started from this
+        // browser or another, starts no second one, and the page shows its progress.
+        $backup = $request->getStringInput('backup');
+        $offer = $this->restore->offer();
+        if ($this->background->claim(BackgroundRestoreKind::Offer, $backup, $offer !== null ? $offer->bytes : 0)) {
+            $started = $this->launcher->start(BackgroundRestoreKind::Offer, $backup)->log($this->resultHandler, __METHOD__);
+            if ($started->isFailure()) {
+                $this->background->fail('The restore could not be started. ' . ReaderMessage::of($started), true);
+            }
         }
 
-        $this->codes->clear();
-
-        // The next request starts Tabularr on the restored database, which brings it up to this
-        // version's schema behind the Updating the Database page.
+        // The page shows the progress, or the reason the restore failed.
         return Response::redirect('/', 303)->withHeader('Cache-Control', 'no-store');
     }
 
     private function page(string $cspNonce, bool $onThisComputer, string $error, int $status = 503): Response
     {
+        $running = $this->background->running();
+        if ($running !== null) {
+            return $this->progressPage->response($running, $cspNonce);
+        }
+        $failed = $this->background->read();
+        if ($error === '' && $failed !== null && $failed->failed() && $failed->kind === BackgroundRestoreKind::Offer) {
+            // Why a restore failed can name folders, which only a browser on this computer reads.
+            $error = $onThisComputer || !$failed->errorNamesFolders
+                ? $failed->error . ' Choose Restore Backup to try again.'
+                : 'The restore did not finish. The reason can name folders on the computer Tabularr runs on, so this page shows it only in a browser on that computer. It is also in the log of Tabularr there.';
+            $status = 422;
+        }
         $newer = $this->restore->newerData();
         $offer = $newer->any() ? $this->restore->offer() : null;
         $dates = new DateFormatter(DateFormatter::FORMAT_ISO, date_default_timezone_get());
@@ -150,7 +181,7 @@ final readonly class RestoreOfferGate
             'backupDirectory' => $onThisComputer ? ($offer !== null ? dirname($offer->path) : $this->restore->backupDirectory()) : '',
             'formToken'       => $offer !== null ? $this->codes->formToken() : '',
             'codeRequired'    => $offer !== null && !$onThisComputer,
-            'codeFile'        => $offer !== null && !$onThisComputer ? $this->codeFileAfterIssuing() : '',
+            'codeCommand'     => $offer !== null && !$onThisComputer ? $this->codeCommandAfterIssuing() : null,
             'actionPath'      => self::ACTION_PATH,
             'error'           => $error,
             'cspNonce'        => $cspNonce,
@@ -169,14 +200,15 @@ final readonly class RestoreOfferGate
     }
 
     /**
-     * Creates the recovery code when it is missing, and names its file without the folders of
-     * this computer, because only a visitor who is not on this computer is asked for it.
+     * Creates the recovery code when it is missing, and gives the command that reads it on this
+     * install, which names the code file's real path, the only folder of this computer that the
+     * page shows a visitor who is not on this computer.
      */
-    private function codeFileAfterIssuing(): string
+    private function codeCommandAfterIssuing(): RecoveryCodeCommand
     {
         $this->codes->code();
 
-        return DatabaseRecoveryCodes::CODE_FILE_NAME;
+        return RecoveryCodeCommand::forHost(HostPackageManager::forThisHost(), $this->codes->codePath(), (string) gethostname());
     }
 
     private function onThisComputer(Request $request): bool

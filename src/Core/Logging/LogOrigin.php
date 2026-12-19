@@ -47,6 +47,7 @@ enum LogOrigin: string
         'provision.log',
         'render-caddyfile.log',
         'restore-backup.log',
+        'restore-in-background.log',
         'run.log',
         'scan-enrich.log',
         'script-task-probe.log',

@@ -76,7 +76,7 @@ final class MediaComparisonRepository
             "SELECT mf.id, mf.file_path, mf.filename, mf.file_size, mf.file_mtime,
                     mv.number AS volume_number, me.number AS entry_number, COALESCE(me.name, '') AS entry_name,
                     COALESCE(me.release_date, '') AS release_date,
-                    mi.kind AS item_kind, COALESCE(mt.title_path, '') AS title_path
+                    CASE WHEN mi.media_title_extra_id IS NOT NULL THEN 'extra' ELSE mi.kind END AS item_kind, COALESCE(mt.title_path, '') AS title_path
                FROM media_files mf
                JOIN media_items mi ON mi.id = mf.media_item_id
                JOIN media_titles mt ON mt.id = mi.media_title_id
@@ -170,7 +170,7 @@ final class MediaComparisonRepository
                         mv.number AS volume_number, me.number AS entry_number, COALESCE(me.name, '') AS entry_name,
                         COALESCE(me.release_date, '') AS release_date,
                         COALESCE(mt.title, '') AS title_name, COALESCE(mt.kind, '') AS title_kind,
-                        COALESCE(mi.kind, '') AS item_kind, COALESCE(mt.title_path, '') AS title_path
+                        CASE WHEN mi.media_title_extra_id IS NOT NULL THEN 'extra' ELSE COALESCE(mi.kind, '') END AS item_kind, COALESCE(mt.title_path, '') AS title_path
                    FROM media_files mf
                    LEFT JOIN media_items mi ON mi.id = mf.media_item_id
                    LEFT JOIN media_titles mt ON mt.id = mi.media_title_id
@@ -254,8 +254,8 @@ final class MediaComparisonRepository
     }
 
     /**
-     * The type of the extra a row's file is, read from its path, or empty when its item is not
-     * an extra. An extra whose name no longer reads as one keeps its item and is an Extra.
+     * The type of the extra a row's file is, read from its path, or empty when its line is not of
+     * an extra, a side file of an extra counting as the extra's. An extra whose name no longer reads as one keeps its item and is an Extra.
      *
      * @param array<string, mixed> $row
      */

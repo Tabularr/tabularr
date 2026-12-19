@@ -47,7 +47,7 @@ use App\Tasks\Execution\Models\TaskResultProfile;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     changesConnectedApps: true,
-    description  : 'Plex, Jellyfin, and Emby keep the title and the summary they show now for each episode and movie, through every refresh and every change of episode order. It suits a series that has ended and whose episodes are right today, and a movie whose title is right today.',
+    description  : 'Plex, Jellyfin, and Emby keep the title and the summary they show now for each episode and movie, through every metadata refresh and every change of episode order. It suits a series that has ended and whose episodes are right today, and a movie whose title is right today.',
     icon         : 'fa-lock',
     category     : 'metadata',
     defaults     : [
@@ -64,13 +64,13 @@ use App\Tasks\Execution\Models\TaskResultProfile;
             'key'         => self::OPTION_TITLES,
             'type'        => 'checkbox',
             'label'       => 'Lock Titles',
-            'description' => 'Each media server keeps the title it shows now, through every refresh and change of order.',
+            'description' => 'Each media server keeps the title it shows now, through every metadata refresh and change of order.',
         ],
         [
             'key'         => self::OPTION_SUMMARIES,
             'type'        => 'checkbox',
             'label'       => 'Lock Summaries',
-            'description' => 'Each media server keeps the summary it shows now, through every refresh and change of order.',
+            'description' => 'Each media server keeps the summary it shows now, through every metadata refresh and change of order.',
         ],
         [
             'key'         => self::OPTION_PARENTS,

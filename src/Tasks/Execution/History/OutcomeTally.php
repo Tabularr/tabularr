@@ -15,14 +15,26 @@ use App\Core\Utils\Json;
  * reads as "19 renamed, 1 failed", and a run that reports by season or title keeps one for its
  * units in `jobs.unit_counts_json`, which its chips, headline and history read. Each resolved
  * thing counts in exactly one tab, so the tabs add up to the total less the pending ones.
+ *
+ * A unit's tab is the worst of its files', so a title that changed one file and deferred another
+ * counts as deferred. `$alsoChanged` counts such units, which changed a file and ended skipped or
+ * deferred, apart from the tabs and the total, so the run's line and chips can say that those
+ * titles changed. A unit that ended failed or blocked is not among them, because the run counts
+ * it as one it reached already.
  */
 final readonly class OutcomeTally
 {
     /** The key of the things still queued or in flight. */
     public const string PENDING = 'pending';
 
-    /** @param array<string, int> $counts by TaskMonitorTab value, never All, and {@see PENDING} */
-    public function __construct(public array $counts = []) {}
+    /** The stored key of {@see $alsoChanged}, which is no tab. */
+    private const string ALSO_CHANGED = 'also_changed';
+
+    /**
+     * @param array<string, int> $counts by TaskMonitorTab value, never All, and {@see PENDING}
+     * @param int $alsoChanged the units counted as skipped or deferred that changed a file
+     */
+    public function __construct(public array $counts = [], public int $alsoChanged = 0) {}
 
     /** The tally with `$count` more in `$tab`, or pending for null. */
     public function plus(?TaskMonitorTab $tab, int $count = 1): self
@@ -31,7 +43,28 @@ final readonly class OutcomeTally
         $counts = $this->counts;
         $counts[$key] = ($counts[$key] ?? 0) + $count;
 
-        return new self($counts);
+        return new self($counts, $this->alsoChanged);
+    }
+
+    /**
+     * Whether a unit that ends in `$tab` and changed a file counts in {@see $alsoChanged}, which is
+     * so for the tabs of units the run did not reach, Skipped and Deferred, and not for a unit still pending.
+     */
+    public static function setsChangesAside(?TaskMonitorTab $tab): bool
+    {
+        return $tab === TaskMonitorTab::Skipped || $tab === TaskMonitorTab::Deferred;
+    }
+
+    /** The tally with `$count` more units that changed a file and ended skipped or deferred. */
+    public function plusAlsoChanged(int $count = 1): self
+    {
+        return new self($this->counts, $this->alsoChanged + $count);
+    }
+
+    /** How many units changed a file, those in the Changed tab and those that ended skipped or deferred. */
+    public function changedUnits(): int
+    {
+        return $this->of(TaskMonitorTab::Changed) + max(0, $this->alsoChanged);
     }
 
     /** How many ended in `$tab`, or every one for All. */
@@ -99,7 +132,12 @@ final readonly class OutcomeTally
     /** The stored shape, which leaves out every tab with none. */
     public function toJson(): string
     {
-        return Json::encodeStored(array_filter($this->counts, static fn(int $count): bool => $count > 0)) ?? '{}';
+        $stored = array_filter($this->counts, static fn(int $count): bool => $count > 0);
+        if ($this->alsoChanged > 0) {
+            $stored[self::ALSO_CHANGED] = $this->alsoChanged;
+        }
+
+        return Json::encodeStored($stored) ?? '{}';
     }
 
     /** Decodes a stored tally. A missing or malformed value is an empty tally. */
@@ -121,6 +159,6 @@ final readonly class OutcomeTally
             }
         }
 
-        return new self($counts);
+        return new self($counts, max(0, Cast::toInt($decoded[self::ALSO_CHANGED] ?? 0)));
     }
 }
