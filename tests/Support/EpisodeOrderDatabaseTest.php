@@ -246,6 +246,7 @@ abstract class EpisodeOrderDatabaseTest extends WatchHistoryDatabaseTest
             new ResultHandler($this->logger),
             new \Tests\Support\StubMediaServerPause(),
             \Tests\Support\Connections\ConnectionReaches::with(self::createStub(\App\Connections\Registry\ConnectionHealthLedger::class), self::createStub(\App\Config\Config::class)),
+            $this->folderReadWait(),
         );
     }
 

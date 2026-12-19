@@ -44,7 +44,7 @@ The task reads the folder name Sonarr or Radarr would give the title today, and 
 10. It sends Sonarr or Radarr the new path, tells them to move the files, and waits up to 10 minutes for them to finish. They move the whole folder with every file in it, whether or not the run selected that file. A folder that holds a file protected by a [safety policy](/manual/settings/title-tags#safety-policies) is skipped.
 11. With *Ask Connections to Rescan* on, and a media server whose *Scan Requests* accepts Tabularr's changes, it then sends Plex a library scan of the new folder, after it sets the modified time of the new folder and the folders inside it, unless *Allow Setting Folder Times* is off, so the library scan reads the subtitle files beside the videos again and they keep playing. Where the time was not set, Plex is asked to refresh that one title's metadata once the task is over and Plex lists the title at its new folder. Jellyfin and Emby reach a renamed folder only through a library scan of the whole library, so each library that holds one is sent that library scan once, when the task ends.
 
-Tabularr's records of the title and its files follow the folder as soon as the move is done, so each file keeps its history.
+Tabularr's records of the title and its files follow the folder as soon as the move is done, so each file keeps its history. With *Keep Watch History* on, the watch history of the run's series was saved before Sonarr or Radarr was asked about the first folder, and {task:6f3d725e} puts it back once the media servers list the new folders.
 
 ### Undo
 
@@ -81,6 +81,10 @@ With both options on, the special characters are replaced first, so the length c
 ### Rename Kept Folder Names
 
 [Find Renamed Title Folders](/manual/find-tasks/find-renamed-title-folders) lets you keep a folder's name on purpose, such as a name you spelled your own way. While this option is off, which it starts as, a folder that still has its kept name is skipped, and Sonarr or Radarr is not asked about it. Turn it on to rename kept folders like any other. A kept name the folder no longer has holds nothing back. A folder that {task:180674e4} shortened with *Shorten the Title Folder* is kept on purpose the same way, so turning this option on gives it its long name back, and its files may then be too long for Windows again. A name that *Replace Special Characters* or *Shorten Long Titles* gave goes back to the name Sonarr or Radarr gives the same way.
+
+### Keep Watch History
+
+This option starts on. Before the first folder moves, it saves the watched state, play count, and position of every account Tabularr can read on each media server that shows a series of the run, and the save stays under *Watch History* on {page:Settings.Backups}. Jellyfin and Emby take a series whose folder was renamed as a new series, so its episodes lose their marks there. Once each media server lists the episodes in the new folder, {task:6f3d725e} puts each mark back on its own episode. Nothing is renamed when a media server that shows a series of the run does not answer, or when an account that can normally be read could not be this time, such as when plex.tv is unreachable, and the result names the account. A movie is not saved, because a media server finds a movie by its IDs after its folder moves.
 
 ## What it skips
 

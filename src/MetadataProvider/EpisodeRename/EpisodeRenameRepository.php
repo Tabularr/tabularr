@@ -85,6 +85,34 @@ class EpisodeRenameRepository
     }
 
     /**
+     * The folders among these whose title is a series.
+     *
+     * @param list<string> $titlePaths
+     * @return Result<list<string>>
+     */
+    public function seriesFoldersAmong(array $titlePaths): Result
+    {
+        $folders = [];
+        foreach (array_chunk($titlePaths, SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
+            $in = SqlFragment::inList('title_path', $chunk, new SqlPlaceholderAllocator());
+            $rows = $this->runner->fetchAll(
+                'SELECT title_path FROM media_titles WHERE kind = :series_kind AND ' . $in->sql,
+                [':series_kind' => [MediaKind::Series->titleKind(), SQLITE3_TEXT], ...$in->bindings],
+                'series among folders',
+                LogCategory::forClass(self::class),
+            );
+            if ($rows->isFailure()) {
+                return $rows;
+            }
+            foreach ($rows->getValue() as $row) {
+                $folders[] = RowCast::string($row['title_path'] ?? null);
+            }
+        }
+
+        return Result::successWithArray(array_values(array_intersect($titlePaths, $folders)), 'Series among folders read.', LogLevel::Debug);
+    }
+
+    /**
      * The series with a live file among these files or below these folders.
      *
      * @param list<int> $mediaFileIds
