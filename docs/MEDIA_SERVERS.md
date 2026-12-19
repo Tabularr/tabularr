@@ -514,6 +514,20 @@ request and no walk.
   HTTP 400 to every listing under a parent ID they no longer hold, and the second request got the
   same 400 each time.
 - A walk with a failed page skips the stale sweep, so a partial read never deletes rows.
+- A server's title row stays while the server lists the title, also after a library scan found
+  every file of the title gone, as when a movie's video or a series folder went away. A movie, a
+  show, or an album the server lists whose files match no file Tabularr tracks takes the title its
+  stored row already links it to, through `MediaServerSatelliteWriter::storedTitleOf()`, so the pass
+  writes the row again and the sweep of the rows the pass did not see keeps it. A walk whose files
+  matched nothing in a library still reads that library's shows and albums when the connection holds
+  a title row there, which `MediaServerSatelliteWriter::holdsTitlesIn()` answers. The row goes once
+  the server no longer lists the title: the sweep of a walk that did not list it, or a read by ID
+  that the server answers without it. The request a library scan sends afterwards reads the row to
+  know the server holds the title, so the server gets a library scan of the title's folder and not of
+  its whole library, where its rules allow one. An item that no row links to gets no row, so the sync
+  still decorates the library rather than mirroring the server. The season, episode, and file rows of
+  the files that went go as before: a scan removes the server's file rows of a missing file, and the
+  sweep removes the season and episode rows the pass could not place on a tracked file.
 - A walk places each page it failed in the library it was reading, through
   `MediaServerSyncStats::placeFailedPages()`, so a plain scan that reads a server's libraries for
   their first fill keeps open only the library whose read failed and closes the others, and the

@@ -1162,6 +1162,94 @@ final class PlexSyncServiceTest extends TestCase
         self::assertSame(1, $this->db()->querySingle('SELECT COUNT(*) FROM mediaserver_titles'));
     }
 
+    /**
+     * A movie whose video a library scan found gone keeps its title row while Plex still lists the
+     * movie, because the request after the scan reads that row to send Plex a library scan of the
+     * movie's folder. A pass that refreshes finds no tracked file under the item, and the title its
+     * stored row names keeps the row. A row of an item Plex no longer lists still goes.
+     */
+    public function testARefreshKeepsTheRowOfAMovieThatPlexStillListsAfterItsVideoWentAway(): void
+    {
+        $db = $this->db();
+        $db->exec("INSERT INTO media_items (id, media_title_id, part_number, created_at, updated_at) VALUES (1, 1, 1, '{$this->old}', '{$this->old}')");
+        $db->exec("INSERT INTO media_files (media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at, deleted_at)
+                   VALUES (1, '/media/Movie/movie.mkv', 'movie.mkv', 'mkv', 1, 1, '{$this->old}', '{$this->old}')");
+        $db->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, library_type, created_at, updated_at) VALUES (1, 1, 'plex', 1, 98, 'movie', '{$this->old}', '{$this->old}')");
+        $api = self::createStub(PlexApiClient::class);
+        $api->method('getSections')->willReturn(Result::successWithArray([$this->overlappingSection()]));
+        $api->method('getSectionItems')->willReturnCallback(fn(string $b, string $t, string $section, int $type, int $start): Result => Result::successWithArray(
+            ['items' => $start === 0 ? [$this->movieItemWithFile(99, '/media/Movie/movie.mkv', null)] : [], 'total' => 1],
+        ));
+        $api->method('getMetadataBatch')->willReturn(Result::successWithArray([]));
+
+        $stats = $this->syncConnection($this->service($api), $this->plexConnection());
+
+        self::assertSame(1, $stats->getUnmatchedFiles(), 'the video is gone, so the file matches nothing');
+        self::assertSame(1, (int) $db->querySingle("SELECT COUNT(*) FROM mediaserver_titles WHERE remote_id = '99' AND media_title_id = 1"), 'Plex still lists the movie');
+        self::assertNotSame($this->old, $db->querySingle("SELECT updated_at FROM mediaserver_titles WHERE remote_id = '99'"), 'the pass wrote the row again');
+        self::assertSame(0, (int) $db->querySingle("SELECT COUNT(*) FROM mediaserver_titles WHERE remote_id = '98'"), 'Plex no longer lists that item');
+    }
+
+    /**
+     * A show whose every episode a library scan found gone, as when its folder went, keeps its
+     * title row while Plex still lists the show, also when no episode of its section matches and
+     * the show carries no ID of a provider.
+     */
+    public function testARefreshKeepsTheRowOfAShowThatPlexStillListsAfterItsEpisodesWentAway(): void
+    {
+        $file = '/media/Show300/S01/pilot.mkv';
+        $this->seedEpisodeChain(300, '/media/Show300', $file, 1, 1);
+        $db = $this->db();
+        $db->exec('UPDATE media_files SET deleted_at = \'' . $this->old . '\'');
+        $db->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, library_type, created_at, updated_at) VALUES (300, 1, 'plex', 7, 60, 'series', '{$this->old}', '{$this->old}')");
+        $api = self::createStub(PlexApiClient::class);
+        $api->method('getSections')->willReturn(Result::successWithArray([['key' => '7', 'type' => 'show', 'title' => 'Shows', 'Location' => [['path' => '/media']]]]));
+        $api->method('getSectionItems')->willReturnCallback(static fn(string $base, string $token, string $section, int $type): Result => Result::successWithArray(match ($type) {
+            4 => ['items' => [[
+                'ratingKey' => 1, 'parentRatingKey' => 70, 'grandparentRatingKey' => 60, 'parentIndex' => 1, 'index' => 1,
+                'Media' => [['id' => 2, 'Part' => [['id' => 3, 'file' => $file]]]],
+            ]], 'total' => 1],
+            3 => ['items' => [['ratingKey' => 70, 'title' => 'Season 1']], 'total' => 1],
+            2 => ['items' => [['ratingKey' => 60, 'type' => 'show', 'title' => 'Show']], 'total' => 1],
+            default => ['items' => [], 'total' => 0],
+        }));
+        $api->method('getMetadataBatch')->willReturn(Result::successWithArray([]));
+
+        $this->syncConnection($this->service($api), $this->plexConnection());
+
+        self::assertSame(1, (int) $db->querySingle("SELECT COUNT(*) FROM mediaserver_titles WHERE remote_id = '60' AND media_title_id = 300"), 'Plex still lists the show');
+        self::assertSame(1, (int) $db->querySingle('SELECT COUNT(*) FROM media_titles WHERE id = 300'));
+    }
+
+    /**
+     * An album whose every track a library scan found gone keeps its title row, and the labels it
+     * holds, while Plex still lists the album, also when no track of the section matched.
+     */
+    public function testARefreshKeepsTheRowOfAnAlbumThatPlexStillListsAfterItsTracksWentAway(): void
+    {
+        $file = '/media/Music/An Artist/An Album/01 - Song.flac';
+        $this->seedMusicChain(400, '/media/Music/An Artist/An Album', $file, 1, 1);
+        $db = $this->db();
+        $db->exec("UPDATE media_files SET deleted_at = '{$this->old}'");
+        $db->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, library_type, labels_json, created_at, updated_at)
+                   VALUES (400, 1, 'plex', 2, 6001, 'album', '[\"Kept\"]', '{$this->old}', '{$this->old}')");
+        $api = self::createStub(PlexApiClient::class);
+        $api->method('getSections')->willReturn(Result::successWithArray([$this->musicSection()]));
+        $api->method('getSectionItems')->willReturnCallback(fn(string $b, string $t, string $section, int $type): Result => Result::successWithArray(match ($type) {
+            10 => ['items' => [$this->trackItem(5001, 6001, 7001, 1, 1, $file)], 'total' => 1],
+            9 => ['items' => [$this->albumItem(6001, 7001, 'An Artist', 'An Album', 'A Label')], 'total' => 1],
+            8 => ['items' => [$this->artistItem(7001, 'An Artist', ['Pop'])], 'total' => 1],
+            default => ['items' => [], 'total' => 0],
+        }));
+        $api->method('getLabelCatalog')->willReturn(Result::successWithArray([]));
+        $api->method('getMetadataBatch')->willReturn(Result::successWithArray([]));
+
+        $this->syncConnection($this->service($api), $this->plexConnection());
+
+        self::assertSame(1, (int) $db->querySingle("SELECT COUNT(*) FROM mediaserver_titles WHERE remote_id = '6001' AND media_title_id = 400"), 'Plex still lists the album');
+        self::assertSame('["Kept"]', $db->querySingle("SELECT labels_json FROM mediaserver_titles WHERE remote_id = '6001'"));
+    }
+
     public function testCompleteRunRunsStaleSweep(): void
     {
         // getSections succeeds; the (empty) page fetch succeeds → complete run.
