@@ -18,6 +18,8 @@ use App\Tasks\Staging\WaitingRowsSummary;
 use App\Tasks\User\Convert\ConvertToMkv;
 use App\Tasks\User\Convert\ConvertToMp4;
 use App\Tasks\User\Manage\SplitMultiEpisodeFile;
+use App\Tasks\User\Subtitles\CleanSubtitleFiles;
+use App\Tasks\User\Subtitles\ConvertEmbeddedPictureSubtitlesToSrtFiles;
 use App\Web\Presenters\StagedFilesPresenter;
 use App\Web\Presenters\StagedFilesQuery;
 use PHPUnit\Framework\TestCase;
@@ -171,8 +173,7 @@ final class StagedFilesViewTest extends TestCase
         self::assertStringContainsString('Show S01E01-E02.de.sub', $outputs);
         self::assertMatchesRegularExpression('~Show S01E01-E02\.de\.sub(?:</bdi>)? cannot be cut at the parts, so it goes to the trash with the original\.~', $outputs);
         self::assertSame(1, substr_count($outputs, 'goes to the trash with the original'), 'a subtitle cut for the parts and the NFO file get no sentence');
-        self::assertStringContainsString('aria-label="Copy the full path of Show S01E01.en.srt"', $outputs);
-        self::assertStringNotContainsString('.tmp/', $outputs, 'a temp path never reaches the page');
+        self::assertStringContainsString('aria-label="Copy the full path where Show S01E01.en.srt waits now"', $outputs);
 
         $bare = $this->panel($this->render([$this->split($season, 8, [])]), 'outputs');
         self::assertStringNotContainsString('sf-out-row--subtitle', $bare, 'a split with no subtitle file shows no subtitle line');
@@ -301,13 +302,85 @@ final class StagedFilesViewTest extends TestCase
             stagedAt: '2026-09-24 10:00:00',
         )]);
 
-        $path = htmlspecialchars(PathNormalizer::forDisplay($season . '/Show S01E03.mkv'), ENT_QUOTES);
+        // The output waits in the hidden .tmp folder, so the copy button copies that path, and its
+        // tooltip names the path Accept installs it at, where nothing is yet.
+        $waiting = htmlspecialchars(PathNormalizer::forDisplay($season . '/.tmp/one.mkv'), ENT_QUOTES);
+        $final = htmlspecialchars(PathNormalizer::forDisplay($season . '/Show S01E03.mkv'), ENT_QUOTES);
         self::assertMatchesRegularExpression(
             '~<span class="copy-slot"><span class="sf-out-name" title="Show S01E03\.mkv" data-title-value><bdi>Show S01E03\.mkv</bdi></span><button type="button" class="copy-slot__button" data-action="clipboard\.copy"\s+'
-            . 'data-copy-text="' . preg_quote($path, '~') . '" data-tooltip="Copy the full path" aria-label="Copy the full path of Show S01E03\.mkv">~',
+            . 'data-copy-text="' . preg_quote($waiting, '~') . '" data-tooltip="Copy the full path where the file waits now\. Accept installs it at ' . preg_quote($final, '~') . '\." aria-label="Copy the full path where Show S01E03\.mkv waits now">~',
             $html,
         );
-        self::assertStringNotContainsString('.tmp/', $html, 'a temp path never reaches the page');
+    }
+
+    /** An output that is gone from where it waited has only the path Accept would install it at. */
+    public function testAMissingOutputCopiesThePathAcceptInstallsItAt(): void
+    {
+        $season = $this->createTemporaryDirectory('staged-copy-missing') . '/Season 01';
+        $html = $this->render([new StagedOutput(
+            8,
+            12,
+            TaskKeys::of(ConvertToMkv::class),
+            41,
+            $season . '/Show S01E03.mp4',
+            2000,
+            1,
+            [new StagedFile($season . '/.tmp/gone.mkv', $season . '/Show S01E03.mkv', StagedFileRole::Replacement)],
+            1990,
+            '2026-09-24 10:00:00',
+        )]);
+
+        $final = htmlspecialchars(PathNormalizer::forDisplay($season . '/Show S01E03.mkv'), ENT_QUOTES);
+        self::assertStringContainsString('data-copy-text="' . $final . '" data-tooltip="Copy the full path" aria-label="Copy the full path of Show S01E03.mkv"', $html);
+        self::assertStringNotContainsString('.tmp', $html);
+    }
+
+    /**
+     * A subtitle file that a picture subtitle track was read into waits as one output of its own,
+     * and opens itself in the Edit step, so its button sits in its own row and is named for the
+     * panel it opens, while a task that runs again from the original keeps its button in the
+     * header of Outputs.
+     */
+    public function testAPictureSubtitleSrtOpensInEditCuesFromItsOwnRow(): void
+    {
+        $season = $this->createTemporaryDirectory('staged-edit-cues') . '/Season 01';
+        mkdir($season . '/.tmp', 0777, true);
+        file_put_contents($season . '/.tmp/Show S01E03.1a2b3c4d.srt', "1\n00:00:01,000 --> 00:00:02,000\nHi\n");
+        file_put_contents($season . '/.tmp/Show S01E03.9f8e7d6c.srt', "1\n00:00:01,000 --> 00:00:02,000\nHola\n");
+        $html = $this->render([new StagedOutput(8, 12, TaskKeys::of(ConvertEmbeddedPictureSubtitlesToSrtFiles::class), 41, $season . '/Show S01E03.mkv', 2000, 1, [
+            new StagedFile($season . '/.tmp/Show S01E03.1a2b3c4d.srt', $season . '/Show S01E03.en.srt', StagedFileRole::Beside, OutputKind::AddIndependent),
+            new StagedFile($season . '/.tmp/Show S01E03.9f8e7d6c.srt', $season . '/Show S01E03.es.srt', StagedFileRole::Beside, OutputKind::AddIndependent),
+        ], 40, '2026-09-24 10:00:00')], registry: new TaskRegistry());
+
+        self::assertStringNotContainsString('Open in Edit Subtitles', $html);
+        self::assertSame(2, substr_count($html, '> Edit Cues</button>'));
+        self::assertMatchesRegularExpression(
+            '~<span class="sf-out-play">\s*<button type="button" class="btn btn--sm" data-action="staged\.adjust" data-id="8" data-kind="open-editor" data-editor="edit-subtitles" data-file="1"\s+'
+            . 'data-tooltip="Edit the cues of Show S01E03\.es\.srt in Edit Subtitles" aria-label="Edit the cues of Show S01E03\.es\.srt in Edit Subtitles">~',
+            $html,
+        );
+    }
+
+    public function testACleanedSubtitleKeepsOpenInEditSubtitlesInTheHeaderOfOutputs(): void
+    {
+        $folder = $this->createTemporaryDirectory('staged-clean');
+        mkdir($folder . '/.tmp', 0777, true);
+        file_put_contents($folder . '/.tmp/a.1a2b3c4d.srt', 'x');
+        $html = $this->render([new StagedOutput(
+            8,
+            12,
+            TaskKeys::of(CleanSubtitleFiles::class),
+            41,
+            $folder . '/a.en.srt',
+            2000,
+            1,
+            [new StagedFile($folder . '/.tmp/a.1a2b3c4d.srt', $folder . '/a.en.srt', StagedFileRole::InPlace)],
+            1990,
+            '2026-09-24 10:00:00',
+        )], registry: new TaskRegistry());
+
+        self::assertMatchesRegularExpression('~<h4 class="sf-fold-head">.*Open in Edit Subtitles.*</h4>~s', $html);
+        self::assertStringNotContainsString('Edit Cues', $html);
     }
 
     public function testARowThatNeedsALookShowsItsReasonAndThePillFiltersIt(): void
@@ -589,10 +662,12 @@ final class StagedFilesViewTest extends TestCase
      * @param list<StagedOutput> $rows
      * @param array<int, true> $beingAccepted
      */
-    private function render(array $rows, array $beingAccepted = [], StagedFilesQuery $query = new StagedFilesQuery(), string $view = 'partials/staged-files-content.php'): string
+    private function render(array $rows, array $beingAccepted = [], StagedFilesQuery $query = new StagedFilesQuery(), string $view = 'partials/staged-files-content.php', ?TaskRegistry $registry = null): string
     {
-        $registry = self::createStub(TaskRegistry::class);
-        $registry->method('get')->willReturn(null);
+        if ($registry === null) {
+            $registry = self::createStub(TaskRegistry::class);
+            $registry->method('get')->willReturn(null);
+        }
         $trash = self::createStub(TrashPathProvider::class);
         $folders = [$this->createTemporaryDirectory('staged-trash-a'), $this->createTemporaryDirectory('staged-trash-b')];
         $trash->method('decidingFolder')->willReturnCallback(static fn(string $path): string => $folders[str_starts_with($path, '/gone/') ? 0 : 1]);

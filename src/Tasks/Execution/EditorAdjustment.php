@@ -15,6 +15,7 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService;
 use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobRepository;
+use App\Tasks\Staging\StagedFile;
 use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\Staging\StagedOutput;
 use App\Tasks\Staging\StagedOutputRepository;
@@ -50,11 +51,13 @@ class EditorAdjustment
      * lists, the subtitle files or embedded tracks it checks, the folder that holds a subtitle
      * file, and the options of the run that staged the row, limited to the task's own options.
      * Edit Tracks also opens on the presets of the run, by their IDs, the run's plan for the
-     * video, and a notice when a preset of the run was changed or deleted since.
+     * video, and a notice when a preset of the run was changed or deleted since. A row whose
+     * new subtitle files open themselves opens only the file at `$fileIndex` in the row's files
+     * when one is named, as that file's own Edit Cues button asks.
      *
      * @return Result<array{staged_id: int, editor: string, step: string, video_ids: list<int>, folder: string, opened_ids: list<int>, opened_keys: list<string>, options: array<string, mixed>, preset_ids: list<int>, plan_entry: array<string, mixed>, notice: string}>
      */
-    public function forStaged(int $stagedId): Result
+    public function forStaged(int $stagedId, ?int $fileIndex = null): Result
     {
         $found = $this->stagedOutputs->find($stagedId)->log($this->resultHandler, __METHOD__);
         if ($found->isFailure()) {
@@ -117,8 +120,8 @@ class EditorAdjustment
         // New subtitle files beside the video, as Convert Embedded Image-Based Subtitles to SRT Files
         // writes them, open themselves in the Edit step, where Edit Subtitles lists them as waiting.
         $waiting = [];
-        foreach ($row->files as $file) {
-            if ($file->role === StagedFileRole::Beside) {
+        foreach ($row->files as $index => $file) {
+            if (self::opensWaitingFile($row, $file) && ($fileIndex === null || $fileIndex === $index)) {
                 $waiting[] = 'external:' . $row->mediaFileId . ':' . $file->tempPath;
             }
         }
@@ -139,6 +142,16 @@ class EditorAdjustment
 
         return Result::successWithArray(['video_ids' => [$row->mediaFileId], 'opened_keys' => $keys] + $opening, 'Read what the editor opens on.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Whether Edit Subtitles opens this staged file itself, in the Edit step, rather than the
+     * original: a new subtitle file beside a video, as Convert Embedded Picture Subtitles to SRT
+     * Files writes one, which Edit Subtitles lists as waiting in Staged Files.
+     */
+    public static function opensWaitingFile(StagedOutput $row, StagedFile $file): bool
+    {
+        return $file->role === StagedFileRole::Beside && FileTypeService::isPrimaryMediaExtension(pathinfo($row->sourcePath, PATHINFO_EXTENSION));
     }
 
     /**
