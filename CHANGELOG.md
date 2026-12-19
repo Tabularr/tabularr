@@ -1040,6 +1040,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A new folder on a watched Windows share is scanned once.** A title folder made with
+  its file, or a season folder that took a new episode, on a share that Watch for Changes watches
+  from Windows started a second Library Scan of the same folder about 16 seconds after the first,
+  which found nothing new. Windows reports the folder as changed when the first scan opens it, and
+  Tabularr now knows that change is the folder's own and leaves it.
 - **Library — A library scan that finds a file gone tells the media servers.** Plex, Jellyfin, and
   Emby are sent the same library scan of the title's folder a scan sends for a file it finds added,
   once per title per run, so a deleted episode or movie no longer stays listed in the server until
