@@ -42,7 +42,11 @@ final class TaskLifecycleFoundFilesTest extends TestCase
     private array $realRunIds = [];
     private bool $canceled = false;
 
-    /** The real run takes the files found, not the scope, with dry run off, and names its dry run. */
+    /**
+     * The real run takes the files found by naming the dry run, which it reads them from a page at
+     * a time, rather than by their paths, keeps the dry run's scope for its path locks, with dry
+     * run off, and names its dry run.
+     */
     public function testAFinishedDryRunRunsForRealOnTheFilesItFound(): void
     {
         $job = self::dryRun('completed', ['/tv']);
@@ -54,8 +58,10 @@ final class TaskLifecycleFoundFilesTest extends TestCase
         $answer = self::assertSucceeded($this->service($job, $found)->runForReal(7, foundFiles: true));
 
         self::assertIsArray($this->launched);
-        self::assertSame(['/tv/A/1.mkv', '/tv/B/1.mkv'], $this->launched['target_paths']);
-        self::assertArrayNotHasKey('run_all', $this->launched);
+        self::assertSame(['/tv'], $this->launched['target_paths']);
+        self::assertStringNotContainsString('1.mkv', (string) json_encode($this->launched), 'The launch holds no path of a found file.');
+        self::assertSame(7, $this->launched[TaskJob::FOUND_BY_DRY_RUN_OPTION]);
+        self::assertSame('2 files that dry run #7 found', $this->launched['target_summary']);
         self::assertSame(7, $this->launched['real_run_of_job_id']);
         $options = $this->launched['options'];
         self::assertIsArray($options);
@@ -136,6 +142,49 @@ final class TaskLifecycleFoundFilesTest extends TestCase
     }
 
     /**
+     * A retry of a real run that names its dry run reads the dry run's list again, so once the task
+     * history has cleared that list, the retry is refused with the reason the Run for Real button
+     * gives, rather than launching a run that finds no file.
+     */
+    public function testARetryOfARealRunWhoseDryRunsListIsClearedIsRefused(): void
+    {
+        $realRun = self::assertSucceeded(TaskJob::fromRow([
+            'id' => 8,
+            'task_key' => TaskKeys::of(ConvertToMkv::class),
+            'status' => 'completed',
+            'target_paths_json' => json_encode(['/tv']),
+            'options_json' => json_encode(['dry_run' => false, TaskJob::FOUND_BY_DRY_RUN_OPTION => 7]),
+            'plan_json' => '[]',
+        ]));
+        $service = $this->service($realRun, [], counts: Result::invalidArgumentFailure('The task history cleared the list of files this dry run found.'));
+
+        $result = $service->retry(8);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame('The task history cleared the list of files this dry run found.', $result->getMessage());
+        self::assertNull($this->launched);
+    }
+
+    /** A retry of a real run that names its dry run names the same dry run while its list is kept. */
+    public function testARetryOfARealRunNamesItsDryRunAgain(): void
+    {
+        $realRun = self::assertSucceeded(TaskJob::fromRow([
+            'id' => 8,
+            'task_key' => TaskKeys::of(ConvertToMkv::class),
+            'status' => 'completed',
+            'target_paths_json' => json_encode(['/tv']),
+            'options_json' => json_encode(['dry_run' => false, TaskJob::FOUND_BY_DRY_RUN_OPTION => 7]),
+            'plan_json' => '[]',
+        ]));
+
+        self::assertSucceeded($this->service($realRun, [['path' => '/tv/A/1.mkv', 'listed_path' => '/tv/A/1.mkv', 'unit_id' => 0]])->retry(8));
+
+        self::assertIsArray($this->launched);
+        self::assertSame(7, $this->launched[TaskJob::FOUND_BY_DRY_RUN_OPTION]);
+        self::assertSame(['/tv'], $this->launched['target_paths']);
+    }
+
+    /**
      * @param list<string> $targets
      * @param array<string, mixed> $plan
      */
@@ -153,8 +202,11 @@ final class TaskLifecycleFoundFilesTest extends TestCase
         ]));
     }
 
-    /** @param list<array{path: string, listed_path: string, unit_id: int}> $found */
-    private function service(TaskJob $job, array $found, bool $planned = false): TaskLifecycleService
+    /**
+     * @param list<array{path: string, listed_path: string, unit_id: int}> $found
+     * @param Result<mixed>|null $counts What counting the found files answers, when not the count of `$found`.
+     */
+    private function service(TaskJob $job, array $found, bool $planned = false, ?Result $counts = null): TaskLifecycleService
     {
         $handler = self::createStub(TaskHandler::class);
         $handler->method('launch')->willReturnCallback(function (array $input): Result {
@@ -166,14 +218,20 @@ final class TaskLifecycleFoundFilesTest extends TestCase
         $jobs = self::createStub(TaskJobRepository::class);
         $jobs->method('getById')->willReturn(Result::successWithObject($job));
         $jobs->method('realRunIdsOf')->willReturnCallback(fn(): Result => Result::successWithArray($this->realRunIds));
+        $jobs->method('setReviewed')->willReturn(Result::successWithInt(1));
         $lifecycle = self::createStub(TaskJobLifecycleRepository::class);
         $lifecycle->method('requestCancel')->willReturnCallback(function (): Result {
             $this->canceled = true;
 
             return Result::successWithBool(true);
         });
+        $publisher = self::createStub(MercurePublisher::class);
+        $publisher->method('publishJobsMutated')->willReturn(Result::success());
         $foundFiles = self::createStub(DryRunFoundFiles::class);
         $foundFiles->method('filesFor')->willReturn($found === [] ? Result::noOp('No file was found.') : Result::successWithArray($found));
+        $foundFiles->method('countsFor')->willReturn($counts ?? ($found === []
+            ? Result::noOp('No file was found.')
+            : Result::successWithArray(['files' => count($found), 'units' => count(array_unique(array_filter(array_column($found, 'unit_id'))))])));
         $registry = new TaskRegistry();
         if ($planned) {
             $registry = self::createStub(TaskRegistry::class);
@@ -196,7 +254,7 @@ final class TaskLifecycleFoundFilesTest extends TestCase
             $handler,
             $jobs,
             $lifecycle,
-            self::createStub(MercurePublisher::class),
+            $publisher,
             self::createStub(ResultHandler::class),
             self::createStub(LoggerInterface::class),
             self::createStub(TaskFileHistoryRepository::class),

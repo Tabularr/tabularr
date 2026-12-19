@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Tests\Integration\Tasks\Batch\Processors;
 
 use App\Config\AppDataRoot;
+use App\Config\Cli\NamedFilePages;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Config\Model\LibraryPath;
 use App\Config\Registry\LibraryRegistry;
+use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Migration\MigrationLock;
@@ -35,6 +37,7 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
+use App\Tasks\Batch\Contracts\ComparesSeasonFilesInterface;
 use App\Tasks\Batch\Contracts\NarrowsFoundFilesInterface;
 use App\Tasks\Batch\Contracts\OrdersFoundFilesInterface;
 use App\Tasks\Batch\Contracts\ProvidesOwnFilesInterface;
@@ -60,6 +63,7 @@ use App\Tasks\Batch\Results\ItemResolution;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\SettledFile;
 use App\Tasks\Contracts\Task;
+use App\Tasks\Execution\History\TaskFileHistoryRepository;
 use App\Tasks\Execution\Support\BatchRunStages;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\Support\TaskProgressReporterFactory;
@@ -172,6 +176,34 @@ final class BatchRunResultsTest extends TestCase
         }
     }
 
+    /** @return iterable<string, array{string, bool}> */
+    public static function modesOfASeasonComparison(): iterable
+    {
+        foreach ([BatchMode::SINGLE, BatchMode::TITLE, BatchMode::DIRECTORY, BatchMode::ALL] as $mode) {
+            foreach ([false, true] as $byPage) {
+                yield $mode . ($byPage ? ', by pages' : ', with the whole list') => [$mode, $byPage];
+            }
+        }
+    }
+
+    /**
+     * A task that compares the files of each season with each other works in batches of one season
+     * whatever batch mode the run asks for, because a batch of a title or of every file would
+     * compare a file with other seasons, and a batch of one file with none.
+     */
+    #[DataProvider('modesOfASeasonComparison')]
+    public function testATaskThatComparesTheFilesOfASeasonWorksInBatchesOfOneSeason(string $mode, bool $byPage): void
+    {
+        $options = ['directories' => [$this->root . '/A-work', $this->shows, $this->root . '/Z-work'], 'check_file_use' => false, 'ask_connections_to_rescan' => false];
+
+        $season = $this->runOnce(RunResultsSeasonComparingTask::class, SearchMode::FILESYSTEM, ['batch_mode' => BatchMode::SEASON] + $options, $byPage);
+        $asked = $this->runOnce(RunResultsSeasonComparingTask::class, SearchMode::FILESYSTEM, ['batch_mode' => $mode] + $options, $byPage);
+
+        self::assertIsArray($season['batches']);
+        self::assertGreaterThan(1, count($season['batches']), 'The library holds more than one season.');
+        self::assertSame($season, $asked);
+    }
+
     /** @param class-string<RunResultsTask> $class */
     #[DataProvider('runs')]
     public function testARunByPageGivesTheResultsOfARunWithTheWholeList(string $class, string $mode, string $scope, string $searchMode): void
@@ -241,30 +273,65 @@ final class BatchRunResultsTest extends TestCase
         self::assertCount(in_array($class, [RunResultsSidecarTask::class, RunResultsProvidingTask::class], true) ? 0 : 2, $subtitles, 'A run that carries sidecars lists no subtitle of a video, a task that provides its files lists its own, and another run lists both.');
     }
 
-    /** @return iterable<string, array{string}> */
+    /**
+     * Each batch mode a run by reference can have. A run in batches of a named folder needs a
+     * folder, and a run by reference names none, which only the command line's `--batch-mode`
+     * could ask for, and the command line starts no run by reference.
+     *
+     * @return iterable<string, array{string}>
+     */
     public static function relocatedRuns(): iterable
     {
-        foreach ([BatchMode::SINGLE, BatchMode::TITLE, BatchMode::SEASON, BatchMode::DIRECTORY] as $mode) {
+        foreach ([BatchMode::SINGLE, BatchMode::TITLE, BatchMode::SEASON] as $mode) {
             yield $mode => [$mode];
         }
     }
 
     /**
-     * A task that relocates sources keeps its whole list, as Shorten Long Paths for Windows, Move
-     * Files, and Accept Staged Output do, because writing a page at a time made a run of one of
-     * them slower than its whole list and saved a third of its memory. A named file that is gone
-     * but that the task says is elsewhere now, as Accept finds the original of a split its stopped
-     * install sent to the trash, stays an item of the run, listed after the files the run found,
-     * and a gone file the task does not know of is listed as not found after it.
+     * A task that relocates sources, as Shorten Long Paths for Windows, Move Files, and Accept
+     * Staged Output do, works a page at a time when its files come by reference, as a Run for Real
+     * on the files a dry run found names them, and gives the results of its whole list. A named
+     * file that is gone but that the task says is elsewhere now, as Accept finds the original of a
+     * split its stopped install sent to the trash, stays an item of the run, listed after the files
+     * the run found, and a gone file the task does not know of is listed as not found after it.
      */
     #[DataProvider('relocatedRuns')]
-    public function testATaskThatRelocatesSourcesKeepsItsWholeList(string $mode): void
+    public function testATaskThatRelocatesSourcesGivesTheSameResultsByPage(string $mode): void
     {
         RunResultsRelocatingTask::$movedTo = [$this->shows . '/Gone (2000)/Moved.mkv' => $this->shows . '/Beta (2019)/Season 01/Beta - S01E01.mkv'];
+        $named = [$this->shows . '/Gone (2000)/Gone.mkv', $this->shows . '/Big (2001)/Season 01/Big - S01E02.mkv', $this->shows . '/Gone (2000)/Moved.mkv'];
         $options = [
-            'directories' => [$this->shows . '/Big (2001)'],
-            'files' => [$this->shows . '/Gone (2000)/Gone.mkv', $this->shows . '/Big (2001)/Season 01/Big - S01E02.mkv', $this->shows . '/Gone (2000)/Moved.mkv'],
             'batch_mode' => $mode,
+            'check_file_use' => false,
+            'ask_connections_to_rescan' => false,
+        ];
+
+        $whole = $this->runOnce(RunResultsRelocatingTask::class, SearchMode::FILESYSTEM, ['files' => $named] + $options, false);
+        $this->listOpened = 0;
+        $pages = new NamedFilePages(static function () use ($named): \Generator {
+            yield $named;
+        });
+        $byPage = $this->runOnce(RunResultsRelocatingTask::class, SearchMode::FILESYSTEM, $options, true, $pages);
+
+        self::assertGreaterThan(0, $this->listOpened, 'The run works a page at a time.');
+        self::assertSame($whole, $byPage);
+        $rows = $byPage['rows'];
+        self::assertIsArray($rows);
+        self::assertSame('Shows/Gone (2000)/Moved.mkv', strstr(RowCast::string($rows[1] ?? ''), ' | ', true), 'The moved file is listed after the files the run found and before the gone file.');
+    }
+
+    /**
+     * A task that relocates the files a run names one by one, as Move Files and Accept Staged
+     * Output do with the files their plan names, keeps its whole list, because the run holds the
+     * named files already, so a working table saves it no memory, and a real move of 12,183 files
+     * measured slower by pages.
+     */
+    public function testATaskThatRelocatesTheFilesARunNamesKeepsItsWholeList(): void
+    {
+        RunResultsRelocatingTask::$movedTo = [];
+        $options = [
+            'files' => [$this->shows . '/Big (2001)/Season 01/Big - S01E01.mkv', $this->shows . '/Big (2001)/Season 01/Big - S01E02.mkv'],
+            'batch_mode' => BatchMode::TITLE,
             'check_file_use' => false,
             'ask_connections_to_rescan' => false,
         ];
@@ -275,9 +342,7 @@ final class BatchRunResultsTest extends TestCase
 
         self::assertSame(0, $this->listOpened, 'The run never opened its working table.');
         self::assertSame($whole, $byPage);
-        $rows = $byPage['rows'];
-        self::assertIsArray($rows);
-        self::assertSame('Shows/Gone (2000)/Moved.mkv', strstr(RowCast::string($rows[7] ?? ''), ' | ', true), 'The moved file is listed after the files the run found and before the gone file.');
+        self::assertNotSame([], $whole['rows']);
     }
 
     /** @return iterable<string, array{class-string<RunResultsTask>}> */
@@ -309,6 +374,172 @@ final class BatchRunResultsTest extends TestCase
         self::assertIsArray($units);
         $named = array_filter($units, static fn(mixed $unit): bool => is_string($unit) && str_contains($unit, 'Copies'));
         self::assertGreaterThan(3, count($named), 'More names are shared than a page of three holds.');
+    }
+
+    /** @return iterable<string, array{class-string<RunResultsTask>, string, string}> */
+    public static function caseSiblings(): iterable
+    {
+        foreach ([RunResultsFileTask::class, RunResultsTitleTask::class, RunResultsSeasonTask::class] as $task) {
+            foreach ([BatchMode::SINGLE, BatchMode::TITLE, BatchMode::SEASON, BatchMode::DIRECTORY] as $mode) {
+                foreach (['the library', 'a folder named in a third spelling'] as $scope) {
+                    yield substr(strrchr($task, '\\') ?: $task, 1) . ', ' . $mode . ', ' . $scope => [$task, $mode, $scope];
+                }
+            }
+        }
+    }
+
+    /**
+     * Two title folders whose names differ only in letter case are two titles where the folder
+     * tells case apart, as ext4 does, and one title where it does not, as NTFS and an ext4
+     * casefold folder do, where the second folder is the first one. Both flows keep them apart or
+     * together as the disk lists them, and the run by pages gives the same results as the run
+     * with the whole list. The test runs on the filesystem of the temp folder, so it covers each
+     * kind of folder on a machine whose temp folder is of that kind.
+     *
+     * @param class-string<RunResultsTask> $class
+     */
+    #[DataProvider('caseSiblings')]
+    public function testTitleFoldersThatDifferOnlyInCaseAreApartOrTogetherAsTheFolderComparesThem(string $class, string $mode, string $scope): void
+    {
+        $this->write($this->shows . '/Case (2020)/Season 01/Case - S01E01.mkv');
+        $this->write($this->shows . '/Case (2020)/Season 01/Case - S01E02.mkv');
+        $this->write($this->shows . '/case (2020)/Season 01/case - S01E03.mkv');
+        $this->write($this->shows . '/case (2020)/Season 02/case - S02E01.mkv');
+        $onDisk = array_values(array_filter(scandir($this->shows) ?: [], static fn(string $name): bool => strcasecmp($name, 'case (2020)') === 0));
+        sort($onDisk);
+        $options = [
+            'directories' => $scope === 'the library' ? [$this->shows] : [$this->shows . '/CASE (2020)'],
+            'batch_mode' => $mode,
+            'check_file_use' => false,
+            'ask_connections_to_rescan' => false,
+        ];
+
+        $whole = $this->runOnce($class, SearchMode::FILESYSTEM, $options, false);
+        $byPage = $this->runOnce($class, SearchMode::FILESYSTEM, $options, true);
+
+        self::assertSame($whole, $byPage);
+        $titles = $byPage['titles'];
+        $listed = $byPage['rows'];
+        self::assertIsArray($titles);
+        self::assertIsArray($listed);
+        $caseTitles = array_values(array_filter($titles, static fn(mixed $title): bool => is_string($title) && strcasecmp(basename($title), 'case (2020)') === 0));
+        $rows = array_filter($listed, static fn(mixed $row): bool => is_string($row) && stripos($row, 'case (2020)') !== false);
+        if ($scope === 'the library') {
+            sort($caseTitles);
+            self::assertSame(array_map(fn(string $name): string => $this->shows . '/' . $name, $onDisk), $caseTitles, 'Each folder the disk lists is one title.');
+            self::assertCount(4, $rows, 'Each file of both spellings is listed once.');
+
+            return;
+        }
+        // A folder named in a spelling the disk does not hold is no folder where names differ by
+        // case, and the one folder where they do not.
+        $found = is_dir($this->shows . '/CASE (2020)');
+        self::assertCount($found ? 1 : 0, $caseTitles, 'The named folder is one title where the disk finds it.');
+        self::assertCount($found ? 4 : 0, $rows, 'Its files are listed once where the disk finds it.');
+    }
+
+    /**
+     * A run in one batch of every file hands each file's result to the run a few hundred files
+     * at a time while the batch works, so its rows are written as it goes and the batch holds
+     * the result of no file it handed off, and it gives the rows and the job row a run in
+     * batches of one file gives.
+     */
+    public function testAnAllRunHandsEachFilesResultToTheRunAsItGoes(): void
+    {
+        $every = SettingsRegistry::TASK_HAND_OFF_EVERY_FILES;
+        $count = 2 * $every + 7;
+        for ($episode = 1; $episode <= $count; $episode++) {
+            $file = sprintf('%s/Many (2020)/Season 01/Many - S01E%04d.mkv', $this->shows, $episode);
+            if (!is_dir(dirname($file))) {
+                mkdir(dirname($file), 0777, true);
+            }
+            file_put_contents($file, 'x');
+        }
+        $written = [];
+        $held = [];
+        RunResultsTask::$onItem = function (BatchContext $batch) use (&$written, &$held): void {
+            $written[] = (int) $this->db()->querySingle('SELECT count(*) FROM runtime.job_listed_files WHERE job_id = ' . self::JOB . ' AND state NOT IN (0, 1)');
+            $outcomes = (new \ReflectionProperty(BatchContext::class, 'outcomes'))->getValue($batch);
+            $held[] = is_array($outcomes) ? count($outcomes) : 0;
+        };
+        $options = ['directories' => [$this->shows], 'check_file_use' => false, 'ask_connections_to_rescan' => false];
+        try {
+            $all = $this->runOnce(RunResultsFileTask::class, SearchMode::FILESYSTEM, ['batch_mode' => BatchMode::ALL] + $options, false);
+        } finally {
+            RunResultsTask::$onItem = null;
+        }
+        $single = $this->runOnce(RunResultsFileTask::class, SearchMode::FILESYSTEM, ['batch_mode' => BatchMode::SINGLE] + $options, false);
+
+        $batches = $all['batches'];
+        self::assertIsArray($batches);
+        self::assertCount(1, $batches, 'The run works in one batch.');
+        self::assertGreaterThan($count, count($written), 'Each file was worked on.');
+        self::assertGreaterThanOrEqual(2 * $every, max([0, ...$written]), 'The files handed off are written while the batch works.');
+        self::assertLessThanOrEqual($every, max([0, ...$held]), 'The batch holds the result of no file it handed off.');
+        self::assertSame($single['rows'], $all['rows']);
+        self::assertSame($single['job'], $all['job']);
+        self::assertSame($single['counts'], $all['counts']);
+    }
+
+    /** @return iterable<string, array{class-string<RunResultsTask>, string}> */
+    public static function foundRuns(): iterable
+    {
+        foreach ([RunResultsFileTask::class, RunResultsTitleTask::class, RunResultsSeasonTask::class] as $task) {
+            foreach ([BatchMode::SINGLE, BatchMode::TITLE, BatchMode::SEASON, BatchMode::ALL] as $mode) {
+                yield substr(strrchr($task, '\\') ?: $task, 1) . ', ' . $mode => [$task, $mode];
+            }
+        }
+    }
+
+    /**
+     * A real run that reads the files its dry run found from the dry run's rows a page at a time
+     * gives the results of a real run that names them as paths, with a found file that is gone
+     * since and more found files than a page holds.
+     *
+     * @param class-string<RunResultsTask> $class
+     */
+    #[DataProvider('foundRuns')]
+    public function testARealRunThatReadsItsDryRunsFoundFilesByPagesGivesTheResultsOfTheirPaths(string $class, string $mode): void
+    {
+        $options = ['run_all' => true, 'batch_mode' => $mode, 'check_file_use' => false, 'ask_connections_to_rescan' => false];
+        RunResultsTask::$wouldChange = static fn(string $path): bool => !str_contains($path, 'E02');
+        try {
+            $this->runOnce($class, SearchMode::FILESYSTEM, ['dry_run' => true] + $options, false);
+        } finally {
+            RunResultsTask::$wouldChange = null;
+        }
+        // The dry run's rows become another run's, which the real run, this test's job, names.
+        foreach (['job_listed_files', 'job_files', 'job_data_groups', 'job_file_reasons'] as $table) {
+            self::assertTrue($this->db()->exec('UPDATE runtime.' . $table . ' SET job_id = 8 WHERE job_id = ' . self::JOB));
+        }
+        $history = $this->service(TaskFileHistoryRepository::class);
+        $found = $history->foundFilesOfDryRun(8);
+        self::assertTrue($found->isSuccess(), $found->getMessage());
+        $paths = array_values(array_unique(array_column($found->getValue(), 'path')));
+        self::assertGreaterThan(3, count($paths), 'The dry run found more files than a page of three holds.');
+        unlink($this->shows . '/Alpha (2020)/Season 01/Alpha - S01E01.mkv');
+
+        $named = $this->runOnce($class, SearchMode::FILESYSTEM, ['run_all' => false, 'files' => $paths] + $options, true);
+        $pages = new NamedFilePages(static function (NamedFilePages $pages) use ($history): \Generator {
+            $after = 0;
+            do {
+                $read = $history->foundFilePageOfDryRun(8, $after, 3);
+                if ($read->isFailure()) {
+                    $pages->fail($read);
+
+                    return;
+                }
+                $rows = $read->getValue();
+                if ($rows !== []) {
+                    $after = $rows[count($rows) - 1]['seq'];
+                    yield array_column($rows, 'path');
+                }
+            } while (count($rows) === 3);
+        });
+        $byPages = $this->runOnce($class, SearchMode::FILESYSTEM, ['run_all' => false] + $options, true, $pages);
+
+        self::assertNotSame([], $named['rows']);
+        self::assertSame($named, $byPages);
     }
 
     /** @return iterable<string, array{string}> How the run ends: Stop, or a worker that was killed, which the sweep of a dead worker ends as failed. */
@@ -367,6 +598,40 @@ final class BatchRunResultsTest extends TestCase
 
         self::assertSame([], $this->rows());
         self::assertSame([], $this->units());
+    }
+
+    /**
+     * A run that waited and looks again, as Ask Connections to Rescan does when a server is busy,
+     * is the same run, so it lists its files again under the rows of its first look. Stop asked
+     * while it lists them again ends it with the rows its first look worked kept as they were,
+     * and only the rows the new listing added are taken away.
+     */
+    #[DataProvider('ends')]
+    public function testAStopWhileARunThatWaitedListsItsFilesAgainKeepsTheRowsOfItsFirstLook(string $status): void
+    {
+        $this->clearJob();
+        $options = ['run_all' => true, 'batch_mode' => BatchMode::SEASON, 'check_file_use' => false, 'ask_connections_to_rescan' => false];
+        $this->service(RunOptions::class)->beginRun($options);
+        $task = new RunResultsSeasonTask($this->service(Config::class), $this->logger, $this->service(ResultHandler::class), SearchMode::FILESYSTEM);
+        $this->runStoppable($task, null, null);
+        $first = $this->rows();
+        $firstUnits = $this->units();
+        self::assertCount(count(self::SHOWS) + count(self::EXTRAS), $first, 'The first look listed and worked every file.');
+
+        // A file added while the run waited is listed by its second look.
+        $this->write($this->shows . '/Beta (2019)/Season 01/Beta - S01E03.mkv');
+        $this->db()->exec("UPDATE jobs SET status = 'running', finished_at = NULL, progress_stages_json = NULL WHERE id = " . self::JOB);
+        $this->service(RunOptions::class)->beginRun($options);
+        $again = new RunResultsSeasonTask($this->service(Config::class), $this->logger, $this->service(ResultHandler::class), SearchMode::FILESYSTEM);
+        $this->runStoppable($again, function (): void {
+            $this->db()->exec('UPDATE jobs SET cancel_requested_at = CURRENT_TIMESTAMP WHERE id = ' . self::JOB);
+        }, null);
+        self::assertSame([], $again->batches, 'The second look works on no file.');
+
+        self::assertTrue($this->service(TaskJobLifecycleRepository::class)->finalizeUnresolvedJobFiles(self::JOB, $status)->isSuccess());
+
+        self::assertSame($first, $this->rows(), 'The rows the first look worked stay as they were.');
+        self::assertSame($firstUnits, $this->units(), 'The season rows of the first look stay as they were.');
     }
 
     /**
@@ -447,16 +712,16 @@ final class BatchRunResultsTest extends TestCase
 
     private function clearJob(): void
     {
-        $this->db()->exec('DELETE FROM runtime.job_listed_files; DELETE FROM runtime.job_files; DELETE FROM runtime.job_data_groups; DELETE FROM runtime.job_file_reasons; DELETE FROM task_processed_files; DELETE FROM jobs');
+        $this->db()->exec('DELETE FROM runtime.job_listed_files WHERE job_id = ' . self::JOB . '; DELETE FROM runtime.job_files WHERE job_id = ' . self::JOB . '; DELETE FROM runtime.job_data_groups WHERE job_id = ' . self::JOB . '; DELETE FROM runtime.job_file_reasons WHERE job_id = ' . self::JOB . '; DELETE FROM task_processed_files; DELETE FROM jobs');
         $this->db()->exec("INSERT INTO jobs (id, task_key, status, worker_pid, started_at) VALUES (" . self::JOB . ", 'run-results-test', 'running', " . getmypid() . ', CURRENT_TIMESTAMP)');
     }
 
     /**
-     * A task that settles its own library files holds every file it hands over with its library
-     * record, so a working table would hold them a second time and save it nothing, and its run
-     * keeps the whole list even where a run could work a page at a time.
+     * A task that settles its own library files, as List Library File History does, works a page
+     * at a time, as every other run does, because by pages it measured faster than with its whole
+     * list and held less memory, and it gives the same results.
      */
-    public function testATaskThatSettlesItsOwnLibraryFilesKeepsItsWholeList(): void
+    public function testATaskThatSettlesItsOwnLibraryFilesWorksByPages(): void
     {
         RunResultsSettlingTask::$root = $this->shows;
         $options = ['batch_mode' => BatchMode::TITLE];
@@ -464,7 +729,7 @@ final class BatchRunResultsTest extends TestCase
         $this->listOpened = 0;
         $byPage = $this->runOnce(RunResultsSettlingTask::class, SearchMode::FILESYSTEM, $options, true);
 
-        self::assertSame(0, $this->listOpened, 'The run never opened its working table.');
+        self::assertGreaterThan(0, $this->listOpened, 'The run works a page at a time.');
         self::assertSame($whole, $byPage);
         self::assertNotSame([], $whole['rows']);
     }
@@ -477,12 +742,13 @@ final class BatchRunResultsTest extends TestCase
      * @param array<string, mixed> $options
      * @return array<string, mixed>
      */
-    private function runOnce(string $class, string $searchMode, array $options, bool $byPage): array
+    private function runOnce(string $class, string $searchMode, array $options, bool $byPage, ?NamedFilePages $pages = null): array
     {
         $this->clearJob();
         RunResultsTask::$begun = 0;
         RunResultsStartTask::$seen = [];
         $this->service(RunOptions::class)->beginRun($options);
+        $this->service(RunOptions::class)->setNamedFilePages($pages);
         $task = new $class($this->service(Config::class), $this->logger, $this->service(ResultHandler::class), $searchMode);
         $tracker = new CountingTrackerFactory(
             $this->service(TitlePathResolver::class),
@@ -735,6 +1001,14 @@ abstract class RunResultsTask extends AbstractBatchProcessor
     /** @var (\Closure(): void)|null What happens after each batch starts. */
     public ?\Closure $onBatch = null;
 
+    /** @var (\Closure(BatchContext): void)|null What happens as each file is worked on, with its batch. */
+    public static ?\Closure $onItem = null;
+
+    /** @var (\Closure(string): bool)|null Which files the task would change, or null for none. */
+    public static ?\Closure $wouldChange = null;
+
+    private ?BatchContext $batch = null;
+
     public function __construct(Config $config, LoggerInterface $logger, ResultHandler $resultHandler, private readonly string $searchMode)
     {
         parent::__construct($config, $logger, $resultHandler);
@@ -756,12 +1030,19 @@ abstract class RunResultsTask extends AbstractBatchProcessor
         if ($this->onBatch !== null) {
             ($this->onBatch)();
         }
+        $this->batch = $batch;
     }
 
     /** @return Result<ProcessOutcome> */
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
+        if (self::$onItem !== null && $this->batch !== null) {
+            (self::$onItem)($this->batch);
+        }
+        if (self::$wouldChange !== null && (self::$wouldChange)($taskRunFile->getRealPath())) {
+            return Result::dryRunNoOp('Would change ' . basename($taskRunFile->getRealPath()));
+        }
         return Result::successWithObject(ProcessOutcome::unchanged(FileReport::summary('Read ' . basename($taskRunFile->getRealPath()))));
     }
 }
@@ -774,6 +1055,10 @@ final class RunResultsTitleTask extends RunResultsTask {}
 
 #[Task(key: 'run-results-test', label: 'Run Results Test', writesFiles: false, reportUnit: ReportUnit::Season)]
 final class RunResultsSeasonTask extends RunResultsTask {}
+
+/** Compares the files of each season with each other, as Find Mixed Release Groups does. */
+#[Task(key: 'run-results-test', label: 'Run Results Test', writesFiles: false, reportUnit: ReportUnit::Season)]
+final class RunResultsSeasonComparingTask extends RunResultsTask implements ComparesSeasonFilesInterface {}
 
 #[Task(key: 'run-results-test', label: 'Run Results Test', writesFiles: true)]
 final class RunResultsWritingTask extends RunResultsTask {}

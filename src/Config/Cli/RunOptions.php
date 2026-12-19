@@ -330,6 +330,27 @@ class RunOptions
         return $this->cliOptions->getFiles();
     }
 
+    /**
+     * The files the run names a page at a time, in place of {@see getFiles()}, or null. A run that
+     * names its files by pages names no other file or folder.
+     */
+    public function getNamedFilePages(): ?NamedFilePages
+    {
+        return $this->cliOptions->getNamedFilePages();
+    }
+
+    /** Names the run's files by pages, until the next run begins. */
+    public function setNamedFilePages(?NamedFilePages $pages): void
+    {
+        $this->cliOptions->setNamedFilePages($pages);
+    }
+
+    /** Whether the run names files, in a list or by pages. It is final, so a double of the run's options answers it from the files it is given. */
+    final public function namesFiles(): bool
+    {
+        return $this->getFiles() !== [] || $this->getNamedFilePages() !== null;
+    }
+
     /** @return string[] */
     public function getIncludePaths(): array
     {

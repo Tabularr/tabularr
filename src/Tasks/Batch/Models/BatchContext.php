@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Batch\Models;
 
+use App\Config\SettingsRegistry;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\TaskLogCapture;
 use App\Core\ScriptTaskApi;
@@ -115,6 +116,12 @@ class BatchContext
      * @var array<int, ProcessOutcome>
      */
     private array $outcomes = [];
+
+    /** @var (\Closure(list<TaskRunFile>): void)|null Writes what the files the batch finished came to, or null for a batch that keeps them. */
+    private ?\Closure $handOff = null;
+
+    /** @var list<TaskRunFile> The files the batch finished and has not handed off yet. */
+    private array $finished = [];
 
     /**
      * @param TaskRunFile[] $taskRunFiles
@@ -253,6 +260,39 @@ class BatchContext
     {
         if ($this->itemReconciler !== null) {
             ($this->itemReconciler)($taskRunFile);
+        }
+    }
+
+    /**
+     * Has the batch hand the files it finished to the run, a few hundred at a time, through
+     * $handOff, which writes what they came to. The batch then forgets their outcomes.
+     *
+     * @param \Closure(list<TaskRunFile>): void $handOff
+     */
+    public function setHandOff(\Closure $handOff): void
+    {
+        $this->handOff = $handOff;
+    }
+
+    /**
+     * Notes that the batch is done with an item. A batch that hands its files off does so once
+     * it is done with {@see SettingsRegistry::TASK_HAND_OFF_EVERY_FILES} of them, so it holds the
+     * report of no more files than that, and the batch's end settles the rest.
+     */
+    public function itemFinished(TaskRunFile $taskRunFile): void
+    {
+        if ($this->handOff === null) {
+            return;
+        }
+        $this->finished[] = $taskRunFile;
+        if (count($this->finished) < SettingsRegistry::TASK_HAND_OFF_EVERY_FILES) {
+            return;
+        }
+        $finished = $this->finished;
+        $this->finished = [];
+        ($this->handOff)($finished);
+        foreach ($finished as $done) {
+            unset($this->outcomes[spl_object_id($done)]);
         }
     }
 
