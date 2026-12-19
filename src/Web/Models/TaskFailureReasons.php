@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Web\Models;
 
 use App\Core\Utils\CountFormatter;
-use App\Tasks\Execution\Models\TaskRunSummary;
 use App\Tasks\Jobs\TaskJob;
 use App\Web\Presenters\TaskMessageText;
 
@@ -32,8 +31,9 @@ final readonly class TaskFailureReasons
     }
 
     /**
-     * The error runs among `$jobs` that need a reason, which are the ones whose message is
-     * the failure count sentence.
+     * The error runs among `$jobs` that need a reason, which are the ones whose row says their
+     * message is the failure count sentence, as {@see \App\Tasks\Execution\Models\TaskRunSummary::messageIsFailureCount()}
+     * decided when the run ended.
      *
      * @param array<int, TaskJob> $jobs
      * @return list<int>
@@ -42,7 +42,7 @@ final readonly class TaskFailureReasons
     {
         $ids = [];
         foreach ($jobs as $job) {
-            if ($job->isReviewable() && TaskRunSummary::isFailureCountSentence($job->errorMessage)) {
+            if ($job->isReviewable() && $job->messageIsFailureCount) {
                 $ids[] = $job->id;
             }
         }

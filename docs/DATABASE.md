@@ -581,6 +581,14 @@ without its uniqueness. `CurrentSchema::MEDIA_ITEMS_EXTRA_KEY_INDEX` is still th
 the released `V154FilmExtraItems` calls, and `CurrentSchema::CURRENT_MEDIA_ITEMS_EXTRA_KEY_INDEX` is
 the index a database holds now. MEDIA_IDENTITY.md "Film extras" covers the rest.
 
+`V357JobMessageIsFailureCount` adds `jobs.message_is_failure_count`, which says whether a run's
+message is the failure count sentence and nothing else, so the Task Dashboard shows the run's leading
+failure reason in its place without reading the words of the message. A run sets it as it ends, from
+`TaskRunSummary::messageIsFailureCount()`, and a sentence added to the message afterwards clears it.
+The step marks each run that ended in an error and is stored already by the three wordings the
+dashboard matched before, which the step keeps, so a stored run shows the same reason after the update
+as before it. It reads the runs 500 at a time in the order of their IDs.
+
 ### Change journal
 
 `Schema\MediaChangeJournal` keeps `media_changes` in the main database, where triggers write

@@ -232,6 +232,20 @@ final class UnfinishedFirstScansTest extends TestCase
         self::assertSame([['id' => $this->movies, 'name' => 'Movies']], $this->unfinished());
     }
 
+    /**
+     * A failure count sentence that gains the sentence about the unfinished first scan is no longer
+     * that sentence alone, so the row stops saying it is and the Task Dashboard keeps the message.
+     */
+    public function testAFailureCountSentenceThatGainsTheFirstScanSentenceIsNoLongerOnlyThat(): void
+    {
+        $job = $this->activeJob(TaskKeys::scan('scan'), [], []);
+
+        self::assertTrue($this->lifecycle()->markFinished($job, 'failed', '1 of 3 files failed and 2 were checked.', null, messageIsFailureCount: true)->isSuccess());
+
+        self::assertStringStartsWith('1 of 3 files failed and 2 were checked. The first scan', $this->messageOf($job));
+        self::assertSame(0, $this->db->querySingle('SELECT message_is_failure_count FROM jobs WHERE id = ' . $job));
+    }
+
     public function testTheMessageOfAScanThatFailedSaysTheFirstScanDidNotFinish(): void
     {
         $job = $this->activeJob(TaskKeys::scan('scan'), [], []);
