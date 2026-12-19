@@ -653,8 +653,9 @@ All notable changes to this project are documented here. The format follows
   follows the language a subtitle reads as.** Fix Subtitle Files, Fix Embedded Subtitles, the New
   Subtitles page's Text errors alert, and Convert Embedded Image-Based Subtitles to SRT Files now write
   the French `ll` and `lls` as `Il` and `Ils`, `Ily a` as `Il y a`, `lci` as `Ici`, `I'ai` as
-  `l'ai`, `Ca va` as `Ça va`, and `Ft` as `Et`, the Swedish `SOm` as `Som`, and a zero inside a
-  Swedish or Spanish word, as in `s0y`, as an o. A subtitle gets the repairs of the language its
+  `l'ai`, `Ca va` as `Ça va`, which also restores a cedilla a person left out, and `Ft` as `Et`, the
+  Swedish `SOm` as `Som`, and a zero inside a Swedish or Spanish word, as in `s0y`, as an o. A
+  subtitle gets the repairs of the language its
   text reads as, whatever its name says, so an English subtitle named `.fr.srt` gets the English
   repairs, and the name decides only where the text is too short to tell. A short subtitle whose
   name says no language gets no repairs of what OCR misreads, where it got the English ones.
@@ -1200,6 +1201,16 @@ All notable changes to this project are documented here. The format follows
   that a row of a menu opened, such as an entry of the Task Monitor's Files menu, put the focus on
   the dialog under it or the first control of the area, because the menu had closed. The focus now
   goes to the button that opens the menu.
+- **Processing — Fix Subtitle Files writes a WebVTT file back as WebVTT.** With `vtt` added to
+  Required Extensions, a fixed WebVTT file was written as SRT text under its `.vtt` name, with no
+  WEBVTT header and commas in its times, which a player that reads WebVTT refuses, and a cue
+  identifier or a NOTE ended up in the text of the cue before it. The file now keeps its header,
+  its STYLE, REGION, and NOTE blocks, its times with a dot, and the identifier and the settings of
+  each cue the fix kept.
+- **Processing — Fix Subtitle Files names the formats it works on when it leaves a file.** A file
+  that is neither SRT nor WebVTT, such as an ASS file added to Required Extensions, failed with "The
+  fix would leave an empty subtitle". It is now left with "Fix Subtitle Files works on SRT and
+  WebVTT files, so the ASS file was left as it is. Convert Subtitle Files makes an SRT file of it".
 - **Processing — A subtitle task no longer drops a track of an MKV that mkvmerge cannot read.** A
   task that changes or adds a subtitle track inside an MKV wrote the video again without any track
   mkvmerge cannot read, such as a DVB subtitle track that ffmpeg wrote, because mkvmerge leaves such

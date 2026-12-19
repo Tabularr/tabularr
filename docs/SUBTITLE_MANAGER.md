@@ -358,6 +358,17 @@ cleaner, because `SrtLine` carries far more state per cue than `SubtitleLine`.
 - A row of an ASS file's `[Events]` that is no event, such as a `; note`, is written back before
   the event that followed it, and a blank line stays between `[Events]` and the next section.
 
+Fix Subtitle Files works on SRT and WebVTT files and leaves any other format, such as an ASS file a
+person added to Required Extensions, with a reason that names Convert Subtitle Files, because the
+fixer would read no cue in it. `Fixing\WebVttWriteBack` hands the cleaner and the fixer an SRT copy of
+a WebVTT file's cues alone, since `SrtFile::CUE_PATTERN` would read a cue identifier or a `NOTE`
+block as text of the cue before it, and writes the fixed cues back as WebVTT. The header and the
+lines below it stay, and so do the `STYLE`, `REGION`, and `NOTE` blocks, a block between two cues
+before the cue that followed it by start time. A fixed cue takes the settings of the cue it overlaps
+most, and the identifier of a cue only when it kept that cue's times, so two halves of a split never
+share one. An ampersand and a `<` that opens no tag are written as references, and a `.vtt` file
+without the `WEBVTT` header gets it.
+
 ## Cleaning options
 
 The Clean tasks, [Fix Subtitle Files](../site/content/manual/subtitle-tasks/fix-subtitle-files.md) and [Fix Embedded Subtitles](../site/content/manual/subtitle-tasks/fix-embedded-subtitles.md) take the same cleaning options, and

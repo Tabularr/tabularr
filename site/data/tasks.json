@@ -5486,7 +5486,7 @@
                     "key": "normalize_text",
                     "label": "Repair Text Errors",
                     "type": "checkbox",
-                    "description": "Mistakes that no correct subtitle holds are repaired: characters that a wrong encoding broke, escape codes such as &amp; and \\N, italic tags that are never closed or are empty, and letters that OCR misread in English, French, Swedish, or Spanish, such as l'm for I'm, yOu for you, Dont for Don't, and lci for Ici. A subtitle from a disc or a streaming service stays as it is.",
+                    "description": "Mistakes that no correct subtitle holds are repaired: characters that a wrong encoding broke, escape codes such as &amp; and \\N, italic tags that are never closed or are empty, and letters that OCR misread in English, French, Swedish, or Spanish, such as l'm for I'm, yOu for you, Dont for Don't, and lci for Ici. In French text it also restores a lost cedilla, such as Ca va for Ça va, whether OCR misread it or a person typed it without one. A subtitle from a disc or a streaming service stays as it is.",
                     "default": true,
                     "heading": "Text Rewrites"
                 },
@@ -8957,7 +8957,7 @@
                     "key": "normalize_text",
                     "label": "Repair Text Errors",
                     "type": "checkbox",
-                    "description": "Mistakes that no correct subtitle holds are repaired: characters that a wrong encoding broke, escape codes such as &amp; and \\N, italic tags that are never closed or are empty, and letters that OCR misread in English, French, Swedish, or Spanish, such as l'm for I'm, yOu for you, Dont for Don't, and lci for Ici. A subtitle from a disc or a streaming service stays as it is.",
+                    "description": "Mistakes that no correct subtitle holds are repaired: characters that a wrong encoding broke, escape codes such as &amp; and \\N, italic tags that are never closed or are empty, and letters that OCR misread in English, French, Swedish, or Spanish, such as l'm for I'm, yOu for you, Dont for Don't, and lci for Ici. In French text it also restores a lost cedilla, such as Ca va for Ça va, whether OCR misread it or a person typed it without one. A subtitle from a disc or a streaming service stays as it is.",
                     "default": true,
                     "heading": "Fix Text Rewrites",
                     "folded": true
@@ -22022,7 +22022,7 @@
                     "key": "normalize_text",
                     "label": "Repair Text Errors",
                     "type": "checkbox",
-                    "description": "Mistakes that no correct subtitle holds are repaired: characters that a wrong encoding broke, escape codes such as &amp; and \\N, italic tags that are never closed or are empty, and letters that OCR misread in English, French, Swedish, or Spanish, such as l'm for I'm, yOu for you, Dont for Don't, and lci for Ici. A subtitle from a disc or a streaming service stays as it is.",
+                    "description": "Mistakes that no correct subtitle holds are repaired: characters that a wrong encoding broke, escape codes such as &amp; and \\N, italic tags that are never closed or are empty, and letters that OCR misread in English, French, Swedish, or Spanish, such as l'm for I'm, yOu for you, Dont for Don't, and lci for Ici. In French text it also restores a lost cedilla, such as Ca va for Ça va, whether OCR misread it or a person typed it without one. A subtitle from a disc or a streaming service stays as it is.",
                     "default": true,
                     "heading": "Text Rewrites"
                 },
@@ -22195,6 +22195,10 @@
                 {
                     "reason": "The file holds no subtitles",
                     "when": "The file is empty, or its text has no cue, so there is nothing to fix."
+                },
+                {
+                    "reason": "*Fix Subtitle Files* works on SRT and WebVTT files, so the {format} file was left as it is. *Convert Subtitle Files* makes an SRT file of it",
+                    "when": "The subtitle is neither an SRT nor a WebVTT file, such as an ASS file added to *Required Extensions*, and the fix works on those two alone. *Convert Subtitle Files* makes an SRT file of it."
                 },
                 {
                     "reason": "Not named by the plan",

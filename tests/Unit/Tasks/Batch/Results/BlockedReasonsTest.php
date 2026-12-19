@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Batch\Results;
 
-use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Database\SqliteConnection;
 use App\Core\Files\WritePolicy;
 use App\Tasks\Batch\Results\BlockedReasons;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\User\Audio\RemoveAudioTracks;
 use App\Tasks\User\Audio\RemoveNonEnglishAudio;
@@ -68,6 +69,8 @@ final class BlockedReasonsTest extends TestCase
                     $declared = ($constant->getAttributes(SkipReason::class)[0] ?? null)?->newInstance();
                     $text = $constant->getValue();
                     if ($declared !== null && is_string($text)) {
+                        // A run stores the reason with each name it writes between asterisks in its mark.
+                        $text = TaskSkip::of($text)->reason;
                         self::assertSame($declared->blocked, BlockedReasons::contain($class, $text), $class . ': ' . $text);
                         self::assertSame($declared->blocked, self::selected($class, $text), $class . ' in SQL: ' . $text);
                         $neutral += $declared->blocked ? 0 : 1;
