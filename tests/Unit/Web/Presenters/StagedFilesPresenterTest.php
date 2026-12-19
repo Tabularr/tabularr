@@ -532,6 +532,30 @@ final class StagedFilesPresenterTest extends TestCase
         return new StagedFilesPresenter($registry, new ByteFormatter(), \Tests\Support\Files\ProbeGuardFactory::probesEverything(), self::createStub(TrashPathProvider::class));
     }
 
+    /**
+     * An output that waits on a drive the guard has given up on is not asked about, so its size
+     * is not known, and the row says the drive does not answer rather than that the file is
+     * missing, because the file is there, and it offers no preview, which would wait on the drive.
+     */
+    public function testAnOutputOnADriveThatDoesNotAnswerIsNotMissing(): void
+    {
+        $folder = PathNormalizer::normalize($this->createTemporaryDirectory('staged-silent'));
+        file_put_contents($folder . '/a.1.mkv', str_repeat('x', 2048));
+        $registry = self::createStub(TaskRegistry::class);
+        $registry->method('get')->willReturn(null);
+        $row = new StagedOutput(1, 12, 'convert', 41, $folder . '/a.mkv', 100, 1, [
+            new StagedFile($folder . '/a.1.mkv', $folder . '/a.mkv', StagedFileRole::Replacement),
+        ], 2048, '2026-09-24 10:00:00');
+
+        $silent = new StagedFilesPresenter($registry, new ByteFormatter(), \Tests\Support\Files\ProbeGuardFactory::skipping($folder), self::createStub(TrashPathProvider::class));
+        $unanswered = $this->present($silent, [$row], [])['rows'][0]['outputs'][0];
+        self::assertSame(['Drive not answering', false, false], [$unanswered['size'], $unanswered['missing'], $unanswered['answered'] ?? null]);
+
+        $answering = new StagedFilesPresenter($registry, new ByteFormatter(), \Tests\Support\Files\ProbeGuardFactory::probesEverything(), self::createStub(TrashPathProvider::class));
+        $answered = $this->present($answering, [$row], [])['rows'][0]['outputs'][0];
+        self::assertSame(['2.00 KB', false, true], [$answered['size'], $answered['missing'], $answered['answered'] ?? null]);
+    }
+
     public function testCompleteRowsKeepMetadataSizeAndEveryTimelineSegment(): void
     {
         $bytes = new ByteFormatter();
@@ -707,7 +731,7 @@ final class StagedFilesPresenterTest extends TestCase
             'index' => 0, 'name' => 'final.SRT', 'path' => PathNormalizer::forDisplay('/tv/final.SRT'),
             'copyPath' => PathNormalizer::forDisplay($path), 'copyTip' => 'Copy the full path where the file waits now. Accept installs it at ' . PathNormalizer::forDisplay('/tv/final.SRT') . '.',
             'copyLabel' => 'Copy the full path where final.SRT waits now',
-            'extension' => 'srt', 'isPart' => false, 'startSeconds' => null, 'lengthSeconds' => 5.5, 'start' => '', 'length' => '0:05', 'size' => '3 B', 'missing' => false, 'placed' => false, 'editCues' => false, 'subtitles' => [],
+            'extension' => 'srt', 'isPart' => false, 'startSeconds' => null, 'lengthSeconds' => 5.5, 'start' => '', 'length' => '0:05', 'size' => '3 B', 'missing' => false, 'answered' => true, 'placed' => false, 'editCues' => false, 'subtitles' => [],
         ], $view['outputs'][0]);
         $noDetails = new StagedOutput(2, 12, 'fix', 42, '/tv/input', 1, 1, [], 1, '', new FileReport(''));
         self::assertSame([], $this->present($this->presenter(), [$noDetails], [])['rows'][0]['tags']);

@@ -89,6 +89,8 @@ the `webhooks` section.
 
 `NotificationEnvelope` builds the body: `id`, a ULID shared by every target, `type`,
 `apiVersion`, `occurredAt`, `message`, `app`, and `data`. `message` is one sentence and never empty.
+Every text of the envelope is plain words, because `NameMark::plain()` takes out the two characters
+that mark a name in a sentence the page draws, which a receiver would otherwise keep.
 Beside the IDs, `data` carries the names a message shows, read at the flush: a file change's
 `taskName`, `title`, `entries`, and `library`, a title's `library`, and a scan's `libraries`. A task's
 `targetPathsAfterRun` maps each target path to the path of the version the run wrote, read from
