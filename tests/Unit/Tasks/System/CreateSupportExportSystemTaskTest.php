@@ -10,6 +10,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Models\ResultSubtype;
 use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Models\TaskOutcome;
@@ -91,7 +92,7 @@ final class CreateSupportExportSystemTaskTest extends TestCase
         ];
         yield 'the copy' => [
             Result::databaseFailure('Failed to sanitize the export copy: UNIQUE constraint failed'),
-            "The support export failed, so it wrote no new file. The run's Run Info says why.",
+            NameMark::fromStars('The support export failed, so it wrote no new file. The run\'s *Run Info* says why.'),
         ];
     }
 

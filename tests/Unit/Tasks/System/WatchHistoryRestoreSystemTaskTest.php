@@ -9,6 +9,7 @@ use App\Connections\Registry\ConnectionChange;
 use App\Connections\Registry\ConnectionOutage;
 use App\Core\Cache\VersionedCache;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MediaServer\ProviderSetup\ProviderPrimaryLibraries;
@@ -62,7 +63,7 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
         $refused = $this->restoreWith([]);
 
         self::assertTrue($refused->isFailure());
-        self::assertSame("Allow Writing Watch History is off in Tabularr's Plex connection. Open Plex on the Connections page of Settings, and turn on Allow Writing Watch History under Plex Permissions.", $refused->getMessage());
+        self::assertSame(NameMark::fromStars('Allow Writing Watch History is off in Tabularr\'s Plex connection. Open Plex on the Connections page of *Settings*, and turn on Allow Writing Watch History under Plex Permissions.'), $refused->getMessage());
         self::assertSame([], $this->server->writes);
 
         $this->allowed = [ConnectionChange::WatchHistory];

@@ -141,6 +141,58 @@ final class UiNamesAreMarkedTest extends TestCase
         self::assertSame([], $unused, 'These exceptions allow a name in no joined text any more, so remove them from tests/Unit/Web/Views/data/ui-name-joined-exceptions.php.');
     }
 
+    /**
+     * A name in its mark needs no asterisks around it, because `NameMark::fromStars()` turns only
+     * a pair of asterisks around words into a mark, so asterisks around a mark stay in the text and
+     * a person reads them.
+     */
+    public function testNoMarkedNameStandsBetweenAsterisks(): void
+    {
+        $findings = [];
+        foreach (JoinedTexts::fromRepository(self::REPOSITORY, UiNameList::fromRepository(self::REPOSITORY)) as $joined) {
+            array_push($findings, ...self::marksBetweenAsterisks($joined['text']));
+        }
+
+        self::assertSame([], $findings, 'Leave out the asterisks around a name that NameMark::of() or NameMark::OPEN and NameMark::CLOSE mark.');
+    }
+
+    /** A mark between asterisks is found, and asterisks around words alone are not. */
+    public function testAMarkBetweenAsterisksIsFound(): void
+    {
+        $source = <<<'PHP'
+            <?php
+            namespace Fixture;
+            use App\Core\Utils\NameMark;
+            use App\Core\Utils\SettingsPath;
+            final class Hint
+            {
+                public const string TWICE = 'Its line on *' . NameMark::OPEN . SettingsPath::Tools->value . NameMark::CLOSE . '* says how.';
+                public const string ONCE = 'Its line on ' . NameMark::OPEN . SettingsPath::Tools->value . NameMark::CLOSE . ' says how.';
+                public function a(string $label): string { return NameMark::fromStars('Press *Install* beside *' . $label . '* on the page.'); }
+            }
+            PHP;
+        $findings = [];
+        foreach (JoinedTexts::ofSource('fixture.php', $source, UiNameList::fromRepository(self::REPOSITORY)) as $joined) {
+            array_push($findings, ...self::marksBetweenAsterisks($joined['text']));
+        }
+
+        self::assertSame(['fixture.php:7 Its line on *Settings → Media Tools* says how.'], $findings);
+    }
+
+    /**
+     * Each place a text sets asterisks right around a name it marks, with the text's words.
+     *
+     * @return list<string>
+     */
+    private static function marksBetweenAsterisks(MarkupText $text): array
+    {
+        if (!str_contains($text->text, '*' . MarkupText::MARK_OPEN) && !str_contains($text->text, MarkupText::MARK_CLOSE . '*')) {
+            return [];
+        }
+
+        return [$text->file . ':' . $text->lineAt(0) . ' ' . str_replace([MarkupText::MARK_OPEN, MarkupText::MARK_CLOSE, "\u{00A0}"], ['', '', ' '], $text->text)];
+    }
+
     /** A joined text is read whole, and a finding is one no reader of a single literal makes. */
     public function testAJoinedTextIsReadWholeAndFindsWhatNoLiteralShows(): void
     {

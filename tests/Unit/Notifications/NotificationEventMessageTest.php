@@ -6,6 +6,7 @@ namespace Tests\Unit\Notifications;
 
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Notifications\NotificationEvent;
 use App\Notifications\NotificationEventType;
@@ -44,6 +45,17 @@ final class NotificationEventMessageTest extends TestCase
         self::assertNotSame('', trim($event->message));
         self::assertSame($sentence, $event->message);
         self::assertDoesNotMatchRegularExpression('/\bSettings, [A-Z]/', $event->message, 'A sentence a person reads names a page as Settings → Page.');
+    }
+
+    /**
+     * A target reads the sentence as plain text, so a name the Events page sentence marks reaches
+     * it as its words alone.
+     */
+    public function testASentenceThatMarksANameIsSentAsItsWordsAlone(): void
+    {
+        $event = NotificationEvent::taskFinished(7, 'Remux', NameMark::fromStars('1 file waits in *Staged Files*.'));
+
+        self::assertSame('1 file waits in Staged Files.', $event->message);
     }
 
     /** The provider above covers every type, so a new type cannot leave without a sentence. */

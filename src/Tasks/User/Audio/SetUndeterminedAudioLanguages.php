@@ -414,7 +414,7 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
      */
     private function unconfirmedStep(bool $setUnconfirmed): string
     {
-        return trim(($this->modelInstalled === false ? 'The speech language model, which *' . NameMark::of(SettingsPath::Tools->value) . '* installs, hears the language of such a track.' : '')
+        return trim(($this->modelInstalled === false ? 'The speech language model, which ' . NameMark::of(SettingsPath::Tools->value) . ' installs, hears the language of such a track.' : '')
             . ($setUnconfirmed ? '' : ' *Allow Unconfirmed Languages* sets the original language on such a track.'));
     }
 

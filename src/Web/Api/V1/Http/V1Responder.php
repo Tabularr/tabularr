@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Api\V1\Http;
 
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Web\Http\ContentDisposition;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
@@ -36,7 +37,7 @@ final class V1Responder
      */
     public static function dataWithWarnings(Request $request, mixed $data, array $warnings, int $status = 200): Response
     {
-        return self::encode($request, ['data' => $data, 'warnings' => $warnings], $status, 'application/json');
+        return self::encode($request, ['data' => $data, 'warnings' => array_map(NameMark::plain(...), $warnings)], $status, 'application/json');
     }
 
     /** A success with no body, such as a `DELETE`. */
@@ -56,7 +57,7 @@ final class V1Responder
     {
         $body = ['data' => $items, 'page' => $page->toArray()];
 
-        return self::encode($request, $warnings === [] ? $body : $body + ['warnings' => $warnings], 200, 'application/json');
+        return self::encode($request, $warnings === [] ? $body : $body + ['warnings' => array_map(NameMark::plain(...), $warnings)], 200, 'application/json');
     }
 
     /** A JSON document served as it is, such as the OpenAPI description, with no `data` wrapper. */

@@ -30,7 +30,7 @@ use App\Tools\Provisioning\ToolPackage;
 final readonly class TaskNeeds
 {
     /** Where a person installs a tool that is not installed, which the Media Tools page does or says how to. */
-    public const string INSTALL_TOOL = '*' . NameMark::OPEN . SettingsPath::Tools->value . NameMark::CLOSE . '* installs it, or says how to.';
+    public const string INSTALL_TOOL = NameMark::OPEN . SettingsPath::Tools->value . NameMark::CLOSE . ' installs it, or says how to.';
 
     public function __construct(
         private ToolAvailability $tools,
@@ -126,7 +126,7 @@ final readonly class TaskNeeds
             TaskModel::SpeechLanguage   => new MissingNeed(
                 $model->value,
                 'The speech language model is not installed',
-                'Press *Install* beside *' . ToolPackage::SpeechLanguageModel->label() . '* on *' . NameMark::of(SettingsPath::Tools->value) . '*.',
+                'Press *Install* beside *' . ToolPackage::SpeechLanguageModel->label() . '* on ' . NameMark::of(SettingsPath::Tools->value) . '.',
             ),
         };
     }

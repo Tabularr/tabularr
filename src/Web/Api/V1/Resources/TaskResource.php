@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Api\V1\Resources;
 
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\Models\TaskPreset;
 use App\Web\Api\LaunchScope;
@@ -53,7 +54,7 @@ final class TaskResource
             'key'          => $definition->getKey(),
             'handle'       => $definition->handle(),
             'name'         => $definition->getLabel(),
-            'description'  => $definition->getDescription(),
+            'description'  => NameMark::plain($definition->getDescription()),
             'category'     => $definition->getCategory(),
             'source'       => $definition->getOrigin()->value,
             'writesFiles'  => $definition->writesFiles(),
@@ -92,7 +93,7 @@ final class TaskResource
             'key'         => $key,
             'type'        => self::OPTION_TYPES[Cast::toString($field['type'] ?? '')] ?? 'string',
             'name'        => Cast::toString($field['label'] ?? ''),
-            'description' => trim(Cast::toString($field['description'] ?? '') . ' ' . Cast::toString($field['warning'] ?? '')),
+            'description' => NameMark::plain(trim(Cast::toString($field['description'] ?? '') . ' ' . Cast::toString($field['warning'] ?? ''))),
             'default'     => $defaults[$key] ?? null,
             'choices'     => $choices,
             'minimum'     => is_numeric($field['min'] ?? null) ? 0 + $field['min'] : null,

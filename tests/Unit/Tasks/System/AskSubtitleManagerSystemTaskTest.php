@@ -13,6 +13,7 @@ use App\Connections\Registry\ConnectionsNotRead;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Extensions\ExtensionGroupService;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestRunner;
@@ -48,7 +49,7 @@ final class AskSubtitleManagerSystemTaskTest extends TestCase
     public function testTheClosingLineSaysHowManyRequestsEndedAsAsked(): void
     {
         self::assertSame('2 requests to the subtitle manager ended as asked.', AskSubtitleManagerSystemTask::outcomeSentence(2, 0, 0));
-        self::assertSame('1 request to the subtitle manager did not end as asked. The New Subtitles page says why on its row.', AskSubtitleManagerSystemTask::outcomeSentence(0, 1, 0));
+        self::assertSame(NameMark::fromStars('1 request to the subtitle manager did not end as asked. The *New Subtitles* page says why on its row.'), AskSubtitleManagerSystemTask::outcomeSentence(0, 1, 0));
         self::assertSame('1 request to the subtitle manager ended as asked, and 2 did not. The New Subtitles page says why on each row.', AskSubtitleManagerSystemTask::outcomeSentence(1, 2, 0));
     }
 
@@ -79,7 +80,7 @@ final class AskSubtitleManagerSystemTaskTest extends TestCase
 
         self::assertTrue($ran->isFailure());
         self::assertSame(
-            '1 request to the subtitle manager did not end as asked. The subtitle manager declined 1 request. The New Subtitles page says why on each row.',
+            NameMark::fromStars('1 request to the subtitle manager did not end as asked. The subtitle manager declined 1 request. The *New Subtitles* page says why on each row.'),
             $ran->getMessage(),
         );
         $ran->log(self::createStub(ResultHandler::class), __METHOD__);

@@ -332,7 +332,7 @@ final class TrackPropertyTasksTest extends TestCase
         self::assertFalse($default->changed);
         self::assertSame([], $this->set);
         self::assertSame(NameMark::fromStars("A *Default* track's title names a commentary"), $default->report?->summary);
-        self::assertStringContainsString('because it is the Default audio track', implode("\n", self::lines($default)));
+        self::assertStringContainsString(NameMark::fromStars('because it is the *Default* audio track'), implode("\n", self::lines($default)));
         self::assertSame(NameMark::fromStars('*Edit Tracks* marks a track as a commentary.'), array_last(self::lines($default)));
 
         $only = self::outcome($this->mark(self::record([self::audio(1, 'en', 'Commentary')])));

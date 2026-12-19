@@ -9,6 +9,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -424,7 +425,7 @@ final class ConvertAssToSrtTest extends TestCase
 
         $result = $this->task()->processItem(new TaskRunFile('/library/Movie.mkv'));
 
-        self::assertSame('2 ASS subtitles are styled; Convert Styled ASS Tracks is off', $this->unchangedSummary($result));
+        self::assertSame(NameMark::fromStars('2 ASS subtitles are styled; *Convert Styled ASS Tracks* is off'), $this->unchangedSummary($result));
     }
 
     /** A workflow that found no track to look at says which tracks the task wanted. */
@@ -598,7 +599,7 @@ final class ConvertAssToSrtTest extends TestCase
         $workflow->expects(self::never())->method('extractConvertCleanEmbed');
         $this->workflow = $workflow;
         $result = $this->task()->processItem(new TaskRunFile('/library/Movie.mkv'));
-        self::assertSame('No subtitle track matches the Tracks options', $this->unchangedSummary($result));
+        self::assertSame(NameMark::fromStars('No subtitle track matches the *Tracks* options'), $this->unchangedSummary($result));
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);

@@ -23,6 +23,9 @@ final readonly class NotificationEvent
 {
     private const string ULID_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
+    /** The sentence for a person, plain, because every target reads it as plain text. */
+    public string $message;
+
     /**
      * @param array<string, mixed> $subject The ids and values the type's payload is rendered from.
      * @param int|null $targetId The one target a `test` event goes to, or null for every subscriber.
@@ -31,10 +34,13 @@ final readonly class NotificationEvent
         public string $id,
         public NotificationEventType $type,
         public string $occurredAt,
-        public string $message,
+        string $message,
         public array $subject,
         public ?int $targetId,
-    ) {}
+    ) {
+        // A name the Events page marks in the sentence is sent as its words alone.
+        $this->message = NameMark::plain($message);
+    }
 
     /**
      * A job that ended `completed`, with the sentence the Events page records for it, or the

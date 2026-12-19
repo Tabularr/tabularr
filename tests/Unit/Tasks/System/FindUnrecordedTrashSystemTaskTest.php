@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\System;
 
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\UnrecordedTrashFinder;
 use App\Tasks\Execution\Context\TaskExecutionContext;
@@ -26,7 +27,7 @@ final class FindUnrecordedTrashSystemTaskTest extends TestCase
     public static function choices(): iterable
     {
         yield 'no choice lists' => [[], [], 'The log names each one. A run with Record in Trash lists them in Trash, and one with Delete removes them. /other/.trash did not answer, so it was not looked through.'];
-        yield 'record' => [['found_files' => 'record'], ['record /tv/.trash/a.mkv.trashed', 'record /tv/.trash/b.mkv.trashed'], 'None of them had a record before, and Trash lists them now. 1 of them is the trash copy of a library file, so Restore can put it back. /other/.trash did not answer, so it was not looked through.'];
+        yield 'record' => [['found_files' => 'record'], ['record /tv/.trash/a.mkv.trashed', 'record /tv/.trash/b.mkv.trashed'], NameMark::fromStars('None of them had a record before, and *Trash* lists them now. 1 of them is the trash copy of a library file, so *Restore* can put it back. /other/.trash did not answer, so it was not looked through.')];
         yield 'delete' => [['found_files' => 'delete'], ['delete /tv/.trash/a.mkv.trashed', 'delete /tv/.trash/b.mkv.trashed'], 'None of them had a record before. /other/.trash did not answer, so it was not looked through.'];
     }
 

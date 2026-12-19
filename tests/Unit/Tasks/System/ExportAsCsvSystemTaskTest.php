@@ -9,6 +9,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\CsvWriter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
@@ -52,7 +53,7 @@ final class ExportAsCsvSystemTaskTest extends TestCase
         $result = $this->task(self::rows([]))->validate($this->context(''));
 
         self::assertTrue($result->isInvalidArgumentFailure());
-        self::assertStringContainsString('the Media Table', $result->getMessage());
+        self::assertStringContainsString(NameMark::fromStars('the *Media Table*'), $result->getMessage());
     }
 
     public function testTheViewIsSavedUnderTheExportsFolderInTheRunsName(): void

@@ -16,6 +16,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\MountMapResolver;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Kernel\Definitions\ConnectionsDefinitions;
 use App\Tasks\Execution\Models\TaskPreset;
@@ -865,10 +866,10 @@ final class TriggerHookControllerTest extends TestCase
         self::assertSame(200, $response->getStatusCode());
         self::assertSame(['data' => ['ignored' => true, 'reason' => $sentence]], json_decode($response->getBody(), true));
         self::assertSame(['ignored'], $this->outcomes());
-        self::assertSame($sentence, $this->receipts[0]['reason']);
+        self::assertSame(NameMark::fromStars('*Remove Audio Tracks* cannot be started by a trigger with *Audio Positions to Remove* as its only rule, because another app calls a trigger again for the same video, and each call removes the audio track that moved into that position.'), $this->receipts[0]['reason'], 'The receipt keeps the marks the Activity page draws.');
         self::assertNotNull($this->trigger);
         self::assertTrue($this->trigger->isEnabled);
-        self::assertSame([['type' => 'webhook.rejected', 'message' => 'Trigger "Sonarr imports" started nothing for a Sonarr request. ' . $sentence]], $this->recordedEvents);
+        self::assertSame([['type' => 'webhook.rejected', 'message' => 'Trigger "Sonarr imports" started nothing for a Sonarr request. ' . $this->receipts[0]['reason']]], $this->recordedEvents, 'The event keeps the marks the Events page draws.');
     }
 
     /**
@@ -895,10 +896,10 @@ final class TriggerHookControllerTest extends TestCase
         self::assertSame(200, $response->getStatusCode());
         self::assertSame(['data' => ['ignored' => true, 'reason' => $sentence]], json_decode($response->getBody(), true));
         self::assertSame(['ignored'], $this->outcomes());
-        self::assertSame($sentence, $this->receipts[0]['reason']);
+        self::assertSame(NameMark::fromStars('*Add Blank Forced Subtitle Tracks* cannot be started by a trigger with *Skip Already Forced Files* off, because another app calls a trigger again for the same video, and each call adds another blank forced track to it.'), $this->receipts[0]['reason'], 'The receipt keeps the marks the Activity page draws.');
         self::assertNotNull($this->trigger);
         self::assertTrue($this->trigger->isEnabled);
-        self::assertSame([['type' => 'webhook.rejected', 'message' => 'Trigger "Sonarr imports" started nothing for a Sonarr request. ' . $sentence]], $this->recordedEvents);
+        self::assertSame([['type' => 'webhook.rejected', 'message' => 'Trigger "Sonarr imports" started nothing for a Sonarr request. ' . $this->receipts[0]['reason']]], $this->recordedEvents, 'The event keeps the marks the Events page draws.');
     }
 
     public function testSoftSkipReturns200(): void
@@ -1742,7 +1743,7 @@ final class TriggerHookControllerTest extends TestCase
 
         $own = $this->controller->fire(new Request('POST', '/hooks/triggers/7/sonarr-imports', [], [], ['eventType' => 'Download'], ['uid' => '7', 'name' => 'sonarr-imports']));
 
-        self::assertSame([404, TriggerHookController::OLD_URL], [$own->getStatusCode(), $this->detailOf($own)]);
+        self::assertSame([404, NameMark::plain(TriggerHookController::OLD_URL)], [$own->getStatusCode(), $this->detailOf($own)]);
         self::assertSame(['rejected'], $this->outcomes());
         self::assertContains('7:old_url', $this->runs);
 
@@ -2229,7 +2230,7 @@ final class TriggerHookControllerTest extends TestCase
         self::assertSame(['rejected'], $this->outcomes());
         self::assertSame('Test', $this->receipts[0]['event']);
         self::assertSame(0, $this->receipts[0]['paths']);
-        self::assertSame($reason, $this->receipts[0]['reason']);
+        self::assertSame(NameMark::fromStars('*Add Release Group Tags* requires *Release Groups to Tag*.'), $this->receipts[0]['reason'], 'The receipt keeps the marks the Activity page draws.');
         self::assertNull($this->receipts[0]['job']);
     }
 

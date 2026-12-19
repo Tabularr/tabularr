@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\System;
 
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Tasks\System\FailedRunLine;
 use PHPUnit\Framework\TestCase;
 
@@ -23,7 +24,7 @@ final class FailedRunLineTest extends TestCase
             $line(Result::fileSystemFailure('fwrite(): write of 8192 bytes failed with errno=28 No space left on device')),
         );
         self::assertSame(
-            "The support export failed, because Tabularr could not use a folder or a file it needs, so it wrote no new file. The run's Run Info names it.",
+            NameMark::fromStars('The support export failed, because Tabularr could not use a folder or a file it needs, so it wrote no new file. The run\'s *Run Info* names it.'),
             $line(Result::fileSystemFailure('Failed to create the support export folder: /data/<b>support</b>')),
         );
         self::assertSame(

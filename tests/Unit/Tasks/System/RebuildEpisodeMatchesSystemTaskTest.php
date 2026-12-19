@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\System;
 
 use App\Config\AppSettingsRepository;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Merge\MetadataMergeService;
@@ -155,7 +156,7 @@ final class RebuildEpisodeMatchesSystemTaskTest extends LibraryMutationDatabaseT
         SystemTaskLines::assertLeavesTheCountToTheBar($stopped);
 
         self::assertTrue($stopped->isNoOp());
-        self::assertSame('Rebuild Episode Matches was stopped after 0 of 3 series: 0 series were matched again, and no match changed.', end($this->lines));
+        self::assertSame(NameMark::fromStars('*Rebuild Episode Matches* was stopped after 0 of 3 series: 0 series were matched again, and no match changed.'), end($this->lines));
         self::assertSame([1, 2, 3], $this->repository()->seriesMatchedBefore('v' . EpisodeMapBuilder::VERSION . ':', 0, 10)->getValue());
     }
 

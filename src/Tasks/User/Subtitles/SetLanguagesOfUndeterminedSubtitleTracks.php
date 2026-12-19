@@ -140,7 +140,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor im
     public const string PICTURE_TRACK = 'An undetermined PGS, VobSub, or DVB track';
 
     /** Where a person installs Tesseract, which comes from the system rather than from Tabularr. */
-    private const string INSTALL_TESSERACT = 'The Tesseract line on *' . NameMark::OPEN . SettingsPath::Tools->value . NameMark::CLOSE . '* says how to install it.';
+    private const string INSTALL_TESSERACT = 'The Tesseract line on ' . NameMark::OPEN . SettingsPath::Tools->value . NameMark::CLOSE . ' says how to install it.';
 
     /** The key of the English model an image-based subtitle waits for, see {@see missingNeeds()}. */
     private const string MODEL_NEED = 'tesseract-english';

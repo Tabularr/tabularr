@@ -7,6 +7,7 @@ namespace Tests\Unit\Tasks\System;
 use App\Config\Model\MetadataSource;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Merge\MediaTitleOwedMerges;
 use App\Library\Merge\MetadataMergeService;
@@ -184,7 +185,7 @@ final class RebuildTitleMetadataSystemTaskTest extends TestCase
             $events[] = [$status, $percent, $message];
         });
         self::assertTrue($this->execute($merge, $debts, $reporter)->isFailure());
-        self::assertSame(['failed', 0, "Rebuilding the title metadata failed, so the titles keep the metadata they had. The run's Run Info says why."], end($events));
+        self::assertSame(['failed', 0, NameMark::fromStars('Rebuilding the title metadata failed, so the titles keep the metadata they had. The run\'s *Run Info* says why.')], end($events));
     }
 
     /** @return Result<mixed> */

@@ -123,7 +123,7 @@ final class UpdateAvailableHealthCheckTest extends TestCase
         $issue = $this->issue();
 
         self::assertSame('999.0.0-beta', $issue->fingerprint);
-        self::assertStringContainsString('The last check for updates failed, and the Updates section of the Status page in Settings says why.', $issue->message);
+        self::assertStringContainsString(NameMark::fromStars('The last check for updates failed, and the *Updates* section of the *Status* page in *Settings* says why.'), $issue->message);
     }
 
     /** @return iterable<string, array{array<string, string>, string}> */

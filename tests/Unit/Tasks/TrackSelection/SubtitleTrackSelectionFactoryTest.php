@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\TrackSelection;
 
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\PlannedTracks;
 use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
@@ -75,10 +76,10 @@ final class SubtitleTrackSelectionFactoryTest extends TestCase
         yield 'position picked' => [['track_positions' => ['1']], self::track(2, 'en', 'srt'), 'Tabularr picked subtitle 1 (English, SRT), because it is at position 1, which Required Track Positions names.'];
         yield 'last position picked' => [['track_positions' => ['2', 'last']], self::track(2, 'en', 'srt'), 'Tabularr picked subtitle 1 (English, SRT), because it is at the last position, which Required Track Positions names.'];
         yield 'position missed' => [['track_positions' => ['2']], self::track(2, 'en', 'srt'), 'Tabularr did not pick subtitle 1 (English, SRT), because it is not at position 2, which Required Track Positions names.'];
-        yield 'role picked' => [['track_roles' => ['sdh', 'forced']], self::track(2, 'en', 'srt', sdh: true), 'Tabularr picked subtitle 1 (English, SRT), because it is an SDH track, which Required Track Roles asks for.'];
-        yield 'role missed' => [['track_roles' => ['sdh', 'forced']], self::track(2, 'en', 'srt'), 'Tabularr did not pick subtitle 1 (English, SRT), because it is not an SDH track or a forced track, which Required Track Roles asks for.'];
-        yield 'excluded role kept out' => [['excluded_track_roles' => ['forced']], self::track(2, 'en', 'srt', forced: true), 'Tabularr did not pick subtitle 1 (English, SRT), because it is a forced track, which Excluded Track Roles leaves out.'];
-        yield 'excluded role passed' => [['excluded_track_roles' => ['forced', 'commentary']], self::track(2, 'en', 'srt'), 'Tabularr picked subtitle 1 (English, SRT), because it is not a forced track or a commentary track, which Excluded Track Roles leaves out.'];
+        yield 'role picked' => [['track_roles' => ['sdh', 'forced']], self::track(2, 'en', 'srt', sdh: true), NameMark::fromStars('Tabularr picked subtitle 1 (English, SRT), because it is an SDH track, which *Required Track Roles* asks for.')];
+        yield 'role missed' => [['track_roles' => ['sdh', 'forced']], self::track(2, 'en', 'srt'), NameMark::fromStars('Tabularr did not pick subtitle 1 (English, SRT), because it is not an SDH track or a forced track, which *Required Track Roles* asks for.')];
+        yield 'excluded role kept out' => [['excluded_track_roles' => ['forced']], self::track(2, 'en', 'srt', forced: true), NameMark::fromStars('Tabularr did not pick subtitle 1 (English, SRT), because it is a forced track, which *Excluded Track Roles* leaves out.')];
+        yield 'excluded role passed' => [['excluded_track_roles' => ['forced', 'commentary']], self::track(2, 'en', 'srt'), NameMark::fromStars('Tabularr picked subtitle 1 (English, SRT), because it is not a forced track or a commentary track, which *Excluded Track Roles* leaves out.')];
         yield 'unknown role' => [['track_roles' => ['sdhh']], self::track(2, 'en', 'srt'), 'Tabularr did not pick subtitle 1 (English, SRT), because Tabularr does not know the track role sdhh.'];
     }
 
@@ -134,8 +135,8 @@ final class SubtitleTrackSelectionFactoryTest extends TestCase
         $tracks = new SubtitleTrackCollection([self::track(2, 'en', 'srt'), self::track(5, 'en', 'ass')]);
 
         self::assertSame([
-            'Tabularr picked subtitle 1 (English, SRT), because the plan Edit Subtitles made for this video includes it.',
-            'Tabularr did not pick subtitle 2 (English, ASS), because the plan Edit Subtitles made for this video leaves it out.',
+            NameMark::fromStars('Tabularr picked subtitle 1 (English, SRT), because the plan *Edit Subtitles* made for this video includes it.'),
+            NameMark::fromStars('Tabularr did not pick subtitle 2 (English, ASS), because the plan *Edit Subtitles* made for this video leaves it out.'),
         ], self::notes($tracks, $this->factory(), new PlannedTracks([2 => []])));
     }
 }

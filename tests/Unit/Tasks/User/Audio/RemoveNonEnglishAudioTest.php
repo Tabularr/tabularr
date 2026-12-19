@@ -12,6 +12,7 @@ use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoRecord;
@@ -210,7 +211,7 @@ final class RemoveNonEnglishAudioTest extends TestCase
             ->processItem(new TaskRunFile('/library/Movie.mkv'));
 
         self::assertTrue($result->isSuccess());
-        self::assertSame('No audio tracks would remain. Every track is undetermined and Remove Undetermined Audio is on', $result->getValue()->report?->summary);
+        self::assertSame(NameMark::fromStars('No audio tracks would remain. Every track is undetermined and *Remove Undetermined Audio* is on'), $result->getValue()->report?->summary);
         self::assertSame([], $this->commands);
     }
 
@@ -522,7 +523,7 @@ final class RemoveNonEnglishAudioTest extends TestCase
     {
         foreach ([
             'unchanged' => 'Every audio track is in English', 'changed' => 'Removed 2 audio tracks', 'dry' => 'Would remove 2 audio tracks',
-            'all' => "No audio tracks would remain. Add one of this file's languages to Audio Languages to Keep",
+            'all' => NameMark::fromStars('No audio tracks would remain. Add one of this file\'s languages to *Audio Languages to Keep*'),
             'container' => 'Audio tracks are removed from MKV, MP4, M4V, and MOV files only. Convert this video to MKV first',
             'probe' => 'Could not read the MediaInfo', 'remove' => 'Could not remove the audio tracks', 'noop' => 'Could not remove the audio tracks',
         ] as $mode => $summary) {

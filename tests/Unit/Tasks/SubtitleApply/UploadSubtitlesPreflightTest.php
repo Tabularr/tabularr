@@ -12,6 +12,7 @@ use App\Core\Files\WriteVerdict;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Models\ResultSubtype;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
 use App\Library\Files\MediaFileRepository;
@@ -214,7 +215,7 @@ final class UploadSubtitlesPreflightTest extends TestCase
         $this->video = ['deleted_at' => null, 'file_path' => $raw['entries'][0]['video_path']];
         $this->registered = false;
         $result = $this->preflight(self::createStub(TaskHandler::class))->route($raw, self::SESSION);
-        self::assertSame([true, 'Upload Subtitles is not available.'], [$result->isSubtype(ResultSubtype::DependencyFailure), $result->getMessage()]);
+        self::assertSame([true, NameMark::fromStars('*Upload Subtitles* is not available.')], [$result->isSubtype(ResultSubtype::DependencyFailure), $result->getMessage()]);
     }
 
     /** @return iterable<string, array{string}> */

@@ -12,7 +12,7 @@
  * {@link installDesktopNotifications} takes the shell handle and does nothing without it.
  */
 
-import {APP_NAME} from "app/core";
+import {APP_NAME, plainText} from "app/core";
 import {parsePayload} from "app/json-payload";
 
 /** @type {any} The shell API, or null. */
@@ -223,7 +223,8 @@ export function notificationFor(payload) {
     // The task's own closing sentence wins when it wrote one, because it says what happened,
     // such as "Imported 12 files", which a status word cannot. The task outcome contract is
     // in docs/TASK_ENGINE.md. The status line is the fallback.
-    const message = String(payload.message || "").trim();
+    // The system draws the body as plain text, so a name the sentence marks is its words alone.
+    const message = plainText(String(payload.message || "")).trim();
 
     return {
         title: task + " " + verdict(status),

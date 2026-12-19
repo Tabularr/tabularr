@@ -9,6 +9,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Progress\StageSnapshot;
 use App\Core\Progress\StageState;
+use App\Core\Utils\NameMark;
 use App\Library\Libraries\LibraryRepository;
 use App\Library\Statistics\LibraryStatisticsService;
 use App\Realtime\Mercure\MercurePublisher;
@@ -367,6 +368,6 @@ final class UpdateLibraryStatisticsSystemTaskTest extends TestCase
 
         self::assertTrue($result->isFailure());
         self::assertStringContainsString('database is locked', $result->getMessage());
-        self::assertSame(['failed', 0, "Updating the library statistics failed, so the Media page keeps the figures it had. The run's Run Info says why."], end($events));
+        self::assertSame(['failed', 0, NameMark::fromStars('Updating the library statistics failed, so the Media page keeps the figures it had. The run\'s *Run Info* says why.')], end($events));
     }
 }

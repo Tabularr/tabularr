@@ -8,6 +8,7 @@ use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashPathProvider;
 use App\Library\Files\TrashCopyRole;
@@ -223,7 +224,7 @@ final class FixAudioDelayTest extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->isSkipped());
-        self::assertStringContainsString('Turn on Convert Video to MKV', $result->getMessage());
+        self::assertStringContainsString(NameMark::fromStars('Turn on *Convert Video to MKV*'), $result->getMessage());
     }
 
     /** A WebM is Matroska, so it is fixed as it is, and the report says it became an MKV. */
@@ -434,7 +435,7 @@ final class FixAudioDelayTest extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($this->item?->holdsOutput());
-        self::assertSame('Finished Output is Wait When Unsure, and audio track 1 has a 0.5 s delay that only mkvmerge reads, so the fixed file waits in Staged Files.', $outcome->reviewReason);
+        self::assertSame(NameMark::fromStars('*Finished Output* is *Wait When Unsure*, and audio track 1 has a 0.5 s delay that only mkvmerge reads, so the fixed file waits in *Staged Files*.'), $outcome->reviewReason);
     }
 
     public function testWaitWhenUnsureInstallsADelayBothReadersSee(): void
@@ -815,11 +816,11 @@ final class FixAudioDelayTest extends TestCase
     {
         foreach ([
             'empty' => 'No audio track', 'no-delay' => 'No audio track has a delay over 0.1 s',
-            'encoder' => 'Track 1 is AAC, and Audio Encoders to Skip lists its encoder dca', 'noop' => 'Could not fix the audio delay',
+            'encoder' => NameMark::fromStars('Track 1 is AAC, and *Audio Encoders to Skip* lists its encoder dca'), 'noop' => 'Could not fix the audio delay',
             'no-encoder' => 'FFmpeg has no encoder for a delayed track',
             'changed' => 'Removed a 1.2 s audio delay', 'dry' => 'Would remove a 1.2 s audio delay',
             'converted' => 'Fixed the audio delay and converted to MKV', 'dry-converted' => 'Would fix the audio delay and convert to MKV',
-            'skip' => 'The fixed audio is embedded with mkvmerge, which writes MKV. Turn on Convert Video to MKV for this video',
+            'skip' => NameMark::fromStars('The fixed audio is embedded with mkvmerge, which writes MKV. Turn on *Convert Video to MKV* for this video'),
             'probe' => 'Could not read the MediaInfo', 'tracks' => 'Could not read the audio tracks',
             'metadata' => 'Could not read the source tracks', 'duration' => 'Could not read the original duration',
             'align' => 'Could not align the audio tracks', 'limit' => 'The audio delay is over the limit',

@@ -17,6 +17,7 @@ use App\Core\Database\PlannerStatisticsRefresher;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaManager\MediaManagerFilenameLayoutSources;
 use App\MediaManager\SeriesTypes\SeriesTypes;
@@ -64,7 +65,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess());
         self::assertSame(['sonarr', 'radarr'], $types);
         self::assertSame([
-            ['running', 5, 'Starting Prune History and Logs.'],
+            ['running', 5, NameMark::fromStars('Starting *Prune History and Logs*.')],
             ['running', 5, 'Task history (runtime database): history done'],
             ['running', 10, 'Event history (runtime database): ok.'],
             ['running', 15, 'Requests Plex made of the metadata provider (runtime database): ok.'],
@@ -75,13 +76,13 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             ['running', 40, 'Task metadata (main database): jobs done'],
             ['running', 45, 'Log files: logs done'],
             ['running', 50, 'Login attempts: Pruned 0 login attempt(s).'],
-            ['running', 55, 'MediaInfo History (main database): ok.'],
+            ['running', 55, NameMark::fromStars('*MediaInfo History* (main database): ok.')],
             ['running', 60, 'Metadata provider data (main database): ok.'],
             ['running', 65, 'Metadata provider images and credits: ok.'],
             ['running', 70, 'People with no credit (main database): ok.'],
             ['running', 75, 'NFO files not read any more (main database): ok.'],
             ['running', 80, 'Unused shared strings (main database): ok.'],
-            ['running', 85, 'Naming Formats: Refreshed the Automatic formats from 2 media managers.'],
+            ['running', 85, NameMark::fromStars('Naming Formats: Refreshed the *Automatic* formats from 2 media managers.')],
             ['running', 90, 'Series types: Read the type of 0 series.'],
             ['running', 95, 'Query planner statistics: Refreshed query-planner statistics: 171 index row(s) in 12 ms.'],
         ], $events);
@@ -343,7 +344,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Prune History and Logs cleaned up expired metadata provider data.', $outcome->terminalMessage());
+        self::assertSame(NameMark::fromStars('*Prune History and Logs* cleaned up expired metadata provider data.'), $outcome->terminalMessage());
     }
 
     /** Prune History and Logs deletes the kept timing comparisons of the New Subtitles page older than 30 days, and says so. */
@@ -361,7 +362,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Prune History and Logs cleaned up old stored counts.', $outcome->terminalMessage());
+        self::assertSame(NameMark::fromStars('*Prune History and Logs* cleaned up old stored counts.'), $outcome->terminalMessage());
     }
 
     /** @param Result<int>|null $pruned */
@@ -387,7 +388,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Prune History and Logs cleaned up old speech profiles and waveforms.', $outcome->terminalMessage());
+        self::assertSame(NameMark::fromStars('*Prune History and Logs* cleaned up old speech profiles and waveforms.'), $outcome->terminalMessage());
     }
 
     public function testOldChecksAgainstTheSpeechReachTheClosingSentence(): void
@@ -403,7 +404,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Prune History and Logs cleaned up old checks against the audio.', $outcome->terminalMessage());
+        self::assertSame(NameMark::fromStars('*Prune History and Logs* cleaned up old checks against the audio.'), $outcome->terminalMessage());
     }
 
     /** @param Result<int>|null $pruned */
@@ -437,7 +438,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Prune History and Logs cleaned up old subtitle timing comparisons.', $outcome->terminalMessage());
+        self::assertSame(NameMark::fromStars('*Prune History and Logs* cleaned up old subtitle timing comparisons.'), $outcome->terminalMessage());
     }
 
     /** @param Result<int>|null $pruned */

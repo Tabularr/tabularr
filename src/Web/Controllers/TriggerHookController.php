@@ -227,7 +227,7 @@ final class TriggerHookController
             $this->triggerRepository->setEnabled($trigger->id, false)->log($this->resultHandler, __METHOD__);
             $this->logger->warning('Trigger "' . LogText::name($trigger->name) . '" was turned off. ' . $offReason, LogCategory::forClass(self::class));
             $this->recordReceipt($trigger, TriggerOutcome::Ignored, null, 0, $offReason);
-            return V1Responder::data($request, ['ignored' => true, 'reason' => $offReason]);
+            return V1Responder::data($request, ['ignored' => true, 'reason' => NameMark::plain($offReason)]);
         }
         // A preset whose option takes or adds something more at each call, as a removal by
         // track position alone or a blank forced track over a forced one does, starts nothing,
@@ -242,7 +242,7 @@ final class TriggerHookController
                 $optionReason,
             ));
             $this->recordReceipt($trigger, TriggerOutcome::Ignored, null, 0, $optionReason);
-            return V1Responder::data($request, ['ignored' => true, 'reason' => $optionReason]);
+            return V1Responder::data($request, ['ignored' => true, 'reason' => NameMark::plain($optionReason)]);
         }
 
         $bodyRefusal = $request->bodyRefusal();
