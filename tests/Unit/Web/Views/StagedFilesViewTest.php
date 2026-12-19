@@ -317,8 +317,18 @@ final class StagedFilesViewTest extends TestCase
     public function testAMissingOutputCopiesThePathAcceptInstallsItAt(): void
     {
         $season = $this->createTemporaryDirectory('staged-copy-missing') . '/Season 01';
-        $html = $this->render([new StagedOutput(8, 12, TaskKeys::of(ConvertToMkv::class), 41, $season . '/Show S01E03.mp4', 2000, 1,
-            [new StagedFile($season . '/.tmp/gone.mkv', $season . '/Show S01E03.mkv', StagedFileRole::Replacement)], 1990, '2026-09-24 10:00:00')]);
+        $html = $this->render([new StagedOutput(
+            8,
+            12,
+            TaskKeys::of(ConvertToMkv::class),
+            41,
+            $season . '/Show S01E03.mp4',
+            2000,
+            1,
+            [new StagedFile($season . '/.tmp/gone.mkv', $season . '/Show S01E03.mkv', StagedFileRole::Replacement)],
+            1990,
+            '2026-09-24 10:00:00',
+        )]);
 
         $final = htmlspecialchars(PathNormalizer::forDisplay($season . '/Show S01E03.mkv'), ENT_QUOTES);
         self::assertStringContainsString('data-copy-text="' . $final . '" data-tooltip="Copy the full path" aria-label="Copy the full path of Show S01E03.mkv"', $html);
@@ -356,8 +366,18 @@ final class StagedFilesViewTest extends TestCase
         $folder = $this->createTemporaryDirectory('staged-clean');
         mkdir($folder . '/.tmp', 0777, true);
         file_put_contents($folder . '/.tmp/a.1a2b3c4d.srt', 'x');
-        $html = $this->render([new StagedOutput(8, 12, TaskKeys::of(CleanSubtitleFiles::class), 41, $folder . '/a.en.srt', 2000, 1,
-            [new StagedFile($folder . '/.tmp/a.1a2b3c4d.srt', $folder . '/a.en.srt', StagedFileRole::InPlace)], 1990, '2026-09-24 10:00:00')], registry: new TaskRegistry());
+        $html = $this->render([new StagedOutput(
+            8,
+            12,
+            TaskKeys::of(CleanSubtitleFiles::class),
+            41,
+            $folder . '/a.en.srt',
+            2000,
+            1,
+            [new StagedFile($folder . '/.tmp/a.1a2b3c4d.srt', $folder . '/a.en.srt', StagedFileRole::InPlace)],
+            1990,
+            '2026-09-24 10:00:00',
+        )], registry: new TaskRegistry());
 
         self::assertMatchesRegularExpression('~<h4 class="sf-fold-head">.*Open in Edit Subtitles.*</h4>~s', $html);
         self::assertStringNotContainsString('Edit Cues', $html);
