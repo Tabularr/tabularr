@@ -1267,9 +1267,10 @@ All notable changes to this project are documented here. The format follows
   lists of trusted and distrusted roots were out of date, that read waited for Windows to fetch new
   ones from Windows Update, up to 12 seconds on a network whose firewall drops the request. Tabularr
   now waits at most a second for that fetch, and Windows still judges every root as before.
-- **Tasks — Embed Subtitles, Clean Embedded Subtitles, and the conversions of embedded subtitles
-  to SRT name why they left a subtitle.** Convert Embedded ASS to SRT, Convert Embedded VTT to SRT,
-  and Clean Embedded Subtitles named only the first reason when they left a video's tracks for
+- **Tasks — Embed Subtitles, Clean Embedded Subtitles, Trim Embedded Subtitles to Video Duration,
+  and the conversions of embedded subtitles to SRT name why they left a subtitle.** Convert
+  Embedded ASS to SRT, Convert Embedded VTT to SRT, Clean Embedded Subtitles, and Trim Embedded
+  Subtitles to Video Duration named only the first reason when they left a video's tracks for
   different reasons, and Embed Subtitles said only that no file beside the video could be
   embedded. Each now names the reason when every track or file was left for the same one, such as
   a VobSub index with no .sub file beside it, and counts the reasons with a line for each when
