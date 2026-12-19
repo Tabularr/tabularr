@@ -243,14 +243,15 @@ class RenameTitleFoldersFromTemplate extends AbstractBatchProcessor implements R
     }
 
     /**
-     * Saves the watch history of the series whose folders the run moves.
+     * Saves the watch history of the series whose folders the run moves. A movie keeps its marks,
+     * because its server finds it by its IDs, and a save reads the episodes of a series alone.
      *
      * @param list<string> $titlePaths
      */
     private function keepWatchHistory(array $titlePaths): void
     {
         $run = $this->runs->create();
-        $begun = $run->begin($titlePaths, true, SeriesWriters::RENAME_TITLE_FOLDERS)->log($this->resultHandler, __METHOD__);
+        $begun = $run->beginFolders($titlePaths, SeriesWriters::RENAME_TITLE_FOLDERS)->log($this->resultHandler, __METHOD__);
         if ($begun->isFailure()) {
             $this->notSaved = ReaderMessage::of($begun);
             return;

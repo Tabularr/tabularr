@@ -46,6 +46,7 @@ trait KeepsWatchHistoryInRuns
     {
         $repository = self::createStub(EpisodeRenameRepository::class);
         $repository->method('titleIdsAt')->willReturn(Result::successWithArray([5]));
+        $repository->method('seriesFoldersAmong')->willReturnCallback(static fn(array $titlePaths): Result => Result::successWithArray($titlePaths));
         $repository->method('seriesOnServers')->willReturn(Result::successWithArray(['plex-1' => ['77' => ['title' => 'Show', 'titleId' => 5]]]));
         $map = self::createStub(EpisodeMapRepository::class);
         $map->method('storedMatches')->willReturn(Result::successWithArray([]));

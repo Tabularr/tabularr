@@ -120,6 +120,26 @@ final class EpisodeRenameRun
     }
 
     /**
+     * Prepares a run that renames title folders, which keeps the watch history of the series among
+     * them alone, as a rename to an episode order does, because a save reads a title's episodes.
+     * Nothing may be renamed when it fails.
+     *
+     * @param list<string> $titlePaths
+     * @return Result<null>
+     */
+    public function beginFolders(array $titlePaths, string $reason): Result
+    {
+        $series = $this->repository->seriesFoldersAmong($titlePaths);
+        if ($series->isFailure()) {
+            return $series;
+        }
+
+        return $series->getValue() === []
+            ? Result::success('No folder of the run is a series folder.', LogLevel::Debug)
+            : $this->begin($series->getValue(), true, $reason);
+    }
+
+    /**
      * Takes a title for this run and reads its marks again, right before its first rename. Nothing of
      * the title may be renamed when it fails, and a runtime failure says who has it.
      *
