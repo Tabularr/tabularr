@@ -940,10 +940,16 @@ two processes.
    restart were all answered within 0.61 s. The release's line is at info when a worker released
    or restarts and at debug when none did, so a person reads it in the log at the default level.
    It gives the web server's memory, read of the whole process by `WebServerMemory` before the
-   first probe and again `SettingsRegistry::IDLE_RELEASE_RESTART_SETTLE_SECONDS` after the
-   probes, once the workers that restart are back, as "Idle release: 2 of 2 worker(s) released
-   their caches, and 2 worker(s) restart to give the rest back to the system, in 2 probe(s). The
-   web server held 261.20 MB before the release and 225.87 MB after the restarts." Every worker
+   first probe and again once every worker that restarts answers a request again, as "Idle
+   release: 2 of 2 worker(s) released their caches, and 2 worker(s) restart to give the rest
+   back to the system, in 2 probe(s). The web server held 261.20 MB before the release and
+   225.87 MB after the restarts." A restarted worker answers with an ID the release has not met,
+   and the release asks in rounds, a pause of `SettingsRegistry::IDLE_RELEASE_RESTART_POLL_MS`
+   apart, for at most `SettingsRegistry::IDLE_RELEASE_RESTART_WAIT_SECONDS`. A reading taken a
+   fixed 5 s after the release wrote 229.11 MB on a Debian 13 guest whose workers were made to
+   take 9 s to start, while the server held 249.1 MB once they were back, so a worker that has
+   not come back within the wait leaves the second reading unknown, and the line says the memory
+   could not be read. Every worker
    is a thread of that one process and they release at the same moment, so a worker's own
    answer cannot say what the release gave back, and adding the answers up counted the same
    drop once for each worker. Each worker's own line, at debug, gives its own PHP memory and

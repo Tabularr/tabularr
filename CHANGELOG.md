@@ -1062,7 +1062,8 @@ All notable changes to this project are documented here. The format follows
   nothing to Tabularr for a while, which the restart then made slower to answer. A video paused and
   left in a tab no longer keeps the web workers from their release.
 - **Settings — The "Idle release" line in the log says how much memory the release gave back.** It
-  gives the web server's memory before the release and after the web workers restart. Before, it
+  gives the web server's memory before the release and once the web workers that restart answer
+  again, and says the memory could not be read when they are not back within a minute. Before, it
   added up one reading of the whole web server once for each worker, so four workers that gave back
   82 MB read as 251.80 MB. On Windows, the line finds the web server when the data folder's path is
   written in other capital letters than the ones Tabularr was started with, letters with accents

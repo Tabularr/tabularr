@@ -320,10 +320,7 @@ class IdleMemoryReleaser
         }
 
         $webAfter = null;
-        if ($released > 0) {
-            if ($restarting > 0) {
-                ($this->sleep)(SettingsRegistry::IDLE_RELEASE_RESTART_SETTLE_SECONDS * 1_000_000);
-            }
+        if ($released > 0 && ($restarting === 0 || $this->workersCameBack($url, $token, $idleSeconds, $workerCount, array_keys($seen), $restarting))) {
             $webAfter = $this->webServerMemory->read();
         }
 
@@ -342,6 +339,42 @@ class IdleMemoryReleaser
     }
 
     /**
+     * Whether the workers that restart answer again within
+     * {@see SettingsRegistry::IDLE_RELEASE_RESTART_WAIT_SECONDS}, asked in rounds like the release.
+     *
+     * The web server's memory is read again only once they are back, because a worker that is
+     * still starting holds less than it will once it serves, and a reading taken a fixed time
+     * after the release wrote 229.11 MB on a Debian 13 guest whose workers took 9 s to start,
+     * while the server held 249.1 MB once they were back. A restarted worker answers with an ID
+     * the release has not met, and it refuses to release, because it started inside the idle
+     * window. A request sent while every worker starts waits for one, so each round may take as
+     * long as what is left of the wait.
+     *
+     * @param list<string> $met the IDs of the workers the release met before they restarted
+     */
+    private function workersCameBack(string $url, #[\SensitiveParameter] string $token, int $idleSeconds, int $workerCount, array $met, int $restarting): bool
+    {
+        $deadline = $this->clock->now() + SettingsRegistry::IDLE_RELEASE_RESTART_WAIT_SECONDS;
+        $back = [];
+        while (true) {
+            $left = $deadline - $this->clock->now();
+            if ($left <= 0) {
+                return false;
+            }
+            foreach ($this->probeRound($url, $token, $idleSeconds, $workerCount, (int) ceil($left)) as $payload) {
+                $workerId = Cast::toString($payload['worker_id'] ?? '');
+                if ($workerId !== '' && !in_array($workerId, $met, true)) {
+                    $back[$workerId] = true;
+                }
+            }
+            if (count($back) >= $restarting) {
+                return true;
+            }
+            ($this->sleep)(SettingsRegistry::IDLE_RELEASE_RESTART_POLL_MS * 1_000);
+        }
+    }
+
+    /**
      * One round, a release probe per configured worker, all in flight at once.
      *
      * The concurrency is the mechanism rather than an optimization. A worker serves one
@@ -354,11 +387,17 @@ class IdleMemoryReleaser
      * the sub-millisecond spread between them. It is not sent when there is only one
      * worker to separate.
      *
+     * @param int $timeoutSeconds how long each probe may take, which the wait for restarted workers raises
      * @return list<array<string, mixed>|null> One entry per probe, null where the call
      *                                         failed or did not come back as the envelope.
      */
-    private function probeRound(string $url, #[\SensitiveParameter] string $token, int $idleSeconds, int $workerCount): array
-    {
+    private function probeRound(
+        string $url,
+        #[\SensitiveParameter] string $token,
+        int $idleSeconds,
+        int $workerCount,
+        int $timeoutSeconds = SettingsRegistry::IDLE_RELEASE_TIMEOUT_SECONDS,
+    ): array {
         $body = ['only_if_idle_seconds' => $idleSeconds];
         if ($workerCount > 1) {
             $body['hold_ms'] = SettingsRegistry::IDLE_RELEASE_PROBE_HOLD_MS;
@@ -371,7 +410,7 @@ class IdleMemoryReleaser
             $body,
             [
                 'connect_timeout' => SettingsRegistry::IDLE_RELEASE_CONNECT_TIMEOUT_SECONDS,
-                'timeout'         => SettingsRegistry::IDLE_RELEASE_TIMEOUT_SECONDS,
+                'timeout'         => $timeoutSeconds,
                 // The probe is addressed to this app's own workers.
                 'this_app'        => true,
             ],
