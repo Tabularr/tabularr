@@ -381,6 +381,35 @@ final class StagedFilesViewTest extends TestCase
         self::assertStringContainsString('When a task adds a new file, such as an SRT file for a video,', $html);
     }
 
+    /**
+     * The totals at the top count the rows that replace a file in Originals, Outputs, and Change,
+     * and the files rows add beside their originals in Added, each shown only when a row has it.
+     */
+    public function testTheTotalsShowAddedFilesApartFromTheFilesThatReplace(): void
+    {
+        $season = $this->createTemporaryDirectory('staged-totals') . '/Season 01';
+        mkdir($season . '/.tmp', 0777, true);
+        $added = new StagedOutput(8, 12, TaskKeys::of(ConvertEmbeddedPictureSubtitlesToSrtFiles::class), 41, $season . '/Show S01E04.mkv', 3_580_000_000, 1, [
+            new StagedFile($season . '/.tmp/Show S01E04.1a2b3c4d.srt', $season . '/Show S01E04.en.srt', StagedFileRole::Beside, OutputKind::AddIndependent),
+        ], 4983, '2026-09-24 10:00:00');
+        $replaced = new StagedOutput(9, 12, TaskKeys::of(CleanSubtitleFiles::class), 42, $season . '/Show S01E05.en.srt', 40, 1, [
+            new StagedFile($season . '/.tmp/Show S01E05.en.1a2b3c4d.srt', $season . '/Show S01E05.en.srt', StagedFileRole::InPlace),
+        ], 1661, '2026-09-24 10:00:00');
+        $stat = static fn(string $html, string $name): bool => preg_match('~<dt>' . $name . '</dt>~', $html) === 1;
+
+        $onlyAdded = $this->render([$added], registry: new TaskRegistry());
+        self::assertSame([false, false, false, true], [$stat($onlyAdded, 'Originals'), $stat($onlyAdded, 'Outputs'), $stat($onlyAdded, 'Change'), $stat($onlyAdded, 'Added')]);
+        self::assertStringContainsString('<dt>Added</dt><dd>+4.87 KB</dd>', $onlyAdded);
+
+        $onlyReplaced = $this->render([$replaced], registry: new TaskRegistry());
+        self::assertSame([true, true, true, false], [$stat($onlyReplaced, 'Originals'), $stat($onlyReplaced, 'Outputs'), $stat($onlyReplaced, 'Change'), $stat($onlyReplaced, 'Added')]);
+
+        $both = $this->render([$added, $replaced], registry: new TaskRegistry());
+        self::assertStringContainsString('<dt>Originals</dt><dd>40 B</dd>', $both);
+        self::assertStringContainsString('<dt>Outputs</dt><dd>1.62 KB</dd>', $both);
+        self::assertStringContainsString('<dt>Added</dt><dd>+4.87 KB</dd>', $both);
+    }
+
     public function testACleanedSubtitleKeepsOpenInEditSubtitlesInTheHeaderOfOutputs(): void
     {
         $folder = $this->createTemporaryDirectory('staged-clean');

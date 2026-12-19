@@ -33,6 +33,7 @@ use App\Tasks\Batch\Results\FileReportTagTone;
 use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
+use App\Tasks\Batch\Results\SkipNote;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
@@ -131,8 +132,25 @@ class MarkCommentaryTracks extends AbstractBatchProcessor
     #[SkipReason(when: 'Every track whose title names a commentary already carries the commentary flag.')]
     private const string ALREADY_MARKED = 'Every commentary track is already marked';
 
-    #[SkipReason(when: 'Each track whose title names a commentary is one the title alone cannot settle: the Default track, the only audio track, or a title that says the track has no commentary. The report names each one, and a person marks it with Edit Tracks.')]
-    private const string ONLY_UNSURE = 'Each track whose title names a commentary was left, for the reason the report gives';
+    #[SkipReason(when: 'Each track whose title names a commentary is one the title alone cannot settle, and the tracks give different reasons: the Default track, the only audio track, or a title that says the track has no commentary. A line for each track says which, and a person marks it with Edit Tracks. Where every track gives the same reason, that reason is the result instead.')]
+    private const string ONLY_UNSURE = 'Left {count} tracks whose titles name a commentary, for {reasons} different reasons';
+
+    #[SkipReason(when: 'The title of the *Default* track names a commentary, and a *Default* track is seldom one, so a person marks it with *Edit Tracks*.')]
+    private const string DEFAULT_TRACK = "A *Default* track's title names a commentary";
+
+    #[SkipReason(when: 'The title of the only audio track names a commentary, and a file\'s only audio track is seldom one, so a person marks it with *Edit Tracks*.')]
+    private const string ONLY_AUDIO = "The only audio track's title names a commentary";
+
+    #[SkipReason(when: 'The title of the track names a commentary and says the track has none, such as "No Commentary".')]
+    private const string NEGATED = 'A title that names a commentary says the track has none';
+
+    /** Why a track whose title names a commentary is left, as a clause after "because". */
+    private const string WHY_NEGATED = 'its title says it has no commentary';
+
+    private const string WHY_ONLY_AUDIO = 'it is the only audio track';
+
+    /** What a person does with a track the run left, which the result says once. */
+    private const string MARK_BY_HAND = '*Edit Tracks* marks a track as a commentary.';
 
     public function __construct(
         Config $config,
@@ -234,13 +252,8 @@ class MarkCommentaryTracks extends AbstractBatchProcessor
         if ($toMark === [] && $left === []) {
             return ItemResult::unchanged($already === [] ? TaskSkip::of(self::NO_COMMENTARY_TITLE) : TaskSkip::of(self::ALREADY_MARKED));
         }
-        if ($toMark === []) {
-            $skip = TaskSkip::of(self::ONLY_UNSURE);
-            foreach ($this->leftLines($left) as $line) {
-                $skip = $skip->withDetail($line);
-            }
-
-            return ItemResult::unchanged($skip);
+        if ($toMark === [] && $left !== []) {
+            return ItemResult::unchanged(TaskSkip::fromNotes(self::ONLY_UNSURE, $this->leftNotes($left)));
         }
         if (!VideoContainers::has(VideoContainers::EDIT_TRACKS, $taskRunFile->getExtension())) {
             return ItemResult::skipped(TaskSkip::of(self::OTHER_CONTAINER));
@@ -307,10 +320,10 @@ class MarkCommentaryTracks extends AbstractBatchProcessor
     {
         $word = self::wordIn($track->title, $words);
         if ($word !== null && preg_match(self::NEGATION, mb_substr($track->title, 0, $word[1])) === 1) {
-            return 'its title says it has no commentary';
+            return self::WHY_NEGATED;
         }
         if ($track->streamKind === StreamKind::Audio && $audioCount === 1) {
-            return 'it is the only audio track';
+            return self::WHY_ONLY_AUDIO;
         }
         if ($track->flag('default') === TrackFlagState::KnownTrue) {
             return 'it is the Default ' . ($track->streamKind === StreamKind::Audio ? 'audio' : 'subtitle') . ' track';
@@ -400,7 +413,7 @@ class MarkCommentaryTracks extends AbstractBatchProcessor
             ->withDetail(FileReportDetail::tags($verb, array_map(fn(TrackSnapshot $track): array => TrackLabel::of($this->languageUtils, $track), $marked), FileReportTagTone::Changed)
                 ->withFormats(TrackLabel::formats($marked)));
 
-        foreach ($this->leftLines($left) as $line) {
+        foreach (SkipNote::details($this->leftNotes($left)) as $line) {
             $report = $report->withDetail($line);
         }
 
@@ -408,16 +421,25 @@ class MarkCommentaryTracks extends AbstractBatchProcessor
     }
 
     /**
-     * A line for each track the run left, which says why.
+     * A note for each track the run left, with its cause and a line that names the track and says
+     * why, and the step that marks it by hand.
      *
      * @param list<array{0: TrackSnapshot, 1: string}> $left
-     * @return list<FileReportDetail>
+     * @return list<SkipNote>
      */
-    private function leftLines(array $left): array
+    private function leftNotes(array $left): array
     {
-        return array_map(fn(array $one): FileReportDetail => FileReportDetail::text(
-            'Left ' . TrackLabel::line($this->languageUtils, $one[0]) . ' as it is, because ' . $one[1] . '. Edit Tracks marks it if it is a commentary.',
-        )->withFormats([TrackLabel::format($one[0])]), $left);
+        return array_map(function (array $one): SkipNote {
+            $line = FileReportDetail::text('Left ' . TrackLabel::line($this->languageUtils, $one[0]) . ' as it is, because ' . $one[1] . '.')
+                ->withFormats([TrackLabel::format($one[0])]);
+            $cause = match ($one[1]) {
+                self::WHY_NEGATED => TaskSkip::of(self::NEGATED),
+                self::WHY_ONLY_AUDIO => TaskSkip::of(self::ONLY_AUDIO),
+                default => TaskSkip::of(self::DEFAULT_TRACK),
+            };
+
+            return new SkipNote($cause->withDetail($line), $line, self::MARK_BY_HAND);
+        }, $left);
     }
 
     /** @return list<string> */

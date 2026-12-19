@@ -7,7 +7,7 @@
 import { afterEach, describe, it, expect } from 'vitest';
 import {
     escapeHtml, groupedFieldName, isolate, isolatePath, nameHtml, partsHtml, partsHtmlOf, pathHtml, setParts,
-    optionNameHtml,
+    optionNameHtml, markedHtml, plainText,
     extractErrorMessage,
     getDefaultPresetId,
     SHOW_ALL_FILTER_PRESET_ID,
@@ -48,6 +48,20 @@ describe('settingsPath()', () => {
             expect(path).not.toMatch(/ →(?!\u00A0)/);
             expect(path.replaceAll('\u00A0', ' ')).toBe(steps.join(' → '));
         }
+    });
+});
+
+describe('markedHtml() and plainText()', () => {
+    const marked = 'Press \u2061Install\u2062 beside \u2061Scan & Update\u2062, <b>not</b> a tag.';
+
+    it('draws each name a text carries in its mark, as OptionName::marked() does in PHP', () => {
+        expect(markedHtml(marked)).toBe('Press <span class="option-name">Install</span> beside <span class="option-name">Scan &amp; Update</span>, &lt;b&gt;not&lt;/b&gt; a tag.');
+        expect(markedHtml('Plain & simple.')).toBe('Plain &amp; simple.');
+    });
+
+    it('reads the names as plain words for a toast, a tooltip, or an attribute', () => {
+        expect(plainText(marked)).toBe('Press Install beside Scan & Update, <b>not</b> a tag.');
+        expect(escapeHtml(marked)).toBe('Press Install beside Scan &amp; Update, &lt;b&gt;not&lt;/b&gt; a tag.');
     });
 });
 

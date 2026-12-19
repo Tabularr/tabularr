@@ -82,6 +82,25 @@ final class StagedFilesPresenterTest extends TestCase
         self::assertSame('same', $presented['size']['state'], 'within half a percent reads as the same size');
     }
 
+    /**
+     * On a page with rows that add a file and a row that replaces one, Originals, Outputs, and
+     * Change count only the row that replaces, and the added files have a total of their own.
+     */
+    public function testAddedFilesHaveATotalOfTheirOwnBesideTheFilesThatReplace(): void
+    {
+        $rows = [new StagedOutput(1, 12, TaskKeys::of(ConvertToMp4::class), 41, '/tv/Show/a.en.srt', 40, 1, [
+            new StagedFile('/tv/Show/.tmp/a.en.1a2b3c4d.srt', '/tv/Show/a.en.srt', StagedFileRole::InPlace),
+        ], 1661, '2026-09-24 10:00:00')];
+        foreach ([2, 3, 4] as $id) {
+            $rows[] = new StagedOutput($id, 12, TaskKeys::of(ConvertToMp4::class), 40 + $id, '/tv/Show/' . $id . '.mkv', 3_580_000_000, 1, [
+                new StagedFile('/tv/Show/.tmp/' . $id . '.1a2b3c4d.srt', '/tv/Show/' . $id . '.en.srt', StagedFileRole::Beside),
+            ], 1661, '2026-09-24 10:00:00');
+        }
+        $model = $this->present($this->presenter(), $rows, []);
+
+        self::assertSame(['count' => 4, 'originals' => '40 B', 'outputs' => '1.62 KB', 'change' => '+2 KB, 4153%', 'state' => 'larger', 'replaces' => true, 'added' => '+4.87 KB'], $model['totals']);
+    }
+
     public function testARowThatOnlyAddsAFileBesideItsOriginalHasNoOriginalToCompareWith(): void
     {
         $row = new StagedOutput(1, 12, TaskKeys::of(ConvertToMp4::class), 41, '/tv/Show/a.mkv', 3_580_000_000, 1, [
@@ -89,7 +108,7 @@ final class StagedFilesPresenterTest extends TestCase
         ], 71_014, '2026-09-24 10:00:00');
         $model = $this->present($this->presenter(), [$row], []);
 
-        self::assertSame(['count' => 1, 'originals' => '0 B', 'outputs' => '69.35 KB', 'change' => '+69 KB', 'state' => 'same'], $model['totals']);
+        self::assertSame(['count' => 1, 'originals' => '0 B', 'outputs' => '0 B', 'change' => '', 'state' => 'same', 'replaces' => false, 'added' => '+69.35 KB'], $model['totals']);
         $view = $model['rows'][0];
         self::assertSame([true, 'added', 0], [$view['size']['added'], $view['size']['state'], $view['originalBytes']]);
         self::assertSame('Accept adds this new file beside its original, which stays where it is.', $view['size']['tip']);
@@ -530,7 +549,7 @@ final class StagedFilesPresenterTest extends TestCase
             new StagedFile('/missing/three', '/tv/last.MKV', StagedFileRole::Part, OutputKind::AddIndependent, 3.0, 4.0),
         ], 1000, '2026-10-01 10:00:00', reviewReason: 'Check the cut.');
         $model = $this->present($presenter, [$row], [], [8 => true], new StagedFilesQuery(search: ' ÉPISODE '));
-        self::assertSame(['count' => 1, 'originals' => '2.93 KB', 'outputs' => '1,000 B', 'change' => '−2 KB, 33%', 'state' => 'smaller'], $model['totals']);
+        self::assertSame(['count' => 1, 'originals' => '2.93 KB', 'outputs' => '1,000 B', 'change' => '−2 KB, 33%', 'state' => 'smaller', 'replaces' => true, 'added' => ''], $model['totals']);
         self::assertSame(1, $model['needsLook']);
         self::assertSame(1, $model['runs'][0]['count']);
         self::assertSame('All runs', $model['filter']['runLabel']);

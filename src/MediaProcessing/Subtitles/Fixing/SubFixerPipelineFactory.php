@@ -42,12 +42,6 @@ use App\MediaProcessing\Subtitles\FixingPlugins\UnBreakLines;
 final class SubFixerPipelineFactory
 {
     /**
-     * The tags a name gives English subtitles with: English, and `enm`, Middle English, which some
-     * release writers tag English subtitles with and which has no two-letter code.
-     */
-    private const array ENGLISH_TAGS = ['en', 'enm'];
-
-    /**
      * The language rule and the detector reach each {@see SrtFile} here, because the container
      * never builds one.
      */
@@ -149,23 +143,9 @@ final class SubFixerPipelineFactory
             $pipeline->finalizer,
             $pipeline->textTools,
             $pipeline->srtLineFactory,
-            new RepairLanguageRule($this->languageByName(basename($standsFor ?? $realPath)), $this->detector, $this->languages),
+            new RepairLanguageRule((new RepairLanguageFromName($this->language, $this->languages))->languageOf(basename($standsFor ?? $realPath)), $this->detector, $this->languages),
             $sourceText,
             $textBeforeClean,
         );
-    }
-
-    /**
-     * The ISO 639-2 code of the language a subtitle's name claims, such as eng for `.en.srt` and
-     * `.enm.srt`, or null when it claims none or one no code is known for, for
-     * {@see RepairLanguageRule} where the text is too short to read.
-     */
-    private function languageByName(string $baseName): ?string
-    {
-        if ($this->language->matchesLanguages($baseName, self::ENGLISH_TAGS)) {
-            return 'eng';
-        }
-
-        return $this->languages->iso639Code($this->language->resolve($baseName));
     }
 }

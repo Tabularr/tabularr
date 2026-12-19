@@ -40,6 +40,7 @@ final class SpeechProfileStoreTest extends TestCase
     private SpeechProfiles $profiles;
     private int $keepDays = 90;
     private int $maxMb = 1024;
+    private \App\MediaProcessing\Subtitles\Speech\AudioReadingSpace $space;
 
     protected function setUp(): void
     {
@@ -57,6 +58,7 @@ final class SpeechProfileStoreTest extends TestCase
         });
         $logger = self::createStub(LoggerInterface::class);
         $this->store = new SpeechProfileStore($main, $logger, new SqliteRunnerFactory(), $config);
+        $this->space = new \App\MediaProcessing\Subtitles\Speech\AudioReadingSpace($main, $logger, new SqliteRunnerFactory(), $config);
         $this->asks = new SpeechProfileAsks($main, $logger, new SqliteRunnerFactory());
         $this->profiles = new SpeechProfiles($this->store, $this->asks, new LanguageUtils(), $config, new ResultHandler($logger));
         foreach ([1, 2, 3] as $id) {
@@ -178,7 +180,10 @@ final class SpeechProfileStoreTest extends TestCase
         self::assertSame([], $this->keptIds());
     }
 
-    /** Past the size to keep, the least recently used go first, and a use counts as recent. */
+    /**
+     * Past the size to keep, which the store leaves to the space it shares with the waveforms, the
+     * least recently used go first, and a use counts as recent.
+     */
     public function testPastTheSizeTheLeastRecentlyUsedAreDroppedFirst(): void
     {
         // The real time, because a use stamps the profile with it.
@@ -192,7 +197,8 @@ final class SpeechProfileStoreTest extends TestCase
         // A sync uses the oldest, which makes it the most recently used.
         self::assertTrue($this->profiles->profile(1)->isSuccess());
 
-        self::assertSame(1, $this->store->prune($now)->getValue());
+        self::assertSame(0, $this->store->prune($now)->getValue(), 'The store drops none for the size itself.');
+        self::assertSame(1, $this->space->prune()->getValue());
         self::assertSame([1, 3], $this->keptIds(), 'Media file 2 was the least recently used.');
     }
 

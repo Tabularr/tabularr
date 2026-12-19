@@ -21,6 +21,7 @@ use App\Core\Utils\ResultHandler;
 use App\MediaManager\MediaManagerFilenameLayoutSources;
 use App\MediaManager\SeriesTypes\SeriesTypes;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonRepository;
+use App\MediaProcessing\Subtitles\Speech\AudioReadingSpace;
 use App\MediaProcessing\Subtitles\Speech\SpeechChecks;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfiles;
 use App\MediaProcessing\Subtitles\Waveform\WaveformStore;
@@ -60,9 +61,10 @@ use Override;
  * page made more than {@see SubtitleComparisonRepository::KEEP_DAYS} days ago in runtime.db, except
  * those of the subtitles the page still lists.
  * {@see SpeechProfiles::prune()} drops the speech profiles in runtime.db that Audio Reading Retention
- * and Most Space for Audio Readings no longer keep, under `speech_profiles.keep_days` and `speech_profiles.max_mb`.
- * {@see WaveformStore::prune()} drops the waveforms of the Edit step in runtime.db under the same two
- * settings, in the same step, because both are readings of a video's sound.
+ * no longer keeps, under `speech_profiles.keep_days`, and {@see WaveformStore::prune()} the waveforms
+ * of the Edit step under the same setting, in the same step, because both are readings of a video's
+ * sound. {@see AudioReadingSpace::prune()} then holds the two together to Most Space for Audio
+ * Readings, `speech_profiles.max_mb`, the least recently used of either first.
  * {@see SpeechChecks::prune()} drops the checks of subtitles against the speech asked for longer ago
  * than `speech_profiles.keep_days`, and every check of a video that is gone.
  * {@see SharedCounts::prune()} deletes the stored counts in runtime.db that nothing counted again
@@ -136,6 +138,7 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
         private readonly SpeechProfiles $speechProfiles,
         private readonly SpeechChecks $speechChecks,
         private readonly WaveformStore $waveformStore,
+        private readonly AudioReadingSpace $audioReadingSpace,
         private readonly LoggerInterface     $logger,
         private readonly ResultHandler       $resultHandler,
         private readonly TaskDeadline $deadline,
@@ -340,8 +343,12 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
         if ($waveforms->isFailure()) {
             return $waveforms;
         }
+        $space = $this->audioReadingSpace->prune()->log($this->resultHandler, __METHOD__);
+        if ($space->isFailure()) {
+            return $space;
+        }
 
-        $dropped = $profiles->getValue() + $waveforms->getValue();
+        $dropped = $profiles->getValue() + $waveforms->getValue() + $space->getValue();
 
         return Result::successWithInt($dropped, 'Dropped ' . $dropped . ' speech profile(s) and waveform(s).', LogLevel::Debug);
     }

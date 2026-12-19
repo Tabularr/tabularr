@@ -11,8 +11,10 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageDetection;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageEvidence;
+use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFacts;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFactsRepository;
+use App\MediaProcessing\Subtitles\Facts\SubtitleContentFinding;
 use PHPUnit\Framework\TestCase;
 
 final class SubtitleContentFactsRepositoryTest extends TestCase
@@ -63,6 +65,29 @@ final class SubtitleContentFactsRepositoryTest extends TestCase
         self::assertEquals(new LanguageDetection('FR', 0.934, 'IT', 0.21, LanguageEvidence::Sufficient), $found['aa']->language);
         self::assertSame(LanguageEvidence::TooShort, $found['bb']->language?->evidence);
         self::assertNull($found['cc']->language);
+    }
+
+    /**
+     * A finding that holds only for a file whose name claims one language comes back with that
+     * language, so the page keeps only the findings of a row's own name, and one that holds for
+     * every name comes back with none.
+     */
+    public function testTheNameAFindingHoldsForComesBackWhole(): void
+    {
+        $facts = new SubtitleContentFacts(2, 0, 9, 0, '', '', null, [
+            new SubtitleContentFinding(SubtitleContentCheck::LongLines, 1, 'A long line.'),
+            new SubtitleContentFinding(SubtitleContentCheck::TextErrors, 1, "Wait, l'm coming.", 'eng'),
+            new SubtitleContentFinding(SubtitleContentCheck::TextErrors, 2, "Wait, l'm coming.", ''),
+        ]);
+        self::assertTrue($this->facts->save('aa', '1:k', $facts, 100)->isSuccess());
+
+        $found = $this->facts->find(['aa'], '1:k')->getValue()['aa'];
+
+        self::assertEquals($facts, $found);
+        self::assertSame(1, $found->forName('eng')->finding(SubtitleContentCheck::TextErrors)?->count);
+        self::assertSame(2, $found->forName('')->finding(SubtitleContentCheck::TextErrors)?->count);
+        self::assertNull($found->forName('fra')->finding(SubtitleContentCheck::TextErrors));
+        self::assertNotNull($found->forName('fra')->finding(SubtitleContentCheck::LongLines));
     }
 
     /** A row read under other rules is no answer, so the page reads that subtitle again. */

@@ -32,6 +32,7 @@ final class WaveformStoreTest extends TestCase
     private WaveformStore $store;
     private int $keepDays = 90;
     private int $maxMb = 1024;
+    private \App\MediaProcessing\Subtitles\Speech\AudioReadingSpace $space;
 
     protected function setUp(): void
     {
@@ -51,6 +52,7 @@ final class WaveformStoreTest extends TestCase
             default => self::fail('The store reads no other setting, but read ' . $key . '.'),
         });
         $this->store = new WaveformStore($main, self::createStub(LoggerInterface::class), new SqliteRunnerFactory(), $config);
+        $this->space = new \App\MediaProcessing\Subtitles\Speech\AudioReadingSpace($main, self::createStub(LoggerInterface::class), new SqliteRunnerFactory(), $config);
     }
 
     protected function tearDown(): void
@@ -63,7 +65,7 @@ final class WaveformStoreTest extends TestCase
         $levels = str_repeat("\x10\x80\xF0", 20_000);
         self::assertTrue($this->store->save(1, 5000, 1_700_000_000, new Waveform($levels, 2), 3900)->isSuccess());
 
-        $found = $this->store->find(1, 5000, 1_700_000_000);
+        $found = $this->store->find(1, 5000, 1_700_000_000, 2);
 
         self::assertTrue($found->isSuccess());
         self::assertEquals(new Waveform($levels, 2), $found->getValue());
@@ -75,9 +77,17 @@ final class WaveformStoreTest extends TestCase
     {
         self::assertTrue($this->store->save(1, 5000, 1_700_000_000, new Waveform("\x01", 0), 10)->isSuccess());
 
-        self::assertNull($this->store->find(1, 5001, 1_700_000_000)->getValue());
-        self::assertNull($this->store->find(1, 5000, 1_700_000_001)->getValue());
-        self::assertNull($this->store->find(2, 5000, 1_700_000_000)->getValue());
+        self::assertNull($this->store->find(1, 5001, 1_700_000_000, 0)->getValue());
+        self::assertNull($this->store->find(1, 5000, 1_700_000_001, 0)->getValue());
+        self::assertNull($this->store->find(2, 5000, 1_700_000_000, 0)->getValue());
+    }
+
+    public function testAWaveformOfAnotherAudioTrackIsNotGivenBack(): void
+    {
+        self::assertTrue($this->store->save(1, 5000, 1_700_000_000, new Waveform("\x01", 0), 10)->isSuccess());
+
+        self::assertNull($this->store->find(1, 5000, 1_700_000_000, 1)->getValue());
+        self::assertEquals(new Waveform("\x01", 0), $this->store->find(1, 5000, 1_700_000_000, 0)->getValue());
     }
 
     public function testAReadAgainReplacesTheKeptWaveform(): void
@@ -85,7 +95,7 @@ final class WaveformStoreTest extends TestCase
         self::assertTrue($this->store->save(1, 5000, 1_700_000_000, new Waveform("\x01", 0), 10)->isSuccess());
         self::assertTrue($this->store->save(1, 6000, 1_700_000_500, new Waveform("\x02\x03", 1), 20)->isSuccess());
 
-        self::assertEquals(new Waveform("\x02\x03", 1), $this->store->find(1, 6000, 1_700_000_500)->getValue());
+        self::assertEquals(new Waveform("\x02\x03", 1), $this->store->find(1, 6000, 1_700_000_500, 1)->getValue());
         self::assertSame(1, $this->value('SELECT COUNT(*) FROM runtime.cache_waveforms'));
     }
 
@@ -120,6 +130,7 @@ final class WaveformStoreTest extends TestCase
         $this->usedAt(3, $now - 2 * self::DAY);
 
         self::assertTrue($this->store->prune($now)->isSuccess());
+        self::assertTrue($this->space->prune()->isSuccess(), 'The store leaves the size to the space it shares with the speech profiles.');
 
         self::assertSame([2, 3], $this->ids(), 'The two most recently shown waveforms fit in 1 MB, and the third is dropped.');
     }

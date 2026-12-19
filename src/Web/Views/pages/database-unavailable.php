@@ -120,7 +120,7 @@ $name = ViewEscape::escape(AppVersion::NAME);
         <p class="gate-error-hidden"><?= ViewEscape::escape($error) ?></p>
     <?php elseif ($error !== ''): ?>
         <p class="gate-error-label">The last choice did not finish</p>
-        <pre class="gate-error"><?= ViewEscape::escape($error) ?></pre>
+        <pre class="gate-error"><?= OptionName::marked($error) ?></pre>
     <?php endif; ?>
 
     <?php if ($offersChoices): ?>

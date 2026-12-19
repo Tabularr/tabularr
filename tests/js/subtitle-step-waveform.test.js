@@ -1,7 +1,9 @@
 /**
  * The waveform of the Edit step: the rows its boxes sit on, the times a drag gives a cue, the
  * view's zoom, and the strip in the panel, where Show Waveform reads the sound once, a click on a
- * box selects its row, and a drag is one change on the undo list.
+ * box selects its row, and a drag is one change on the undo list. A first read is asked for in two
+ * steps, the track and then the read, shows how far it got from its own track's progress on the
+ * video's topic, and stops waiting on Stop, Hide Waveform, and a page that is left.
  */
 import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 
@@ -12,8 +14,18 @@ vi.mock('app/subtitle-step-player', () => ({
     useSubtitles: () => {},
 }));
 
+vi.mock('app/mercure-stream', () => ({
+    addMercureTopicsFromUrl: vi.fn(),
+    onMercureEvent: vi.fn(() => vi.fn()),
+    onMercureOpen: vi.fn(() => vi.fn()),
+    removeMercureTopics: vi.fn(),
+}));
+vi.mock('app/csrf', async (original) => ({...(await original()), postFormBeacon: vi.fn(() => true)}));
+
+const {onMercureEvent, onMercureOpen, addMercureTopicsFromUrl} = await import('app/mercure-stream');
+const {postFormBeacon} = await import('app/csrf');
 const {paintEdit, resetEdit} = await import('app/subtitle-step-edit');
-const {SHORTEST, SPANS, cueRows, clampStart, dragged, levelAt, resetStrip, spanAt} = await import('app/subtitle-step-waveform');
+const {SHORTEST, SPANS, cueRows, clampStart, dragged, heightAt, levelAt, resetStrip, rulerLabel, spanAt} = await import('app/subtitle-step-waveform');
 const {beginStep, setFocus} = await import('app/subtitle-step-table');
 const {installActionDelegation} = await import('app/actions');
 
@@ -37,6 +49,11 @@ describe('the rows of boxes', () => {
         expect(cueRows([{start: 0, end: 3000}, {start: 1000, end: 2000}, {start: 2500, end: 4000}, {start: 4000, end: 5000}]))
             .toEqual([0, 1, 1, 0]);
     });
+
+    it('gives each of three or more cues at once a row of its own, so every box stays whole', () => {
+        expect(cueRows([{start: 0, end: 3000}, {start: 500, end: 2500}, {start: 1000, end: 2000}, {start: 2600, end: 2800}, {start: 1000, end: 2000}]))
+            .toEqual([0, 1, 2, 1, 3]);
+    });
 });
 
 describe('a drag', () => {
@@ -56,6 +73,14 @@ describe('a drag', () => {
         expect(dragged(cue, '', 500)).toEqual({start: 1500, end: 3500});
         expect(dragged(cue, '', -4000)).toEqual({start: 0, end: 2000});
     });
+
+    it('never takes a cue past the end of the sound, nor pulls back one already past it', () => {
+        expect(dragged(cue, 'end', 9000, 5000)).toEqual({start: 1000, end: 5000});
+        expect(dragged(cue, '', 9000, 5000)).toEqual({start: 3000, end: 5000});
+        expect(dragged({start: 1000, end: 6000}, 'end', -500, 5000)).toEqual({start: 1000, end: 5500});
+        expect(dragged({start: 1000, end: 6000}, '', 500, 5000)).toEqual({start: 1000, end: 6000});
+        expect(dragged({start: 1000, end: 6000}, '', -500, 5000)).toEqual({start: 500, end: 5500});
+    });
 });
 
 describe('the view', () => {
@@ -66,9 +91,25 @@ describe('the view', () => {
         expect(spanAt(7, 20000)).toBe(20000);
     });
 
+    it('labels the ruler with whole seconds and the hour of a long film', () => {
+        expect(rulerLabel(0)).toBe('0:00');
+        expect(rulerLabel(65_000)).toBe('1:05');
+        expect(rulerLabel(3_725_000)).toBe('1:02:05');
+        expect(rulerLabel(11_100_000)).toBe('3:05:00');
+    });
+
     it('keeps its start inside the sound', () => {
         expect(clampStart(-500, 12000, 600000)).toBe(0);
         expect(clampStart(595000, 12000, 600000)).toBe(588000);
+    });
+
+    it('draws nothing up to 42 dB below full scale, and a height that grows faster near the top', () => {
+        // A stored level is 60 dB below full scale at 0 and full scale at 1.
+        const level = (db) => (db + 60) / 60;
+        expect(heightAt(level(-60))).toBe(0);
+        expect(heightAt(level(-42))).toBe(0);
+        expect(heightAt(level(-21))).toBeCloseTo(Math.pow(0.5, 1.7));
+        expect(heightAt(level(0))).toBe(1);
     });
 
     it('draws the loudest level of each stretch', () => {
@@ -96,7 +137,7 @@ describe('the strip in the panel', () => {
         beginStep('', []);
     });
 
-    function panel(cues) {
+    function panel(cues, language = 'en') {
         const root = document.createElement('div');
         root.id = 'subtitle-manager';
         root.innerHTML = '<div data-step-action="edit"><div data-step-layout data-video-size="small">'
@@ -106,7 +147,7 @@ describe('the strip in the panel', () => {
             + '<button type="button" data-action="subtitles.edit-set-in"></button><button type="button" data-action="subtitles.edit-set-out"></button>'
             + '<button type="button" data-action="subtitles.edit-delete"></button>'
             + '<button type="button" data-action="subtitles.edit-wave" data-edit-wave-toggle aria-pressed="false"><span data-edit-wave-label>Show Waveform</span></button>'
-            + '<div data-edit-wave data-video-id="42" hidden></div>'
+            + `<div data-edit-wave data-video-id="42" data-language="${language}" data-mercure-url="/.well-known/mercure?topic=%2Fsubtitles%2Fwaveform%2F42" hidden></div>`
             + '<div data-edit-table></div><div data-step-player></div></div></div>';
         root.querySelector('[data-edit-cues]').textContent = JSON.stringify(cues);
         document.body.append(root);
@@ -148,10 +189,24 @@ describe('the strip in the panel', () => {
 
         expect(root.querySelector('[data-edit-wave]').hidden).toBe(false);
         expect(fetched).toHaveBeenCalledTimes(1);
-        expect(fetched.mock.calls[0][0]).toBe('/ui/subtitles/waveform?media_file_id=42');
+        expect(fetched.mock.calls[0][0]).toMatch(/^\/ui\/subtitles\/waveform\?media_file_id=42&language=en&page=[0-9a-z-]{8,}$/);
         const toggle = root.querySelector('[data-edit-wave-toggle]');
         expect(toggle.getAttribute('aria-pressed')).toBe('true');
         expect(toggle.textContent).toBe('Hide Waveform');
+    });
+
+    it('reads the video again for a subtitle in another language, whose track may be another', async () => {
+        await show(panel(two, 'en'));
+        document.body.replaceChildren();
+        resetEdit();
+        beginStep('', []);
+        const japanese = panel(two, 'ja&x');
+        await vi.waitFor(() => expect(japanese.querySelector('[data-wave-cue]')).not.toBeNull());
+
+        expect(fetched.mock.calls.map((call) => String(call[0]).replace(/&page=.*$/, ''))).toEqual([
+            '/ui/subtitles/waveform?media_file_id=42&language=en',
+            '/ui/subtitles/waveform?media_file_id=42&language=ja%26x',
+        ]);
     });
 
     it('draws a box for each cue, the overlapping one on the second row', async () => {
@@ -161,6 +216,21 @@ describe('the strip in the panel', () => {
         const boxes = [...root.querySelectorAll('[data-wave-cue]')];
         expect(boxes.map((box) => box.style.top)).toEqual(['0px', '27px']);
         expect(boxes[0].dataset.tooltip).toBe('Cue 1, 0:00:01.000 to 0:00:02.000');
+    });
+
+    it('draws at the width the strip has once the Edit step drew its rows again, not at a width it had while they changed', async () => {
+        const root = panel(two);
+        await show(root);
+        const view = root.querySelector('[data-wave-view]');
+        let width = 105;
+        Object.defineProperty(view, 'clientWidth', {get: () => width, configurable: true});
+
+        paintEdit(root);
+        width = 1200;
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        // Cue 2 lasts 2.5 of the 12 seconds the strip shows.
+        expect(root.querySelector('[data-wave-cue="1"]').style.width).toBe('250px');
     });
 
     it('selects a row by a click on its box, with Ctrl adding to the selection', async () => {
@@ -214,6 +284,22 @@ describe('the strip in the panel', () => {
         expect(root.querySelector('[data-edit-row="0"] [data-edit-field="end"]').value).toBe('0:00:02.100');
     });
 
+    it('takes every press of a held key, also those that come before the table is drawn again', async () => {
+        const root = panel(two);
+        await show(root);
+        pointer(root.querySelector('[data-wave-cue="0"]'), 'pointerdown', {clientX: 100});
+        pointer(root.querySelector('[data-wave-cue="0"]'), 'pointerup', {clientX: 100});
+        const view = root.querySelector('[data-wave-view]');
+
+        view.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', shiftKey: true, bubbles: true}));
+        view.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', shiftKey: true, bubbles: true}));
+        view.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowLeft', ctrlKey: true, bubbles: true}));
+        await redrawn(root);
+
+        expect(root.querySelector('[data-edit-row="0"] [data-edit-field="start"]').value).toBe('0:00:01.100');
+        expect(root.querySelector('[data-edit-row="0"] [data-edit-field="end"]').value).toBe('0:00:02.200');
+    });
+
     it('moves the video to the time of a click on the sound', async () => {
         const root = panel(two);
         await show(root);
@@ -233,5 +319,130 @@ describe('the strip in the panel', () => {
         click(root.querySelector('[data-action="subtitles.edit-wave"]'));
 
         await vi.waitFor(() => expect(root.querySelector('[data-wave-note]').textContent).toBe('Tabularr could not read the sound of this video.'));
+    });
+
+    it('says in its own words that a video with no audio track has no sound', async () => {
+        fetched.mockImplementation(async () => Response.json({ok: false, error: {code: 'waveform_no_audio', message: 'The video has no audio track, so it has no sound to draw.'}}, {status: 422}));
+        const root = panel(two);
+
+        click(root.querySelector('[data-action="subtitles.edit-wave"]'));
+
+        await vi.waitFor(() => expect(root.querySelector('[data-wave-note]').textContent).toBe('The video has no audio track, so it has no sound to draw.'));
+    });
+
+    describe('a first read', () => {
+        /** @param {string} name @returns {(frame: {data: unknown}) => void} */
+        function handlerOf(name) {
+            const call = vi.mocked(onMercureEvent).mock.calls.findLast((args) => args[0] === name);
+            expect(call).toBeDefined();
+            return /** @type {(frame: {data: unknown}) => void} */ (call?.[1]);
+        }
+
+        /** The server answers that the page waits for track 1, and starts its read. */
+        function reading() {
+            fetched.mockImplementation(async () => Response.json({ok: true, data: {audio_stream: 1, read_minutes: 0, total_minutes: null}}, {status: 202}));
+        }
+
+        /** @param {number} call @returns {string} the wait name the page sent in that request */
+        const waitOf = (call) => new URL(String(fetched.mock.calls[call][0]), 'http://x').searchParams.get('page') ?? '';
+
+        beforeEach(() => {
+            vi.mocked(onMercureEvent).mockClear();
+            vi.mocked(onMercureOpen).mockClear();
+            vi.mocked(postFormBeacon).mockClear();
+        });
+
+        it('asks once, which starts the read on the server, and says how far its own track has got', async () => {
+            reading();
+            const root = panel(two);
+            click(root.querySelector('[data-action="subtitles.edit-wave"]'));
+            const note = () => root.querySelector('[data-wave-note]');
+            await vi.waitFor(() => expect(note().textContent).toContain('It has read 0 minutes'));
+
+            expect(fetched).toHaveBeenCalledTimes(1);
+            expect(fetched.mock.calls[0][0]).not.toContain('read=');
+            expect(vi.mocked(addMercureTopicsFromUrl)).toHaveBeenCalledWith('waveform:42:en', '/.well-known/mercure?topic=%2Fsubtitles%2Fwaveform%2F42');
+            expect(note().textContent).toBe('Tabularr is reading the sound of the video. It has read 0 minutes of the video. Stop');
+
+            const progress = handlerOf('subtitles.waveform.read.progress');
+            progress({data: JSON.stringify({media_file_id: 42, audio_stream: 0, read_minutes: 99, total_minutes: 185})});
+            progress({data: JSON.stringify({media_file_id: 41, audio_stream: 1, read_minutes: 98, total_minutes: 185})});
+            progress({data: JSON.stringify({media_file_id: 42, audio_stream: 1, read_minutes: 12, total_minutes: 185})});
+
+            expect(note().textContent).toBe("Tabularr is reading the sound of the video. It has read 12 of the video's 185 minutes. Stop");
+            expect(note().querySelector('[data-action="subtitles.wave-stop"]')).not.toBeNull();
+        });
+
+        it('asks again under the same wait when live updates come back, because the end may have been missed', async () => {
+            reading();
+            const root = panel(two);
+            click(root.querySelector('[data-action="subtitles.edit-wave"]'));
+            await vi.waitFor(() => expect(root.querySelector('[data-wave-note]').textContent).toContain('It has read 0'));
+
+            vi.mocked(onMercureOpen).mock.calls.at(-1)?.[0]();
+
+            await vi.waitFor(() => expect(fetched).toHaveBeenCalledTimes(2));
+            expect(waitOf(1)).toBe(waitOf(0));
+        });
+
+        it('draws the sound when the read ended', async () => {
+            reading();
+            const root = panel(two);
+            click(root.querySelector('[data-action="subtitles.edit-wave"]'));
+            await vi.waitFor(() => expect(root.querySelector('[data-wave-note]').textContent).toContain('It has read 0'));
+            fetched.mockImplementation(async () => new Response(new Uint8Array(6000).fill(128), {status: 200}));
+
+            handlerOf('subtitles.waveform.read.ended')({data: {media_file_id: 42, audio_stream: 1, read: true}});
+
+            await vi.waitFor(() => expect(root.querySelector('[data-wave-cue]')).not.toBeNull());
+            expect(root.querySelector('[data-wave-note]').hidden).toBe(true);
+        });
+
+        it('says so when the read failed', async () => {
+            reading();
+            const root = panel(two);
+            click(root.querySelector('[data-action="subtitles.edit-wave"]'));
+            await vi.waitFor(() => expect(root.querySelector('[data-wave-note]').textContent).toContain('It has read 0'));
+
+            handlerOf('subtitles.waveform.read.ended')({data: {media_file_id: 42, audio_stream: 1, read: false}});
+
+            expect(root.querySelector('[data-wave-note]').textContent).toBe('Tabularr could not read the sound of this video.');
+        });
+
+        it('stops waiting on Stop, hides the strip, and waits again under a new name the next time it is shown', async () => {
+            reading();
+            const root = panel(two);
+            click(root.querySelector('[data-action="subtitles.edit-wave"]'));
+            await vi.waitFor(() => expect(root.querySelector('[data-wave-note]').textContent).toContain('It has read 0'));
+
+            click(root.querySelector('[data-action="subtitles.wave-stop"]'));
+
+            expect(vi.mocked(postFormBeacon)).toHaveBeenCalledWith('/ui/subtitles/waveform/release', {media_file_id: 42, page: waitOf(0)});
+            expect(root.querySelector('[data-edit-wave]').hidden).toBe(true);
+            expect(root.querySelector('[data-edit-wave-toggle]').textContent).toBe('Show Waveform');
+            expect(document.activeElement).toBe(root.querySelector('[data-edit-wave-toggle]'), 'Stop is gone, so the focus moves to the button that shows the waveform again.');
+
+            fetched.mockImplementation(async () => new Response(new Uint8Array(6000).fill(128), {status: 200}));
+            await show(root);
+            expect(fetched).toHaveBeenCalledTimes(2);
+            expect(waitOf(1)).not.toBe(waitOf(0));
+        });
+
+        it('stops waiting when the waveform is hidden or the page is left', async () => {
+            reading();
+            const root = panel(two);
+            click(root.querySelector('[data-action="subtitles.edit-wave"]'));
+            await vi.waitFor(() => expect(fetched).toHaveBeenCalledTimes(1));
+            click(root.querySelector('[data-action="subtitles.edit-wave"]'));
+            expect(vi.mocked(postFormBeacon)).toHaveBeenCalledTimes(1);
+
+            click(root.querySelector('[data-action="subtitles.edit-wave"]'));
+            await vi.waitFor(() => expect(fetched).toHaveBeenCalledTimes(2));
+            window.dispatchEvent(new Event('pagehide'));
+
+            expect(vi.mocked(postFormBeacon)).toHaveBeenCalledTimes(2);
+            window.dispatchEvent(new Event('pagehide'));
+            expect(vi.mocked(postFormBeacon)).toHaveBeenCalledTimes(2);
+        });
     });
 });

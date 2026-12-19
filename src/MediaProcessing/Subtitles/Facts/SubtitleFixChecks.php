@@ -76,7 +76,7 @@ class SubtitleFixChecks
      *
      * @param array<string, string> $corrected the text of each cue the cleaner's text corrections change, by {@see self::cueKey()}, in the subtitle's order
      * @param array<string, true> $removed the cues the cleaner would remove, by {@see self::cueKey()}
-     * @param string|null $language the two-letter code of the language the text reads as, or null for a text too short to name one, in which case the fixer treats the subtitle as one whose name claims no language
+     * @param string|null $language the two- or three-letter code of the language the subtitle's file name claims, which the fixer repairs by where the text cannot say its own, or null for a name that claims none
      * @return list<SubtitleContentFinding>
      */
     public function findings(string $text, string $extension, array $corrected = [], array $removed = [], ?string $language = null): array
@@ -85,8 +85,8 @@ class SubtitleFixChecks
             return [];
         }
         $off = array_fill_keys(array_keys(SubFixerTaskOptionsMapper::TASK_DEFAULTS), false);
-        // The fixer reads the subtitle's language from its name, so the name here carries the
-        // language the text reads as.
+        // The fixer reads the language a subtitle's name claims from its name, so the name here
+        // carries the language given.
         $name = $language === null || preg_match('/^[A-Za-z]{2,3}$/', $language) !== 1 ? 'subtitle.srt' : 'subtitle.' . strtolower($language) . '.srt';
         $preview = $this->preview->fromText($text, $name, [...$off, ...self::OPTIONS]);
         if ($preview->isFailure()) {

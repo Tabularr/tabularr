@@ -10,7 +10,7 @@ use App\Web\Presenters\FileIcon;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
-/** @var array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, cues: list<array{key: string, start: int, end: int, text: string}>} $panel */
+/** @var array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, language?: string, mercureUrl?: string, cues: list<array{key: string, start: int, end: int, text: string}>} $panel */
 /** @var string|null $cspNonce */
 // The editor in app/subtitle-step-edit draws the cue table from the cues below, and draws the
 // person's own list over them when the page holds one.
@@ -90,7 +90,7 @@ $ready = $panel['state'] === 'ready';
                                 data-tooltip="Draws the video's sound above the cues, with a box to drag for each cue"><?= Icon::SubtitleWaveform->html() ?> <span data-edit-wave-label>Show Waveform</span></button>
                     </span>
                 </div>
-                <div class="sm-wave" data-edit-wave data-video-id="<?= (int) $panel['videoId'] ?>" data-step-keep="wave:<?= ViewEscape::escape($panel['focus']) ?>" data-step-keep-always hidden></div>
+                <div class="sm-wave" data-edit-wave data-video-id="<?= (int) $panel['videoId'] ?>" data-language="<?= ViewEscape::escape($panel['language'] ?? '') ?>" data-mercure-url="<?= ViewEscape::escape($panel['mercureUrl'] ?? '') ?>" data-step-keep="wave:<?= ViewEscape::escape($panel['focus']) ?>" data-step-keep-always hidden></div>
                 </div>
             <?php endif; ?>
             <div class="sm-step-scroll sm-vl-cues sm-edit-cues" data-edit-table>

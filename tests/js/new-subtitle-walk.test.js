@@ -6,7 +6,7 @@ vi.mock("app/subtitle-tree", () => ({
     selectedRows: () => Array.from(document.querySelectorAll('.sm-row-track[aria-checked="true"]')),
 }));
 
-const {ALERT_STEP_CLASS, WALK_EVENT, followElsewhere, followWalk, labelCheckedRows, markAlertSteps, walkParams} = await import("../../web/assets/js/app/new-subtitle-walk.js");
+const {ALERT_STEP_CLASS, WALK_EVENT, followElsewhere, followRead, followWalk, labelCheckedRows, markAlertSteps, walkParams} = await import("../../web/assets/js/app/new-subtitle-walk.js");
 const {showSource} = await import("app/subtitle-tree");
 
 /**
@@ -150,6 +150,37 @@ describe("new-subtitle-walk", () => {
             document.body.innerHTML = "<div id=\"subtitle-manager\"></div>";
 
             followElsewhere(new CustomEvent("new-subtitles-changed", {detail: {count: 3}}));
+            vi.runAllTimers();
+
+            expect(ajax).not.toHaveBeenCalled();
+        });
+
+        it("draws the strip again when its row is read again, as when its check against the audio ends", () => {
+            dialog({steps: [4, 7], sources: {}, checked: []});
+            document.getElementById("new-subtitles-strip")?.setAttribute("data-new-subtitle-id", "4");
+
+            followRead(new CustomEvent("new-subtitles-read", {detail: {rows: [4]}}));
+            vi.runAllTimers();
+
+            expect(ajax).toHaveBeenCalledOnce();
+            expect(ajax.mock.calls[0][1]).toBe("/partials/new-subtitles/strip/4?walk[]=4&walk[]=7");
+        });
+
+        it("draws the strip again when a row of its walk is read again, whose alerts mark the steps in the bar", () => {
+            dialog({steps: [4, 7], sources: {}, checked: []});
+            document.getElementById("new-subtitles-strip")?.setAttribute("data-new-subtitle-id", "4");
+
+            followRead(new CustomEvent("new-subtitles-read", {detail: {rows: [7]}}));
+            vi.runAllTimers();
+
+            expect(ajax).toHaveBeenCalledOnce();
+        });
+
+        it("leaves the strip alone when the rows read again are none of its own", () => {
+            dialog({steps: [4, 7], sources: {}, checked: []});
+            document.getElementById("new-subtitles-strip")?.setAttribute("data-new-subtitle-id", "4");
+
+            followRead(new CustomEvent("new-subtitles-read", {detail: {rows: [9, 12]}}));
             vi.runAllTimers();
 
             expect(ajax).not.toHaveBeenCalled();

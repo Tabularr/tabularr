@@ -8,13 +8,14 @@ use App\Config\AppDataRoot;
 use App\Core\Files\PrivateDataFile;
 
 /**
- * Keeps two pages from reading the sound of the same video at once.
+ * Keeps two requests from reading the sound of the same audio track of a video at once.
  *
- * A read holds an exclusive `flock()` on a file of its media file in the runtime directory, so a
- * second page that asks for the same waveform waits for the first and then finds it kept, rather
- * than run FFmpeg over the whole video a second time. The system releases the lock when its
- * holder dies. A lock file that cannot be opened lets the read run unheld, because a permissions
- * problem in the runtime directory is no reason to draw no waveform.
+ * A read holds an exclusive `flock()` on a file of its media file and track in the runtime
+ * directory, so a second page that asks for the same waveform while it is read joins that read,
+ * as {@see WaveformReadRequests} records, rather than run FFmpeg over the whole video a second
+ * time. The system releases the lock when its holder dies. A lock file that cannot be opened lets
+ * the read run unheld, because a permissions problem in the runtime directory is no reason to draw
+ * no waveform.
  */
 final readonly class WaveformReadLock
 {
@@ -25,21 +26,24 @@ final readonly class WaveformReadLock
     public function __construct(private ?string $runtimeDir = null) {}
 
     /**
-     * Runs `$work` while no other read of the same media file runs.
+     * Runs `$work` when no other read of this audio track of the media file runs, and answers
+     * null without running it when one does.
      *
      * @template T
      * @param \Closure(): T $work
-     * @return T
+     * @return T|null
      */
-    public function whileReading(int $mediaFileId, \Closure $work): mixed
+    public function ifFree(int $mediaFileId, int $audioStream, \Closure $work): mixed
     {
-        $handle = $this->open($mediaFileId);
+        $handle = $this->open($mediaFileId . '-' . $audioStream);
         if ($handle === null) {
             return $work();
         }
 
         try {
-            flock($handle, LOCK_EX);
+            if (!flock($handle, LOCK_EX | LOCK_NB)) {
+                return null;
+            }
 
             return $work();
         } finally {
@@ -49,13 +53,13 @@ final readonly class WaveformReadLock
     }
 
     /** @return resource|null */
-    private function open(int $mediaFileId)
+    private function open(string $name)
     {
         $directory = rtrim($this->runtimeDir ?? AppDataRoot::runtimeDir(), '/\\') . '/' . self::FOLDER;
         if (!is_dir($directory)) {
             @mkdir($directory, 0775, true);
         }
-        $path = $directory . '/' . $mediaFileId . '.lock';
+        $path = $directory . '/' . $name . '.lock';
         (new PrivateDataFile())->createEmpty($path);
         $handle = @fopen($path, 'ce');
 

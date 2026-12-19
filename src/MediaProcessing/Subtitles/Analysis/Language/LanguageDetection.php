@@ -70,9 +70,10 @@ final readonly class LanguageDetection
      * confidence is nothing because of its length, and for one whose words are in no language
      * the detector lists.
      *
-     * A caller that treats a subtitle by its language, as the fixer's English repairs do, takes
-     * this rather than {@see isReliable()}, because Croatian and Serbian read too alike to tell
-     * apart and neither is English, while a text of a few words names a language by chance.
+     * A caller that offers the likely language of a subtitle with no tag, as the tasks that set
+     * the languages of undetermined subtitles do, takes this rather than {@see isReliable()},
+     * because Croatian and Serbian read too alike to tell apart, while a text of a few words
+     * names a language by chance.
      */
     public function nameableLanguage(): ?string
     {

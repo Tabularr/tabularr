@@ -91,8 +91,9 @@ Some runs carry a badge. *Dry run* changed no file, *Catch-up* is a scheduled ru
 
 | Button | Shows on | Does |
 |---|---|---|
-| *Run Again* | A failed run, or a run of a system task that completed with errors, such as {task:6e993606}, which works on series rather than files | Runs the whole task again, on the same folders and files with the same options |
+| *Run Again* | A failed or canceled run, or a run of a system task that completed with errors, such as {task:6e993606}, which works on series rather than files, until a later run retries it | Runs the whole task again, on the same folders and files with the same options |
 | *Retry failed files* | Any other run that completed with errors | Runs the task again on the files that failed |
+| The retry of blocked files, whose tooltip counts them, as in "Retry 1,328 blocked files" | A canceled or finished run with files the task could not work on, such as files that wait for a model that was not installed, until a later run retries it | Runs the task again on those files alone. When what they wait for is still missing, the new run says so before its first file. |
 | *Retry deferred files* | A finished run that passed over files another program had open, except a run of {task:eb7dd9e5}, which waits for those files and looks again by itself | Runs the task again on those files |
 | *Read Detailed MediaInfo and Run Again* | A finished run that left files out because their *Detailed MediaInfo* was not read yet | Runs the task again on those files, and the new run reads the *Detailed MediaInfo* of each file right before it works on it |
 | *Undo Rename* | A run that renamed files | Gives every file its previous name back, after asking |
@@ -102,7 +103,7 @@ Some runs carry a badge. *Dry run* changed no file, *Catch-up* is a scheduled ru
 | The monitor button | Every run | Opens [the task monitor](task-monitor.md), with the result for each file, or for each season or title of a task that works on whole ones |
 | *View Log* | Every run | Opens the run's log. It is dimmed when the run wrote nothing. |
 
-While {setting:library_read_only} is *Read Only*, *Run Again*, the two retry buttons, *Undo Rename*, and *Undo Move* are dimmed on the runs of tasks that change files, and a line above the list says so.
+While {setting:library_read_only} is *Read Only*, *Run Again*, the three retry buttons, *Undo Rename*, and *Undo Move* are dimmed on the runs of tasks that change files, and a line above the list says so.
 
 ### The right-click menu
 

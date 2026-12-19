@@ -479,6 +479,20 @@ class TaskLifecycleService
     }
 
     /**
+     * Retry Blocked: runs a job's task again over its blocked files alone, all of them or the given
+     * ones, with the same options. A file is blocked when its reason is one the task declares
+     * blocked, such as a model that is not installed, so a retry once the cause is mended runs the
+     * files the cause kept, and a retry while it is still missing stops at the start of the run.
+     *
+     * @param list<int> $mediaFileIds Empty for every blocked file of the job.
+     * @return Result<mixed>
+     */
+    public function retryBlockedFiles(int $jobId, array $mediaFileIds = []): Result
+    {
+        return $this->retryFileSubset($jobId, $mediaFileIds, 'blocked');
+    }
+
+    /**
      * Read Detailed MediaInfo and Run Again: runs a job's task again over the files it left out
      * because they wait for their Detailed MediaInfo, all of them or the given ones, with the
      * same options. The new run reads each file's Detailed MediaInfo before it acts on the file,
@@ -495,10 +509,10 @@ class TaskLifecycleService
 
     /**
      * Launches a retry over one recorded result subset: the `failed` files, the `deferred` ones,
-     * or the deferred ones that wait for their `detailed` MediaInfo.
+     * the deferred ones that wait for their `detailed` MediaInfo, or the `blocked` ones.
      *
      * @param list<int> $mediaFileIds
-     * @param 'failed'|'deferred'|'detailed' $kind
+     * @param 'failed'|'deferred'|'detailed'|'blocked' $kind
      * @return Result<mixed>
      */
     private function retryFileSubset(int $jobId, array $mediaFileIds, string $kind): Result
@@ -518,6 +532,7 @@ class TaskLifecycleService
             'deferred' => $this->taskFileHistoryRepository->getDeferredFilePathsForJob($jobId, $mediaFileIds),
             'detailed' => $this->taskFileHistoryRepository->getDetailedMediaInfoWaitPathsForJob($jobId, $mediaFileIds),
             'failed' => $this->taskFileHistoryRepository->getFailedFilePathsForJob($jobId, $mediaFileIds),
+            'blocked' => $this->taskFileHistoryRepository->getBlockedFilePathsForJob($jobId, $this->taskRegistry->get($job->taskKey)?->getClassName() ?? '', $mediaFileIds),
         })->log($this->resultHandler, __METHOD__);
         if ($pathsResult->isFailure()) {
             return $pathsResult;
