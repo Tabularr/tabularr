@@ -507,6 +507,25 @@ class MediaServerTitleRepository
     }
 
     /**
+     * Whether the connection holds a title row in the server library `$libraryId`. A walk asks it
+     * when none of the library's files matched a tracked file, to know whether the library still
+     * holds titles whose rows its title pass must write again, as after a library scan found every
+     * file of those titles gone. A failed read answers true, so the walk reads the titles rather
+     * than leave their rows to the sweep.
+     */
+    public function holdsTitlesIn(int $connectionId, string $libraryId): bool
+    {
+        $found = $this->sqliteStatementRunner->exists(
+            'SELECT 1 FROM mediaserver_titles WHERE connection_id = :cid AND remote_library_id = :lib',
+            [':cid' => [$connectionId, SQLITE3_INTEGER], ':lib' => [$libraryId, SQLITE3_TEXT]],
+            'title rows in a server library',
+            LogCategory::forClass(self::class),
+        );
+
+        return $found->isFailure() || $found->getValue();
+    }
+
+    /**
      * The titles a connection holds a title, a season, or an episode of in the given libraries.
      *
      * @param list<string> $libraryIds

@@ -167,7 +167,7 @@ $feature = static fn(string $key): FeatureSetting => Feature::NewSubtitles->sett
         <div class="settings-row"<?= $adv('speech_profiles.keep_days') ?> data-setting-key="speech_profiles.keep_days">
             <div class="settings-row-key">
                 <strong>Audio Reading Retention</strong>
-                <span class="settings-row-desc">The audio reading of a video, which shows when people speak in it, is kept for this many days after a subtitle check last used it, so the next check or sync of that video reads nothing from the video file. A shorter time takes less space, but a check of a video whose audio reading was deleted reads the whole video file again, which takes from about half a minute to a few minutes for a two-hour film.</span>
+                <span class="settings-row-desc">The audio reading of a video, which shows when people speak in it, is kept for this many days after a subtitle check last used it, and the waveform that the Edit step of Edit Subtitles draws is kept for this many days after it was last shown, so the next check, sync, or waveform of that video reads nothing from the video file. A shorter time takes less space, but a check of a video whose audio reading was deleted reads the whole video file again, which takes from about half a minute to a few minutes for a two-hour film.</span>
             </div>
             <div class="settings-row-value">
                 <div class="control-affix control-affix--with-unit">
@@ -182,7 +182,7 @@ $feature = static fn(string $key): FeatureSetting => Feature::NewSubtitles->sett
         <div class="settings-row"<?= $adv('speech_profiles.max_mb') ?> data-setting-key="speech_profiles.max_mb">
             <div class="settings-row-key">
                 <strong>Most Space for Audio Readings</strong>
-                <span class="settings-row-desc">Past this size, the audio readings used longest ago are deleted first. An audio reading takes about 255 KB for each hour of video.</span>
+                <span class="settings-row-desc">Past this size, the audio readings used longest ago are deleted first, and the same for the waveforms, which have a space of this size of their own. An audio reading takes about 255 KB for each hour of video, and a waveform at most 360 KB.</span>
             </div>
             <div class="settings-row-value">
                 <div class="control-affix control-affix--with-unit">

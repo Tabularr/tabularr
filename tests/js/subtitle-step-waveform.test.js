@@ -1,0 +1,237 @@
+/**
+ * The waveform of the Edit step: the rows its boxes sit on, the times a drag gives a cue, the
+ * view's zoom, and the strip in the panel, where Show Waveform reads the sound once, a click on a
+ * box selects its row, and a drag is one change on the undo list.
+ */
+import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
+
+const player = {video: {currentTime: 0}, seek: vi.fn(), play: vi.fn()};
+
+vi.mock('app/subtitle-step-player', () => ({
+    stepPlayer: () => player,
+    useSubtitles: () => {},
+}));
+
+const {paintEdit, resetEdit} = await import('app/subtitle-step-edit');
+const {SHORTEST, SPANS, cueRows, clampStart, dragged, levelAt, resetStrip, spanAt} = await import('app/subtitle-step-waveform');
+const {beginStep, setFocus} = await import('app/subtitle-step-table');
+const {installActionDelegation} = await import('app/actions');
+
+installActionDelegation();
+
+beforeAll(() => {
+    globalThis.ResizeObserver ??= class {
+        observe() {}
+        disconnect() {}
+    };
+    HTMLCanvasElement.prototype.getContext = () => null;
+    HTMLElement.prototype.setPointerCapture ??= () => {};
+});
+
+describe('the rows of boxes', () => {
+    it('puts cues that follow each other on the first row', () => {
+        expect(cueRows([{start: 0, end: 1000}, {start: 1000, end: 2000}, {start: 2500, end: 3000}])).toEqual([0, 0, 0]);
+    });
+
+    it('puts a cue that starts before the one on the first row ends on the second row, so both stay whole', () => {
+        expect(cueRows([{start: 0, end: 3000}, {start: 1000, end: 2000}, {start: 2500, end: 4000}, {start: 4000, end: 5000}]))
+            .toEqual([0, 1, 1, 0]);
+    });
+});
+
+describe('a drag', () => {
+    const cue = {start: 1000, end: 3000};
+
+    it('moves the start alone, never past the end', () => {
+        expect(dragged(cue, 'start', 400)).toEqual({start: 1400, end: 3000});
+        expect(dragged(cue, 'start', 5000)).toEqual({start: 3000 - SHORTEST, end: 3000});
+    });
+
+    it('moves the end alone, never before the start', () => {
+        expect(dragged(cue, 'end', -250.4)).toEqual({start: 1000, end: 2750});
+        expect(dragged(cue, 'end', -9000)).toEqual({start: 1000, end: 1000 + SHORTEST});
+    });
+
+    it('moves the whole cue from its middle, and never below 0', () => {
+        expect(dragged(cue, '', 500)).toEqual({start: 1500, end: 3500});
+        expect(dragged(cue, '', -4000)).toEqual({start: 0, end: 2000});
+    });
+});
+
+describe('the view', () => {
+    it('zooms from 3 to 60 seconds and never shows more than the sound', () => {
+        expect(SPANS[0]).toBe(3000);
+        expect(SPANS.at(-1)).toBe(60000);
+        expect(spanAt(7, 600000)).toBe(60000);
+        expect(spanAt(7, 20000)).toBe(20000);
+    });
+
+    it('keeps its start inside the sound', () => {
+        expect(clampStart(-500, 12000, 600000)).toBe(0);
+        expect(clampStart(595000, 12000, 600000)).toBe(588000);
+    });
+
+    it('draws the loudest level of each stretch', () => {
+        const levels = new Uint8Array([0, 51, 255, 0]);
+        expect(levelAt(levels, 0, 15)).toBeCloseTo(0.2);
+        expect(levelAt(levels, 0, 25)).toBe(1);
+        expect(levelAt(levels, 30, 30)).toBe(0);
+    });
+});
+
+describe('the strip in the panel', () => {
+    /** @type {ReturnType<typeof vi.fn>} */
+    let fetched;
+
+    beforeEach(() => {
+        fetched = vi.fn(async () => new Response(new Uint8Array(6000).fill(128), {status: 200}));
+        vi.stubGlobal('fetch', fetched);
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        document.body.replaceChildren();
+        resetEdit();
+        resetStrip();
+        beginStep('', []);
+    });
+
+    function panel(cues) {
+        const root = document.createElement('div');
+        root.id = 'subtitle-manager';
+        root.innerHTML = '<div data-step-action="edit"><div data-step-layout data-video-size="small">'
+            + '<script type="application/json" data-edit-cues data-key="external:1"></script>'
+            + '<div data-edit-warnings></div>'
+            + '<button type="button" data-action="subtitles.edit-undo"></button><button type="button" data-action="subtitles.edit-redo"></button>'
+            + '<button type="button" data-action="subtitles.edit-set-in"></button><button type="button" data-action="subtitles.edit-set-out"></button>'
+            + '<button type="button" data-action="subtitles.edit-delete"></button>'
+            + '<button type="button" data-action="subtitles.edit-wave" data-edit-wave-toggle aria-pressed="false"><span data-edit-wave-label>Show Waveform</span></button>'
+            + '<div data-edit-wave data-video-id="42" hidden></div>'
+            + '<div data-edit-table></div><div data-step-player></div></div></div>';
+        root.querySelector('[data-edit-cues]').textContent = JSON.stringify(cues);
+        document.body.append(root);
+        beginStep('edit', ['external:1']);
+        setFocus('external:1');
+        paintEdit(root);
+        return root;
+    }
+
+    const two = [
+        {key: 'a', start: 1000, end: 2000, text: 'One'},
+        {key: 'b', start: 1500, end: 4000, text: 'Two'},
+    ];
+    const click = (element, init = {}) => element.dispatchEvent(new MouseEvent('click', {bubbles: true, detail: 1, ...init}));
+    const pointer = (element, type, init = {}) => element.dispatchEvent(new MouseEvent(type, {bubbles: true, button: 0, ...init}));
+
+    // The table is drawn again after a change on the next turn, and the first change of a file
+    // has the server draw step 2 again, which `paintEdit` stands in for here.
+    async function redrawn(root) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        paintEdit(root);
+    }
+
+    async function show(root) {
+        click(root.querySelector('[data-action="subtitles.edit-wave"]'));
+        await vi.waitFor(() => expect(root.querySelector('[data-wave-cue]')).not.toBeNull());
+        const view = root.querySelector('[data-wave-view]');
+        Object.defineProperty(view, 'clientWidth', {value: 1200, configurable: true});
+        view.getBoundingClientRect = () => ({left: 0, width: 1200, top: 0, height: 128, right: 1200, bottom: 128});
+    }
+
+    it('stays hidden, and reads nothing, until a person presses Show Waveform', async () => {
+        const root = panel(two);
+
+        expect(root.querySelector('[data-edit-wave]').hidden).toBe(true);
+        expect(fetched).not.toHaveBeenCalled();
+
+        await show(root);
+
+        expect(root.querySelector('[data-edit-wave]').hidden).toBe(false);
+        expect(fetched).toHaveBeenCalledTimes(1);
+        expect(fetched.mock.calls[0][0]).toBe('/ui/subtitles/waveform?media_file_id=42');
+        const toggle = root.querySelector('[data-edit-wave-toggle]');
+        expect(toggle.getAttribute('aria-pressed')).toBe('true');
+        expect(toggle.textContent).toBe('Hide Waveform');
+    });
+
+    it('draws a box for each cue, the overlapping one on the second row', async () => {
+        const root = panel(two);
+        await show(root);
+
+        const boxes = [...root.querySelectorAll('[data-wave-cue]')];
+        expect(boxes.map((box) => box.style.top)).toEqual(['0px', '27px']);
+        expect(boxes[0].dataset.tooltip).toBe('Cue 1, 0:00:01.000 to 0:00:02.000');
+    });
+
+    it('selects a row by a click on its box, with Ctrl adding to the selection', async () => {
+        const root = panel(two);
+        await show(root);
+
+        pointer(root.querySelector('[data-wave-cue="1"]'), 'pointerdown', {clientX: 300});
+        pointer(root.querySelector('[data-wave-cue="1"]'), 'pointerup', {clientX: 300});
+        expect(root.querySelector('[data-edit-row="1"]').classList.contains('is-selected')).toBe(true);
+        expect(root.querySelector('[data-wave-cue="1"]').classList.contains('is-selected')).toBe(true);
+
+        pointer(root.querySelector('[data-wave-cue="0"]'), 'pointerdown', {clientX: 100});
+        pointer(root.querySelector('[data-wave-cue="0"]'), 'pointerup', {clientX: 100, ctrlKey: true});
+        expect([...root.querySelectorAll('[data-edit-row].is-selected')].length).toBe(2);
+    });
+
+    it('shows a drag in the row as it goes, takes it as one change, and leaves the view where it was', async () => {
+        const root = panel(two);
+        await show(root);
+        const range = root.querySelector('[data-wave-range]').textContent;
+        const edge = root.querySelector('[data-wave-cue="0"] [data-wave-edge="end"]');
+
+        // 12 seconds over 1200 pixels, so 50 pixels is half a second.
+        pointer(edge, 'pointerdown', {clientX: 200});
+        pointer(edge, 'pointermove', {clientX: 230});
+        pointer(root.querySelector('[data-wave-cues]'), 'pointermove', {clientX: 250});
+        expect(root.querySelector('[data-edit-row="0"] [data-edit-field="end"]').value).toBe('0:00:02.500');
+        pointer(root.querySelector('[data-wave-cues]'), 'pointerup', {clientX: 250});
+        await redrawn(root);
+
+        expect(root.querySelector('[data-edit-row="0"] [data-edit-field="end"]').value).toBe('0:00:02.500');
+        expect(root.querySelector('[data-wave-range]').textContent).toBe(range);
+        expect(root.querySelector('[data-action="subtitles.edit-undo"]').disabled).toBe(false);
+
+        click(root.querySelector('[data-action="subtitles.edit-undo"]'));
+        await redrawn(root);
+        expect(root.querySelector('[data-edit-row="0"] [data-edit-field="end"]').value).toBe('0:00:02.000');
+        expect(root.querySelector('[data-action="subtitles.edit-undo"]').disabled).toBe(true);
+    });
+
+    it('moves the selected cue a tenth of a second with Shift and an arrow key, as one change', async () => {
+        const root = panel(two);
+        await show(root);
+        pointer(root.querySelector('[data-wave-cue="0"]'), 'pointerdown', {clientX: 100});
+        pointer(root.querySelector('[data-wave-cue="0"]'), 'pointerup', {clientX: 100});
+
+        root.querySelector('[data-wave-view]').dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', shiftKey: true, bubbles: true}));
+        await redrawn(root);
+
+        expect(root.querySelector('[data-edit-row="0"] [data-edit-field="start"]').value).toBe('0:00:01.100');
+        expect(root.querySelector('[data-edit-row="0"] [data-edit-field="end"]').value).toBe('0:00:02.100');
+    });
+
+    it('moves the video to the time of a click on the sound', async () => {
+        const root = panel(two);
+        await show(root);
+        player.seek.mockClear();
+
+        const range = root.querySelector('[data-wave-range]').textContent;
+        click(root.querySelector('[data-wave-view] canvas'), {clientX: 600});
+
+        expect(player.seek).toHaveBeenCalledTimes(1);
+        expect(root.querySelector('[data-wave-range]').textContent).toBe(range);
+    });
+
+    it('says so when the sound could not be read', async () => {
+        fetched.mockImplementation(async () => new Response('', {status: 422}));
+        const root = panel(two);
+
+        click(root.querySelector('[data-action="subtitles.edit-wave"]'));
+
+        await vi.waitFor(() => expect(root.querySelector('[data-wave-note]').textContent).toBe('Tabularr could not read the sound of this video.'));
+    });
+});

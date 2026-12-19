@@ -378,6 +378,14 @@ All notable changes to this project are documented here. The format follows
   keys in a time change the hours, minutes, seconds, or milliseconds the cursor is on, and the left
   and right arrow keys move the cursor between them. Download downloads the file as it was last saved, a file that waits in
   Staged Files included.
+- **UI — The Edit step of Edit Subtitles draws the sound of the video, with a box for each cue to
+  drag.** Show Waveform draws the waveform above the cues, and a box for each cue at its times. Drag
+  an edge of a box to change the cue's start or end, or its middle to move the cue, and the cue's
+  row follows as you drag, with each drag one change for Undo. A cue that overlaps the one before
+  it sits on a second row, so both stay whole. The strip moves only when you scroll it, zoom it from
+  3 to 60 seconds, or drag the frame on the line under it, and a click on the sound moves the video
+  there. The first time for a video, Tabularr reads its sound, which takes a few seconds for an
+  episode, and keeps it under Audio Reading Retention and Most Space for Audio Readings.
 
 - **Tasks — A finished dry run runs for real on the files it found.** The task monitor of a dry
   run that found files offers Run for Real on 5 Files, which runs the task only on the files the dry
@@ -1096,6 +1104,12 @@ All notable changes to this project are documented here. The format follows
   a track out of its list and says so only in a warning. Tabularr now counts the video's tracks with
   ffprobe as well and leaves a video that holds such a track as it is, with a result that says how
   many tracks mkvmerge does not list.
+- **Tasks — Staged Files counts a file a task adds beside its original as added.** A row of
+  Convert Embedded Picture Subtitles to SRT Files read like 3.58 GB to 69.35 KB, 0%, and the page's
+  Originals and Change counted every video as replaced, although Accept adds the SRT file beside its
+  video and the video stays. Such a row now shows the size it adds, such as +69.35 KB Added, with no
+  share or bar, the totals and the sorts by size and by share count only what Accept replaces, and
+  the page and the Accept button say that a new file is put beside its original.
 - **Connections — Restore Watch History After Renames puts the marks back where two libraries
   show a series in two episode orders.** Two Plex libraries over one folder that number a series in
   two orders, such as the aired order and the DVD order, show a renamed file as a different episode
@@ -1118,6 +1132,12 @@ All notable changes to this project are documented here. The format follows
   `bin/library-scan.php` sends Plex, Jellyfin, and Emby a library scan of each folder it found
   changed, by the rules the Library Scan task follows, for files added and files gone alike, where
   it sent none before. No metadata refresh is sent.
+- **Connections — Tabularr keeps knowing that a server holds a title whose files are gone.** A
+  read of Plex, Jellyfin, or Emby, such as the ones Scan & Update and Get Latest from Plex make, kept
+  the row of a movie, series, or album only through a file Tabularr still tracks, so once the title's
+  files were gone its row went while the server still listed it, and the library scan Tabularr sent
+  that server next could name the whole library where it could have named the title's folder. The row
+  now stays until the server no longer lists the title. No metadata refresh is sent.
 - **Tasks — A title run that deferred every file counts the files.** A season or title run in which
   nothing changed and every title was deferred reads "Nothing was processed: 5 files were deferred
   because they are recently modified." for two titles that deferred five files, where it read "2

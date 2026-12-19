@@ -76,7 +76,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
 <header class="sf-head" data-page-head>
     <div>
         <h1 class="sf-title">Staged Files</h1>
-        <p class="sf-sub"><?= OptionName::html('Accept') ?> installs an output over its original. <?= OptionName::html('Reject') ?> keeps the original and moves the output to the trash, or deletes the output when no trash folder is set or the trash folder cannot be used, and its question says which before anything happens.</p>
+        <p class="sf-sub"><?= OptionName::html('Accept') ?> installs an output over its original. When a task adds a new file, such as an SRT file for a video, <?= OptionName::html('Accept') ?> puts the new file beside the original, which stays where it is. <?= OptionName::html('Reject') ?> keeps the original and moves the output to the trash, or deletes the output when no trash folder is set or the trash folder cannot be used, and its question says which before anything happens.</p>
     </div>
     <?php if ($totals['count'] > 0): ?>
         <dl class="sf-totals">
@@ -162,7 +162,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
         <span role="columnheader" class="sf-actions-head">Actions</span>
     </div>
     <?php foreach ($staged['rows'] as $row):
-        /** @var array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{original: string, output: string, percent: string, diff: string, state: string, fill: float}, outputs: list<array{index: int, name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, placed: bool, editCues: bool, subtitles: list<array{name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, size: string, missing: bool}>}>, subtitleOutputs: list<array{name: string, viewUrl: string, compareUrl: string, editFileId: int, editRefusal: string}>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool} $row */
+        /** @var array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{added: bool, original: string, output: string, percent: string, diff: string, state: string, fill: float, tip: string}, acceptTip: string, outputs: list<array{index: int, name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, placed: bool, editCues: bool, subtitles: list<array{name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, size: string, missing: bool}>}>, subtitleOutputs: list<array{name: string, viewUrl: string, compareUrl: string, editFileId: int, editRefusal: string}>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool} $row */
         $id = $row['id'];
         $size = $row['size'];
         $accepting = $row['accepting'] ? ' disabled' : '';
@@ -196,6 +196,12 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                         <span class="sf-noteline"><i class="<?= Icon::StatusInfo->classes() ?>" aria-hidden="true"></i> <?= ViewEscape::escape($note) ?></span>
                     <?php endforeach; ?>
                 </span>
+                <?php if ($size['added']): ?>
+                <div role="cell" class="sf-size sf-size--added" data-tooltip="<?= ViewEscape::escape($size['tip']) ?>">
+                    <span class="sf-size-line"><b>+<?= ViewEscape::escape($size['output']) ?></b></span>
+                    <span class="sf-size-ratio"><strong>Added</strong></span>
+                </div>
+                <?php else: ?>
                 <div role="cell" class="sf-size sf-size--<?= ViewEscape::escape($size['state']) ?>">
                     <span class="sf-size-line"><b><?= ViewEscape::escape($size['original']) ?></b><i class="<?= Icon::ChangedTo->classes() ?>" aria-label="to"></i><b><?= ViewEscape::escape($size['output']) ?></b></span>
                     <span class="sf-size-ratio"><strong><?= ViewEscape::escape($size['percent']) ?></strong><span><?= ViewEscape::escape($size['diff']) ?></span></span>
@@ -204,6 +210,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                         <?php if ($size['state'] === 'larger'): ?><span class="sf-size-over"></span><?php endif; ?>
                     </div>
                 </div>
+                <?php endif; ?>
                 <span role="cell" class="sf-actions">
                     <?php // The labels drop below the Full tier, so each button carries its name in aria-label.?>
                     <button type="button" class="btn btn--sm sf-toggle" data-action="staged.toggle-panel" data-panel="outputs" data-row-action="outputs" aria-expanded="false"
@@ -219,7 +226,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                         <i class="<?= Icon::StagedReject->classes() ?>" aria-hidden="true"></i>
                     </button>
                     <button type="button" class="btn btn--sm btn--primary sf-accept" data-action="staged.accept" data-row-action="accept" aria-label="Accept"
-                            data-tooltip="<?= $row['installing'] ? 'Being installed by its run' : ($row['accepting'] ? 'Being accepted' : 'Install the output over its original') ?>"<?= $accepting ?>>
+                            data-tooltip="<?= $row['installing'] ? 'Being installed by its run' : ($row['accepting'] ? 'Being accepted' : ViewEscape::escape($row['acceptTip'])) ?>"<?= $accepting ?>>
                         <i class="<?= Icon::StagedAccept->classes() ?>" aria-hidden="true"></i><span class="sf-btn-label">Accept</span>
                     </button>
                 </span>

@@ -1,6 +1,6 @@
-/* Font Awesome Free 6.5.1 solid, cut by tools/site-icons/build.py to the 221 glyphs a page
+/* Font Awesome Free 6.5.1 solid, cut by tools/site-icons/build.py to the 222 glyphs a page
    of the website can show. Icons: CC BY 4.0. Font: SIL OFL 1.1. https://fontawesome.com/license/free
-   icons.woff2 sha256: d5c948a61dfa115318ee8ecb1034aa6a87c3be9f4210756ecf70a53414b39b89 */
+   icons.woff2 sha256: b395964aad75278ff29c38502ac5a7276677af73ad8cd86ff07638ba1de0929f */
 @font-face { font-family: "Font Awesome 6 Free"; font-style: normal; font-weight: 900; font-display: block; src: url("icons.woff2") format("woff2"); }
 /* stylelint-disable-next-line font-family-no-missing-generic-family-keyword -- a generic family would draw an icon's codepoint as a box. */
 .fa-solid { display: inline-block; font-family: "Font Awesome 6 Free"; font-style: normal; font-weight: 900; font-variant: normal; line-height: 1; text-rendering: auto; }
@@ -142,6 +142,7 @@
 .fa-lock::before { content: "\f023"; }
 .fa-lock-open::before { content: "\f3c1"; }
 .fa-magnifying-glass::before { content: "\f002"; }
+.fa-magnifying-glass-minus::before { content: "\f010"; }
 .fa-magnifying-glass-plus::before { content: "\f00e"; }
 .fa-masks-theater::before { content: "\f630"; }
 .fa-microphone-lines::before { content: "\f3c9"; }

@@ -56,4 +56,34 @@ final class WaitingRowsSqlTest extends TestCase
         $notTrash = self::assertSucceeded($table->waitingPage(new WaitingRowsFilter(search: 'pt2'), WaitingRowsOrder::Date, true, 1, 25));
         self::assertSame(0, $notTrash['total'], 'a file the row sends to the trash does not');
     }
+
+    public function testARowThatAddsAFileBesideItsSourceReplacesOnlyWhatWasAtThatName(): void
+    {
+        $rows = [
+            // Convert Embedded Picture Subtitles to SRT Files adds an SRT file, and the video stays.
+            new StagedOutput(1, 10, 'ocr', 41, '/tv/a.mkv', 3_580_000_000, 1, [
+                new StagedFile('/tv/.tmp/a.1a2b3c4d.srt', '/tv/a.en.srt', StagedFileRole::Beside),
+            ], 69_350, '2026-12-01 10:00:00'),
+            // The same, where an SRT file was already at that name, which Accept sends to the trash.
+            new StagedOutput(2, 11, 'ocr', 42, '/tv/b.mkv', 2_000_000_000, 1, [
+                new StagedFile('/tv/.tmp/b.1a2b3c4d.srt', '/tv/b.en.srt', StagedFileRole::Beside, sourceSize: 50_000),
+            ], 60_000, '2026-12-01 11:00:00'),
+            // A conversion replaces its source.
+            new StagedOutput(3, 12, 'convert', 43, '/tv/c.mp4', 90_000, 1, [
+                new StagedFile('/tv/.tmp/c.mkv', '/tv/c.mkv', StagedFileRole::Replacement),
+            ], 80_000, '2026-12-01 12:00:00'),
+        ];
+        $table = self::tableHolding($rows);
+
+        self::assertSame([0, 50_000, 90_000], array_map(static fn(StagedOutput $row): int => $row->replacedBytes(), $rows));
+        $summary = self::assertSucceeded($table->waitingSummary());
+        self::assertSame(140_000, $summary->originalBytes, 'the videos the SRT files are added beside stay, so no total counts them');
+        self::assertSame(209_350, $summary->outputBytes);
+
+        // An added row sorts by the size it adds, the size its column leads with.
+        $bySize = self::assertSucceeded($table->waitingPage(new WaitingRowsFilter(), WaitingRowsOrder::Size, true, 1, 25));
+        self::assertSame([3, 1, 2], array_map(static fn(StagedOutput $row): int => $row->id, $bySize['rows']));
+        $byShare = self::assertSucceeded($table->waitingPage(new WaitingRowsFilter(), WaitingRowsOrder::Percent, false, 1, 25));
+        self::assertSame([3, 2, 1], array_map(static fn(StagedOutput $row): int => $row->id, $byShare['rows']), 'a row with no original has no share, so it sorts last');
+    }
 }

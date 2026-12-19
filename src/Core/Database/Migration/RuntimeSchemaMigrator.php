@@ -29,7 +29,7 @@ use App\Core\Database\Migration\RuntimeSteps\R11JobFileEffect;
 use App\Core\Database\Migration\RuntimeSteps\R120SpeechOfVideosWithoutTrackDelays;
 use App\Core\Database\Migration\RuntimeSteps\R121OwedWorkFromRuntime;
 use App\Core\Database\Migration\RuntimeSteps\R122EmbeddedSubtitleAnalysisSaysBlank;
-use App\Core\Database\Migration\RuntimeSteps\R124ImageBasedSubtitlesHandle;
+use App\Core\Database\Migration\RuntimeSteps\R123Waveforms;
 use App\Core\Database\Migration\RuntimeSteps\R12JobFileReport;
 use App\Core\Database\Migration\RuntimeSteps\R13JobSettings;
 use App\Core\Database\Migration\RuntimeSteps\R14JobFileOutputIds;
@@ -118,6 +118,7 @@ use App\Core\Database\Migration\RuntimeSteps\R96SubtitleDownloadAway;
 use App\Core\Database\Migration\RuntimeSteps\R97KeptFolderViewReads;
 use App\Core\Database\Migration\RuntimeSteps\R98KeptFlatOrders;
 use App\Core\Database\Migration\RuntimeSteps\R99MediaManagerReadPaces;
+use App\Core\Database\Migration\RuntimeSteps\R124ImageBasedSubtitlesHandle;
 use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\Schema\RuntimeDdlOperations;
 use App\Core\Database\Schema\RuntimeSchema;
@@ -273,6 +274,7 @@ final class RuntimeSchemaMigrator
             new R120SpeechOfVideosWithoutTrackDelays(),
             new R121OwedWorkFromRuntime(),
             new R122EmbeddedSubtitleAnalysisSaysBlank(),
+            new R123Waveforms(),
             new R124ImageBasedSubtitlesHandle(),
         ];
     }

@@ -46,7 +46,7 @@ use App\Web\Config\Icon;
  *
  * @phpstan-type StagedSubtitleView array{name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, size: string, missing: bool}
  * @phpstan-type StagedOutputView array{index: int, name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, placed: bool, editCues: bool, subtitles: list<StagedSubtitleView>}
- * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{original: string, output: string, percent: string, diff: string, state: string, fill: float}, outputs: list<StagedOutputView>, subtitleOutputs: list<array{name: string, viewUrl: string, compareUrl: string, editFileId: int, editRefusal: string}>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool}
+ * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{added: bool, original: string, output: string, percent: string, diff: string, state: string, fill: float, tip: string}, acceptTip: string, outputs: list<StagedOutputView>, subtitleOutputs: list<array{name: string, viewUrl: string, compareUrl: string, editFileId: int, editRefusal: string}>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool}
  * @phpstan-type StagedPageView array{
  *     totals: array{count: int, originals: string, outputs: string, change: string, state: string},
  *     pills: list<array{taskKey: string, label: string, icon: string, count: int}>,
@@ -120,7 +120,8 @@ final class StagedFilesPresenter
                 'count'     => $summary->count,
                 'originals' => $this->bytes->format($originalBytes),
                 'outputs'   => $this->bytes->format($outputBytes),
-                'change'    => self::signed($this->bytes, $outputBytes - $originalBytes) . ', ' . self::percent($outputBytes, $originalBytes),
+                // Rows that only add files have no original, so a page of them has no share either.
+                'change'    => self::signed($this->bytes, $outputBytes - $originalBytes) . ($originalBytes > 0 ? ', ' . self::percent($outputBytes, $originalBytes) : ''),
                 'state'     => self::sizeState($outputBytes, $originalBytes),
             ],
             'pills'  => $pills,
@@ -177,6 +178,20 @@ final class StagedFilesPresenter
         $size = abs($bytes);
 
         return $sign . $formatter->formatStaged($size);
+    }
+
+    /** The size cell's tooltip on a row that only adds files beside its original. */
+    private static function addedTip(int $files): string
+    {
+        return $files === 1
+            ? 'Accept adds this new file beside its original, which stays where it is.'
+            : 'Accept adds these new files beside their original, which stays where it is.';
+    }
+
+    /** The Accept button's tooltip on a row that only adds files beside its original. */
+    private static function acceptBesideTip(int $files): string
+    {
+        return $files === 1 ? 'Install the new file beside its original' : 'Install the new files beside their original';
     }
 
     /** The output as a percentage of the original, as "74%". */
@@ -241,6 +256,9 @@ final class StagedFilesPresenter
         }
 
         $replaced = $row->replacedBytes();
+        // A row that only adds files beside its original has no original to compare with, because
+        // Accept leaves the original where it is.
+        $adds = $replaced === 0 && !$row->removesOriginal();
         $sourceName = basename(PathNormalizer::toUnix($row->sourcePath));
         $reportDetails = $row->report === null ? [] : $row->report->details;
 
@@ -260,13 +278,16 @@ final class StagedFilesPresenter
             'originalBytes' => $replaced,
             'outputBytes'  => $row->bytes,
             'size'         => [
+                'added'    => $adds,
                 'original' => $this->bytes->format($replaced),
                 'output'   => $this->bytes->format($row->bytes),
                 'percent'  => self::percent($row->bytes, $replaced),
                 'diff'     => self::signed($this->bytes, $row->bytes - $replaced),
-                'state'    => self::sizeState($row->bytes, $replaced),
+                'state'    => $adds ? 'added' : self::sizeState($row->bytes, $replaced),
                 'fill'     => $replaced > 0 ? min(100.0, round($row->bytes / $replaced * 100, 1)) : 100.0,
+                'tip'      => $adds ? self::addedTip(count($outputs)) : '',
             ],
+            'acceptTip'    => $row->removesOriginal() ? 'Install the output over its original' : self::acceptBesideTip(count($outputs)),
             'outputs'      => $outputs,
             'subtitleOutputs' => $accepting || $installing || $videoIndex < 0 ? [] : SubtitleOutputControls::for($row->report->subtitleOutputs ?? [], $row->id, $videoIndex, 0),
             'cuts'         => $parts > 1 ? $this->cuts($outputs) : [],
