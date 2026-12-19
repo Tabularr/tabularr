@@ -1324,8 +1324,10 @@ rename, and Restore Watch History After Renames makes each file's marks those of
   in every library that shows that episode, and a library that no longer shows it gets nothing of it.
   The other series of the run are put back by file, as above. The closing line names the libraries
   and how many marks each got back. Measured on Plex 1.43.6 on 2026-12-19, where before this each of
-  three tries waited 30 minutes and put nothing back. Jellyfin keeps one state for each item and Emby
-  one by the episode's numbers, so neither shows a file of two libraries as two episodes' keys.
+  three tries waited 30 minutes and put nothing back. Jellyfin 10.11.11 and Emby 4.9.5 cannot show a
+  series in two orders in two libraries over one folder, because both libraries hold the same series
+  item and the same episode items, one for each path, and the display order is a setting of that one
+  series item: an order set through one library reads the same in the other. Measured on 2026-12-19.
 - A run that takes history along saves it whole: where an account that can be read was not, as when
   plex.tv is away, nothing is saved or changed. An account no run can read is named. A series an account
   cannot see has nothing of it. Plex and Jellyfin answer 404 for one, and Emby 500 with an empty listing
