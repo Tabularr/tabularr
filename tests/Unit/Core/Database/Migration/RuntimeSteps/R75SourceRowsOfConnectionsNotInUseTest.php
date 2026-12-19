@@ -28,11 +28,11 @@ final class R75SourceRowsOfConnectionsNotInUseTest extends TestCase
 
         $owed = [];
         foreach (range(1, 8) as $title) {
-            $row = $main->querySingle("SELECT written_seq || '/' || detail FROM scan_owed_work_items WHERE reason = 'title-merge' AND subject_id = " . $title);
+            $row = $main->querySingle('SELECT generation || \'/\' || data_went FROM media_title_owed_merges WHERE media_title_id = ' . $title);
             $owed[$title] = is_string($row) ? $row : null;
         }
         self::assertSame(
-            [1 => '4/0', 2 => '4/0', 3 => '4/0', 4 => '4/0', 5 => '4/0', 6 => null, 7 => '3/1', 8 => null],
+            [1 => '1/0', 2 => '1/0', 3 => '1/0', 4 => '1/0', 5 => '1/0', 6 => null, 7 => '3/1', 8 => null],
             $owed,
             'Titles 1 to 5 rest on a Sonarr or Plex connection that is off, deleted, or missing, by a title, a season, or an episode, '
             . 'title 6 only on connections in use, title 7 was already owed, and title 8 only on a metadata provider that is off, which step 73 owed.',
@@ -66,11 +66,7 @@ final class R75SourceRowsOfConnectionsNotInUseTest extends TestCase
             'CREATE TABLE media_volumes (id INTEGER PRIMARY KEY, media_title_id INTEGER NOT NULL)',
             'CREATE TABLE media_entries (id INTEGER PRIMARY KEY, media_title_id INTEGER NOT NULL)',
             'CREATE TABLE metadataprovider_titles (id INTEGER PRIMARY KEY, media_title_id INTEGER NOT NULL, connection_id INTEGER NOT NULL, service TEXT NOT NULL)',
-            'CREATE TABLE scan_owed_sequences (name TEXT PRIMARY KEY, value INTEGER NOT NULL) WITHOUT ROWID',
-            "INSERT INTO scan_owed_sequences (name, value) VALUES ('scan_owed_work_items', 3)",
-            "CREATE TABLE scan_owed_work_items (id INTEGER PRIMARY KEY, reason TEXT NOT NULL, source TEXT NOT NULL DEFAULT '', subject_id INTEGER NOT NULL DEFAULT 0,
-                subject_path TEXT NOT NULL DEFAULT '', detail TEXT, attempts INTEGER NOT NULL DEFAULT 0, due_at TEXT, written_at TEXT NOT NULL, written_seq INTEGER NOT NULL,
-                UNIQUE (reason, source, subject_id, subject_path))",
+            'CREATE TABLE media_title_owed_merges (media_title_id INTEGER PRIMARY KEY, owed_at TEXT NOT NULL, generation INTEGER NOT NULL DEFAULT 1, data_went INTEGER NOT NULL DEFAULT 1)',
             ...$tables,
             "INSERT INTO connections (id, type, enabled, deleted_at) VALUES (1, 'sonarr', 0, NULL), (2, 'plex', 1, '2026-11-01 00:00:00'), (4, 'sonarr', 1, NULL), (5, 'plex', 1, NULL), (6, 'themoviedb', 0, NULL)",
             'INSERT INTO media_titles (id) VALUES (1), (2), (3), (4), (5), (6), (7), (8)',
@@ -81,7 +77,7 @@ final class R75SourceRowsOfConnectionsNotInUseTest extends TestCase
             "INSERT INTO mediamanager_volumes (media_volume_id, connection_id, service) VALUES (40, 1, 'sonarr'), (60, 4, 'sonarr')",
             "INSERT INTO mediaserver_entries (media_entry_id, connection_id, service) VALUES (50, 2, 'plex'), (61, 5, 'plex')",
             "INSERT INTO metadataprovider_titles (media_title_id, connection_id, service) VALUES (8, 6, 'themoviedb')",
-            "INSERT INTO scan_owed_work_items (reason, subject_id, detail, written_at, written_seq) VALUES ('title-merge', 7, '1', '2026-11-01 00:00:00', 3)",
+            "INSERT INTO media_title_owed_merges (media_title_id, owed_at, generation, data_went) VALUES (7, '2026-11-01 00:00:00', 3, 1)",
         ] as $sql) {
             self::assertTrue($main->exec($sql), $sql);
         }

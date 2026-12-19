@@ -39,7 +39,7 @@ final class V364MovedSongsKeepNoMergedLinks implements MigrationStep
 
     public function describe(): string
     {
-        return 'Taking out of the History of each song moved to its release\'s own track the track it shared with another release';
+        return 'Unlinking each song moved to its release\'s own track from the track it shared with another release';
     }
 
     /** @return Result<null> */
@@ -58,13 +58,13 @@ final class V364MovedSongsKeepNoMergedLinks implements MigrationStep
                    AND s.ended_at >= lv.created_at)",
         );
         if ($deleted === false) {
-            return Result::databaseFailure('Could not take the merged tracks out of the moved songs\' History: ' . $db->lastErrorMsg())->withCategory($category);
+            return Result::databaseFailure('Could not unlink the moved songs from the tracks they shared with another release: ' . $db->lastErrorMsg())->withCategory($category);
         }
         $count = $db->changes();
         if ($count > 0) {
-            $logger->info(sprintf('%d links that songs of another release left on the album\'s own tracks are no longer listed in their History.', $count), $category);
+            $logger->info(sprintf('%d links that songs of another release kept to the album\'s own tracks were taken out.', $count), $category);
         }
 
-        return Result::success('The moved songs keep no merged track in their History.', LogLevel::Debug)->withCategory($category);
+        return Result::success('The moved songs keep no link to a track they shared with another release.', LogLevel::Debug)->withCategory($category);
     }
 }

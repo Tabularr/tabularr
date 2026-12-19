@@ -19,7 +19,7 @@ use App\Core\Models\Result;
  * Before this version the merge read a provider's lowest connection whether it was on or not, so
  * such a title stored the text of a connection that the merge now passes over, as
  * {@see \App\MetadataProvider\Support\MetadataProviderWinningRow} rules. The debt goes into
- * the owed work ledger of the main database as a plain merge, the one that keeps a title, a year, and the IDs
+ * `main.media_title_owed_merges` as a plain merge, the one that keeps a title, a year, and the IDs
  * no source names any more, and the next scan, Clear Connection Data, or Prune History and Logs
  * repays it with no request to the provider. A title already owed keeps what it owes.
  */
@@ -39,21 +39,17 @@ final class R73ProviderRowsOfConnectionsNotInUse implements RuntimeMigrationStep
     {
         $category = LogCategory::forClass(self::class);
         $mainReady = (int) $main->querySingle("SELECT COUNT(*) FROM \"main\".sqlite_master WHERE type = 'table'
-            AND name IN ('connections', 'media_titles', 'metadataprovider_titles', 'scan_owed_work_items', 'scan_owed_sequences')") === 5;
+            AND name IN ('connections', 'media_titles', 'metadataprovider_titles', 'media_title_owed_merges')") === 4;
         if (!$mainReady) {
             return Result::success('The main database holds no provider rows to merge again.', LogLevel::Debug)->withCategory($category);
         }
-        // The runtime steps run once the main database is current, so the debt goes into its ledger
-        // with the next number of the ledger's sequence.
-        $bumped = $main->exec("UPDATE \"main\".\"scan_owed_sequences\" SET value = value + 1 WHERE name = 'scan_owed_work_items'");
-        $owed = $bumped && $main->exec(
-            "INSERT INTO \"main\".\"scan_owed_work_items\" (reason, source, subject_id, subject_path, detail, written_at, written_seq)
-             SELECT DISTINCT 'title-merge', '', p.media_title_id, '', '0', CURRENT_TIMESTAMP,
-                    (SELECT value FROM \"main\".\"scan_owed_sequences\" WHERE name = 'scan_owed_work_items')
+        $owed = $main->exec(
+            "INSERT INTO \"main\".\"media_title_owed_merges\" (media_title_id, owed_at, generation, data_went)
+             SELECT DISTINCT p.media_title_id, CURRENT_TIMESTAMP, 1, 0
                FROM \"main\".\"metadataprovider_titles\" p
               WHERE p.connection_id NOT IN (SELECT id FROM \"main\".\"connections\" WHERE enabled = 1 AND deleted_at IS NULL)
                 AND EXISTS (SELECT 1 FROM \"main\".\"media_titles\" mt WHERE mt.id = p.media_title_id)
-             ON CONFLICT(reason, source, subject_id, subject_path) DO NOTHING",
+             ON CONFLICT(media_title_id) DO NOTHING",
         );
         if (!$owed) {
             return Result::databaseFailure('Could not owe the merges of the titles a provider connection that is off holds: ' . $main->lastErrorMsg())->withCategory($category);

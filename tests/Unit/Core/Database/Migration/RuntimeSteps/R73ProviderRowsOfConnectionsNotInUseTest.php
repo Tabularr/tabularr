@@ -28,10 +28,10 @@ final class R73ProviderRowsOfConnectionsNotInUseTest extends TestCase
 
         $owed = [];
         foreach ([1, 2, 3, 4, 5] as $title) {
-            $row = $main->querySingle("SELECT written_seq || '/' || detail FROM scan_owed_work_items WHERE reason = 'title-merge' AND subject_id = " . $title);
+            $row = $main->querySingle('SELECT generation || \'/\' || data_went FROM media_title_owed_merges WHERE media_title_id = ' . $title);
             $owed[$title] = is_string($row) ? $row : null;
         }
-        self::assertSame([1 => '4/0', 2 => '4/0', 3 => '4/0', 4 => null, 5 => '3/1'], $owed, 'Titles 1 to 3 rest on a connection that is off, deleted, or missing, title 4 only on one in use, and title 5 already owed.');
+        self::assertSame([1 => '1/0', 2 => '1/0', 3 => '1/0', 4 => null, 5 => '3/1'], $owed, 'Titles 1 to 3 rest on a connection that is off, deleted, or missing, title 4 only on one in use, and title 5 already owed.');
         $main->close();
     }
 
@@ -53,15 +53,11 @@ final class R73ProviderRowsOfConnectionsNotInUseTest extends TestCase
             'CREATE TABLE connections (id INTEGER PRIMARY KEY, type TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, deleted_at TEXT)',
             'CREATE TABLE media_titles (id INTEGER PRIMARY KEY)',
             'CREATE TABLE metadataprovider_titles (id INTEGER PRIMARY KEY, media_title_id INTEGER NOT NULL, connection_id INTEGER NOT NULL, service TEXT NOT NULL)',
-            'CREATE TABLE scan_owed_sequences (name TEXT PRIMARY KEY, value INTEGER NOT NULL) WITHOUT ROWID',
-            "INSERT INTO scan_owed_sequences (name, value) VALUES ('scan_owed_work_items', 3)",
-            "CREATE TABLE scan_owed_work_items (id INTEGER PRIMARY KEY, reason TEXT NOT NULL, source TEXT NOT NULL DEFAULT '', subject_id INTEGER NOT NULL DEFAULT 0,
-                subject_path TEXT NOT NULL DEFAULT '', detail TEXT, attempts INTEGER NOT NULL DEFAULT 0, due_at TEXT, written_at TEXT NOT NULL, written_seq INTEGER NOT NULL,
-                UNIQUE (reason, source, subject_id, subject_path))",
+            'CREATE TABLE media_title_owed_merges (media_title_id INTEGER PRIMARY KEY, owed_at TEXT NOT NULL, generation INTEGER NOT NULL DEFAULT 1, data_went INTEGER NOT NULL DEFAULT 1)',
             "INSERT INTO connections (id, type, enabled, deleted_at) VALUES (1, 'themoviedb', 0, NULL), (2, 'themoviedb', 1, '2026-11-01 00:00:00'), (4, 'themoviedb', 1, NULL)",
             'INSERT INTO media_titles (id) VALUES (1), (2), (3), (4), (5)',
             "INSERT INTO metadataprovider_titles (media_title_id, connection_id, service) VALUES (1, 1, 'themoviedb'), (1, 4, 'themoviedb'), (2, 2, 'themoviedb'), (3, 3, 'themoviedb'), (4, 4, 'themoviedb'), (5, 1, 'themoviedb'), (9, 1, 'themoviedb')",
-            "INSERT INTO scan_owed_work_items (reason, subject_id, detail, written_at, written_seq) VALUES ('title-merge', 5, '1', '2026-11-01 00:00:00', 3)",
+            "INSERT INTO media_title_owed_merges (media_title_id, owed_at, generation, data_went) VALUES (5, '2026-11-01 00:00:00', 3, 1)",
         ] as $sql) {
             self::assertTrue($main->exec($sql), $sql);
         }

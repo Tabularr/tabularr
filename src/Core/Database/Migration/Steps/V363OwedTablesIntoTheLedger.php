@@ -16,7 +16,7 @@ use App\Core\Models\Result;
 /**
  * v362 to v363: the owed work of five tables of the main database moves into the owed work ledger
  * `scan_owed_work_items`, each table as a reason of its own, and the tables go with their indexes
- * and triggers, as docs/DATABASE.md "The owed work ledger" says.
+ * and triggers, as docs/LIBRARY_SCAN_CONTRACT.md "The owed work ledger" says.
  *
  * The titles owed a merge, `media_title_owed_merges`, become rows of the reason `title-merge` whose
  * detail says whether data went. The connections whose titles are not yet owed a merge,

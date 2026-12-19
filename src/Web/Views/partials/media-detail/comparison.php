@@ -86,7 +86,9 @@ foreach ($table->rows as $row) {
     <?php if ($table->rows === []): ?>
         <?= EmptyState::line('No files to compare.') ?>
     <?php else: ?>
-        <table class="data-table data-table--sm data-table--pan data-table--sticky<?= $opensFiles ? ' data-table--hover data-table--select' : '' ?>">
+        <?php // A table with release rows is grouped, so its head and the release rows alternate as every grouped table's do. ?>
+        <?php $grouped = array_any($table->rows, static fn(array $row): bool => $row['releaseEdition'] !== ''); ?>
+        <table class="data-table data-table--sm data-table--pan data-table--sticky<?= $grouped ? ' data-table--grouped' : '' ?><?= $opensFiles ? ' data-table--hover data-table--select' : '' ?>">
             <thead>
             <tr>
                 <?php if ($table->hasCodes): ?><th><?= ViewEscape::escape($table->codeLabel) ?></th><?php endif; ?>
