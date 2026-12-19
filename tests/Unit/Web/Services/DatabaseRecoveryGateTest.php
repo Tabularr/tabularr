@@ -286,6 +286,9 @@ final class DatabaseRecoveryGateTest extends TestCase
         self::assertSame(422, $response->getStatusCode());
         self::assertStringContainsString('The last choice did not finish', $response->getBody());
         self::assertStringContainsString('No backup named backup_gone.db', $response->getBody());
+        // The page lists every backup, so a backup that is damaged is no reason to press again
+        // on the same one.
+        self::assertStringContainsString('To try again, choose a backup and then Restore Backup.', $response->getBody());
     }
 
     /**
@@ -494,6 +497,7 @@ final class DatabaseRecoveryGateTest extends TestCase
             new DatabaseFileInspector($logger),
             DatabaseRecoveryLock::in($this->dir . '/runtime'),
             new BackupFileProbe(new DatabaseFileInspector($logger)),
+            new \App\Core\Database\Migration\MigrationState($this->dir . '/runtime/' . \App\Core\Database\Migration\MigrationState::FILE_NAME),
         );
         $record = BackgroundRestore::in($this->dir . '/runtime');
         $run = new BackgroundRestoreRun($record, $this->codes, $this->account, new ResultHandler($logger));

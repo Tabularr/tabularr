@@ -26,6 +26,12 @@ use App\Core\Utils\ByteFormatter;
  *
  * The warning past half the limit is written while the update goes on, so the log and the Events
  * page of a library that comes close to the limit show it before an update runs out.
+ *
+ * A step's peak heap is the most memory the update's values held while the step ran, which
+ * counts what earlier steps left alive and what the step itself made. It is not the memory PHP
+ * holds for them, because PHP keeps the pages of a step's freed rows while a few values made
+ * beside them live on, and then every later step reported the figure of the step that made
+ * them, and passed half of the limit with it, which named steps that used next to nothing.
  */
 final class StepWatch
 {
@@ -123,7 +129,7 @@ final class StepWatch
             $this->reserve = null;
             $this->current = null;
         }
-        $this->report($step, memory_get_peak_usage(true), (hrtime(true) - $started) / 1e9);
+        $this->report($step, memory_get_peak_usage(), (hrtime(true) - $started) / 1e9);
 
         return $result;
     }

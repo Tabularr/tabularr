@@ -43,7 +43,7 @@ A beta works and is meant to be used, but it is still changing. Every version is
 
 When the database needs converting, Tabularr shows the progress instead of its pages, and opens by itself once it is done. A large library takes longer. Leave the computer on until it finishes.
 
-Before it converts the database, Tabularr backs it up in the backup folder, as a scheduled backup does, with a name that starts with `pre_update_` and says which version made it and which schema version it was made from. The backup holds a copy of `config.json` too. Tabularr checks the copy before it converts anything. Five minutes after the update has finished, {task:54e25720} compresses it when {setting:backups.compress} is on, and the {page:Tasks} shows when it starts and then how far it is. Tabularr keeps the newest of these backups outside *Retention Count* until the next update makes another, and {page:Settings.Backups} marks it *Kept*, because it is the backup an older version offers to restore when you go back. When the backup before the update cannot be made, for example because the disk that holds the database is full, Tabularr changes nothing and shows *The database was not updated* with the reason in place of its pages. Free up space on that disk, and Tabularr tries the backup again about every two minutes and then converts the database. You can also install the version you had before, which starts as it did, because nothing was changed.
+Before it converts the database, Tabularr backs it up in the backup folder, as a scheduled backup does, with a name that starts with `pre_update_` and says which version made it and which schema version it was made from. The backup holds a copy of `config.json` too, and Tabularr also keeps `config.json` as it was beside the backup, under the same name with `.config.json` at its end, which you put back when you go back to an older version. Tabularr checks the copy of the database before it converts anything. Five minutes after the update has finished, {task:54e25720} compresses it when {setting:backups.compress} is on, and the {page:Tasks} shows when it starts and then how far it is. Tabularr keeps the newest of these backups outside *Retention Count* until the next update makes another, and {page:Settings.Backups} marks it *Kept*, because it is the backup an older version offers to restore when you go back. When the backup before the update cannot be made, for example because the disk that holds the database is full, Tabularr changes nothing and shows *The database was not updated* with the reason in place of its pages. Free up space on that disk, and Tabularr tries the backup again about every two minutes and then converts the database. You can also install the version you had before, which starts as it did, because nothing was changed.
 
 A backup of your own, with *Create Backup* on {page:Settings.Backups}, is still a good idea before a large update, because you choose when it is made and how long it is kept.
 
@@ -88,6 +88,51 @@ Install the older version over the newer one, the way your system installs an ol
 | Podman | In the quadlet, change the tag of the image on its Image line to `<version>`, then run `systemctl --user daemon-reload` and then `systemctl --user restart tabularr` |
 
 After an update that only changed the last number, that is all, because the database is the same.
+
+After an update that changed the middle or the first number, the newer version may also have changed the settings file, `config.json`, and an older version stops partway through its install when it finds one a newer version wrote. So put back the copy of `config.json` from before the update first, and then install the older version. Before the update changed anything, Tabularr kept that copy in the backup folder, beside the backup of the database, with the same name and `.config.json` at its end. The commands below put back the newest copy for the usual data folders. Run them before you install the older version.
+
+<!-- tabs -->
+<!-- tab Linux -->
+
+`sudo` asks for your password and shows nothing as you type it. The first command stops Tabularr, so it cannot write the settings file again before the older version is installed.
+
+```console title="Terminal"
+$ sudo systemctl stop tabularr
+$ sudo sh -c 'cp "$(ls -t /var/lib/tabularr/backups/pre_update_*.config.json | head -n 1)" /var/lib/tabularr/config.json'
+```
+
+<!-- tab Windows -->
+
+```powershell title="PowerShell as administrator"
+$copy = Get-ChildItem C:\ProgramData\Tabularr\backups\pre_update_*.config.json | Sort-Object LastWriteTime | Select-Object -Last 1
+Copy-Item -LiteralPath $copy.FullName -Destination C:\ProgramData\Tabularr\config.json
+```
+
+<!-- tab Mac -->
+
+Quit Tabularr from its menu bar icon first.
+
+```console title="Terminal"
+$ cp "$(ls -t ~/Library/Application\ Support/Tabularr/backups/pre_update_*.config.json | head -n 1)" ~/Library/Application\ Support/Tabularr/config.json
+```
+
+<!-- tab Docker -->
+
+Run it while the newer version's container still runs, before you change the tag of the image.
+
+```console title="Terminal"
+$ docker exec tabularr sh -c 'cp "$(ls -t /data/backups/pre_update_*.config.json | head -n 1)" /data/config.json'
+```
+
+<!-- tab Rootless Podman -->
+
+Run it while the newer version's container still runs, before you change the tag of the image.
+
+```console title="Terminal"
+$ podman exec tabularr sh -c 'cp "$(ls -t /data/backups/pre_update_*.config.json | head -n 1)" /data/config.json'
+```
+
+<!-- /tabs -->
 
 After an update that changed the middle or the first number, the newer version changed the database or the settings file, `config.json`, and the older version cannot read them. It changes nothing by itself, and shows *This Data Comes from a Newer Version* in place of its pages. The page names the backup Tabularr made just before the update changed the database, and says when it was made and by which update. It offers to restore that backup:
 
