@@ -55,7 +55,7 @@ final class LookForNewOrdersSystemTaskTest extends EpisodeOrderDatabaseTest
         $ran = $this->runWith([1]);
 
         self::assertTrue($ran->isSuccess());
-        self::assertSame('The orders came from TMDB and TVDB. Tabularr did not ask Plex to refresh the show, because Allow Setting Episode Orders is off in its connection. 1 series fetched again.', $ran->getMessage());
+        self::assertSame('The orders came from TMDB and TVDB. Tabularr did not ask Plex for a metadata refresh of the show, because Allow Setting Episode Orders is off in its connection. 1 series fetched again.', $ran->getMessage());
         self::assertSame([1], $this->fetched);
         self::assertSame([], $this->orders->asked, 'Without the permission Plex is not asked to refresh.');
         self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_order_reads'), 'The series is read again either way.');
@@ -65,7 +65,7 @@ final class LookForNewOrdersSystemTaskTest extends EpisodeOrderDatabaseTest
         $this->keepARead();
         $ran = $this->runWith([1]);
         self::assertTrue($ran->isSuccess());
-        self::assertStringStartsWith('The orders came from TMDB and TVDB. Tabularr asked Plex to refresh one show.', $ran->getMessage());
+        self::assertStringStartsWith('The orders came from TMDB and TVDB. Tabularr asked Plex for a metadata refresh of one show.', $ran->getMessage());
         self::assertSame(['refresh 900'], $this->orders->asked);
         self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_order_reads'));
         $outcome = $ran->getValue();
@@ -93,9 +93,9 @@ final class LookForNewOrdersSystemTaskTest extends EpisodeOrderDatabaseTest
 
     public function testTheClosingSentenceSaysWhatBecameOfTheRefresh(): void
     {
-        self::assertStringContainsString('Tabularr asked Plex to refresh 2 shows.', LookForNewOrdersSystemTask::sentence('Plex', 0, 2, true, []));
-        self::assertSame('Plex did not take the request to refresh the show. Plex did not answer.', LookForNewOrdersSystemTask::sentence('Plex', 0, 0, true, ['Plex did not answer.']));
-        self::assertSame('Tabularr did not ask Plex to refresh the show, because Allow Setting Episode Orders is off in its connection.', LookForNewOrdersSystemTask::sentence('Plex', 0, 0, false, []));
+        self::assertStringContainsString('Tabularr asked Plex for a metadata refresh of 2 shows.', LookForNewOrdersSystemTask::sentence('Plex', 0, 2, true, []));
+        self::assertSame('Plex did not take the request for a metadata refresh of the show. Plex did not answer.', LookForNewOrdersSystemTask::sentence('Plex', 0, 0, true, ['Plex did not answer.']));
+        self::assertSame('Tabularr did not ask Plex for a metadata refresh of the show, because Allow Setting Episode Orders is off in its connection.', LookForNewOrdersSystemTask::sentence('Plex', 0, 0, false, []));
         self::assertStringStartsWith('The orders came from TMDB.', LookForNewOrdersSystemTask::sentence('Plex', 2, 0, true, [], ['TMDB']), 'A series that only TMDB holds names TMDB alone.');
     }
 
@@ -107,10 +107,10 @@ final class LookForNewOrdersSystemTaskTest extends EpisodeOrderDatabaseTest
     public function testTheClosingSentenceNamesTheServerTheRunAsked(): void
     {
         self::assertSame(
-            'Tabularr asked Jellyfin to refresh 4 shows. Jellyfin takes a few seconds for each one, so an order it adds after that shows when you press Read Again from Jellyfin or open the dialog again.',
+            'Tabularr asked Jellyfin for a metadata refresh of 4 shows. Jellyfin takes a few seconds for each one, so an order it adds after that shows when you press Read Again from Jellyfin or open the dialog again.',
             LookForNewOrdersSystemTask::sentence('Jellyfin', 0, 4, true, []),
         );
-        self::assertSame('Tabularr did not ask Emby to refresh the show, because Allow Setting Episode Orders is off in its connection.', LookForNewOrdersSystemTask::sentence('Emby', 0, 0, false, []));
+        self::assertSame('Tabularr did not ask Emby for a metadata refresh of the show, because Allow Setting Episode Orders is off in its connection.', LookForNewOrdersSystemTask::sentence('Emby', 0, 0, false, []));
     }
 
     /**
