@@ -1075,6 +1075,77 @@ describe("new-subtitles", () => {
         });
     });
 
+    describe("the counts of the Alerts menu", () => {
+        /** The menu the server draws with its counts, as `GET /partials/new-subtitles/alerts` answers. */
+        const answered = (count) => `<div id="ns-alerts" data-combo="${JSON.stringify({options: [
+            {value: "", label: "All", badge: "1"},
+            {value: "audio_not_checked", label: "Audio Not Checked", badge: String(count)},
+        ]}).replaceAll('"', "&quot;")}" data-counts-url="/partials/new-subtitles/alerts?status=waiting"></div>`;
+
+        /** @type {ReturnType<typeof vi.fn>} */
+        let setOptions;
+        /** @type {Array<(html: string) => void>} */
+        let replies;
+
+        beforeEach(() => {
+            replies = [];
+            setOptions = vi.fn();
+            vi.mocked(getComboboxFromElement).mockReturnValue(/** @type {any} */ ({setOptions}));
+            vi.stubGlobal("fetch", vi.fn(() => new Promise((resolve) => {
+                replies.push((html) => resolve({ok: true, text: () => Promise.resolve(html)}));
+            })));
+            document.body.innerHTML = answered(1);
+        });
+
+        afterEach(() => {
+            vi.unstubAllGlobals();
+            vi.mocked(getComboboxFromElement).mockReset();
+        });
+
+        const open = () => document.getElementById("ns-alerts")?.dispatchEvent(new CustomEvent("combobox-open", {bubbles: true}));
+        const settle = async () => {
+            for (let i = 0; i < 5; i++) {
+                await Promise.resolve();
+            }
+        };
+
+        it("reads the counts again each time the menu opens and shows them in the open menu", async () => {
+            open();
+            expect(fetch).toHaveBeenCalledTimes(1);
+            expect(vi.mocked(fetch).mock.calls[0][0]).toBe("/partials/new-subtitles/alerts?status=waiting");
+
+            replies.shift()?.(answered(0));
+            await settle();
+            expect(setOptions).toHaveBeenCalledTimes(1);
+            expect(setOptions.mock.calls[0][0][1]).toMatchObject({value: "audio_not_checked", badge: "0"});
+
+            open();
+            expect(fetch).toHaveBeenCalledTimes(2);
+            replies.shift()?.(answered(0));
+            await settle();
+        });
+
+        it("asks once while a read of the counts is on its way", async () => {
+            open();
+            open();
+            expect(fetch).toHaveBeenCalledTimes(1);
+            replies.shift()?.(answered(0));
+            await settle();
+            open();
+            expect(fetch).toHaveBeenCalledTimes(2);
+            replies.shift()?.(answered(0));
+            await settle();
+        });
+
+        it("leaves a menu another list replaced meanwhile as it is", async () => {
+            open();
+            document.body.innerHTML = answered(3);
+            replies.shift()?.(answered(0));
+            await settle();
+            expect(setOptions).not.toHaveBeenCalled();
+        });
+    });
+
     describe("the rows not read yet", () => {
         /** @type {Array<() => void>} */
         let answers = [];
@@ -1203,6 +1274,19 @@ describe("new-subtitles", () => {
 
             expect(ajax).toHaveBeenCalledTimes(1);
             expect(ajax.mock.calls[0][2].values["ids[]"]).toEqual(["101"]);
+        });
+
+        it("draws again every row a check's end names, the other rows of its video included, and no other row", async () => {
+            document.body.innerHTML = `<div id="new-subtitles">
+                <div class="ns-row" data-new-subtitle-row data-id="101" data-speech-wait><input type="checkbox" class="ns-select" value="101"></div>
+                <div class="ns-row" data-new-subtitle-row data-id="102"><input type="checkbox" class="ns-select" value="102"></div>
+                <div class="ns-row" data-new-subtitle-row data-id="103"><input type="checkbox" class="ns-select" value="103"></div>
+                <div id="new-subtitles-sink"></div></div>`;
+
+            followDownloadReads(new CustomEvent("new-subtitles-read", {detail: {rows: [101, 102], checked: true}}));
+
+            expect(ajax).toHaveBeenCalledTimes(1);
+            expect(ajax.mock.calls[0][2].values["ids[]"]).toEqual(["101", "102"]);
         });
 
         it("draws again the rows Read New Subtitles read, so each shows its alerts without a reload", async () => {
