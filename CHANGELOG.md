@@ -1140,8 +1140,9 @@ All notable changes to this project are documented here. The format follows
   case.** An ext4 folder with the casefold attribute, a CIFS share, and an NTFS disk mounted on
   Linux find a folder in any case, but a run that named such a folder in another case than the disk
   holds read the library under the spelling it was given and found none of the files the library
-  stores. Such a folder now takes the spelling its parent folder lists, when the parent lists no
-  folder of the exact spelling and exactly one that differs only in case.
+  stores, and a run that walked the folder listed each of its files as a new file of the library.
+  Such a folder now takes the spelling its parent folder lists, when the parent lists no folder of
+  the exact spelling and exactly one that differs only in case.
 - **Tasks — Staged Files counts a file a task adds beside its original as added.** A row of
   Convert Embedded Picture Subtitles to SRT Files read like 3.58 GB to 69.35 KB, 0%, and the page's
   Originals and Change counted every video as replaced, although Accept adds the SRT file beside its
