@@ -204,7 +204,10 @@ IDs bounds it or the class has an entry with its reason, and `SchemaStepMemoryTe
 step in a child process under that limit on two generated databases, one four times the size of
 the other, and fails a step whose peak heap grows with the library. The runner logs each step's
 time and peak heap beside the limit, and a step that passes half the limit writes a warning that
-becomes a row on the Events page, while the update goes on.
+becomes a row on the Events page, while the update goes on. A step's peak heap is the most memory
+the update's values held while it ran, not the memory PHP holds for them, because PHP keeps the
+pages of a step's freed rows while a few values made beside them live on, so that figure stays
+at the size of the largest step and would name every later step too.
 
 A step's `describe()` is its name, which says what Tabularr is doing while the step runs. The
 Updating the Database page shows it after "Step N of M:" while the step runs and after "Failed

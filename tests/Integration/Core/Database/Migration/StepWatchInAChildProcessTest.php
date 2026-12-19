@@ -44,8 +44,10 @@ final class StepWatchInAChildProcessTest extends TestCase
 
     /**
      * The warning names only the step that passed half of the limit, so a step after it that held
-     * next to nothing logs its figure without a warning. The child runs under 64 MB here, because
-     * the process itself holds more than half of 32 MB before any step runs.
+     * next to nothing logs a figure of its own without a warning, although PHP still holds the
+     * pages the first step's rows stood on, because the first step kept a few of its rows. The
+     * child runs under 64 MB here, because the process itself holds more than half of 32 MB before
+     * any step runs.
      */
     public function testOnlyTheStepThatHeldMoreThanHalfIsWarnedAbout(): void
     {
@@ -56,7 +58,9 @@ final class StepWatchInAChildProcessTest extends TestCase
         self::assertCount(1, $warnings, json_encode($lines) ?: '');
         self::assertStringContainsString('(schema v355)', (string) $warnings[0]['message']);
         $infos = array_values(array_filter($lines, static fn(array $line): bool => $line['level'] === 'Info'));
-        self::assertStringStartsWith('Schema step to v356 (A step that holds next to nothing) took ', (string) ($infos[1]['message'] ?? ''));
+        self::assertMatchesRegularExpression('/^Schema step to v356 \\(A step that holds next to nothing\\) took [\\d.]+ s, and its peak heap was (\\d+) MB/', (string) ($infos[1]['message'] ?? ''));
+        preg_match('/peak heap was (\\d+) MB/', (string) ($infos[1]['message'] ?? ''), $small);
+        self::assertLessThan(28, (int) ($small[1] ?? 99), (string) ($infos[1]['message'] ?? ''));
     }
 
     public function testAStepThatRunsOutOfMemoryIsNamedInTheLogAndTheRecord(): void

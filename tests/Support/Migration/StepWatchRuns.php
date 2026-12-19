@@ -19,7 +19,7 @@ use Tests\Support\Logging\SpyLogger;
  * Runs one step under the real {@see StepWatch} in a child process, as the update runs a schema
  * step: `half` holds a little more than half of the memory_limit and lets it go, `out` holds
  * memory until PHP stops the process, `half-then-small` runs a step that holds next to nothing
- * after the `half` step, `far` asks for four times the limit at once, and `time`
+ * after a step that held more than half in small rows and kept a few of them, `far` asks for four times the limit at once, and `time`
  * runs until PHP's time limit stops it. The watch's failure goes to a {@see MigrationState} file,
  * and the log lines are printed as JSON lines, the last one from PHP's shutdown.
  */
@@ -39,6 +39,9 @@ final class StepWatchRuns
             self::print($logger);
         });
         $step = new class ($mode) implements MigrationStep {
+            /** @var list<string> What a step keeps after it ends. */
+            public static array $kept = [];
+
             public function __construct(private readonly string $mode) {}
 
             public function targetVersion(): int
@@ -69,8 +72,21 @@ final class StepWatchRuns
                 }
                 $held = [];
                 $limit = (int) ini_get('memory_limit') * 1024 * 1024;
-                while ($this->mode === 'out' || memory_get_usage(true) < $limit * 0.6) {
-                    $held[] = str_repeat('x', 1024 * 1024);
+                while ($this->mode === 'out' || memory_get_usage() < $limit * 0.6) {
+                    if ($this->mode === 'half-then-small') {
+                        // Rows of a few hundred bytes, one of each 512 kept after the step, as a
+                        // step's statements and caches outlive it, which keeps PHP holding the
+                        // pages the rest stood on.
+                        for ($row = 0; $row < 1024; $row++) {
+                            $held[] = str_repeat('x', 400);
+                        }
+                        self::$kept[] = $held[array_key_last($held) - 511];
+                        self::$kept[] = $held[array_key_last($held)];
+                    } else {
+                        // Pieces of 256 KB, which PHP packs seven to its 2 MB chunk, where a piece
+                        // of 1 MB took a chunk of its own.
+                        $held[] = str_repeat('x', 256 * 1024);
+                    }
                 }
                 unset($held);
 
