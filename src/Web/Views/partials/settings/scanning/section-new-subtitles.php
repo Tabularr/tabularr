@@ -182,7 +182,7 @@ $feature = static fn(string $key): FeatureSetting => Feature::NewSubtitles->sett
         <div class="settings-row"<?= $adv('speech_profiles.max_mb') ?> data-setting-key="speech_profiles.max_mb">
             <div class="settings-row-key">
                 <strong>Most Space for Audio Readings</strong>
-                <span class="settings-row-desc">Past this size, the audio readings used longest ago are deleted first, and the same for the waveforms, which have a space of this size of their own. An audio reading takes about 255 KB for each hour of video, and a waveform at most 360 KB for each hour.</span>
+                <span class="settings-row-desc">Past this size, the audio readings and the waveforms used longest ago are deleted first, both counted together. An audio reading takes about 255 KB for each hour of video, and a waveform at most 360 KB for each hour.</span>
             </div>
             <div class="settings-row-value">
                 <div class="control-affix control-affix--with-unit">

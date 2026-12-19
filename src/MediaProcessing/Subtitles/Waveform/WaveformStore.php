@@ -27,8 +27,9 @@ use App\Core\Utils\RowCast;
  * so a replaced or edited file is read again, and only for the audio track it was read from, so a
  * subtitle in another language that draws another track reads that track and keeps it in place
  * of the first. {@see prune()} drops the waveforms not shown for
- * Audio Reading Retention's days, those of files gone from the library, and, past Most Space for
- * Audio Readings, the least recently shown first, as the speech profiles are kept.
+ * Audio Reading Retention's days and those of files gone from the library, and
+ * {@see \App\MediaProcessing\Subtitles\Speech\AudioReadingSpace} drops the least recently shown
+ * past Most Space for Audio Readings, which the waveforms share with the speech profiles.
  */
 class WaveformStore
 {
@@ -118,18 +119,15 @@ class WaveformStore
     }
 
     /**
-     * Drops the waveforms not shown for Audio Reading Retention's days, those of files gone from
-     * the library, and then, while the rest take more than Most Space for Audio Readings, the
-     * least recently shown, in one transaction.
+     * Drops the waveforms not shown for Audio Reading Retention's days and those of files gone
+     * from the library, in one transaction.
      *
      * @return Result<int> How many waveforms it dropped.
      */
     public function prune(int $now): Result
     {
         $before = DbClock::fromTimestamp($now - $this->config->settingInt('speech_profiles.keep_days') * 86_400);
-        $maxBytes = $this->config->settingInt('speech_profiles.max_mb') * 1024 * 1024;
-
-        return $this->transactions->runSavepoint(function () use ($before, $maxBytes): Result {
+        return $this->transactions->runSavepoint(function () use ($before): Result {
             $old = $this->runner->execute(
                 'DELETE FROM runtime.cache_waveforms WHERE used_at < :before',
                 [':before' => [$before, SQLITE3_TEXT]],
@@ -149,20 +147,7 @@ class WaveformStore
             if ($gone->isFailure()) {
                 return $gone;
             }
-            $over = $this->runner->execute(
-                'DELETE FROM runtime.cache_waveforms WHERE media_file_id IN (
-                    SELECT media_file_id FROM (
-                        SELECT media_file_id, SUM(length(levels)) OVER (ORDER BY used_at DESC, media_file_id DESC) AS kept
-                          FROM runtime.cache_waveforms)
-                     WHERE kept > :max)',
-                [':max' => [$maxBytes, SQLITE3_INTEGER]],
-                'Drop the least recently shown waveforms past the size to keep',
-                self::category(),
-            );
-            if ($over->isFailure()) {
-                return $over;
-            }
-            $dropped = $old->getValue() + $gone->getValue() + $over->getValue();
+            $dropped = $old->getValue() + $gone->getValue();
 
             return Result::successWithInt($dropped, 'Dropped ' . $dropped . ' waveform(s).', LogLevel::Debug)->withCategory(self::category());
         }, 'waveforms');

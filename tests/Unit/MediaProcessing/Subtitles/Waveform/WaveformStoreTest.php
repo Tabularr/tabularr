@@ -32,6 +32,7 @@ final class WaveformStoreTest extends TestCase
     private WaveformStore $store;
     private int $keepDays = 90;
     private int $maxMb = 1024;
+    private \App\MediaProcessing\Subtitles\Speech\AudioReadingSpace $space;
 
     protected function setUp(): void
     {
@@ -51,6 +52,7 @@ final class WaveformStoreTest extends TestCase
             default => self::fail('The store reads no other setting, but read ' . $key . '.'),
         });
         $this->store = new WaveformStore($main, self::createStub(LoggerInterface::class), new SqliteRunnerFactory(), $config);
+        $this->space = new \App\MediaProcessing\Subtitles\Speech\AudioReadingSpace($main, self::createStub(LoggerInterface::class), new SqliteRunnerFactory(), $config);
     }
 
     protected function tearDown(): void
@@ -128,6 +130,7 @@ final class WaveformStoreTest extends TestCase
         $this->usedAt(3, $now - 2 * self::DAY);
 
         self::assertTrue($this->store->prune($now)->isSuccess());
+        self::assertTrue($this->space->prune()->isSuccess(), 'The store leaves the size to the space it shares with the speech profiles.');
 
         self::assertSame([2, 3], $this->ids(), 'The two most recently shown waveforms fit in 1 MB, and the third is dropped.');
     }
