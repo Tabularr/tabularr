@@ -111,4 +111,8 @@ return [
     ['name' => 'Local Network Only', 'sentence' => 'Local Network Only refuses no visitor here', 'why' => 'It is the title of a health issue, which the standard writes plain.'],
     ['name' => ['Edit', 'Staged Files'], 'sentence' => 'Correct it in the Edit step, then accept it on the Staged Files page', 'why' => 'It is the tooltip of a status of New Subtitles, and a tooltip shows no mark.'],
     ['name' => 'Custom Executable Paths', 'sentence' => ', under Custom Executable Paths.', 'why' => 'A terminal prints the report of the packages a Linux install needs, and a terminal shows no mark.'],
+
+    // Descriptions of the options of a task that a script copies, which Run Task marks itself.
+    ['name' => ['Subtitles', 'Audio and Subtitles'], 'sentence' => 'Subtitles compares only the subtitle tracks, and Audio and Subtitles compares both', 'why' => "It is the description of an option of a task that a script copies, which may not use NameMark, and Run Task marks the names of the task's options and choices in it."],
+    ['name' => ['Score Target', 'Fixed Score'], 'sentence' => 'when Score Target is Fixed Score', 'why' => "It is the description of an option of a task that a script copies, which may not use NameMark, and Run Task marks the names of the task's options and choices in it."],
 ];

@@ -16,7 +16,6 @@ use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
-use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
@@ -62,7 +61,7 @@ use App\Tasks\Facts\LiveFileQuery;
             'key'         => 'tracks_to_compare',
             'type'        => 'select',
             'label'       => 'Tracks to Compare',
-            'description' => 'Audio compares only the audio tracks with the video, ' . NameMark::OPEN . 'Subtitles' . NameMark::CLOSE . ' compares only the subtitle tracks, and ' . NameMark::OPEN . 'Audio and Subtitles' . NameMark::CLOSE . ' compares both.',
+            'description' => 'Audio compares only the audio tracks with the video, Subtitles compares only the subtitle tracks, and Audio and Subtitles compares both.',
             'options'     => [
                 ['value' => self::TRACKS_BOTH, 'label' => 'Audio and Subtitles'],
                 ['value' => self::TRACKS_AUDIO, 'label' => 'Audio'],

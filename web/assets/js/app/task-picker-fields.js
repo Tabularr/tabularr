@@ -5,7 +5,7 @@
 import {countText} from "app/count-formatter";
 import {calloutHtml} from "app/callout";
 import {unitFor} from "app/control-affix";
-import {escapeHtml, markedHtml} from "app/core";
+import {escapeHtml, markedHtml, optionNameHtml} from "app/core";
 import {taskKey as roleKey} from "app/dom";
 import {getCombobox} from "app/combobox";
 import {dateFieldHtml} from "app/date-field";
@@ -579,7 +579,7 @@ function optionDescriptionHtml(field) {
     const escaped = namedHtml(String(field.description || ""), field.names);
     const key = fieldKey(field);
     const setting = settingReference(isMasterField(field) ? key : (field.suggest === "extension" ? "include_extensions" : ""));
-    const html = linkSettingNames(setting ? escaped.replace(escapeHtml(setting.text), () => setting.html) : escaped);
+    const html = linkSettingNames(setting ? linkOnce(escaped, escapeHtml(setting.text), setting.html) : escaped);
     const warning = String(field.warning || "");
     const help = field.help && typeof field.help === "object" ? learnMoreHtml(String(field.help.topic ?? ""), String(field.help.label ?? "")) : "";
     const text = warning === "" ? html : `${html} <i class="${iconClasses("status-warning")} caveat-icon" aria-hidden="true"></i>${linkSettingNames(namedHtml(warning, field.names))}`;
@@ -624,7 +624,21 @@ function markOptionNames(escaped, names) {
  */
 function linkSettingNames(escaped) {
     const names = /** @type {Record<string, string>} */ (window.mediaUiBootstrap?.settingNameReferences ?? {});
-    return Object.entries(names).reduce((html, [name, link]) => html.split(escapeHtml(name)).join(link), escaped);
+    return Object.entries(names).reduce((html, [name, link]) => html.split(optionNameHtml(name))
+        .map((piece) => piece.split(escapeHtml(name)).join(link)).join(link), escaped);
+}
+
+/**
+ * Replaces the first settings page the escaped text names with its link. A page the server marked
+ * as a name is replaced with its mark, because the link is a name of its own.
+ * @param {string} escaped
+ * @param {string} page the page's escaped text
+ * @param {string} link
+ * @returns {string}
+ */
+function linkOnce(escaped, page, link) {
+    const marked = `<span class="option-name">${page}</span>`;
+    return escaped.includes(marked) ? escaped.replace(marked, () => link) : escaped.replace(page, () => link);
 }
 
 /**

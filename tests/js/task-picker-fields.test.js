@@ -97,6 +97,22 @@ describe('an option or a choice named in an option description', () => {
     });
 });
 
+describe('a settings page the server marked in an option description', () => {
+    it('is the link to the page alone, outside any name, and a marked setting is its link too', () => {
+        const host = render({options_schema: [{
+            key: 'include_extensions', type: 'tag-input', label: 'Include Extensions', group: 'master',
+            description: 'The extension groups are defined on the \u2061Settings \u2192 Scanning\u2062 page, and \u2061Skip Hidden Paths\u2062 hides more.',
+        }]});
+        const desc = host.querySelector('.option-row-desc');
+        const links = [...desc.querySelectorAll('.reference-link')];
+
+        expect(links.map((a) => a.textContent)).toEqual(['Scanning', 'Skip Hidden Paths']);
+        expect(links.every((a) => a.closest('.option-name') === null)).toBe(true);
+        expect(desc.querySelectorAll('.option-name')).toHaveLength(0);
+        expect(desc.textContent).toBe('The extension groups are defined on the Settings \u2192 Scanning page, and Skip Hidden Paths hides more.');
+    });
+});
+
 describe('a name the server marked in an option description', () => {
     it('is set in semibold as a name once, and the option names around it are still marked', () => {
         const host = render({options_schema: [{

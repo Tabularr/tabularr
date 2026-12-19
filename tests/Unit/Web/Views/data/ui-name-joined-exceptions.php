@@ -14,5 +14,6 @@ declare(strict_types=1);
 return [
     ['name' => 'Settings → Metadata', 'sentence' => 'in the Options section of Settings → Metadata in Radarr', 'why' => 'It is a page of Radarr, which Tabularr does not draw.'],
     ['name' => ['Format', 'Bitrate'], 'sentence' => 'Format: , CodecID: , Bitrate: ', 'why' => 'They are the fields of a debug log line, which name what MediaInfo read of a track.'],
+    ['name' => 'Settings → Scanning', 'sentence' => 'compares none. Settings → Scanning defines the groups.', 'why' => 'It is the description of an option of a task that a script copies, which may not use NameMark, and Run Task draws the page in it as its link.'],
     ['name' => 'Libraries', 'sentence' => 'Get Latest from All Libraries', 'why' => 'It is the title of a task, which the task list draws as its name.'],
 ];

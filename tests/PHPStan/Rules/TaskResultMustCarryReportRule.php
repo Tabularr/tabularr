@@ -362,7 +362,8 @@ final class TaskResultMustCarryReportRule implements Rule
 
     /**
      * Whether a failure message's first line is fixed text: a literal, a constant, or a
-     * concatenation whose parts up to the first line break are literals or constants.
+     * concatenation whose parts up to the first line break are literals or constants. A name the
+     * text marks through `NameMark::fromStars()` or `NameMark::of()` is read as the text it marks.
      */
     private function hasFixedFirstLine(?Expr $message): bool
     {
@@ -389,9 +390,16 @@ final class TaskResultMustCarryReportRule implements Rule
     /** @return list<Expr> */
     private function concatParts(Expr $expr): array
     {
-        return $expr instanceof Concat
-            ? [...$this->concatParts($expr->left), ...$this->concatParts($expr->right)]
-            : [$expr];
+        if ($expr instanceof Concat) {
+            return [...$this->concatParts($expr->left), ...$this->concatParts($expr->right)];
+        }
+        if ($expr instanceof StaticCall && $expr->class instanceof Name && $expr->class->toString() === 'App\\Core\\Utils\\NameMark'
+            && ($this->isNamed($expr->name, 'fromStars') || $this->isNamed($expr->name, 'of'))
+            && \count($expr->args) === 1 && $expr->args[0] instanceof Node\Arg) {
+            return $this->concatParts($expr->args[0]->value);
+        }
+
+        return [$expr];
     }
 
     private function isNamed(Node $name, string $expected): bool
