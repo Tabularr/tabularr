@@ -1043,6 +1043,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Deploy — The install report of a Linux package names Tesseract when it is missing.** Its
+  command for the missing media tools now installs Tesseract too, as the install guides say, and on
+  Rocky Linux, AlmaLinux, and RHEL it takes Tesseract from the system's own repositories.
 - **Deploy — A build newer than every release is no longer called the newest release.** Check for
   Updates and the Updates card say that the running build is newer than the newest release on its
   channel, and name that release.

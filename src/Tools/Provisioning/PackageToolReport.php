@@ -19,7 +19,7 @@ use App\Core\Utils\SettingsPath;
 final readonly class PackageToolReport
 {
     /** @var list<string> The binaries the report asks about, in the order it names them. */
-    public const array BINARIES = ['ffmpeg', 'mediainfo', 'mkvmerge', 'inotifywait', 'bzip2'];
+    public const array BINARIES = ['ffmpeg', 'mediainfo', 'mkvmerge', 'inotifywait', 'bzip2', 'tesseract'];
 
     /** A line's width. With the indent and the four characters dnf 5 adds it is 80 columns. */
     private const int WIDTH = 74;
