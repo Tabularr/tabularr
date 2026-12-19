@@ -291,7 +291,7 @@ final readonly class DatabaseRecoveryGate
         if ($error === '' && $failed !== null && $failed->failed() && $failed->kind === BackgroundRestoreKind::Recovery) {
             // Why a restore failed can name the backup folder or the database's.
             $errorHidden = !$readsDetails && $failed->errorNamesFolders;
-            $error = $errorHidden ? self::HIDDEN_FAILURE : $failed->error . ' Choose Restore Backup to try again.';
+            $error = $errorHidden ? self::HIDDEN_FAILURE : $failed->error . ' To try again, choose a backup and then Restore Backup.';
             $status = 422;
         }
         $dates = new DateFormatter(DateFormatter::FORMAT_ISO, date_default_timezone_get());

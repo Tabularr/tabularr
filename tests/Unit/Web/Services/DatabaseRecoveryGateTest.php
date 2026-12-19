@@ -286,6 +286,9 @@ final class DatabaseRecoveryGateTest extends TestCase
         self::assertSame(422, $response->getStatusCode());
         self::assertStringContainsString('The last choice did not finish', $response->getBody());
         self::assertStringContainsString('No backup named backup_gone.db', $response->getBody());
+        // The page lists every backup, so a backup that is damaged is no reason to press again
+        // on the same one.
+        self::assertStringContainsString('To try again, choose a backup and then Restore Backup.', $response->getBody());
     }
 
     /**
