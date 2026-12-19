@@ -37,6 +37,8 @@ use App\MediaProcessing\Subtitles\Facts\SubtitleContentFactsService;
 use App\MediaProcessing\Subtitles\Facts\SubtitleLineCoverage;
 use App\MediaProcessing\Subtitles\Facts\SubtitleRowFacts;
 use App\MediaProcessing\Subtitles\Facts\SubtitleTextLanguage;
+use App\MediaProcessing\Subtitles\Fixing\OcrMisreadings;
+use App\MediaProcessing\Subtitles\Fixing\RepairLanguageFromName;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryRepository;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser;
@@ -119,6 +121,7 @@ readonly class NewSubtitleRows implements NewSubtitleReads
         private NewSubtitleAlertRepository $alertKinds,
         private EmbeddedTextCache $extractions,
         private SpeechChecks $speech,
+        private RepairLanguageFromName $repairNames,
     ) {}
 
     /**
@@ -648,6 +651,12 @@ readonly class NewSubtitleRows implements NewSubtitleReads
         // A check against the audio that has run, whatever it found, answers what a comparison
         // that is not sure leaves open, so the row says nothing of such a comparison.
         $audioChecked = $speech !== null && $speech->check->kind() !== SpeechCheckKind::Waiting;
+        // Fix repairs a text it cannot tell the language of by the language its file's name claims,
+        // so the row keeps the text errors Fix would repair in a file of this name. A track is
+        // fixed as a copy named with its language tag, as Fix Embedded Subtitles names it.
+        $content = $content?->forName(OcrMisreadings::listLanguage($this->repairNames->languageOf(
+            $listing->isTrack() ? 'video_track' . (int) $listing->trackNumber . '_[' . $languageCode . '].srt' : $listing->fileName,
+        )));
         $facts = SubtitleRowFacts::describe($content, $video['lengthMs'] ?? null, $video['fps'] ?? null, SubtitleLineCoverage::runsTheWholeVideo($forced, $trackTitle), $comparison, $this->textLanguage($content, $languageCode), $readFailed, $audioChecked);
         $alerts = NewSubtitleAlerts::of($listing->reason, $facts, $speech?->check, $speechSetting, $comparedVideo !== null && !$unreadable, $video !== null);
         // Whether the timing of the subtitle is in question: a comparison found it off, or could

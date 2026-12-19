@@ -30,6 +30,9 @@ final class OcrMisreadings
         '/(?<=\p{L})(?<!\\\\\p{L})(?<!\\\\\p{L}\p{L})0(?=\p{L})/u' => 'o',
     ];
 
+    /** The ISO 639-2 codes of the languages that have a list. */
+    public const array LANGUAGES = ['eng', 'fra', 'swe', 'spa'];
+
     /**
      * The repairs of English text, in the order they run. They run only on English text, because
      * French and Italian write l' and a lone i, which the first repairs would change.
@@ -182,7 +185,7 @@ final class OcrMisreadings
      */
     public static function of(string $language): array
     {
-        $repairs = match ($language) {
+        $repairs = match (self::listLanguage($language)) {
             'eng' => self::ENGLISH,
             'fra' => self::FRENCH,
             'swe' => self::SWEDISH,
@@ -195,6 +198,16 @@ final class OcrMisreadings
         }
 
         return $list;
+    }
+
+    /**
+     * The language whose list a subtitle gets when that language decides its repairs, by the ISO
+     * 639-2 code, such as fra, or '' for a language with no list and for none, which all get the
+     * same repairs, none of this class.
+     */
+    public static function listLanguage(?string $language): string
+    {
+        return $language !== null && in_array($language, self::LANGUAGES, true) ? $language : '';
     }
 
     /** The text with every repair of the language made, as the OCR task makes them. */

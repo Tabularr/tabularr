@@ -198,8 +198,9 @@ Subtitling: Example Media Group
 
     /**
      * Croatian and Serbian read so alike that the detector names one of them without being sure
-     * of it. The text is still not English, so the check goes by the language the detector
-     * names, and the Croatian word "i" is no text error.
+     * of it, so Fix goes by the language the file's name claims, and in a file whose name claims
+     * Croatian, which has no list of repairs, or claims no language, the Croatian word "i" is no
+     * text error.
      */
     public function testATextTheDetectorNamesWithoutBeingSureIsNotReadAsEnglish(): void
     {
@@ -219,7 +220,7 @@ Subtitling: Example Media Group
         self::assertNotNull($facts->language);
         self::assertSame('HR', $facts->language->language);
         self::assertFalse($facts->language->isReliable());
-        self::assertNull($facts->finding(SubtitleContentCheck::TextErrors));
+        self::assertNull($facts->forName('')->finding(SubtitleContentCheck::TextErrors));
     }
 
     /** English text keeps the repairs of misread letters, so a lone lowercase l that stands for I is a text error. */
@@ -233,16 +234,51 @@ Subtitling: Example Media Group
 
     /**
      * A text of a few words cannot say its language, as "Wait, l'm coming." reads as Catalan by
-     * chance, and a subtitle read with no name claims none either, so it gets no language's
-     * repairs of misread letters, as Fix Subtitle Files makes none, and l'm is no text error.
+     * chance, so Fix Subtitle Files repairs it by the language its file's name claims. The facts
+     * keep the text errors for each name: a file whose name claims English has l'm as a text
+     * error, and one whose name claims French, Italian, or no language has none.
      */
-    public function testATextTooShortToNameALanguageGetsNoRepairsOfMisreadLetters(): void
+    public function testATextTooShortToNameALanguageCountsTheRepairsItsNameGets(): void
     {
         $facts = $this->reader()->read("1\n00:00:01,000 --> 00:00:04,000\nWait, l'm coming.\n\n2\n00:00:10,000 --> 00:00:13,000\nOk.\n\n", 'srt');
 
         self::assertNotNull($facts->language);
-        self::assertNull($facts->language->nameableLanguage());
-        self::assertNull($facts->finding(SubtitleContentCheck::TextErrors));
+        self::assertFalse($facts->language->isReliable());
+        self::assertSame(1, $facts->forName('eng')->finding(SubtitleContentCheck::TextErrors)?->count);
+        self::assertNull($facts->forName('fra')->finding(SubtitleContentCheck::TextErrors));
+        self::assertNull($facts->forName('')->finding(SubtitleContentCheck::TextErrors));
+    }
+
+    /**
+     * A text the detector reads surely is repaired by its own language whatever its name claims,
+     * so its findings hold for every name, and the English text errors count in a file whose name
+     * claims French or no language too.
+     */
+    public function testATextReadSurelyCountsTheSameForEveryName(): void
+    {
+        $facts = $this->reader()->read(DialogueInLanguages::srt([...DialogueInLanguages::ENGLISH, 'l believe you were there that night.']), 'srt');
+
+        self::assertTrue($facts->language?->isReliable());
+        $english = $facts->forName('eng')->finding(SubtitleContentCheck::TextErrors);
+        self::assertNotNull($english);
+        foreach (['fra', ''] as $name) {
+            self::assertEquals($english, $facts->forName($name)->finding(SubtitleContentCheck::TextErrors), 'For the name ' . $name . '.');
+        }
+    }
+
+    /**
+     * A finding that is the same for every name is kept once, for every name, so a short subtitle
+     * whose long line no language changes keeps one finding of long lines.
+     */
+    public function testAFindingTheSameForEveryNameIsKeptOnce(): void
+    {
+        $long = str_repeat('word ', 30);
+        $facts = $this->reader()->read("1\n00:00:01,000 --> 00:00:04,000\n" . $long . "\n\n", 'srt');
+
+        self::assertFalse($facts->language?->isReliable());
+        $longLines = array_values(array_filter($facts->findings, static fn(SubtitleContentFinding $finding): bool => $finding->check === SubtitleContentCheck::LongLines));
+        self::assertCount(1, $longLines);
+        self::assertNull($longLines[0]->nameLanguage);
     }
 
     public function testTheFormatIsReadFromAnExtensionInAnyCase(): void
