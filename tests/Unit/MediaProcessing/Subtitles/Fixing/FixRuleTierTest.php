@@ -62,6 +62,7 @@ final class FixRuleTierTest extends TestCase
         yield "a Dutch 's apart from the word before it" => ['film.nl.srt', ["Hij komt dan 's avonds."]];
         yield 'an italic closing tag with no opening tag' => ['film.en.srt', ["So during the investigation,</i>"]];
         yield 'a cue in italics with a stray closing tag' => ['film.es.srt', ['<i>[operadora] </i><span style="style2">Deje su mensaje.</i>']];
+        yield 'words an OCR repair looks for that are right' => ['film.en.srt', ["A li'l help. Formula 1! I can't, I won't.", 'Iam Tongi sang at McOwen Hall.', 'Hell! Well! Arthritis. [ON TV: LIVE]']];
         yield 'italic words side by side' => ['film.en.srt', ['No, <i>non</i>, <i>nem</i>, <i>nein</i>. I hate that word.']];
     }
 
@@ -95,6 +96,8 @@ final class FixRuleTierTest extends TestCase
         yield 'I misread as a pipe before a contraction' => ['film.en.srt', "|'m here.", "I'm here."];
         yield 'I misread as a pipe before a word' => ['film.en.srt', 'And | think so.', 'And I think so.'];
         yield 'I misread as a small L before a word' => ['film.en.srt', 'l have it.', 'I have it.'];
+        yield 'a contraction OCR read without its apostrophe' => ['film.en.srt', 'Dont go. Itis late.', "Don't go. It is late."];
+        yield 'an exclamation mark OCR read as a small L' => ['film.en.srt', 'Love youl!', 'Love you!!'];
         yield 'an empty italic tag' => ['film.en.srt', "-[Abbie] <i>What?</i>\n<i></i>-[Sam] <i>Nothing.</i>", "-[Abbie] <i>What?</i>\n-[Sam] <i>Nothing.</i>"];
         yield 'an italic tag never closed' => ['film.en.srt', '<i>Over here!', '<i>Over here!</i>'];
         yield "a possessive OCR split from its name" => ['film.en.srt', "We saw sarah 's fate.", "We saw sarah's fate."];
