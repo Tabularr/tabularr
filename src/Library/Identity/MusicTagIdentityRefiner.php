@@ -21,6 +21,7 @@ use App\Core\Files\FileTypeService;
 use App\Core\Files\FolderCase;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
@@ -180,15 +181,16 @@ class MusicTagIdentityRefiner
     {
         $params = [':title_kind' => [MediaKind::Music->titleKind(), SQLITE3_TEXT]];
         $scope = '';
-        if ($mediaFileIds !== null) {
-            if ($mediaFileIds === []) {
-                return Result::successWithArray([]);
-            }
-            $in = SqlFragment::placeholders(array_values($mediaFileIds), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $ids = array_values($mediaFileIds ?? $mediaTitleIds ?? []);
+        if (($mediaFileIds !== null || $mediaTitleIds !== null) && $ids === []) {
+            return Result::successWithArray([]);
+        }
+        if ($mediaFileIds !== null && $ids !== []) {
+            $in = SqlFragment::placeholders($ids, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
             $params += $in->bindings;
             $scope = ' AND cue.directory IN (SELECT f.directory FROM media_files f WHERE f.id IN (' . $in->sql . '))';
-        } elseif ($mediaTitleIds !== null) {
-            $in = SqlFragment::placeholders(array_values($mediaTitleIds), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        } elseif ($ids !== []) {
+            $in = SqlFragment::placeholders($ids, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
             $params += $in->bindings;
             $scope = ' AND i.media_title_id IN (' . $in->sql . ')';
         }
@@ -530,7 +532,7 @@ class MusicTagIdentityRefiner
             }
             $sheet = CueSheet::read($sheetFile['path']);
             if ($sheet->isFailure()) {
-                $this->logger->verbose('Could not read the cue sheet ' . $sheetFile['path'] . ': ' . $sheet->getMessage(), $category);
+                $this->logger->verbose('Could not read the cue sheet ' . LogText::path($sheetFile['path']) . ': ' . $sheet->getMessage(), $category);
                 continue;
             }
             $ignoresCase = FolderCase::ignoresCase($folder, [$sheetFile['name']]);

@@ -136,6 +136,7 @@ final class AddedMediaFileLineTest extends ControllerDatabaseTest
     {
         $links = [];
         $result = $this->db->query('SELECT media_entry_id, position FROM media_entry_items WHERE media_item_id = ' . $line . ' ORDER BY position');
+        self::assertNotFalse($result);
         while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
             $links[] = [RowCast::int($row['media_entry_id']), RowCast::int($row['position'])];
         }

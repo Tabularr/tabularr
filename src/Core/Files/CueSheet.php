@@ -53,27 +53,35 @@ final readonly class CueSheet
             $text = mb_convert_encoding($text, 'UTF-8', 'Windows-1252');
         }
         $disc = 1;
-        $files = [];
-        $file = null;
-        $track = null;
+        /** @var list<string> $names */
+        $names = [];
+        /** @var list<list<array{number: int, title: ?string}>> $tracks */
+        $tracks = [];
         foreach (preg_split('/\r\n|\r|\n/', $text) ?: [] as $line) {
             $line = trim($line);
+            $last = count($names) - 1;
             if (preg_match('/^REM\s+DISCNUMBER\s+(\d+)/i', $line, $match) === 1) {
                 $disc = max(1, (int) $match[1]);
             } elseif (preg_match('/^FILE\s+(?:"(.*)"|(\S+))(?:\s+\S+)?$/i', $line, $match) === 1) {
-                $files[] = ['name' => basename(str_replace('\\', '/', $match[1] !== '' ? $match[1] : ($match[2] ?? ''))), 'tracks' => []];
-                $file = array_key_last($files);
-                $track = null;
-            } elseif ($file !== null && preg_match('/^TRACK\s+(\d+)\s+AUDIO/i', $line, $match) === 1) {
-                $files[$file]['tracks'][] = ['number' => (int) $match[1], 'title' => null];
-                $track = array_key_last($files[$file]['tracks']);
-            } elseif ($file !== null && $track !== null && preg_match('/^TITLE\s+(?:"(.*)"|(.+))$/i', $line, $match) === 1) {
+                $name = basename(str_replace('\\', '/', $match[1] !== '' ? $match[1] : ($match[2] ?? '')));
+                if ($name !== '') {
+                    $names[] = $name;
+                    $tracks[] = [];
+                }
+            } elseif ($last >= 0 && preg_match('/^TRACK\s+(\d+)\s+AUDIO/i', $line, $match) === 1) {
+                $tracks[$last][] = ['number' => (int) $match[1], 'title' => null];
+            } elseif ($last >= 0 && $tracks[$last] !== [] && preg_match('/^TITLE\s+(?:"(.*)"|(.+))$/i', $line, $match) === 1) {
                 $title = trim($match[1] !== '' ? $match[1] : ($match[2] ?? ''));
-                $files[$file]['tracks'][$track]['title'] = $title === '' ? null : $title;
+                $at = count($tracks[$last]) - 1;
+                $tracks[$last][$at] = ['number' => $tracks[$last][$at]['number'], 'title' => $title === '' ? null : $title];
             }
         }
+        $files = [];
+        foreach ($names as $index => $name) {
+            $files[] = ['name' => $name, 'tracks' => $tracks[$index] ?? []];
+        }
 
-        return new self($disc, array_values(array_filter($files, static fn(array $file): bool => $file['name'] !== '')));
+        return new self($disc, $files);
     }
 
     /**

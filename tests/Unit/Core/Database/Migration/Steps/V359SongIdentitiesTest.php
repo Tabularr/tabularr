@@ -131,9 +131,9 @@ final class V359SongIdentitiesTest extends TestCase
     }
 
     /**
-     * A whole album in one file with a cue sheet beside it gets the sheet's tracks, in the sheet's
-     * order and with its titles, the file's earlier link kept in the spans, and the sheet's line
-     * names the file. A second run changes nothing.
+     * A whole album in one file with a cue sheet beside it, linked to the sheet's first track by its
+     * tags, gets the rest of the sheet's tracks, in the sheet's order and with its titles, and the
+     * sheet's line names the file. A second run changes nothing.
      */
     public function testAWholeAlbumFileTakesTheTracksOfItsCueSheet(): void
     {
@@ -156,13 +156,12 @@ final class V359SongIdentitiesTest extends TestCase
         ));
         self::assertSame([[30]], $this->rows('SELECT video_item_id FROM media_items WHERE id = 31'));
         self::assertSame(3, RowCast::int($this->db->querySingle('SELECT COUNT(*) FROM media_entry_items WHERE media_item_id = 31')), 'The sheet holds the tracks of its file.');
-        self::assertSame([[70, 30]], $this->rows('SELECT media_entry_id, media_item_id FROM media_entry_item_spans WHERE media_item_id = 30'));
+        self::assertSame([], $this->rows('SELECT media_entry_id FROM media_entry_item_spans WHERE media_item_id = 30'), 'No link was dropped.');
         $links = $this->rows('SELECT media_entry_id, media_item_id, position FROM media_entry_items ORDER BY media_item_id, position');
 
         self::assertTrue($this->apply());
 
         self::assertSame($links, $this->rows('SELECT media_entry_id, media_item_id, position FROM media_entry_items ORDER BY media_item_id, position'));
-        self::assertSame(1, RowCast::int($this->db->querySingle('SELECT COUNT(*) FROM media_entry_item_spans WHERE media_item_id = 30')));
     }
 
     /** @param list<string> $videos */

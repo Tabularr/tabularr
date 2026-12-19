@@ -213,7 +213,8 @@ final class V359SongIdentities implements MigrationStep
      * its folder that lists two tracks or more for it, by its name, its name with another extension,
      * or the sheet's own name, compared without case where the folder ignores case. A sheet that
      * cannot be read, a file two sheets describe, and a sheet that lists a track twice link nothing.
-     * The links a file drops are kept in `media_entry_item_spans`.
+     * A file keeps every link it holds, so only a file that links nothing or the sheet's first tracks
+     * is given the rest.
      *
      * @return Result<int> The files given their tracks.
      */
@@ -356,30 +357,23 @@ final class V359SongIdentities implements MigrationStep
         if ($current->isFailure()) {
             return $current;
         }
-        $changed = array_map(RowCast::int(...), $current->getValue()) !== $entries;
-        if ($changed) {
-            $line = [':line' => [$plan['line'], SQLITE3_INTEGER], ':now' => [$now, SQLITE3_TEXT]];
-            $statements = [
-                'INSERT INTO media_entry_item_spans (media_entry_id, media_item_id, position, started_at, ended_at)
-                 SELECT media_entry_id, media_item_id, position, created_at, :now FROM media_entry_items WHERE media_item_id = :line',
-                'DELETE FROM media_entry_items WHERE media_item_id = :line',
-            ];
-            foreach ($statements as $sql) {
-                $done = $runner->execute($sql, $line, 'V359SongIdentities relink', $category);
-                if ($done->isFailure()) {
-                    return $done;
-                }
-            }
-            foreach ($entries as $index => $entry) {
-                $done = $runner->execute(
-                    'INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (:entry, :line, :title, :position, :now)',
-                    [...$line, ':entry' => [$entry, SQLITE3_INTEGER], ':title' => [$title, SQLITE3_INTEGER], ':position' => [$index + 1, SQLITE3_INTEGER]],
-                    'V359SongIdentities link',
-                    $category,
-                );
-                if ($done->isFailure()) {
-                    return $done;
-                }
+        // A file linked to the first tracks of its sheet, as a scan links a whole-album file whose tags
+        // name its first track, takes the rest. A file linked otherwise keeps its links, which the next
+        // scan that reads it decides by its sheet, because the update deletes no link.
+        $held = array_map(RowCast::int(...), $current->getValue());
+        $changed = $held !== $entries && array_slice($entries, 0, count($held)) === $held;
+        foreach ($changed ? array_slice($entries, count($held), null, true) : [] as $index => $entry) {
+            $done = $runner->execute(
+                'INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (:entry, :line, :title, :position, :now)',
+                [
+                    ':entry' => [$entry, SQLITE3_INTEGER], ':line' => [$plan['line'], SQLITE3_INTEGER], ':title' => [$title, SQLITE3_INTEGER],
+                    ':position' => [$index + 1, SQLITE3_INTEGER], ':now' => [$now, SQLITE3_TEXT],
+                ],
+                'V359SongIdentities link',
+                $category,
+            );
+            if ($done->isFailure()) {
+                return $done;
             }
         }
         if ($plan['alone']) {

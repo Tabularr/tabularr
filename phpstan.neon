@@ -392,6 +392,7 @@ services:
                 - App\Core\Database\Migration\Steps\V356TitleExtras
                 - App\Core\Database\Migration\Steps\V357JobMessageIsFailureCount
                 - App\Core\Database\Migration\Steps\V358SideFileLines
+                - App\Core\Database\Migration\Steps\V359SongIdentities
                 # Per-domain DI definition providers — composition-root data that
                 # Bootstrap merges. Building products is their job, exactly like the
                 # Bootstrap closures they were split out of. See
