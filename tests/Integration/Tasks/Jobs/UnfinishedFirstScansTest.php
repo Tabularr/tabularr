@@ -242,7 +242,9 @@ final class UnfinishedFirstScansTest extends TestCase
 
         self::assertTrue($this->lifecycle()->markFinished($job, 'failed', '1 of 3 files failed and 2 were checked.', null, messageIsFailureCount: true)->isSuccess());
 
-        self::assertStringStartsWith('1 of 3 files failed and 2 were checked. The first scan', $this->messageOf($job));
+        $message = $this->messageOf($job);
+        self::assertNotNull($message);
+        self::assertStringStartsWith('1 of 3 files failed and 2 were checked. The first scan', $message);
         self::assertSame(0, $this->db->querySingle('SELECT message_is_failure_count FROM jobs WHERE id = ' . $job));
     }
 
