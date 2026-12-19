@@ -75,7 +75,7 @@ enum SubtitleContentCheck: string
             self::Ads => 'The cleaner would remove ' . CountFormatter::withNoun($count, 'cue as an advertisement', 'cues as advertisements') . $such . '. ' . $clean . ' removes ' . $them . '.',
             self::Credits => 'The subtitle credits the people or the company that made it in ' . CountFormatter::withNoun($count, 'cue', 'cues') . $such . ', which ' . $clean . ' removes and Fix keeps unless Remove Subtitle Credits is on.',
             self::LongLines => CountFormatter::withNoun($count, 'cue holds', 'cues hold') . ' a line that is longer than the wrap length as Fix measures it, leaving out brackets, quotation marks, and music notes' . $such . '. ' . $fix . ' wraps ' . $them . ' when Wrap Long Lines is on.',
-            self::TextErrors => CountFormatter::withNoun($count, 'cue holds', 'cues hold') . ' a text error, such as a character that a wrong encoding broke, an escape code, or the timing line of another cue' . $asIn . '. ' . $fix . ' repairs ' . $them . ' when Repair Text Errors and Subtitle Cleaning are on.',
+            self::TextErrors => CountFormatter::withNoun($count, 'cue holds', 'cues hold') . ' a text error, such as a character that a wrong encoding broke, a letter that OCR misread, an escape code, or the timing line of another cue' . $asIn . '. ' . $fix . ' repairs ' . $them . ' when Repair Text Errors and Subtitle Cleaning are on.',
         };
     }
 }
