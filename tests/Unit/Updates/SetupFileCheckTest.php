@@ -8,6 +8,7 @@ use App\Updates\SetupFileCheck;
 use App\Updates\UpdateSigningKeys;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\Updates\ThrowawaySigningKey;
 
 /**
@@ -17,6 +18,8 @@ use Tests\Support\Updates\ThrowawaySigningKey;
  */
 final class SetupFileCheckTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     private const string INSTALLED = '0.2.0.100-beta';
 
     private const string RELEASE = '0.2.0.200-beta';
@@ -31,14 +34,8 @@ final class SetupFileCheckTest extends TestCase
     {
         parent::setUp();
         $this->key = new ThrowawaySigningKey();
-        $this->file = tempnam(sys_get_temp_dir(), 'setup-check-');
+        $this->file = $this->createTemporaryDirectory('setup-check') . '/setup.exe';
         file_put_contents($this->file, self::SETUP);
-    }
-
-    protected function tearDown(): void
-    {
-        @unlink($this->file);
-        parent::tearDown();
     }
 
     public function testTheSetupTheSignedFeedListsForThatVersionPasses(): void

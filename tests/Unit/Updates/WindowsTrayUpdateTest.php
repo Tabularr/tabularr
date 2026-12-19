@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Updates;
 
+use App\Core\Utils\NameMark;
 use App\Updates\WindowsTrayUpdate;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * A Windows service whose account is not an administrator asks the tray icon of each signed-in
@@ -13,6 +15,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class WindowsTrayUpdateTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     private string $folder;
 
     private float $time = 0.0;
@@ -23,17 +27,7 @@ final class WindowsTrayUpdateTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->folder = sys_get_temp_dir() . '/tray-update-' . bin2hex(random_bytes(4));
-        mkdir($this->folder);
-    }
-
-    protected function tearDown(): void
-    {
-        foreach (glob($this->folder . '/*') ?: [] as $file) {
-            @unlink($file);
-        }
-        @rmdir($this->folder);
-        parent::tearDown();
+        $this->folder = $this->createTemporaryDirectory('tray-update');
     }
 
     public function testTheRequestNamesTheReleaseAndTheFilesByNameAlone(): void
@@ -81,7 +75,7 @@ final class WindowsTrayUpdateTest extends TestCase
         $this->at(70, fn() => $this->answer($token, 'sam', 'failed', 'The installer is not the one the update feed lists for 0.2.0.200-beta, so it was not started.'));
 
         self::assertSame(['started' => '', 'lines' => [
-            'alex answered No when Windows asked to allow the installer.',
+            'alex' . NameMark::fromStars(' answered *No* when Windows asked to allow the installer.'),
             'The tray icon of sam did not start the installer. The installer is not the one the update feed lists for 0.2.0.200-beta, so it was not started.',
         ]], $this->update()->await($token));
         self::assertGreaterThanOrEqual(85.0, $this->time, 'Another tray has time to say it asks after the last answer.');
@@ -101,7 +95,7 @@ final class WindowsTrayUpdateTest extends TestCase
         file_put_contents($this->folder . '/answer-' . $token . '-1.txt', "no\nalex\u{0007}<b>\r\n");
         file_put_contents($this->folder . '/answer-' . $token . '-2.txt', "installed everything\nsam\n");
 
-        self::assertSame(['alex <b> answered No when Windows asked to allow the installer.'], $this->update()->await($token)['lines']);
+        self::assertSame(['alex <b>' . NameMark::fromStars(' answered *No* when Windows asked to allow the installer.')], $this->update()->await($token)['lines']);
     }
 
     public function testWithdrawingTakesTheRequestAndItsAnswersAway(): void

@@ -8,6 +8,7 @@ use App\Core\AppVersion;
 use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
+use App\Core\Utils\NameMark;
 use Override;
 
 /**
@@ -66,7 +67,7 @@ final readonly class UpdateAvailableHealthCheck implements HealthCheck
     {
         return match (true) {
             $failed => 'The last check for updates failed, and ' . self::STATUS_PAGE . ' says why.',
-            $status->canApply => 'Choose the Install Update button in ' . self::STATUS_PAGE . ' to install it.',
+            $status->canApply => NameMark::fromStars('Choose the *Install Update* button in ') . self::STATUS_PAGE . ' to install it.',
             default => ucfirst(self::STATUS_PAGE) . ' says how to install it.',
         };
     }

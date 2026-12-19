@@ -9,6 +9,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use Closure;
 
 /**
@@ -81,7 +82,7 @@ final readonly class WindowsTrayUpdate
             @unlink($request . '.new');
 
             return Result::fileSystemFailure(
-                'Tabularr could not write its request for the tray icon to ' . LogText::path($folder) . '. Run Setup again to make that folder.',
+                'Tabularr could not write its request for the tray icon to ' . LogText::path($folder) . NameMark::fromStars('. Run *Setup* again to make that folder.'),
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }
@@ -178,7 +179,7 @@ final readonly class WindowsTrayUpdate
         $account = $answer['account'] !== '' ? $answer['account'] : 'An account';
 
         return match ($answer['state']) {
-            'no'     => $account . ' answered No when Windows asked to allow the installer.',
+            'no'     => $account . NameMark::fromStars(' answered *No* when Windows asked to allow the installer.'),
             'failed' => 'The tray icon of ' . $account . ' did not start the installer. ' . $answer['detail'],
             default  => sprintf('%s did not answer within %d minutes.', $account, intdiv($this->answerSeconds, 60)),
         };
