@@ -39,6 +39,7 @@ use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Plans\FileOperationNamePlanner;
+use App\Tasks\Plans\PlanDestinationsOfRun;
 use App\Tasks\Plans\ImportEntry;
 use App\Tasks\Plans\ImportPlan;
 use App\Tasks\Plans\TaskPlanRegistry;
@@ -137,6 +138,9 @@ class ImportFiles extends AbstractBatchProcessor implements RunCompletionProcess
 
     /** The plan's files that move with each file, which the read-only check asks about too. */
     private readonly MoveGroupPartners $moveGroupPartners;
+
+    /** The plan's destinations grouped by folder, built once for the run's plan. */
+    private ?PlanDestinationsOfRun $planDestinations = null;
 
     public function __construct(
         Config                            $config,
@@ -265,7 +269,7 @@ class ImportFiles extends AbstractBatchProcessor implements RunCompletionProcess
             return ItemResult::skippedReason(TaskSkip::of(self::ALREADY_THERE))->withCategory(LogCategory::forClass(self::class));
         }
         $requestedPath = $newPath;
-        $fitted = $this->namePlanner->fit($newPath, FileOperationNamePlanner::destinations($plan), $realPath)->log($this->resultHandler, __METHOD__);
+        $fitted = $this->namePlanner->fit($newPath, ($this->planDestinations ??= new PlanDestinationsOfRun())->of($plan), $realPath)->log($this->resultHandler, __METHOD__);
         if ($fitted->isFailure()) {
             return Result::fileSystemFailure('The destination name cannot be written')->withCause($fitted);
         }

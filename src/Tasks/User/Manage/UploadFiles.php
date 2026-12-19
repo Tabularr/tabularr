@@ -52,6 +52,7 @@ use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Plans\FileOperationNamePlanner;
+use App\Tasks\Plans\PlanDestinationsOfRun;
 use App\Tasks\Plans\TaskPlanRegistry;
 use App\Tasks\Plans\UploadConflictPolicy;
 use App\Tasks\Plans\UploadEntry;
@@ -154,6 +155,9 @@ class UploadFiles extends AbstractBatchProcessor implements ProvidesOwnFilesInte
     /** @var array<string, string> The trash path of each replaced file the library did not list, by the key of its path. */
     private array $unlistedReplaced = [];
 
+    /** The plan's destinations grouped by folder, built once for the run's plan. */
+    private ?PlanDestinationsOfRun $planDestinations = null;
+
     /** @param (callable(int): void)|null $sleeper Waits between checks, in microseconds. */
     public function __construct(
         Config                                    $config,
@@ -245,7 +249,7 @@ class UploadFiles extends AbstractBatchProcessor implements ProvidesOwnFilesInte
             }
 
             $requestedPath = $entry->path;
-            $fitted = $this->namePlanner->fit($requestedPath, FileOperationNamePlanner::destinations($plan))->log($this->resultHandler, __METHOD__);
+            $fitted = $this->namePlanner->fit($requestedPath, ($this->planDestinations ??= new PlanDestinationsOfRun())->of($plan))->log($this->resultHandler, __METHOD__);
             if ($fitted->isFailure() || in_array($fitted->getValue(), $this->installedPaths, true)) {
                 $this->logger->error($fitted->isFailure() ? $fitted->getMessage() : 'Two uploaded files have the same fitted name.', LogCategory::forClass(self::class));
                 $this->uploadStaging->discard($plan->stagingPathFor($entry));

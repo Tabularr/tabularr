@@ -1291,6 +1291,11 @@ All notable changes to this project are documented here. The format follows
   and the notifications took these two characters out of every text they sent, a path included, so
   a script that sent such a path back named another file. Paths, file names, folder names, and
   titles now keep every character, and the sentences Tabularr wrote are still plain words.
+- **Tasks — A large Move Files, Copy Files, Import Files, or Upload Files run checks each new name
+  against its own folder alone.** Each file's new name was checked against every destination of
+  the run, so each file of a move of thousands of files took longer than a file of a small move,
+  from the first file on. Each run now groups its destinations by folder once, and every file is
+  given the same name as before.
 - **Diagnostics — Every log file and the command line write plain words.** A log line written while
   Tabularr starts, and the output of a task run from the command line, carried the two invisible
   characters that mark a name in the app, which a search of the file then missed.

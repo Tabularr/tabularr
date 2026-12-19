@@ -24,6 +24,7 @@ use App\MediaServer\Notify\AskConnectionsOptionsResolver;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Plans\FileOperationNamePlanner;
+use App\Tasks\Plans\PlanDestinations;
 use App\Tasks\Plans\RenamePlan;
 use App\Tasks\User\Manage\CopyFiles;
 use App\Tasks\User\Manage\MoveFiles;
@@ -376,7 +377,7 @@ final class PathActionController
         // The run skips a file already in place, so its name is never fitted.
         $fitted = PathNormalizer::equalsOnDisk($requested, $source)
             ? Result::successWithString($requested)
-            : $this->namePlanner->fit($requested, [$requested], $source);
+            : $this->namePlanner->fit($requested, PlanDestinations::of([$requested]), $source);
 
         return Response::json(['ok' => true, 'data' => [
             'requested' => $requested,
