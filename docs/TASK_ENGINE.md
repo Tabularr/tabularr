@@ -1557,7 +1557,11 @@ value and a changed default reach every saved set when it is loaded:
 A changed default declares `FOLLOW` or `KEEP`. `FOLLOW` drops an old default that a set saved
 before the change holds, because the Run Task panel saves every value it shows, and `KEEP` gives
 the old default to a set saved before the change that leaves the option out. A value a person
-chose is never changed. `TaskOptionHistory::shown()` takes the declarations out of every schema
+chose is never changed. A task that changed its own default of a master option declares the old
+default in `sharedOptionEarlierDefaults` on its `#[Task]`, which `SavedTaskOptions` reads with that
+master option's own declarations for the task alone. Fix Subtitle Files declares Required Extensions
+`srt` before version 1 with `FOLLOW`, so a set saved before then that holds `srt` alone takes `srt`
+and `vtt`, and one that holds any other list keeps it. `TaskOptionHistory::shown()` takes the declarations out of every schema
 the panel, the API, and a settings page read, so only `SavedTaskOptions` sees them.
 
 [CODING_STANDARDS "Task options"](CODING_STANDARDS.md#task-options--three-tiers-one-owner)

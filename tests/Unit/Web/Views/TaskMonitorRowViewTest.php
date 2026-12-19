@@ -866,6 +866,32 @@ final class TaskMonitorRowViewTest extends TestCase
         self::assertStringContainsString('tmr-retry-btn', $notRetried);
     }
 
+    /**
+     * A subtitle file that waits in Staged Files, as Clean, Fix, and Retime Subtitle Files and
+     * Remove ASS Tags from SRT Files leave one, offers Compare Before and After beside the log and
+     * in the Files menu, which opens the diff Staged Files shows. A video that waits keeps the
+     * MediaInfo compare of Staged Files and offers no such item here.
+     */
+    public function testASubtitleFileThatWaitsInStagedFilesOffersCompareBeforeAndAfter(): void
+    {
+        $row = [
+            'id' => 915, 'media_file_id' => 915, 'status' => 'evaluated', 'effect' => 'staged',
+            'file_path' => '/media/Show/Episode.en.srt', 'filename' => 'Episode.en.srt', 'file_extension' => 'srt',
+            'staged_output_id' => 12, 'staged_outputs_json' => '[{"role":"in_place","final_path":"/media/Show/Episode.en.srt"}]',
+        ];
+
+        $html = $this->render($row);
+
+        self::assertSame(2, substr_count($html, 'hx-get="/partials/staged/12/compare" hx-target="#task-monitor-stack-anchor" hx-swap="innerHTML"'), 'An icon button and a Files menu item.');
+        self::assertMatchesRegularExpression('~<div class="menu-sep" role="separator"></div>\s*<button class="menu-item" type="button" role="menuitem" hx-get="/partials/staged/12/compare"[^>]*>\s*<i class="fa-solid fa-code-compare tmr-files-icon"~', $html);
+        self::assertStringContainsString('Compare Before and After', $html);
+        self::assertStringContainsString('data-action="preview.open-staged"', $html, 'The output is still previewed.');
+
+        $video = ['file_path' => '/media/Show/Episode.mkv', 'filename' => 'Episode.mkv', 'file_extension' => 'mkv',
+            'staged_outputs_json' => '[{"role":"replacement","final_path":"/media/Show/Episode.mkv"}]'] + $row;
+        self::assertStringNotContainsString('/partials/staged/12/compare', $this->render($video, ['category' => 'files', 'result_profile' => 'mutation']));
+    }
+
     /** A staged output and each staged part open in the staged player from the Files menu. */
     public function testStagedOutputsArePreviewedFromTheFilesMenu(): void
     {

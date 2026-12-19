@@ -89,7 +89,7 @@ A picture that shows two lines in two places, such as a sign at the top and dial
 
 ### An English Blu-ray film
 
-`Heat (1995).mkv` holds two English PGS tracks, the full subtitles and the forced ones. With the defaults, the run writes `Heat (1995).en.srt` and `Heat (1995).en.forced.srt`, and both wait in *Staged Files* with "Tesseract read the text from pictures and misreads some cues, so the SRT file waits for you to check it in Edit Subtitles."
+`Heat (1995).mkv` holds two English PGS tracks, the full subtitles and the forced ones. With the defaults, the run writes `Heat (1995).en.srt` and `Heat (1995).en.forced.srt`, and both wait in *Staged Files* with "Tesseract can misread a cue of an image-based subtitle, so the SRT file waits for you to check it in Edit Subtitles."
 
 ### A Spanish track without its model
 

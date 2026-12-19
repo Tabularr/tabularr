@@ -45,6 +45,22 @@ final readonly class CueList
         return true;
     }
 
+    /**
+     * The same cues, each starting and ending `$ms` milliseconds earlier, as a track read on the
+     * clock its file holds is shown on the clock the player plays the file on.
+     */
+    public function earlierBy(int $ms): self
+    {
+        if ($ms === 0) {
+            return $this;
+        }
+
+        return new self(array_map(
+            static fn(Cue $cue): Cue => new Cue($cue->index, $cue->startMs - $ms, $cue->endMs - $ms, $cue->text, $cue->markup, $cue->italic, $cue->soundDescription, $cue->lyrics, $cue->shown),
+            $this->cues,
+        ));
+    }
+
     /** The earliest start of any cue, or null for an empty list. */
     public function firstStartMs(): ?int
     {

@@ -27,6 +27,7 @@ use App\Tasks\User\Rename\RenameTitleFoldersFromTemplate;
 use App\Tasks\User\Rename\RenameToEpisodeOrder;
 use App\Tasks\User\Rename\SyncTitleFolderName;
 use App\Tasks\User\Subtitles\ConvertEmbeddedPictureSubtitlesToSrtFiles;
+use App\Tasks\User\Subtitles\FixSubtitleFiles;
 use App\Tasks\User\Subtitles\SetLanguagesOfUndeterminedSubtitleTracks;
 use App\Tasks\User\Subtitles\SyncEmbeddedSubtitles;
 use App\Tasks\User\Subtitles\SyncSubtitleFiles;
@@ -49,6 +50,25 @@ final class BlockedReasonsTest extends TestCase
         self::assertIsString($reason);
         self::assertFalse(BlockedReasons::contain(RemoveAudioTracks::class, $reason));
         self::assertFalse(BlockedReasons::contain(ConvertToMp4::class, FileReport::REASON_RUN_TIME_LIMIT));
+    }
+
+    /**
+     * Fix Subtitle Files leaves a file of a format it does not fix, such as an ASS file a person
+     * added to Required Extensions, and a retry leaves it the same, so the file is skipped and
+     * offers no Retry, in a run stored with the marks and in one stored with plain names. A tool
+     * that cannot run is still blocked, because a retry fixes the file once the tool runs.
+     */
+    public function testAFormatFixSubtitleFilesDoesNotFixIsASkipAndAToolThatCannotRunStaysBlocked(): void
+    {
+        $plain = 'Fix Subtitle Files works on SRT and WebVTT files, so the ASS file was left as it is. Convert Subtitle Files makes an SRT file of it';
+        $declared = new \ReflectionClassConstant(FixSubtitleFiles::class, 'NOT_SRT_OR_WEBVTT')->getValue();
+        self::assertIsString($declared);
+        $marked = TaskSkip::of($declared, format: 'ASS')->reason;
+
+        self::assertFalse(BlockedReasons::contain(FixSubtitleFiles::class, $plain));
+        self::assertFalse(BlockedReasons::contain(FixSubtitleFiles::class, $marked));
+        self::assertFalse(self::selected(FixSubtitleFiles::class, $plain));
+        self::assertTrue(BlockedReasons::contain(FixSubtitleFiles::class, sprintf(FileReport::REASON_TOOL_CANNOT_RUN, 'FFmpeg')));
     }
 
     /** The advice names an option, and a run from before that option's rename still reads the same. */

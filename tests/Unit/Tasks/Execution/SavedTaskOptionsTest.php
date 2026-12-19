@@ -38,6 +38,36 @@ final class SavedTaskOptionsTest extends TestCase
         self::assertSame(['finished_output' => 'install'], SavedTaskOptions::forRun(null, ['auto_accept' => 1], 0), 'A master option reads the same for a task this version lacks.');
     }
 
+    /**
+     * Fix Subtitle Files took `srt` and `vtt` as its Required Extensions default in version 1. A
+     * preset, schedule, or queued run saved before then that holds `srt` alone holds it because the
+     * Run Task panel saves every value it shows, so it takes the new default, while one that holds
+     * any other list keeps it, and so does one saved since.
+     */
+    public function testASavedFixSetHoldingTheOldDefaultExtensionsTakesTheNewDefault(): void
+    {
+        $fix = new TaskRegistry()->get('dca621c0');
+        self::assertNotNull($fix);
+
+        self::assertSame(['skip_processed' => false], SavedTaskOptions::forRun($fix, ['include_extensions' => ['srt'], 'skip_processed' => false], 0));
+        self::assertSame([], SavedTaskOptions::forRun($fix, ['include_extensions' => [' SRT ']], 0), 'The old default reads the same in any capitals.');
+        self::assertSame([], SavedTaskOptions::forRun($fix, ['include_extensions' => ['srt']], 0, false), 'A schedule that runs presets follows it too.');
+        self::assertSame(['include_extensions' => ['srt', 'ass']], SavedTaskOptions::forRun($fix, ['include_extensions' => ['srt', 'ass']], 0));
+        self::assertSame(['include_extensions' => ['vtt']], SavedTaskOptions::forRun($fix, ['include_extensions' => ['vtt']], 0));
+        self::assertSame(['include_extensions' => ['srt']], SavedTaskOptions::forRun($fix, ['include_extensions' => ['srt']], TaskOptionHistory::VERSION), 'A set saved since the change keeps srt alone.');
+        self::assertSame(['include_extensions' => ['srt']], SavedTaskOptions::asRan($fix, ['include_extensions' => ['srt']]), 'A run that started keeps what it ran with.');
+    }
+
+    /** The earlier default belongs to Fix Subtitle Files, so another task's saved srt alone is kept. */
+    public function testAnotherTasksSavedExtensionsStayAsSaved(): void
+    {
+        $clean = new TaskRegistry()->get('4b48ea81');
+        self::assertNotNull($clean);
+
+        self::assertSame(['include_extensions' => ['srt']], SavedTaskOptions::forRun($clean, ['include_extensions' => ['srt']], 0));
+        self::assertSame(['include_extensions' => ['srt']], SavedTaskOptions::forRun(null, ['include_extensions' => ['srt']], 0));
+    }
+
     public function testTheCurrentNameWinsOverAnEarlierOne(): void
     {
         self::assertSame(

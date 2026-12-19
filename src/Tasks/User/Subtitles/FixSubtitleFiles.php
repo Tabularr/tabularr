@@ -62,6 +62,7 @@ use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\Models\SubtitleCleaningTaskOption;
+use App\Tasks\Execution\TaskOptionHistory;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Plans\SubtitleFilePlan;
 use App\Tasks\Staging\StagedFile;
@@ -119,6 +120,12 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
         'include_extensions'   => ['srt', 'vtt'],
         'skip_processed' => false,
         ...self::FIX_DEFAULTS,
+    ],
+    // Required Extensions was srt alone before version 1. A preset or schedule saved before then
+    // holds srt because the Run Task panel saves every value it shows, so it takes srt and vtt,
+    // while one that holds any other list keeps it.
+    sharedOptionEarlierDefaults: [
+        'include_extensions' => [['version' => 1, 'value' => ['srt'], 'saved' => TaskOptionHistory::FOLLOW]],
     ],
     // Sonarr and Radarr hand over the imported video path, which 'srt' rejects. Opting in
     // expands a video target to its adjacent sidecars, and include_extensions then selects them.
@@ -286,7 +293,7 @@ class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInte
     #[SkipReason(when: 'The file is empty, or its text has no cue, so there is nothing to fix.')]
     private const string NO_SUBTITLES = 'The file holds no subtitles';
 
-    #[SkipReason(when: 'The subtitle is neither an SRT nor a WebVTT file, such as an ASS file added to *Required Extensions*, and the fix works on those two alone. *Convert Subtitle Files* makes an SRT file of it.', blocked: true)]
+    #[SkipReason(when: 'The subtitle is neither an SRT nor a WebVTT file, such as an ASS file added to *Required Extensions*, and the fix works on those two alone. *Convert Subtitle Files* makes an SRT file of it.')]
     private const string NOT_SRT_OR_WEBVTT = '*Fix Subtitle Files* works on SRT and WebVTT files, so the {format} file was left as it is. *Convert Subtitle Files* makes an SRT file of it';
 
     public function __construct(

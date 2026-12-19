@@ -362,7 +362,8 @@ cleaner, because `SrtLine` carries far more state per cue than `SubtitleLine`.
 
 Fix Subtitle Files works on SRT and WebVTT files and leaves any other format, such as an ASS file a
 person added to Required Extensions, with a reason that names Convert Subtitle Files, because the
-fixer would read no cue in it. `Fixing\WebVttWriteBack` hands the cleaner and the fixer an SRT copy of
+fixer would read no cue in it. The file counts as skipped and offers no Retry, since a retry leaves it
+the same. `Fixing\WebVttWriteBack` hands the cleaner and the fixer an SRT copy of
 a WebVTT file's cues alone, since `SrtFile::CUE_PATTERN` would read a cue identifier or a `NOTE`
 block as text of the cue before it, and writes the fixed cues back as WebVTT. The header and the
 lines below it stay, and so do the `STYLE`, `REGION`, and `NOTE` blocks, a block between two cues
@@ -734,7 +735,15 @@ The track's Edit button on Staged Files and in the task monitor's Files menu sen
 that track alone checked, and no `replaces_staged` goes with its steps, because the Apply changes the
 copy and no run replaces the row. The Edit step and the preview read the track out of the copy at
 once through `SubtitleTrackText`, in the format the run wrote it in, because the embedded text cache
-keeps the tracks of library files only. Apply of the Edit step routes the track to Edit Subtitle Tracks
+keeps the tracks of library files only. It reads the track on the clock the player shows, as the cache,
+the speech profile, and the waveform do: the times the MKV holds, with `-copyts`, and, for an MKV whose
+clock starts far from 0 as `SourceFacts::shift()` tells, those times less that start, with
+`-start_at_zero`. Edit Subtitle Tracks in Staged Files writes the cues back on the copy's own clock
+through `SubtitleCueEditor::onFileClock()`, so a cue the person left keeps the time the copy holds,
+and one they moved takes the start back. Compare reads the track and the track it was made from on the
+copy's own clock and moves both cue lists by the same whole milliseconds, because an ASS time holds
+hundredths of a second and an ASS track read with `-start_at_zero` would sit up to 9 ms from the SRT
+track made from it. Apply of the Edit step routes the track to Edit Subtitle Tracks
 in Staged Files with a `StagedTrackEditPlan`: it writes the cues into the track's text, writes a new
 copy through `EmbeddedTrackRewriter` beside the old one, and `StagedCopyReplacer` puts the new copy
 in the row's place with its probe and size and deletes the old one, so the video in the library is

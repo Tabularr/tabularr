@@ -190,8 +190,9 @@ final class SavedTaskOptions
 
     /**
      * The fields of the task that declare what they were before: the task's own and the master
-     * options, because a stored set may hold a master option the task hides now. Most fields
-     * declare nothing, so the list is short, and it is kept per definition.
+     * options, because a stored set may hold a master option the task hides now, each master
+     * option with the defaults the task had for it. Most fields declare nothing, so the list is
+     * short, and it is kept per definition.
      *
      * @return list<array<string, mixed>>
      */
@@ -203,7 +204,7 @@ final class SavedTaskOptions
         }
         self::$taskFields ??= new WeakMap();
 
-        return self::$taskFields[$definition] ??= [...self::withHistory($definition->getDeclaredOptionsSchema()), ...self::$masterFields];
+        return self::$taskFields[$definition] ??= [...self::withHistory($definition->getDeclaredOptionsSchema()), ...self::withHistory($definition->getDeclaredMasterOptionsSchema())];
     }
 
     /**

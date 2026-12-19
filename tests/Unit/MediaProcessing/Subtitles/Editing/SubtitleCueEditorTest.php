@@ -102,6 +102,38 @@ final class SubtitleCueEditorTest extends TestCase
         self::assertTrue(SubtitleCueEditor::canEdit('ASS'));
     }
 
+    /**
+     * A track of an MKV whose clock starts far from 0 is shown on the clock the player shows,
+     * 599.979 seconds earlier here, and written back on the file's own clock. A cue whose time
+     * the person left keeps the time the file holds, though the ASS format rounds the time shown
+     * to a hundredth, and a cue they moved or inserted takes the time they gave it on the file's
+     * clock, so a save moves no cue the person did not move.
+     */
+    public function testCuesEditedOnThePlayersClockAreWrittenBackOnTheFilesOwnClock(): void
+    {
+        $file = str_replace(['0:00:01.00,0:00:02.00', '0:00:03.00,0:00:04.00'], ['0:10:01.00,0:10:02.00', '0:10:03.00,0:10:04.00'], self::ASS);
+        $shown = str_replace(['0:00:01.00,0:00:02.00', '0:00:03.00,0:00:04.00'], ['0:00:01.02,0:00:02.02', '0:00:03.02,0:00:04.02'], self::ASS);
+        $cues = $this->asRead($shown, 'track.ass');
+        $edited = [
+            new EditedCue($cues[0]->startMs, $cues[0]->endMs, "First line\nSecond one", $cues[0]->from),
+            new EditedCue(3500, $cues[1]->endMs, 'Later', $cues[1]->from),
+            new EditedCue(5000, 6000, 'Inserted'),
+        ];
+
+        $onFileClock = $this->editor()->onFileClock($shown, $file, 'track.ass', $edited, 599_979);
+        self::assertTrue($onFileClock->isSuccess(), $onFileClock->getMessage());
+        $written = $this->editor()->write($file, 'track.ass', $onFileClock->getValue())->getValue();
+
+        self::assertStringContainsString("Dialogue: 0,0:10:01.00,0:10:02.00,Sign,,0,0,0,,First line\\NSecond one\n", $written['bytes']);
+        self::assertMatchesRegularExpression('/^Dialogue: 0,0:10:03\.4[78],0:10:04\.00,Sign,,0,0,0,,Later$/m', $written['bytes'], 'A moved cue takes the time the person gave it, on the file\'s clock, to the hundredth ASS keeps.');
+        self::assertMatchesRegularExpression('/^Dialogue: 0,0:10:04\.9[78],0:10:05\.9[78],Sign,,0,0,0,,Inserted$/m', $written['bytes']);
+        self::assertSame(
+            ['bytes' => $file, 'changed' => false],
+            $this->editor()->write($file, 'track.ass', $this->editor()->onFileClock($shown, $file, 'track.ass', $this->asRead($shown, 'track.ass'), 599_979)->getValue())->getValue(),
+            'The cues as they were shown write the track as it was.',
+        );
+    }
+
     /** @return list<EditedCue> */
     private function asRead(string $text, string $name): array
     {

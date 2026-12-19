@@ -21,6 +21,12 @@ use App\Web\Presenters\Diff\SubtitleCompareDiff;
  * as its track holds it, tags and all, and the After as the new track holds it. The video is the
  * file its route names, found by {@see PlaybackSubjects}, so the compare reads no file a preview
  * could not.
+ *
+ * Both tracks are read on the clock the video's file holds and then moved to the clock the player
+ * shows, by the same whole milliseconds {@see SubtitleTrackText::shiftMs()} gives. An ASS time holds
+ * hundredths of a second, so an ASS track read on the player's clock of a video whose clock starts
+ * at 599.979 seconds would say 2.52 where the SRT track made from it says 2.521, and the compare
+ * would call every cue retimed.
  */
 class SubtitleOutputCompareReader
 {
@@ -65,13 +71,16 @@ class SubtitleOutputCompareReader
             return $afterCues;
         }
 
-        return Result::successWithObject(SubtitleCompareDiff::build($beforeCues->getValue(), $afterCues->getValue()));
+        return Result::successWithObject(SubtitleCompareDiff::build(
+            $beforeCues->getValue()->earlierBy($this->trackReader->shiftMs($beforePath ?? $path)),
+            $afterCues->getValue()->earlierBy($this->trackReader->shiftMs($path)),
+        ));
     }
 
     /** @return Result<string> The text of subtitle track `$ordinal` of the video, in `$format`. */
     private function trackText(string $path, int $ordinal, string $format, string $side): Result
     {
-        $read = $this->trackReader->read($path, $ordinal, $format);
+        $read = $this->trackReader->read($path, $ordinal, $format, onFileClock: true);
         if ($read->isFailure()) {
             return Result::commandFailure('The ' . $side . ' track, subtitle ' . ($ordinal + 1) . ' of the video, could not be read.')
                 ->withCause($read)
