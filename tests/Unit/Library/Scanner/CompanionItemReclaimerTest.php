@@ -202,6 +202,6 @@ final class CompanionItemReclaimerTest extends TestCase
     /** Builds the real reclaimer over observed repository boundaries. */
     private function reclaimer(): CompanionItemReclaimer
     {
-        return new CompanionItemReclaimer($this->files, $this->lifecycle, $this->identities, $this->resolver, $this->logger);
+        return new CompanionItemReclaimer($this->files, $this->lifecycle, $this->identities, $this->resolver, $this->logger, new \Tests\Support\Identity\CueSheetsReadNothing());
     }
 }

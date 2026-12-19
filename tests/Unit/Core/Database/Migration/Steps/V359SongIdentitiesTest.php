@@ -130,6 +130,41 @@ final class V359SongIdentitiesTest extends TestCase
         self::assertSame([['media_new_subtitles_follow_file']], $this->rows("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name = 'media_new_subtitles_follow_file'"));
     }
 
+    /**
+     * A whole album in one file with a cue sheet beside it gets the sheet's tracks, in the sheet's
+     * order and with its titles, the file's earlier link kept in the spans, and the sheet's line
+     * names the file. A second run changes nothing.
+     */
+    public function testAWholeAlbumFileTakesTheTracksOfItsCueSheet(): void
+    {
+        $folder = str_replace('\\', '/', $this->createTemporaryDirectory('song-identities-album')) . '/Kelp/Live (2022)';
+        mkdir($folder, 0777, true);
+        file_put_contents($folder . '/Live.cue', "FILE \"CDImage.wav\" WAVE\n  TRACK 01 AUDIO\n    TITLE \"Intro\"\n  TRACK 02 AUDIO\n    TITLE \"Tide\"\n  TRACK 03 AUDIO\n");
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (3, 'Live', '{$folder}', 'album', '" . self::THEN . "', '" . self::THEN . "')");
+        $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (7, 3, 1, '" . self::THEN . "', '" . self::THEN . "')");
+        $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, name, created_at, updated_at) VALUES (70, 7, 3, 1, 'Kept', '" . self::THEN . "', '" . self::THEN . "')");
+        $this->item(30, 3, 'media');
+        $this->link(30, 70);
+        $this->file(300, 30, $folder . '/Live.flac', 'f1', 900);
+        $this->item(31, 3, 'companion');
+        $this->file(310, 31, $folder . '/Live.cue', 'f2', 1);
+
+        self::assertTrue($this->apply());
+
+        self::assertSame([[1, 1, 'Kept'], [2, 2, 'Tide'], [3, 3, null]], $this->rows(
+            'SELECT e.number, l.position, e.name FROM media_entry_items l JOIN media_entries e ON e.id = l.media_entry_id WHERE l.media_item_id = 30 ORDER BY l.position',
+        ));
+        self::assertSame([[30]], $this->rows('SELECT video_item_id FROM media_items WHERE id = 31'));
+        self::assertSame(3, RowCast::int($this->db->querySingle('SELECT COUNT(*) FROM media_entry_items WHERE media_item_id = 31')), 'The sheet holds the tracks of its file.');
+        self::assertSame([[70, 30]], $this->rows('SELECT media_entry_id, media_item_id FROM media_entry_item_spans WHERE media_item_id = 30'));
+        $links = $this->rows('SELECT media_entry_id, media_item_id, position FROM media_entry_items ORDER BY media_item_id, position');
+
+        self::assertTrue($this->apply());
+
+        self::assertSame($links, $this->rows('SELECT media_entry_id, media_item_id, position FROM media_entry_items ORDER BY media_item_id, position'));
+        self::assertSame(1, RowCast::int($this->db->querySingle('SELECT COUNT(*) FROM media_entry_item_spans WHERE media_item_id = 30')));
+    }
+
     /** @param list<string> $videos */
     private function loneSubtitleBeside(array $videos): void
     {

@@ -11,7 +11,9 @@ use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteStatementRunner;
+use App\Core\Files\CueSheet;
 use App\Core\Files\FolderCase;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
@@ -112,8 +114,16 @@ final class V359SongIdentities implements MigrationStep
         if ($given->isFailure()) {
             return $given;
         }
+        $cued = $this->linkWholeAlbumFiles($runner, DbClock::now());
+        if ($cued->isFailure()) {
+            return $cued;
+        }
 
-        return Result::successWithArray([...$split->getValue(), 'lone_side_files_given_their_video_without_case' => $given->getValue()]);
+        return Result::successWithArray([
+            ...$split->getValue(),
+            'lone_side_files_given_their_video_without_case' => $given->getValue(),
+            'whole_album_files_given_their_tracks' => $cued->getValue(),
+        ]);
     }
 
     /**
@@ -195,6 +205,196 @@ final class V359SongIdentities implements MigrationStep
         }
 
         return Result::successWithInt($given);
+    }
+
+    /**
+     * Links each whole-album file of an album to the tracks of its cue sheet, as
+     * {@see \App\Library\Identity\MusicTagIdentityRefiner} does in a scan: a sheet beside the file in
+     * its folder that lists two tracks or more for it, by its name, its name with another extension,
+     * or the sheet's own name, compared without case where the folder ignores case. A sheet that
+     * cannot be read, a file two sheets describe, and a sheet that lists a track twice link nothing.
+     * The links a file drops are kept in `media_entry_item_spans`.
+     *
+     * @return Result<int> The files given their tracks.
+     */
+    private function linkWholeAlbumFiles(SqliteStatementRunner $runner, string $now): Result
+    {
+        $category = LogCategory::forClass(self::class);
+        /** @var array<int, array{sheets: list<array{path: string, name: string, line: int}>, audio: array<string, list<array{id: int, name: string, line: int}>>}> $albums */
+        $albums = [];
+        $read = $runner->fetchUntil(
+            "SELECT /* bulk-read-allow: the files of the albums that hold a cue sheet, a few in a library */
+                    i.media_title_id AS title_id, f.id AS file_id, f.file_path AS path, f.filename AS name, f.file_extension AS extension, f.media_item_id AS line_id
+               FROM media_files f
+               JOIN media_items i ON i.id = f.media_item_id
+              WHERE f.deleted_at IS NULL AND (lower(f.file_extension) = 'cue' OR (i.kind = 'media' AND lower(f.file_extension) IN (" . self::MEDIA_EXTENSIONS . ")))
+                AND i.media_title_id IN (SELECT ci.media_title_id FROM media_files c JOIN media_items ci ON ci.id = c.media_item_id
+                                          JOIN media_titles t ON t.id = ci.media_title_id AND t.kind = 'album'
+                                         WHERE c.deleted_at IS NULL AND lower(c.file_extension) = 'cue')
+              ORDER BY i.media_title_id, f.id",
+            [],
+            'V359SongIdentities album files',
+            static function (array $row) use (&$albums): bool {
+                $title = RowCast::int($row['title_id'] ?? null);
+                $path = PathNormalizer::normalize(RowCast::string($row['path'] ?? null));
+                $file = ['id' => RowCast::int($row['file_id'] ?? null), 'name' => RowCast::string($row['name'] ?? null), 'line' => RowCast::int($row['line_id'] ?? null)];
+                $albums[$title] ??= ['sheets' => [], 'audio' => []];
+                if (strtolower(RowCast::string($row['extension'] ?? null)) === 'cue') {
+                    $albums[$title]['sheets'][] = ['path' => $path, 'name' => $file['name'], 'line' => $file['line']];
+                } else {
+                    $albums[$title]['audio'][dirname($path)][] = $file;
+                }
+
+                return true;
+            },
+            $category,
+        );
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $linked = 0;
+        foreach ($albums as $title => $album) {
+            $plans = [];
+            $contested = [];
+            foreach ($album['sheets'] as $sheetFile) {
+                $folder = dirname($sheetFile['path']);
+                if (!isset($album['audio'][$folder])) {
+                    continue;
+                }
+                $sheet = CueSheet::read($sheetFile['path']);
+                if ($sheet->isFailure()) {
+                    continue;
+                }
+                $ignoresCase = $this->ignoresCase($folder, $sheetFile['name']);
+                $key = static fn(string $name): string => FolderCase::key($name, $ignoresCase);
+                $described = [];
+                foreach ($album['audio'][$folder] as $file) {
+                    $tracks = $sheet->getValue()->fileFor($file['name'], $sheetFile['name'], $key);
+                    $numbers = array_column($tracks ?? [], 'number');
+                    if ($tracks === null || count($tracks) < 2 || count($numbers) !== count(array_unique($numbers))) {
+                        continue;
+                    }
+                    if (isset($plans[$file['id']])) {
+                        $contested[$file['id']] = true;
+                    }
+                    $described[$file['id']] = ['line' => $file['line'], 'tracks' => $tracks, 'disc' => $sheet->getValue()->disc, 'sheet_line' => $sheetFile['line']];
+                }
+                foreach ($described as $fileId => $plan) {
+                    $plans[$fileId] = $plan + ['alone' => count($described) === 1];
+                }
+            }
+            foreach (array_diff_key($plans, $contested) as $plan) {
+                $done = $this->linkToTracks($runner, $title, $plan, $now);
+                if ($done->isFailure()) {
+                    return $done;
+                }
+                $linked += $done->getValue();
+            }
+        }
+
+        return Result::successWithInt($linked);
+    }
+
+    /**
+     * Links one whole-album file's line to its tracks, made where the album has none, names them, and
+     * names the file in its sheet's line where the sheet describes it alone.
+     *
+     * @param array{line: int, tracks: list<array{number: int, title: ?string}>, disc: int, sheet_line: int, alone: bool} $plan
+     * @return Result<int> 1 where the file's links changed, else 0.
+     */
+    private function linkToTracks(SqliteStatementRunner $runner, int $title, array $plan, string $now): Result
+    {
+        $category = LogCategory::forClass(self::class);
+        $volume = $runner->execute(
+            'INSERT OR IGNORE INTO media_volumes (media_title_id, number, created_at, updated_at) VALUES (:title, :disc, :now, :now)',
+            [':title' => [$title, SQLITE3_INTEGER], ':disc' => [$plan['disc'], SQLITE3_INTEGER], ':now' => [$now, SQLITE3_TEXT]],
+            'V359SongIdentities disc',
+            $category,
+        );
+        if ($volume->isFailure()) {
+            return $volume;
+        }
+        $entries = [];
+        foreach ($plan['tracks'] as $track) {
+            $bindings = [':title' => [$title, SQLITE3_INTEGER], ':disc' => [$plan['disc'], SQLITE3_INTEGER], ':number' => [$track['number'], SQLITE3_INTEGER], ':now' => [$now, SQLITE3_TEXT]];
+            $made = $runner->execute(
+                'INSERT OR IGNORE INTO media_entries (media_volume_id, media_title_id, number, created_at, updated_at)
+                 SELECT v.id, :title, :number, :now, :now FROM media_volumes v WHERE v.media_title_id = :title AND v.number = :disc',
+                $bindings,
+                'V359SongIdentities track',
+                $category,
+            );
+            $entry = $made->isFailure() ? $made : $runner->fetchScalarInt(
+                'SELECT COALESCE((SELECT e.id FROM media_entries e JOIN media_volumes v ON v.id = e.media_volume_id
+                                   WHERE v.media_title_id = :title AND v.number = :disc AND e.number = :number), 0)',
+                [':title' => $bindings[':title'], ':disc' => $bindings[':disc'], ':number' => $bindings[':number']],
+                'V359SongIdentities track id',
+                $category,
+            );
+            if ($entry->isFailure() || $entry->getValue() < 1) {
+                return Result::databaseFailure('Could not find a track of a cue sheet: ' . $entry->getMessage())->withCategory($category);
+            }
+            $entries[] = $entry->getValue();
+            if ($track['title'] !== null) {
+                $named = $runner->execute(
+                    'UPDATE media_entries SET name = :name, updated_at = :now WHERE id = :entry AND name IS NULL',
+                    [':name' => [$track['title'], SQLITE3_TEXT], ':now' => [$now, SQLITE3_TEXT], ':entry' => [$entry->getValue(), SQLITE3_INTEGER]],
+                    'V359SongIdentities track name',
+                    $category,
+                );
+                if ($named->isFailure()) {
+                    return $named;
+                }
+            }
+        }
+        $current = $runner->fetchColumnList(
+            'SELECT media_entry_id FROM media_entry_items WHERE media_item_id = :line ORDER BY position',
+            [':line' => [$plan['line'], SQLITE3_INTEGER]],
+            'V359SongIdentities links',
+            $category,
+        );
+        if ($current->isFailure()) {
+            return $current;
+        }
+        $changed = array_map(RowCast::int(...), $current->getValue()) !== $entries;
+        if ($changed) {
+            $line = [':line' => [$plan['line'], SQLITE3_INTEGER], ':now' => [$now, SQLITE3_TEXT]];
+            $statements = [
+                'INSERT INTO media_entry_item_spans (media_entry_id, media_item_id, position, started_at, ended_at)
+                 SELECT media_entry_id, media_item_id, position, created_at, :now FROM media_entry_items WHERE media_item_id = :line',
+                'DELETE FROM media_entry_items WHERE media_item_id = :line',
+            ];
+            foreach ($statements as $sql) {
+                $done = $runner->execute($sql, $line, 'V359SongIdentities relink', $category);
+                if ($done->isFailure()) {
+                    return $done;
+                }
+            }
+            foreach ($entries as $index => $entry) {
+                $done = $runner->execute(
+                    'INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (:entry, :line, :title, :position, :now)',
+                    [...$line, ':entry' => [$entry, SQLITE3_INTEGER], ':title' => [$title, SQLITE3_INTEGER], ':position' => [$index + 1, SQLITE3_INTEGER]],
+                    'V359SongIdentities link',
+                    $category,
+                );
+                if ($done->isFailure()) {
+                    return $done;
+                }
+            }
+        }
+        if ($plan['alone']) {
+            $named = $runner->execute(
+                "UPDATE media_items SET video_item_id = :video, updated_at = :now WHERE id = :sheet AND kind = 'companion' AND video_item_id IS NOT :video",
+                [':video' => [$plan['line'], SQLITE3_INTEGER], ':now' => [$now, SQLITE3_TEXT], ':sheet' => [$plan['sheet_line'], SQLITE3_INTEGER]],
+                'V359SongIdentities sheet',
+                $category,
+            );
+            if ($named->isFailure()) {
+                return $named;
+            }
+        }
+
+        return Result::successWithInt($changed ? 1 : 0);
     }
 
     /** Whether the folder `$folder` ignores letter case, as the scan asks it of the side file `$name` there. */

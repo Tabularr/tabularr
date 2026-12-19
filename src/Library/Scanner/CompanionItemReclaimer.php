@@ -17,6 +17,7 @@ use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MediaItemIdentityResolver;
+use App\Library\Identity\MusicTagIdentityRefiner;
 
 /**
  * Gives a side file the video, the episode, the track, or the film extra it names, once the media
@@ -54,6 +55,7 @@ final class CompanionItemReclaimer
         private readonly MediaIdentityRepository   $mediaIdentityRepository,
         private readonly MediaItemIdentityResolver $mediaItemIdentityResolver,
         private readonly LoggerInterface           $logger,
+        private readonly MusicTagIdentityRefiner   $musicTagIdentityRefiner,
     ) {}
 
     /**
@@ -112,6 +114,13 @@ final class CompanionItemReclaimer
                 continue;
             }
             $moved += $titleMoved->getValue();
+        }
+
+        // A cue sheet names the tracks of the whole-album file beside it, so the changed albums that
+        // hold one are decided again, and a sheet added beside a file an earlier scan read is read.
+        $cued = $this->musicTagIdentityRefiner->refineCueSheetTitles(array_keys($titlePaths));
+        if ($cued->isFailure()) {
+            $this->logger->warning('Could not read the cue sheets of the changed albums: ' . $cued->getMessage(), LogCategory::forClass(self::class));
         }
 
         $moved > 0

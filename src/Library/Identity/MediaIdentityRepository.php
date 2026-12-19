@@ -2310,6 +2310,30 @@ class MediaIdentityRepository
     }
 
     /**
+     * Names in the side file's line `$sideLineId` the line `$videoLineId` of the file it goes with, as
+     * a cue sheet names the audio file of the album it describes, so the triggers give the side file's
+     * line that file's links. It changes nothing where the line names that file already.
+     *
+     * @return Result<int> The lines changed, 0 or 1.
+     */
+    public function nameSideFileVideo(int $sideLineId, int $videoLineId, string $now): Result
+    {
+        return $this->sqliteStatementRunner->execute(
+            'UPDATE media_items SET video_item_id = :video, updated_at = :now
+              WHERE id = :side AND kind = :kind AND video_item_id IS NOT :video
+                AND media_title_id = (SELECT v.media_title_id FROM media_items v WHERE v.id = :video)',
+            [
+                ':video' => [$videoLineId, SQLITE3_INTEGER],
+                ':now' => [$now, SQLITE3_TEXT],
+                ':side' => [$sideLineId, SQLITE3_INTEGER],
+                ':kind' => [MediaItemKind::COMPANION, SQLITE3_TEXT],
+            ],
+            'nameSideFileVideo',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
      * The line of a video or audio file a task adds beside the file `$sourceFileId`, as a converted
      * copy kept with its original: the line of the live video or audio file already at `$newPath`, so
      * a file written at the same path again continues its line, or a new line that holds what the
