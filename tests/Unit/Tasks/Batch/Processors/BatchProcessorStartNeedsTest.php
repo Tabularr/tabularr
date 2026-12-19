@@ -28,8 +28,8 @@ use App\Tasks\Execution\TaskRegistry;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
-use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Logging\ProvidesBatchLogPresenter;
+use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Tasks\FileNeedsDouble;
 
 /**
@@ -40,9 +40,8 @@ use Tests\Support\Tasks\FileNeedsDouble;
 #[AllowMockObjectsWithoutExpectations]
 final class BatchProcessorStartNeedsTest extends TestCase
 {
-    private SpyLogger $logger;
-
     use ProvidesBatchLogPresenter;
+    private SpyLogger $logger;
 
     private const string SENTENCE = "Tesseract's English model is not installed, and every file of this run needs it, so the run stopped before its first file. Press Install beside Tesseract on Settings → Media Tools.";
 
