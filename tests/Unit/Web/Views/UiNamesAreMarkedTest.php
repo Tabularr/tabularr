@@ -114,6 +114,21 @@ final class UiNamesAreMarkedTest extends TestCase
     }
 
     /**
+     * A word that a hyphen opens after a space is a switch of a command line, as -File is of
+     * powershell.exe, so it is no name, while the same word in a sentence is still found.
+     */
+    public function testASwitchOfACommandLineIsNoName(): void
+    {
+        $source = <<<'PHP'
+            <?php
+            $a = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "';
+            $b = 'Choose a file on the File menu.';
+            PHP;
+
+        self::assertSame(['File'], array_column($this->findingsIn(MarkupTexts::ofPlainLiterals('fixture.php', $source)), 'name'));
+    }
+
+    /**
      * The guard reads a sentence a class builds where a view shows it as a sentence, so it must
      * know the class of every call a view echoes into a paragraph or a description. A view names
      * it by its imports and the types it gives its variables, which `EchoedCallTexts` follows.

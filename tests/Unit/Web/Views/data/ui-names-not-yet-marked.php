@@ -689,7 +689,6 @@ return [
     ],
     'src/Library/FileUse/MediaCompletenessInspector.php' => [
         '/Duration: (\\d+):(\\d{2}):(\\d{2}(?:\\.\\d+)?), start: (-?\\d+(?:\\.\\d+)?)/',
-        'powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File',
     ],
     'src/Library/FileUse/Probes/MtimeRecencyProbe.php' => [
         'Edit Subtitles read %s, modified %d s ago, so its task compares it with that read in place of the wait.',
@@ -1475,7 +1474,6 @@ return [
         'installed, and Install downloads',
     ],
     'src/Tasks/System/InstallUpdateSystemTask.php' => [
-        'half-updated. Let them finish (or cancel them) and press Update again.',
         'so wait until the Task Dashboard page shows no running task before you run Setup.',
     ],
     'src/Tasks/System/LibraryScanSystemTask.php' => [
