@@ -519,6 +519,7 @@ function paintTable(root, key) {
     paintSelection(root, model);
     paintWarnings(root, warnings);
     paintHistory(root, model);
+    paintDownload(root, key);
     useSubtitles(root, [{kind: "text", text: srtOf(cues)}]);
     if (focusAfterPaint !== null) {
         const {index, field} = focusAfterPaint;
@@ -633,14 +634,15 @@ function paintSelection(root, model) {
 }
 
 /**
- * Whether the step's video shows, which Set In and Set Out need.
+ * Whether the step's video shows, which Set In and Set Out need. A video that is still loading
+ * shows, and a press before it plays says so as Insert Cue does.
  *
  * @param {HTMLElement} root
  * @returns {boolean}
  */
 function videoShown(root) {
     const host = root.querySelector("[data-step-player]");
-    return host instanceof HTMLElement && !host.hidden && stepPlayer(root) !== null;
+    return host instanceof HTMLElement && !host.hidden;
 }
 
 /**
@@ -712,6 +714,22 @@ function paintWarnings(root, warnings) {
     if (lines.length > 0) {
         host.innerHTML = calloutHtml(lines.join(" "), {tone: "warning", small: true, extra: "sm-note", tag: "p"});
     }
+}
+
+/**
+ * Download downloads the file as it was last saved, so while the list holds edits that are not
+ * saved, its tooltip says they are not in it.
+ *
+ * @param {HTMLElement} root
+ * @param {string} key
+ */
+function paintDownload(root, key) {
+    const link = root.querySelector("[data-edit-download]");
+    if (!(link instanceof HTMLElement)) {
+        return;
+    }
+    link.dataset.savedTip ??= String(link.dataset.tooltip || "");
+    link.dataset.tooltip = cuesOf(key) === null ? link.dataset.savedTip : `${link.dataset.savedTip}, without the edits you have not saved`;
 }
 
 /**
@@ -1193,23 +1211,30 @@ function timeKey(event, box) {
 
 document.addEventListener("keydown", (event) => {
     const target = event.target;
-    if (!(target instanceof HTMLElement) || target.closest("#subtitle-manager [data-step-action=\"edit\"]") === null) {
+    if (!(target instanceof HTMLElement)) {
+        return;
+    }
+    // Set In and Set Out, which a person presses while the video plays, work wherever the focus
+    // is in the dialog while it shows the Edit step, a box included, because Alt with a letter
+    // types nothing there on Windows and Linux, and after a click on a row, which leaves the
+    // focus on the dialog itself.
+    const edit = document.querySelector("#subtitle-manager [data-step-action=\"edit\"]");
+    if (edit && (target === document.body || target.closest("#subtitle-manager") !== null) && event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
+        && (event.code === "KeyI" || event.code === "KeyO")) {
+        event.preventDefault();
+        const setter = edit.querySelector(`[data-action="subtitles.edit-set-${event.code === "KeyI" ? "in" : "out"}"]`);
+        if (setter instanceof HTMLButtonElement && !setter.disabled) {
+            setter.click();
+        }
+        return;
+    }
+    if (target.closest("#subtitle-manager [data-step-action=\"edit\"]") === null) {
         return;
     }
     if (event.key === "Enter" && !event.shiftKey && (target.matches("[data-edit-find]") || target.matches("[data-edit-shift]"))) {
         event.preventDefault();
         const action = target.matches("[data-edit-find]") ? "subtitles.edit-find" : "subtitles.edit-shift";
         target.closest("#subtitle-manager")?.querySelector(`[data-action="${action}"]`)?.dispatchEvent(new MouseEvent("click", {bubbles: true}));
-        return;
-    }
-    // Set In and Set Out, which a person presses while the video plays, work in a box too,
-    // because Alt with a letter types nothing there on Windows and Linux.
-    if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && (event.code === "KeyI" || event.code === "KeyO")) {
-        event.preventDefault();
-        const setter = target.closest("#subtitle-manager")?.querySelector(`[data-action="subtitles.edit-set-${event.code === "KeyI" ? "in" : "out"}"]`);
-        if (setter instanceof HTMLButtonElement && !setter.disabled) {
-            setter.click();
-        }
         return;
     }
     const plain = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;

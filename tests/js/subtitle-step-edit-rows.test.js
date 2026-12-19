@@ -134,6 +134,7 @@ describe('the table', () => {
             + '<button type="button" data-action="subtitles.edit-undo"></button><button type="button" data-action="subtitles.edit-redo"></button>'
             + '<button type="button" data-action="subtitles.edit-set-in"></button><button type="button" data-action="subtitles.edit-set-out"></button>'
             + '<button type="button" data-action="subtitles.edit-delete"></button>'
+            + '<a data-edit-download data-tooltip="Downloads a.srt as it was last saved"></a>'
             + '<div data-edit-table></div><div data-step-player></div></div></div>';
         root.querySelector('[data-edit-cues]').textContent = JSON.stringify(cues);
         document.body.append(root);
@@ -290,6 +291,29 @@ describe('the table', () => {
         row(root, 0).querySelector('textarea').dispatchEvent(new KeyboardEvent('keydown', {key: 'i', code: 'KeyI', altKey: true, bubbles: true}));
 
         expect(applySources()[0].cues[0].start).toBe(500);
+    });
+
+    it('sets the end with Alt+O after a click on a row, which leaves the focus on the dialog', () => {
+        const root = panel(three);
+        click(row(root, 2).querySelector('[data-edit-measure="gap"]'));
+        player.video.currentTime = 6.5;
+
+        root.dispatchEvent(new KeyboardEvent('keydown', {key: 'o', code: 'KeyO', altKey: true, bubbles: true}));
+
+        expect(applySources()[0].cues[2].end).toBe(6500);
+    });
+
+    it('says Download leaves out the edits that are not saved, while there are any', () => {
+        const root = panel(three);
+        const download = root.querySelector('[data-edit-download]');
+        expect(download.dataset.tooltip).toBe('Downloads a.srt as it was last saved');
+
+        const text = row(root, 0).querySelector('textarea');
+        text.value = 'Changed';
+        text.dispatchEvent(new Event('change', {bubbles: true}));
+        paintEdit(root);
+
+        expect(download.dataset.tooltip).toBe('Downloads a.srt as it was last saved, without the edits you have not saved');
     });
 
     it('steps a time with the arrow keys and takes the change as one edit when the box is left', async () => {

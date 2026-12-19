@@ -71,6 +71,14 @@ $ready = $panel['state'] === 'ready';
                         <button type="button" class="btn btn--xs" data-action="subtitles.edit-find">Find Next</button>
                         <button type="button" class="btn btn--xs" data-action="subtitles.edit-replace">Replace All</button>
                     </span>
+                    <?php
+                    // The file as it was last saved, a file that waits in Staged Files included, under
+                    // the name the list shows. Edits that are not saved yet are not in it, which the
+                    // editor's tooltip says while there are any.
+                    ?>
+                    <span class="sm-edit-group">
+                        <a class="btn btn--xs" href="/ui/subtitles/source-file?source=<?= ViewEscape::escape(rawurlencode($panel['focus'])) ?>&amp;download=1" download data-edit-download data-tooltip="Downloads <?= ViewEscape::escape($panel['name']) ?> as it was last saved"><?= Icon::Download->html() ?> Download</a>
+                    </span>
                 </div>
             <?php endif; ?>
             <div class="sm-step-scroll sm-vl-cues sm-edit-cues" data-edit-table>

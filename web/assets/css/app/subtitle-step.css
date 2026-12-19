@@ -991,6 +991,12 @@ td.sm-ep {
     width: auto;
 }
 
+/* A number column's 1% width, which elsewhere keeps it narrow in a table that fills its row,
+   would make a table of auto width as wide as the panel. */
+.sm-edit-table :is(th, td).data-table__num {
+    width: auto;
+}
+
 /* A measure past its limit is tinted, and its tooltip says which limit. */
 .data-table tbody tr > td.sm-edit-over {
     background: var(--warning-bg);
@@ -1003,4 +1009,25 @@ td.sm-ep {
 [data-edit-table] textarea.sm-edit-text {
     width: 44ch;
     min-height: 0;
+}
+
+/* A panel too narrow for the packed table, such as Narrow's, gives the text box what is left
+   rather than scroll it out of view. */
+.sm-edit-cues {
+    container: sm-edit-cues / inline-size;
+}
+
+@container sm-edit-cues (width < 940px) {
+    .sm-edit-cues > .sm-edit-table {
+        width: 100%;
+    }
+
+    .sm-edit-table :is(th, td):last-child {
+        width: 100%;
+    }
+
+    [data-edit-table] textarea.sm-edit-text {
+        width: 100%;
+        min-width: 16ch;
+    }
 }

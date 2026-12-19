@@ -13,10 +13,14 @@ use App\Tasks\Execution\EditorAdjustment;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobRepository;
+use App\Tasks\Batch\Results\OutputKind;
+use App\Tasks\Staging\StagedFile;
+use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\Staging\StagedOutput;
 use App\Tasks\Staging\StagedOutputRepository;
 use App\Tasks\User\Audio\RemoveNonEnglishAudio;
 use App\Tasks\User\Convert\EditTracks;
+use App\Tasks\User\Subtitles\ConvertEmbeddedPictureSubtitlesToSrtFiles;
 use App\Tasks\User\Subtitles\FixSubtitleFiles;
 use App\Tasks\User\Subtitles\SyncSubtitleFiles;
 use PHPUnit\Framework\TestCase;
@@ -47,6 +51,26 @@ final class EditorAdjustmentTest extends TestCase
         self::assertSame([], $opening['video_ids']);
         // Only the task's own options carry over, so the run's engine keys stay behind.
         self::assertSame(['fix_music_notes' => false], $opening['options']);
+    }
+
+    /**
+     * Subtitle files read from a video's picture tracks wait beside it and open themselves in the
+     * Edit step, every one from the Outputs header and only the one asked for from its own row.
+     */
+    public function testNewSubtitleFilesBesideAVideoOpenThemselvesAndOneOpensAlone(): void
+    {
+        $row = new StagedOutput(4, 3, TaskKeys::of(ConvertEmbeddedPictureSubtitlesToSrtFiles::class), 40, '/tv/Show/Show S01E01.mkv', 8, 1, [
+            new StagedFile('/tv/Show/.tmp/Show S01E01.1a2b3c4d.srt', '/tv/Show/Show S01E01.en.srt', StagedFileRole::Beside, OutputKind::AddIndependent),
+            new StagedFile('/tv/Show/.tmp/Show S01E01.9f8e7d6c.srt', '/tv/Show/Show S01E01.es.srt', StagedFileRole::Beside, OutputKind::AddIndependent),
+        ], 4, '2026-12-01 10:00:00');
+
+        $every = self::assertSucceeded($this->adjustment($row, [])->forStaged(4));
+        $one = self::assertSucceeded($this->adjustment($row, [])->forStaged(4, 1));
+
+        self::assertSame('edit', $every['step']);
+        self::assertSame(['external:40:/tv/Show/.tmp/Show S01E01.1a2b3c4d.srt', 'external:40:/tv/Show/.tmp/Show S01E01.9f8e7d6c.srt'], $every['opened_keys']);
+        self::assertSame(['external:40:/tv/Show/.tmp/Show S01E01.9f8e7d6c.srt'], $one['opened_keys']);
+        self::assertTrue(EditorAdjustment::opensWaitingFile($row, $row->files[1]));
     }
 
     public function testARetimeAgainstTheAudioOpensSyncToAudio(): void

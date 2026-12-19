@@ -12,7 +12,7 @@
     --sm-col-flags: 70px;
     --sm-col-format: 106px;
     --sm-col-cues: 56px;
-    --sm-col-status: 118px;
+    --sm-col-status: fit-content(180px);
     --sm-tree-min: 740px;
 }
 
@@ -161,12 +161,19 @@
     margin: var(--space-3) var(--space-5) 0;
 }
 
-/* The tree. Every row shares one grid, and a hidden column keeps its track at zero width. */
+/* The tree. The list is one grid, and every row takes its columns as a subgrid, so the Status
+   column fits the widest chips of every row and lines up in all of them. Its width in
+   --sm-col-status only limits how far it grows, and past it two chips of one row wrap. A hidden
+   column keeps its track at zero width. */
 
 .sm-tree {
     --sm-cols: var(--sm-col-check) var(--sm-col-chevron) minmax(0, 1fr) var(--sm-col-language)
         var(--sm-col-flags) var(--sm-col-format) var(--sm-col-cues) var(--sm-col-status);
 
+    display: grid;
+    grid-template-columns: var(--sm-cols);
+    align-content: start;
+    column-gap: var(--space-3);
     flex: 1 0 120px;
     min-height: 120px;
     padding: 0 var(--space-3) var(--space-3);
@@ -202,10 +209,26 @@
     overflow: hidden;
 }
 
+.sm-tree > *,
+.sm-video > *,
+.sm-tracks > * {
+    grid-column: 1 / -1;
+}
+
+.sm-video,
+.sm-tracks {
+    display: grid;
+    grid-template-columns: subgrid;
+}
+
+.sm-tracks[hidden] {
+    display: none;
+}
+
 .sm-tree-head,
 .sm-row {
     display: grid;
-    grid-template-columns: var(--sm-cols);
+    grid-template-columns: subgrid;
     gap: var(--space-3);
     align-items: center;
 }
@@ -428,9 +451,9 @@
 
 .sm-row-track > .sm-stt {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
     gap: var(--space-2);
-    overflow: hidden;
 }
 
 /* Language chips. On a file row the border says the origin and the fill says checked. A
@@ -825,7 +848,7 @@
         --sm-col-flags: 64px;
         --sm-col-format: 58px;
         --sm-col-cues: 40px;
-        --sm-col-status: 92px;
+        --sm-col-status: fit-content(130px);
         --sm-tree-min: 0px;
     }
 
