@@ -73,7 +73,7 @@ final class BatchTaskCliExecutorLifecycleTest extends TestCase
 
     /** An owned job stores every summary count and its terminal verdict. */
     #[DataProvider('summaries')]
-    public function testOwnedJobClosesWithItsSummary(TaskRunSummary $summary, string $status, string $message, string $sentence, bool $dryRun): void
+    public function testOwnedJobClosesWithItsSummary(TaskRunSummary $summary, string $status, string $message, string $sentence, bool $dryRun, bool $isFailureCount): void
     {
         $result = $this->executor($summary)->execute('test-task', ['dry_run' => $dryRun]);
 
@@ -89,7 +89,7 @@ final class BatchTaskCliExecutorLifecycleTest extends TestCase
 
         self::assertSame([
             'created' => [['preset_snapshots' => [], 'task_key' => 'test-task', 'status' => 'running', 'worker' => getmypid(), 'target_paths' => ['/media/tv'], 'trigger_source' => 'cli', 'result_snapshot' => TaskResultSnapshot::forProfile(TaskResultProfile::Mutation)->toArray(), 'result_columns' => []]],
-            'finished' => [[9, $status, $status === 'completed' ? null : $message, null]],
+            'finished' => [[9, $status, $status === 'completed' ? null : $message, null, $isFailureCount]],
             'counts' => [[9, ['total' => $summary->total, 'evaluated' => $summary->evaluated, 'failed' => $summary->failed, 'skipped' => $summary->skipped, 'deferred' => 0, 'changed' => $summary->changed, 'matched' => $summary->matched, 'would_change' => $summary->wouldChange, 'scope_file_count' => $summary->scopeFileCount]]],
             // The run writes its step list once its files are worked through and once its
             // results are written, each with the line a run of the task worker shows then.
@@ -103,13 +103,13 @@ final class BatchTaskCliExecutorLifecycleTest extends TestCase
     }
 
     /** Supplies successful, partial failure, and dry run summaries.
-     * @return iterable<string, array{TaskRunSummary, string, string, string, bool}>
+     * @return iterable<string, array{TaskRunSummary, string, string, string, bool, bool}>
      */
     public static function summaries(): iterable
     {
-        yield 'success' => [new TaskRunSummary(7, 5, 0, 2, 3, 1, 0, 11), 'completed', 'Completed: 5 checked, 3 changed, 1 match, 2 skipped of 7.', "'Test task' finished: 3 of 5 files modified.", false];
-        yield 'item failure' => [new TaskRunSummary(7, 4, 1, 2, 3, 1, 0, 11), 'completed_with_errors', '1 of 7 files failed, 4 were checked, 3 changed, 1 matched, and 2 were skipped.', "'Test task' finished with 1 file failed; 3 of 5 files modified.", false];
-        yield 'dry run' => [new TaskRunSummary(7, 5, 0, 2, 0, 1, 3, 11), 'completed', 'Completed: 5 checked, 3 would change, 1 match, 2 skipped of 7.', "Dry run of 'Test task' finished: 3 of 5 files would be modified.", true];
+        yield 'success' => [new TaskRunSummary(7, 5, 0, 2, 3, 1, 0, 11), 'completed', 'Completed: 5 checked, 3 changed, 1 match, 2 skipped of 7.', "'Test task' finished: 3 of 5 files modified.", false, false];
+        yield 'item failure' => [new TaskRunSummary(7, 4, 1, 2, 3, 1, 0, 11), 'completed_with_errors', '1 of 7 files failed, 4 were checked, 3 changed, 1 matched, and 2 were skipped.', "'Test task' finished with 1 file failed; 3 of 5 files modified.", false, true];
+        yield 'dry run' => [new TaskRunSummary(7, 5, 0, 2, 0, 1, 3, 11), 'completed', 'Completed: 5 checked, 3 would change, 1 match, 2 skipped of 7.', "Dry run of 'Test task' finished: 3 of 5 files would be modified.", true, false];
     }
 
     /** A file the command named and the run could not see fails the run and the job. */
@@ -190,7 +190,7 @@ final class BatchTaskCliExecutorLifecycleTest extends TestCase
             $caught = $exception;
         }
         self::assertSame([
-            [[9, 'failed', 'CLI task failed: The batch crashed.', null]],
+            [[9, 'failed', 'CLI task failed: The batch crashed.', null, false]],
             [[9, 'running', 5, 'CLI task started.'], [9, 'failed', 100, 'CLI task failed: The batch crashed.']],
             [9, 'failed', 37, 'CLI task failed: The batch crashed.', '/media/tv', 'test-task', 'cli'],
             [[EventType::TaskStarted, "Started 'Test task' on 1 file.", 9], [EventType::TaskFailed, "'Test task' failed.", 9]],
