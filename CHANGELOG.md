@@ -1287,6 +1287,10 @@ All notable changes to this project are documented here. The format follows
   changed." It now says "nothing was checked, and 3 files were blocked.", and a run that checked
   some files and blocked others names both, for every task. A file that was read and then blocked
   no longer counts as checked.
+- **API — A path or a file name that holds U+2061 or U+2062 is answered as it is stored.** The API
+  and the notifications took these two characters out of every text they sent, a path included, so
+  a script that sent such a path back named another file. Paths, file names, folder names, and
+  titles now keep every character, and the sentences Tabularr wrote are still plain words.
 - **Diagnostics — Every log file and the command line write plain words.** A log line written while
   Tabularr starts, and the output of a task run from the command line, carried the two invisible
   characters that mark a name in the app, which a search of the file then missed.

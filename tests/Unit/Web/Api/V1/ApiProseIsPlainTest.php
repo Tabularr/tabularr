@@ -8,6 +8,8 @@ use App\Core\Events\EventEntry;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
 use App\Core\Utils\NameMark;
+use App\Tasks\Execution\Models\TaskPreset;
+use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\History\JobFileState;
 use App\Web\Api\V1\Http\ErrorCode;
 use App\Web\Api\V1\Http\FieldError;
@@ -18,14 +20,20 @@ use App\Web\Api\V1\Resources\EventResource;
 use App\Web\Api\V1\Resources\FileHistoryResource;
 use App\Web\Api\V1\Resources\HealthResource;
 use App\Web\Api\V1\Resources\JobFileResource;
+use App\Web\Api\V1\Resources\TaskPresetResource;
+use App\Web\Api\V1\Resources\TaskResource;
 use App\Web\Http\Request;
+use App\Web\Presenters\TaskDefinitionPresenter;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\RunOptionsFactory;
 
 /**
  * The API writes the sentences Tabularr wrote, such as an event's message, a run's summary for a
  * file, and a problem's detail, as their words alone, because a caller reads plain text and a
- * mark of a name is a character it would show. Each resource keeps a path and a file name as they
- * are, and the answer's encoding takes the two characters out of every text it sends.
+ * mark of a name is a character it would show. Each resource writes its sentences plain itself and
+ * keeps a path and a file name as they are stored, and the answer's encoding leaves every text as
+ * the resource gives it, because a path that holds U+2061 or U+2062 must name the same file when a
+ * caller sends it back.
  */
 final class ApiProseIsPlainTest extends TestCase
 {
@@ -93,7 +101,28 @@ final class ApiProseIsPlainTest extends TestCase
 
         self::assertIsArray($body);
         self::assertSame([self::PLAIN], $body['warnings'] ?? null);
-        // The encoding of an answer writes every text plain, a path included.
-        self::assertSame(['path' => NameMark::plain(self::ODD_PATH)], $body['data'] ?? null);
+        self::assertSame(['path' => self::ODD_PATH], $body['data'] ?? null, 'The encoding of an answer keeps every character of a path.');
+    }
+
+    /** The catalog of every task, its description, its options, and their choices, holds no mark. */
+    public function testEveryTasksCatalogIsPlain(): void
+    {
+        $resource = new TaskResource(new TaskDefinitionPresenter(RunOptionsFactory::with([])));
+        $marked = [];
+        foreach ((new TaskRegistry())->all() as $definition) {
+            $json = (string) json_encode($resource->toArray($definition, []), JSON_UNESCAPED_UNICODE);
+            if (str_contains($json, NameMark::OPEN) || str_contains($json, NameMark::CLOSE)) {
+                $marked[] = $definition->getLabel();
+            }
+        }
+
+        self::assertSame([], $marked, 'These tasks answer a mark in their catalog. Write the text with NameMark::plain() in TaskResource.');
+    }
+
+    public function testATaskPresetsDescriptionIsPlain(): void
+    {
+        $preset = TaskPresetResource::toArray(new TaskPreset(1, 'Strict', '007417ad', self::MARKED, [], '2026-12-19 10:00:00', '2026-12-19 10:00:00', null, null, uid: 'p1'), []);
+
+        self::assertSame(self::PLAIN, $preset['description']);
     }
 }

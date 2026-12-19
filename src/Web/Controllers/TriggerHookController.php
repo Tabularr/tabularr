@@ -656,7 +656,7 @@ final class TriggerHookController
             $this->logger->log($skipped ? LogLevel::Info : LogLevel::Notice, 'A hook launch was ' . ($skipped ? 'skipped' : 'refused') . ': ' . $message, LogCategory::forClass(self::class));
             if ($skipped) {
                 $this->recordReceipt($trigger, TriggerOutcome::Skipped, $event, $pathCount, $message);
-                return V1Responder::data($request, ['skipped' => true, 'reason' => $message]);
+                return V1Responder::data($request, ['skipped' => true, 'reason' => NameMark::plain($message)]);
             }
             $this->reject($trigger, $event, $pathCount, 'its task could not be started', $message);
             return V1Responder::problem($request, new Problem(ErrorCode::TaskLaunchFailed, $message));

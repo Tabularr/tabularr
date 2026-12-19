@@ -6,6 +6,7 @@ namespace Tests\Integration\Web\Api\V1;
 
 use App\Auth\ApiToken;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Library\Restore\FileRestoreService;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Execution\TaskHandler;
@@ -37,6 +38,7 @@ use App\Web\Routing\Router;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Web\ControllerDatabaseTest;
 use Tests\Support\Web\OpenApiResponseValidator;
+use SQLite3;
 
 /**
  * The writes of `/api/v1` reach the services the UI calls, through the real routes against
@@ -74,6 +76,32 @@ final class WriteEndpointsTest extends ControllerDatabaseTest
         $mercure = self::createStub(MercurePublisher::class);
         $mercure->method('publishEvent')->willReturn(Result::success());
         $this->replaceService(MercurePublisher::class, $mercure);
+    }
+
+    /**
+     * A file name may hold U+2061 and U+2062, the characters a name's mark is made of, and the API
+     * answers its path and name as stored, so a caller that sends the path back names the same
+     * file, while the sentences Tabularr wrote, such as a job's error message, read as plain words.
+     */
+    public function testAPathThatHoldsTheMarkCharactersIsReadAndSentBackAsItIs(): void
+    {
+        $name = "a\u{2061}b\u{2062}.mkv";
+        $odd = $this->libraryPath . '/Example/' . $name;
+        file_put_contents($odd, 'fixture');
+        $this->seedFile(7, 1, $odd);
+        $sentence = NameMark::fromStars('Stopped, because *Settings → Media Tools* names no tool.');
+        $this->db->exec("UPDATE jobs SET target_paths_json = '" . SQLite3::escapeString((string) json_encode([$odd], JSON_UNESCAPED_UNICODE)) . "', error_message = '" . SQLite3::escapeString($sentence) . "' WHERE id = 40");
+
+        $read = $this->call('GET', '/api/v1/files/7');
+        self::assertSame([$odd, $name], [$this->responseValue($read, 'data.path'), $this->responseValue($read, 'data.name')]);
+        $path = $this->responseValue($read, 'data.path');
+        self::assertIsString($path);
+        self::assertSame(7, $this->responseValue($this->call('GET', '/api/v1/files/lookup', null, null, ['path' => $path]), 'data.id'));
+
+        $launched = $this->call('POST', '/api/v1/jobs', ['taskKey' => TaskKeys::of(AddReleaseGroupTags::class), 'targetPaths' => [$path], 'options' => ['release_groups' => ['GRP']]]);
+        self::assertSame([$odd], $this->launchOf($launched)['target_paths'] ?? null);
+        self::assertSame([$odd], $this->responseValue($launched, 'data.targetPaths'));
+        self::assertSame('Stopped, because Settings → Media Tools names no tool.', $this->responseValue($launched, 'data.errorMessage'));
     }
 
     public function testALibraryScanQueuesOneJobOverTheLibrarysFolders(): void

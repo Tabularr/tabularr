@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Api\V1\Resources;
 
+use App\Core\Utils\NameMark;
 use App\Tasks\Execution\Models\TaskPreset;
 use App\Web\Api\V1\Http\Timestamp;
 
@@ -26,7 +27,7 @@ final class TaskPresetResource
             'uid'         => $preset->uid,
             'name'        => $preset->presetName,
             'taskKey'     => $preset->taskKey,
-            'description' => $preset->description === null || trim($preset->description) === '' ? null : $preset->description,
+            'description' => $preset->description === null || trim($preset->description) === '' ? null : NameMark::plain($preset->description),
             'options'     => $options === [] ? new \stdClass() : $options,
             'builtIn'     => $preset->isBuiltIn(),
             'createdAt'   => Timestamp::fromDb($preset->createdAt),
