@@ -529,7 +529,7 @@ what a loss costs decides the file, as DATABASE.md "Two files" says.
 
 | A row is | The name |
 |---|---|
-| Work that must still be done | `<family>_owed_<what>`, as `mediaserver_owed_reads` |
+| Work that must still be done | `<family>_owed_<what>`, as `scan_owed_work_items` |
 | A source's answer that it holds nothing | `<family>_absences` |
 | A person's decision | `<family>_choices` |
 | A stored answer the app can make again | `cache_<what>` |

@@ -401,7 +401,7 @@ final class LidarrKnownArtistLookupTest extends RecordedSyncDatabaseTest
         $start = function (): void {
             $this->forgetWrittenRows();
             $this->stored(1, 1);
-            $this->db->exec('DELETE FROM runtime.mediamanager_owed_reads');
+            $this->db->exec("DELETE FROM scan_owed_work_items WHERE reason = 'media-manager-read'");
             $this->oweReads($this->folders());
             $this->requests = [];
             $this->unansweredFrom = 0;

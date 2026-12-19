@@ -2179,8 +2179,10 @@ class ScanEnrichmentRunner
         }
         $titleIds = array_values(array_unique($titleIds));
         if ($titleIds === []) {
-            // A scan that found only a changed NFO file has no title to merge but the ones it owes.
-            $repaid = $this->progress->plan()->includes(ScanPhase::nfo()) && $this->mergeAfterProviderRemoval();
+            // A scan that changed no title still merges the titles it owes, because owed work never
+            // waits for an unrelated change, and one that read NFO files repays even with none owed,
+            // because the people of an album join its artist's files then.
+            $repaid = ($this->progress->plan()->includes(ScanPhase::nfo()) || $this->owesMerges()) && $this->mergeAfterProviderRemoval();
             $this->settleOwedMerges();
             return $repaid;
         }
@@ -2271,6 +2273,18 @@ class ScanEnrichmentRunner
         }, $this->changedRows)->log($this->resultHandler, __METHOD__);
 
         return $repaid !== null && $repaid->isSuccess() && $repaid->getValue() > 0;
+    }
+
+    /**
+     * Whether a title is owed a merge, or a connection turned on or off waits for its titles to be
+     * owed one, read with one lookup of the owed work ledger. A failed read owes nothing now, and
+     * the next scan asks again.
+     */
+    private function owesMerges(): bool
+    {
+        $owed = $this->mediaTitleOwedMerges?->anyOwed()->log($this->resultHandler, __METHOD__);
+
+        return $owed !== null && $owed->isSuccess() && $owed->getValue() === true;
     }
 
     private function resolveTitlePath(string $directory): string

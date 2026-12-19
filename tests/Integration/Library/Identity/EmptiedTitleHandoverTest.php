@@ -588,12 +588,13 @@ final class EmptiedTitleHandoverTest extends TestCase
     /** @return list<string> The written-down relinks, as from item, to item, scan start, and files. */
     private function owedRows(): array
     {
-        return $this->column("SELECT from_item_id || '>' || to_item_id || '@' || scan_started_at || 'x' || files FROM runtime.scan_owed_handovers ORDER BY from_item_id, to_item_id, scan_started_at");
+        return $this->column("SELECT subject_id || '>' || subject_path || '@' || source || 'x' || detail FROM scan_owed_work_items
+            WHERE reason = '" . \App\Library\Owed\OwedWorkLedger::ITEM_HANDOVER . "' ORDER BY subject_id, CAST(subject_path AS INTEGER), source");
     }
 
     private function owed(): OwedHandoverRepository
     {
-        return new OwedHandoverRepository($this->mainDatabase(), self::createStub(LoggerInterface::class), new SqliteRunnerFactory());
+        return new OwedHandoverRepository($this->mainDatabase(), self::createStub(LoggerInterface::class), new SqliteRunnerFactory(), new \App\Library\Owed\OwedWorkLedger($this->mainDatabase(), self::createStub(LoggerInterface::class), new SqliteRunnerFactory()));
     }
 
     private function providerRecord(int $titleId, int $connectionId, string $service): void
@@ -677,7 +678,7 @@ final class EmptiedTitleHandoverTest extends TestCase
             new TitleFoldRepository($main, $logger, $factory),
             new MediaWriteTransaction($main, $logger, $factory),
             (new TitleTagStackFactory($main, $logger, $factory, new MediaWriteTransaction($main, $logger, $factory)))->changes,
-            new OwedHandoverRepository($main, $logger, $factory),
+            new OwedHandoverRepository($main, $logger, $factory, new \App\Library\Owed\OwedWorkLedger($main, $logger, $factory)),
             $logger,
             new \App\Library\TitleHistory\TitleHistory($main, $logger, $factory),
         );

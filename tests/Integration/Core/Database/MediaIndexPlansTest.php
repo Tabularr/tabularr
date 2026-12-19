@@ -21,6 +21,7 @@ use App\MediaInfo\History\MediaInfoSnapshotRepository;
 use App\MediaManager\Repositories\MediaManagerConnectionPurge;
 use App\MediaProcessing\Subtitles\Checks\SubtitleCheckRepository;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadRepository;
+use App\MediaServer\Repositories\MediaServerOwedReadRepository;
 use App\MetadataProvider\NextEpisode\NextEpisodeRepository;
 use App\MetadataProvider\Repositories\MetadataProviderDetailRepository;
 use App\Web\Query\FilterSetSourceBuilder;
@@ -82,6 +83,8 @@ final class MediaIndexPlansTest extends TestCase
             'the new subtitles still waiting' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(SubtitleDownloadRepository::class)->owed(3600, 3, 600, 50)->isSuccess()), 'idx_media_new_subtitles_waiting'],
             'the trash records a run owes for a title' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(OwedTrashRecords::class)->releaseTitle(12, '/m/Series/Harbor')->isSuccess()), 'sqlite_autoindex_scan_owed_work_items_1'],
             'the trash record of a trash path' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(OwedTrashRecords::class)->forget('/m/.trash/Harbor/S01E01.mkv')->isSuccess()), 'idx_scan_owed_work_items_path'],
+            'the media server reads that are due' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(MediaServerOwedReadRepository::class)->due('2026-12-19 12:00:00')->isSuccess()), 'idx_scan_owed_work_items_due'],
+            'whether a media server read waits on a library scan' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(MediaServerOwedReadRepository::class)->anyLibraryWaits()->isSuccess()), 'idx_scan_owed_work_items_server_library'],
             'the titles whose next episode aired' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(NextEpisodeRepository::class)->aired('2026-12-05')->isSuccess()), 'idx_media_title_details_next_episode'],
             'the Title History of a title' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(TitleHistoryRepository::class)->events(7)->isSuccess()), 'idx_media_title_events_title'],
             'the merged titles that hold a file again' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(TitleMergeRepository::class)->findMergedHoldingFiles()->isSuccess()), 'idx_media_titles_merged_into'],

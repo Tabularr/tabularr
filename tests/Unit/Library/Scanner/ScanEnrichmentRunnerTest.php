@@ -1178,17 +1178,22 @@ final class ScanEnrichmentRunnerTest extends TestCase
         $this->runEnrichment(new ScanGates(populateMediaInfo: true), rawDirs: [], cleanupDirs: ['/lib'], owedScanMerges: $debts);
     }
 
-    /** A scan that read only a changed NFO file has no title of its own to merge, and merges the ones it owes. */
+    /**
+     * A scan that changed no title merges the titles it owes all the same, because owed work that
+     * waits for an unrelated change breaks the scan contract, and a scan that read an NFO file
+     * repays even with nothing owed, because the people of an album join its artist's files then.
+     */
     #[DataProvider('nfoReadingScans')]
-    public function testAScanThatReadsNfoFilesRepaysTheMergesItOwesAlone(bool $reads, int $repaid): void
+    public function testAScanThatChangedNoTitleRepaysTheMergesItOwes(bool $reads, bool $owes, int $repaid): void
     {
         $this->mediainfoRepository->method('getLiveMediaFileIdsWithoutMediaInfo')->willReturn([]);
         $this->mergeService = $this->createMock(MetadataMergeService::class);
         $this->mergeService->expects(self::never())->method('mergeTitles');
         $owed = $this->createMock(\App\Library\Merge\MediaTitleOwedMerges::class);
-        $owed->expects(self::exactly($repaid))->method('repay')->willReturn(Result::successWithInt(1));
+        $owed->expects(self::exactly($repaid))->method('repay')->willReturn(Result::successWithInt($owes ? 1 : 0));
         $owed->method('oweRecordedConnections')->willReturn(Result::successWithInt(0));
-        $owed->method('owedTitles')->willReturn(Result::successWithInt(1));
+        $owed->method('owedTitles')->willReturn(Result::successWithInt($owes ? 1 : 0));
+        $owed->method('anyOwed')->willReturn(Result::successWithBool($owes));
         $libraries = FixedLibraryRegistry::of([new Library('lib', 'Lib', '', [new LibraryPath('/lib', 'movie', 1, null, false, readNfo: $reads)])]);
         $gates = new ScanGates(reconcileFiles: true);
         $registry = StubConnectionRegistry::allScanProviders()->providers();
@@ -1222,6 +1227,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
 
             return Result::successWithInt(3);
         });
+        $owed->method('anyOwed')->willReturn(Result::successWithBool(true));
         $owed->method('repay')->willReturn(Result::successWithInt(0));
         $gates = new ScanGates(reconcileFiles: true);
 
@@ -1230,11 +1236,13 @@ final class ScanEnrichmentRunnerTest extends TestCase
         self::assertSame(['owe', 'count'], array_slice($calls, 0, 2));
     }
 
-    /** @return iterable<string, array{bool, int}> */
+    /** @return iterable<string, array{bool, bool, int}> */
     public static function nfoReadingScans(): iterable
     {
-        yield 'a path reads' => [true, 1];
-        yield 'no path reads' => [false, 0];
+        yield 'a path reads, merges owed' => [true, true, 1];
+        yield 'a path reads, nothing owed' => [true, false, 1];
+        yield 'no path reads, merges owed' => [false, true, 1];
+        yield 'no path reads, nothing owed' => [false, false, 0];
     }
 
     /**
@@ -2396,6 +2404,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
         $db = $this->db();
         self::assertTrue($db->exec("ATTACH DATABASE ':memory:' AS runtime"));
         (new \App\Core\Database\Schema\RuntimeSchema())->ensure($db);
+        \Tests\Support\RuntimeOwedWorkViews::createWithLedger($db);
         $path = '/media/TV-MAIN/Scrubs (2026) (2026) {tvdb-465690}';
         $oldPath = '/media/TV-MAIN-4K/Scrubs (2026) {tvdb-465690}';
         $this->seedTitleChain(50, $path, $path . '/S01E01.mkv');
@@ -2432,7 +2441,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
         $targets = new \App\MediaServer\Repositories\MediaServerTargetRepository($main, $factory, $logger, self::createStub(\App\Library\Exclusions\ScanExclusionPolicyFactory::class));
         $connectionRepo = new \App\Connections\Registry\ConnectionRepository($main, $factory, $logger, $sweeps, new \App\Connections\Registry\ConnectionDataClearRepository($main, $logger, $factory));
         $misses = new \App\MediaServer\Repositories\MediaServerUnmatchedSyncRepository($main, $factory, $logger);
-        $pendingRepo = new \App\MediaServer\Repositories\MediaServerOwedReadRepository($main, $factory, $logger);
+        $pendingRepo = new \App\MediaServer\Repositories\MediaServerOwedReadRepository($main, $factory, $logger, new \App\Library\Owed\OwedWorkLedger($main, $logger, $factory));
         $writer = new \App\MediaServer\Sync\MediaServerSatelliteWriter($titles, new \App\MediaServer\Repositories\MediaServerVolumeRepository($main, $factory, $logger), $entries, $files, $targets, new \App\MediaServer\Repositories\MediaServerAnotherWorkRepository($main, $factory, $logger, new \App\Library\Identity\PeopleRepository($main, $factory, $logger), self::createStub(\App\MetadataProvider\MetadataProviderIdChanges::class), new \App\Library\Merge\MediaTitleOwedMergeRepository($main, $logger, $factory, new \App\Library\Owed\OwedWorkLedger($main, $logger, $factory))), new \App\Library\Files\MediaWriteTransaction($main, $logger, $factory), $handler, $logger, new \Tests\Support\MediaServer\NoKeptOrderReads());
         $pipeline = new \App\MediaServer\Sync\MediaServerSyncPipeline($registry, $connectionRepo, $paths, $libraries, $sweeps, $targets, $this->mergeService, $handler, $logger, $misses, $pendingRepo, self::createStub(\App\Library\Identity\MusicTagIdentityRefiner::class), new \App\MediaServer\Repositories\MediaServerTagRepository($main, $factory, $logger), self::createStub(\App\MediaServer\MediaServerPause::class));
         $plexApi = $this->createMock(\App\Connections\Plex\Clients\PlexApiClient::class);
@@ -2484,7 +2493,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
 
         $this->runEnrichment(ScanGates::scan(), rawDirs: ['/media'], cleanupDirs: ['/media'], state: $state, owedReads: $pending, mediaServerSync: $sync);
 
-        self::assertSame(36, (int) $db->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_owed_reads'));
+        self::assertSame(36, (int) $db->querySingle('SELECT COUNT(*) FROM owed_media_server_reads'));
         self::assertSame(0, (int) $db->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_unmatched_syncs'));
         self::assertSame(0, (int) $db->querySingle('SELECT COUNT(*) FROM mediaserver_libraries'));
         self::assertSame(0, (int) $db->querySingle('SELECT COUNT(*) FROM mediaserver_files'));

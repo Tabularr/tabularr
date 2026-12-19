@@ -32,7 +32,7 @@ final class DeletedMediaServerConnectionPurgeTest extends TestCase
         'mediaserver_titles', 'mediaserver_volumes', 'mediaserver_entries', 'mediaserver_files',
         'mediaserver_labels', 'mediaserver_collections', 'mediaserver_libraries',
     ];
-    private const array RUNTIME_TABLES = ['runtime.mediaserver_owed_reads', 'runtime.mediaserver_unmatched_syncs'];
+    private const array RUNTIME_TABLES = ['owed_media_server_reads', 'runtime.mediaserver_unmatched_syncs'];
     private const array KEPT_TABLES = [
         'media_titles', 'media_volumes', 'media_entries', 'media_items', 'media_entry_items', 'media_files',
         'tags', 'tag_mappings', 'tag_sync_connections', 'tag_remote_skips', 'tag_former_links',
@@ -47,6 +47,7 @@ final class DeletedMediaServerConnectionPurgeTest extends TestCase
     {
         $this->createJobDatabase();
         $this->db->enableExceptions(false);
+        \Tests\Support\RuntimeOwedWorkViews::create($this->db);
         $this->runner = (new SqliteRunnerFactory())->createStatementRunner($this->db, $this->logger);
         $schedules = self::createStub(TagSyncScheduleStore::class);
         $schedules->method('remove')->willReturn(Result::success());
@@ -86,7 +87,7 @@ final class DeletedMediaServerConnectionPurgeTest extends TestCase
         $kept = $this->snapshot(self::KEPT_TABLES);
         $result = $this->syncAndClear([$this->connection(2, $service), $this->connection(3, 'sonarr')]);
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        foreach ([...self::SERVER_TABLES, 'runtime.mediaserver_owed_reads'] as $table) {
+        foreach ([...self::SERVER_TABLES, 'owed_media_server_reads'] as $table) {
             self::assertSame([['connection_id' => 2]], $this->rows('SELECT connection_id FROM ' . $table), $table);
         }
         self::assertSame([['connection_config_key' => 'server_b']], $this->rows('SELECT connection_config_key FROM runtime.mediaserver_unmatched_syncs'));
@@ -163,7 +164,7 @@ final class DeletedMediaServerConnectionPurgeTest extends TestCase
     {
         $this->write('UPDATE connections SET deleted_at = :now WHERE id = 1', [':now' => ['2026-01-01 00:00:00', SQLITE3_TEXT]]);
         self::assertTrue($this->syncAndClear([$this->connection(3, 'sonarr')])->isSuccess());
-        foreach ([...self::SERVER_TABLES, 'runtime.mediaserver_owed_reads'] as $table) {
+        foreach ([...self::SERVER_TABLES, 'owed_media_server_reads'] as $table) {
             self::assertSame([['connection_id' => 1]], $this->rows('SELECT connection_id FROM ' . $table), $table);
         }
         self::assertSame([['connection_config_key' => 'server_a']], $this->rows('SELECT connection_config_key FROM runtime.mediaserver_unmatched_syncs'));
@@ -172,7 +173,7 @@ final class DeletedMediaServerConnectionPurgeTest extends TestCase
     /** @return iterable<string, array{string}> */
     public static function failures(): iterable
     {
-        foreach ([...self::SERVER_TABLES, 'mediaserver_owed_reads', 'mediaserver_unmatched_syncs'] as $table) {
+        foreach ([...self::SERVER_TABLES, 'scan_owed_work_items', 'mediaserver_unmatched_syncs'] as $table) {
             yield $table => [$table];
         }
     }
@@ -193,7 +194,7 @@ final class DeletedMediaServerConnectionPurgeTest extends TestCase
         $this->db->setAuthorizer(null);
         self::assertTrue($this->runOwedClears($this->library, $this->logger)?->isSuccess());
         self::assertSame([], $this->owedClears($this->library, $this->logger));
-        foreach ([...self::SERVER_TABLES, 'runtime.mediaserver_owed_reads'] as $table) {
+        foreach ([...self::SERVER_TABLES, 'owed_media_server_reads'] as $table) {
             self::assertSame([['connection_id' => 2]], $this->rows('SELECT connection_id FROM ' . $table), $table);
         }
         self::assertSame($kept, $this->snapshot(self::KEPT_TABLES));
@@ -331,7 +332,7 @@ final class DeletedMediaServerConnectionPurgeTest extends TestCase
                 $this->write('INSERT INTO mediaserver_' . $table . " (connection_id, service, remote_tag_id, name) VALUES (:cid, 'plex', 'old', 'Label')", [':cid' => [$id, SQLITE3_INTEGER]]);
             }
             $this->write("INSERT INTO mediaserver_libraries (connection_id, service, remote_library_id, title, created_at, updated_at, last_walked_at, remote_saved_watermark, walked_entry_total) VALUES (:cid, 'plex', '1', 'Shows', :now, :now, :now, 123, 1)", $bindings);
-            $this->write("INSERT INTO runtime.mediaserver_owed_reads (connection_id, media_file_id, title_path, owed_at, next_read_at) VALUES (:cid, 40, '/media/title', :now, :now)", $bindings);
+            $this->write("INSERT INTO owed_media_server_reads (connection_id, media_file_id, title_path, owed_at, next_read_at) VALUES (:cid, 40, '/media/title', :now, :now)", $bindings);
             $keyBindings = [':key' => [$id === 1 ? 'server_a' : 'server_b', SQLITE3_TEXT], ':now' => ['2026-01-01 00:00:00', SQLITE3_TEXT]];
             $this->write('INSERT INTO runtime.mediaserver_unmatched_syncs (connection_config_key, first_seen_at, last_seen_at) VALUES (:key, :now, :now)', $keyBindings);
             $this->write("INSERT INTO runtime.connection_health_states (connection_config_key, fingerprint, status, last_checked_at) VALUES (:key, 'fingerprint', 'healthy', :now)", $keyBindings);

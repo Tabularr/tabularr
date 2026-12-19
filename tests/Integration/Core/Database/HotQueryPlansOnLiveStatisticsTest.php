@@ -142,7 +142,7 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         $checkPlans = $this->naming($plans, 'cache_speech_checks');
         self::assertStringContainsString('SEARCH c USING INDEX sqlite_autoindex_cache_speech_checks_1 (subject_key=?)', $checkPlans);
         self::assertStringContainsString('USING INDEX idx_cache_speech_checks_owed', $checkPlans);
-        self::assertStringContainsString('USING INDEX idx_media_file_owed_speech_profiles_next', $this->naming($plans, 'media_file_owed_speech_profiles'));
+        self::assertStringContainsString('USING COVERING INDEX idx_scan_owed_work_items_speech', $this->naming($plans, 'scan_owed_work_items'));
         self::assertStringContainsString('SEARCH p USING INTEGER PRIMARY KEY (rowid=?)', $this->naming($plans, 'cache_speech_profiles'));
         foreach ($plans as $sql => $plan) {
             self::assertDoesNotMatchRegularExpression('/SCAN (c|o|p|runtime\.\w+)(?! USING)( |$)/', $plan, 'A read of the speech checks or profiles reads a whole table: ' . $sql);

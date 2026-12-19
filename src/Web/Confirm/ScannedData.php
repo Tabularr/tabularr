@@ -62,7 +62,7 @@ enum ScannedData implements Consequence
     public function writes(): array
     {
         return match ($this) {
-            self::FileRecords => ['media_file_checksums', 'media_file_events', 'media_file_snapshots', 'media_file_unmonitored_items', 'media_files'],
+            self::FileRecords => ['media_file_checksums', 'media_file_events', 'media_file_first_mtimes', 'media_file_snapshots', 'media_file_unmonitored_items', 'media_files'],
             self::MediaInfo => ['mediainfo_audio_tracks', 'mediainfo_general_tracks', 'mediainfo_music_tags', 'mediainfo_text_tracks', 'mediainfo_video_tracks'],
             self::ReleaseDetails => ['media_file_releases'],
             self::MediaManagerData => ['mediamanager_file_custom_formats', 'mediamanager_files'],

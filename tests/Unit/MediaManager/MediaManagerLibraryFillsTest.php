@@ -32,6 +32,7 @@ final class MediaManagerLibraryFillsTest extends TestCase
         $db = $this->db();
         self::assertTrue($db->exec("ATTACH DATABASE ':memory:' AS runtime"));
         (new RuntimeSchema())->ensure($db);
+        \Tests\Support\RuntimeOwedWorkViews::create($db);
         self::assertTrue($db->exec("INSERT INTO connections (id, config_key, name, type, api_key) VALUES (3, 'sonarr_main', 'Sonarr', 'sonarr', 'key')"));
         self::assertTrue($db->exec("INSERT INTO libraries (id, name) VALUES (7, 'Shows')"));
         self::assertTrue($db->exec("INSERT INTO library_paths (library_id, path, media_manager_connection_id) VALUES (7, '/s', 3)"));
@@ -40,7 +41,7 @@ final class MediaManagerLibraryFillsTest extends TestCase
         $this->seedTitleChain(12, '/s/Owed', '/s/Owed/S01E01.mkv');
         self::assertTrue($db->exec('UPDATE media_files SET library_id = 7'));
         self::assertTrue($db->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, created_at, updated_at) VALUES (10, 3, 'sonarr', '2026-10-10', '2026-10-10')"));
-        self::assertTrue($db->exec("INSERT INTO runtime.mediamanager_owed_reads (title_path, owed_at, reads) VALUES ('/s/Owed', '2026-11-01 00:00:00', 3)"));
+        self::assertTrue($db->exec("INSERT INTO owed_media_manager_reads (title_path, owed_at, reads) VALUES ('/s/Owed', '2026-11-01 00:00:00', 3)"));
     }
 
     /**
@@ -55,7 +56,7 @@ final class MediaManagerLibraryFillsTest extends TestCase
 
         self::assertSame([['/s/New', 0], ['/s/Owed', 3]], $this->owed());
         self::assertSame(1, (int) $this->db()->querySingle('SELECT COUNT(*) FROM runtime.mediamanager_library_fills WHERE library_id = 7 AND connection_id = 3'));
-        $this->db()->exec("DELETE FROM runtime.mediamanager_owed_reads WHERE title_path = '/s/New'");
+        $this->db()->exec("DELETE FROM owed_media_manager_reads WHERE title_path = '/s/New'");
         $fills->oweFirstFills(true, ScanFence::everyLibrary());
         self::assertSame([['/s/Owed', 3]], $this->owed(), 'an asked library owes nothing again');
     }
@@ -124,7 +125,7 @@ final class MediaManagerLibraryFillsTest extends TestCase
 
         return new MediaManagerLibraryFills(
             new MediaManagerLibraryFillRepository($this->mainDatabase(), new SqliteRunnerFactory(), $logger),
-            new MediaManagerOwedReadRepository($this->mainDatabase(), $logger, new SqliteRunnerFactory()),
+            new MediaManagerOwedReadRepository($this->mainDatabase(), $logger, new SqliteRunnerFactory(), new \App\Library\Owed\OwedWorkLedger($this->mainDatabase(), $logger, new SqliteRunnerFactory())),
             $libraries ?? self::createStub(LibraryRepository::class),
             new ResultHandler($logger),
             $logger,
@@ -135,7 +136,7 @@ final class MediaManagerLibraryFillsTest extends TestCase
     private function owed(): array
     {
         $rows = [];
-        $result = $this->db()->query('SELECT title_path, reads FROM runtime.mediamanager_owed_reads ORDER BY title_path');
+        $result = $this->db()->query('SELECT title_path, reads FROM owed_media_manager_reads ORDER BY title_path');
         while ($result !== false && ($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
             $rows[] = [RowCast::string($row['title_path'] ?? null), RowCast::int($row['reads'] ?? null)];
         }

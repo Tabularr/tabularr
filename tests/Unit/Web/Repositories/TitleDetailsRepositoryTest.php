@@ -6,7 +6,6 @@ namespace Tests\Unit\Web\Repositories;
 
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Schema\CurrentSchema;
-use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
@@ -39,9 +38,7 @@ final class TitleDetailsRepositoryTest extends TestCase
 
         (new CurrentSchema($mainDatabase, new SchemaDdlOperations($mainDatabase, $logger)))->create();
         self::assertTrue($this->db->exec("ATTACH DATABASE ':memory:' AS runtime"));
-        foreach (RuntimeSchema::mediaManagerOwedReadStatements() as $statement) {
-            self::assertTrue($this->db->exec($statement));
-        }
+        \Tests\Support\RuntimeOwedWorkViews::create($this->db);
 
         $this->repository = new TitleDetailsRepository($mainDatabase, $logger, new SqliteRunnerFactory());
     }
@@ -202,7 +199,7 @@ final class TitleDetailsRepositoryTest extends TestCase
 
         self::assertSame([['Sonarr' => ['' => 1]], false], [$this->summary(1)->unlisted, $this->summary(1)->owedRead]);
 
-        self::assertTrue($this->db->exec("INSERT INTO runtime.mediamanager_owed_reads (title_path, owed_at, reads) VALUES ('/tv/Show', '$now', 1)"));
+        self::assertTrue($this->db->exec("INSERT INTO owed_media_manager_reads (title_path, owed_at, reads) VALUES ('/tv/Show', '$now', 1)"));
         self::assertTrue($this->summary(1)->owedRead);
     }
 

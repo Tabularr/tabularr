@@ -36,28 +36,19 @@ final class LibraryAddedDates
     public const string TITLE_SQL = 'mt.added_at';
 
     /**
-     * The reasons a version ended with that name a version which came in its place, as
-     * {@see \App\Core\Database\Schema\CurrentSchema::ADDED_DATE_SUCCEEDED_REASONS} lists them
-     * for a title's date, written out here because a constant cannot join a list.
-     */
-    private const string SUCCEEDED_REASONS = "'processed', 'changed', 'renamed', 'moved', 'consumed', 'joined', 'media_manager_upgraded', 'upload_replaced'";
-
-    /**
      * The file's added date: its media servers' date, one primary key seek into
-     * `media_file_server_added_dates`, else the oldest modified time of the versions of its line
-     * that came one after another up to it, so a file a task rewrote, renamed, or moved keeps the
-     * date it was first added. An earlier version that is live, or that ended without a version in
-     * its place, such as a file deleted and later found again at the same path, starts the file
-     * again, so a file that came back is added on the day it came back. A file with no line reads
-     * its own modified time.
+     * `media_file_server_added_dates`, else the oldest modified time of the versions of its line that
+     * came one after another up to it, one primary key seek into `media_file_first_mtimes`, so a file a
+     * task rewrote, renamed, or moved keeps the date it was first added. An earlier version that is
+     * live, or that ended without a version in its place, such as a file deleted and later found again
+     * at the same path, starts the file again, so a file that came back is added on the day it came
+     * back. A file whose oldest version is itself has no kept row and reads its own modified time.
+     * Triggers keep the row, see
+     * {@see \App\Core\Database\Schema\CurrentSchema::fileFirstModifiedStatements()}.
      */
     public const string FILE_SQL = 'COALESCE(
             (SELECT mfsad.added_at FROM media_file_server_added_dates mfsad WHERE mfsad.media_file_id = mf.id),
-            (SELECT MIN(v.file_mtime) FROM media_files v
-              WHERE v.media_item_id = mf.media_item_id AND v.id <= mf.id AND v.file_mtime >= ' . self::SENTINEL_BEFORE_EPOCH . '
-                AND (v.id = mf.id OR (v.deleted_at IS NOT NULL AND v.deleted_reason IN (' . self::SUCCEEDED_REASONS . ')))
-                AND NOT EXISTS (SELECT 1 FROM media_files b WHERE b.media_item_id = mf.media_item_id AND b.id > v.id AND b.id < mf.id
-                                   AND (b.deleted_at IS NULL OR IFNULL(b.deleted_reason, \'\') NOT IN (' . self::SUCCEEDED_REASONS . ')))),
+            (SELECT mffm.first_mtime FROM media_file_first_mtimes mffm WHERE mffm.media_file_id = mf.id),
             CASE WHEN mf.file_mtime >= ' . self::SENTINEL_BEFORE_EPOCH . ' THEN mf.file_mtime END)';
 
     /** The unix epoch {@see RECENT_DAYS} ago, where "recently added" starts. */

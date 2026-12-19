@@ -254,12 +254,12 @@ class SpeechCheckStore
     public function dropSettingAsks(): Result
     {
         $owed = $this->runner->execute(
-            'DELETE FROM runtime.media_file_owed_speech_profiles
-              WHERE refused_kind IS NULL
-                AND media_file_id IN (SELECT media_file_id FROM runtime.cache_speech_checks
+            "DELETE FROM scan_owed_work_items
+              WHERE reason = 'speech-profile' AND attempts = 0
+                AND subject_id IN (SELECT media_file_id FROM runtime.cache_speech_checks
                                        WHERE checked_at IS NULL
                                        GROUP BY media_file_id
-                                      HAVING MAX(asked_by_person) = 0)',
+                                      HAVING MAX(asked_by_person) = 0)",
             [],
             'Take away the speech profile asks only a setting made',
             self::category(),

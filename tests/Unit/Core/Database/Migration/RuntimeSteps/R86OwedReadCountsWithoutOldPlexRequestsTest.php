@@ -42,7 +42,9 @@ final class R86OwedReadCountsWithoutOldPlexRequestsTest extends TestCase
         ] as $sql) {
             self::assertTrue($this->main->exec($sql), $sql);
         }
-        foreach (['DROP TRIGGER runtime.app_table_changes_mediamanager_owed_reads_inserted', 'DROP TRIGGER runtime.app_table_changes_mediamanager_owed_reads_updated', 'DROP TRIGGER runtime.app_table_changes_mediamanager_owed_reads_deleted', "DELETE FROM runtime.app_table_changes WHERE name = 'mediamanager_owed_reads'"] as $sql) {
+        // The owed reads without their count, as R49 made them, because R125 moves them into the
+        // main database and a fresh runtime.db has no such table.
+        foreach (RuntimeSchema::mediaManagerOwedReadStatements() as $sql) {
             self::assertTrue($this->main->exec($sql), $sql);
         }
     }
