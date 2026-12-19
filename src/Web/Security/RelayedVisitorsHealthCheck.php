@@ -69,7 +69,7 @@ final readonly class RelayedVisitorsHealthCheck implements HealthCheck
             new HealthIssue(
                 key        : self::LOCAL_ONLY_KEY,
                 severity   : HealthSeverity::Warning,
-                title      : NameMark::fromStars('*Local Network Only* refuses no visitor here'),
+                title      : 'Local Network Only refuses no visitor here',
                 message    : NameMark::fromStars('Docker Desktop gives every visitor the same address, so *Local Network Only* refuses none of them, and anyone who reaches the port gets the sign-in page. ')
                     . 'The password protects Tabularr. To keep other computers away, publish the port on 127.0.0.1, and never forward it from your router.',
                 actionUrl  : '/settings/security#security-access-policy',

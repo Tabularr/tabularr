@@ -40,7 +40,7 @@ final readonly class UntrustedProxyHealthCheck implements HealthCheck
             new HealthIssue(
                 key        : self::KEY,
                 severity   : HealthSeverity::Warning,
-                title      : NameMark::fromStars('A proxy is not in *Trusted Proxies*'),
+                title      : 'A proxy is not in Trusted Proxies',
                 message    : sprintf(
                     'Requests from %1$s carry a forwarded client address, so they are treated as coming from outside the local network. '
                     . NameMark::fromStars('If a reverse proxy runs at %1$s, add it to *Trusted Proxies*.'),

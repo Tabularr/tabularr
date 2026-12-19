@@ -9,6 +9,7 @@ use App\Config\Config;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
@@ -87,7 +88,7 @@ final class EditSubtitleFilesTest extends TestCase
     }
 
     /**
-     * A file that waits in Staged Files, as Convert Embedded Picture Subtitles to SRT Files writes
+     * A file that waits in ' . NameMark::of('Staged Files') . ', as Convert Embedded Picture Subtitles to SRT Files writes
      * one, takes the person's cues where it stands, with no copy in the trash, and keeps waiting.
      */
     public function testAWaitingFileTakesTheCuesWhereItStandsWithNoTrashCopy(): void
@@ -107,7 +108,7 @@ final class EditSubtitleFilesTest extends TestCase
         self::assertStringContainsString('I was at the harbor.', (string) file_get_contents($path));
         self::assertNull($this->recordedBackupPath);
         self::assertSame([], array_values(array_diff(scandir($this->trashDir) ?: [], ['.', '..'])));
-        self::assertSame('Wrote 2 cues as they were edited into the file that waits in Staged Files', $outcome->report?->summary);
+        self::assertSame(NameMark::fromStars('Wrote 2 cues as they were edited into the file that waits in *Staged Files*'), $outcome->report?->summary);
     }
 
     public function testAListThatIsTheFilesOwnLeavesTheFileAsItIs(): void
@@ -137,13 +138,13 @@ final class EditSubtitleFilesTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertTrue($result->getValue()->isSkipped());
         self::assertSame(
-            basename($path) . ' changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again',
+            basename($path) . ' changed after ' . NameMark::of('Edit Subtitles') . ' read it, so it was left as it is. Open it in ' . NameMark::of('Edit Subtitles') . ' again',
             $result->getValue()->report?->summary,
             'The row names the file and says to open it again.',
         );
         self::assertStringNotContainsString('Edited', (string) file_get_contents($path));
         self::assertSame(
-            'The file ' . basename($path) . ' changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again.',
+            'The file ' . basename($path) . ' changed after ' . NameMark::of('Edit Subtitles') . ' read it, so it was left as it is. Open it in ' . NameMark::of('Edit Subtitles') . ' again.',
             $task->closingNote(),
             'The toast says the same.',
         );

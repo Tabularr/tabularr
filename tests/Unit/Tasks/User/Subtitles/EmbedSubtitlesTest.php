@@ -10,6 +10,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\TempPathProvider;
 use App\Library\Cleanup\TrashPathProvider;
@@ -324,8 +325,8 @@ final class EmbedSubtitlesTest extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->isSkipped());
-        self::assertSame('Only MKV and MP4 can keep their container. Turn on Convert Video to MKV for this video', $outcome->report?->summary);
-        self::assertSame('Skipped: Only MKV and MP4 can keep their container. Turn on Convert Video to MKV for this video.', $result->getMessage());
+        self::assertSame(NameMark::fromStars('Only MKV and MP4 can keep their container. Turn on *Convert Video to MKV* for this video'), $outcome->report?->summary);
+        self::assertSame('Skipped: Only MKV and MP4 can keep their container. Turn on ' . NameMark::of('Convert Video to MKV') . ' for this video.', $result->getMessage());
         self::assertSame(\App\Core\Models\LogLevel::Info, $result->getLogLevel());
         self::assertSame('EmbedSubtitles', $result->getCategory());
     }
@@ -841,7 +842,7 @@ final class EmbedSubtitlesTest extends TestCase
         $run = $this->embedRun(['convert_to_mkv' => true], ['Movie.en.srt'], 'mov', planned: ['Movie.en.srt' => 'en']);
 
         self::assertTrue($run['result']->isFailure());
-        self::assertSame("The MKV would hold fewer tracks than the video, so nothing was changed\nmkvmerge left out 1 subtitle track. Run Convert to MKV on this video instead. Its MKV waits in Staged Files for you to check, and once you accept it, the subtitles can be embedded into it.", $run['result']->getMessage());
+        self::assertSame(NameMark::fromStars("The MKV would hold fewer tracks than the video, so nothing was changed\nmkvmerge left out 1 subtitle track. Run *Convert to MKV* on this video instead. Its MKV waits in *Staged Files* for you to check, and once you accept it, the subtitles can be embedded into it."), $run['result']->getMessage());
         self::assertNull($run['installedExtension']);
         self::assertFileExists($this->tmp . DIRECTORY_SEPARATOR . 'Movie.en.srt');
     }
@@ -1669,7 +1670,7 @@ final class EmbedSubtitlesTest extends TestCase
     public static function reportPaths(): iterable
     {
         yield 'missing sidecars' => ['missing-sidecars', 'No subtitle file beside the video shares its name', false, false, false, true, []];
-        yield 'format skip' => ['format-skip', 'An MP4 takes text subtitles only. Turn on Convert Video to MKV to embed image subtitles', false, false, false, true, []];
+        yield 'format skip' => ['format-skip', NameMark::fromStars('An MP4 takes text subtitles only. Turn on *Convert Video to MKV* to embed image subtitles'), false, false, false, true, []];
         yield 'changed' => ['changed', 'Embedded 1 subtitle', true, false, false, false, [['Embedded', FileReportTagTone::Added]]];
         yield 'dry' => ['dry', 'Would embed 1 subtitle', false, true, false, false, [['Would embed', FileReportTagTone::Added]]];
         yield 'convert dry' => ['convert-dry', 'Would embed 1 subtitle and convert to MKV', false, true, false, false, [['Would embed', FileReportTagTone::Added]]];

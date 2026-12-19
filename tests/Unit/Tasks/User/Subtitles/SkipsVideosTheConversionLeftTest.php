@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\User\Subtitles;
 
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Conversion\SubtitleConversionOutcome;
 use App\MediaProcessing\Subtitles\Conversion\SubtitleTrackSummary;
 use App\MediaProcessing\Subtitles\Conversion\TrackLeftReason;
@@ -44,8 +45,8 @@ final class SkipsVideosTheConversionLeftTest extends TestCase
         yield 'two styled tracks name the option' => [
             ConvertAssToSrt::class,
             [TrackLeftReason::Styled, TrackLeftReason::Styled],
-            '2 ASS subtitles are styled; Convert Styled ASS Tracks is off',
-            '2 ASS subtitles are styled; Convert Styled ASS Tracks is off (Styled: Track 2, eng, ASS, Track 3, eng, ASS)',
+            NameMark::fromStars('2 ASS subtitles are styled; *Convert Styled ASS Tracks* is off'),
+            '2 ASS subtitles are styled; ' . NameMark::of('Convert Styled ASS Tracks') . ' is off (Styled: Track 2, eng, ASS, Track 3, eng, ASS)',
         ];
         yield 'a styled and a clean track count their causes' => [
             ConvertAssToSrt::class,
@@ -84,8 +85,8 @@ final class SkipsVideosTheConversionLeftTest extends TestCase
         yield 'tracks outside the cleaning languages' => [
             ConvertVttToSrt::class,
             [TrackLeftReason::OutsideCleaningLanguages],
-            '1 subtitle is outside Subtitle Languages to Clean',
-            '1 subtitle is outside Subtitle Languages to Clean (Outside Subtitle Languages to Clean: Track 2, eng, ASS)',
+            NameMark::fromStars('1 subtitle is outside *Subtitle Languages to Clean*'),
+            '1 subtitle is outside ' . NameMark::of('Subtitle Languages to Clean') . ' (Outside Subtitle Languages to Clean: Track 2, eng, ASS)',
         ];
     }
 

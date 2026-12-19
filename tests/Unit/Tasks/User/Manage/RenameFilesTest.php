@@ -15,6 +15,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -157,7 +158,7 @@ final class RenameFilesTest extends TestCase
         self::assertSame('Skipped: ' . $outcome->report->details[0]->text, $result->getMessage());
         self::assertSame(\App\Core\Models\LogLevel::Info, $result->getLogLevel());
         self::assertSame('RenameFiles', $result->getCategory());
-        self::assertStringEndsWith('the Long Name Handling option of this task.', (string) $outcome->report->details[0]->text);
+        self::assertStringEndsWith('the ' . NameMark::of('Long Name Handling') . ' option of this task.', (string) $outcome->report->details[0]->text);
     }
 
     public function testTheLongNamesOptionShortensWhatTheSettingWouldRefuse(): void
@@ -172,7 +173,7 @@ final class RenameFilesTest extends TestCase
         $outcome = $this->runTask($src);
 
         self::assertTrue($outcome->changed);
-        self::assertStringContainsString('the Long Name Handling option of this task', (string) $outcome->report?->details[0]->text);
+        self::assertStringContainsString('the ' . NameMark::of('Long Name Handling') . ' option of this task', (string) $outcome->report?->details[0]->text);
     }
 
     public function testAppSettingLeavesTheSettingInCharge(): void

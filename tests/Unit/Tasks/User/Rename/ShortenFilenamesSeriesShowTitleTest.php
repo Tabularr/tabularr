@@ -10,6 +10,7 @@ use App\Config\Model\MountMap;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\MountMapResolver;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\SidecarFiles;
@@ -102,7 +103,7 @@ final class ShortenFilenamesSeriesShowTitleTest extends TestCase
         self::assertSame(ShortenFilenames::WOULD_BE_SHOW_TITLE_UNMATCHED, $e02->report?->summary);
         $text = self::text($e02);
         self::assertStringContainsString('It fits only with its show\'s title cut to "Alya Sometimes Hides Her Feelings...", which the other episodes in the folder do not need, so their names would no longer line up.', $text);
-        self::assertStringContainsString('To keep the show\'s title whole, turn on Shorten the Title Folder, or give the series a shorter folder name in Sonarr.', $text);
+        self::assertStringContainsString('To keep the show\'s title whole, turn on ' . NameMark::of('Shorten the Title Folder') . ', or give the series a shorter folder name in Sonarr.', $text);
         self::assertStringContainsString('Shorten the name of the folder "Alya Sometimes Hides Her Feelings in Russian (2024) {tvdb-432531}"', $text);
         self::assertSame([
             'E01' => self::alya('in...', '01', 'AAC', 'Alya Hides Her...'),

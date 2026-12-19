@@ -180,7 +180,9 @@ final class UiNames
         if ($runs !== [] && preg_match('/^[^<]*>(.*)$/s', $runs[0], $tail) === 1) {
             $runs[] = $tail[1];
         }
-        foreach ([strip_tags($text), ...$runs] as $run) {
+        // A name the app writes between asterisks for `NameMark::fromStars()` reads as its words.
+        $starred = preg_match('/\*\p{Lu}[^*\n]*\*/u', $text) === 1 ? [str_replace('*', '', strip_tags($text))] : [];
+        foreach ([strip_tags($text), ...$starred, ...$runs] as $run) {
             $name = self::normalize($run);
             if ($name !== '' && mb_strlen($name) <= self::MAX_LENGTH && preg_match('/\p{L}/u', $name) === 1) {
                 $names[$name] = true;

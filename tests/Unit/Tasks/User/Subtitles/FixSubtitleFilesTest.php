@@ -13,6 +13,7 @@ use App\Core\Files\WriteRefusal;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\DisplayUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\FileUseCause;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
@@ -259,7 +260,7 @@ final class FixSubtitleFilesTest extends TestCase
 
         $result = $this->newTask()->processItem(new TaskRunFile($path));
 
-        $this->assertSkippedWith($result, basename($path) . ' changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again');
+        $this->assertSkippedWith($result, basename($path) . ' changed after ' . NameMark::of('Edit Subtitles') . ' read it, so it was left as it is. Open it in ' . NameMark::of('Edit Subtitles') . ' again');
         self::assertSame($changed, file_get_contents($path));
     }
 
@@ -288,7 +289,7 @@ final class FixSubtitleFilesTest extends TestCase
         file_put_contents($path, "\n", FILE_APPEND);
         clearstatcache();
 
-        $this->assertSkippedWith($this->newTask()->processItem(new TaskRunFile($path)), basename($path) . ' changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again');
+        $this->assertSkippedWith($this->newTask()->processItem(new TaskRunFile($path)), basename($path) . ' changed after ' . NameMark::of('Edit Subtitles') . ' read it, so it was left as it is. Open it in ' . NameMark::of('Edit Subtitles') . ' again');
     }
 
     public function testFixSubtitleFilesDeclaresTheSubtitleFilePlanAndStillRunsWithoutOne(): void
@@ -624,8 +625,8 @@ final class FixSubtitleFilesTest extends TestCase
         self::assertSame(StagedFileRole::InPlace, $outcome->stagedFiles[0]->role);
         $threshold = (new SubFixerTaskOptionsMapper())->cleaningOptions([...self::FIXING_OPTIONS, 'clean_first' => true])->purgeThreshold;
         self::assertSame(
-            'Finished Output is Wait When Unsure, and the cleaner removed the cue at 2:00:00, "Subtitles by an advertiser", whose score is exactly the Removal Score Threshold of '
-            . $threshold . ' points, so the fixed subtitle waits in Staged Files.',
+            NameMark::of('Finished Output') . ' is ' . NameMark::of('Wait When Unsure') . ', and the cleaner removed the cue at 2:00:00, "Subtitles by an advertiser", whose score is exactly the Removal Score Threshold of '
+            . $threshold . ' points, so the fixed subtitle waits in ' . NameMark::of('Staged Files') . '.',
             $outcome->reviewReason,
         );
         self::assertStringEqualsFile($path, $before);

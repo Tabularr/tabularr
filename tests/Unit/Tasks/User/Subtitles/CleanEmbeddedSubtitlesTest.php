@@ -10,6 +10,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -273,7 +274,7 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
         self::assertTrue($held, 'The install reads the hold, so it is set before the install.');
         self::assertInstanceOf(ProcessOutcome::class, $result->getValue());
         self::assertSame(
-            'Finished Output is Wait When Unsure, and the cleaner removed the cue at 0:12 of track 2, eng, "Subtitles by someone", whose score is exactly the Removal Score Threshold of 3 points, so the cleaned file waits in Staged Files.',
+            NameMark::fromStars('*Finished Output* is *Wait When Unsure*, and the cleaner removed the cue at 0:12 of track 2, eng, "Subtitles by someone", whose score is exactly the Removal Score Threshold of 3 points, so the cleaned file waits in *Staged Files*.'),
             $result->getValue()->reviewReason,
         );
     }
@@ -588,7 +589,7 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->isSkipped());
-        self::assertSame(basename($video) . ' changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again', $outcome->report?->summary);
+        self::assertSame(basename($video) . ' changed after ' . NameMark::of('Edit Subtitles') . ' read it, so it was left as it is. Open it in ' . NameMark::of('Edit Subtitles') . ' again', $outcome->report?->summary);
     }
 
     public function testAPlanRunSkipsAVideoWhosePlannedTrackMoved(): void
@@ -689,7 +690,7 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
         yield 'no tracks' => ['empty', 'No subtitle track', false, false, false, []];
         yield 'filter miss' => ['filter', 'No English SRT or ASS subtitle', false, false, false, []];
         yield 'workflow miss' => ['miss', 'No English SRT or ASS subtitle to clean', false, false, false, []];
-        yield 'language' => ['language', '1 subtitle is outside Subtitle Languages to Clean', false, false, false, [['Outside Subtitle Languages to Clean', FileReportTagTone::Kept]]];
+        yield 'language' => ['language', NameMark::fromStars('1 subtitle is outside *Subtitle Languages to Clean*'), false, false, false, [['Outside Subtitle Languages to Clean', FileReportTagTone::Kept]]];
         yield 'already clean' => ['clean', '1 subtitle is already clean', false, false, false, [['Already clean', FileReportTagTone::Kept]]];
         yield 'empty track' => ['empty-text', '1 subtitle is empty', false, false, false, [['Empty', FileReportTagTone::Kept]]];
         yield 'same track' => ['same', '1 subtitle is the same as in the video', false, false, false, [['Same as in the video', FileReportTagTone::Kept]]];
@@ -763,7 +764,7 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
         yield 'two clean' => [[TrackLeftReason::AlreadyClean, TrackLeftReason::AlreadyClean], '2 subtitles are already clean', ['Already clean']];
         yield 'two empty' => [[TrackLeftReason::Empty, TrackLeftReason::Empty], '2 subtitles are empty', ['Empty']];
         yield 'two the same' => [[TrackLeftReason::SameAsVideo, TrackLeftReason::SameAsVideo], '2 subtitles are the same as in the video', ['Same as in the video']];
-        yield 'two outside' => [[TrackLeftReason::OutsideCleaningLanguages, TrackLeftReason::OutsideCleaningLanguages], '2 subtitles are outside Subtitle Languages to Clean', ['Outside Subtitle Languages to Clean']];
+        yield 'two outside' => [[TrackLeftReason::OutsideCleaningLanguages, TrackLeftReason::OutsideCleaningLanguages], NameMark::fromStars('2 subtitles are outside *Subtitle Languages to Clean*'), ['Outside Subtitle Languages to Clean']];
         yield 'mixed' => [
             [TrackLeftReason::AlreadyClean, TrackLeftReason::AlreadyClean, TrackLeftReason::OutsideCleaningLanguages],
             '3 subtitles were left as they were, for 2 different reasons',

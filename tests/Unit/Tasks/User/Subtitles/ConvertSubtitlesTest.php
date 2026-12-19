@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
@@ -325,7 +326,7 @@ final class ConvertSubtitlesTest extends TestCase
         $result = $this->task($folder, ['target_format' => 'ass'], admission: SubtitleFilePlanAdmissionFactory::forPlan($plan->getValue()))->processItem(new TaskRunFile($source));
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        self::assertSame(basename($source) . ' changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again', $result->getValue()->report?->summary);
+        self::assertSame(basename($source) . ' changed after ' . NameMark::of('Edit Subtitles') . ' read it, so it was left as it is. Open it in ' . NameMark::of('Edit Subtitles') . ' again', $result->getValue()->report?->summary);
     }
 
     /** Conversion rejects a plan carrying line choices instead of ignoring those choices. */

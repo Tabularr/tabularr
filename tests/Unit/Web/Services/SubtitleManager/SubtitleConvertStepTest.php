@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Services\SubtitleManager;
 
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextTrack;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextTrackKind;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventory;
@@ -95,7 +96,7 @@ final class SubtitleConvertStepTest extends TestCase
 
         self::assertSame(2, $step['panel']['position']);
         self::assertSame($this->externalKey('.en.ass'), $step['panel']['previous']);
-        self::assertSame('The task cleans the converted track too, as Clean Subtitle Files does.', $step['panel']['cleanNote']);
+        self::assertSame(NameMark::fromStars('The task cleans the converted track too, as *Clean Subtitle Files* does.'), $step['panel']['cleanNote']);
         self::assertSame(
             [['text' => '1 removed', 'kind' => 'danger'], ['text' => 'Converted and put back', 'kind' => 'note']],
             $step['results'][$this->embeddedKey('777')]['chips'],

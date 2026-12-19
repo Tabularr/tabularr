@@ -12,6 +12,7 @@ use App\Core\Logging\Logger;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogThreshold;
 use App\Core\Logging\TaskLogCapture;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -389,7 +390,7 @@ final class StripSpecialCharactersTest extends TestCase
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->isSkipped());
         self::assertSame('The new name is too long', $outcome->report?->summary);
-        self::assertStringEndsWith('the Long Name Handling option of this task.', (string) $outcome->report->details[0]->text);
+        self::assertStringEndsWith('the ' . NameMark::of('Long Name Handling') . ' option of this task.', (string) $outcome->report->details[0]->text);
     }
 
     // helpers
