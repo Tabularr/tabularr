@@ -108,6 +108,9 @@ final class LibraryScanCliRunnerTest extends TestCase
     /** @var list<array{list<string>, string, array<string, list<string>>, list<string>, list<string>, list<string>}> Each ledger the run handed the media servers' notifier. */
     private array $toldServers = [];
 
+    /** Whether a ledger handed to the media servers' notifier fails the test, for a scan that threw. */
+    private bool $noServerIsTold = false;
+
     protected function setUp(): void
     {
         $this->originalTaskJobId = getenv('TASK_JOB_ID');
@@ -270,21 +273,25 @@ final class LibraryScanCliRunnerTest extends TestCase
         ];
     }
 
-    /** A scan that failed or threw sends the media servers nothing. */
-    public function testAScanThatDidNotEndTellsNoServer(): void
+    /** A scan that failed sends the media servers nothing. */
+    public function testAScanThatFailedTellsNoServer(): void
     {
         $this->ledger = [['/media/tv/Show (2020)'], [], [], [], ['/media/tv/Show (2020)/a.mkv']];
 
         self::assertSame(1, $this->runner(Result::runtimeFailure('The scan path is missing.'))->run(null));
         self::assertSame([], $this->toldServers);
+    }
 
+    /** A scan that threw sends the media servers nothing, and its exception reaches the caller. */
+    public function testAScanThatThrewTellsNoServer(): void
+    {
+        $this->ledger = [['/media/tv/Show (2020)'], [], [], [], ['/media/tv/Show (2020)/a.mkv']];
         $runner = $this->runner(new RuntimeException('The scan crashed.'));
-        try {
-            $runner->run(null);
-            self::fail('The scan\'s exception reaches the caller.');
-        } catch (RuntimeException) {
-        }
-        self::assertSame([], $this->toldServers);
+
+        $this->noServerIsTold = true;
+
+        $this->expectExceptionObject(new RuntimeException('The scan crashed.'));
+        $runner->run(null);
     }
 
     /** A scan of named paths that are all gone opened nothing, so it sends the media servers nothing. */
@@ -547,7 +554,17 @@ final class LibraryScanCliRunnerTest extends TestCase
         $broadcaster = self::createStub(LibraryChangeBroadcaster::class);
         $broadcaster->method('afterScanLedger')->willReturnCallback(
             function (array $changed, string $trigger, array $moves = [], array $sidecars = [], array $held = [], array $gone = []): void {
-                $this->toldServers[] = [$changed, $trigger, $moves, $sidecars, $held, $gone];
+                if ($this->noServerIsTold) {
+                    self::fail('A scan that did not end told the media servers what it found.');
+                }
+                $this->toldServers[] = [
+                    Cast::toStringList($changed),
+                    $trigger,
+                    array_map(Cast::toStringList(...), Cast::toStringKeyedArray($moves)),
+                    Cast::toStringList($sidecars),
+                    Cast::toStringList($held),
+                    Cast::toStringList($gone),
+                ];
             },
         );
 
