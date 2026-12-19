@@ -594,6 +594,21 @@ All notable changes to this project are documented here. The format follows
   `itis` and `ofthe` are two words again, `Dont` and `didn . t` get their apostrophe, and `lcan't`
   becomes `I can't`. Each changes only text that no correct subtitle holds, so `li'l`, `Hell!`,
   `McOwen`, `S0 E1`, `cant`, and `Ill` stay as they are.
+- **Processing — Repair Text Errors repairs what OCR misreads in French, Swedish, and Spanish, and
+  follows the language a subtitle reads as.** Fix Subtitle Files, Fix Embedded Subtitles, the New
+  Subtitles page's Text errors alert, and Convert Embedded Picture Subtitles to SRT Files now write
+  the French `ll` and `lls` as `Il` and `Ils`, `Ily a` as `Il y a`, `lci` as `Ici`, `I'ai` as
+  `l'ai`, `Ca va` as `Ça va`, and `Ft` as `Et`, the Swedish `SOm` as `Som`, and a zero inside a
+  Swedish or Spanish word, as in `s0y`, as an o. A subtitle gets the repairs of the language its
+  text reads as, whatever its name says, so an English subtitle named `.fr.srt` gets the English
+  repairs, and the name decides only where the text is too short to tell. A short subtitle whose
+  name says no language gets no repairs of what OCR misreads, where it got the English ones.
+- **UI — Timing unclear and Too few lines show only until the subtitle is checked against
+  the audio.** On the New Subtitles page, a comparison with a subtitle track inside the video that
+  is not sure says nothing once Tabularr has checked the subtitle against the audio, whatever the
+  check found, on the row, in the green check's tooltip, and in any alert's tooltip. While the
+  check has not run, as when Check New Subtitles Against the Audio is When Asked, the note stays,
+  and a comparison that found an offset or a change of speed stays either way.
 - **Tasks — Staged Files opens each SRT file that Tesseract read from its own row, and copies where
   a waiting file is.** Under Outputs of a Convert Embedded Picture Subtitles to SRT Files row, Edit
   Cues sits in the row of each SRT file and opens that file in the Edit step of Edit Subtitles, in
