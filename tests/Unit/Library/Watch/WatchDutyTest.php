@@ -3088,6 +3088,75 @@ final class WatchDutyTest extends TestCase
         self::assertSame($asked, count($this->poller->calls), 'an ended tail asks the poller nothing more');
     }
 
+    /**
+     * Windows reports a folder as modified over a share when a scan opens it after a file was
+     * added inside, and a share line carries no kind. A folder an event already named a file under
+     * is a folder, so that line starts no second scan, as a modified folder on a local disk does
+     * not, while a file added to the folder later still starts its own.
+     */
+    public function testANewFolderWithItsFileOnAShareStartsOneScan(): void
+    {
+        [$root, $folder, $file] = $this->watchedFile('watch-share-new-folder');
+        $launched = [];
+        $this->recordLaunches($launched);
+        $debouncer = new WatchDebouncer(0);
+        $targets = [['path' => $root, 'title_depth' => 1]];
+        $this->handleEventLines(['CREATE,KIND_UNKNOWN|' . $folder, 'CREATE,KIND_UNKNOWN|' . $file, 'CLOSE_WRITE,KIND_UNKNOWN|' . $file], $targets, $debouncer, 1000);
+        $this->invoke('fireDueScans', [$debouncer, 1000]);
+
+        $this->handleEventLines(['CLOSE_WRITE,KIND_UNKNOWN|' . $folder], $targets, $debouncer, 1000);
+        $this->invoke('fireDueScans', [$debouncer, 1001]);
+        $this->invoke('fireDueScans', [$debouncer, 1015]);
+        self::assertSame([[$folder]], $launched, 'the folder modified by the scan opening it is not scanned again');
+
+        $later = $folder . '/episode.en.srt';
+        file_put_contents($later, 'subtitle');
+        $this->handleEventLines(['CREATE,KIND_UNKNOWN|' . $later, 'CLOSE_WRITE,KIND_UNKNOWN|' . $later], $targets, $debouncer, 1060);
+        $this->invoke('fireDueScans', [$debouncer, 1060]);
+        self::assertSame([[$folder], [$folder]], $launched, 'a file added a minute later starts its own scan');
+    }
+
+    /** A season folder modified after a new episode in it is a folder too, so it starts no second scan. */
+    public function testASeasonFolderModifiedAfterANewEpisodeOnAShareStartsNoSecondScan(): void
+    {
+        $root = $this->createTemporaryDirectory('watch-share-new-episode');
+        $season = $root . '/Show/Season 01';
+        mkdir($season, 0777, true);
+        $file = $season . '/Show - S01E02.mkv';
+        file_put_contents($file, str_repeat('x', 1024));
+        $this->watch($root, 1);
+        $launched = [];
+        $this->recordLaunches($launched);
+        $debouncer = new WatchDebouncer(0);
+        $targets = [['path' => $root, 'title_depth' => 1]];
+        $this->handleEventLines(['CREATE,KIND_UNKNOWN|' . $file, 'CLOSE_WRITE,KIND_UNKNOWN|' . $file], $targets, $debouncer, 1000);
+        $this->invoke('fireDueScans', [$debouncer, 1000]);
+
+        $this->handleEventLines(['CLOSE_WRITE,KIND_UNKNOWN|' . $season], $targets, $debouncer, 1000);
+        $this->invoke('fireDueScans', [$debouncer, 1001]);
+
+        self::assertSame([[$root . '/Show']], $launched);
+    }
+
+    /**
+     * A modified line of unknown kind that no event showed to be a folder still scans, because it
+     * may name a film file straight in the library folder.
+     */
+    public function testAModifiedLineOfUnknownKindNoEventShowedToBeAFolderStillScans(): void
+    {
+        $root = $this->createTemporaryDirectory('watch-share-loose-file');
+        $film = $root . '/Film (2001).mkv';
+        file_put_contents($film, 'film');
+        $this->watch($root, 1);
+        $launched = [];
+        $this->recordLaunches($launched);
+        $debouncer = new WatchDebouncer(0);
+        $this->handleEventLines(['CLOSE_WRITE,KIND_UNKNOWN|' . $film], [['path' => $root, 'title_depth' => 1]], $debouncer, 1000);
+        $this->invoke('fireDueScans', [$debouncer, 1000]);
+
+        self::assertCount(1, $launched);
+    }
+
     /** A file that is whole when its scan is queued costs one look and nothing more. */
     public function testAFileThatDoesNotChangeEndsItsCheckAtTheFirstLook(): void
     {

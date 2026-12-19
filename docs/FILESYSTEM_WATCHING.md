@@ -102,9 +102,17 @@ path is empty, into `OVERFLOW|`.
    such as a film saved straight into a movie library's root, is its own title path, and the
    Library Scan takes a target that is a file on disk as that one file. Mapping it to the
    folder holding it would walk the whole library for one film.
-4. `WatchDebouncer` arms the title folder's quiet period, `library.watch_debounce_seconds`,
+4. It drops a `CLOSE_WRITE,KIND_UNKNOWN` line whose path an earlier line under the same title
+   folder named a file below, which the folder's look after a watch scan still holds. Windows
+   reports a folder on a share as modified when a scan opens it after a file was added inside,
+   and a share line carries no kind, so without this a new title folder made with its file in
+   one step, or a season folder that took a new episode, was scanned a second time one quiet
+   period after its first scan. The path is a folder, so its change reports nothing new, as a
+   modified folder on a local disk reports nothing new and the backend drops it there. The duty
+   never asks the disk for the kind, and a line no event showed to be a folder still scans.
+5. `WatchDebouncer` arms the title folder's quiet period, `library.watch_debounce_seconds`,
    15 s by default. Each later change re-arms it.
-5. When a folder's quiet period ends, the duty enqueues a [Library Scan](../site/content/manual/system-tasks/library-scan.md) with that folder as
+6. When a folder's quiet period ends, the duty enqueues a [Library Scan](../site/content/manual/system-tasks/library-scan.md) with that folder as
    its only `target_paths` entry, `scan_gates` set to `scan`, and `trigger_source` set to
    `watch`. A folder a running task is writing waits until the task ends. A folder whose
    watched root does not answer `PathAnswerPoller` waits until it answers, and the poller is
@@ -114,7 +122,7 @@ path is empty, into `OVERFLOW|`.
    describes. A folder of a library whose first scan has not started
    is dropped before either, so it queues nothing and joins nothing, as
    [LIBRARY_SCAN_CONTRACT.md "First scan"](LIBRARY_SCAN_CONTRACT.md#first-scan) describes.
-6. The scan also names the files the folder's lines named, the latest
+7. The scan also names the files the folder's lines named, the latest
    `SettingsRegistry::WATCHER_SETTLE_PATHS_PER_FOLDER`, 64, in `watched_files`, as
    [A file replaced in place](#a-file-replaced-in-place) describes.
 

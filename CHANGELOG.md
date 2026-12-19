@@ -1001,6 +1001,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A new folder on a watched Windows share is scanned once.** A title folder made with
+  its file, or a season folder that took a new episode, on a share that Watch for Changes watches
+  from Windows started a second Library Scan of the same folder about 16 seconds after the first,
+  which found nothing new. Windows reports the folder as changed when the first scan opens it, and
+  Tabularr now knows that change is the folder's own and leaves it.
 - **Library — The library band says a library is not counted yet before its first count.** Until
   Update Library Statistics first counts a library, its Recently Added shelf says "Not counted yet"
   rather than "Nothing in the last 30 days", which stated the result of a count that had not run.
