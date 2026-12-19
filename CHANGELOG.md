@@ -149,8 +149,9 @@ All notable changes to this project are documented here. The format follows
   Apple notarized it, replaces itself, and opens the new version. A Windows service whose account is
   not an administrator, such as the one Windows gives a new service, asks the Tabularr tray icon of
   a person signed in to Windows to check the installer against the signed release list and start it
-  after Windows asks them, one person at a time, and when nobody does, it says what each person
-  answered and names the checked file. Docker, Podman, and Homebrew keep their commands, and the
+  after Windows asks them, one person at a time and only a person at the computer's screen or
+  connected to it, and when nobody does, it says what each person answered and names the checked
+  file. Docker, Podman, and Homebrew keep their commands, and the
   Podman guide says how Podman can update Tabularr by itself.
 - **Deploy — The Updates card lists what the versions you skip ask before you update.** When a
   version between yours and the new release has a Before You Update entry in its release notes, the
@@ -1261,6 +1262,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Deploy — On Windows, a start of Tabularr no longer waits up to 12 seconds on a network that
+  drops requests.** Each start reads which root certificates Windows trusts, and when Windows' own
+  lists of trusted and distrusted roots were out of date, that read waited for Windows to fetch new
+  ones from Windows Update, up to 12 seconds on a network whose firewall drops the request. Tabularr
+  now waits at most a second for that fetch, and Windows still judges every root as before.
 - **UI — Run Task names a missing model beside a tool that cannot run.** The tile of Add SRT Track
   from Image-Based Subtitles, or of another task that reads pictures, with Tesseract's path wrong and
   its English model removed named only the path, so the model's line showed only after the path was

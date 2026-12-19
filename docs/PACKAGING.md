@@ -741,6 +741,11 @@ each certificate with a chain check for server authentication, because that chec
 expired root, a root in a Disallowed store, a root Windows distrusts through its own list of
 distrusted roots, and a root whose purposes a person turned off in its properties, and the last of
 these reads as an empty extended key usage list, the same as a root valid for every purpose.
+When Windows' lists of trusted and distrusted roots are out of date, such a check makes Windows fetch
+new ones from Windows Update, so `New-TabularrRootChain` lets each fetch take one second at most. On a
+Windows 11 lab guest whose firewall dropped the request, 2026-12-19, the fetch held 2 of 8 starts for
+12.3 s and failed at once with the network link down, and online it took 0.64 s and Windows then
+kept the new lists, which no start fetched again.
 `SystemCertificateStore` then leaves out `CURLSSLOPT_NATIVE_CA`, so the file is all a request trusts.
 A start that cannot write the file names `cacert.pem` and keeps libcurl's read of the store, as a
 checkout does. While the server runs, `run-app.ps1` renders the file again every 60 seconds with
@@ -2306,7 +2311,7 @@ check someone pressed for ends red.
   person's session, so it has no prompt to show. `WindowsTrayUpdate` writes a request into the
   update folder's `tray` folder, and the tray icon of each signed-in person, `TrayUpdate.cs`,
   checks the file with `deploy/windows/check-update-file.php` and starts it through the prompt, one person at
-  a time. post-install.ps1 lets INTERACTIVE read the update folder and add its own files to the
+  a time, and only a person at a screen. post-install.ps1 lets INTERACTIVE read the update folder and add its own files to the
   `tray` folder, for the Service shape only. When nobody starts Setup, the task names the checked
   file by path, with each person's answer. SECURITY.md "Updates from a service that is not an
   administrator" has the rest.
