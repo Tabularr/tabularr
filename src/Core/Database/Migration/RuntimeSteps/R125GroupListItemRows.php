@@ -34,7 +34,7 @@ final class R125GroupListItemRows implements RuntimeMigrationStep
 
     public function describe(): string
     {
-        return 'Keeping each move a run writes down for Undo Rename as a row of its own';
+        return 'Keeping each move a run writes down, so that its renames can be undone, as a row of its own';
     }
 
     public function apply(SqliteConnection $main, RuntimeDdlOperations $ddl, LoggerInterface $logger): Result
@@ -61,7 +61,7 @@ final class R125GroupListItemRows implements RuntimeMigrationStep
               ORDER BY g.job_id, l.id, CAST(e.key AS INTEGER)",
         );
         if (!$moved) {
-            return Result::databaseFailure('Could not move the Undo lists into runtime.job_data_group_items: ' . $main->lastErrorMsg())->withCategory($category);
+            return Result::databaseFailure('Could not move the lists of moved files into runtime.job_data_group_items: ' . $main->lastErrorMsg())->withCategory($category);
         }
         $moves = $main->changes();
 
@@ -80,7 +80,7 @@ final class R125GroupListItemRows implements RuntimeMigrationStep
                 AND EXISTS (SELECT 1 FROM json_each(job_data_groups.data_json) l WHERE l.type = 'array')",
         );
         if (!$stripped) {
-            return Result::databaseFailure('Could not take the moved Undo lists out of runtime.job_data_groups: ' . $main->lastErrorMsg())->withCategory($category);
+            return Result::databaseFailure('Could not take the moved lists of moved files out of runtime.job_data_groups: ' . $main->lastErrorMsg())->withCategory($category);
         }
 
         return Result::success('runtime.job_data_group_items holds ' . $moves . ' moved list items.', LogLevel::Debug)->withCategory($category);
