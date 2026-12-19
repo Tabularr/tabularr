@@ -352,7 +352,8 @@ compressed with `gzcompress`, one byte for each hundredth of a second on a scale
 `WaveformStore` gives a row back only while the file's size and time still match and notes its use
 in `used_at`, and Prune History and Logs drops the rows not shown for `speech_profiles.keep_days`
 and the rows of deleted files, and then, with `AudioReadingSpace`, the waveforms and the speech
-profiles used longest ago, counted together, until both fit in `speech_profiles.max_mb`. `RuntimeSchema` creates it, and R123 adds it to an existing `runtime.db`. It is
+profiles used longest ago, counted together, until both fit in `speech_profiles.max_mb`.
+`RuntimeSchema` creates it, and R123 adds it to an existing `runtime.db`. It is
 safe to empty, because the strip reads a waveform again when it finds none.
 
 `cache_speech_checks` in `runtime.db` holds what a check of one subtitle against the audio of its
