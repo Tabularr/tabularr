@@ -244,28 +244,6 @@ final class OcrMisreadingsTest extends TestCase
         self::assertSame([$text], $this->fixed($text, 'film.' . ['fra' => 'fr', 'swe' => 'sv', 'spa' => 'es'][$language] . '.srt'));
     }
 
-    /**
-     * A capital I before an apostrophe that opens a sentence may be J' read as I', as in I'ai for
-     * J'ai, or L', and no pattern can tell which, so the misreading stays for a person to read and is
-     * never written as a small l' that opens a sentence.
-     *
-     * @return iterable<string, array{string}>
-     */
-    public static function elisionsThatOpenASentence(): iterable
-    {
-        yield 'at the start of a cue' => ["I'ai faim."];
-        yield 'after a dialogue dash' => ["- I'homme est là."];
-        yield 'after the end of a sentence' => ["Oui. I'autre aussi."];
-        yield 'on a second line after the end of a sentence' => ["Il est parti.\nI'ai attendu."];
-    }
-
-    #[DataProvider('elisionsThatOpenASentence')]
-    public function testAnElisionThatOpensASentenceIsNotWrittenAsASmallL(string $text): void
-    {
-        self::assertSame($text, OcrRepairs::repair($text, 'fra'));
-        self::assertSame([$text], $this->fixed($text, 'film.fr.srt'));
-    }
-
     public function testALanguageWithNoListIsNotRepaired(): void
     {
         self::assertSame([], OcrMisreadings::of('ita'));

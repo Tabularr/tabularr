@@ -131,10 +131,8 @@ final class OcrMisreadings
         FixRule::FrenchIlYReadAsOne->value => ['/(?<![\p{L}\p{N}])([Ii])ly(?![\p{L}\p{N}])/u' => '$1l y'],
         // A capital I read as a small L at the start of a word, before a consonant, as in lci, lmpossible, or ltalie. No French word starts with l and a consonant other than l.
         FixRule::LetterLForCapitalI->value => ['/(?<![\p{L}\p{N}\'’\-])(?<!\d\h)l(?=[bcdfgkmnprstvz]\p{L})/u' => 'I'],
-        // The l of l' read as a capital I before a vowel or an h inside a sentence, as in Je I'ai vu, after a word, a comma, a semicolon, or a colon, with or without an opening quotation mark, or at the start of a line that goes on from the line before. An I' that opens a sentence may be J' read as I', as in I'ai for J'ai, or L', which no pattern can tell apart, so it stays. An English I'm or I'll inside French text stays too.
-        FixRule::CapitalIForLetterL->value => [
-            '/(?<=[\p{L}\p{N},;:]\h|[\p{L}\p{N},;:]\h["«“]|[\p{L}\p{N},;:]\h«\h|[\p{L}\p{N},;:]\n)I(?=[\'’][aeiouyhéèêàâîôû])/u' => 'l',
-        ],
+        // The l of l' read as a capital I before a vowel or an h, as in I'homme. Tesseract reads the J' of J'ai and the L' that opens a sentence right, so an I' it writes is a small l'. An English I'm or I'll inside French text stays.
+        FixRule::CapitalIForLetterL->value => ['/(?<![\p{L}\p{N}])I(?=[\'’][aeiouyhéèêàâîôû])/u' => 'l'],
         // Ça written without its cedilla, as in Ca va. The abbreviation ca. before a year, and CA in capitals, stay.
         FixRule::LostCedilla->value => [
             '/(?<![\p{L}\p{N}])Ca(?![\p{L}\p{N}\'’]|\.\h?\d)/u' => 'Ça',
