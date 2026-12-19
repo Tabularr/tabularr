@@ -51,7 +51,7 @@ On Windows 11:
 | 4 | 180 MB, 324 MB with six tabs | 493 ms | 188 MB, 339 MB with six tabs | 307 ms |
 | 8 | 244 MB, 459 MB with six tabs | 511 ms | 279 MB, 474 MB with six tabs | 317 ms |
 
-On Linux more workers made no page quicker, at 2 cores or at 8, and with a library scan beside the six tabs on 8 cores, 8 workers made the slowest loads of the *Media Table* slower: one load in twenty took 580 ms or more, against 149 ms with 2 workers. On Windows 4 workers were a little quicker than 2, and 8 added nothing more. More workers help most where some pages are slow on their own, such as the subfolder check of a folder on a slow network share, because the other pages then do not wait behind them: on a server with 48 cores where that check took about 4.7 seconds, the details of a title waited up to 4.6 seconds with 2 workers and not at all with 8 once they had started.
+On Linux more workers made no page quicker, at 2 cores or at 8, and with a library scan beside the six tabs, 8 workers made the slowest loads of the *Media Table* slower: one load in twenty took 1,112 ms or more on 2 cores and 580 ms or more on 8, against 374 ms and 149 ms with 2 workers. On Windows 4 workers were a little quicker than 2, and 8 added nothing more. More workers help most where some pages are slow on their own, such as the subfolder check of a folder on a slow network share, because the other pages then do not wait behind them: on a server with 48 cores where that check took about 4.7 seconds, the details of a title waited up to 4.6 seconds with 2 workers and not at all with 8 once they had started.
 
 ## Set it where Tabularr is started
 

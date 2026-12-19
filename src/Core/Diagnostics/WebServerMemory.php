@@ -17,8 +17,9 @@ use App\Core\Process\ProcessBootLatch;
  * The process is the one whose ID {@see ProcessBootLatch} records, because the web server claims
  * that marker when it logs its startup banner. On Linux the figure is the process's proportional
  * set size from `/proc/<pid>/smaps_rollup`, which a process of the same user may read, and on
- * Windows it is the working set of the FrankenPHP process that runs the server, through
- * {@see Kernel32ProcessTable}. On macOS it is not read, so the caller says it is unknown.
+ * Windows it is the working set of the FrankenPHP process that runs the server with this data
+ * root's Caddyfile, through {@see Kernel32ProcessTable}. On macOS there is no `/proc` to read, so
+ * the figure is null and the caller says it is unknown.
  */
 class WebServerMemory
 {

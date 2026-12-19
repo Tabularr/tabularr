@@ -934,9 +934,9 @@ two processes.
    or restarts and at debug when none did, so a person reads it in the log at the default level.
    It gives the web server's memory, read of the whole process by `WebServerMemory` before the
    first probe and again `SettingsRegistry::IDLE_RELEASE_RESTART_SETTLE_SECONDS` after the
-   probes, once the workers that restart are back, as "Idle release: 4 of 4 worker(s) released
-   their caches, and 4 worker(s) restart to give the rest back to the system, in 4 probe(s). The
-   web server held 389.48 MB before the release and 306.97 MB after the restarts." Every worker
+   probes, once the workers that restart are back, as "Idle release: 2 of 2 worker(s) released
+   their caches, and 2 worker(s) restart to give the rest back to the system, in 2 probe(s). The
+   web server held 261.20 MB before the release and 225.87 MB after the restarts." Every worker
    is a thread of that one process and they release at the same moment, so a worker's own
    answer cannot say what the release gave back, and adding the answers up counted the same
    drop once for each worker. Each worker's own line, at debug, gives its own PHP memory and
