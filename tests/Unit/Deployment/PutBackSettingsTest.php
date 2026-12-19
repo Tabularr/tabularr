@@ -114,4 +114,12 @@ final class PutBackSettingsTest extends TestCase
 
         return is_array($document) && is_string($document['marker'] ?? null) ? $document['marker'] : '';
     }
+
+    /** The copy the .deb's prerm leaves for its postrm is gone after an install, and after one whose unpack failed. */
+    public function testTheDebPostinstRemovesTheCopyAfterAnInstallAndAfterAFailedOne(): void
+    {
+        $postinst = (string) file_get_contents(dirname(__DIR__, 3) . '/deploy/debian/postinst');
+
+        self::assertStringContainsString("configure | abort-upgrade) rm -rf /run/tabularr-put-back ;;", $postinst);
+    }
 }
