@@ -2918,10 +2918,12 @@ class ScannedFilePipeline
             // needs no fresh remote metadata, because its own fields are unchanged and the
             // vanished rows' regenerable data was purged above. Adding it would cost a
             // title-path resolve per missing file, which is thousands on a big cleanup, and
-            // would widen the Plex scope to buy nothing.
+            // would widen the Plex scope to buy nothing. The path is kept for the media servers,
+            // which are sent a library scan of the title folder it was in, found from the path
+            // alone at the scan's end.
             $missingMediaFileId = $state->getMissingMediaFileId($missingPath);
             if ($missingMediaFileId > 0) {
-                $state->noteMarkedMissing($missingMediaFileId);
+                $state->noteMarkedMissing($missingMediaFileId, $missingPath);
                 $this->rowUpdatePublisher->publishFileRemoved($missingMediaFileId);
             }
         }

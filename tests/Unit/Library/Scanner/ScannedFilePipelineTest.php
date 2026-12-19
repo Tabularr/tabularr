@@ -1582,7 +1582,7 @@ final class ScannedFilePipelineTest extends TestCase
 
         self::assertSame([1, 2, 1], [$scan->stats()->getTotalScanned(), $scan->stats()->getNewFiles(), $scan->stats()->getMissing()]);
         $later = new ScanState([]);
-        $later->noteMarkedMissing(8);
+        $later->noteMarkedMissing(8, '/lib/eight.mkv');
         $later->addMissing(1);
         $scan->takeInChangesFrom($later);
         self::assertSame([0, 2, 2], [$scan->stats()->getTotalScanned(), $scan->stats()->getNewFiles(), $scan->stats()->getMissing()]);
