@@ -1392,6 +1392,10 @@ The Server is the user's launchd agent, `launch_agent.rs`.
   after `codesign --verify --strict` of the bundle, through a `.partial` folder renamed into
   place. `<seal>` is a hash of the bundle's `_CodeSignature/CodeResources`, so two builds of one
   commit, which share a build number, never share a copy.
+- On a nearly full disk `ditto` can leave files out and still succeed, so the window compares the
+  copy's files and their sizes with the bundle's, and deletes a copy that is not whole. The
+  splash then says at once that there is not enough space and offers Start Server, which copies
+  again.
 - The copy keeps every file's quarantine flag. launchd runs it, measured on macOS 27 with all
   5,208 files flagged, so the copy needs no Gatekeeper exception of its own.
 - The copy's `run-app.sh` runs `frankenphp` from the Tabularr bundle it builds under the data
@@ -1401,9 +1405,10 @@ The Server is the user's launchd agent, `launch_agent.rs`.
   Desktop, Documents, and Downloads folders. See PACKAGING.md's supervisor rules.
 - `tabularr-agent.sh` records the app that registered the agent, its folder and inode, in the
   copy's `app-location`, and the window writes it again when the same build opens from another
-  folder, so Install Update replaces the app that was opened last. At each start `run-app.sh` follows the app when it is renamed or
-  moved, and stays down and removes the server and sign-in agents and then the copy once it
-  is in the Trash or deleted. An app put back from the Trash copies its server again.
+  folder, so Install Update replaces the app that was opened last. At each start `run-app.sh`
+  follows the app when it is renamed or moved, and stays down and removes the server and sign-in
+  agents and then the copy once it is in the Trash or deleted. An app put back from the Trash
+  copies its server again.
 - Every open, a replaced app found by the watcher and a start register the agent from that
   copy with `deploy/macos/tabularr-agent.sh install` when the copy or the plist naming it is
   missing, which a first open and a new build both are. The script waits, polling once a

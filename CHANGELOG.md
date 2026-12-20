@@ -1377,8 +1377,8 @@ All notable changes to this project are documented here. The format follows
 - **Desktop — On a Mac with a nearly full disk, the app starts again once there is room.** The first
   open of a new version copies its server, and macOS could leave out the files there was no room for
   and still say the copy was made. The app then kept that copy, so it never started, even after you
-  freed space. It now checks the copy, says what did not fit, and copies the server again at the next
-  open.
+  freed space. It now checks the copy, says at once that there is not enough space, and copies the
+  server again when you click Start Server or open the app again.
 - **Desktop — On a Mac, the server follows an app you replaced while it was closed.** With Open in the
   Menu Bar When I Sign In on, an app replaced by hand and next started at sign-in showed its menu bar
   icon while the old version of the server went on running, until you opened a window. The app now

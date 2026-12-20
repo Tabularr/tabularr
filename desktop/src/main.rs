@@ -2366,10 +2366,14 @@ fn start_the_server(window: &WebviewWindow, endpoint: &Endpoint) -> Result<Insta
 
     // A Mac app opened from its disk image, or from the copy macOS runs a downloaded app from,
     // copies no Server, so it is the same: the splash says at once to move the app, where it
-    // used to show the moving logo for the whole countdown. Start Server would only ask again.
+    // used to show the moving logo for the whole countdown. Start Server would only ask again. It
+    // helps on a full disk alone, once the person has freed up space.
     #[cfg(target_os = "macos")]
     if complaint.as_deref().is_some_and(launch_agent::is_final) {
-        return fail(complaint.unwrap_or_default(), false);
+        let reason = complaint.unwrap_or_default();
+        let startable = reason == launch_agent::NO_ROOM;
+
+        return fail(reason, startable);
     }
 
     let mut answered = false;

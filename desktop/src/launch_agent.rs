@@ -40,10 +40,14 @@ pub const NOT_MOVED: &str = "Tabularr has to be in the Applications folder befor
 pub const DAMAGED: &str =
     "This copy of Tabularr is damaged. Download the disk image again and drag Tabularr to Applications.";
 
+/// What the splash says when the Server's copy does not fit on the disk.
+pub const NO_ROOM: &str =
+    "There is not enough free space on this Mac to start Tabularr. Free up some space, and then click Start Server.";
+
 /// Whether a refusal from [`start`] stays the same however long the window waits, because the
-/// app has to be moved or downloaded again first. The splash then says it at once.
+/// person has to move or download the app or free up space first. The splash then says it at once.
 pub fn is_final(reason: &str) -> bool {
-    reason == NOT_MOVED || reason == DAMAGED
+    reason == NOT_MOVED || reason == DAMAGED || reason == NO_ROOM
 }
 
 /// The plist the agent is registered with, under the user's home folder.
@@ -302,11 +306,23 @@ fn copy_server(bundled: &Path, program: &Path) -> Result<(), String> {
     let copied = Command::new("/usr/bin/ditto").arg(bundled).arg(&partial).output().map_err(failed)?;
     if !copied.status.success() || !is_whole_copy(bundled, &partial) {
         let _ = std::fs::remove_dir_all(&partial);
-        return Err(said(&copied, "Tabularr Server could not be copied out of Tabularr.app."));
+        return Err(why_not_copied(&said(&copied, "Tabularr Server could not be copied out of Tabularr.app.")));
     }
     let _ = std::fs::remove_dir_all(program);
 
     std::fs::rename(&partial, program).map_err(failed)
+}
+
+/// What to tell the user when ditto, which said `complaint`, made no whole copy.
+///
+/// ditto writes a line for each file it could not copy, hundreds on a full disk, so one line
+/// stands for all of them.
+fn why_not_copied(complaint: &str) -> String {
+    if complaint.contains("No space left on device") {
+        return NO_ROOM.into();
+    }
+
+    complaint.lines().next().unwrap_or_default().into()
 }
 
 /// Whether `copy` holds every file and folder of `original`, each file at its full size.
@@ -413,6 +429,7 @@ mod tests {
     fn only_a_refusal_that_waiting_cannot_change_is_final() {
         assert!(is_final(NOT_MOVED));
         assert!(is_final(DAMAGED));
+        assert!(is_final(NO_ROOM));
         assert!(!is_final("macOS could not start Tabularr Server. (exit status: 5)"));
     }
 
@@ -432,6 +449,15 @@ mod tests {
             plist_under(Path::new("/Users/someone")),
             PathBuf::from("/Users/someone/Library/LaunchAgents/com.tabularr.tabularr.server.plist"),
         );
+    }
+
+    /// The splash once showed a line for each file, which pushed Start Server out of the window.
+    #[test]
+    fn a_copy_that_does_not_fit_is_told_in_one_sentence() {
+        let full = "ditto: /a/frankenphp: No space left on device\nditto: /a/index.php: No space left on device";
+
+        assert_eq!(why_not_copied(full), NO_ROOM);
+        assert_eq!(why_not_copied("ditto: /a: Permission denied\nditto: /b: Permission denied"), "ditto: /a: Permission denied");
     }
 
     /// On a nearly full disk ditto left the Server's runtime out of the copy and succeeded.
