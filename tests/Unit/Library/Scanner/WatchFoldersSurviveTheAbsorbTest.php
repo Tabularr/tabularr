@@ -26,6 +26,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\HeldPathAnswerProbe;
 use Tests\Support\MigrationStates;
 use Tests\Support\Scanner\BuildsScanChangeAbsorbers;
+use Tests\Support\Tasks\StoredRuns;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -54,8 +55,9 @@ final class WatchFoldersSurviveTheAbsorbTest extends TestCase
         mkdir($this->root . '/Show X');
         $this->folder = PathNormalizer::normalize($this->root . '/Show X');
         $this->migrate();
+        StoredRuns::open($this->mainDatabase()->getDb());
         $this->mainDatabase()->getDb()->exec(
-            'INSERT INTO jobs (id, task_key, status, target_paths_json, trigger_source, options_json, updated_at) VALUES (40, '
+            'INSERT INTO stored_runs (id, task_key, status, target_paths_json, trigger_source, options_json, updated_at) VALUES (40, '
             . "'" . TaskKeys::scan('scan') . "', 'queued', '" . json_encode([$this->folder]) . "', 'watch', '{\"scan_gates\":\"scan\"}', '2026-11-15 03:00:00')",
         );
         self::assertTrue($this->owedFolders()->holdFoldersOf(40, 'watch')->isSuccess());

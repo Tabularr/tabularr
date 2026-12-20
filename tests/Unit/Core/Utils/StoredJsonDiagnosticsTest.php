@@ -12,6 +12,7 @@ use App\Core\Database\SqliteStatementRunner;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\Tasks\Jobs\JobInputRepository;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Web\Controllers\MediaDetailController;
 use App\Web\Http\Request;
@@ -114,6 +115,7 @@ final class StoredJsonDiagnosticsTest extends TestCase
         $repository = $reflection->newInstanceWithoutConstructor();
         $reflection->getProperty('resultHandler')->setValue($repository, new ResultHandler($logger));
         $reflection->getProperty('sqliteStatementRunner')->setValue($repository, new SqliteStatementRunner($database, $logger));
+        $reflection->getProperty('inputs')->setValue($repository, JobInputRepository::on(new SqliteStatementRunner($database, $logger)));
         $reflection->getProperty('taskRegistry')->setValue($repository, new \App\Tasks\Execution\TaskRegistry());
 
         $jobs = self::assertSucceeded($repository->pastDeadlines(1000.0));

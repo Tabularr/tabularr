@@ -12,7 +12,6 @@ use App\Library\Cleanup\RegenerableFileDataCleaner;
 use App\Library\Exclusions\ScanExclusionPolicyFactory;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
-use App\Library\Identity\FilmExtraKeyFollower;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Scanner\EdgeHashReader;
@@ -105,7 +104,6 @@ final class MediaInfoHistoryReplacementTest extends LibraryMutationDatabaseTest
             $cleaner,
             $results,
             self::createStub(EdgeHashReader::class),
-            self::createStub(FilmExtraKeyFollower::class),
             self::createStub(LiveFileRegistrar::class),
             self::createStub(TitlePathResolver::class),
             new MediaInfoHistory($this->snapshots(), $config),

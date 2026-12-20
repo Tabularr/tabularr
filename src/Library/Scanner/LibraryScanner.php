@@ -474,12 +474,13 @@ class LibraryScanner implements LibraryScannerInterface
                 // title, hands its matches to the titles the scan that relinked its files made,
                 // before the connections read those titles. The relinks are written down, so this
                 // also finishes the hand-over a killed scan left. See EmptiedTitleHandover.
-                $this->emptiedTitleHandover?->handOverOwed(DbClock::now())
+                $isLeft = fn(string $titlePath): bool => $this->scannedFilePipeline->leavesToARun($titlePath, $state);
+                $this->emptiedTitleHandover?->handOverOwed(DbClock::now(), $isLeft)
                     ->log($this->resultHandler, __METHOD__);
                 // A title whose files moved to another title's folder, as a copy then a delete
                 // leaves it, merges into that title before the connections read it, and the kept
                 // title is read again by this scan. See TitleMerges.
-                $merged = $this->titleMerges->settle($state->getMarkedMissingFileIds(), $state->getAwayMatches(), DbClock::now())
+                $merged = $this->titleMerges->settle($state->getMarkedMissingFileIds(), $state->getAwayMatches(), DbClock::now(), $isLeft)
                     ->log($this->resultHandler, __METHOD__);
                 foreach ($merged->isSuccess() ? $merged->getValue() : [] as $keptPath) {
                     $state->noteChangedTitlePath($keptPath);
@@ -541,7 +542,7 @@ class LibraryScanner implements LibraryScannerInterface
             // A relink that waits on a title that still holds a file is settled once a walk has
             // reached the end of its folder, because that walk relinked every file it would.
             if ($gates->reconcileFiles) {
-                $this->emptiedTitleHandover?->forgetWaitingUnder($state->stats()->getFinishedWalkRoots())
+                $this->emptiedTitleHandover?->forgetWaitingUnder($state->stats()->getFinishedWalkRoots(), fn(string $titlePath): bool => $this->scannedFilePipeline->leavesToARun($titlePath, $state))
                     ->log($this->resultHandler, __METHOD__);
             }
         } catch (\Throwable $throwable) {
@@ -573,7 +574,11 @@ class LibraryScanner implements LibraryScannerInterface
         // run this describes leaves no other evidence that it happened. A deleted folder walks
         // zero files, so every counter on these stats is zero whether it reconciled six hundred
         // rows or none.
-        $state->recordVanishedRoots($scope->vanishedDirectories);
+        // A folder a running run moves away is not a deleted one.
+        $state->recordVanishedRoots(array_values(array_filter(
+            $scope->vanishedDirectories,
+            fn(string $folder): bool => !$this->scannedFilePipeline->leavesToARun($folder, $state),
+        )));
         // A force-populate run reports titles rather than files, and its closing sentence
         // needs to know the file counters are zero because nothing was walked.
         if (!$gates->reconcileFiles) {
@@ -657,7 +662,7 @@ class LibraryScanner implements LibraryScannerInterface
         if ($this->titleKindFill === null || $folders === []) {
             return;
         }
-        $filled = $this->titleKindFill->fill($folders, DbClock::now())->log($this->resultHandler, __METHOD__);
+        $filled = $this->titleKindFill->fill($folders, DbClock::now(), fn(string $titlePath): bool => $this->scannedFilePipeline->leavesToARun($titlePath, $state))->log($this->resultHandler, __METHOD__);
         if ($filled->isFailure()) {
             return;
         }

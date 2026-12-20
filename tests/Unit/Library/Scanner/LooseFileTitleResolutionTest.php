@@ -217,8 +217,8 @@ final class LooseFileTitleResolutionTest extends TestCase
                 $logger,
             )),
             new FilmFileRoleParser(),
-            new \App\Library\Identity\FilmPartStacks($repository, new FilmFileRoleParser(), new \App\Library\Scanner\MediaPartParser(), $logger),
-            new \App\Library\Identity\EntryPartStacks($repository, new \App\Library\Scanner\MediaPartParser(), $logger),
+            new \App\Library\Identity\FilmPartStacks($repository, new FilmFileRoleParser(), new \App\Library\Scanner\MediaPartParser(), new \App\Library\Identity\PartsReadAgain($repository, new \App\Library\Scanner\MediaPartParser(), $logger), $logger),
+            new \App\Library\Identity\EntryPartStacks($repository, new \App\Library\Scanner\MediaPartParser(), new \App\Library\Identity\PartsReadAgain($repository, new \App\Library\Scanner\MediaPartParser(), $logger), $logger),
             $logger,
         );
     }

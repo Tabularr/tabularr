@@ -33,6 +33,7 @@ use App\Web\Setup\SetupFolderCheck;
 use App\Web\Setup\SetupMark;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Tasks\StoredRuns;
 use Tests\Support\Web\SettingsControllerFixture;
 
 /**
@@ -451,13 +452,14 @@ final class FirstScanStepTest extends SettingsControllerFixture
     {
         $this->seedLibrary('tv', 'TV Shows', ['/srv/tv', '/srv/tv-hq']);
         $this->seedLibrary('old', 'Old', ['/srv/old'], scanned: true);
-        $this->db->exec("INSERT INTO jobs (task_key, status, percent, target_paths_json) VALUES ('" . $this->service(TaskRegistry::class)->scanKeyFor('scan') . "', 'running', 40, '[\"/srv/old\"]')");
+        StoredRuns::open($this->db);
+        $this->db->exec("INSERT INTO stored_runs (task_key, status, percent, target_paths_json) VALUES ('" . $this->service(TaskRegistry::class)->scanKeyFor('scan') . "', 'running', 40, '[\"/srv/old\"]')");
         $first = new Request('GET', '/setup', ['run' => 'first']);
 
         self::assertStringNotContainsString('The first scan is running.', $this->page($first));
         self::assertSame('1 of 3 folders scanned', $this->rail($first)['first-scan']);
 
-        $this->db->exec("UPDATE jobs SET target_paths_json = '[\"/srv/tv/Show\"]'");
+        $this->db->exec("UPDATE job_inputs SET target_paths_json = '[\"/srv/tv/Show\"]'");
         self::assertSame('Scanning, 40%', $this->rail($first)['first-scan']);
     }
 
@@ -555,7 +557,8 @@ final class FirstScanStepTest extends SettingsControllerFixture
     {
         $ended = !in_array($status, ['running', 'queued'], true);
         $startedAt ??= gmdate('Y-m-d H:i:s');
-        $stmt = $this->db->prepare('INSERT INTO jobs (task_key, status, percent, target_paths_json, created_at, started_at, finished_at) VALUES (:key, :status, :percent, :targets, :started, :started, :finished)');
+        StoredRuns::open($this->db);
+        $stmt = $this->db->prepare('INSERT INTO stored_runs (task_key, status, percent, target_paths_json, created_at, started_at, finished_at) VALUES (:key, :status, :percent, :targets, :started, :started, :finished)');
         self::assertNotFalse($stmt);
         $stmt->bindValue(':key', $this->service(TaskRegistry::class)->scanKeyFor($preset), SQLITE3_TEXT);
         $stmt->bindValue(':status', $status, SQLITE3_TEXT);
@@ -565,7 +568,7 @@ final class FirstScanStepTest extends SettingsControllerFixture
         $stmt->bindValue(':finished', $ended ? ($finishedAt ?? $startedAt) : null, $ended ? SQLITE3_TEXT : SQLITE3_NULL);
         $stmt->execute();
 
-        return $this->db->lastInsertRowID();
+        return (int) $this->db->querySingle('SELECT MAX(id) FROM jobs');
     }
 
     /**

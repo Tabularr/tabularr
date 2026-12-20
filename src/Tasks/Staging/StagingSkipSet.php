@@ -11,8 +11,8 @@ use App\Tasks\Batch\Results\FileReport;
  * waits in Staged Files, those whose output from another task waits when this task changes
  * files, and those the user rejected with Skip on later runs.
  *
- * Neither skip depends on Skip Processed Files or Allow Unconfirmed Cuts, because the user decided each file by
- * name. `rejectedOn` holds each rejection's date as the reason shows it.
+ * Neither skip depends on Skip Processed Files, because the user decided each file by name.
+ * `rejectedOn` holds each rejection's date as the reason shows it.
  */
 final readonly class StagingSkipSet
 {

@@ -10,6 +10,7 @@ use App\Library\Artwork\TitleAgeRepository;
 use App\Library\Files\MediaFileEventRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Files\OwedTrashRecords;
+use App\Library\Identity\LeftTitleRepository;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\PeopleRepository;
 use App\Library\Identity\TitleMergeRepository;
@@ -24,6 +25,7 @@ use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadRepository;
 use App\MediaServer\Repositories\MediaServerOwedReadRepository;
 use App\MetadataProvider\NextEpisode\NextEpisodeRepository;
 use App\MetadataProvider\Repositories\MetadataProviderDetailRepository;
+use App\Tasks\Jobs\JobHeldFolderRepository;
 use App\Web\Query\GeneralSearchMusicBrainz;
 use App\Web\Query\GeneralSearchNames;
 use App\Web\Repositories\DistinctFilterValueRepository;
@@ -93,6 +95,9 @@ final class MediaIndexPlansTest extends TestCase
             'the titles that show a credit' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(PeopleRepository::class)->titleIdsWithCredits([3, 5])->isSuccess()), 'idx_media_title_people_server_credit'],
             'the titles a rule turned its tag on for' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(TitleTagRuleRepository::class)->assignedTitleIds(2)->isSuccess()), 'idx_media_title_tags_source'],
             'the titles, the newest first' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(TitleAgeRepository::class)->newestFirst()->isSuccess()), 'idx_media_titles_added_at'],
+            'a file of these bytes a scan replaced' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(MediaFileRepository::class)->findReplacedFileByEdgeHashAndSize('0123456789abcdef', 4200)->isSuccess()), 'idx_media_files_edge_replaced'],
+            'the files that left a title' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(LeftTitleRepository::class)->findFilesThatLeft(7)->isSuccess()), 'idx_scan_owed_work_items_subject'],
+            'the folders a run is done with' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(JobHeldFolderRepository::class)->release(41)->isSuccess()), 'idx_job_held_folders_job'],
             'the season of a title by its number' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(MediaIdentityRepository::class)->findMediaVolume(7, 2)->isSuccess()), 'idx_media_volumes_title'],
         ];
     }

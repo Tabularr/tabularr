@@ -59,12 +59,13 @@ final class FileHistoryRepositoryMutationTest extends TestCase
     }
 
     #[DataProvider('filenames')]
-    public function testUnmatchedVersionsKeepTheirLogicalFilenameGroup(string $first, string $second, string $other): void
+    public function testTheVersionsOfALineAreListedWhateverTheirNamesAndAnotherFileIsNot(string $first, string $second, string $other): void
     {
-        $statement = $this->db->prepare('INSERT INTO media_files VALUES (:id, 1, :path, :name, :extension, :size, :mtime, :created, NULL, NULL, NULL)');
+        $statement = $this->db->prepare('INSERT INTO media_files VALUES (:id, :line, :path, :name, :extension, :size, :mtime, :created, NULL, NULL, NULL)');
         self::assertNotFalse($statement);
         foreach ([$first, $second, $other] as $index => $filename) {
             $statement->bindValue(':id', $index + 1, SQLITE3_INTEGER);
+            $statement->bindValue(':line', $index === 2 ? 2 : 1, SQLITE3_INTEGER);
             $statement->bindValue(':path', '/library/' . $filename, SQLITE3_TEXT);
             $statement->bindValue(':name', $filename, SQLITE3_TEXT);
             $statement->bindValue(':extension', pathinfo($filename, PATHINFO_EXTENSION), SQLITE3_TEXT);

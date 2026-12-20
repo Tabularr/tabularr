@@ -594,6 +594,27 @@ final class MediaManagerSatelliteRepositoryTest extends TestCase
         );
     }
 
+    /** An album whose new folder another title holds keeps its path, and the other albums of the artist move. */
+    public function testOneAlbumWhoseNewFolderIsTakenDoesNotKeepTheOthers(): void
+    {
+        $db = $this->createInMemoryDb();
+        $db->exec('CREATE UNIQUE INDEX idx_media_titles_title_path ON media_titles(title_path)');
+        $db->exec(
+            "INSERT INTO media_titles (id, title_path, title, kind, updated_at) VALUES
+                (501, '/Music/Artist/Album One', 'Album One', 'album', 'old'),
+                (502, '/Music/Artist/Album Two', 'Album Two', 'album', 'old'),
+                (503, '/Music/New Artist/Album One', 'Album One', 'album', 'old')",
+        );
+        $repository = $this->createRepository($db);
+
+        $moved = $repository->updateAlbumTitlePathsUnderFolder('/Music/Artist', '/Music/New Artist', '2026-12-20 12:00:00');
+
+        self::assertTrue($moved->isSuccess(), $moved->getMessage());
+        self::assertSame(1, $moved->getValue());
+        self::assertSame(['/Music/Artist/Album One'], $repository->findAlbumTitlePathsUnderFolder('/Music/Artist')->getValue());
+        self::assertSame('/Music/New Artist/Album Two', $db->querySingle('SELECT title_path FROM media_titles WHERE id = 502'));
+    }
+
     public function testCarryOverFileCopiesMetadataToNewMediaFileId(): void
     {
         $db = $this->createInMemoryDb();

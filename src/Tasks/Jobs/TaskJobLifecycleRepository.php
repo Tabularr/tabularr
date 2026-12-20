@@ -254,13 +254,15 @@ class TaskJobLifecycleRepository implements JobCancelRequests
 
         // Encode target paths as JSON array
         $targetPathsJson = null;
+        $targetCount = 0;
         if (!empty($targetPaths)) {
             // Stored as given, because a name may end in a space and the plan keeps it whole.
             $cleanedPaths = array_filter(array_map(static fn(mixed $p): string => Cast::toString($p), (array) $targetPaths), static fn(string $p): bool => !PathNormalizer::isBlank($p));
             if (!empty($cleanedPaths)) {
+                $targetCount = count($cleanedPaths);
                 $targetPathsJson = Json::encodeStored(array_values($cleanedPaths));
                 if ($targetPathsJson === null) {
-                    return Result::invalidJsonFailure('Could not encode jobs.target_paths_json as JSON: ' . json_last_error_msg());
+                    return Result::invalidJsonFailure('Could not encode job_inputs.target_paths_json as JSON: ' . json_last_error_msg());
                 }
             }
         }
@@ -268,10 +270,21 @@ class TaskJobLifecycleRepository implements JobCancelRequests
         // Whitelisted per-run option overrides (e.g. {"update_version_tag": false}). Stored as a
         // JSON object; default '{}' means "no overrides".
         $optionsJson = '{}';
+        $watchedFilesJson = null;
         if (isset($payload['options']) && is_array($payload['options']) && $payload['options'] !== []) {
             /** @var array<string, mixed> $optionsArray */
             $optionsArray = $payload['options'];
-            $optionsJson = Json::encodeStored($optionsArray);
+            // The files a folder watcher's events named can be many megabytes, so they are stored
+            // apart from the options, which every progress update of the run writes again.
+            $watchedFiles = TaskJob::watchedFilesOf($optionsArray);
+            unset($optionsArray[TaskJob::WATCHED_FILES_OPTION]);
+            if ($watchedFiles !== []) {
+                $watchedFilesJson = Json::encodeStored($watchedFiles);
+                if ($watchedFilesJson === null) {
+                    return Result::invalidJsonFailure('Could not encode job_inputs.watched_files_json as JSON: ' . json_last_error_msg());
+                }
+            }
+            $optionsJson = $optionsArray === [] ? '{}' : Json::encodeStored($optionsArray);
             if ($optionsJson === null) {
                 return Result::invalidJsonFailure('Could not encode jobs.options_json as JSON: ' . json_last_error_msg());
             }
@@ -285,7 +298,7 @@ class TaskJobLifecycleRepository implements JobCancelRequests
             $planArray = $payload['plan'];
             $planJson = Json::encodeStored($planArray);
             if ($planJson === null) {
-                return Result::invalidJsonFailure('Could not encode jobs.plan_json as JSON: ' . json_last_error_msg());
+                return Result::invalidJsonFailure('Could not encode job_inputs.plan_json as JSON: ' . json_last_error_msg());
             }
         }
 
@@ -309,8 +322,8 @@ class TaskJobLifecycleRepository implements JobCancelRequests
         }
 
         $stmt = $this->db->prepare(
-            'INSERT INTO "jobs" (task_key, status, percent, target_paths_json, trigger_source, origin, writer_handover, not_before, target_summary, schedule_id, retry_of_job_id, real_run_of_job_id, latest_log_line, error_message, options_json, options_version, plan_json, result_columns_json, result_snapshot_json, worker_pid, worker_start_mark, started_at, queued_at, created_at, updated_at)
-             VALUES (:task_key, :status, :percent, :target_paths_json, :trigger_source, :origin, :writer_handover, :not_before, :target_summary, :schedule_id, :retry_of_job_id, :real_run_of_job_id, :queue_message, NULL, :options_json, :options_version, :plan_json, :result_columns_json, :result_snapshot_json, :worker_pid, :worker_start_mark,
+            'INSERT INTO "jobs" (task_key, status, percent, target_count, has_plan, trigger_source, origin, writer_handover, not_before, target_summary, schedule_id, retry_of_job_id, real_run_of_job_id, latest_log_line, error_message, options_json, options_version, result_columns_json, result_snapshot_json, worker_pid, worker_start_mark, started_at, queued_at, created_at, updated_at)
+             VALUES (:task_key, :status, :percent, :target_count, :has_plan, :trigger_source, :origin, :writer_handover, :not_before, :target_summary, :schedule_id, :retry_of_job_id, :real_run_of_job_id, :queue_message, NULL, :options_json, :options_version, :result_columns_json, :result_snapshot_json, :worker_pid, :worker_start_mark,
                  CASE WHEN :status = \'running\' THEN CURRENT_TIMESTAMP END, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)',
         );
         if ($stmt === false) {
@@ -335,11 +348,9 @@ class TaskJobLifecycleRepository implements JobCancelRequests
         $queueMessage = isset($payload['queue_message'])
             ? DisplayUtils::stripColor(Cast::toString($payload['queue_message'])) : null;
         $stmt->bindValue(':queue_message', $queueMessage, $queueMessage === null ? SQLITE3_NULL : SQLITE3_TEXT);
-        if ($targetPathsJson === null) {
-            $stmt->bindValue(':target_paths_json', null, SQLITE3_NULL);
-        } else {
-            $stmt->bindValue(':target_paths_json', $targetPathsJson, SQLITE3_TEXT);
-        }
+        // The list and the plan themselves go to job_inputs, in the transaction that inserts this row.
+        $stmt->bindValue(':target_count', $targetCount, SQLITE3_INTEGER);
+        $stmt->bindValue(':has_plan', $planJson === null ? 0 : 1, SQLITE3_INTEGER);
         $triggerSource = Cast::toString($payload['trigger_source'] ?? 'manual');
         $stmt->bindValue(':trigger_source', $triggerSource, SQLITE3_TEXT);
         // The launch's origin, which a route whose caller picks the label sets. Every other
@@ -382,16 +393,11 @@ class TaskJobLifecycleRepository implements JobCancelRequests
         }
         $stmt->bindValue(':options_json', $optionsJson, SQLITE3_TEXT);
         $stmt->bindValue(':options_version', TaskOptionHistory::VERSION, SQLITE3_INTEGER);
-        if ($planJson === null) {
-            $stmt->bindValue(':plan_json', null, SQLITE3_NULL);
-        } else {
-            $stmt->bindValue(':plan_json', $planJson, SQLITE3_TEXT);
-        }
         $stmt->bindValue(':result_columns_json', $columnsJson, $columnsJson === null ? SQLITE3_NULL : SQLITE3_TEXT);
         $stmt->bindValue(':result_snapshot_json', $snapshotJson, SQLITE3_TEXT);
 
         $existingRealRunId = 0;
-        $create = function () use ($stmt, $payload, $realRunOfJobId, &$existingRealRunId): Result {
+        $create = function () use ($stmt, $payload, $targetPathsJson, $watchedFilesJson, $planJson, $realRunOfJobId, &$existingRealRunId): Result {
             // A dry run is run for real once. The read sits inside the write transaction, so
             // two presses that both found no real run before their launch still make one.
             if ($realRunOfJobId > 0) {
@@ -421,6 +427,10 @@ class TaskJobLifecycleRepository implements JobCancelRequests
             $writeResult->finalize();
 
             $jobId = (int) $this->db->lastInsertRowID();
+            $given = JobInputRepository::on($this->sqliteStatementRunner)->insert($jobId, $targetPathsJson, $watchedFilesJson, $planJson);
+            if ($given->isFailure()) {
+                return $given;
+            }
             $snapshotResult = $this->insertPresetSnapshots(
                 $jobId,
                 $this->normalizePresetSnapshots($payload['preset_snapshots'] ?? null),

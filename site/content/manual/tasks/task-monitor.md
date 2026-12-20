@@ -135,7 +135,7 @@ A run with failed files groups them by cause above the list, the most common fir
 | The log button | A file with a log of its own | Opens that file's part of the task log |
 | *Retry* | A failed or blocked file | Runs the task again on that file. The row then reads "Retried in task #31", with a button such as "Open Task #31" in place of *Retry*, which opens the new run. |
 | *Allow Again* | A file skipped because you rejected its staged output | Lets the task process the file on its next run |
-| *Choose Where to Cut* | A file {task:0dd0c39e} skipped because nothing confirms a cut | Opens a timeline of the file, where you set the cuts and split it, as [Choose where to cut a skipped file](../manage-tasks/split-multi-episode-files.md#choose-where-to-cut-a-skipped-file) describes |
+| *Choose Where to Cut* | A file {task:0dd0c39e} skipped because it found no break between the episodes | Opens a timeline of the file, where you set the cuts and split it, as [Choose where to cut a skipped file](../manage-tasks/split-multi-episode-files.md#choose-where-to-cut-a-skipped-file) describes |
 
 When *Restore Original* can't work, it stays in place, dimmed, and its tooltip says why, such as the original no longer being in the trash. For an in-place track edit it runs the same check as [File History](file-history.md), so a file changed since the edit reads the same reason in both places.
 

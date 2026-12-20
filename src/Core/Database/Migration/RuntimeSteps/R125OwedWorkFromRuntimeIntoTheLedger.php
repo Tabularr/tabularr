@@ -41,8 +41,9 @@ final class R125OwedWorkFromRuntimeIntoTheLedger implements RuntimeMigrationStep
     /** Each moved table's rows as ledger rows, with `%seq` for the number of the move. */
     private const array MOVES = [
         'scan_owed_handovers' => "INSERT OR IGNORE INTO main.scan_owed_work_items (reason, source, subject_id, subject_path, detail, written_at, written_seq)
-            SELECT 'item-handover', scan_started_at, from_item_id, CAST(to_item_id AS TEXT), CAST(files AS TEXT), scan_started_at, %seq
-              FROM \"runtime\".\"scan_owed_handovers\"",
+            SELECT 'title-handover', h.scan_started_at, i.media_title_id, CAST(h.to_item_id AS TEXT), CAST(SUM(h.files) AS TEXT), h.scan_started_at, %seq
+              FROM \"runtime\".\"scan_owed_handovers\" h JOIN main.media_items i ON i.id = h.from_item_id
+             GROUP BY h.scan_started_at, i.media_title_id, h.to_item_id",
         'mediamanager_owed_reads' => "INSERT OR IGNORE INTO main.scan_owed_work_items (reason, source, subject_id, subject_path, detail, attempts, due_at, written_at, written_seq)
             SELECT 'media-manager-read', '', 0, title_path,
                    json_object('read_at', read_at, 'rescan_asked_at', rescan_asked_at, 'rescanned_at', rescanned_at),

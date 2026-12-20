@@ -25,6 +25,7 @@ use App\Library\Release\MediaFileReleaseRepository;
 use App\Library\Services\LiveFileRegistrar;
 use App\Library\Services\ProcessedFileLineageService;
 use App\Library\Services\ReturningFiles;
+use App\Library\ValueObjects\MovedEpisodes;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -131,8 +132,8 @@ class OutputFileReconciler
         $mediaFileIdsToRepopulate = [];
         /** @var list<array{oldPath: string, newPath: string, places?: array<string, string>}> $renames */
         $renames = [];
-        /** @var array<int, int> $relocated The row each moved file has now, by the row it had. */
-        $relocated = [];
+        /** @var array<int, MovedEpisodes> $movedEpisodes The episodes each file that went to others had and has, by its row now. */
+        $movedEpisodes = [];
         $takenOver = $this->rowsOfNamesTakenOver($taskRunFiles, $batchContext);
         foreach ($taskRunFiles as $taskRunFile) {
             /** @var string|null $originalPathRaw */
@@ -257,6 +258,7 @@ class OutputFileReconciler
                     $originalPath,
                     $runHistoryIds,
                     $mediaFileIdsToRepopulate,
+                    $movedEpisodes,
                 );
                 if (!$fateHandled) {
                     // A declared fate output that could not be applied, through a dead path
@@ -273,7 +275,6 @@ class OutputFileReconciler
                         $primaryFact = MediaMutationFact::independentAdded($moveNew);
                     } elseif ($moveOld !== null && $moveOld > 0 && $moveNew !== null && $moveNew > 0) {
                         $primaryFact = MediaMutationFact::relocated($moveOld, $moveNew, $originalPath, $fateOutputs[0]->path);
-                        $relocated[$moveOld] = $moveNew;
                     } elseif ($moveOld !== null && $moveOld > 0 && $moveNew === null) {
                         // The library holds no row of the file any more, so an open table lets it go.
                         $primaryFact = MediaMutationFact::movedOutOfEveryLibrary($moveOld, $originalPath);
@@ -421,7 +422,7 @@ class OutputFileReconciler
         }
         $this->plexmatchUpkeep->afterMoves($renames);
         // Once every row of the batch has moved, because files can swap their episodes.
-        $this->renumberedFiles?->after($relocated);
+        $this->renumberedFiles?->after($movedEpisodes);
 
         return $mediaFileIdsToRepopulate;
     }
@@ -604,6 +605,7 @@ class OutputFileReconciler
      *
      * @param array<int, array{inputId: int|null, outputId: int|null}> $runHistoryIds
      * @param int[] $mediaFileIdsToRepopulate
+     * @param array<int, MovedEpisodes> $movedEpisodes
      */
     private function applyFateOutput(
         TaskRunFile $taskRunFile,
@@ -612,6 +614,7 @@ class OutputFileReconciler
         string $originalPath,
         array &$runHistoryIds,
         array &$mediaFileIdsToRepopulate,
+        array &$movedEpisodes,
     ): bool {
         if ($fateOutput->kind === OutputKind::Move) {
             // A moved link whose target this run moves later is on disk already, dangling for now.
@@ -655,8 +658,11 @@ class OutputFileReconciler
                 $this->markContractError($taskRunFile, $batchContext, $moveResult->getMessage(), $originalPath);
                 return false;
             }
-            /** @var array{old_media_file_id: int, new_media_file_id: int} $ids */
+            /** @var array{old_media_file_id: int, new_media_file_id: int, moved_episodes: ?MovedEpisodes} $ids */
             $ids = $moveResult->getValue();
+            if ($ids['moved_episodes'] !== null) {
+                $movedEpisodes[$ids['new_media_file_id']] = $ids['moved_episodes'];
+            }
             $runHistoryIds[spl_object_id($taskRunFile)] = [
                 'inputId'  => $ids['old_media_file_id'],
                 'outputId' => $ids['new_media_file_id'],

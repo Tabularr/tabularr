@@ -87,7 +87,7 @@ class UnparsedNameRereader
 
     /**
      * @param array{id: int, file_path: string, file_extension: string, media_item_id: int, media_title_id: int} $candidate
-     * @return bool True when the file now sits on a different media_item.
+     * @return bool True when the file is on the episodes its name gives now.
      */
     private function relink(array $candidate, string $now): bool
     {
@@ -112,10 +112,16 @@ class UnparsedNameRereader
             [],
             // The path, so two parts of one episode stay two identities by their folder's stack.
             $filePath,
-            formerItemId: $candidate['media_item_id'],
+            ownFileId: $candidate['id'],
         );
-        if ($itemId < 1 || $itemId === $candidate['media_item_id']) {
+        if ($itemId < 1) {
             return false;
+        }
+        if ($itemId === $candidate['media_item_id']) {
+            // The file's own line went along, so the file is linked where that line holds the episodes now.
+            $linked = $this->mediaItemIdentityResolver->isOnEpisodes($itemId, $volumeNumber, $entryNumbers)->log($this->resultHandler, __METHOD__);
+
+            return $linked->isSuccess() && $linked->getValue();
         }
 
         $relinkResult = $this->mediaFileLifecycleRepository->relinkMediaFileItem($candidate['id'], $itemId)

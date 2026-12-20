@@ -583,7 +583,7 @@ final class OutputFileReconcilerTest extends TestCase
         $item->setDbIdentityResolver(static fn(): array => ['media_file_id' => 5]);
         $ctx = new BatchContext([$item]);
         $ctx->setOutcome($item, (new ProcessOutcomeBuilder())->markChanged()->withOutput(new OutputFile($path, OutputKind::Move, plexPlaces: [$path => '1:3']))->build());
-        $this->lineage->method('recordFileMoved')->willReturn(Result::successWithArray(['old_media_file_id' => 5, 'new_media_file_id' => 6]));
+        $this->lineage->method('recordFileMoved')->willReturn(Result::successWithArray(['old_media_file_id' => 5, 'new_media_file_id' => 6, 'moved_episodes' => null]));
         $history = [];
         $this->reconciler()->reconcile([$item], $ctx, $history);
         self::assertSame([['oldPath' => '/library/Show/Old.mkv', 'newPath' => $path, 'places' => [$path => '1:3']]], $this->renames);
@@ -609,7 +609,7 @@ final class OutputFileReconcilerTest extends TestCase
             new OutputFile($path, OutputKind::Move),
         )->build());
         $this->lineage->expects(self::once())->method('recordFileMoved')->with(5, $path, false)
-            ->willReturn(Result::successWithArray(['old_media_file_id' => 5, 'new_media_file_id' => 6]));
+            ->willReturn(Result::successWithArray(['old_media_file_id' => 5, 'new_media_file_id' => 6, 'moved_episodes' => null]));
         $history = [];
         $facts = [];
         $repopulate = $this->reconciler()->reconcile([$item], $ctx, $history, $facts);
@@ -757,7 +757,7 @@ final class OutputFileReconcilerTest extends TestCase
             $this->lineage->expects($this->once())
                 ->method('recordFileMoved')
                 ->with(5, $moved)
-                ->willReturn(Result::successWithArray(['old_media_file_id' => 5, 'new_media_file_id' => 6]));
+                ->willReturn(Result::successWithArray(['old_media_file_id' => 5, 'new_media_file_id' => 6, 'moved_episodes' => null]));
 
             $runHistoryIds = [spl_object_id($item) => ['inputId' => 5, 'outputId' => null]];
             $repopulate = $this->reconciler()->reconcile([$item], $ctx, $runHistoryIds);
@@ -968,7 +968,7 @@ final class OutputFileReconcilerTest extends TestCase
                 ->withOutput(new OutputFile($moved, OutputKind::Move))->build());
 
             $this->lineage->method('recordFileMoved')
-                ->willReturn(Result::successWithArray(['old_media_file_id' => 5, 'new_media_file_id' => 6]));
+                ->willReturn(Result::successWithArray(['old_media_file_id' => 5, 'new_media_file_id' => 6, 'moved_episodes' => null]));
 
             $runHistoryIds = [spl_object_id($item) => ['inputId' => 5, 'outputId' => null]];
             $facts = [];
@@ -999,7 +999,7 @@ final class OutputFileReconcilerTest extends TestCase
         $this->mediaFileRepository->method('findLiveFileByPath')->willReturn(FileRowLookup::found(['media_file_id' => 8]));
         $this->lineage->method('recordFileMoved')->willReturnCallback(
             static fn(int $oldId, string $path, bool $purge): Result => Result::successWithArray(
-                $oldId === 5 ? ['old_media_file_id' => 5, 'new_media_file_id' => 6] : ['old_media_file_id' => 8, 'new_media_file_id' => 9],
+                $oldId === 5 ? ['old_media_file_id' => 5, 'new_media_file_id' => 6, 'moved_episodes' => null] : ['old_media_file_id' => 8, 'new_media_file_id' => 9, 'moved_episodes' => null],
             ),
         );
 
@@ -1030,7 +1030,7 @@ final class OutputFileReconcilerTest extends TestCase
             ->with('/library/Show/Movie.en.srt')->willReturn(FileRowLookup::found(['media_file_id' => 8]));
         $this->lineage->expects(self::exactly(2))->method('recordFileMoved')->willReturnCallback(
             static fn(int $oldId, string $path, bool $purge): Result => Result::successWithArray(
-                $oldId === 5 ? ['old_media_file_id' => 5, 'new_media_file_id' => 6] : ['old_media_file_id' => 8, 'new_media_file_id' => 9],
+                $oldId === 5 ? ['old_media_file_id' => 5, 'new_media_file_id' => 6, 'moved_episodes' => null] : ['old_media_file_id' => 8, 'new_media_file_id' => 9, 'moved_episodes' => null],
             ),
         );
 
@@ -1065,7 +1065,7 @@ final class OutputFileReconcilerTest extends TestCase
             $rows[$path] = [$oldId + 10, ...$rows[$path] ?? []];
             $moved[$oldId] = basename($path);
 
-            return Result::successWithArray(['old_media_file_id' => $oldId, 'new_media_file_id' => $oldId + 10]);
+            return Result::successWithArray(['old_media_file_id' => $oldId, 'new_media_file_id' => $oldId + 10, 'moved_episodes' => null]);
         });
         $items = [];
         foreach ([['A', 'B'], ['B', 'A']] as [$from, $to]) {
@@ -1108,7 +1108,7 @@ final class OutputFileReconcilerTest extends TestCase
             ->build());
         $this->mediaFileRepository->method('findLiveFileByPath')->willReturn(FileRowLookup::found(['media_file_id' => 8]));
         $this->lineage->expects(self::exactly(2))->method('recordFileMoved')->willReturnCallback(
-            static fn(int $oldId): Result => Result::successWithArray(['old_media_file_id' => $oldId, 'new_media_file_id' => $oldId + 1]),
+            static fn(int $oldId): Result => Result::successWithArray(['old_media_file_id' => $oldId, 'new_media_file_id' => $oldId + 1, 'moved_episodes' => null]),
         );
         $this->mediaInfoFollows = [5 => 6];
         $runHistoryIds = [spl_object_id($item) => ['inputId' => 5, 'outputId' => null]];
@@ -1137,7 +1137,7 @@ final class OutputFileReconcilerTest extends TestCase
         $this->mediaFileRepository->expects(self::once())->method('findLiveFileByPath')
             ->with('/library/Show/Episode.en.srt')->willReturn(FileRowLookup::found(['media_file_id' => 8]));
         $this->lineage->expects(self::once())->method('recordFileMoved')->with(8, $dir . '/Episode [CMv1].en.srt', false)
-            ->willReturn(Result::successWithArray(['old_media_file_id' => 8, 'new_media_file_id' => 9]));
+            ->willReturn(Result::successWithArray(['old_media_file_id' => 8, 'new_media_file_id' => 9, 'moved_episodes' => null]));
 
         $runHistoryIds = [spl_object_id($item) => ['inputId' => 10, 'outputId' => null]];
         $facts = [];

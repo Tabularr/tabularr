@@ -7,7 +7,9 @@ namespace App\Library\Scanner;
 use App\Core\Files\FileTypeService;
 use App\Core\Utils\DbClock;
 use App\Library\Models\ScanStats;
+use App\Library\ValueObjects\LeftFolder;
 use App\Library\ValueObjects\LostRootReason;
+use App\Library\ValueObjects\MovedEpisodes;
 use App\Library\ValueObjects\TitleMetadata;
 use App\Library\ValueObjects\UnreachableDirectory;
 
@@ -33,29 +35,25 @@ final class ScanState
     private array $deferredMissingPathMap = [];
 
     /**
-     * The media_file ids this run soft-deleted as moved or renamed, as a set.
+     * The titles that files this run moved or renamed left for another title, as a set.
      *
-     * A set rather than a list, because a slice can meet the same row once and the count it
-     * feeds is a count of titles. It is small by construction: a scan that relocates nothing
-     * leaves it empty, which is most scans.
+     * A set rather than a list, because many files can leave one title. It is small by
+     * construction: a scan that moves nothing leaves it empty, which is most scans.
      *
      * @var array<int, true>
      */
-    private array $relocatedFileIds = [];
+    private array $leftTitleIds = [];
 
     /**
-     * The items this run's relinks took a file row from, a set for the same reason as the one
-     * above, whose titles may now hold no file row at all.
+     * The titles this run's relinks took a file from, a set for the same reason as the one
+     * above, which may now hold no file row at all.
      *
      * @var array<int, true>
      */
-    private array $relinkedFromItemIds = [];
+    private array $titlesLeftByRelinks = [];
 
-    /** @var array<int, int> The row each file of a series has now, by the row it had before a rename to another item. */
+    /** @var array<int, array<int, array{before: list<int>, after: list<int>}>> The episodes each file that went to others had and has, by title and by the file's row. */
     private array $renumberedFiles = [];
-
-    /** @var array<string, array<int, array{new: int, signature: string}>> By title folder, and by the row a replaced file had. */
-    private array $replacedFiles = [];
 
     /**
      * When the scan this state belongs to started, in the database's clock, so a relink writes
@@ -237,6 +235,18 @@ final class ScanState
     }
 
     /** Counts a new or changed file the scan left because it is still being written. */
+    /** Notes a folder this scan left, because a running run takes files from it or puts files into it. */
+    public function noteLeftFolder(LeftFolder $folder): void
+    {
+        $this->stats->noteLeftFolder($folder);
+    }
+
+    /** @return list<string> The folders this scan left to a running run. */
+    public function getLeftFolders(): array
+    {
+        return array_keys(array_merge(...array_values($this->stats->getLeftFolders())));
+    }
+
     public function incrementStillWritten(string $path): void
     {
         $this->stats->incrementStillWritten($path);
@@ -351,70 +361,49 @@ final class ScanState
     }
 
     /**
-     * Notes the row a move or a rename soft-deleted, which is the one whose title may now be
-     * holding nothing.
-     *
-     * The new row's title is noted separately by {@see noteChangedTitlePath()}, and it is the
-     * wrong one to ask: the title that may have been emptied is the one the file left.
+     * Notes the title a moved or renamed file left for another one, which may now be holding nothing.
+     * The title it went to is noted separately by {@see noteChangedTitlePath()}.
      */
-    public function noteRelocatedFile(int $mediaFileId): void
+    public function noteLeftTitle(int $mediaTitleId): void
     {
-        if ($mediaFileId > 0) {
-            $this->relocatedFileIds[$mediaFileId] = true;
+        if ($mediaTitleId > 0) {
+            $this->leftTitleIds[$mediaTitleId] = true;
         }
     }
 
-    /**
-     * Notes a file of a series whose new row a rename put on another item, so a person's choice of
-     * its episode goes along once the walk ends.
-     */
-    public function noteRenumberedFile(int $oldFileId, int $newFileId): void
+    /** @return list<int> */
+    public function getLeftTitleIds(): array
     {
-        $this->renumberedFiles[$oldFileId] = $newFileId;
+        return array_keys($this->leftTitleIds);
     }
 
     /**
-     * Notes a file of a series that another file replaced at its own path, with the bytes that are
-     * there now. Two files that swapped their names both look so, see {@see getRenumberedFiles()}.
+     * Notes a file of a series that a rename took to other episodes, so a person's choice of its episode
+     * goes along once the walk ends.
      */
-    public function noteReplacedFile(string $titlePath, int $oldFileId, int $newFileId, string $edgeHash, int $fileSize): void
+    public function noteRenumberedFile(int $mediaFileId, MovedEpisodes $moved): void
     {
-        $this->replacedFiles[$titlePath][$oldFileId] = ['new' => $newFileId, 'signature' => $fileSize . ':' . $edgeHash];
+        $this->renumberedFiles[$moved->titleId][$mediaFileId] = ['before' => $moved->before, 'after' => $moved->after];
     }
 
-    /** @return array<int, int> The row each renamed file has now, by the row it had before. */
+    /** @return array<int, array<int, array{before: list<int>, after: list<int>}>> By title, and by the file's row. */
     public function getRenumberedFiles(): array
     {
         return $this->renumberedFiles;
     }
 
-    /** @return array<string, array<int, array{new: int, signature: string}>> By title folder, where more than one file was replaced, and by the row a file had before. */
-    public function getReplacedTogether(): array
+    /** Notes the title a relink took a file from. */
+    public function noteTitleLeftByRelink(int $mediaTitleId): void
     {
-        return array_filter($this->replacedFiles, static fn(array $files): bool => count($files) > 1);
-    }
-
-    /** @return list<int> */
-    public function getRelocatedFileIds(): array
-    {
-        return array_keys($this->relocatedFileIds);
-    }
-
-    /**
-     * Notes the item a relink took a file row from, because the title of that item is the one the
-     * row left, and the relink moved the row so it no longer leads there.
-     */
-    public function noteRelinkedFromItem(int $mediaItemId): void
-    {
-        if ($mediaItemId > 0) {
-            $this->relinkedFromItemIds[$mediaItemId] = true;
+        if ($mediaTitleId > 0) {
+            $this->titlesLeftByRelinks[$mediaTitleId] = true;
         }
     }
 
     /** @return list<int> */
-    public function getRelinkedFromItemIds(): array
+    public function getTitlesLeftByRelinks(): array
     {
-        return array_keys($this->relinkedFromItemIds);
+        return array_keys($this->titlesLeftByRelinks);
     }
 
     public function recordTitlesLeftWithoutFiles(int $titles): void
@@ -1037,7 +1026,7 @@ final class ScanState
             $this->mediaLeft[$source] = ($this->mediaLeft[$source] ?? false) || $isMedia;
         }
         $this->rowsNeedingLiveUpdate += $delta->rowsNeedingLiveUpdate;
-        $this->relocatedFileIds += $delta->relocatedFileIds;
+        $this->leftTitleIds += $delta->leftTitleIds;
         $this->taggedSubfolders += $delta->taggedSubfolders;
         // A row this scan added and the walk then found gone counts as new and as missing,
         // because the scan wrote it and ended it, but an unreadable file the walk lists again is

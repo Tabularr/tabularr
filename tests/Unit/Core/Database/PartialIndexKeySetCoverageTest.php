@@ -62,6 +62,9 @@ final class PartialIndexKeySetCoverageTest extends TestCase
         // The side files of a video's line. Every read names `video_item_id =` or `video_item_id IN`,
         // which implies the partial `video_item_id IS NOT NULL`. See V358SideFileLines.
         'idx_media_items_video' => 'side files of a video\'s line, partial predicate implied by video_item_id = (WHERE video_item_id IS NOT NULL)',
+        // The rows a library scan closed because another file was at their path. The one read names
+        // `deleted_reason = 'changed'` itself and pins the index.
+        'idx_media_files_edge_replaced' => 'replaced rows by their bytes, partial predicate stated verbatim (WHERE deleted_reason = changed)',
         // The media_files live-row family. Every one is `… WHERE deleted_at IS NULL`, a
         // partial predicate the list/lookup queries include verbatim (the soft-delete
         // convention), so the planner MATCHES the index, never refuses it. These are

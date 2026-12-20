@@ -1497,7 +1497,7 @@
         "0dd0c39e": {
             "label": "Split Multi-Episode Files",
             "description": "Multi-episode video files are split into one file per episode. Each part has the tracks, cover, and attachments of the original and the chapters of its stretch, each subtitle file of the original, beside it or in its Subs folder, is cut at the same points so each part gets its own, and the original goes to the trash with its subtitle files and the other files named after it, such as its NFO file and its thumbnail.",
-            "notice": "A file with no black screen or chapter mark near a cut is not split unless Allow Unconfirmed Cuts is on. The row of a split whose cut is at a chapter mark, at a black screen far from where it was expected, at the exact share of the runtime, or at a weaker sign says why the cut is there. A split with a subtitle file whose times cannot be moved, such as a MicroDVD file, which then goes to the trash whole, waits in Staged Files for a look, whatever Finished Output says.",
+            "notice": "Each file is cut where the task finds a break between episodes. A file where it finds none is not split, and Choose Where to Cut on its row lets you set the cuts yourself.",
             "category": "manage",
             "labels": [
                 {
@@ -1585,11 +1585,8 @@
                     "key": "cut_search_window_ratio",
                     "label": "Cut Search Window",
                     "type": "number",
-                    "description": "Black screens and chapter marks are sought this far on either side of the expected cut, as a fraction of the whole runtime, where 0.1 is ±10%. A file with neither in the window is not split unless Allow Unconfirmed Cuts is on. A wider window finds a cut in more files, but an excessive width can pick a fade-out in the middle of a scene.",
+                    "description": "A break between episodes is looked for this far on either side of the expected cut, as a fraction of the whole runtime, where 0.1 is ±10%. A break is a black screen, a chapter mark, a nearly black screen, or a scene change during a silence. A wider window finds a break in more files, but a window that is too wide can pick a fade-out in the middle of a scene.",
                     "default": 0.1,
-                    "names": [
-                        "Allow Unconfirmed Cuts"
-                    ],
                     "min": 0.01,
                     "max": 0.5,
                     "step": 0.01,
@@ -1607,21 +1604,10 @@
                 },
                 {
                     "key": "allow_unconfirmed_cuts",
-                    "label": "Allow Unconfirmed Cuts",
+                    "label": "Split Evenly When No Break Is Found",
                     "type": "checkbox",
-                    "description": "A cut that no black screen or chapter mark confirms is made at the exact share of the runtime, and the parts follow Finished Output, whose Wait When Unsure keeps them in Staged Files. Off, a file with such a cut is not split.",
+                    "description": "A file where the task finds no place to cut is split into equal parts, such as in half for two episodes. Where it finds only some of the cuts, only the missing ones are placed evenly. When this is off, the file is not split, and you can choose the cuts yourself from its row.",
                     "default": false,
-                    "folded": true
-                },
-                {
-                    "key": "search_for_weaker_signs",
-                    "label": "Search for Weaker Signs",
-                    "type": "checkbox",
-                    "description": "A cut that no black screen or chapter mark confirms is put at a nearly black screen or a scene change during a silence in its search window, when there is one, rather than at the exact share of the runtime. The cut stays unconfirmed, so it is made only with Allow Unconfirmed Cuts on, and Choose Where to Cut shows these places. The window is read once more for each such cut, which takes about as long as the search for black screens in it.",
-                    "default": false,
-                    "names": [
-                        "Allow Unconfirmed Cuts"
-                    ],
                     "folded": true
                 },
                 {
@@ -1731,8 +1717,8 @@
                     "when": "*Split Only Multi-Episode Filenames* is on, and the file name names one episode, such as `S01E01`, while Sonarr links the file to two or more."
                 },
                 {
-                    "reason": "No black screen or chapter mark near {times}, so the file is not split",
-                    "when": "No black screen or chapter mark confirms a cut, and *Allow Unconfirmed Cuts* is off. The reason gives where the cut would fall, at the exact share of the runtime or, with *Search for Weaker Signs* on, at a nearly black screen or a scene change during a silence, and turning the option on cuts the file there."
+                    "reason": "No break between the episodes was found near {times}, so the file is not split",
+                    "when": "The file has no black screen, chapter mark, nearly black screen, or scene change during a silence near one of its cuts, and *Split Evenly When No Break Is Found* is off. The reason gives the time near which each missing cut was looked for."
                 },
                 {
                     "reason": "Two cuts fall {gap} seconds apart, at {first} and {second}, so a part would be shorter than a minute and the file is not split",

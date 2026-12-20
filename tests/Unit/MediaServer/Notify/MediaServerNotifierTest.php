@@ -226,6 +226,43 @@ final class MediaServerNotifierTest extends TestCase
     }
 
     /**
+     * A title folder that is gone and was also another library's own folder is one library scan of the
+     * library that holds the title, whichever work found it gone, because Jellyfin answers a library scan
+     * of the gone folder by reading the whole library that holds it once more (lab guest 1580, 824). A
+     * folder that still stands after its one video was deleted is no gone folder, so both libraries are
+     * asked for it.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('jellyfinAndEmby')]
+    public function testAGoneFolderThatWasAnotherLibrarysOwnFolderScansTheLibraryThatHoldsItAlone(string $type): void
+    {
+        $root = \App\Core\Utils\PathNormalizer::normalize($this->createTemporaryDirectory('gone-own-folder'));
+        mkdir($root . '/Emptied');
+        $connection = new Connection($type, ucfirst($type), $type, true, $type, 1, false, '', 'token', '', pathMappings: [['remote' => '/srv/media', 'local' => $root]], scanRequests: \App\Connections\Registry\ScanRequests::All);
+        [$notifier, , $server] = $this->notifier([$connection], new LibraryPath($root, 'series', 1, null, false, [$type]), jellyfinFolders: [['/srv/media'], ['/srv/media/Show'], ['/srv/media/Emptied']]);
+        $sent = [];
+        $server->method('notifyLibraryUpdates')->willReturnCallback(static function (string $baseUrl, string $token, array $updates) use (&$sent): Result {
+            $sent[] = array_column($updates, 'path');
+
+            return Result::success();
+        });
+
+        $notifier->afterScanLedger([], 'manual', goneFiles: [$root . '/Show/Season 01/S01E01.mkv']);
+        self::assertSame([['/srv/media']], $sent, 'A library scan found it gone.');
+
+        $sent = [];
+        $notifier->afterScanLedger([$root . '/Show'], 'manual', goneFiles: [$root . '/Show/Season 01/S01E01.mkv']);
+        self::assertSame([['/srv/media']], $sent, 'The ledger of the library scan names it too.');
+
+        $sent = [];
+        $notifier->afterDelete([$root . '/Show'], [$root . '/Show/Season 01/S01E01.mkv']);
+        self::assertSame([['/srv/media']], $sent, 'A task deleted it.');
+
+        $sent = [];
+        $notifier->afterDelete([$root . '/Emptied/Emptied.mkv'], [$root . '/Emptied/Emptied.mkv']);
+        self::assertSame([['/srv/media/Emptied'], ['/srv/media']], $sent, 'The folder stands.');
+    }
+
+    /**
      * A title folder Tabularr renamed whole is written down for Plex alone, so a later read that still
      * sees a file there has Plex drop it. A renamed file, a season folder, and a folder that another app
      * renamed on its own, which reaches the servers from a scan's ledger, are not (806 5 D).
@@ -391,7 +428,7 @@ final class MediaServerNotifierTest extends TestCase
      * @param (callable(): int)|null $gapSource The pacing gap, re-read on every dispatch.
      * @param (callable(Connection): string)|null $baseUrlSource Defaults to one URL per connection id.
      * @param array<string, string> $serverIds The id each connection's server answered with, by connection id.
-     * @param list<string> $jellyfinFolders The folders of Jellyfin's and Emby's libraries.
+     * @param list<string>|list<list<string>> $jellyfinFolders The folders of Jellyfin's and Emby's one library, or of each of their libraries.
      * @param \App\Core\Files\FolderTimes|null $folderTimes What sets the times of a moved folder, a real one by default.
      * @param array<string, string> $held The kind of each title folder every server held at its last reading.
      * @param array<string, list<string>> $items The IDs of the items every server held of each title folder.
@@ -442,7 +479,11 @@ final class MediaServerNotifierTest extends TestCase
         $plex = $this->createMock(PlexApiClient::class);
         $jellyfin = $this->createMock(JellyfinFamilyApiClient::class);
         $sleeper = new RecordingSleeper();
-        $jellyfin->method('getLibraries')->willReturn(Result::successWithArray($jellyfinFolders === [] ? [] : [['Name' => 'Media', 'Locations' => $jellyfinFolders]]));
+        $listed = [];
+        foreach ($jellyfinFolders === [] || is_array($jellyfinFolders[0]) ? $jellyfinFolders : [$jellyfinFolders] as $folders) {
+            $listed[] = ['Name' => 'Media', 'Locations' => $folders];
+        }
+        $jellyfin->method('getLibraries')->willReturn(Result::successWithArray($listed));
         $jellyfinClient = new JellyfinFamilyNotifyClient(new \App\Connections\Jellyfin\Notify\JellyfinFamilyMediaUpdates($jellyfin, $this->spyLogger, new \Tests\Support\Clock\SettableMonotonicClock()), self::createStub(ResultHandler::class), $runWatch);
         $notifier = new MediaServerNotifier(
             $config,

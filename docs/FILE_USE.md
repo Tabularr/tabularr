@@ -207,8 +207,8 @@ name, keeps the wait. The next job's `initializeFromJob()` forgets the files.
 ### Writer handover
 
 `WriterHandoverRegistry` holds the declaration for the current job. The launching endpoint
-stamps `writer_handover` on the `jobs` row, and `TaskWorkerService` seeds the registry from
-that row, its `target_paths_json` and its `queued_at`, replacing all earlier state.
+stamps `writer_handover` on the `jobs` row, and `TaskWorkerService` seeds the registry from the
+run, its list of files, and its `queued_at`, replacing all earlier state.
 
 | Launch | Declares a handover |
 |---|---|

@@ -366,26 +366,53 @@ final class CountedByHand
     }
 
     /**
-     * The people or the roles the title and the entries credit, without a title's credit whose
-     * provider connection is off or gone.
+     * The people or the roles of the cast the title's page shows and of the entries.
      *
      * @param list<int> $entries
      * @return list<string>
      */
     private function creditedBy(string $column, ?int $title, array $entries): array
     {
-        $inUse = array_column($this->rows('SELECT id FROM connections WHERE enabled = 1 AND deleted_at IS NULL'), 'id');
-        $credited = [];
-        foreach ($title === null ? [] : $this->rows('SELECT * FROM media_title_people WHERE media_title_id = ' . $title) as $credit) {
-            if (($credit['provider_connection_id'] ?? 0) === 0 || in_array($credit['provider_connection_id'], $inUse, true)) {
-                $credited[] = RowCast::string($credit[$column]);
-            }
-        }
+        $credited = array_map(static fn(array $credit): string => RowCast::string($credit[$column]), $title === null ? [] : $this->shownCredits($title));
         foreach ($entries as $entry) {
             array_push($credited, ...array_map(static fn(array $credit): string => RowCast::string($credit[$column]), $this->rows('SELECT * FROM media_entry_people WHERE media_entry_id = ' . $entry)));
         }
 
         return array_values(array_unique($credited));
+    }
+
+    /**
+     * The credits of the cast the title's page shows. A credit of a tag, an NFO file, or a media server
+     * is shown while that server is in use. The providers' casts are shown only while the title has no
+     * credit of a tag or a server in use, and then the cast of one provider connection alone: the source
+     * put first for the title, then the first in Metadata Priority, then the lowest connection.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function shownCredits(int $title): array
+    {
+        $types = array_column($this->rows('SELECT id, type FROM connections WHERE enabled = 1 AND deleted_at IS NULL'), 'type', 'id');
+        $credits = $this->rows('SELECT * FROM media_title_people WHERE media_title_id = ' . $title);
+        $shown = array_values(array_filter($credits, static fn(array $credit): bool => RowCast::int($credit['provider_connection_id']) === 0
+            && ($credit['server_connection_id'] === null || isset($types[RowCast::int($credit['server_connection_id'])]))));
+        foreach ($shown as $credit) {
+            if ($credit['provider_connection_id'] === null) {
+                return $shown;
+            }
+        }
+        $saved = $this->rows("SELECT setting_value FROM app_settings WHERE setting_key = 'metadata.source_precedence'")[0]['setting_value'] ?? '["thetvdb","themoviedb"]';
+        $order = array_values((array) json_decode(RowCast::string($saved), true));
+        $first = $this->rows('SELECT first_source FROM media_title_metadata_choices WHERE media_title_id = ' . $title)[0]['first_source'] ?? null;
+        $main = null;
+        foreach ($credits as $credit) {
+            $provider = RowCast::int($credit['provider_connection_id']);
+            if ($provider > 0 && isset($types[$provider])) {
+                $place = [$types[$provider] === $first ? -1 : (int) array_search($types[$provider], $order, true), $provider];
+                $main = $main === null || $place < $main ? $place : $main;
+            }
+        }
+
+        return [...$shown, ...array_filter($credits, static fn(array $credit): bool => $main !== null && RowCast::int($credit['provider_connection_id']) === $main[1])];
     }
 
     /**

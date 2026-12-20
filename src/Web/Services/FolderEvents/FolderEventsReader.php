@@ -26,7 +26,7 @@ final class FolderEventsReader
      */
     public function groups(FolderEventScope $scope): Result
     {
-        $filesResult = $this->folderEventsRepository->titleFiles($scope->titleId)->log($this->resultHandler, __METHOD__);
+        $filesResult = $this->folderEventsRepository->titleFiles($scope)->log($this->resultHandler, __METHOD__);
         if ($filesResult->isFailure()) {
             return $filesResult;
         }

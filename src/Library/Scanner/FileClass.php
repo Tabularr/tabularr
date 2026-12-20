@@ -14,6 +14,7 @@ enum FileClass: string
 {
     case Unreadable = 'unreadable';
     case Unanswered = 'unanswered';
+    case Held = 'held';
     case FastPath = 'fast_path';
     case Restored = 'restored';
     case Renamed = 'renamed';

@@ -135,11 +135,32 @@ account, is named and counts as a failed file, and the run goes on with the othe
 not a failed one. Neither is a file another program is using, a name with a backslash, or a folder a
 scan could not read, so such a run exits 0 and says what it left.
 
+What a run was given to work on is in `job_inputs`, one row for each run that has any of it: its
+list of files or folders, the files a folder watcher's events named, and its plan. It is apart from
+the run's row in `jobs`, because SQLite writes a row whole for each change of one column, and a run's
+progress changes its row several times a second. A move of 50,000 files has a list and a plan of 30 MB,
+which each of those updates would write again. `jobs.target_count` and `jobs.has_plan` say what a run
+has there, and the launch writes both rows in one transaction.
+
+A `TaskJob` read from its row holds neither the list nor the plan. `targetPaths` reads the lists of
+every run of the same read with one query when the first of them is asked, `planChoices()` does the
+same for the plans without their entries, and `plan()` reads the one plan that is asked for, so a page
+of runs never asks once for each run, and a reader that asks for none loads none. Whoever runs,
+repeats, or undoes a run asks `readInputs()` first. It fails when the run's row says that it has a list
+or a plan that cannot be read, because a run without its list would work on its task's whole scope. A
+worker that meets such a run ends it as failed before it changes a file.
+
+A run of a task that moves files, which `TaskDefinition::movesFiles()` says, also writes down each title
+folder it takes files from or puts files into before it touches it, in `job_held_folders`, so a library
+scan that runs beside it leaves those folders to it. LIBRARY_SCAN_CONTRACT.md
+[A scan leaves a running move alone](LIBRARY_SCAN_CONTRACT.md#a-scan-leaves-a-running-move-alone)
+describes both sides. A new task that moves or renames files answers `movesFiles()` with true.
+
 Data lands in two places, with different lifetimes:
 
-- The main database holds the `jobs` metadata, `job_path_locks`, `job_settings`, and the
+- The main database holds the `jobs` metadata, `job_inputs`, `job_held_folders`, `job_path_locks`, `job_settings`, and the
   durable `media_file_events` change log and `task_processed_files` memory. A job's
-  settings and locks go with it through their foreign keys, the change log and the memory
+  inputs, settings, and locks go with it through their foreign keys, the change log and the memory
   keep their rows with the job cleared, and a job that still holds a staged output cannot
   be deleted. Pruning skips such a job, and the task history's Delete keeps it and says
   how many it kept until each of its staged files is accepted or rejected. A rejected
@@ -1293,13 +1314,12 @@ scope.
 
 A plan-driven task takes a third input beside targets and options. Its `#[Task]` names a
 `planClass` implementing `PlanInterface`, whose `fromArray()` validates untrusted JSON.
-`TaskHandler` validates the plan once at launch and stores it in `jobs.plan_json`, so an
-invalid plan never creates a job. `TaskJob` keeps that text in a `StoredPlan`, which decodes it at the
-first `plan()` and shares the result with every copy of the job, because the plan of a move of
-50,000 files is 21 MB of text and takes 48 MB more once decoded. A query that lists runs takes the
-plan without its `entries`, through `TaskJobRepository::LISTED_JOB_COLUMNS`, because a list asks a plan
-only for its folders and options, and the background runner, which lists the running jobs again and
-again, has 128 MB in all. Only a read of one run, such as `getById()`, has the entries. A plan with no explicit targets supplies them. In the
+`TaskHandler` validates the plan once at launch and stores it in `job_inputs.plan_json`, so an
+invalid plan never creates a job. `TaskJob` reads that text when `plan()` is first asked for, decodes it
+once, and keeps the array, because the plan of a move of 50,000 files is 21 MB of text and takes 48 MB
+more once decoded, and the background runner, which lists the running jobs again and again, has 128 MB in
+all. A list that shows what a plan says of the whole run asks `planChoices()`, which reads the plans of
+every listed run without their entries in one query. A plan with no explicit targets supplies them. In the
 worker, the registry is seeded with each entry's own path, so the task can say where a planned
 file is now, then each entry's path is re-resolved through `StaleTargetResolver`, except one the
 task says it knows the place of, and the registry is seeded again with the resolved paths, where
@@ -1742,7 +1762,7 @@ and [Remove Dolby Vision Layer](../site/content/manual/convert-tasks/remove-dolb
 
 | Task | Unsure of |
 |---|---|
-| Split Multi-Episode Files | A cut nothing confirms, or a cut whose black screen or chapter mark lies more than half the search window from where it was expected |
+| Split Multi-Episode Files | A cut at a nearly black screen, at a scene change during a silence, or at the even share of the runtime, or a cut whose black screen or chapter mark lies more than half the search window from where it was expected |
 | Join Video Parts | A part a fifth of the longest part or shorter |
 | Fix Audio Sync Delay | A delay only one of mkvmerge and MediaInfo reads |
 | Convert to MP4 | A subtitle left out, or an ASS or SSA subtitle kept without its styling |
@@ -1776,7 +1796,7 @@ through `ProcessOutcome::needingALook()`, and the reason shows on the Staged Fil
 | Reject | Ends every player conversion still reading an output, writes the row to `staged_output_rejections`, keyed by run and file, then moves the outputs to the trash, recording each as a `rejected` copy in `task_trash_copies`. With no trash to move to, it deletes them and keeps no snapshot. With Skip on later runs checked, it writes a `task_processed_files` row with status `rejected`. |
 | `StagedOutputReturner` | Return to Staged Files on Settings, Trash, run by [Restore Backup Copy](../site/content/manual/system-tasks/restore-backup-copy.md). It moves every file of the output into a fresh output temp, writes the `staged_outputs` row back, deletes the snapshot and the copies, lifts a skip on later runs, and sets the run's file back to staged. It refuses while a file is gone from the trash, while another output of that task and file waits, and when the original's size or modified time no longer match. A purge does not refuse it, because a staged output finds its original by path. |
 | `staged_output_rejections` | The snapshot a return reads. Its foreign key to `jobs` refuses to lose the run, so `JobsPruner` and the bulk delete keep the run while the snapshot lasts. `TrashCopyRepository::delete()` deletes a snapshot once its last copy is gone, whichever of Delete, Empty, or retention removed it, which releases the run. It releases only the outputs of the copies it deletes, because Reject writes the snapshot before it moves the files, and a snapshot with no copy yet belongs to a Reject still moving them. |
-| `StagingSkipSet` | Skips a file whose output already waits, "Output is waiting in Staged Files", and a rejected file, "Rejected on <date>, so this task skips it". A task that declares `mutatesFiles` also skips a file whose output from another task waits, "The output of <task> is waiting in Staged Files, so accept or reject it first", with the code `FileReport::CODE_STAGED_BY_OTHER_TASK`, because the changed original is a new file with a new row, so the waiting output would have no original to replace and its own rerun would stage a second row beside it. Accept Staged Output is the one task that changes files and skips no waiting output. None of these skips depends on Skip Processed Files or Allow Unconfirmed Cuts, because the user decided each file by name. |
+| `StagingSkipSet` | Skips a file whose output already waits, "Output is waiting in Staged Files", and a rejected file, "Rejected on <date>, so this task skips it". A task that declares `mutatesFiles` also skips a file whose output from another task waits, "The output of <task> is waiting in Staged Files, so accept or reject it first", with the code `FileReport::CODE_STAGED_BY_OTHER_TASK`, because the changed original is a new file with a new row, so the waiting output would have no original to replace and its own rerun would stage a second row beside it. Accept Staged Output is the one task that changes files and skips no waiting output. None of these skips depends on Skip Processed Files, because the user decided each file by name. |
 | `WaitingOutputCheck` | Answers `App\Library\Restore\WaitingOutputs` for the restores, which change an original outside a task run: Restore File Version refuses when an output waits for the file it puts back, for the live version it sets aside, or for a split part it sets aside, and Restore Backup Copy refuses when an output waits for the file its copy replaces. Each refusal names the task and changes nothing. |
 | `StagedSizeHealthCheck` | Raises a health issue past `tasks.staged.size_warning_gb`, reading the `bytes` column and never the disk. |
 
@@ -1788,8 +1808,19 @@ Accept run's plan names reads as being accepted, through
 split's parts install only when every part's final name is free. A row with the reason
 `StagedOutputRepository::INSTALL_UNFINISHED` whose own run has not ended is one that run is
 putting in place now, so the page shows it with an Installing label through
-`StagedOutputRepository::idsBeingInstalled()`, and `countWaiting()` leaves it out of the top
-bar's count and of Needs a look.
+`StagedOutputRepository::idsBeingInstalled()`. Such a row waits for nobody, so every read that
+counts waiting rows leaves it out: `countWaiting()` for the top bar, `waitingSummary()` for the
+page's totals, its chips, and its menu of runs, `countsByJob()` for the count of a run on the Task
+Dashboard, and `totalBytes()` for the size warning. Every other row counts, with or without a
+review reason, while its run works and after it. `review_reason` is NULL on most rows, so the
+condition compares it with `IS NOT`, because an `=` inside a NOT would leave those rows out while
+their run works.
+
+A row of the page reads from its first line, as a row of the Task Dashboard's history does: the
+file name, with the task, the run, the tags, the review reason, and the report's sentences under
+it, then the sizes with their difference, the date, and the four buttons. Every cell starts on the
+first line whatever the row's height. The percentage and the bar show only where the exact sizes
+differ by more than 1 percent, which `StagedFilesPresenter` decides.
 
 A split or a join that is installed at once writes its row first, through
 `StagedOutputHolder::recordBeforeInstall()`, with the reason
@@ -1892,15 +1923,23 @@ the tracks show what the output holds. Its Apply posts `replaces_staged` with Fi
 The file menu's Edit, Episode Cuts shows only on a video whose split waits in Staged Files or
 whose last run with a timeline skipped it. The menu asks `GET /ui/timeline/offered` when it opens,
 so the Media Table reads nothing for it. Split's report holds its timeline: the runtime, the cuts it sent FFmpeg, each cut's
-expected place and search window, every black stretch and chapter mark found, and the episodes a
-part may become. A cut the task found is sent a thousandth of a second before the keyframe nearest
+expected place and search window, every black stretch, chapter mark, nearly black screen, and scene
+change during a silence found, and the episodes a part may become. A cut the task found is sent a thousandth of a second before the keyframe nearest
 it, which `SplitCutFinder::keyframeCuts()` reads within 15 seconds of the cut, because the stream
 copy starts a part on the first keyframe at or after the time sent, and the timeline carries that
 time so the dialog's keyframe line names the keyframe the part starts on. The keyframes come from
 `FfprobeClient::keyframeTimes()`, which takes the packets flagged as keyframes, the ones the segment
 muxer starts a part on, and counts them from the video stream's start as a read of the stream alone
 gives it, which is the time the stream copy compares a cut with. A cut a person set is
-sent as set. A skip because nothing confirms a cut carries the same timeline.
+sent as set. A skip because a cut was found nowhere carries the same timeline, with the cuts it found
+where they are and each missing one at its even share.
+
+`SplitCutFinder::find()` looks for each cut by itself, in this order: a black screen, a chapter mark,
+a nearly black screen, and a scene change during a silence. The last two take a second FFmpeg run over
+the window, `FaintCutDetector`, which only a window with neither of the first two gets, and which is
+left out when the episodes' stored runtimes say the file holds fewer episodes than its name gives. A
+cut found nowhere is in `SplitCutPlan::$missing`, and the task cuts there only when Split Evenly When
+No Break Is Found is on.
 
 `SplitCutSearch::episodesHeld()` says a file may hold fewer episodes than its name gives only when
 two things agree: the file runs less than 0.6 of the runtimes Tabularr stores for its episodes, and
@@ -2143,6 +2182,7 @@ unchanged, so it queues nothing while its run waits, as it queues nothing while 
 | `SchedulingDuty` | A schedule's task | No, a schedule's time is a person's choice: a schedule missed while Tabularr was down waits `SCHEDULE_MISSED_CATCHUP_DELAY_SECONDS`, an hour, but one due after the runner started, or in the `SCHEDULE_MISSED_GRACE_SECONDS` before it, fifteen minutes, runs at once, so a restart just after a schedule's time starts its task in the first minutes |
 | `ScanFeedFollowUpDuty` | Get Recent Changes from Managers and Servers | No, it follows a scan within minutes and reads only the feeds |
 | `RefusedShareScanDuty` | A library scan of the folders a share kept from a scan | No, it follows a share that answers again |
+| `HeldFolderDuty` | A library scan of the folders that scans left to a run that moved files and was stopped | No, it reads only those folders |
 | `WatchDuty` | A watch scan of a changed folder | No, it follows a change on disk |
 | `ScriptTaskWatchDuty` | The check of a changed script | No, it switches off a script whose file changed |
 

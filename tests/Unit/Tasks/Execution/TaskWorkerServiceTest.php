@@ -496,6 +496,7 @@ final class TaskWorkerServiceTest extends TestCase
                 new \App\Tasks\Execution\Support\TaskRunEventRecorder($this->spyRecorder(), self::createStub(\App\Tasks\Execution\Support\TaskEndNotifier::class), self::createStub(\App\Library\Paths\TitlePathResolver::class)),
                 new \App\Core\Logging\LiveLogSink(new \App\Core\Utils\SystemMonotonicClock(), sys_get_temp_dir() . '/live-log-test'),
                 self::createStub(\App\Tasks\Execution\AwaitedOutages::class),
+                self::createStub(\App\Tasks\Jobs\RunFolderHold::class),
             ),
             $settingsRepository,
             $libraryRepository,
@@ -509,6 +510,8 @@ final class TaskWorkerServiceTest extends TestCase
             sharedCounts: new \App\Core\Database\Changes\SharedCountRefresher(new \Tests\Support\Database\KeptSharedCounts(), []),
             runWait: $this->runWait ??= new \App\Tasks\Execution\RunWait(),
             owedFolders: new \Tests\Support\Tasks\NoWaitingScans(),
+            folderHold: self::createStub(\App\Tasks\Jobs\RunFolderHold::class),
+            heldFolders: self::createStub(\App\Tasks\System\HeldFolderScans::class),
         );
 
         // Exercise the private runSingleJob() through the public runJob() entry point

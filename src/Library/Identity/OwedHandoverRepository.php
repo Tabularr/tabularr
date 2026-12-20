@@ -17,13 +17,13 @@ use App\Library\Owed\OwedWorkLedger;
 
 /**
  * The relinks a scan wrote down for the hand-over of an emptied title's matches, the rows of the
- * reason {@see OwedWorkLedger::ITEM_HANDOVER} in the owed work ledger.
+ * reason {@see OwedWorkLedger::TITLE_HANDOVER} in the owed work ledger.
  *
- * A scan's relink moves a file from one item to another and writes the pair down in the same
+ * A scan's relink moves a file's line from one title to another and writes the pair down in the same
  * transaction, with the start of the scan and a count of the files. {@see EmptiedTitleHandover}
  * works every row the ledger holds, so the rows a killed scan or a failed hand-over left are
- * worked by the next scan with its own. A row names the scan as its source, the item the files left
- * as its subject, and the item they went to, as text, as its path, so one scan's pair is one row.
+ * worked by the next scan with its own. A row names the scan as its source, the title the files left
+ * as its subject, and the line that holds them now, as text, as its path, so one scan's pair is one row.
  */
 class OwedHandoverRepository
 {
@@ -39,12 +39,12 @@ class OwedHandoverRepository
     }
 
     /**
-     * Writes down that the scan that started at `$scanStartedAt` moved one more file from item
-     * `$fromItemId` to item `$toItemId`.
+     * Writes down that the scan that started at `$scanStartedAt` moved one more file from title
+     * `$fromTitleId` to line `$toItemId`.
      *
      * @return Result<int>
      */
-    public function note(int $fromItemId, int $toItemId, string $scanStartedAt): Result
+    public function note(int $fromTitleId, int $toItemId, string $scanStartedAt): Result
     {
         return $this->ledger->write(fn(int $seq): Result => $this->runner->execute(
             "INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, detail, written_at, written_seq)
@@ -52,8 +52,8 @@ class OwedHandoverRepository
              ON CONFLICT (reason, source, subject_id, subject_path)
              DO UPDATE SET detail = CAST(CAST(detail AS INTEGER) + 1 AS TEXT), written_seq = excluded.written_seq",
             [
-                ':reason' => [OwedWorkLedger::ITEM_HANDOVER, SQLITE3_TEXT],
-                ':from'   => [$fromItemId, SQLITE3_INTEGER],
+                ':reason' => [OwedWorkLedger::TITLE_HANDOVER, SQLITE3_TEXT],
+                ':from'   => [$fromTitleId, SQLITE3_INTEGER],
                 ':to'     => [$toItemId, SQLITE3_INTEGER],
                 ':since'  => [$scanStartedAt, SQLITE3_TEXT],
                 ':seq'    => [$seq, SQLITE3_INTEGER],
@@ -71,10 +71,10 @@ class OwedHandoverRepository
     public function all(): Result
     {
         $rows = $this->runner->fetchAll(
-            'SELECT subject_id AS from_item_id, CAST(subject_path AS INTEGER) AS to_item_id, source AS scan_started_at, CAST(detail AS INTEGER) AS files
+            'SELECT subject_id AS from_title_id, CAST(subject_path AS INTEGER) AS to_item_id, source AS scan_started_at, CAST(detail AS INTEGER) AS files
                FROM scan_owed_work_items WHERE reason = :reason
               ORDER BY source, subject_id, CAST(subject_path AS INTEGER)',
-            [':reason' => [OwedWorkLedger::ITEM_HANDOVER, SQLITE3_TEXT]],
+            [':reason' => [OwedWorkLedger::TITLE_HANDOVER, SQLITE3_TEXT]],
             'read the relinks the hand-over owes',
             LogCategory::forClass(self::class),
         );
@@ -84,7 +84,7 @@ class OwedHandoverRepository
 
         return Result::successWithArray(array_map(
             static fn(array $row): OwedHandover => new OwedHandover(
-                RowCast::int($row['from_item_id'] ?? null),
+                RowCast::int($row['from_title_id'] ?? null),
                 RowCast::int($row['to_item_id'] ?? null),
                 RowCast::string($row['scan_started_at'] ?? null),
                 RowCast::int($row['files'] ?? null),
@@ -95,7 +95,7 @@ class OwedHandoverRepository
 
     /**
      * Deletes the rows the hand-over settled, 300 to a statement, because a music library's title
-     * depth fix relinks every track to an item of its own and leaves a row for each.
+     * depth fix relinks every track and leaves a row for each.
      *
      * @param list<OwedHandover> $owed
      * @return Result<int> The rows deleted.
@@ -105,10 +105,10 @@ class OwedHandoverRepository
         $deleted = 0;
         foreach (array_chunk($owed, 300) as $chunk) {
             $keys = [];
-            $bindings = [':reason' => [OwedWorkLedger::ITEM_HANDOVER, SQLITE3_TEXT]];
+            $bindings = [':reason' => [OwedWorkLedger::TITLE_HANDOVER, SQLITE3_TEXT]];
             foreach ($chunk as $index => $one) {
                 $keys[] = "(:from{$index}, CAST(:to{$index} AS TEXT), :since{$index})";
-                $bindings[":from{$index}"] = [$one->fromItemId, SQLITE3_INTEGER];
+                $bindings[":from{$index}"] = [$one->fromTitleId, SQLITE3_INTEGER];
                 $bindings[":to{$index}"] = [$one->toItemId, SQLITE3_INTEGER];
                 $bindings[":since{$index}"] = [$one->scanStartedAt, SQLITE3_TEXT];
             }

@@ -20,9 +20,11 @@ use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\Identity\EntryPartStacks;
+use App\Library\Identity\FilePlace;
 use App\Library\Identity\FilmPartStacks;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MediaItemIdentityResolver;
+use App\Library\Identity\PartsReadAgain;
 use App\Library\Identity\ReturnedTitle;
 use App\Library\Paths\MediaTypeClassifier;
 use App\Library\Paths\TitlePathResolver;
@@ -78,7 +80,7 @@ final class MovedTitleFolderTest extends TestCase
         $volumeId = $repository->findOrCreateMediaVolume($oldId, 1, self::NOW);
         $entryId = $repository->findOrCreateMediaEntry($oldId, $volumeId, 1, self::NOW);
         self::assertNotNull($entryId);
-        $itemId = self::assertSucceeded($repository->lineForEntries($oldId, [$entryId], 1, self::NOW));
+        $itemId = self::assertSucceeded($repository->lineOf(FilePlace::entries($oldId, [$entryId]), self::NOW));
 
         $newPath = $this->root . '/ANIME-DUB/' . self::FOLDER;
         $resolution = $this->resolver($repository)->resolveTitleId($newPath, $this->metadata($newPath), self::NOW);
@@ -87,7 +89,7 @@ final class MovedTitleFolderTest extends TestCase
         self::assertFalse($resolution->existedBefore, 'The move sits in the open transaction, so it is not cached.');
         self::assertSame([$newPath], $this->titlePaths());
         self::assertSame($volumeId, $repository->findOrCreateMediaVolume($resolution->id, 1, self::NOW));
-        self::assertSame($itemId, self::assertSucceeded($repository->lineForEntries($resolution->id, [$entryId], 1, self::NOW)));
+        self::assertSame($itemId, self::assertSucceeded($repository->lineOf(FilePlace::entries($resolution->id, [$entryId]), self::NOW)));
     }
 
     public function testATitleWhoseOldFolderIsStillOnDiskStaysAndTheNewFolderGetsItsOwn(): void
@@ -204,7 +206,7 @@ final class MovedTitleFolderTest extends TestCase
         $entryId = $repository->findOrCreateMediaEntry($titleId, $repository->findOrCreateMediaVolume($titleId, 1, self::NOW), 1, self::NOW);
         self::assertNotNull($entryId);
 
-        return [$titleId, self::assertSucceeded($repository->lineForEntries($titleId, [$entryId], 1, self::NOW))];
+        return [$titleId, self::assertSucceeded($repository->lineOf(FilePlace::entries($titleId, [$entryId], 1), self::NOW))];
     }
 
     /** The libraries are the folders in {@see $root}, with a title folder in each. */
@@ -252,8 +254,8 @@ final class MovedTitleFolderTest extends TestCase
             self::createStub(MediaTypeClassifier::class),
             self::createStub(MediaKindEntryParsers::class),
             new FilmFileRoleParser(),
-            new FilmPartStacks($repository, new FilmFileRoleParser(), new MediaPartParser(), $logger),
-            new EntryPartStacks($repository, new MediaPartParser(), $logger),
+            new FilmPartStacks($repository, new FilmFileRoleParser(), new MediaPartParser(), new PartsReadAgain($repository, new MediaPartParser(), $logger), $logger),
+            new EntryPartStacks($repository, new MediaPartParser(), new PartsReadAgain($repository, new MediaPartParser(), $logger), $logger),
             $logger,
         );
     }

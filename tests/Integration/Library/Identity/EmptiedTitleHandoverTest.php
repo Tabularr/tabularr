@@ -19,6 +19,7 @@ use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\Identity\EmptiedTitleHandover;
+use App\Library\Identity\FilePlace;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\OwedHandoverRepository;
 use App\Library\Identity\TitleFoldRepository;
@@ -589,7 +590,7 @@ final class EmptiedTitleHandoverTest extends TestCase
     private function owedRows(): array
     {
         return $this->column("SELECT subject_id || '>' || subject_path || '@' || source || 'x' || detail FROM scan_owed_work_items
-            WHERE reason = '" . \App\Library\Owed\OwedWorkLedger::ITEM_HANDOVER . "' ORDER BY subject_id, CAST(subject_path AS INTEGER), source");
+            WHERE reason = '" . \App\Library\Owed\OwedWorkLedger::TITLE_HANDOVER . "' ORDER BY subject_id, CAST(subject_path AS INTEGER), source");
     }
 
     private function owed(): OwedHandoverRepository
@@ -630,7 +631,7 @@ final class EmptiedTitleHandoverTest extends TestCase
 
     private function titleItem(int $titleId, int $part): int
     {
-        return self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, $part, self::BEFORE));
+        return self::assertSucceeded($this->identity()->lineOf(FilePlace::unidentified($titleId, $part), self::BEFORE));
     }
 
     private function file(int $itemId, string $path): int

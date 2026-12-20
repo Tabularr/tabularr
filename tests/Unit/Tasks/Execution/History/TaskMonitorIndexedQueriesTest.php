@@ -22,6 +22,7 @@ use App\Tasks\Jobs\TaskQueueRepository;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\PrepareRecordingSqliteConnection;
+use Tests\Support\Tasks\StoredRuns;
 
 /** Monitor pages read ordered index entries before joining their bounded file details. */
 final class TaskMonitorIndexedQueriesTest extends TestCase
@@ -44,7 +45,8 @@ final class TaskMonitorIndexedQueriesTest extends TestCase
         $this->db->exec('CREATE TABLE media_files(id INTEGER PRIMARY KEY, filename TEXT, file_path TEXT, file_extension TEXT, deleted_at TEXT)');
         $this->db->exec('CREATE TABLE media_file_trash_entries(media_file_id INTEGER PRIMARY KEY, trashed_path TEXT, deleted_at TEXT)');
         $this->db->exec('CREATE TABLE media_file_snapshots (media_file_id INTEGER PRIMARY KEY, captured_at TEXT NOT NULL, snapshot_json TEXT NOT NULL)');
-        $this->db->exec("CREATE TABLE jobs(id INTEGER PRIMARY KEY, task_key TEXT, target_paths_json TEXT, retry_of_job_id INTEGER); INSERT INTO jobs (id, task_key) VALUES (1, 'test'), (2, 'test')");
+        $this->db->exec("CREATE TABLE jobs(id INTEGER PRIMARY KEY, task_key TEXT, target_count INTEGER NOT NULL DEFAULT 0, has_plan INTEGER NOT NULL DEFAULT 0, retry_of_job_id INTEGER); INSERT INTO jobs (id, task_key) VALUES (1, 'test'), (2, 'test')");
+        StoredRuns::open($this->db);
         // The row's marks read what happened to a file after the run: an event that put its
         // original back or added a file it made, and the outputs it left in Staged Files.
         $this->db->exec('CREATE TABLE media_file_events (id INTEGER PRIMARY KEY AUTOINCREMENT, media_file_id INTEGER NOT NULL, new_media_file_id INTEGER, job_id INTEGER, task_key TEXT, kind TEXT NOT NULL, details_json TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)');

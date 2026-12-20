@@ -128,8 +128,8 @@ class BatchItemProcessor
     /**
      * Per-run snapshot of the files this task skips because of staging, loaded lazily on the
      * first file: those whose output waits in Staged Files, so two outputs never pile up for
-     * one file, and those the user rejected. Either skip holds whatever Skip processed and
-     * Allow Unconfirmed Cuts say. Null means not yet loaded.
+     * one file, and those the user rejected. Either skip holds whatever Skip Processed Files
+     * says. Null means not yet loaded.
      */
     private ?StagingSkipSet $stagingSkipSet = null;
 

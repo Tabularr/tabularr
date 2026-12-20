@@ -18,9 +18,12 @@ use App\Core\Utils\RowCast;
 use App\Library\Files\DeleteReason;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
+use App\Library\Files\MediaWriteTransaction;
 use App\Library\Identity\ReturnedTitle;
+use App\Library\Models\MediaFile;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Scanner\EdgeHashReader;
+use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 
 /**
  * Takes a file that a task moved out of every library back as the file it was.
@@ -31,6 +34,10 @@ use App\Library\Scanner\EdgeHashReader;
  * record {@see MediaFileLifecycleRepository::tryRestoreDeletedFile()} opens again for a library scan
  * that finds such a file, so a file comes back by one rule whoever put it there. A file whose record
  * does not come back, because another one took its place, is registered as a new file.
+ *
+ * The line goes back to the file where another file continued it meanwhile, as
+ * {@see \App\Library\Identity\MediaIdentityRepository::fileCameBack()} does, and a subtitle that was checked
+ * on a video that is back is checked again.
  */
 final readonly class ReturningFiles
 {
@@ -44,6 +51,8 @@ final readonly class ReturningFiles
         private FileTransfer                 $fileTransfer,
         private ResultHandler                $resultHandler,
         private LoggerInterface              $logger,
+        private MediaWriteTransaction        $writeTransaction,
+        private ?SubtitleChecks              $subtitleChecks = null,
     ) {}
 
     /** Whether no library holds the folder of the file, so a move to it takes the file out of the library. */
@@ -109,9 +118,26 @@ final readonly class ReturningFiles
             return RowCast::int($this->registrar->register($path, $titlePath)['media_file_id'] ?? 0);
         }
         $row = $this->mediaFileRepository->findFileById($mediaFileId)->log($this->resultHandler, __METHOD__);
-        $this->returnedTitle->follow($row->isSuccess() ? $row->getValue()->mediaItemId ?? 0 : 0, $titlePath);
+        $file = $row->isSuccess() ? $row->getValue() : null;
+        if ($file !== null) {
+            $this->returnedTitle->follow($file->mediaItemId, $titlePath);
+            $this->linkToItsTitle($file, $titlePath);
+        }
+        $this->subtitleChecks?->videoCameBack($mediaFileId)->log($this->resultHandler, __METHOD__);
         $this->logger->verbose('Taken back as the file it was: ' . LogText::path($path), LogCategory::forClass(self::class));
 
         return $mediaFileId;
+    }
+
+    /** Puts the file on the line that {@see LiveFileRegistrar::lineOfReturnedFile()} gives it in the title of its folder. */
+    private function linkToItsTitle(MediaFile $file, string $titlePath): void
+    {
+        $this->writeTransaction->run(function () use ($file, $titlePath): Result {
+            $line = $this->registrar->lineOfReturnedFile($file, $titlePath);
+
+            return $line < 1 || $line === $file->mediaItemId
+                ? Result::success('', LogLevel::Debug)
+                : $this->lifecycleRepository->relinkMediaFileItem($file->id, $line);
+        })?->log($this->resultHandler, __METHOD__);
     }
 }

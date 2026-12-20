@@ -185,7 +185,9 @@ class EditDryRunOptions
             return Result::invalidArgumentFailure($refusal, LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::successWithArray([$job, $definition]);
+        $given = $job->readInputs();
+
+        return $given->isFailure() ? $given->log($this->resultHandler, __METHOD__) : Result::successWithArray([$job, $definition]);
     }
 
     /**

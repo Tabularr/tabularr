@@ -69,15 +69,16 @@ class TaskQueueRepository
     private const int SPELLING_ATTEMPTS = 3;
 
     /**
-     * The paths a job's row names, one row each. A job whose list is no JSON names none here, as
+     * The paths a job was given, from its row `i` of `job_inputs`, one row each. A job whose list is no JSON names none here, as
      * {@see TaskJob::fromRow()} reads it, because `json_each()` would otherwise fail the read of
      * every other job with it.
      */
-    private const string STORED_TARGETS = "json_each(CASE WHEN json_valid(jobs.target_paths_json) THEN jobs.target_paths_json ELSE '[]' END)";
+    private const string STORED_TARGETS = "json_each(CASE WHEN json_valid(i.target_paths_json) THEN i.target_paths_json ELSE '[]' END)";
 
     private readonly SqliteConnection $db;
     private readonly SqliteStatementRunner $sqliteStatementRunner;
     private readonly SqliteTransactionRunner $transactionRunner;
+    private readonly JobInputRepository $inputs;
 
     public function __construct(
         private readonly MainDatabase     $mainDatabase,
@@ -90,6 +91,7 @@ class TaskQueueRepository
         $this->db = $mainDatabase->getDb();
         $this->sqliteStatementRunner = $sqliteRunnerFactory->createStatementRunner($this->db, $this->logger, SqliteRetryPolicy::defaultWrite());
         $this->transactionRunner = $sqliteRunnerFactory->createTransactionRunner($this->db, $this->logger, SqliteRetryPolicy::defaultWrite());
+        $this->inputs = JobInputRepository::on($this->sqliteStatementRunner);
     }
 
     /**
@@ -1007,8 +1009,7 @@ class TaskQueueRepository
             }
         }
         // A queued scan whose folders wait in scan_owed_folders names them there.
-        /* sql-identifier: the stored targets are a literal table expression */
-        $sql = 'SELECT value FROM (SELECT j.value AS value FROM jobs, ' . self::STORED_TARGETS . ' j WHERE ' . $where
+        $sql = 'SELECT value FROM (SELECT j.value AS value FROM jobs JOIN job_inputs i ON i.job_id = jobs.id, ' . self::STORED_TARGETS . ' j WHERE ' . $where
             . ' UNION ALL SELECT o.folder AS value FROM jobs JOIN scan_owed_folders o ON o.job_id = jobs.id WHERE ' . $where . ') t';
         if ($naming !== null) {
             $sql .= ' WHERE ' . $naming[0];
@@ -1045,7 +1046,7 @@ class TaskQueueRepository
         }
         /* sql-identifier: lifecycle values come from JobLifecycle enum cases */
         $rows = $this->sqliteStatementRunner->fetchAll(
-            'SELECT /* bulk-read-allow: the runs at work now, which the worker cap bounds */ id, task_key, target_paths_json, options_json
+            'SELECT /* bulk-read-allow: the runs at work now, which the worker cap bounds */ id, task_key, ' . TaskJobRepository::TARGET_PATHS_COLUMN . ', options_json
                FROM jobs WHERE status IN (' . JobLifecycle::activeSqlList() . ') AND task_key IN (SELECT value FROM json_each(:task_keys)) AND (:started_by IS NULL OR started_at <= :started_by) ORDER BY id',
             [':task_keys' => [$keys, SQLITE3_TEXT], ':started_by' => [$startedBy, $startedBy === null ? SQLITE3_NULL : SQLITE3_TEXT]],
             'runningPathHolds',
@@ -1115,13 +1116,14 @@ class TaskQueueRepository
 
         $wantedPlan = OptionsSignature::of($plan);
         $wantedOptions = OptionsSignature::of($options);
+        $inputs = $this->inputs->ofOneRead($fetchResult->getValue(), $this->resultHandler);
         foreach ($fetchResult->getValue() as $row) {
-            $decoded = $this->readJob($row, __METHOD__);
+            $decoded = $this->readJob($row, __METHOD__, $inputs);
             if ($decoded->isFailure()) {
                 return $decoded;
             }
             $job = $decoded->getValue();
-            if (OptionsSignature::of($job->plan()) !== $wantedPlan || OptionsSignature::of($job->options) !== $wantedOptions) {
+            if ($job->hasPlan !== ($plan !== []) || OptionsSignature::of($job->options) !== $wantedOptions || OptionsSignature::of($job->plan()) !== $wantedPlan) {
                 continue;
             }
             if ($mayJoin !== null && !$mayJoin($job)) {
@@ -1185,7 +1187,7 @@ class TaskQueueRepository
             $naming = ' AND ' . $condition;
             $params += $namingParams;
         }
-        $sql = 'SELECT ' . TaskJobRepository::LISTED_JOB_COLUMNS . ' FROM jobs'
+        $sql = 'SELECT ' . TaskJobRepository::JOB_COLUMNS . ' FROM jobs'
             . ' WHERE status = :status AND task_key = :task_key' . $naming . ' ORDER BY id ASC LIMIT 500';
 
         /* sql-identifier: the naming condition is literal SQL with its key bound */
@@ -1196,13 +1198,14 @@ class TaskQueueRepository
 
         $wantedOptions = OptionsSignature::of($options);
 
+        $inputs = $this->inputs->ofOneRead($fetchResult->getValue(), $this->resultHandler);
         foreach ($fetchResult->getValue() as $row) {
-            $decoded = $this->readJob($row, __METHOD__);
+            $decoded = $this->readJob($row, __METHOD__, $inputs);
             if ($decoded->isFailure()) {
                 return $decoded;
             }
             $job = $decoded->getValue();
-            if ($job->plan() !== []) {
+            if ($job->hasPlan) {
                 // A plan is a per-file instruction set; two launches carrying plans are
                 // only interchangeable if the plans match, and that is not this check's
                 // job. Scans never carry one, so nothing that needs collapsing is lost.
@@ -1311,7 +1314,7 @@ class TaskQueueRepository
         // finished ones, and sorts them all. A later page walks the table from the run the last
         // one ended at, because the rows after it are mostly waiting too, and sorting every
         // waiting run again for each page took 48 s for 200,000 of them.
-        $sql = 'SELECT ' . TaskJobRepository::LISTED_JOB_COLUMNS . ' FROM jobs' . ($afterId > 0 ? ' NOT INDEXED' : '') . ' WHERE status = :status AND task_key IN (' . $in->sql . ')'
+        $sql = 'SELECT ' . TaskJobRepository::JOB_COLUMNS . ' FROM jobs' . ($afterId > 0 ? ' NOT INDEXED' : '') . ' WHERE status = :status AND task_key IN (' . $in->sql . ')'
             . ' AND id > :after_id AND ' . self::waitIsOver() . ' ORDER BY id ASC LIMIT :limit';
 
         /* sql-identifier: a run of named placeholders, one per bound task key */
@@ -1322,8 +1325,9 @@ class TaskQueueRepository
         }
 
         $rows = [];
+        $inputs = $this->inputs->ofOneRead($fetchResult->getValue(), $this->resultHandler);
         foreach ($fetchResult->getValue() as $row) {
-            $decoded = $this->readJob($row, __METHOD__);
+            $decoded = $this->readJob($row, __METHOD__, $inputs);
             if ($decoded->isFailure()) {
                 return $decoded;
             }
@@ -2036,7 +2040,7 @@ class TaskQueueRepository
 
         return [
             // A queued scan whose folders wait in scan_owed_folders names them there.
-            'EXISTS (SELECT 1 FROM (SELECT value FROM ' . self::STORED_TARGETS
+            'EXISTS (SELECT 1 FROM (SELECT j.value AS value FROM job_inputs i, ' . self::STORED_TARGETS . ' j WHERE i.job_id = jobs.id'
                 . ' UNION ALL SELECT folder AS value FROM scan_owed_folders WHERE job_id = jobs.id) t WHERE ' . $match . ')',
             $bindings,
         ];
@@ -2098,9 +2102,9 @@ class TaskQueueRepository
      * @param array<string, mixed> $row
      * @return Result<TaskJob>
      */
-    private function readJob(array $row, string $context): Result
+    private function readJob(array $row, string $context, JobInputs $inputs): Result
     {
-        $decoded = TaskJob::fromRow($row)->log($this->resultHandler, $context);
+        $decoded = TaskJob::fromRow($row, $inputs)->log($this->resultHandler, $context);
         if ($decoded->isFailure()) {
             return $decoded;
         }

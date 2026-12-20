@@ -118,6 +118,38 @@ final class UndoOfAMoveOutOfEveryLibraryTest extends ControllerDatabaseTest
         self::assertSame(1, $this->value("SELECT count(*) FROM media_files WHERE id = {$id} AND deleted_at IS NULL"));
     }
 
+    /** A newer file took the line and left for another name, and each of the two has its own line after. */
+    public function testAFileWhoseLineANewerFileContinuedHasItsLineAgain(): void
+    {
+        $line = $this->value('SELECT media_item_id FROM media_files WHERE id = 1');
+        $this->move($this->video, $this->outside . '/episode.mkv');
+        $newer = dirname($this->video) . '/newer.mkv';
+        file_put_contents($newer, 'a newer release');
+        $id = Cast::toInt($this->service(LiveFileRegistrar::class)->register($newer, dirname($this->video))['media_file_id'] ?? 0);
+        $this->db->exec("UPDATE media_files SET media_item_id = {$line} WHERE id = {$id}");
+
+        $this->move($this->outside . '/episode.mkv', $this->video, returning: true);
+
+        self::assertSame(1, $this->value("SELECT count(*) FROM media_files WHERE id = 1 AND deleted_at IS NULL AND media_item_id = {$line}"));
+        self::assertSame(1, $this->value("SELECT count(*) FROM media_files WHERE id = {$id} AND deleted_at IS NULL AND media_item_id <> {$line} AND media_item_id > 0"));
+        self::assertSame(1, $this->value('SELECT count(DISTINCT media_title_id) FROM media_items WHERE id IN (SELECT media_item_id FROM media_files WHERE deleted_at IS NULL)'));
+    }
+
+    /** A person deleted the title while its file was outside, so the file gets the title its folder gives. */
+    public function testAFileWhoseTitleWasDeletedMeanwhileGetsATitleAgain(): void
+    {
+        $this->move($this->video, $this->outside . '/episode.mkv');
+        // What deleting a title leaves: the removed rows of its files, with no line.
+        $this->db->exec('UPDATE media_files SET media_item_id = NULL');
+        $this->db->exec('DELETE FROM media_items');
+        $this->db->exec('DELETE FROM media_titles');
+        self::assertSame(0, $this->value('SELECT media_item_id FROM media_files WHERE id = 1'));
+
+        $this->move($this->outside . '/episode.mkv', $this->video, returning: true);
+
+        self::assertSame(1, $this->value("SELECT count(*) FROM media_files f JOIN media_items i ON i.id = f.media_item_id JOIN media_titles t ON t.id = i.media_title_id WHERE f.id = 1 AND f.deleted_at IS NULL AND t.title_path = '" . dirname($this->video) . "'"));
+    }
+
     /**
      * A run that stopped after it moved the file and before it told the library: the next run settles
      * the row, so the file is in the library or out of it as it is on the disk.

@@ -1177,6 +1177,27 @@ final class SettingsBundleServiceTest extends TestCase
         self::assertSame(['delay_seconds' => 4, 'write_log_file' => false], $this->schedules()[0]->options);
     }
 
+    /** Search for Weaker Signs, which the split does by itself now, leaves a preset and a schedule a bundle brings, and the even split stays on. */
+    public function testABundleThatHoldsTheWeakerSignsOptionArrivesWithoutIt(): void
+    {
+        $split = TaskKeys::of(\App\Tasks\User\Manage\SplitMultiEpisodeFile::class);
+        $options = ['search_for_weaker_signs' => true, 'allow_unconfirmed_cuts' => true];
+        $this->ok($this->taskPresetRepository->createPreset('Even', $split, '', ['allow_unconfirmed_cuts' => true]));
+        $bundle = $this->export([SettingsBundleService::GROUP_TASK_PRESETS]);
+        $this->ok($this->taskPresetRepository->deletePreset($this->presets()[0]->id));
+        $rows = $bundle['task_presets'] ?? null;
+        self::assertIsArray($rows);
+        self::assertIsArray($rows[0] ?? null);
+        $rows[0]['options'] = $options;
+        $bundle['task_presets'] = $rows;
+        $bundle['schedules'] = [['task_key' => $split, 'options' => $options] + $this->scheduleRow('Nightly split')];
+
+        $this->import($bundle);
+
+        self::assertSame(['allow_unconfirmed_cuts' => true], $this->presets()[0]->options);
+        self::assertSame(['allow_unconfirmed_cuts' => true], $this->schedules()[0]->options);
+    }
+
     public function testACurrentBundleKeepsTheDescriptionsAPersonWrote(): void
     {
         $this->ok($this->taskPresetRepository->createPreset('Nightly scan', TaskKeys::scan('scan'), 'Runs after the backup.', []));

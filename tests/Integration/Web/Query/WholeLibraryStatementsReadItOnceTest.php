@@ -49,9 +49,10 @@ final class WholeLibraryStatementsReadItOnceTest extends TestCase
 
     /**
      * The lists a statement may read again for each row, because they hold the same few rows in
-     * every library: the places of a character in a file name, and the marks of a first part.
+     * every library: the places of a character in a file name, the marks of a first part, and the one
+     * row of the saved Metadata Priority.
      */
-    private const array LISTS_OF_ONE_SIZE = ['_cpa', '_cpm'];
+    private const array LISTS_OF_ONE_SIZE = ['_cpa', '_cpm', '_cpl'];
 
     /** @var array<string, GrowingLibrary> */
     private static array $libraries = [];

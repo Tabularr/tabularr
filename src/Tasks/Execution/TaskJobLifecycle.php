@@ -23,6 +23,7 @@ use App\Tasks\Execution\Models\TaskRunSummary;
 use App\Tasks\Execution\Models\TaskTerminalVerdict;
 use App\Tasks\Execution\Support\DesktopNotice;
 use App\Tasks\Execution\Support\TaskRunEventRecorder;
+use App\Tasks\Jobs\RunFolderHold;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 
 /**
@@ -43,6 +44,7 @@ final class TaskJobLifecycle
         private readonly TaskRunEventRecorder $runEvents,
         private readonly LiveLogSink $liveLogSink,
         private readonly AwaitedOutages $awaitedOutages,
+        private readonly RunFolderHold $folderHold,
     ) {}
 
     /**
@@ -109,6 +111,7 @@ final class TaskJobLifecycle
 
         $definition = $this->taskRegistry->get($taskKey);
         if ($definition !== null) {
+            $this->folderHold->begin($jobId, $definition);
             $this->runEvents->started($jobId, $triggerSource, $definition, $startedOn ?? array_values($targetPaths));
         }
 

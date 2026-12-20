@@ -123,7 +123,7 @@ final class FileHistoryRepositoryTest extends TestCase
         // A task consumed file 10 and produced file 11 (recorded as a durable
         // lineage event). The task row must carry new_media_file_id so the
         // presenter can attribute the task to the version it produced.
-        $this->db->exec("INSERT INTO media_items (id, media_title_id) VALUES (9, 9)");
+        $this->db->exec("INSERT INTO media_items (id, media_title_id) VALUES (9, 9), (19, 9)");
         $this->db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, created_at, deleted_at, deleted_reason)
                           VALUES (10, 9, '/lib/old.mkv', 'old.mkv', 'mkv', '2026-01-01 00:00:00', '2026-01-02 00:00:00', 'moved')");
         $this->db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, created_at)
@@ -434,17 +434,14 @@ final class FileHistoryRepositoryTest extends TestCase
         );
     }
 
-    public function testFileHistoryDoesNotGroupSiblingEpisodesSharingAMediaItem(): void
+    /** Two files of one title that nothing identified are on a line each, so neither is a version of the other. */
+    public function testTwoFilesNothingIdentifiedAreNoVersionsOfEachOther(): void
     {
-        // Unmatched content: a single media_item spans the whole title, so
-        // several DIFFERENT episodes share one media_item_id. They must not be
-        // treated as versions of each other. This was the core bug (grouping
-        // by media_item_id showed E01 to E02 to E01 in one file's history).
-        $this->db->exec("INSERT INTO media_items (id, media_title_id) VALUES (6, 6)");
+        $this->db->exec("INSERT INTO media_items (id, media_title_id) VALUES (6, 6), (16, 6)");
         $this->db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, created_at)
                           VALUES (60, 6, '/lib/Anime/E01.mkv', 'E01.mkv', 'mkv', '2026-01-01 00:00:00')");
         $this->db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, created_at)
-                          VALUES (61, 6, '/lib/Anime/E02.mkv', 'E02.mkv', 'mkv', '2026-01-02 00:00:00')");
+                          VALUES (61, 16, '/lib/Anime/E02.mkv', 'E02.mkv', 'mkv', '2026-01-02 00:00:00')");
 
         $repo = $this->makeRepo();
         $result = $repo->fetchFileHistoryByMediaFileId(60);
@@ -452,19 +449,17 @@ final class FileHistoryRepositoryTest extends TestCase
         $this->assertTrue($result->isSuccess());
         $payload = $result->getValue();
         $ids = array_map(static fn(array $f): int => $f['id'], $payload['files']);
-        $this->assertSame([60], $ids, 'A single episode is its own history — siblings sharing the media_item are excluded.');
+        $this->assertSame([60], $ids, 'The other file of the title is not listed as a version.');
     }
 
-    public function testFileHistoryKeepsDistinctWorksUnderATitleLevelItemApart(): void
+    /** A song lists the version a conversion replaced under another name, which is on its line, and not another song of the album. */
+    public function testASongListsItsReplacedVersionAndNotAnotherSong(): void
     {
-        // A music album is a title-level item whose files have no SxxExx marker.
-        // Different tracks must NOT be grouped, but a re-encode of the same track
-        // (differing only in a [bracket] tag) must be. The normalized-stem key.
-        $this->db->exec("INSERT INTO media_items (id, media_title_id) VALUES (8, 8)");
+        $this->db->exec("INSERT INTO media_items (id, media_title_id) VALUES (8, 8), (18, 8)");
         $this->db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, created_at)
                           VALUES (80, 8, '/lib/Album/01 - Song A.flac', '01 - Song A.flac', 'flac', '2026-01-01 00:00:00')");
         $this->db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, created_at)
-                          VALUES (81, 8, '/lib/Album/02 - Song B.flac', '02 - Song B.flac', 'flac', '2026-01-01 00:00:00')");
+                          VALUES (81, 18, '/lib/Album/02 - Song B.flac', '02 - Song B.flac', 'flac', '2026-01-01 00:00:00')");
         $this->db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, created_at, deleted_at, deleted_reason)
                           VALUES (82, 8, '/lib/Album/01 - Song A [v2].flac', '01 - Song A [v2].flac', 'flac', '2026-01-02 00:00:00', '2026-01-02 00:00:00', 'replaced')");
 
@@ -480,7 +475,7 @@ final class FileHistoryRepositoryTest extends TestCase
         $this->db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, created_at)
                           VALUES (90, 9, '/lib/Movies/The Kid (1921)/BDMV/STREAM/00800.m2ts', '00800.m2ts', 'm2ts', '2026-01-01 00:00:00')");
         $this->db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, created_at)
-                          VALUES (91, 9, '/lib/Movies/The Kid (1921)/BDMV/CLIPINF/00800.clpi', '00800.clpi', 'clpi', '2026-01-01 00:00:00')");
+                          VALUES (91, 19, '/lib/Movies/The Kid (1921)/BDMV/CLIPINF/00800.clpi', '00800.clpi', 'clpi', '2026-01-01 00:00:00')");
         $this->db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, created_at, deleted_at, deleted_reason)
                           VALUES (92, 9, '/lib/Movies/The Kid (1921)/00800.mkv', '00800.mkv', 'mkv', '2026-01-02 00:00:00', '2026-01-02 00:00:00', 'replaced')");
 
@@ -561,33 +556,18 @@ final class FileHistoryRepositoryTest extends TestCase
     }
 
     /**
-     * The version walk follows a chain of replacements, not just its first hop.
+     * The versions of a file that belongs to no title, which has no line, are found through the events
+     * of the tasks that replaced it, past the first of them.
      *
-     * Four files, each its own media_item and its own path, joined *only* by lineage
-     * edges 900 to 901 to 902 to 903. Nothing but the walk's frontier can reach 900 from 903:
-     * the same-path and item-and-episode queries relate none of them, so each id is one
-     * more iteration of the loop.
-     *
-     * That loop had never run a second time. Every existing case here relates its files
-     * in a single hop, so the whole bounded breadth-first search. The frontier rebuild,
-     * the iteration counter and the visited-set dedupe. Was exercised only for its
-     * first pass, and `$frontier = array_keys($next)` could be reduced to
-     * `$frontier = $next` with all 101 tests green. (That reduction is a hard TypeError
-     * on the second hop: the neighbor fetchers filter with a `static fn(int $id)`, and
-     * `$next` is keyed by id with `true` for a value.)
-     *
-     * Asserted newest-first as well as by membership: the panel lists versions, and a
-     * walk that finds all four in the wrong order is a different bug with the same
-     * count.
+     * Four files at four paths are joined only by the events 900 to 901 to 902 to 903, so each one is a
+     * step further from 903. Nothing but the next step of the walk reaches 900.
      */
     public function testAChainOfReplacementsIsWalkedEndToEnd(): void
     {
         for ($i = 0; $i < 4; $i++) {
-            $item = 90 + $i;
             $file = 900 + $i;
-            $this->db->exec("INSERT INTO media_items (id, media_title_id) VALUES ({$item}, {$item})");
             $this->db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, created_at)
-                              VALUES ({$file}, {$item}, '/lib/v{$i}.mkv', 'v{$i}.mkv', 'mkv', '2026-01-0" . ($i + 1) . " 00:00:00')");
+                              VALUES ({$file}, NULL, '/lib/v{$i}.mkv', 'v{$i}.mkv', 'mkv', '2026-01-0" . ($i + 1) . " 00:00:00')");
         }
 
         // 900 -> 901 -> 902 -> 903, one durable lineage edge per step.
@@ -786,8 +766,8 @@ final class FileHistoryRepositoryTest extends TestCase
     /**
      * Two files at one path are versions of one file when the second took the place of the first. A
      * file renamed away from a path, or to it, is not the version beside it, as a trailer renamed to
-     * a new name is not the trailer that came to its old one. Each row of `$rows` has a line of its
-     * own, so only the path can join them.
+     * a new name is not the trailer that came to its old one. The files of `$rows` are of no title, so
+     * none has a line, and only the path can join them.
      *
      * @param list<array{string, string, string, string|null, string|null}> $rows Name, content, created, deleted, and reason.
      * @param list<int> $versions The rows the history of the last one holds, by their number from 1.
@@ -796,10 +776,8 @@ final class FileHistoryRepositoryTest extends TestCase
     public function testAFileARenameTookFromAPathOrBroughtToItIsNotTheVersionBesideIt(array $rows, array $versions): void
     {
         foreach ($rows as $index => [$name, $content, $created, $deleted, $reason]) {
-            $line = 100 + $index;
-            $this->db->exec("INSERT INTO media_items (id, media_title_id, kind) VALUES ($line, $line, 'extra')");
-            $this->db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, edge_hash, created_at, deleted_at, deleted_reason)
-                VALUES (" . ($index + 1) . ", $line, '/lib/Film/Trailers/$name', '$name', 'mkv', 5, '$content', '$created', " . ($deleted === null ? 'NULL' : "'$deleted'") . ', ' . ($reason === null ? 'NULL' : "'$reason'") . ')');
+            $this->db->exec("INSERT INTO media_files (id, file_path, filename, file_extension, file_size, edge_hash, created_at, deleted_at, deleted_reason)
+                VALUES (" . ($index + 1) . ", '/lib/Film/Trailers/$name', '$name', 'mkv', 5, '$content', '$created', " . ($deleted === null ? 'NULL' : "'$deleted'") . ', ' . ($reason === null ? 'NULL' : "'$reason'") . ')');
         }
 
         $history = self::assertSucceeded($this->makeRepo()->fetchFileHistoryByMediaFileId(count($rows)));

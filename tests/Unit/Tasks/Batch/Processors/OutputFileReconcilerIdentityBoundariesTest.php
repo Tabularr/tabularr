@@ -761,7 +761,7 @@ final class OutputFileReconcilerIdentityBoundariesTest extends TestCase
         $lineage = self::createStub(ProcessedFileLineageService::class);
         $lineage->method('recordProcessedReplacement')->willReturn(Result::successWithArray($replacementIds));
         $lineage->method('recordFileMoved')->willReturn(Result::successWithArray(
-            $moveIds ?? ['old_media_file_id' => 0, 'new_media_file_id' => 0],
+            [...($moveIds ?? ['old_media_file_id' => 0, 'new_media_file_id' => 0]), 'moved_episodes' => null],
         ));
         $lineage->method('recordAddedFile')->willReturn(Result::successWithArray($sidecarPayload ?? ['new_media_file_id' => 40]));
 

@@ -422,10 +422,12 @@ final class SharedQuerySetsTest extends TestCase
     /**
      * The people and roles each file counts are stored for every worker, and each is counted again
      * once anything it counts changed, whichever worker wrote it: a credit of the title or of an
-     * episode, the connection a credit came from, the episodes of the file, and the title it stands on.
+     * episode, the connection a credit came from, the episodes of the file, the title it stands on,
+     * and Metadata Priority and the source put first for a title, which decide whose cast it shows.
      *
-     * File 101 holds episode 1 and file 102 episode 2. Person 1 acts in the series and directs
-     * episode 1, so they count once, and connection 5 wrote the series's director.
+     * File 101 holds episode 1 and file 102 episode 2. TheTVDB credits person 1 as the actor and
+     * person 2 as the director of the series, and person 1 also directs episode 1, so they count once.
+     * TMDB credits person 3 alone, and a Plex that is turned off person 4, whose casts do not count.
      *
      * @param list<string> $changes
      * @param array<int, array{int, int}> $counts the people and the roles of each file afterward
@@ -435,7 +437,7 @@ final class SharedQuerySetsTest extends TestCase
     {
         $now = "'2026-08-31 00:00:00'";
         foreach ([
-            "INSERT INTO connections (id, config_key, name, type) VALUES (5, 'tmdb', 'TMDB', 'tmdb')",
+            "INSERT INTO connections (id, config_key, name, type, enabled) VALUES (5, 'tvdb', 'TheTVDB', 'thetvdb', 1), (6, 'tmdb', 'TMDB', 'themoviedb', 1), (7, 'plex', 'Plex', 'plex', 0)",
             "INSERT INTO people (id, name, created_at, updated_at) VALUES (1, 'A', {$now}, {$now}), (2, 'B', {$now}, {$now}), (3, 'C', {$now}, {$now}), (4, 'D', {$now}, {$now})",
             "INSERT INTO media_items (id, media_title_id, created_at, updated_at) VALUES (11, 1, {$now}, {$now})",
             'UPDATE media_files SET media_item_id = 11 WHERE id = 102',
@@ -443,7 +445,7 @@ final class SharedQuerySetsTest extends TestCase
             "INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (1, 1, 1, {$now}, {$now})",
             "INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (1, 1, 1, 1, {$now}, {$now}), (2, 1, 1, 2, {$now}, {$now})",
             "INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (1, 10, 1, 1, {$now}), (2, 11, 1, 1, {$now})",
-            "INSERT INTO media_title_people (id, media_title_id, person_id, role_kind, provider_connection_id, created_at, updated_at) VALUES (1, 1, 1, 'actor', NULL, {$now}, {$now}), (2, 1, 2, 'director', 5, {$now}, {$now}), (3, 2, 4, 'actor', NULL, {$now}, {$now})",
+            "INSERT INTO media_title_people (id, media_title_id, person_id, role_kind, provider_connection_id, server_connection_id, created_at, updated_at) VALUES (1, 1, 1, 'actor', 5, NULL, {$now}, {$now}), (2, 1, 2, 'director', 5, NULL, {$now}, {$now}), (3, 2, 4, 'actor', NULL, NULL, {$now}, {$now}), (4, 1, 3, 'actor', 6, NULL, {$now}, {$now}), (5, 1, 4, 'writer', NULL, 7, {$now}, {$now})",
             "INSERT INTO media_entry_people (id, media_entry_id, person_id, role_kind, created_at, updated_at) VALUES (1, 1, 1, 'director', {$now}, {$now}), (2, 1, 3, 'writer', {$now}, {$now})",
         ] as $sql) {
             self::assertTrue($this->db->exec($sql), $this->db->lastErrorMsg());
@@ -463,11 +465,24 @@ final class SharedQuerySetsTest extends TestCase
         self::assertSame($counts, $this->peopleCounts($first));
     }
 
+    /** A setting that decides no cast, and a choice for a title that names no source, leave the stored counts. */
+    public function testAnUnrelatedSettingLeavesAStoredPeopleCount(): void
+    {
+        [$first] = $this->worker($this->db);
+        $this->peopleCounts($first);
+        self::assertTrue($this->db->exec("INSERT INTO app_settings (setting_key, setting_value) VALUES ('scan.other', '1')"), $this->db->lastErrorMsg());
+        self::assertTrue($this->db->exec("UPDATE app_settings SET setting_value = '2' WHERE setting_key = 'scan.other'"), $this->db->lastErrorMsg());
+        [$second, $secondLog] = $this->worker($this->other);
+        $this->peopleCounts($second);
+
+        self::assertSame([2], array_values(array_unique(self::rollupsFound($secondLog))), 'A setting no cast depends on threw the stored counts away.');
+    }
+
     /** @return iterable<string, array{list<string>, array<int, array{int, int}>}> */
     public static function peopleChanges(): iterable
     {
         $now = "'2026-09-01 00:00:00'";
-        $credit = "INSERT INTO media_title_people (media_title_id, person_id, role_kind, created_at, updated_at) VALUES (1, 4, 'composer', {$now}, {$now})";
+        $credit = "INSERT INTO media_title_people (media_title_id, person_id, role_kind, provider_connection_id, created_at, updated_at) VALUES (1, 4, 'composer', 5, {$now}, {$now})";
         $episodeCredit = "INSERT INTO media_entry_people (media_entry_id, person_id, role_kind, created_at, updated_at) VALUES (2, 4, 'composer', {$now}, {$now})";
         yield 'a credit added to a title' => [[$credit], [101 => [4, 4], 102 => [3, 3], 201 => [1, 1]]];
         yield 'a credit removed from a title' => [['DELETE FROM media_title_people WHERE id = 3'], [101 => [3, 3], 102 => [2, 2], 201 => [0, 0]]];
@@ -479,6 +494,20 @@ final class SharedQuerySetsTest extends TestCase
         yield 'a connection turned off' => [['UPDATE connections SET enabled = 0 WHERE id = 5'], [101 => [2, 3], 102 => [1, 1], 201 => [1, 1]]];
         yield 'a connection turned off and on' => [['UPDATE connections SET enabled = 0 WHERE id = 5', 'UPDATE connections SET enabled = 1 WHERE id = 5'], [101 => [3, 3], 102 => [2, 2], 201 => [1, 1]]];
         yield 'a connection removed' => [["UPDATE connections SET deleted_at = {$now} WHERE id = 5"], [101 => [2, 3], 102 => [1, 1], 201 => [1, 1]]];
+        $castOfTmdb = [101 => [2, 3], 102 => [1, 1], 201 => [1, 1]];
+        $priority = static fn(string $order): string => "INSERT INTO app_settings (setting_key, setting_value) VALUES ('metadata.source_precedence', '{$order}') ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, deleted_at = NULL";
+        $choice = "INSERT INTO media_title_metadata_choices (media_title_id, first_source, chosen_at) VALUES (1, 'themoviedb', {$now})";
+        yield 'a media server turned on' => [['UPDATE connections SET enabled = 1 WHERE id = 7'], [101 => [3, 2], 102 => [1, 1], 201 => [1, 1]]];
+        yield 'a media server added with its cast' => [[
+            "INSERT INTO connections (id, config_key, name, type) VALUES (8, 'jellyfin', 'Jellyfin', 'jellyfin')",
+            "INSERT INTO media_title_people (media_title_id, person_id, role_kind, server_connection_id, created_at, updated_at) VALUES (1, 4, 'producer', 8, {$now}, {$now})",
+        ], [101 => [3, 3], 102 => [1, 1], 201 => [1, 1]]];
+        yield 'Metadata Priority saved' => [[$priority('["themoviedb","thetvdb"]')], $castOfTmdb];
+        yield 'Metadata Priority saved twice' => [[$priority('["thetvdb","themoviedb"]'), $priority('["themoviedb","thetvdb"]')], $castOfTmdb];
+        yield 'Metadata Priority saved and reset' => [[$priority('["themoviedb","thetvdb"]'), "UPDATE app_settings SET deleted_at = {$now} WHERE setting_key = 'metadata.source_precedence'"], [101 => [3, 3], 102 => [2, 2], 201 => [1, 1]]];
+        yield 'a source put first for a title' => [[$choice], $castOfTmdb];
+        yield 'another source put first for a title' => [[$choice, "UPDATE media_title_metadata_choices SET first_source = 'thetvdb' WHERE media_title_id = 1"], [101 => [3, 3], 102 => [2, 2], 201 => [1, 1]]];
+        yield 'a source no longer first for a title' => [[$choice, 'DELETE FROM media_title_metadata_choices WHERE media_title_id = 1'], [101 => [3, 3], 102 => [2, 2], 201 => [1, 1]]];
         yield 'a file that gets another episode' => [["INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (1, 11, 1, 2, {$now})"], [101 => [3, 3], 102 => [3, 3], 201 => [1, 1]]];
         yield 'a title merged into another' => [['UPDATE media_items SET media_title_id = 1 WHERE media_title_id = 2'], [101 => [3, 3], 102 => [2, 2], 201 => [2, 2]]];
     }

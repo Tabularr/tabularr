@@ -19,8 +19,10 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Library\Files\MediaFileScopeRepository;
 use App\Library\Files\MediaWriteTransaction;
+use App\Library\Identity\FilePlace;
 use App\Library\Identity\FilmPartStacks;
 use App\Library\Identity\MediaIdentityRepository;
+use App\Library\Identity\PartsReadAgain;
 use App\Library\Paths\MediaTypeClassifier;
 use App\Library\Scanner\FilmFileRoleParser;
 use App\Library\Scanner\MediaPartParser;
@@ -65,7 +67,7 @@ final class FilmPartRenumbererTest extends TestCase
     {
         $title = $this->root . '/Kizumonogatari Part 2 Nekketsu (2016)';
         $titleId = $this->title($title);
-        $item = self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, 2, $this->now));
+        $item = self::assertSucceeded($this->identity()->lineOf(FilePlace::unidentified($titleId, 2), $this->now));
         $replaced = $this->file($item, $title . '/Kizumonogatari Part 2 Nekketsu (2016) [x264].mkv', false);
         $film = $this->file($item, $title . '/Kizumonogatari Part 2 Nekketsu (2016) [x265].mkv');
         $nfo = $this->file($item, $title . '/Kizumonogatari Part 2 Nekketsu (2016) [x265].nfo');
@@ -77,29 +79,29 @@ final class FilmPartRenumbererTest extends TestCase
         self::assertSame(['items' => 0, 'failed' => 0], self::assertSucceeded($this->renumberer()->renumberUnder([$this->root])), 'A second run finds nothing.');
     }
 
-    /** A title that already has a part-1 item takes every row of the wrong one, and that item stays. */
-    public function testAWrongItemMovesWhollyOntoTheTitlesPartOneItem(): void
+    /** The film keeps its own line, which takes the part it is, though the title has another line of part 1. */
+    public function testAWrongPartIsCorrectedOnTheFilmsOwnLine(): void
     {
         $title = $this->root . '/Fright Night Part 2 (1988)';
         $titleId = $this->title($title);
-        $first = self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, 1, $this->now));
+        $first = self::assertSucceeded($this->identity()->lineOf(FilePlace::unidentified($titleId), $this->now));
         $poster = $this->file($first, $title . '/poster.jpg');
-        $wrong = self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, 2, $this->now));
+        $wrong = self::assertSucceeded($this->identity()->lineOf(FilePlace::unidentified($titleId, 2), $this->now));
         $replaced = $this->file($wrong, $title . '/Fright Night Part 2 (1988).avi', false);
         $film = $this->file($wrong, $title . '/Fright Night Part 2 (1988).mkv');
 
         self::assertSame(['items' => 1, 'failed' => 0], self::assertSucceeded($this->renumberer()->renumberUnder([$this->root])));
 
-        self::assertSame([$first, $first, $first], [$this->itemOf($poster), $this->itemOf($replaced), $this->itemOf($film)]);
-        self::assertSame(2, $this->partOf($wrong), 'The emptied item stays.');
+        self::assertSame([$first, $wrong, $wrong], [$this->itemOf($poster), $this->itemOf($replaced), $this->itemOf($film)]);
+        self::assertSame(1, $this->partOf($wrong));
     }
 
     public function testARealStackKeepsItsParts(): void
     {
         $title = $this->root . '/Grand BINIverse';
         $titleId = $this->title($title);
-        $two = self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, 2, $this->now));
-        $three = self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, 3, $this->now));
+        $two = self::assertSucceeded($this->identity()->lineOf(FilePlace::unidentified($titleId, 2), $this->now));
+        $three = self::assertSucceeded($this->identity()->lineOf(FilePlace::unidentified($titleId, 3), $this->now));
         $this->file($two, $title . '/Grand BINIverse [WEBDL-1080p] -RSG-part2.mkv');
         $this->file($three, $title . '/Grand BINIverse [WEBDL-1080p] -RSG-part3.mkv');
 
@@ -121,7 +123,7 @@ final class FilmPartRenumbererTest extends TestCase
             $this->identity(),
             $classifier,
             $parts,
-            new FilmPartStacks($this->identity(), new FilmFileRoleParser(), $parts, $logger),
+            new FilmPartStacks($this->identity(), new FilmFileRoleParser(), $parts, new PartsReadAgain($this->identity(), $parts, $logger), $logger),
             new MediaWriteTransaction($main, $logger, $factory),
             new ResultHandler($logger),
             $logger,

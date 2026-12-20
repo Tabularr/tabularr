@@ -21,7 +21,6 @@ use App\Library\Exclusions\ScanExclusionPolicy;
 use App\Library\Exclusions\ScanExclusionPolicyFactory;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
-use App\Library\Identity\FilmExtraKeyFollower;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Release\MediaFileReleaseRepository;
@@ -256,12 +255,16 @@ final class MovedFileMediaInfoTest extends LibraryMutationDatabaseTest
         $cleaner = new RegenerableFileDataCleaner($mediaInfo, $satellites, new MediaServerFileRepository($this->main, $this->factory, $this->logger), $results, $this->logger);
         $titles = self::createStub(TitlePathResolver::class);
         $titles->method('getTitlePath')->willReturn($this->folder);
-        $extras = self::createStub(FilmExtraKeyFollower::class);
-        $extras->method('follow')->willReturnCallback(function (int $newId): void {
-            // It runs right after the write of the move, where another process can come between.
-            $this->betweenTheWrites?->__invoke($newId);
+        $registrar = self::createStub(LiveFileRegistrar::class);
+        $registrar->method('lineOfMovedFile')->willReturn([10, null]);
+        $moves = self::createStub(LoggerInterface::class);
+        $moves->method('debug')->willReturnCallback(function (string $message): void {
+            // It is logged right after the write of the move, where another process can come between.
+            if (preg_match('/^Recorded move old=\d+ new=(\d+)$/', $message, $found) === 1) {
+                $this->betweenTheWrites?->__invoke((int) $found[1]);
+            }
         });
-        $lineage = new ProcessedFileLineageService($lifecycle, $this->logger, $cleaner, $results, self::createStub(EdgeHashReader::class), $extras, self::createStub(LiveFileRegistrar::class), $titles, new RecordingMediaInfoHistory(), self::createStub(MediaIdentityRepository::class));
+        $lineage = new ProcessedFileLineageService($lifecycle, $moves, $cleaner, $results, self::createStub(EdgeHashReader::class), $registrar, $titles, new RecordingMediaInfoHistory(), self::createStub(MediaIdentityRepository::class));
         $releases = self::createStub(MediaFileReleaseRepository::class);
         $releases->method('carryOverAndMerge')->willReturn(Result::successWithInt(0, '', LogLevel::Debug));
 

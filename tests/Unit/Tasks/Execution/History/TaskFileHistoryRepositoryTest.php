@@ -20,6 +20,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Tasks\ListsSeededJobFiles;
+use Tests\Support\Tasks\StoredRuns;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 final class TaskFileHistoryRepositoryTest extends TestCase
@@ -75,7 +76,7 @@ final class TaskFileHistoryRepositoryTest extends TestCase
         $this->db->exec("CREATE TABLE IF NOT EXISTS jobs (
             id INTEGER PRIMARY KEY AUTOINCREMENT, task_key TEXT NOT NULL,
             status TEXT NOT NULL DEFAULT 'queued', percent INTEGER NOT NULL DEFAULT 0,
-            target_paths_json TEXT, trigger_source TEXT NOT NULL DEFAULT 'manual', origin TEXT NOT NULL DEFAULT '',
+            target_count INTEGER NOT NULL DEFAULT 0, has_plan INTEGER NOT NULL DEFAULT 0, trigger_source TEXT NOT NULL DEFAULT 'manual', origin TEXT NOT NULL DEFAULT '',
             writer_handover INTEGER NOT NULL DEFAULT 0, not_before TEXT, target_summary TEXT, reviewed_at TEXT, review_source TEXT, retry_of_job_id INTEGER, real_run_of_job_id INTEGER, current_media_file_id INTEGER,
             latest_log_line TEXT, error_message TEXT,
             result_total INTEGER NOT NULL DEFAULT 0, result_processed INTEGER NOT NULL DEFAULT 0,
@@ -85,6 +86,7 @@ final class TaskFileHistoryRepositoryTest extends TestCase
             queued_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, started_at TEXT, finished_at TEXT,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )");
+        StoredRuns::open($this->db);
 
         // Attach task schema.
         $taskDb = new RuntimeDatabase(self::createStub(LoggerInterface::class), $this->tempDir);
@@ -837,7 +839,8 @@ final class TaskFileHistoryRepositoryTest extends TestCase
                    (602, '/movies/other.mkv', 'other.mkv', 'mkv')");
         $this->db->exec("INSERT INTO \"runtime\".\"job_files\" (job_id, media_file_id, status, effect)
             VALUES (1, 601, 'skipped', 'deferred'), (1, 602, 'skipped', 'deferred')");
-        $this->db->exec("INSERT INTO jobs (id, task_key, target_paths_json, retry_of_job_id)
+        StoredRuns::open($this->db);
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, target_paths_json, retry_of_job_id)
             VALUES (5, 'test-task', '[\"/movies/deferred.mkv\"]', 1),
                    (6, 'test-task', '[\"/movies/deferred.mkv\"]', NULL)");
 

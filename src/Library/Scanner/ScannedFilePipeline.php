@@ -42,6 +42,7 @@ use App\Library\Files\MediaFileRemovalRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\FileUse\FileStillWritten;
+use App\Library\Identity\LeftTitleRepository;
 use App\Library\Identity\MediaIdentityPurgeRepository;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MediaItemIdentityResolver;
@@ -205,10 +206,12 @@ class ScannedFilePipeline
         private readonly ?SubtitleChecks $subtitleChecks = null,
         private readonly ?EmbeddedTrackChecks $embeddedTrackChecks = null,
         private readonly ?OwedHandoverRepository $owedHandovers = null,
+        private readonly ?LeftTitleRepository $leftTitles = null,
         private readonly ?FileNameIndexPause $fileNameIndexPause = null,
         private readonly ?RenumberedFileAnswers $renumberedAnswers = null,
         private readonly ?FileStillWritten $stillWritten = null,
         private readonly ?ReturnedTitle $returnedTitle = null,
+        private readonly ?RunHeldFolders $runHeldFolders = null,
     ) {
         $this->volumeSettleWait = $volumeSettleWait ?? VolumeSettleWait::system();
         $this->rowUpdatePublisher = new NullRowUpdatePublisher();
@@ -687,6 +690,7 @@ class ScannedFilePipeline
         $this->reportUnreadableFiles($state, $unopenedLinks);
         $this->recordTaggedSubfolders($state);
         $nfoWalk?->finish([
+            ...$state->getLeftFolders(),
             ...array_keys($unreadableDirectories),
             ...array_keys($danglingLinks),
             ...array_keys($storageGone),
@@ -839,9 +843,29 @@ class ScannedFilePipeline
                 $firstFiles[$titlePath] = $filePath;
             }
         }
+        $firstFiles = array_filter($firstFiles, fn(string $filePath): bool => !$this->leavesToARun($filePath, $state));
         if ($firstFiles !== []) {
             $this->movedTitleClaims->claim($firstFiles, DbClock::now());
         }
+    }
+
+    /**
+     * Whether a running run takes files from the folder of this path or puts files into it, which is
+     * asked once the disk was read. A folder the database did not answer about is left too, and the
+     * next scan reads it. See {@see RunHeldFolders}.
+     */
+    public function leavesToARun(string $path, ScanState $state): bool
+    {
+        $left = $this->runHeldFolders?->leave($path)->log($this->resultHandler, __METHOD__);
+        if ($left === null) {
+            return false;
+        }
+        $folder = $left->isSuccess() ? $left->getValue() : null;
+        if ($folder !== null) {
+            $state->noteLeftFolder($folder);
+        }
+
+        return $left->isFailure() || $folder !== null;
     }
 
     /**
@@ -936,6 +960,12 @@ class ScannedFilePipeline
                 $this->logger->verbose('Left as it is, because the database did not answer about it: ' . LogText::path($filePath), LogChannel::LIBRARY_SCAN);
                 return;
 
+            case FileClass::Held:
+                \assert($classification->leftFolder !== null);
+                $state->noteLeftFolder($classification->leftFolder);
+                $this->logger->verbose(sprintf('Left as it is, because task #%d moves files in its folder: %s', $classification->leftFolder->jobId, LogText::path($filePath)), LogChannel::LIBRARY_SCAN);
+                return;
+
             case FileClass::FastPath:
                 $state->incrementFastPathHits();
                 if ($reparseAbsoluteNumbers) {
@@ -961,6 +991,7 @@ class ScannedFilePipeline
                 // A media_item_id nulled by a Tier-2 purge is re-resolved here, and a file
                 // without a title keeps none while no title holds its folder.
                 $hasTitle = $this->relinkRestoredFileIfNeeded($filePath, $restoredId, $state);
+                $this->subtitleChecks?->videoCameBack($restoredId)->log($this->resultHandler, __METHOD__);
 
                 $state->unseePath($filePath);
                 $state->queueLiveInsert($restoredId);
@@ -1049,6 +1080,12 @@ class ScannedFilePipeline
 
         if ($classification->class === FileClass::Changed) {
             \assert($classification->matchedLive !== null);
+            $cameFrom = $classification->cameFrom;
+            if ($cameFrom !== null && $this->moveSourceStorageAnswers($scanned->filePath, $cameFrom['file_path'], $state)) {
+                $class = PathNormalizer::sameFolder($cameFrom['file_path'], $scanned->filePath) ? FileClass::Renamed : FileClass::Moved;
+                $this->applyRenameOrMove($scanned, $cameFrom, $class, $state, $classification->matchedLive);
+                return;
+            }
             $this->applyChange($scanned, $classification->matchedLive, $state);
             return;
         }
@@ -1544,13 +1581,20 @@ class ScannedFilePipeline
      * and relinks the old row's mediainfo to it. FileChangeClassifier has already performed the
      * edge-hash mismatch check.
      *
-     * @param array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int} $matchedLive
+     * `$displaced` is the live row of another file that was at the new path, as where two files swapped
+     * their names. It is closed as replaced, and its file is met at its own new path. An old row marked
+     * `replaced` is such a file: the scan closed the row when it met another file at its path, and the
+     * row takes the reason its file left with now.
+     *
+     * @param array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int, replaced?: bool} $matchedLive
+     * @param array{media_file_id: int, file_path: string, title_path?: string}|null $displaced
      */
     private function applyRenameOrMove(
         ScannedFile $scanned,
         array       $matchedLive,
         FileClass   $class,
         ScanState   $state,
+        ?array      $displaced = null,
     ): void {
         $reason = $class === FileClass::Renamed ? DeleteReason::RENAMED : DeleteReason::MOVED;
 
@@ -1561,18 +1605,20 @@ class ScannedFilePipeline
             LogText::name(basename($scanned->filePath)),
         ), LogChannel::LIBRARY_SCAN);
 
-        $superseded = $this->supersedeLiveRow($scanned, $matchedLive, $reason, true, $state);
+        $superseded = $this->supersedeLiveRow($scanned, $matchedLive, $reason, true, $state, $displaced);
         if ($superseded === null) {
             return;
         }
-        // The title this row belonged to may now be holding nothing, which the counters
-        // cannot say and the closing sentence can. Noted here rather than derived later,
-        // because this is the only moment the old row and the new one are both in hand.
-        $state->noteRelocatedFile((int) $matchedLive['media_file_id']);
+        // The title the file left may now be holding nothing, which the counters cannot say and
+        // the closing sentence can.
+        $state->noteLeftTitle($superseded['leftTitleId']);
 
         $newMediaFileId = $superseded['newMediaFileId'];
         $relinkedRows = $superseded['relinkedRows'];
-        $this->followSubtitleChecks($newMediaFileId, $scanned, $state, (int) $matchedLive['media_file_id']);
+        // The rows of the tracks of a replaced file went with its MediaInfo, so its tracks are listed again
+        // as those of a file that changed at its path.
+        $wasReplaced = isset($matchedLive['replaced']);
+        $this->followSubtitleChecks($newMediaFileId, $scanned, $state, $wasReplaced ? null : (int) $matchedLive['media_file_id'], $wasReplaced ? (int) $matchedLive['media_file_id'] : null);
         $this->logger->debug(sprintf(
             'MediaInfo relink old_media_file_id=%d new_media_file_id=%d rows=%d',
             (int) $matchedLive['media_file_id'],
@@ -1592,8 +1638,6 @@ class ScannedFilePipeline
             $sourceTitle = $matchedLive['title_path'] ?? '';
             if ($sourceTitle !== $scanned->titlePath) {
                 $state->noteTitleMove($sourceTitle, $scanned->titlePath, $category, $newMediaFileId);
-            } elseif ($scanned->mediaKind === MediaKind::Series && $superseded['newItemId'] !== ($matchedLive['media_item_id'] ?? 0)) {
-                $state->noteRenumberedFile((int) $matchedLive['media_file_id'], $newMediaFileId);
             }
         }
 
@@ -1610,39 +1654,19 @@ class ScannedFilePipeline
      * Takes a person's choice of a file's episode along with each file this walk found under a name
      * of another episode, once every file of the walk is in its place, because files can swap their
      * names.
-     *
-     * Two files that swapped their whole names are found at each other's path, so the walk reads
-     * each as replaced and not as renamed. The bytes say which is which: a replaced file whose new
-     * bytes are those another file of the title had before is that file. See docs/MEDIA_IDENTITY.md
-     * "A file renamed to another episode".
+     * See docs/MEDIA_IDENTITY.md "A file renamed to another episode".
      */
     private function carryRenumberedAnswers(ScanState $state): void
     {
-        if ($this->renumberedAnswers === null) {
-            return;
+        foreach ($state->getRenumberedFiles() as $titleId => $files) {
+            $this->renumberedAnswers?->carryPlaced($titleId, $files)->log($this->resultHandler, __METHOD__);
         }
-        $files = $state->getRenumberedFiles();
-        foreach ($state->getReplacedTogether() as $replaced) {
-            $now = [];
-            foreach ($replaced as $file) {
-                $now[$file['signature']][] = $file['new'];
-            }
-            foreach (array_keys($replaced) as $oldFileId) {
-                $read = $this->mediaFileRepository->findFileById($oldFileId)->log($this->resultHandler, __METHOD__);
-                $old = $read->isSuccess() ? $read->getValue() : null;
-                $holders = $old === null || $old->edgeHash === null ? [] : $now[$old->fileSize . ':' . $old->edgeHash] ?? [];
-                if (count($holders) === 1 && $holders[0] !== $replaced[$oldFileId]['new']) {
-                    $files[$oldFileId] = $holders[0];
-                }
-            }
-        }
-        $this->renumberedAnswers->carry($files)->log($this->resultHandler, __METHOD__);
     }
 
     /**
      * Applies a relink, where the file on disk is unchanged in path, size and mtime but the
-     * resolved title_path has changed, as it does after a title_depth fix. It updates only
-     * media_item_id on the existing row, and it soft-deletes nothing and creates no new row.
+     * resolved title_path has changed, as it does after a title_depth fix. The file's line goes to
+     * the title of its path now, and it soft-deletes nothing and creates no new row.
      *
      * @param array{media_file_id: int, file_path: string, title_path?: string} $matchedLive
      */
@@ -1662,46 +1686,66 @@ class ScannedFilePipeline
             $oldMediaFileId,
         ), LogChannel::LIBRARY_SCAN);
 
-        // The item the row is on now, whose title may hold no file once the row leaves it.
-        $leftItem = $this->mediaFileRepository->findItemIdOfFile($oldMediaFileId)->log($this->resultHandler, __METHOD__);
-        $fromItem = $leftItem->isSuccess() ? $leftItem->getValue() : null;
+        // The title the file is in now, which may hold no file once its line leaves it.
+        $heldItem = $this->mediaFileRepository->findItemIdOfFile($oldMediaFileId)->log($this->resultHandler, __METHOD__);
+        $fromItem = $heldItem->isSuccess() ? (int) $heldItem->getValue() : 0;
+        $leftTitle = $this->mediaItemIdentityResolver->titleIdOfItem($fromItem)->log($this->resultHandler, __METHOD__);
 
         // Only the title of the file changed, so it stays on the episodes Sonarr or a person put it on.
-        $placed = $this->mediaItemIdentityResolver->placedNumbers((int) $fromItem, $scanned->filePath)->log($this->resultHandler, __METHOD__);
-        if ($leftItem->isFailure() || $placed->isFailure()) {
+        $placed = $this->mediaItemIdentityResolver->placedNumbers($fromItem, $scanned->filePath)->log($this->resultHandler, __METHOD__);
+        if ($heldItem->isFailure() || $leftTitle->isFailure() || $placed->isFailure()) {
             return;
         }
         $kept = $placed->getValue();
+        $fromTitle = $leftTitle->getValue();
 
-        $targetMediaItemId = $this->resolveItemIdentity(
-            $scanned->filePath,
+        $title = $this->resolveTitle(
             $scanned->titlePath,
             $scanned->titleMetadata,
-            $scanned->mediaKind,
-            $kept['season'] ?? $scanned->volumeNumber,
-            $kept['episodes'] ?? $scanned->entryNumbers,
             $scanned->now,
             $state,
-            $scanned->fileExtension,
-            $kept === null ? $scanned->absoluteNumbers : [],
+            $this->titleMakingFileRule->makesTitle($scanned->mediaKind, $scanned->fileExtension, $scanned->filePath, $scanned->titlePath),
         );
-
-        if ($targetMediaItemId === null) {
+        if ($title->withheld) {
             $this->leaveWithoutTitle($oldMediaFileId, $scanned, $state);
             return;
         }
 
-        // Only media_item_id is updated, because the classifier has already verified that
-        // file_size and file_mtime match the live row. A relink that takes the file to another
-        // item writes the pair down in the same transaction, so the hand-over of an emptied
-        // title's matches finds it even when this scan is killed before it. See EmptiedTitleHandover.
-        $relinkResult = $this->mediaWriteTransaction->run(function () use ($oldMediaFileId, $targetMediaItemId, $fromItem, $state): Result {
-            $relinked = $this->mediaFileLifecycleRepository->relinkMediaFileItem($oldMediaFileId, $targetMediaItemId);
-            if ($relinked->isFailure() || $this->owedHandovers === null || $fromItem === null || $fromItem === $targetMediaItemId) {
-                return $relinked;
+        // A relink that takes the line to another title writes that down in the same transaction, so the
+        // hand-over of an emptied title's matches finds it even when this scan is killed before it. See
+        // EmptiedTitleHandover.
+        // A run that was stopped recorded the moves of its files and never gave the title its new folder, so
+        // such a file lies outside the folder of its title, and that is written down too. See LeftTitleRepository.
+        $fromFolder = $fromTitle < 1 || $fromTitle === $title->id ? Result::successWithString('') : $this->mediaItemIdentityResolver->titlePathOfItem($fromItem)->log($this->resultHandler, __METHOD__);
+        if ($fromFolder->isFailure()) {
+            return;
+        }
+        $hasMoved = $fromFolder->getValue() !== '' && !PathNormalizer::isDescendantOrSelf($scanned->filePath, $fromFolder->getValue());
+        $relinkResult = $this->mediaWriteTransaction->run(function () use ($oldMediaFileId, $title, $fromTitle, $fromItem, $kept, $scanned, $state, $hasMoved): Result {
+            $line = $this->mediaItemIdentityResolver->resolveItemIdForEntries(
+                $title->id,
+                $scanned->mediaKind,
+                $kept['season'] ?? $scanned->volumeNumber,
+                $kept['episodes'] ?? $scanned->entryNumbers,
+                (string) $scanned->now,
+                $scanned->fileExtension,
+                $kept === null ? $scanned->absoluteNumbers : [],
+                $scanned->filePath,
+                $scanned->titlePath,
+                $oldMediaFileId,
+            );
+            if ($line < 1) {
+                return Result::databaseFailure('The file has no line in its new title.')->withCategory(LogChannel::LIBRARY_SCAN);
+            }
+            $relinked = $line === $fromItem ? Result::success('', LogLevel::Debug) : $this->mediaFileLifecycleRepository->relinkMediaFileItem($oldMediaFileId, $line);
+            $noted = $relinked->isFailure() || $this->owedHandovers === null || $fromTitle < 1 || $fromTitle === $title->id
+                ? $relinked
+                : $this->owedHandovers->note($fromTitle, $line, $state->scanStartedAt());
+            if ($noted->isSuccess() && $hasMoved && $this->leftTitles !== null) {
+                $noted = $this->leftTitles->note($fromTitle, $line, $oldMediaFileId, (string) $scanned->now);
             }
 
-            return $this->owedHandovers->note($fromItem, $targetMediaItemId, $state->scanStartedAt());
+            return $noted->isFailure() ? $noted : Result::success((string) $line, LogLevel::Debug);
         }) ?? Result::databaseFailure('The relink transaction returned nothing.');
 
         if ($relinkResult->isFailure()) {
@@ -1713,12 +1757,12 @@ class ScannedFilePipeline
         $state->queueLiveInsert($oldMediaFileId);
         $state->noteChangedTitlePath($scanned->titlePath, ScanPhase::changedFileCategory($scanned->fileExtension));
         $state->incrementRelinked();
-        if ($fromItem !== null && $fromItem !== $targetMediaItemId) {
-            $state->noteRelinkedFromItem($fromItem);
+        if ($fromTitle !== $title->id) {
+            $state->noteTitleLeftByRelink($fromTitle);
         }
 
         $this->rowUpdatePublisher->publishFileUpdated($oldMediaFileId);
-        $this->logger->debug('Relinked media_file ' . $oldMediaFileId . ' → media_item ' . $targetMediaItemId, LogChannel::LIBRARY_SCAN);
+        $this->logger->debug('Relinked media_file ' . $oldMediaFileId . ' → media_item ' . $relinkResult->getMessage(), LogChannel::LIBRARY_SCAN);
     }
 
     /**
@@ -1734,6 +1778,7 @@ class ScannedFilePipeline
             return;
         }
 
+        $leftTitle = $this->mediaItemIdentityResolver->titleIdOfItem($read->getValue()->mediaItemId ?? 0)->log($this->resultHandler, __METHOD__);
         $unlinked = $this->mediaFileLifecycleRepository->relinkMediaFileItem($mediaFileId, null);
         if ($unlinked->isFailure()) {
             $this->logger->error('Relink failed: ' . $unlinked->getMessage(), LogChannel::LIBRARY_SCAN);
@@ -1741,7 +1786,7 @@ class ScannedFilePipeline
         }
         $state->queueLiveInsert($mediaFileId);
         $state->incrementRelinked();
-        $state->noteRelinkedFromItem($read->getValue()->mediaItemId ?? 0);
+        $state->noteTitleLeftByRelink($leftTitle->isSuccess() ? $leftTitle->getValue() : 0);
         $this->rowUpdatePublisher->publishFileUpdated($mediaFileId);
         $this->logger->verbose('No title holds the new title path, so the file has none now: ' . LogText::path($scanned->filePath), LogChannel::LIBRARY_SCAN);
     }
@@ -1767,9 +1812,6 @@ class ScannedFilePipeline
         $this->followSubtitleChecks($superseded['newMediaFileId'], $scanned, $state, null, (int) $matchedLive['media_file_id']);
         if (!$superseded['untitled']) {
             $state->noteChangedTitlePath($scanned->titlePath, ScanPhase::changedFileCategory($scanned->fileExtension));
-            if ($scanned->mediaKind === MediaKind::Series && $scanned->edgeHash !== null && self::carriesMedia($scanned->filePath)) {
-                $state->noteReplacedFile($scanned->titlePath, (int) $matchedLive['media_file_id'], $superseded['newMediaFileId'], $scanned->edgeHash, $scanned->fileSize);
-            }
         }
         $state->incrementChanged();
 
@@ -1780,10 +1822,13 @@ class ScannedFilePipeline
      * Replaces a live row with a new row for the scanned file, in one write transaction. The old
      * row is soft-deleted with `$reason`, its release facts are carried to the new row, and its
      * regenerable data is purged unless `$relinkMediaInfo` carries the mediainfo across first.
-     * Facts that could not be carried stay with the old row.
+     * Facts that could not be carried stay with the old row. `$displaced`, the row of another file that
+     * was at the path, is closed as replaced in the same transaction, and keeps its release facts for
+     * the new row of its file.
      *
-     * @param array{media_file_id: int, file_path: string, title_path?: string} $matchedLive
-     * @return array{newMediaFileId: int, relinkedRows: int, untitled: bool, newItemId: int}|null Null when the write failed, which is logged.
+     * @param array{media_file_id: int, file_path: string, title_path?: string, replaced?: bool} $matchedLive
+     * @param array{media_file_id: int, file_path: string, title_path?: string}|null $displaced
+     * @return array{newMediaFileId: int, relinkedRows: int, untitled: bool, leftTitleId: int}|null Null when the write failed, which is logged.
      */
     private function supersedeLiveRow(
         ScannedFile $scanned,
@@ -1791,6 +1836,7 @@ class ScannedFilePipeline
         string      $reason,
         bool        $relinkMediaInfo,
         ScanState   $state,
+        ?array      $displaced = null,
     ): ?array {
         \assert($scanned->now !== null);
         \assert($scanned->titleMetadata !== null);
@@ -1803,8 +1849,14 @@ class ScannedFilePipeline
             $reason,
             $relinkMediaInfo,
             $state,
+            $displaced,
         ): array|Result {
-            $deleted = $this->mediaFileLifecycleRepository->softDeleteFile($oldFileId, $scanned->now, $reason);
+            $deleted = isset($matchedLive['replaced'])
+                ? $this->mediaFileLifecycleRepository->replacedFileWasMoved($oldFileId, $reason)
+                : $this->mediaFileLifecycleRepository->softDeleteFile($oldFileId, $scanned->now, $reason);
+            if ($displaced !== null && $deleted->isSuccess()) {
+                $deleted = $this->mediaFileLifecycleRepository->softDeleteFile($displaced['media_file_id'], $scanned->now, DeleteReason::CHANGED);
+            }
             $this->resultHandler->log($deleted, __METHOD__);
             if ($deleted->isFailure()) {
                 return $deleted;
@@ -1812,8 +1864,7 @@ class ScannedFilePipeline
             $inserted = $this->liveFileRegistrar->insertNewFileRow(
                 $scanned,
                 $state->getCachedTitleId($scanned->titlePath),
-                $reason === DeleteReason::CHANGED ? null : $oldFileId,
-                $reason === DeleteReason::CHANGED ? $oldFileId : null,
+                $oldFileId,
             );
 
             $this->resultHandler->log($inserted, __METHOD__);
@@ -1850,7 +1901,8 @@ class ScannedFilePipeline
                 'relinkedRows'       => $relinkedRows,
                 'factsCarried'       => $factsCarried,
                 'titleId'            => $registered->titleId,
-                'newItemId'          => $registered->mediaItemId,
+                'movedEpisodes'      => $registered->movedEpisodes,
+                'leftTitleId'        => $registered->leftTitleId,
                 'titleExistedBefore' => $registered->titleExistedBefore,
                 'adoptedFileIds'     => $registered->adoptedFileIds,
             ];
@@ -1867,10 +1919,17 @@ class ScannedFilePipeline
             $state->rememberTitleId($scanned->titlePath, $writeResult['titleId']);
         }
 
+        if ($writeResult['movedEpisodes'] !== null) {
+            $state->noteRenumberedFile($writeResult['newMediaFileId'], $writeResult['movedEpisodes']);
+        }
+
         // A file that changed at its path keeps the MediaInfo of its old bytes for a compare.
         // A relocation relinked its MediaInfo to the new row, so there is nothing to keep.
         if (!$relinkMediaInfo) {
             $this->mediaInfoHistory->keepReplaced($oldFileId)->log($this->resultHandler, __METHOD__);
+        }
+        if ($displaced !== null) {
+            $this->closeDisplacedRow($displaced['media_file_id']);
         }
 
         // Tier 1 purges the old row's regenerable data: its mediamanager_files rows, and the
@@ -1883,14 +1942,29 @@ class ScannedFilePipeline
         $state->queueLiveInsert($writeResult['newMediaFileId']);
         $this->rowUpdatePublisher->publishFileRemoved($oldFileId, dirname($matchedLive['file_path']));
         $this->publishAdoptedFiles($writeResult['adoptedFileIds']);
-        $state->unseePath($matchedLive['file_path']);
+        // Another file is at the path of a replaced row, which that file's own row answers for.
+        if (!isset($matchedLive['replaced'])) {
+            $state->unseePath($matchedLive['file_path']);
+        }
 
         return [
             'newMediaFileId' => $writeResult['newMediaFileId'],
             'relinkedRows'   => $writeResult['relinkedRows'],
             'untitled'       => $writeResult['titleId'] < 1,
-            'newItemId'      => $writeResult['newItemId'],
+            'leftTitleId'    => $writeResult['leftTitleId'],
         ];
+    }
+
+    /**
+     * Keeps the MediaInfo of a file that another file replaced at its path, and drops the rest of its
+     * regenerable data. Its release facts stay for the new row of the file, which the scan writes once
+     * it meets the file at its new path.
+     */
+    private function closeDisplacedRow(int $mediaFileId): void
+    {
+        $this->mediaInfoHistory->keepReplaced($mediaFileId)->log($this->resultHandler, __METHOD__);
+        $this->regenerableCleaner->purgeReplaced($mediaFileId, false)->log($this->resultHandler, __METHOD__);
+        $this->rowUpdatePublisher->publishFileRemoved($mediaFileId);
     }
 
     /**
@@ -2717,6 +2791,10 @@ class ScannedFilePipeline
             ), LogChannel::LIBRARY_SCAN);
         }
 
+        // A file that a running run moved away is not missing. Its row goes along when the run writes its
+        // new path, and the scan after the run reads the folder.
+        $missingPaths = array_values(array_filter($missingPaths, fn(string $path): bool => !$this->leavesToARun($path, $state)));
+
         $this->retireExcludedPaths($excludedPaths, $state);
         $state->noteFoundMissing($missingPaths);
 
@@ -2923,28 +3001,19 @@ class ScannedFilePipeline
      */
     private function countTitlesEmptiedByMoves(ScanState $state): void
     {
-        $relocated = $state->getRelocatedFileIds();
-        if ($relocated === []) {
-            return;
-        }
-
-        $titleIdsResult = $this->mediaFileRepository->collectTitleIdsForFiles($relocated);
-        $this->resultHandler->log($titleIdsResult, __METHOD__);
-        if ($titleIdsResult->isFailure()) {
-            return;
-        }
-        $titleIds = $titleIdsResult->getValue();
+        $titleIds = $state->getLeftTitleIds();
         if ($titleIds === []) {
             return;
         }
 
-        $countResult = $this->mediaIdentityPurgeRepository->countTitlesEmptiedByMoves($titleIds);
-        $this->resultHandler->log($countResult, __METHOD__);
-        if ($countResult->isFailure()) {
+        // A title can keep the rows of a file that was renamed before, or hold no row at all now.
+        $emptied = $this->mediaIdentityPurgeRepository->countTitlesEmptiedByMoves($titleIds)->log($this->resultHandler, __METHOD__);
+        $bare = $this->mediaIdentityPurgeRepository->collectTitleIdsWithoutFileRowsAmong($titleIds)->log($this->resultHandler, __METHOD__);
+        if ($emptied->isFailure() || $bare->isFailure()) {
             return;
         }
 
-        $state->recordTitlesEmptiedByMoves($countResult->getValue());
+        $state->recordTitlesEmptiedByMoves($emptied->getValue() + count($bare->getValue()));
     }
 
     /**
@@ -2957,11 +3026,11 @@ class ScannedFilePipeline
      */
     private function countTitlesLeftWithoutFiles(ScanState $state): void
     {
-        $items = $state->getRelinkedFromItemIds();
-        if ($items === []) {
+        $left = $state->getTitlesLeftByRelinks();
+        if ($left === []) {
             return;
         }
-        $titles = $this->mediaIdentityPurgeRepository->collectTitleIdsWithoutFileRowsOfItems($items);
+        $titles = $this->mediaIdentityPurgeRepository->collectTitleIdsWithoutFileRowsAmong($left);
         $this->resultHandler->log($titles, __METHOD__);
         if ($titles->isFailure()) {
             return;
@@ -3020,9 +3089,9 @@ class ScannedFilePipeline
      * Finds or creates the media_item_id for an already-parsed file. The relink paths that
      * insert no new row use it. Title resolution and the episode-aware item rules live in
      * {@see MediaItemIdentityResolver}, and the insert paths reach the same rules through
-     * {@see LiveFileRegistrar::insertNewFileRow()}.
-     */
-    /**
+     * {@see LiveFileRegistrar::insertNewFileRow()}. A file with a line of its own, whose row is
+     * `$ownFileId`, goes on with it.
+     *
      * @param list<int> $entryNumbers
      * @param list<int> $absoluteNumbers
      */
@@ -3037,6 +3106,7 @@ class ScannedFilePipeline
         ScanState     $state,
         string        $fileExtension = '',
         array         $absoluteNumbers = [],
+        ?int          $ownFileId = null,
     ): ?int {
         $title = $this->resolveTitle(
             $titlePath,
@@ -3059,6 +3129,7 @@ class ScannedFilePipeline
             $absoluteNumbers,
             $filePath,
             $titlePath,
+            $ownFileId,
         );
     }
 
@@ -3114,9 +3185,10 @@ class ScannedFilePipeline
 
     /**
      * Re-resolves the identity of a file revived from a soft-deleted state and relinks it, when
-     * its media_item_id is NULL after an earlier Tier-2 library or path-deletion purge. A link
-     * that is already non-null, as a plain 'missing' revive leaves it, is left alone, and its title
-     * follows to the file's title folder by {@see ReturnedTitle}.
+     * its media_item_id is NULL after an earlier Tier-2 library or path-deletion purge, or when a
+     * newer file that continued its line took the line to another title meanwhile. The title of a
+     * link that a plain 'missing' revive leaves follows to the file's title folder first by
+     * {@see ReturnedTitle}, and a link to the title of that folder is left alone.
      *
      * It answers false only for a row left without a title, which a file that makes no title
      * keeps while no title holds its folder.
@@ -3133,22 +3205,20 @@ class ScannedFilePipeline
             return true;
         }
 
-        if ($fileRow->mediaItemId > 0) {
-            $titlePath = $this->scanTitlePathCache->resolve($filePath);
-            if ($state->claimReturnedTitlePath($titlePath)) {
-                $this->returnedTitle?->follow($fileRow->mediaItemId, $titlePath);
-            }
-
+        $titlePath = $this->scanTitlePathCache->resolve($filePath);
+        if ($fileRow->mediaItemId > 0 && $state->claimReturnedTitlePath($titlePath)) {
+            $this->returnedTitle?->follow($fileRow->mediaItemId, $titlePath);
+        }
+        $held = $this->mediaItemIdentityResolver->titlePathOfItem($fileRow->mediaItemId)->log($this->resultHandler, __METHOD__);
+        if ($held->isFailure() || ($fileRow->mediaItemId > 0 && $held->getValue() === $titlePath)) {
             return true; // Already linked.
         }
 
         $this->logger->debug(sprintf(
-            'Restored file has NULL media_item_id. Re-resolving identity for: %s (id=%d)',
+            'Restored file has no item in its title. Re-resolving identity for: %s (id=%d)',
             LogText::name(basename($filePath)),
             $restoredId,
         ), LogChannel::LIBRARY_SCAN);
-
-        $titlePath = $this->scanTitlePathCache->resolve($filePath);
 
         // The restore path mints identity too, and it is the one that does not pass through
         // processFile()'s slow-path guard, because the classifier has already un-deleted the row
@@ -3180,6 +3250,7 @@ class ScannedFilePipeline
             $state,
             pathinfo($filePath, PATHINFO_EXTENSION),
             $entries->absoluteNumbers,
+            $fileRow->mediaItemId > 0 ? $restoredId : null,
         );
 
         if ($mediaItemId === null) {
@@ -3187,7 +3258,7 @@ class ScannedFilePipeline
             return false;
         }
 
-        $relinkResult = $this->mediaFileLifecycleRepository->relinkMediaFileItem($restoredId, $mediaItemId);
+        $relinkResult = $mediaItemId === $fileRow->mediaItemId ? Result::success('', LogLevel::Debug) : $this->mediaFileLifecycleRepository->relinkMediaFileItem($restoredId, $mediaItemId);
         if ($relinkResult->isFailure()) {
             $this->logger->warning(sprintf(
                 'Failed to relink restored file %d → media_item %d: %s',

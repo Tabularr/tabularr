@@ -265,8 +265,8 @@ final class LooseFileIdentityTest extends TestCase
     }
 
     /**
-     * When a path set from Other to Series gives a title its kind, each episode file moves to the
-     * item of its episode, with its season and number, and a subtitle to its episode's item.
+     * When a path set from Other to Series gives a title its kind, each episode file takes its line,
+     * with its versions, to its episode, and its subtitle goes with it.
      */
     public function testEpisodesMadeUnderOtherTakeTheirEpisodesWhenThePathBecomesSeries(): void
     {
@@ -291,8 +291,7 @@ final class LooseFileIdentityTest extends TestCase
         self::assertSame($one, $this->videoLineOf($items['Other/Tide Watch (2021)/Season 01/Tide Watch (2021) - S01E01.en.srt']), 'The subtitle goes with its episode\'s video.');
         self::assertSame(['1x1'], $this->episodesOf($items['Other/Tide Watch (2021)/Season 01/Tide Watch (2021) - S01E01.en.srt']));
         foreach ([$before['Other/Tide Watch (2021)/Season 01/Tide Watch (2021) - S01E01.mkv'], $before['Other/Tide Watch (2021)/Season 01/Tide Watch (2021) - S01E02.mkv']] as $old) {
-            self::assertSame(1, RowCast::int($this->value('SELECT COUNT(*) FROM media_items WHERE id = ' . $old)), 'The dedicated item stays.');
-            self::assertSame(0, RowCast::int($this->value('SELECT COUNT(*) FROM media_files WHERE media_item_id = ' . $old)));
+            self::assertSame(1, RowCast::int($this->value('SELECT COUNT(*) FROM media_files WHERE media_item_id = ' . $old)), 'The file keeps the line it was on.');
         }
         self::assertSame(3, RowCast::int($this->value('SELECT COUNT(*) FROM media_files')), 'No file row was written.');
     }
@@ -302,8 +301,8 @@ final class LooseFileIdentityTest extends TestCase
      * the same transaction is undone with the move, so the title is left as it was and the next scan
      * fills the kind and places every file.
      *
-     * A trigger refuses the move of the second episode, which the relink reaches after it has moved
-     * the first one and made the items of both episodes.
+     * A trigger refuses to put the second file on its episode, which the relink reaches after it has put
+     * the first one on its own.
      */
     public function testARelinkThatFailsHalfwayUndoesTheKindAndTheMoves(): void
     {
@@ -318,8 +317,8 @@ final class LooseFileIdentityTest extends TestCase
         $this->reopenLibrary();
         self::assertNotNull($this->db);
         $this->db->exec(
-            "CREATE TRIGGER refuse_second_episode BEFORE UPDATE OF media_item_id ON media_files
-             WHEN NEW.file_path LIKE '%S01E02.mkv' BEGIN SELECT RAISE(ABORT, 'The move is refused for this test.'); END",
+            "CREATE TRIGGER refuse_second_episode BEFORE INSERT ON media_entry_items
+             WHEN EXISTS (SELECT 1 FROM media_entry_items) BEGIN SELECT RAISE(ABORT, 'The move is refused for this test.'); END",
         );
         $fill = $this->container()->get(TitleKindFill::class);
         self::assertInstanceOf(TitleKindFill::class, $fill);
@@ -327,7 +326,7 @@ final class LooseFileIdentityTest extends TestCase
 
         self::assertTrue($filled->isFailure(), 'The refused move fails the fill.');
         self::assertSame([null], $this->kinds(), 'The kind is undone with the moves.');
-        self::assertSame($before, $this->itemsByPath(), 'The first episode is back on its dedicated item.');
+        self::assertSame($before, $this->itemsByPath(), 'Each file is on the line it was on.');
         self::assertSame($itemsBefore, $this->rows('SELECT id, kind FROM media_items ORDER BY id'), 'The items the relink made are undone.');
         self::assertSame(0, RowCast::int($this->value('SELECT COUNT(*) FROM media_entries')), 'The episodes the relink made are undone.');
 

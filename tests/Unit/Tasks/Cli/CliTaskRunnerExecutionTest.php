@@ -252,7 +252,7 @@ final class CliTaskRunnerExecutionTest extends TestCase
             $catalog,
             new \App\Tasks\Scripts\ScriptTaskLoader(new \App\Core\DataFolder\HandFilledFolder(sys_get_temp_dir() . '/no-script-tasks'), self::createStub(\App\Tasks\Scripts\ScriptTaskRepository::class), $instantiator ?? self::createStub(TaskInstantiator::class), self::createStub(ResultHandler::class), self::createStub(\App\Tasks\Scripts\ScriptTaskSwitch::class), self::createStub(\App\Tasks\Scripts\ScriptTaskMasterSwitch::class)),
             $factory,
-            new TaskJobLifecycle($jobs, $publisher, $handler, $logger, $registry, self::createStub(TaskRunEventRecorder::class), new \App\Core\Logging\LiveLogSink(new \App\Core\Utils\SystemMonotonicClock(), sys_get_temp_dir() . '/live-log-test'), self::createStub(\App\Tasks\Execution\AwaitedOutages::class)),
+            new TaskJobLifecycle($jobs, $publisher, $handler, $logger, $registry, self::createStub(TaskRunEventRecorder::class), new \App\Core\Logging\LiveLogSink(new \App\Core\Utils\SystemMonotonicClock(), sys_get_temp_dir() . '/live-log-test'), self::createStub(\App\Tasks\Execution\AwaitedOutages::class), self::createStub(\App\Tasks\Jobs\RunFolderHold::class)),
             $options,
             $logger,
             $handler,

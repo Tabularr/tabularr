@@ -85,6 +85,44 @@ final class FileCompareControllerTest extends TestCase
         self::assertStringContainsString('<del>l</del>', $html);
     }
 
+    /**
+     * The task wrote the second version, which was then renamed twice, so nothing is kept for the row the
+     * button names. The dialog reads the live file and names it, and still names the task.
+     */
+    public function testAVersionThatWasRenamedLaterIsReadFromItsFileAndKeepsTheTaskThatMadeIt(): void
+    {
+        foreach ([[31, 32], [31, 33], [31, 34]] as [$before, $after]) {
+            $html = $this->controller()->compare(self::request($before, $after))->getBody();
+
+            self::assertStringContainsString('<del>l</del>', $html);
+            self::assertStringContainsString('<span>Clean Subtitle Files</span>', $html);
+            self::assertStringContainsString('Episode - Pilot.en.srt', $html);
+            self::assertStringNotContainsString('Episode renamed once.en.srt', $html);
+            self::assertStringContainsString('<span>Current file</span>', $html);
+        }
+    }
+
+    /** A video renamed after its run is read from the row of its new name, whose MediaInfo the library holds. */
+    public function testAVideoThatWasRenamedLaterIsReadFromItsNewRow(): void
+    {
+        $html = $this->controller()->compare(self::request(41, 42))->getBody();
+
+        self::assertStringContainsString('data-diff-mount="mediainfo-compare"', $html);
+        self::assertStringContainsString('<span>Remove Subtitles in Other Languages</span>', $html);
+        self::assertStringContainsString('Episode - Pilot.mkv', $html);
+    }
+
+    /** A part that was renamed after the split is read from the row of its new name. */
+    public function testAPartThatWasRenamedAfterTheSplitIsReadFromItsNewRow(): void
+    {
+        $html = $this->controller(partRenamed: true)->compare(self::request(21, 23))->getBody();
+
+        self::assertStringContainsString('Part 2 - Pilot.mkv', $html);
+        self::assertStringContainsString('<span>Part 2 of 2</span>', $html);
+        self::assertStringContainsString('<div class="compare-diff" data-compare-part="1">', $html);
+        self::assertStringNotContainsString('cannot be compared', $html);
+    }
+
     public function testAFileOutsideTheHistoryIsRefused(): void
     {
         $html = $this->controller()->compare(self::request(1, 99))->getBody();
@@ -336,7 +374,7 @@ final class FileCompareControllerTest extends TestCase
      * @param Result<never>|null $historyRead The failure that every history read answers with, or null when each answers its rows.
      * @param string|null $timezone The settings' timezone, which the page's date formatter then has too, or null for UTC and a page without one.
      */
-    private function controller(bool $snapshot = true, ?StagedOutput $staged = null, ?NfoCompareReader $nfoCompare = null, ?Result $historyRead = null, ?\App\Web\Services\Files\WrittenFileReader $writtenFiles = null, ?string $timezone = null, ?PlaybackSubjects $subjects = null, ?SubtitleOutputCompareReader $outputCompare = null): FileCompareController
+    private function controller(bool $snapshot = true, ?StagedOutput $staged = null, ?NfoCompareReader $nfoCompare = null, ?Result $historyRead = null, ?\App\Web\Services\Files\WrittenFileReader $writtenFiles = null, ?string $timezone = null, ?PlaybackSubjects $subjects = null, ?SubtitleOutputCompareReader $outputCompare = null, bool $partRenamed = false): FileCompareController
     {
         $dir = $this->createTemporaryDirectory('file-compare');
         mkdir($dir . '/library');
@@ -363,7 +401,14 @@ final class FileCompareControllerTest extends TestCase
             [12, new MediaFile(12, 43, 1, $episode, 'Episode.mkv', 'mkv', 1_555_106_425, null, 0, null, null, '2026-11-07 18:47:04')],
             [21, new MediaFile(21, 44, 1, $whole, 'Episodes.mkv', 'mkv', 2_000, null, 0, '2026-11-01 09:15:00', DeleteReason::PROCESSED, '2026-11-01 09:12:00')],
             [22, new MediaFile(22, 44, 1, $dir . '/library/Part1.mkv', 'Part1.mkv', 'mkv', 1_000, null, 0, null, null, '2026-11-01 09:15:00')],
-            [23, new MediaFile(23, 45, 1, $dir . '/library/Part2.mkv', 'Part2.mkv', 'mkv', 1_000, null, 0, null, null, '2026-11-01 09:15:00')],
+            [23, new MediaFile(23, 45, 1, $dir . '/library/Part2.mkv', 'Part2.mkv', 'mkv', 1_000, null, 0, $partRenamed ? '2026-11-02 09:15:00' : null, $partRenamed ? DeleteReason::RENAMED : null, '2026-11-01 09:15:00')],
+            [24, new MediaFile(24, 45, 1, $dir . '/library/Part 2 - Pilot.mkv', 'Part 2 - Pilot.mkv', 'mkv', 1_000, null, 0, null, null, '2026-11-02 09:15:00')],
+            [31, new MediaFile(31, 46, 1, $this->live, 'Episode.en.srt', 'srt', 71, null, 0, '2026-11-03 14:02:00', DeleteReason::PROCESSED, '2026-11-01 10:00:00', trashedPath: $this->copy)],
+            [32, new MediaFile(32, 46, 1, $dir . '/library/Episode.en.srt', 'Episode.en.srt', 'srt', 70, null, 0, '2026-11-04 10:00:00', DeleteReason::RENAMED, '2026-11-03 14:02:00')],
+            [34, new MediaFile(34, 46, 1, $this->live, 'Episode - Pilot.en.srt', 'srt', 70, null, 0, null, null, '2026-11-05 10:00:00')],
+            [41, new MediaFile(41, 47, 1, $episode, 'Episode.mkv', 'mkv', 1_555_395_017, null, 0, '2026-11-07 18:47:04', DeleteReason::PROCESSED, '2026-11-01 10:00:00')],
+            [42, new MediaFile(42, 47, 1, $episode, 'Episode.mkv', 'mkv', 1_555_106_425, null, 0, '2026-11-08 10:00:00', DeleteReason::RENAMED, '2026-11-07 18:47:04')],
+            [43, new MediaFile(43, 47, 1, $episode, 'Episode - Pilot.mkv', 'mkv', 1_555_106_425, null, 0, null, null, '2026-11-08 10:00:00')],
         ]));
         $libraries = self::createStub(LibraryRepository::class);
         $libraries->method('listPathStrings')->willReturn(Result::successWithArray([$dir . '/library']));
@@ -399,6 +444,25 @@ final class FileCompareControllerTest extends TestCase
                 ],
             ],
         ];
+        $row = static fn(int $id, string $content, ?string $ended, ?string $reason, string $name, array $more = []): array => [
+            'id' => $id, 'content' => $content, 'deleted_at' => $ended, 'deleted_reason' => $reason, 'filename' => $name, 'file_extension' => pathinfo($name, PATHINFO_EXTENSION), 'file_size' => 70,
+            'file_mtime' => '2026-11-03 14:02:00', 'created_at' => '2026-11-03 14:02:00', 'file_path' => $dir . '/library/' . $name, ...$more,
+        ];
+        $payloads[31] = ['selected_media_file_id' => 31, 'media_item_id' => 46, 'files' => [
+            $row(34, 'b', null, null, 'Episode - Pilot.en.srt'),
+            $row(33, 'b', '2026-11-05 10:00:00', DeleteReason::RENAMED, 'Episode renamed once.en.srt'),
+            $row(32, 'b', '2026-11-04 10:00:00', DeleteReason::RENAMED, 'Episode.en.srt'),
+            $row(31, 'a', '2026-11-03 14:02:00', DeleteReason::PROCESSED, 'Episode.en.srt', ['trashed_path' => $this->copy]),
+        ], 'task_rows' => [[...$payloads[1]['task_rows'][0], 'media_file_id' => 31, 'new_media_file_id' => 32]]] + $payloads[1];
+        $payloads[41] = ['selected_media_file_id' => 41, 'media_item_id' => 47, 'files' => [
+            $row(43, 'b', null, null, 'Episode - Pilot.mkv'),
+            $row(42, 'b', '2026-11-08 10:00:00', DeleteReason::RENAMED, 'Episode.mkv'),
+            $row(41, 'a', '2026-11-07 18:47:04', DeleteReason::PROCESSED, 'Episode.mkv', ['has_snapshot' => true]),
+        ], 'task_rows' => [[...$payloads[11]['task_rows'][0], 'media_file_id' => 41, 'new_media_file_id' => 42]]] + $payloads[11];
+        $payloads[23] = ['selected_media_file_id' => 23, 'media_item_id' => 45, 'files' => $partRenamed ? [
+            $row(24, 'p', null, null, 'Part 2 - Pilot.mkv'),
+            $row(23, 'p', '2026-11-02 09:15:00', DeleteReason::RENAMED, 'Part2.mkv'),
+        ] : [$row(23, 'p', null, null, 'Part2.mkv')], 'task_rows' => []] + $payloads[21];
         $history = self::createStub(MediaTableService::class);
         $history->method('fetchFileHistory')->willReturnCallback(static fn(int $id): Result => $historyRead ?? Result::successWithArray($payloads[$id] ?? $payloads[1]));
 
@@ -418,13 +482,13 @@ final class FileCompareControllerTest extends TestCase
             \Tests\Support\Files\ProbeGuardFactory::probesEverything(),
         );
 
-        $records = [12 => self::probe('removal'), 22 => self::probe('split-part1'), 23 => self::probe('split-part2')];
+        $records = [12 => self::probe('removal'), 22 => self::probe('split-part1'), 23 => self::probe('split-part2'), 24 => self::probe('split-part2'), 43 => self::probe('removal')];
         $mediaInfo = self::createStub(MediaInfoRepository::class);
         $mediaInfo->method('findRecordByMediaFileId')->willReturnCallback(static fn(int $id): Result => Result::successWithNullableObject($records[$id] ?? null, MediaInfoRecord::class));
         $kept = self::snapshotOf(self::probe('episode'));
         $snapshots = self::createStub(MediaInfoHistory::class);
         $snapshots->method('find')->willReturnCallback(static fn(int $id): Result => Result::successWithNullableObject(
-            $snapshot && in_array($id, [11, 21], true) ? new MediaInfoSnapshot($id, '2026-11-07 18:47:04', $kept) : null,
+            $snapshot && in_array($id, [11, 21, 41], true) ? new MediaInfoSnapshot($id, '2026-11-07 18:47:04', $kept) : null,
             MediaInfoSnapshot::class,
         ));
         $snapshots->method('retentionDays')->willReturn(90);

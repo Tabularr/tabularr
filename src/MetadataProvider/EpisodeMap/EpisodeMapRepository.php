@@ -677,41 +677,6 @@ class EpisodeMapRepository
     }
 
     /**
-     * The series and the episodes, in order, that each of these video rows is on, whether the row is
-     * live or replaced. A row of another kind, or on no episode, is left out.
-     *
-     * @param list<int> $mediaFileIds
-     * @return Result<array<int, array{title_id: int, entry_ids: list<int>}>>
-     */
-    public function placesOf(array $mediaFileIds): Result
-    {
-        $places = [];
-        foreach (array_chunk($mediaFileIds, SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
-            $files = SqlBoundList::in('mf.id', $chunk, new SqlPlaceholderAllocator());
-            /* sql-identifier: the bound list is a placeholder list of this method */
-            $rows = $this->runner->fetchAll(
-                'SELECT mf.id, mei.media_entry_id, mei.media_title_id
-                   FROM media_files mf JOIN media_entry_items mei ON mei.media_item_id = mf.media_item_id
-                  WHERE ' . $files->sql . ' AND mf.file_extension IN (SELECT value FROM json_each(:extensions))
-                  ORDER BY mf.id, mei.position',
-                [...$files->bindings, ':extensions' => [(string) Json::encodeValue(FileTypeService::extensionsIn(FileTypeService::CATEGORY_VIDEO)), SQLITE3_TEXT]],
-                'episodes of renamed files',
-                LogCategory::forClass(self::class),
-            );
-            if ($rows->isFailure()) {
-                return $rows;
-            }
-            foreach ($rows->getValue() as $row) {
-                $fileId = RowCast::int($row['id'] ?? null);
-                $places[$fileId] ??= ['title_id' => RowCast::int($row['media_title_id'] ?? null), 'entry_ids' => []];
-                $places[$fileId]['entry_ids'][] = RowCast::int($row['media_entry_id'] ?? null);
-            }
-        }
-
-        return Result::successWithArray($places, 'Episodes of renamed files read.', LogLevel::Debug);
-    }
-
-    /**
      * The episodes among these that hold a live video other than the files given.
      *
      * @param list<int> $entryIds

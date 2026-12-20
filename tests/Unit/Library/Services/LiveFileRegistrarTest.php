@@ -27,11 +27,12 @@ use App\Library\Files\MediaFileRepository;
 use App\Library\Files\MediaFileScopeRepository;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\FileUse\FileUseInspector;
-use App\Library\Identity\FilmExtraKeyFollower;
+use App\Library\Identity\FilePlace;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MediaItemIdentityResolver;
 use App\Library\Identity\MovedTitleClaims;
 use App\Library\Libraries\FolderGroupCountCacheRepository;
+use App\Library\Models\MediaFile;
 use App\Library\Paths\MediaTypeClassifier;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Scanner\EdgeHashProcessor;
@@ -82,6 +83,7 @@ use App\Web\Repositories\FolderInterleavedPaginator;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
+use Tests\Support\Files\FileLookup;
 use Tests\Support\Files\FileRowLookup;
 use Tests\Support\Library\BuildsTitleMakingFileRules;
 use Tests\Support\LibraryMutationDatabaseTest;
@@ -144,7 +146,7 @@ final class LiveFileRegistrarTest extends LibraryMutationDatabaseTest
         $this->writeTransaction->method('run')->willReturnCallback(static fn(callable $op): mixed => $op());
     }
 
-    private function makeRegistrar(?FilmExtraKeyFollower $follower = null, ?MovedTitleClaims $movedTitles = null): LiveFileRegistrar
+    private function makeRegistrar(?MovedTitleClaims $movedTitles = null): LiveFileRegistrar
     {
         return new LiveFileRegistrar(
             $this->repo,
@@ -155,7 +157,6 @@ final class LiveFileRegistrarTest extends LibraryMutationDatabaseTest
             $this->writeTransaction,
             self::createStub(LoggerInterface::class),
             new ResultHandler($this->resultLogger),
-            $follower ?? self::createStub(FilmExtraKeyFollower::class),
             self::titleMakingFileRule(),
             self::idleUntitledFileAdopter(),
             movedTitleClaims: $movedTitles,
@@ -219,23 +220,36 @@ final class LiveFileRegistrarTest extends LibraryMutationDatabaseTest
         self::assertTrue($row->titleExistedBefore, 'A known (cached) title id is treated as already existing.');
     }
 
-    /** A film extra renamed on disk keeps the item its old row was on, and nothing else is resolved. */
-    public function testARelocatedExtraKeepsItsItem(): void
+    /** A renamed file hands its earlier row to the one rule, whose line of the row goes to the new place. */
+    public function testARenamedFileGoesOnWithTheLineOfItsEarlierRow(): void
     {
-        $this->resolver->expects(self::once())->method('extraItemKeptByRelocation')
-            ->with(555, 31, '/lib/Movie/Trailers/Teaser.mkv', '/lib/Movie')->willReturn(17);
-        $this->resolver->expects(self::never())->method('resolveItemIdForEntries');
+        $this->repo->expects(self::once())->method('findFileById')->with(31)->willReturn(FileLookup::found(new MediaFile(31, 17, 1, '/lib/Movie/Trailers/Old.mkv', 'Old.mkv', 'mkv', 10, null, 20, null, null, '2026-10-01 00:00:00')));
+        $this->resolver->method('titleIdOfItem')->willReturn(Result::successWithInt(555));
+        $this->resolver->method('entriesOfItem')->willReturn(Result::successWithArray([]));
+        $this->resolver->expects(self::once())->method('resolveItemIdForEntries')
+            ->with(555, MediaKind::Movie, null, [], '2026-10-29 00:00:00', 'mkv', [], '/lib/Movie/Trailers/Teaser.mkv', '/lib/Movie', 31, false)->willReturn(17);
         $this->lifecycleRepo->expects(self::once())->method('insertMediaFile')
             ->with(17, self::anything(), self::anything(), self::anything(), self::anything(), self::anything(), self::anything(), self::anything())
-            ->willReturn(\App\Core\Models\Result::successWithInt(32));
-
-        $follower = $this->createMock(FilmExtraKeyFollower::class);
-        $follower->expects(self::once())->method('follow')->with(32, '/lib/Movie/Trailers/Teaser.mkv', '2026-10-29 00:00:00');
+            ->willReturn(Result::successWithInt(32));
 
         $scanned = $this->scannedFile('/lib/Movie/Trailers/Teaser.mkv', '/lib/Movie', null, 10, 20)
             ->withParsedMetadata(new TitleMetadata('/lib/Movie', 'Movie', null, null, null), MediaKind::Movie, null, [], '2026-10-29 00:00:00');
 
-        self::assertSame(17, self::assertSucceeded($this->makeRegistrar($follower)->insertNewFileRow($scanned, 555, 31))->mediaItemId);
+        $row = self::assertSucceeded($this->makeRegistrar()->insertNewFileRow($scanned, 555, 31));
+        self::assertSame([17, 0], [$row->mediaItemId, $row->leftTitleId]);
+    }
+
+    /** A read that fails registers nothing, because a new line would part the file from its history. */
+    public function testARenamedFileWhoseEarlierRowIsNotReadIsNotRegistered(): void
+    {
+        $this->repo->method('findFileById')->willReturn(FileLookup::failed());
+        $this->resolver->expects(self::never())->method('resolveItemIdForEntries');
+        $this->lifecycleRepo->expects(self::never())->method('insertMediaFile');
+
+        $scanned = $this->scannedFile('/lib/Movie/New.mkv', '/lib/Movie', null, 10, 20)
+            ->withParsedMetadata(new TitleMetadata('/lib/Movie', 'Movie', null, null, null), MediaKind::Movie, null, [], '2026-10-29 00:00:00');
+
+        self::assertTrue($this->makeRegistrar()->insertNewFileRow($scanned, 555, 31)->isFailure());
     }
 
     public function testInsertNewFileRowInsertsNothingWhenTheTitleIsRefused(): void
@@ -514,7 +528,7 @@ final class LiveFileRegistrarTest extends LibraryMutationDatabaseTest
         $identity->expects(self::atLeastOnce())->method('findTitleByPath')->with('/lib/Show')->willReturn(Result::successWithArray(['id' => 50]));
         $identity->expects(self::atLeastOnce())->method('findOrCreateMediaVolume')->with(50, 1, self::anything())->willReturn(60);
         $identity->expects(self::atLeastOnce())->method('findOrCreateMediaEntry')->with(50, 60, 1, self::anything())->willReturn(77);
-        $identity->expects(self::atLeastOnce())->method('lineForEntries')->with(50, [77], 1, self::anything())->willReturn(Result::successWithInt(900));
+        $identity->expects(self::atLeastOnce())->method('lineOf')->with(FilePlace::entries(50, [77]), self::anything())->willReturn(Result::successWithInt(900));
 
         $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
         $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Series);
@@ -525,7 +539,7 @@ final class LiveFileRegistrarTest extends LibraryMutationDatabaseTest
         $optionsFactory = self::createStub(LibraryOptionsFactory::class);
         $optionsFactory->method('create')->willReturn(new LibraryScanOptions($pattern));
 
-        $resolver = new MediaItemIdentityResolver($identity, $mediaTypeClassifier, new MediaKindEntryParsers(new SeriesEntryParser($parserFactory, $optionsFactory, self::createStub(\App\Config\Registry\LibraryRegistry::class), self::createStub(\App\Library\Paths\TitlePathResolver::class), $logger)), new FilmFileRoleParser(), new \App\Library\Identity\FilmPartStacks($identity, new FilmFileRoleParser(), new \App\Library\Scanner\MediaPartParser(), $logger), new \App\Library\Identity\EntryPartStacks($identity, new \App\Library\Scanner\MediaPartParser(), $logger), $logger);
+        $resolver = new MediaItemIdentityResolver($identity, $mediaTypeClassifier, new MediaKindEntryParsers(new SeriesEntryParser($parserFactory, $optionsFactory, self::createStub(\App\Config\Registry\LibraryRegistry::class), self::createStub(\App\Library\Paths\TitlePathResolver::class), $logger)), new FilmFileRoleParser(), new \App\Library\Identity\FilmPartStacks($identity, new FilmFileRoleParser(), new \App\Library\Scanner\MediaPartParser(), new \App\Library\Identity\PartsReadAgain($identity, new \App\Library\Scanner\MediaPartParser(), $logger), $logger), new \App\Library\Identity\EntryPartStacks($identity, new \App\Library\Scanner\MediaPartParser(), new \App\Library\Identity\PartsReadAgain($identity, new \App\Library\Scanner\MediaPartParser(), $logger), $logger), $logger);
 
         $capturedItemIds = [];
         $mediaRepo = self::createStub(MediaFileRepository::class);
@@ -553,7 +567,6 @@ final class LiveFileRegistrarTest extends LibraryMutationDatabaseTest
             $transaction,
             $logger,
             new ResultHandler($logger),
-            self::createStub(FilmExtraKeyFollower::class),
             self::titleMakingFileRule(),
             self::idleUntitledFileAdopter(),
         );
@@ -740,7 +753,6 @@ final class LiveFileRegistrarTest extends LibraryMutationDatabaseTest
             $this->transaction,
             $this->logger,
             new ResultHandler($this->logger),
-            self::createStub(FilmExtraKeyFollower::class),
             self::titleMakingFileRule(),
             self::idleUntitledFileAdopter(),
         );
