@@ -23,6 +23,7 @@ use App\Core\Utils\StoredJsonProblem;
 use App\Library\Files\DeleteReason;
 use App\Library\Files\MediaFileEventRepository;
 use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\JobFileEffect;
 use App\Tasks\Execution\Models\TaskResultSnapshot;
 
 /**
@@ -193,7 +194,11 @@ class FileHistoryRepository
                                               THEN json_object('v', 1, 'summary', json_extract(ev.details_json, '$.summary'), 'details', json_array())
                                           END
                                       ) AS report_json,
-                                      NULL AS effect,
+                                      -- A run writes a file's event only for a disposition
+                                      -- that changed the file, such as a move, a rename, or
+                                      -- the trash, so the event is a change in every reader,
+                                      -- as the task monitor's row of the same run says.
+                                      '" . JobFileEffect::Changed->value . "' AS effect,
                                       NULL AS matched,
                                       NULL AS result_snapshot_json,
                                       -- The first file a split's parts became, which its Compare opens.

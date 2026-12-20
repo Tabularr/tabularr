@@ -1410,6 +1410,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **History — A move, a rename, or the trash counts as a change in File History.** File History
+  listed a run that moved a file, renamed it, moved it to the trash, or brought it back as
+  *No Change*, hidden behind *Skipped*, while the task monitor's row of the same run said
+  *Changed*. Such a run now shows as *Changed* with the other changes, and Get a file's history in
+  the API gives its state as `changed`. A run that read the file and changed nothing stays
+  *No Change*.
 - **UI — A folder that a task emptied leaves the table when the task ends.** After Move Files
   took every file of a folder to a place outside your libraries, the open Media Table kept listing the
   folder with "Move Files 10 of 10" until the page was read again. The folder now goes once the task
