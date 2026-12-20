@@ -557,7 +557,7 @@ class FileHistoryRepository
         $reasons = SqlBoundValues::of([DeleteReason::RENAMED, DeleteReason::MOVED], $allocator, SQLITE3_TEXT);
 
         $fetch = $this->sqliteStatementRunner->fetchAll(
-            "SELECT at_path.id, at_path.file_path, at_path.file_size || ':' || COALESCE(hex(at_path.edge_hash), '') AS content,
+            "SELECT /* bulk-read-allow: the rows of the paths one file's history holds */ at_path.id, at_path.file_path, at_path.file_size || ':' || COALESCE(hex(at_path.edge_hash), '') AS content,
                     COALESCE(at_path.deleted_reason IN ({$reasons->sql}), 0) AS left_by_rename,
                     EXISTS (SELECT 1 FROM media_files o
                              WHERE o.deleted_at = at_path.created_at AND o.file_size = at_path.file_size AND o.edge_hash = at_path.edge_hash

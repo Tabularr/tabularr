@@ -101,6 +101,9 @@ final class CountsOfMadeUpLibrariesTest extends TestCase
         foreach ($this->rowsOf($this->library->db, new BuiltQuery('SELECT DISTINCT directory FROM media_files WHERE deleted_at IS NULL ORDER BY directory', [])) as $row) {
             $folders[] = RowCast::string($row['directory'] ?? null);
         }
+        if ($folders === []) {
+            self::fail('The library holds no file.');
+        }
         $builder = new MediaTableQueryBuilder();
         $found = 0;
         foreach (self::rollupFields() as $field) {
