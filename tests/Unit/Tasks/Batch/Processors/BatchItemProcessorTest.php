@@ -50,6 +50,7 @@ use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Batch\Processors\BatchItemProcessor;
 use App\Tasks\Batch\Processors\GroupCompletionTracker;
 use App\Tasks\Batch\Processors\MovedFileFollower;
+use App\Tasks\Batch\Processors\OutputFileReconciler;
 use App\Tasks\Batch\Progress\DeferredResolutionBuffer;
 use App\Tasks\Batch\Progress\NullBatchProgressListener;
 use App\Tasks\Batch\Results\FileReport;
@@ -1271,6 +1272,39 @@ final class BatchItemProcessorTest extends TestCase
     }
 
     /**
+     * A library made of the outside folder after the undo was launched has read no file of it yet. The
+     * file goes back under the record it had, so nothing looks it up or registers it where it is first. The
+     * path is not on disk, which ends its item at the not-found check.
+     */
+    public function testAFileThatIsTakenBackIsNotRegisteredWhereItIs(): void
+    {
+        $returning = '/elsewhere/Show/Show.S01E01.mkv';
+        $item = new TaskRunFile($returning);
+        $factory = self::createStub(TaskRunFileFactory::class);
+        $factory->method('createTaskRunFile')->willReturn($item);
+        $registrar = $this->createMock(LiveFileRegistrar::class);
+        $registrar->expects($this->never())->method('register');
+        $registrar->expects($this->never())->method('lastKnown');
+        $processor = self::createStubForIntersectionOfInterfaces([ProcessorInterface::class, \App\Tasks\Batch\Contracts\TakesFilesBackInterface::class]);
+        $processor->method('takesFileOutsideLibraries')->willReturn(true);
+        self::assertInstanceOf(ProcessorInterface::class, $processor);
+        $instance = $this->fastLaneInstance(
+            self::createStub(RunOptions::class),
+            self::createStub(TaskRunHistory::class),
+            $factory,
+            self::createStub(GroupCompletionTracker::class),
+            new ProcessState(),
+            $this->titlePaths([$returning => dirname($returning)]),
+            processor: $processor,
+        );
+        $this->setProp($instance, 'liveFileRegistrar', $registrar);
+
+        (new ReflectionMethod(BatchItemProcessor::class, 'processBatchPaths'))->invoke($instance, [$returning], BatchMode::SINGLE, 'move');
+
+        self::assertNull($item->getMediaFileId());
+    }
+
+    /**
      * An imported file has no media_files id, and the run listed it by its path, so its result
      * lands on the row for that path. Keyed on the id alone, the row kept its seed state.
      */
@@ -1308,6 +1342,50 @@ final class BatchItemProcessorTest extends TestCase
         $item = new TaskRunFile($source);
         $item->setItemDataValue('__originalPath', $source);
         (new ReflectionMethod(BatchItemProcessor::class, 'countAndPersistOutcome'))->invoke($instance, $item, ProcessOutcome::changed());
+    }
+
+    /**
+     * A file that came back to the library was listed by its path, because it had no record when the
+     * run listed its files. Its row takes the id the file has again before its result is written, so
+     * the run shows one row for the file and not two.
+     */
+    public function testAFileThatCameBackKeepsItsOneRowInTheRunsList(): void
+    {
+        $source = '/elsewhere/Show/Show.S01E01.mkv';
+        $order = [];
+        $lifecycle = $this->createMock(TaskJobLifecycleRepository::class);
+        $lifecycle->expects($this->once())->method('rebindJobFileByPath')->with(7, $source, 5)->willReturnCallback(static function () use (&$order): Result {
+            $order[] = 'bound';
+
+            return Result::successWithInt(1);
+        });
+        $lifecycle->expects($this->once())->method('updateJobFileStatus')->willReturnCallback(static function () use (&$order): Result {
+            $order[] = 'written';
+
+            return Result::successWithInt(3);
+        });
+        $history = self::createStub(TaskRunHistory::class);
+        $history->method('add')->willReturn(Result::noOp(''));
+        $runOptions = self::createStub(RunOptions::class);
+        $runOptions->method('isDryRun')->willReturn(false);
+        /** @var BatchItemProcessor $instance */
+        $instance = (new \ReflectionClass(BatchItemProcessor::class))->newInstanceWithoutConstructor();
+        $item = new TaskRunFile($source);
+        $item->setItemDataValue('__originalPath', $source);
+        $item->setItemDataValue(OutputFileReconciler::TAKEN_BACK_ITEM, 1_700_000_000);
+        foreach ([
+            'processorInterface' => self::createStub(ProcessorInterface::class), 'runOptions' => $runOptions, 'processState' => new ProcessState(),
+            'progressListener' => new NullBatchProgressListener(), 'logger' => $this->silentLogger(), 'jobId' => 7,
+            'runHistoryIds' => [spl_object_id($item) => ['inputId' => 5, 'outputId' => 5]], 'outputIsProcessed' => false, 'taskRunHistory' => $history,
+            'taskJobLifecycleRepository' => $lifecycle, 'stagedOutputHolder' => self::createStub(StagedOutputHolder::class),
+            'resultHandler' => new ResultHandler(self::createStub(LoggerInterface::class)),
+        ] as $name => $value) {
+            $this->setProp($instance, $name, $value);
+        }
+
+        (new ReflectionMethod(BatchItemProcessor::class, 'countAndPersistOutcome'))->invoke($instance, $item, ProcessOutcome::changed());
+
+        self::assertSame(['bound', 'written'], $order);
     }
 
     /**

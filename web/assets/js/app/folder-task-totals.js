@@ -40,7 +40,7 @@ const runsWithoutFiles = new Set();
 
 /**
  * @typedef {{total: number, finished: number, failed: number}} FolderTotal
- * @typedef {{active: boolean, launched: boolean, label: string, tooLarge: boolean, subtree: boolean,
+ * @typedef {{active: boolean, ended: boolean, launched: boolean, label: string, tooLarge: boolean, subtree: boolean,
  *     totals: Map<string, FolderTotal>, asked: Set<string>, timer: ReturnType<typeof setTimeout> | null,
  *     inFlight: boolean, pending: boolean, lastAskedAt: number}} TrackedJob
  */
@@ -90,7 +90,7 @@ function trackFolderTaskJob(jobId, state = {}) {
     let job = trackedJobs.get(id);
     if (!job) {
         job = {
-            active: true, launched: false, label: "", tooLarge: false, subtree: false, totals: new Map(), asked: new Set(),
+            active: true, ended: false, launched: false, label: "", tooLarge: false, subtree: false, totals: new Map(), asked: new Set(),
             timer: null, inFlight: false, pending: false, lastAskedAt: 0,
         };
         trackedJobs.set(id, job);
@@ -117,6 +117,17 @@ function noteFolderTaskJobProgress(jobId, state = {}) {
     if (trackedJobs.has(String(jobId || ""))) {
         trackFolderTaskJob(jobId, state);
     }
+}
+
+/**
+ * Whether the folder rows of the table show, or are about to show, how far a run is. A run too
+ * large to total shows nothing, and so does one that ended.
+ *
+ * @param {number | string} jobId
+ */
+function runShowsFolderTotals(jobId) {
+    const job = trackedJobs.get(String(jobId));
+    return job !== undefined && job.active && !job.tooLarge;
 }
 
 /** @param {string} id */
@@ -201,6 +212,13 @@ async function refreshJob(id) {
             job.subtree = subtree;
             job.totals.clear();
             job.asked.clear();
+        }
+        // The first answer after a run ended names no folder that left the table with its files, and the
+        // total known of it says how far the run was before. Such a folder is asked about when it is back.
+        if (!job.active && !job.ended) {
+            job.ended = true;
+            job.asked.clear();
+            job.totals.clear();
         }
         for (const path of paths) {
             job.asked.add(path);
@@ -343,6 +361,7 @@ export {
     initFolderTaskTotals,
     noteFolderTaskJobProgress,
     renderFolderTaskTotals,
+    runShowsFolderTotals,
     runsWithoutFiles,
     trackFolderTaskJob,
     trackedJobs,

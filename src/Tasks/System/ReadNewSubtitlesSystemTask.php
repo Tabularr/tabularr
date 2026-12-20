@@ -18,6 +18,7 @@ use App\MediaProcessing\Subtitles\Checks\NewSubtitleReads;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitlesNotifier;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFactsService;
+use App\Tasks\Execution\BackgroundTaskRoom;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\SystemTaskCount;
@@ -42,7 +43,9 @@ use Override;
  * whatever the number of rows. After each batch the open pages draw the rows it read again.
  *
  * It reads no subtitle while a library scan runs or waits, as Read Detailed MediaInfo does not:
- * a scan that starts ends the run between two batches, and the next run goes on after the scan.
+ * a scan that starts ends the run between two batches, and the next run goes on after the scan. On
+ * a server whose memory holds one run, another run ends it the same way, as
+ * {@see BackgroundTaskRoom} decides.
  * A track whose cues need its video's tracks extracted starts that extraction, as the page does,
  * and the run waits for those extractions at its end, reading each track as its extraction ends,
  * for as long as one ends at least every {@see SettingsRegistry::NEW_SUBTITLES_READ_EXTRACTION_WAIT_SECONDS},
@@ -66,6 +69,7 @@ final readonly class ReadNewSubtitlesSystemTask implements ExecutableTask
         private SubtitleContentFactsService $facts,
         private NewSubtitlesNotifier $notifier,
         private ActiveLibraryScans $scans,
+        private BackgroundTaskRoom $room,
         private MonotonicClock $clock,
         private RunOptions $runOptions,
         private ResultHandler $resultHandler,
@@ -94,7 +98,7 @@ final readonly class ReadNewSubtitlesSystemTask implements ExecutableTask
         $rulesKey = $this->facts->rulesKey();
         $this->alerts->forgetStale($rulesKey)->log($this->resultHandler, __METHOD__);
         // First the languages, because they decide which rows the page lists.
-        $languages = $this->checks->readOwedLanguages(fn(): bool => $this->stopReason($reporter) === '')->log($this->resultHandler, __METHOD__);
+        $languages = $this->checks->readOwedLanguages(fn(): bool => $this->stopReason($context, $reporter) === '')->log($this->resultHandler, __METHOD__);
         ['read' => $named, 'unread' => $unreadFiles] = $languages->isSuccess() ? $languages->getValue() : ['read' => [], 'unread' => 0];
         $namedLanguages = count($named);
         $this->notifier->subtitlesRead($named);
@@ -110,7 +114,7 @@ final readonly class ReadNewSubtitlesSystemTask implements ExecutableTask
         foreach ([true, false] as $waitingRows) {
             $before = PHP_INT_MAX;
             while ($stopped === '') {
-                $stopped = $this->stopReason($reporter);
+                $stopped = $this->stopReason($context, $reporter);
                 if ($stopped !== '') {
                     break;
                 }
@@ -136,7 +140,7 @@ final readonly class ReadNewSubtitlesSystemTask implements ExecutableTask
             }
         }
         if ($stopped === '' && $waiting !== []) {
-            $stopped = $this->waitForExtractions($waiting, $reporter);
+            $stopped = $this->waitForExtractions($waiting, $context, $reporter);
         }
 
         $counts = CountFormatter::withNoun($read, 'new subtitle', 'new subtitles');
@@ -147,6 +151,7 @@ final readonly class ReadNewSubtitlesSystemTask implements ExecutableTask
         // what else happened: a pause, the VobSub languages named, and the files that did not open.
         $message = match (true) {
             $stopped === 'scan' => 'Paused for a library scan. The next run goes on after the scan.',
+            $stopped === 'memory' => BackgroundTaskRoom::PAUSED,
             $read > 0 => '',
             $namedLanguages > 0 => 'Tabularr named the languages of ' . CountFormatter::withNoun($namedLanguages, 'VobSub subtitle', 'VobSub subtitles') . '.',
             default => '',
@@ -156,7 +161,7 @@ final readonly class ReadNewSubtitlesSystemTask implements ExecutableTask
         }
         // A pause before the first read, and a run that only named VobSub languages, count nothing,
         // because "No changes needed" would hide the pause or the languages it named.
-        $outcome = new SystemTaskOutcome($message, count: $read === 0 && ($stopped === 'scan' || $namedLanguages > 0) ? null : SystemTaskCount::all($read, 'new subtitle', 'new subtitles', 'read'));
+        $outcome = new SystemTaskOutcome($message, count: $read === 0 && ($stopped !== '' || $namedLanguages > 0) ? null : SystemTaskCount::all($read, 'new subtitle', 'new subtitles', 'read'));
 
         return Result::successWithObject($outcome, $outcome->terminalMessage())->withCategory(LogCategory::forClass(self::class));
     }
@@ -188,13 +193,13 @@ final readonly class ReadNewSubtitlesSystemTask implements ExecutableTask
      * @param list<int> $waiting
      * @return string why the wait ended early, or empty
      */
-    private function waitForExtractions(array $waiting, TaskProgressReporter $reporter): string
+    private function waitForExtractions(array $waiting, TaskExecutionContext $context, TaskProgressReporter $reporter): string
     {
         $reporter->emit('running', 90, sprintf('Waiting for the tracks of %s to be extracted.', CountFormatter::withNoun(count($waiting), 'subtitle', 'subtitles')), null, 'info');
         $until = $this->clock->now() + SettingsRegistry::NEW_SUBTITLES_READ_EXTRACTION_WAIT_SECONDS;
         while ($waiting !== [] && $this->clock->now() < $until) {
             ($this->pause)(SettingsRegistry::NEW_SUBTITLES_READ_EXTRACTION_LOOK_SECONDS);
-            $stopped = $this->stopReason($reporter);
+            $stopped = $this->stopReason($context, $reporter);
             if ($stopped !== '') {
                 return $stopped;
             }
@@ -212,14 +217,18 @@ final readonly class ReadNewSubtitlesSystemTask implements ExecutableTask
         return '';
     }
 
-    /** Why the run stops now: `canceled`, `scan` while a library scan runs or waits, or empty. */
-    private function stopReason(TaskProgressReporter $reporter): string
+    /** Why the run stops now: `canceled`, `scan` while a library scan runs or waits, `memory` when another run needs it, or empty. */
+    private function stopReason(TaskExecutionContext $context, TaskProgressReporter $reporter): string
     {
         if ($reporter->isCancelRequested()) {
             return 'canceled';
         }
         $active = $this->scans->any()->log($this->resultHandler, __METHOD__);
 
-        return $active->isSuccess() && $active->getValue() === true ? 'scan' : '';
+        return match (true) {
+            $active->isSuccess() && $active->getValue() === true => 'scan',
+            $this->room->mustEnd($context->getTaskKey(), $context->getJobId(), $context->getOrigin()) => 'memory',
+            default => '',
+        };
     }
 }

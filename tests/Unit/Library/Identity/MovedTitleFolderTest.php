@@ -15,15 +15,19 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
+use App\Library\Files\MediaWriteTransaction;
 use App\Library\Identity\EntryPartStacks;
 use App\Library\Identity\FilePlace;
 use App\Library\Identity\FilmPartStacks;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MediaItemIdentityResolver;
 use App\Library\Identity\PartsReadAgain;
+use App\Library\Identity\ReturnedTitle;
 use App\Library\Paths\MediaTypeClassifier;
+use App\Library\Paths\TitlePathResolver;
 use App\Library\Scanner\FilmFileRoleParser;
 use App\Library\Scanner\FolderIdParser;
 use App\Library\Scanner\MediaKindEntryParsers;
@@ -157,6 +161,62 @@ final class MovedTitleFolderTest extends TestCase
 
         self::assertNotContains($resolution->id, [$first, $second]);
         self::assertCount(3, $this->titlePaths());
+    }
+
+    /** A title moved out of every library names a folder there, until its files come back. */
+    public function testATitleThatLeftEveryLibraryComesBackWithItsFiles(): void
+    {
+        $repository = $this->repository();
+        [$titleId, $itemId] = $this->seriesWithItem($repository, '/outside/Plain Show (2026)');
+        $back = $this->root . '/ANIME/Plain Show (2026)';
+
+        self::assertTrue($this->returnedTitle($repository)->follow($itemId, $back));
+        self::assertSame([$back], $this->titlePaths());
+        self::assertFalse($this->returnedTitle($repository)->follow($itemId, $back), 'It is there already.');
+        self::assertSame($titleId, RowCast::int(self::assertSucceeded($repository->findTitleByPath($back))['id'] ?? null));
+    }
+
+    /** Its folder may hold files, so a title in a library stays where it is. */
+    public function testATitleInALibraryStaysWhenOneFileIsElsewhere(): void
+    {
+        $repository = $this->repository();
+        $held = $this->root . '/ANIME-DUB/Plain Show (2026)';
+        [, $itemId] = $this->seriesWithItem($repository, $held);
+
+        self::assertFalse($this->returnedTitle($repository)->follow($itemId, $this->root . '/ANIME/Plain Show (2026)'));
+        self::assertSame([$held], $this->titlePaths());
+    }
+
+    /** A title's path is unique, and another title has the folder already. */
+    public function testATitleDoesNotComeBackToAFolderAnotherTitleHolds(): void
+    {
+        $repository = $this->repository();
+        [, $itemId] = $this->seriesWithItem($repository, '/outside/Plain Show (2026)');
+        $taken = $this->root . '/ANIME/Plain Show (2026)';
+        $this->createSeries($repository, $taken);
+
+        self::assertFalse($this->returnedTitle($repository)->follow($itemId, $taken));
+        self::assertSame(['/outside/Plain Show (2026)', $taken], $this->titlePaths());
+    }
+
+    /** @return array{int, int} the title and an item of it */
+    private function seriesWithItem(MediaIdentityRepository $repository, string $titlePath): array
+    {
+        $titleId = $this->createSeries($repository, $titlePath);
+        $entryId = $repository->findOrCreateMediaEntry($titleId, $repository->findOrCreateMediaVolume($titleId, 1, self::NOW), 1, self::NOW);
+        self::assertNotNull($entryId);
+
+        return [$titleId, self::assertSucceeded($repository->lineOf(FilePlace::entries($titleId, [$entryId], 1), self::NOW))];
+    }
+
+    /** The libraries are the folders in {@see $root}, with a title folder in each. */
+    private function returnedTitle(MediaIdentityRepository $repository): ReturnedTitle
+    {
+        $logger = self::createStub(LoggerInterface::class);
+        $paths = self::createStub(TitlePathResolver::class);
+        $paths->method('getTitlePath')->willReturnCallback(fn(string $path): string => str_starts_with($path, $this->root . '/') ? $path : '');
+
+        return new ReturnedTitle($repository, $paths, new MediaWriteTransaction($this->main(), $logger, new SqliteRunnerFactory()), new ResultHandler($logger), $logger);
     }
 
     private function createSeries(MediaIdentityRepository $repository, string $titlePath): int

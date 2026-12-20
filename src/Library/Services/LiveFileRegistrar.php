@@ -111,26 +111,11 @@ class LiveFileRegistrar
         \assert($scanned->titleMetadata !== null);
         \assert($scanned->now !== null);
 
-        $title = $knownTitleId !== null
-            ? new TitleResolution($knownTitleId, true)
-            : $this->mediaItemIdentityResolver->resolveTitleId(
-                $scanned->titlePath,
-                $scanned->titleMetadata,
-                $scanned->now,
-                $this->titleMakingFileRule->makesTitle($scanned->mediaKind, $scanned->fileExtension, $scanned->filePath, $scanned->titlePath),
-            );
-        if ($title->id < 1 && !$title->withheld) {
-            return Result::databaseFailure('Could not resolve a title for file registration.');
+        $titled = $this->titleOf($scanned, $knownTitleId);
+        if ($titled->isFailure()) {
+            return $titled;
         }
-
-        $adoptedFileIds = [];
-        if ($title->isNew()) {
-            $adopted = $this->untitledFileAdopter->adopt($title->id, $scanned->titlePath, $scanned->now);
-            if ($adopted->isFailure()) {
-                return $adopted;
-            }
-            $adoptedFileIds = $adopted->getValue();
-        }
+        [$title, $adoptedFileIds] = $titled->getValue();
 
         [$mediaItemId, $movedEpisodes, $leftTitleId] = $title->withheld ? [0, null, 0] : $this->resolveItem($scanned, $title->id, $ownFileId, $startsLine);
         if ($mediaItemId < 1 && !$title->withheld) {
@@ -223,6 +208,65 @@ class LiveFileRegistrar
         $this->logger->verbose(sprintf('A moved file is in title %d on line %d: %s', $titleId, $mediaItemId, LogText::path($filePath)), LogCategory::forClass(self::class));
 
         return [$mediaItemId, $movedEpisodes];
+    }
+
+    /**
+     * The line of a file that a move brought back from outside the libraries, whose removed row `$file`
+     * is live again at its path, or 0 where none was found, which is logged.
+     *
+     * The line is the file's own. It goes to the title at $titlePath where a newer file took it to
+     * another title meanwhile, see {@see lineOfMovedFile()}. A file whose title was deleted while it was
+     * away has no line, and gets the title and the line that a new file there would.
+     *
+     * It runs inside a {@see MediaWriteTransaction} of the caller.
+     */
+    public function lineOfReturnedFile(MediaFile $file, string $titlePath): int
+    {
+        if ($file->mediaItemId > 0) {
+            return $this->lineOfMovedFile($file, $file->filePath, $titlePath)[0];
+        }
+        $scanned = $titlePath === '' ? null : $this->buildScannedFile($file->filePath, $titlePath, false);
+        $titled = $scanned === null ? null : $this->titleOf($scanned, null)->log($this->resultHandler, __METHOD__);
+        if ($scanned === null || $titled?->isSuccess() !== true || $titled->getValue()[0]->withheld) {
+            return 0;
+        }
+
+        return $this->resolveItem($scanned, $titled->getValue()[0]->id, null)[0];
+    }
+
+    /**
+     * The title of a file, created where its folder has none, and the ids of the files without a title
+     * that joined it then.
+     *
+     * @return Result<array{TitleResolution, list<int>}>
+     */
+    private function titleOf(ScannedFile $scanned, ?int $knownTitleId): Result
+    {
+        \assert($scanned->titleMetadata !== null);
+        \assert($scanned->now !== null);
+
+        $title = $knownTitleId !== null
+            ? new TitleResolution($knownTitleId, true)
+            : $this->mediaItemIdentityResolver->resolveTitleId(
+                $scanned->titlePath,
+                $scanned->titleMetadata,
+                $scanned->now,
+                $this->titleMakingFileRule->makesTitle($scanned->mediaKind, $scanned->fileExtension, $scanned->filePath, $scanned->titlePath),
+            );
+        if ($title->id < 1 && !$title->withheld) {
+            return Result::databaseFailure('Could not resolve a title for file registration.');
+        }
+
+        $adoptedFileIds = [];
+        if ($title->isNew()) {
+            $adopted = $this->untitledFileAdopter->adopt($title->id, $scanned->titlePath, $scanned->now);
+            if ($adopted->isFailure()) {
+                return Result::databaseFailure($adopted->getMessage());
+            }
+            $adoptedFileIds = $adopted->getValue();
+        }
+
+        return Result::successWithArray([$title, $adoptedFileIds]);
     }
 
     /**

@@ -43,6 +43,7 @@ use App\Tasks\Batch\Contracts\ProvidesOwnFilesInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Contracts\SettlesFoundPathsInterface;
 use App\Tasks\Batch\Contracts\SettlesLibraryFilesInterface;
+use App\Tasks\Batch\Contracts\TakesFilesBackInterface;
 use App\Tasks\Batch\Contracts\TakesFilesOutsideLibrariesInterface;
 use App\Tasks\Batch\DetailedMediaInfoCheck;
 use App\Tasks\Batch\Locking\FileMutationClaim;
@@ -510,8 +511,9 @@ class BatchItemProcessor
                 // media_items when it is untracked.
                 $taskRunFile->setDbIdentityResolver(
                     function () use ($file, $titlePath): ?array {
-                        // An accepted outside file is never registered, so it has no identity.
-                        if ($titlePath === '') {
+                        // An accepted outside file is never registered, so it has no identity, and
+                        // neither is a file that goes back to the place its own record names.
+                        if ($titlePath === '' || ($this->processorInterface instanceof TakesFilesBackInterface && $this->processorInterface->takesFileOutsideLibraries((string) $file))) {
                             return null;
                         }
                         $row = $this->identityRowOf((string) $file, $titlePath);
@@ -1324,6 +1326,12 @@ class BatchItemProcessor
         // key on the input identity.
         $runHistoryEntry = $this->runHistoryIds[spl_object_id($taskRunFile)] ?? null;
         $originalMediaFileId = $runHistoryEntry['inputId'] ?? $taskRunFile->getMediaFileId();
+        if ($originalMediaFileId !== null && $taskRunFile->getItemDataValue(OutputFileReconciler::TAKEN_BACK_ITEM) !== null) {
+            // The run listed a file that came back by its path, because it had no record then.
+            $this->taskJobLifecycleRepository
+                ->rebindJobFileByPath($this->jobId, $this->originalPathOf($taskRunFile), $originalMediaFileId)
+                ->log($this->resultHandler, __METHOD__);
+        }
         if ($outcome->isStaged()) {
             $outcome = $this->stagedOutputHolder->hold(
                 $outcome,

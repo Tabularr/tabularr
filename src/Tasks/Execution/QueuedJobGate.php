@@ -36,6 +36,7 @@ use App\Tasks\Jobs\WholeLibraryFolders;
  *   - the per-task parallelLimit;
  *   - the global tasks.max_parallel_workers cap, which a task that runs beside every other
  *     task neither counts toward nor waits for, see {@see TaskRegistry::keysBesideEveryTask()};
+ *   - the memory for a run of such a task, which {@see BackgroundTaskRoom} answers;
  *   - path exclusivity among mutating tasks only. Two tasks that edit or rename the same file may
  *     not run at once, because they would clobber each other's output, and a task on a folder
  *     takes turns with every task on what is under it, because it may move the file the other
@@ -68,6 +69,7 @@ class QueuedJobGate
         private readonly ResultHandler     $resultHandler,
         private readonly LoggerInterface   $logger,
         private readonly LibraryRepository $libraryRepository,
+        private readonly BackgroundTaskRoom $backgroundRoom,
     ) {}
 
     /** @return string[] Every registered task key, system and user, which is the natural draining set. */
@@ -108,6 +110,8 @@ class QueuedJobGate
         $conflictsByTaskKey = [];
         /** @var array<string, bool> $mayStartByTaskKey Whether the task's own limits let one more run start. */
         $mayStartByTaskKey = [];
+        /** @var array<string, bool> $waitsForMemory Whether the memory holds a run back, by its task and origin. */
+        $waitsForMemory = [];
         $capHasRoom = null;
         $besideKeys = $this->taskRegistry->keysBesideEveryTask();
         $launcher = null;
@@ -156,6 +160,12 @@ class QueuedJobGate
                     if ($remainingTaskKeys === []) {
                         return null;
                     }
+                    continue;
+                }
+
+                $kind = $job->taskKey . '|' . $job->origin;
+                $waitsForMemory[$kind] ??= $this->waitsForMemory($job->taskKey, $job->origin, $capHasRoom);
+                if ($waitsForMemory[$kind]) {
                     continue;
                 }
 
@@ -313,7 +323,61 @@ class QueuedJobGate
         $totalResult = $this->taskQueueRepository->countTotalRunningWorkers($besideKeys)
             ->log($this->resultHandler, __METHOD__);
 
-        return $totalResult->isSuccess() && $totalResult->getValue() < $maxWorkers;
+        return $totalResult->isSuccess() && $totalResult->getValue() < $maxWorkers
+            && $this->backgroundRoom->hasPlace($totalResult->getValue(), $maxWorkers);
+    }
+
+    /**
+     * Whether a run of this task from this origin waits because of the memory, as
+     * {@see BackgroundTaskRoom} answers it: a run that Tabularr starts by itself of a task that runs
+     * beside every other one waits for room, a run a person started of such a task takes its turn
+     * as any run a person starts, and a run no person started leaves such a task the turn it is due.
+     *
+     * @param bool|null $capHasRoom Whether `tasks.max_parallel_workers` leaves a place, when the caller knows.
+     */
+    public function waitsForMemory(string $taskKey, string $origin, ?bool $capHasRoom = null): bool
+    {
+        if ($this->backgroundRoom->asks($taskKey, $origin)) {
+            return !$this->backgroundRoom->mayStart($taskKey);
+        }
+        $besideKeys = $this->taskRegistry->keysBesideEveryTask();
+        if (!in_array($taskKey, $besideKeys, true)) {
+            return $this->backgroundRoom->keepsWaiting($taskKey, $origin);
+        }
+        if ($capHasRoom === true) {
+            return false;
+        }
+        $others = $this->taskQueueRepository->countTotalRunningWorkers($besideKeys)->log($this->resultHandler, __METHOD__);
+
+        return $others->isSuccess() && !$this->backgroundRoom->hasPlace($others->getValue(), $this->config->maxParallelTasks());
+    }
+
+    /** Whether a run of this task from this origin is one that Tabularr starts by itself once there is memory for it. */
+    public function startsByItself(string $taskKey, string $origin): bool
+    {
+        return $this->backgroundRoom->asks($taskKey, $origin);
+    }
+
+    /**
+     * Moves the start of each run of a task that runs beside every other one, which Tabularr
+     * started by itself, whose start comes before the next look and which has no memory to start in
+     * then, as a run held for the end of the startup wait can find. It waits with a start time
+     * ahead, so it has no card in Active Now, see {@see \App\Tasks\Jobs\StartTimeWait}.
+     *
+     * @return array<int, string> the task key of each run that was shown as waiting to run, by the run's ID
+     */
+    public function postponeRunsWithoutMemory(): array
+    {
+        $shown = [];
+        foreach ($this->backgroundRoom->runsWithoutRoom(SettingsRegistry::BACKGROUND_TASK_POSTPONE_AHEAD_SECONDS) as $jobId => [$taskKey, $isDue]) {
+            $moved = $this->taskQueueRepository->postponeStart($jobId, DbClock::fromTimestamp(time() + SettingsRegistry::BACKGROUND_TASK_POSTPONE_SECONDS))
+                ->log($this->resultHandler, __METHOD__);
+            if ($isDue && $moved->isSuccess() && $moved->getValue() > 0) {
+                $shown[$jobId] = $taskKey;
+            }
+        }
+
+        return $shown;
     }
 
     /** The folders of the libraries, or none when they cannot be read, so that every run on a folder holds what is under it. */

@@ -70,9 +70,10 @@ interface RowUpdatePublisher
 
     /**
      * Announces that this media_file_id left the live set, and the browser removes the stale
-     * row when it is rendered.
+     * row when it is rendered. `$leftFolder` is the folder the file is gone from, whose row
+     * goes with the last of its files.
      */
-    public function publishFileRemoved(int $mediaFileId): void;
+    public function publishFileRemoved(int $mediaFileId, ?string $leftFolder = null): void;
 
     /**
      * Queues a file_id under a status bucket for the next batch flush.

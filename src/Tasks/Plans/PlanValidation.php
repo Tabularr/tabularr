@@ -94,7 +94,7 @@ final class PlanValidation
             }
             $base = $baseResult->getValue();
             $newPath = Cast::toString($rawEntry['new_path'] ?? '');
-            $entries[] = new FileOpEntry($base->mediaFileId, $base->path, PathNormalizer::isBlank($newPath) ? null : $newPath);
+            $entries[] = new FileOpEntry($base->mediaFileId, $base->path, PathNormalizer::isBlank($newPath) ? null : $newPath, !PathNormalizer::isBlank($newPath) && Cast::toBool($rawEntry['returning'] ?? false));
         }
 
         return Result::successWithArray($entries, 'File-op entries parsed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));

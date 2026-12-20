@@ -77,6 +77,10 @@ All notable changes to this project are documented here. The format follows
   episode. At Finished Output's default for this task, Always Wait, the parts wait in Staged Files as
   before. If a preset of yours, or a script that calls the API, runs this task with Install, set it
   to Wait When Unsure to check these parts before they replace the original.
+- **Settings — Tabularr needs at least 1 GB of memory, and Settings, Status says so on a server with
+  less.** With 512 MB of memory, a first library scan of 2,000 videos runs out of memory and fails. A
+  server or container with less than 1 GB, which the pages called enough before, shows the warning
+  "Less memory than Tabularr needs" after the update. Give it 1 GB, or 2 GB to be comfortable.
 
 ### Added
 
@@ -673,6 +677,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — On a server with little memory, the tasks that run in the background wait while another
+  task runs.** Read Detailed MediaInfo, Read New Subtitles, Read Audio for Subtitle Checks, Rebuild
+  Episode Matches, and Save Posters run beside every other task. On a server with 1 GB of memory,
+  Linux could end Tabularr or a large move that ran beside one of them. There they now wait until the
+  other task has ended, and one that works stops after the file it reads, keeps what it read, and goes
+  on by itself later. A task you start never waits for one of them, and one that has waited an hour
+  gets a few minutes beside the others. On a server with more memory, nothing changes.
 - **UI — People Count, Distinct Role Count, and Credited People count the cast a title's page shows.**
   They added up the people of every source, so a title whose cast Plex, TMDB, and TheTVDB each gave
   counted more people than its page shows, and they went on counting the cast of a media server that is
@@ -1399,6 +1410,30 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — A folder that a task emptied leaves the table when the task ends.** After Move Files
+  took every file of a folder to a place outside your libraries, the open Media Table kept listing the
+  folder with "Move Files 10 of 10" until the page was read again. The folder now goes once the task
+  has ended, in Folder View, Tree View, and Posters View, and so does one that Move to Trash, a
+  rename, an undo, or a library scan finds empty. The table stays where it was, and the keyboard goes
+  on from the next row.
+- **Tasks — Undo Move brings back files that were moved out of your libraries.** Undo Move on such a
+  run of Move Files, or on the undo of an import, answered that no file of the task is in the library
+  and moved nothing. Each file now goes back to its folder with its subtitles, as the same file, with
+  its File Added date, its MediaInfo, and its history. A file that was changed or replaced meanwhile
+  stays where it is, and its row in the task monitor says why.
+- **Tasks — Undo Move of an import on Windows moves every file back.** It moved only the subtitles
+  back and left the videos and the images in the library, with no word of it in the task monitor. It
+  now moves every file back, also for an import that ran before this update.
+- **UI — The table stays where you left it when a task adds many files above it.** When an
+  undo, an import, or a library scan added more than a few hundred files above the rows on the screen,
+  the table showed other rows at the same scroll position. It now keeps the same rows on the screen.
+- **Library — A title whose files left every library and came back opens the right folder again.**
+  After a title's folder was moved outside your libraries and back by hand, its poster still led to
+  the folder outside, which holds no file.
+- **Tasks — Copy Files, Move Files, Import Files, and Rename Files no longer skip a file they already
+  processed.** A file you copied once was skipped when you copied it to a second folder, with the
+  reason "Already processed by this task", and a file you moved out of your libraries and back was
+  skipped by its next move.
 - **Tasks — Plex no longer lists a file that still waits in Staged Files.** Where a program such as
   Autoscan asks Plex to scan the folder of every file that appears, Plex listed the parts of a split
   that waited in the hidden `.tmp` folder, as versions of the episode or as episodes of their own.

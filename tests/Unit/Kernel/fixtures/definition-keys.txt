@@ -251,6 +251,7 @@ App\Library\Services\LibrariesAndConnectionsSave
 App\Library\Services\LibrariesAndConnectionsStart
 App\Library\Services\LibrariesKeptAside
 App\Library\Services\LiveFileRegistrar
+App\Library\Services\ReturningFiles
 App\Library\Services\WorkFolderService
 App\Library\TitleTags\ChangedTitleTagQueue
 App\Library\TitleTags\Remote\RemoteTagGatewayRegistry
@@ -413,6 +414,7 @@ App\Tasks\Cli\CliTaskCatalog
 App\Tasks\Cli\CliTaskRunner
 App\Tasks\Cli\LibraryScanCliRunner
 App\Tasks\Cli\SystemTaskCliExecutor
+App\Tasks\Execution\BackgroundTaskTurns
 App\Tasks\Execution\BatchTaskAdapter
 App\Tasks\Execution\Contracts\TaskInstantiator
 App\Tasks\Execution\ExecutableTaskFactory

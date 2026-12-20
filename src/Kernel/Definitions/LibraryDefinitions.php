@@ -201,6 +201,7 @@ final class LibraryDefinitions
                 ->constructorParameter('fileNameIndexPause', get(\App\Library\Scanner\FileNameIndexPause::class))
                 ->constructorParameter('renumberedAnswers', get(\App\MetadataProvider\EpisodeMap\RenumberedFileAnswers::class))
                 ->constructorParameter('stillWritten', get(\App\Library\FileUse\FileStillWritten::class))
+                ->constructorParameter('returnedTitle', get(\App\Library\Identity\ReturnedTitle::class))
                 ->constructorParameter('unfinishedTrades', get(\App\Library\Rename\UnfinishedTradeFiles::class))
                 ->constructorParameter('runHeldFolders', get(\App\Library\Scanner\RunHeldFolders::class)),
             \App\Library\Scanner\FileChangeClassifier::class => autowire()
@@ -208,6 +209,8 @@ final class LibraryDefinitions
                 ->constructorParameter('runHeldFolders', get(\App\Library\Scanner\RunHeldFolders::class)),
             // The runs write the folders they hold, and a library scan only reads and marks them.
             \App\Library\Scanner\RunHeldFolders::class => get(\App\Tasks\Jobs\JobHeldFolderRepository::class),
+            \App\Library\Services\ReturningFiles::class => autowire()
+                ->constructorParameter('subtitleChecks', get(\App\MediaProcessing\Subtitles\Checks\SubtitleChecks::class)),
             // The walk writes the library path it is in where the background runner reads it.
             \App\Library\Scanner\ScanWalkRecord::class => static fn(): \App\Library\Scanner\ScanWalkRecord => new \App\Library\Scanner\ScanWalkRecord(
                 AppDataRoot::runtimeDir() . '/' . \App\Library\Scanner\ScanWalkRecord::DIRECTORY,

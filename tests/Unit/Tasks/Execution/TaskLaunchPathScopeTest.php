@@ -26,7 +26,9 @@ use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Jobs\TaskQueueRepository;
+use App\Tasks\Plans\MovePlan;
 use App\Tasks\User\Convert\ConvertToMkv;
+use App\Tasks\User\Manage\MoveFiles;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
@@ -369,6 +371,46 @@ final class TaskLaunchPathScopeTest extends TestCase
         yield 'another task on the waiting file' => [ConvertToMkv::class, self::WAITING, false];
     }
 
+    /**
+     * The Undo of Move Files brings files back from a folder outside every library, so its launch
+     * names them there and makes no work folder of it. Only a file that such an undo takes back into
+     * a library is let through, because any other plan could name any file of the computer.
+     *
+     * @param array<string, mixed> $plan
+     */
+    #[DataProvider('returningLaunches')]
+    public function testOnlyAnUndoThatBringsFilesBackLaunchesOnAFileOutsideEveryLibrary(string $class, array $plan, bool $launches): void
+    {
+        $this->registry->method('get')->willReturn($this->definition(class: $class, planClass: MovePlan::class));
+        $workFolders = $this->createMock(WorkFolderService::class);
+        $workFolders->expects(self::never())->method('foldersToCreate');
+
+        $result = $this->handler(workFolders: $workFolders)->launch(['task_key' => TaskKeys::of($class), 'plan' => $plan]);
+
+        if ($launches) {
+            self::assertTrue($result->isSuccess(), $result->getMessage());
+            self::assertNotNull($this->createdJob);
+        } else {
+            self::assertSame(LibraryPathGuard::outsideLibraryRefusal(self::IN_WORK_FOLDER), $result->getMessage());
+            self::assertNull($this->createdJob);
+        }
+    }
+
+    /** @return iterable<string, array{string, array<string, mixed>, bool}> */
+    public static function returningLaunches(): iterable
+    {
+        $plan = static fn(int $undoOf, bool $returning, string $newPath): array => [
+            'version' => 1, 'destination_dir' => dirname($newPath), 'undo_of' => $undoOf,
+            'entries' => [['media_file_id' => 7, 'path' => self::IN_WORK_FOLDER, 'new_path' => $newPath, 'returning' => $returning]],
+        ];
+        $back = '/media/Series/Show/Show.S01E01.srt';
+        yield 'an undo that brings the file back' => [MoveFiles::class, $plan(3, true, $back), true];
+        yield 'a move that undoes no run' => [MoveFiles::class, $plan(0, true, $back), false];
+        yield 'an entry that is not marked as returning' => [MoveFiles::class, $plan(3, false, $back), false];
+        yield 'a new place outside every library' => [MoveFiles::class, $plan(3, true, '/etc/Show.S01E01.srt'), false];
+        yield 'another task with the same plan' => [ConvertToMkv::class, $plan(3, true, $back), false];
+    }
+
     public function testAnOutsideTargetIsRefusedWhileTasksOutsideLibrariesAreRefused(): void
     {
         $this->registry->method('get')->willReturn($this->definition());
@@ -490,11 +532,13 @@ final class TaskLaunchPathScopeTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
     }
 
+    /** @param class-string|null $planClass */
     private function definition(
         bool $acceptsOutside = false,
         string $scope = TaskDefinition::SCOPE_USER,
         bool $removesFiles = false,
         string $class = ConvertToMkv::class,
+        ?string $planClass = null,
     ): TaskDefinition {
         return new TaskDefinition(
             TaskKeys::of($class),
@@ -514,7 +558,7 @@ final class TaskLaunchPathScopeTest extends TestCase
             [],     // resultColumns
             false,  // mutatesFiles, so the per-path conflict query stays out of these cases
             false,  // requiresPlan
-            null,   // planClass
+            $planClass,
             \App\Tasks\Execution\Models\TaskResultProfile::Mutation,
             true,   // masterOptions
             [],     // hiddenSharedOptions

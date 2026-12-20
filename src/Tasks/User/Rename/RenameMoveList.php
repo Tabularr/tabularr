@@ -8,6 +8,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
+use App\Core\Utils\PathNormalizer;
 use App\Library\Rename\SidecarFiles;
 use App\Tasks\Results\TaskResultRecorder;
 use App\Tasks\Results\TaskResultRepository;
@@ -187,8 +188,8 @@ final class RenameMoveList
     {
         $folders = [];
         foreach (is_array($groupValues[self::FOLDERS_KEY] ?? null) ? $groupValues[self::FOLDERS_KEY] : [] as $item) {
-            $old = is_array($item) ? Cast::toString($item['old_path'] ?? '') : '';
-            $new = is_array($item) ? Cast::toString($item['new_path'] ?? '') : '';
+            $old = is_array($item) ? PathNormalizer::normalize(Cast::toString($item['old_path'] ?? '')) : '';
+            $new = is_array($item) ? PathNormalizer::normalize(Cast::toString($item['new_path'] ?? '')) : '';
             if ($old !== '' && $new !== '') {
                 $folders[] = ['old_path' => $old, 'new_path' => $new];
             }
@@ -224,7 +225,7 @@ final class RenameMoveList
         }
 
         return array_values(array_filter(
-            array_map(static fn(mixed $item): string => is_array($item) ? Cast::toString($item['path'] ?? '') : '', $groupValues[self::MADE_FOLDERS_KEY]),
+            array_map(static fn(mixed $item): string => is_array($item) ? PathNormalizer::normalize(Cast::toString($item['path'] ?? '')) : '', $groupValues[self::MADE_FOLDERS_KEY]),
             static fn(string $folder): bool => $folder !== '',
         ));
     }
@@ -355,9 +356,9 @@ final class RenameMoveList
         }
         $carried = [];
         foreach ($later->getValue() as $row) {
-            $video = Cast::toString($row['item'][self::SIDECAR_OF_KEY] ?? '');
-            $oldPath = Cast::toString($row['item']['old_path'] ?? '');
-            $newPath = Cast::toString($row['item']['new_path'] ?? '');
+            $video = PathNormalizer::normalize(Cast::toString($row['item'][self::SIDECAR_OF_KEY] ?? ''));
+            $oldPath = PathNormalizer::normalize(Cast::toString($row['item']['old_path'] ?? ''));
+            $newPath = PathNormalizer::normalize(Cast::toString($row['item']['new_path'] ?? ''));
             $videoBefore = $videos[$video] ?? null;
             if ($videoBefore === null || $oldPath === '' || $newPath === '') {
                 continue;
@@ -445,7 +446,9 @@ final class RenameMoveList
 
     /**
      * The moves in a group's decoded values, skipping any item without both paths. A
-     * sidecar's move carries `sidecar_of`.
+     * sidecar's move carries `sidecar_of`. Every path is in the form the library stores it in,
+     * because an import on Windows wrote its paths down with backslashes, and the undo looks each
+     * file up by its path.
      *
      * @param array<string, mixed> $groupValues
      * @return list<array{old_path: string, new_path: string, sidecar_of?: string, item_id?: int, plexmatch?: array<string, string>}>
@@ -462,12 +465,12 @@ final class RenameMoveList
             if (!is_array($item)) {
                 continue;
             }
-            $oldPath = Cast::toString($item['old_path'] ?? '');
-            $newPath = Cast::toString($item['new_path'] ?? '');
+            $oldPath = PathNormalizer::normalize(Cast::toString($item['old_path'] ?? ''));
+            $newPath = PathNormalizer::normalize(Cast::toString($item['new_path'] ?? ''));
             if ($oldPath === '' || $newPath === '') {
                 continue;
             }
-            $sidecarOf = Cast::toString($item[self::SIDECAR_OF_KEY] ?? '');
+            $sidecarOf = PathNormalizer::normalize(Cast::toString($item[self::SIDECAR_OF_KEY] ?? ''));
             $itemId = Cast::toInt($item[self::ITEM_KEY] ?? 0);
             $lines = array_map(static fn(mixed $place): string => Cast::toString($place), Cast::toStringKeyedArray($item[self::LINES_KEY] ?? null));
             $moves[] = $sidecarOf === ''

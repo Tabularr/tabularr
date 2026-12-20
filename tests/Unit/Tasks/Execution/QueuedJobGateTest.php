@@ -23,6 +23,7 @@ use App\Tasks\User\Subtitles\ExtractSubtitles;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Tasks\FixedBackgroundRoom;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
@@ -96,8 +97,11 @@ final class QueuedJobGateTest extends TestCase
     /** How many times claimNextEligible fetched the grouped map this test. */
     private int $summarizeCalls = 0;
 
+    private FixedBackgroundRoom $room;
+
     protected function setUp(): void
     {
+        $this->room = new FixedBackgroundRoom();
         $this->repo = $this->createMock(TaskQueueRepository::class);
         $this->registry = self::createStub(TaskRegistry::class);
         $this->config = self::createStub(Config::class);
@@ -134,6 +138,7 @@ final class QueuedJobGateTest extends TestCase
             new ResultHandler(self::createStub(LoggerInterface::class)),
             self::createStub(LoggerInterface::class),
             $libraries,
+            $this->room,
         );
     }
 
@@ -192,6 +197,29 @@ final class QueuedJobGateTest extends TestCase
             'status'            => 'queued',
             'target_paths_json' => json_encode([$path]),
         ]));
+    }
+
+    /** A run the memory has no room for stays in the queue, and is asked about once in a sweep. */
+    public function testRunsWithoutMemoryStayInTheQueue(): void
+    {
+        $this->registry->method('get')->willReturn($this->safeUserDefinition());
+        $this->registry->method('keysBesideEveryTask')->willReturn([TaskKeys::of(CleanSubtitleFiles::class)]);
+        $this->repo->method('listQueuedJobsByTaskKeys')->willReturn(Result::successWithArray([$this->queuedJob(), $this->queuedJob(11, '/media/b.mkv')]));
+        $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
+        $this->repo->expects($this->never())->method('claimQueuedJob');
+        $this->room->hasRoom = false;
+
+        self::assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99));
+        self::assertSame([[TaskKeys::of(CleanSubtitleFiles::class), false]], $this->room->asked);
+    }
+
+    /** Without memory for it, a run about to start is moved, and only one that showed a card is announced. */
+    public function testRunsAboutToStartWithoutMemoryAreMoved(): void
+    {
+        $this->room->withoutRoom = [40 => ['posters', true], 41 => ['posters', false]];
+        $this->repo->expects($this->exactly(2))->method('postponeStart')->willReturn(Result::successWithInt(1));
+
+        self::assertSame([40 => 'posters'], $this->gate()->postponeRunsWithoutMemory());
     }
 
     public function testClaimsEligibleJob(): void

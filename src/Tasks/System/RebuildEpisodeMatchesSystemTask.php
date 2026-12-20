@@ -18,6 +18,7 @@ use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
 use App\Realtime\Mercure\Events\TitleTagsChangedEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\MercureTopics;
+use App\Tasks\Execution\BackgroundTaskRoom;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\SystemTaskCount;
@@ -48,7 +49,8 @@ use Override;
  * the Bulk Delete Guard holds, and the rows of open pages. Each step is a few short writes, so a
  * page that writes meanwhile waits no longer than one of them, and the run ends before the next step
  * as soon as a library scan runs or waits, so the scan has the database to itself and the next run
- * goes on after it.
+ * goes on after it. On a server whose memory holds one run, another run ends it the same way, as
+ * {@see BackgroundTaskRoom} decides.
  */
 class RebuildEpisodeMatchesSystemTask implements ExecutableTask
 {
@@ -57,6 +59,7 @@ class RebuildEpisodeMatchesSystemTask implements ExecutableTask
         private readonly EpisodeMapBuilder $builder,
         private readonly MetadataMergeService $merge,
         private readonly ActiveLibraryScans $scans,
+        private readonly BackgroundTaskRoom $room,
         private readonly TaskDeadline $deadline,
         private readonly ChangedRowsAnnouncer $announcer,
         private readonly MercurePublisher $mercure,
@@ -95,7 +98,7 @@ class RebuildEpisodeMatchesSystemTask implements ExecutableTask
         $done = $changedSeries = $changedMatches = $merged = 0;
         $stopped = '';
         foreach (array_chunk($series, max(1, $this->seriesPerStep)) as $step) {
-            $stopped = $this->stopReason($reporter);
+            $stopped = $this->stopReason($context, $reporter);
             if ($stopped !== '') {
                 break;
             }
@@ -136,7 +139,11 @@ class RebuildEpisodeMatchesSystemTask implements ExecutableTask
         // The series whose matches changed of those matched again are the run's count, which the
         // results bar shows. How many matches changed stays in the line, because it counts another thing.
         $line = $changedMatches === 0 ? '' : 'The changes reach ' . CountFormatter::withNoun($changedMatches, 'match', 'matches') . '.';
-        $message = trim(($stopped === 'scan' ? 'Paused for a library scan. The next run goes on after the scan. ' : '') . $line);
+        $message = trim(match ($stopped) {
+            'scan' => 'Paused for a library scan. The next run goes on after the scan. ',
+            'memory' => BackgroundTaskRoom::PAUSED . ' ',
+            default => '',
+        } . $line);
         $outcome = new SystemTaskOutcome($message, $changedMatches > 0 || $merged > 0, count: new SystemTaskCount($changedSeries, $done, 'series', 'series', 'changed'));
 
         return Result::successWithObject($outcome, $outcome->terminalMessage(), LogLevel::Info)
@@ -156,8 +163,8 @@ class RebuildEpisodeMatchesSystemTask implements ExecutableTask
             : sprintf('%s, and %s of %s changed.', $matched, CountFormatter::withNoun($matches, 'match', 'matches'), CountFormatter::withNoun($changedSeries, 'series', 'series'));
     }
 
-    /** Why the run ends before its next step: 'canceled', 'limit', 'scan', or '' to go on. */
-    private function stopReason(TaskProgressReporter $reporter): string
+    /** Why the run ends before its next step: 'canceled', 'limit', 'scan', 'memory', or '' to go on. */
+    private function stopReason(TaskExecutionContext $context, TaskProgressReporter $reporter): string
     {
         if ($reporter->isCancelRequested()) {
             return 'canceled';
@@ -167,7 +174,11 @@ class RebuildEpisodeMatchesSystemTask implements ExecutableTask
         }
         $scan = $this->scans->any()->log($this->resultHandler, __METHOD__);
 
-        return $scan->isSuccess() && $scan->getValue() ? 'scan' : '';
+        return match (true) {
+            $scan->isSuccess() && $scan->getValue() => 'scan',
+            $this->room->mustEnd($context->getTaskKey(), $context->getJobId(), $context->getOrigin()) => 'memory',
+            default => '',
+        };
     }
 
     /**

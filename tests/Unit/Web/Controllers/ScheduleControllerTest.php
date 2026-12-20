@@ -37,6 +37,7 @@ use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Tasks\FixedBackgroundRoom;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
@@ -95,8 +96,11 @@ final class ScheduleControllerTest extends TestCase
     /** @var list<Schedule> The tag sync rows the repository lists. */
     private array $tagSyncRows = [];
 
+    private FixedBackgroundRoom $room;
+
     protected function setUp(): void
     {
+        $this->room = new FixedBackgroundRoom();
         $this->scheduleRepository = $this->createMock(ScheduleRepository::class);
         $this->scheduleSeeder = $this->createMock(ScheduleSeeder::class);
         $this->scheduleLauncher = self::createStub(ScheduledTaskLauncher::class);
@@ -162,6 +166,7 @@ final class ScheduleControllerTest extends TestCase
             $this->automaticInterval(),
             \Tests\Support\Clock\ZonedScheduleClock::in(),
             new \App\Scheduling\UnschedulableTaskSchedules($registry, $this->taskPresetRepository, self::createStub(ResultHandler::class), $this->connections ?? \Tests\Support\StubConnectionRegistry::allScanProviders()->providers()),
+            $this->room,
         );
     }
 
@@ -370,6 +375,20 @@ final class ScheduleControllerTest extends TestCase
         $this->controller()->listPartial(new Request('GET', '/settings/schedules/list'));
 
         self::assertSame([31 => 'Skipped while Sonarr 4K is disabled.'], $this->listData['skipNotes'] ?? null);
+    }
+
+    /** On a server whose memory holds one task, the row of the detailed read says what it waits for. */
+    public function testTheListSaysThatTheDetailedReadWaitsForMemory(): void
+    {
+        $this->room->waits = true;
+        $this->listedSchedules = [
+            self::assertSucceeded(Schedule::fromRow(['id' => 51, 'schedule_name' => 'Read Detailed MediaInfo', 'kind' => Schedule::KIND_SYSTEM, 'system_key' => \App\Scheduling\ScheduleSeeder::READ_DETAILED_MEDIAINFO, 'task_key' => 'a1b2c3d4', 'enabled' => 1, 'next_due_at' => '2026-09-28 19:00:00'])),
+            self::assertSucceeded(Schedule::fromRow(['id' => 52, 'schedule_name' => 'Back Up Database', 'kind' => Schedule::KIND_SYSTEM, 'system_key' => 'database-backup', 'task_key' => 'b1b2c3d4', 'enabled' => 1, 'next_due_at' => '2026-09-28 19:00:00'])),
+        ];
+
+        $this->controller()->listPartial(new Request('GET', '/settings/system-schedules/list'));
+
+        self::assertSame([51 => 'Waits until another task leaves enough memory for it.'], $this->listData['skipNotes'] ?? null);
     }
 
     /**
