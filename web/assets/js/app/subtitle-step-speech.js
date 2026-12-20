@@ -14,6 +14,7 @@
 
 import {registerActions} from "app/actions";
 import {listenTo, stepPlayer, useSubtitles} from "app/subtitle-step-player";
+import {paintListRows, reachListRow, rowsOf, settleRows} from "app/subtitle-step-rows";
 import {focusKey, requestStepRender, setChoice, setOption} from "app/subtitle-step-table";
 
 export const AUDIO_TRACK = "speech_audio_track";
@@ -56,6 +57,10 @@ export function paintSpeech(root) {
     const strip = panel.querySelector("[data-speech-strip]");
     if (strip instanceof HTMLElement && strip.offsetHeight > 0) {
         panel.style.setProperty("--speech-strip-height", `${strip.offsetHeight}px`);
+    }
+    const table = panel.querySelector("[data-speech-cues]");
+    if (table instanceof HTMLElement) {
+        paintListRows(table);
     }
     const ask = panel.querySelector("[data-action=\"subtitles.speech-ask-bazarr\"]");
     if (ask instanceof HTMLElement) {
@@ -159,22 +164,33 @@ export function pointUnder(lane, clientX, lengthMs) {
     return Math.round(share * lengthMs);
 }
 
+/** @typedef {import("app/subtitle-step-rows").ListRow} ListRow */
+
+/**
+ * @param {ParentNode} panel
+ * @returns {ListRow[]} every line of the panel, in the page or not
+ */
+function lineRows(panel) {
+    const table = panel.querySelector("[data-speech-cues]");
+    return table instanceof HTMLElement ? rowsOf(table, ".sm-sync-row") : [];
+}
+
 /**
  * The time of a cue row on a row of the strip: its time before the sync on Before the Sync, its
  * time after the sync on After the Sync, which a cue the sync takes out has none of, and on
  * Speech its time in the subtitle the video shows.
  *
- * @param {HTMLElement} row
+ * @param {ListRow} row
  * @param {StripLane} lane
  * @param {"now" | "after"} shown
  * @returns {number | null}
  */
 function rowTime(row, lane, shown) {
     const side = lane === "speech" ? shown : lane;
-    if (side === "after" && row.classList.contains("is-removed")) {
+    if (side === "after" && row.is("is-removed")) {
         return null;
     }
-    const at = Number(side === "after" ? row.dataset.afterMs : row.dataset.nowMs);
+    const at = Number(side === "after" ? row.data.afterMs : row.data.nowMs);
 
     return Number.isFinite(at) ? at : null;
 }
@@ -187,15 +203,14 @@ function rowTime(row, lane, shown) {
  * @param {StripLane} lane
  * @param {"now" | "after"} shown
  * @param {number} ms
- * @returns {{row: HTMLElement, at: number} | null}
+ * @returns {{row: ListRow, at: number} | null}
  */
 export function lineAt(panel, lane, shown, ms) {
-    /** @type {{row: HTMLElement, at: number} | null} */
+    /** @type {{row: ListRow, at: number} | null} */
     let before = null;
-    /** @type {{row: HTMLElement, at: number} | null} */
+    /** @type {{row: ListRow, at: number} | null} */
     let first = null;
-    panel.querySelectorAll(".sm-sync-row").forEach((element) => {
-        const row = /** @type {HTMLElement} */ (element);
+    lineRows(panel).forEach((row) => {
         const at = rowTime(row, lane, shown);
         if (at === null) {
             return;
@@ -225,7 +240,7 @@ export function lineAt(panel, lane, shown, ms) {
 function stepsOf(panel, lane, name, shown, lengthMs) {
     const points = name === "speech"
         ? [...lane.querySelectorAll("rect")].map((rect) => Math.round(Number(rect.getAttribute("x") || 0) / 1000 * lengthMs))
-        : [...panel.querySelectorAll(".sm-sync-row")].map((row) => rowTime(/** @type {HTMLElement} */ (row), name, shown)).filter((at) => at !== null);
+        : lineRows(panel).map((row) => rowTime(row, name, shown)).filter((at) => at !== null);
 
     return [...new Set(/** @type {number[]} */ (points))].sort((a, b) => a - b);
 }
@@ -234,20 +249,27 @@ function stepsOf(panel, lane, name, shown, lengthMs) {
  * Scrolls the lines so a row shows just under the strip and the head of the lines, and marks
  * it, without moving anything else of the step.
  *
- * @param {HTMLElement} row
+ * @param {ParentNode} panel
+ * @param {ListRow} line
  */
-function showRow(row) {
-    const scroller = row.closest(".sm-sync-scroll");
-    if (!(scroller instanceof HTMLElement)) {
+function showRow(panel, line) {
+    const table = panel.querySelector("[data-speech-cues]");
+    const scroller = table?.closest(".sm-sync-scroll");
+    if (!(scroller instanceof HTMLElement) || !(table instanceof HTMLElement)) {
         return;
     }
-    row.closest("tbody")?.querySelectorAll(".sm-sync-row.is-located").forEach((other) => other.classList.remove("is-located"));
-    row.classList.add("is-located");
+    lineRows(panel).filter((row) => row.is("is-located")).forEach((row) => row.mark("is-located", false));
+    line.mark("is-located", true);
+    const row = reachListRow(table, line);
+    if (row === null) {
+        return;
+    }
     const strip = scroller.querySelector("[data-speech-strip]");
     const head = row.closest("table")?.querySelector("thead");
     const covered = (strip instanceof HTMLElement ? strip.offsetHeight : 0) + (head instanceof HTMLElement ? head.offsetHeight : 0);
     const offset = row.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
     scroller.scrollTop = Math.max(0, offset - covered);
+    settleRows(scroller);
 }
 
 /**
@@ -285,7 +307,7 @@ function jumpTo(lane, ms) {
     const at = name === "speech" || line === null ? ms : line.at;
     markPoint(lane, at);
     if (line) {
-        showRow(line.row);
+        showRow(panel, line.row);
     }
     const host = root.querySelector("[data-step-player]");
     const player = stepPlayer(root);
@@ -318,8 +340,8 @@ function followPlayback(root, player, lane) {
             return;
         }
         const line = lineAt(panel, followLane, panel.dataset.hasAfter === "1" ? view : "now", seconds * 1000);
-        if (line && !line.row.classList.contains("is-located")) {
-            showRow(line.row);
+        if (line && !line.row.is("is-located")) {
+            showRow(panel, line.row);
         }
     });
 }

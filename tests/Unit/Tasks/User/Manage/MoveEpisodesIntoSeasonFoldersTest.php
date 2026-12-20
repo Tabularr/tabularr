@@ -23,6 +23,7 @@ use App\Library\Rename\SidecarFiles;
 use App\Library\Rename\TemplateContextSource;
 use App\Library\Scanner\SeriesEntryParser;
 use App\Library\ValueObjects\LibraryScanOptions;
+use App\MediaManager\FileRecords\RenamedFilePlace;
 use App\MediaManager\MediaManagerPathContext;
 use App\MediaManager\MediaManagerPathContexts;
 use App\MediaManager\MediaManagerSeasonFolderSource;
@@ -42,6 +43,7 @@ use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\Library\OwedSidecarMovesFactory;
+use Tests\Support\MediaManager\ChecksKeptFileRecords;
 use Tests\Support\Tasks\GuardsTemporaryTransfers;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -50,6 +52,7 @@ final class MoveEpisodesIntoSeasonFoldersTest extends TestCase
 {
     use CreatesTemporaryDirectories;
     use GuardsTemporaryTransfers;
+    use ChecksKeptFileRecords;
     /** @var list<array{string, string, array<array-key, mixed>}> The group, the list, and the item of each append to the run's lists. */
     private array $appended = [];
 
@@ -127,9 +130,9 @@ final class MoveEpisodesIntoSeasonFoldersTest extends TestCase
 
         $folder = $this->series . '/Firefly (2002)';
         self::assertSame([
-            [RenameMoveList::MADE_FOLDERS_KEY, ['path' => $folder . '/Season 01']],
             [RenameMoveList::ASKED_CONNECTIONS_KEY, ['asked' => false]],
             [RenameMoveList::LIST_KEY, ['old_path' => $video, 'new_path' => $folder . '/Season 01/Firefly (2002) - S01E01.mkv']],
+            [RenameMoveList::MADE_FOLDERS_KEY, ['path' => $folder . '/Season 01']],
             [RenameMoveList::LIST_KEY, ['old_path' => $folder . '/Firefly (2002) - S01E01.en.srt', 'new_path' => $folder . '/Season 01/Firefly (2002) - S01E01.en.srt', RenameMoveList::SIDECAR_OF_KEY => $folder . '/Season 01/Firefly (2002) - S01E01.mkv']],
             [RenameMoveList::ASKED_CONNECTIONS_KEY, ['asked' => false]],
             [RenameMoveList::LIST_KEY, ['old_path' => $second, 'new_path' => $folder . '/Season 02/Firefly (2002) - S02E01.mkv']],
@@ -321,6 +324,7 @@ final class MoveEpisodesIntoSeasonFoldersTest extends TestCase
             new NamingFormats($config),
             self::createStub(TemplateContextSource::class),
             $policy,
+            $this->fileRecords(),
         );
     }
 
@@ -333,5 +337,16 @@ final class MoveEpisodesIntoSeasonFoldersTest extends TestCase
         file_put_contents($path, 'x');
 
         return $path;
+    }
+
+    public function testWhatSonarrRecordsForAnEpisodeIsKeptBeforeItMoves(): void
+    {
+        $video = $this->file('/tv/Firefly (2002)/Firefly (2002) - S01E01.mkv');
+
+        $this->assertRecordsAreKeptBeforeTheRename(
+            [$video => $this->series . '/Firefly (2002)/Season 01/Firefly (2002) - S01E01.mkv'],
+            RenamedFilePlace::Held,
+            fn() => $this->task()->processItem(new TaskRunFile($video)),
+        );
     }
 }

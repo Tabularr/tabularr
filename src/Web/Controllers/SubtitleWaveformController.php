@@ -65,7 +65,7 @@ final class SubtitleWaveformController
 
             return ApiResponder::error('A media_file_id and a page are required', 400, 'validation_error');
         }
-        $located = $this->playableFileLocator->locate($mediaFileId, '[SubtitleWaveformController] waveform', allowTrashedCopy: false);
+        $located = $this->playableFileLocator->locate($mediaFileId, '[SubtitleWaveformController] waveform');
         if ($located instanceof Response) {
             return $located;
         }

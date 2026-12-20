@@ -17,6 +17,7 @@ use App\Library\Scanner\RowUpdatePublisherFactory;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaInfo\Services\SilentShareBudget;
+use App\Tasks\Execution\BackgroundTaskRoom;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\SystemTaskCount;
@@ -42,7 +43,8 @@ use Override;
  * "Detailed MediaInfo" approves. A run with no target paths is the background read: its
  * schedule starts it while files wait, it reads every such file in every library, and it ends
  * as soon as a library scan runs or waits, so the scan has the drives to itself and the next
- * run goes on where this one stopped. A run with target paths is one a person started on
+ * run goes on where this one stopped. On a server whose memory holds one run it ends the same way
+ * for another one, as {@see BackgroundTaskRoom} decides. A run with target paths is one a person started on
  * chosen files or folders, which reads those whatever the Detailed MediaInfo setting says,
  * does not stop for a scan, and tries again a file whose detailed read failed before.
  *
@@ -60,6 +62,7 @@ class ReadDetailedMediaInfoSystemTask implements ExecutableTask
         private readonly MediaInfoRepository $mediainfoRepository,
         private readonly MediaInfoService $mediainfoService,
         private readonly ActiveLibraryScans $scans,
+        private readonly BackgroundTaskRoom $room,
         private readonly RowUpdatePublisherFactory $publishers,
         private readonly ResultHandler $resultHandler,
         private readonly UnreachableRootGuard $rootGuard,
@@ -134,12 +137,15 @@ class ReadDetailedMediaInfoSystemTask implements ExecutableTask
 
             return [];
         };
-        $stopRequested = function () use ($reporter, $chosen, &$stopped): bool {
+        $stopRequested = function () use ($reporter, $chosen, $context, &$stopped): bool {
             if ($stopped === '' && $reporter->isCancelRequested()) {
                 $stopped = 'canceled';
             }
             if ($stopped === '' && !$chosen && $this->scanIsActive()) {
                 $stopped = 'scan';
+            }
+            if ($stopped === '' && $this->room->mustEnd($context->getTaskKey(), (int) $context->getJobId(), $context->getOrigin())) {
+                $stopped = 'memory';
             }
 
             return $stopped !== '';
@@ -202,7 +208,11 @@ class ReadDetailedMediaInfoSystemTask implements ExecutableTask
         // The files read of those the run reached, and those that failed, are its count, which the
         // results bar shows, so the line says only what else happened: a pause, the files left as
         // they are, and the shares that did not answer.
-        $message = trim(($stopped === 'scan' ? 'Paused for a library scan. The next run goes on after the scan. ' : '')
+        $message = trim(match ($stopped) {
+            'scan' => 'Paused for a library scan. The next run goes on after the scan. ',
+            'memory' => BackgroundTaskRoom::PAUSED . ' ',
+            default => '',
+        }
             . ($left === 0 ? '' : ($left === 1 ? 'The other was left as it was.' : 'The others were left as they were.')));
         $silent = $shares->silentShareSentences();
         if ($silent !== []) {

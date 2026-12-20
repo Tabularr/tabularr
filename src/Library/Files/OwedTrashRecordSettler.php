@@ -87,6 +87,7 @@ class OwedTrashRecordSettler
             return $this->dropped($record, OwedTrashSettlement::AlreadyRecorded);
         }
 
+        $this->fileTransfer->forgetFormerName($record->sourcePath, $record->trashPath);
         if (!is_file(WindowsLongPath::forPhp($record->trashPath))) {
             return $this->dropped($record, OwedTrashSettlement::NothingMoved);
         }

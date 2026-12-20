@@ -2257,6 +2257,11 @@
             "description": "Cover images and other still images stored as video tracks are removed from MKV, MP4, M4V, and MOV files. Each file keeps its container.",
             "icon": "fa-image"
         },
+        "c5a94e17": {
+            "label": "Finish Stopped Renames",
+            "description": "Files that a stopped task left in the middle of a rename get their file names, and so do the subtitles and other files beside them. Tabularr starts it by itself.",
+            "icon": "fa-right-left"
+        },
         "c68ca265": {
             "label": "Remove Release Leftover Files",
             "description": "Files a release brought that no player or media manager reads, such as .txt, .url, and .exe files and sample videos, are moved to the trash. NFO files, subtitles, pictures, and audio files stay.",
@@ -3616,6 +3621,7 @@
         "Convert to MKV",
         "Copy",
         "Copy Address",
+        "Copy Edits",
         "Copy Formats from Radarr",
         "Copy Formats from Sonarr",
         "Copy Here",

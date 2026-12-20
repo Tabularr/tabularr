@@ -12,6 +12,12 @@ use App\Realtime\Mercure\MercureEvents;
  *
  * Seven factory methods cover the row-manipulation patterns, from a single-row replace to a
  * batched multi-row insert and remove.
+ *
+ * An event of a file that left its folder also names that folder, and the folder the file is in
+ * now when it is another folder of a library, because a table with folder rows lists the folders
+ * a change emptied or filled again, and it may hold the folder's row and none of its files. With
+ * the run's job ID the table keeps an emptied folder until that run ends, while the folder's row
+ * shows how far the run is.
  */
 final readonly class RowMutationEvent implements MercureEvent
 {
@@ -26,7 +32,33 @@ final readonly class RowMutationEvent implements MercureEvent
         private array     $mediaFileIds,
         private ?int      $oldMediaFileId,
         private ?string   $scanJobId,
+        private ?int      $taskJobId = null,
+        private ?string   $leftFolder = null,
+        private ?string   $newFolder = null,
     ) {}
+
+    /**
+     * The same event with the task run whose change it is, and the folders the file left and came
+     * to. A folder whose name is not UTF-8 is left out, because JSON holds no such text.
+     */
+    public function ofRun(?int $taskJobId, ?string $leftFolder = null, ?string $newFolder = null): self
+    {
+        return new self(
+            $this->action,
+            $this->mediaFileId,
+            $this->mediaFileIds,
+            $this->oldMediaFileId,
+            $this->scanJobId,
+            $taskJobId !== null && $taskJobId > 0 ? $taskJobId : null,
+            self::sendable($leftFolder),
+            self::sendable($newFolder),
+        );
+    }
+
+    private static function sendable(?string $folder): ?string
+    {
+        return $folder !== null && $folder !== '' && mb_check_encoding($folder, 'UTF-8') ? $folder : null;
+    }
 
     // Single-row factories.
 
@@ -108,6 +140,9 @@ final readonly class RowMutationEvent implements MercureEvent
             'media_file_ids'    => $this->mediaFileIds,
             'old_media_file_id' => $this->oldMediaFileId,
             'scan_job_id'       => $this->scanJobId,
+            'task_job_id'       => $this->taskJobId,
+            'left_folder'       => $this->leftFolder,
+            'new_folder'        => $this->newFolder,
             'timestamp'         => date(DATE_ATOM),
         ];
     }

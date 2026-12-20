@@ -1489,6 +1489,7 @@ class TaskJobLifecycleRepository implements JobCancelRequests
         }
         if ($rowsAffected > 0) {
             $this->noteUnfinishedFirstScan($jobId, JobLifecycle::Canceled->value);
+            $this->taskEnds->ended($jobId, JobLifecycle::Canceled->value);
         }
 
         // The killed worker never reaches its own terminal sweep, so the cancel sweeps here.

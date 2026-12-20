@@ -129,7 +129,7 @@ bulk deletion guard allows, the tables keep their libraries, config.json as it w
 `temp/` is the app's scratch and nothing else: mediainfo and ffprobe list files, command
 wrappers, the small things nothing installs anywhere. A task's media output does not go
 here. It is written beside the file it will replace, in a hidden `.tmp/` directory in that
-file's own folder (`<source dir>/.tmp/<stem>.<8 hex>.<ext>`), which is what makes the
+file's own folder (`<source dir>/.tmp/.<stem>.<8 hex>.<ext>`), which is what makes the
 install a rename instead of a cross-device copy. On the `.deb`, in Docker and under the
 Windows service the data root and the media mount are different filesystems by
 construction, so a `<data root>/temp` default would copy every finished file across devices

@@ -6,28 +6,34 @@ namespace Tests\Unit\Tasks\Batch\Processors;
 
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Files\FileTransfer;
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\ProcessIdentity;
-use App\Core\Process\ProcessPresence;
+use App\Core\Process\RuntimeProcessContext;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Rename\NameTradeMember;
 use App\Library\Rename\OwedSidecarMoveRepository;
 use App\Library\Rename\OwedSidecarMoves;
-use App\Library\Rename\SidecarFiles;
 use App\Library\Rename\SidecarMove;
+use App\Library\Rename\StoppedRename;
+use App\MediaManager\UnfinishedManagerRenames;
 use App\Tasks\Batch\Processors\StoppedMoveLibraryRows;
 use App\Tasks\Batch\Processors\StoppedMoveUpdates;
+use App\Tasks\Batch\Processors\StoppedRunRecord;
 use App\Tasks\Batch\Processors\StoppedSidecarMoves;
 use App\Tasks\Batch\Results\MediaMutationFact;
 use App\Tasks\Execution\History\JobListedFileRepository;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Results\TaskResultRepository;
 use App\Tasks\User\Rename\RenameMoveList;
 use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
-use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\FileTransferFactory;
+use Tests\Support\Library\FinishesStoppedRenames;
 use Tests\Support\Library\OwedNameTradesFactory;
 use Tests\Support\Tasks\CreatesMigratedJobDatabase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -41,6 +47,7 @@ final class StoppedSidecarMovesTest extends TestCase
 {
     use CreatesTemporaryDirectories;
     use CreatesMigratedJobDatabase;
+    use FinishesStoppedRenames;
 
     /** No process has this pid, as the worker a person ended has none. */
     private const int GONE = 0;
@@ -48,13 +55,14 @@ final class StoppedSidecarMovesTest extends TestCase
     private string $folder;
     private OwedSidecarMoveRepository $owed;
     private TaskResultRepository $results;
+    private RuntimeProcessContext $process;
     private ?OwedNameTradesFactory $trades = null;
 
     #[\Override]
     protected function setUp(): void
     {
         $this->createJobDatabase();
-        $this->owed = new OwedSidecarMoveRepository($this->library, $this->logger, new SqliteRunnerFactory(), new \App\Library\Owed\OwedWorkLedger($this->library, $this->logger, new SqliteRunnerFactory()));
+        $this->owed = new OwedSidecarMoveRepository($this->library, $this->logger, new SqliteRunnerFactory(), new \App\Library\Owed\OwedWorkLedger($this->library, $this->logger, new SqliteRunnerFactory()), new \App\Library\Rename\OwedRenameRows($this->library, $this->logger, new SqliteRunnerFactory(), $this->process = new RuntimeProcessContext(), new \App\Core\Files\VolumeIdentity()));
         $this->results = new TaskResultRepository($this->library, new SqliteRunnerFactory(), $this->logger, new JobListedFileRepository($this->library, new SqliteRunnerFactory(), $this->logger));
         $this->folder = $this->createTemporaryDirectory('stopped-sidecars') . '/Season 01';
         mkdir($this->folder);
@@ -71,7 +79,7 @@ final class StoppedSidecarMovesTest extends TestCase
         $this->files(['Show - S01E01 New.mkv', 'Show - S01E01 Old.en.srt', 'Show - S01E01 Old.nfo', 'Show - S01E01 Old-thumb.jpg']);
         $this->writtenDown('Show - S01E01 Old', 'Show - S01E01 New', ['.en.srt', '.nfo', '-thumb.jpg']);
 
-        $moved = $this->recovery()->finish();
+        $moved = self::followed($this->recovery()->finish());
 
         self::assertSame(3, $moved);
         self::assertSame(['Show - S01E01 New-thumb.jpg', 'Show - S01E01 New.en.srt', 'Show - S01E01 New.mkv', 'Show - S01E01 New.nfo'], $this->names());
@@ -85,7 +93,7 @@ final class StoppedSidecarMovesTest extends TestCase
         // This process wrote it and runs, as a run between its video and its sidecars does.
         $this->writtenDown('Show - S01E01 Old', 'Show - S01E01 New', ['.en.srt'], ProcessIdentity::current());
 
-        $moved = (new StoppedSidecarMoves($this->owed, FileTransferFactory::sidecarFiles(), FileTransferFactory::sameDevice(), $this->results, self::createStub(StoppedMoveLibraryRows::class), new ResultHandler($this->logger), $this->logger, self::createStub(StoppedMoveUpdates::class), (new \Tests\Support\Library\OwedNameTradesFactory())->stopped(self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class))))->finish();
+        $moved = self::followed($this->recovery()->finish());
 
         self::assertSame(0, $moved);
         self::assertSame(['Show - S01E01 New.mkv', 'Show - S01E01 Old.en.srt'], $this->names());
@@ -97,7 +105,7 @@ final class StoppedSidecarMovesTest extends TestCase
         $this->files(['Show - S01E01 Old.mkv', 'Show - S01E01 Old.en.srt']);
         $this->writtenDown('Show - S01E01 Old', 'Show - S01E01 New', ['.en.srt']);
 
-        self::assertSame(0, $this->recovery()->finish());
+        self::assertSame(0, self::followed($this->recovery()->finish()));
 
         self::assertSame(['Show - S01E01 Old.en.srt', 'Show - S01E01 Old.mkv'], $this->names());
         self::assertSame(0, $this->rows());
@@ -109,7 +117,7 @@ final class StoppedSidecarMovesTest extends TestCase
         file_put_contents($this->folder . '/Show - S01E01 New.en.srt', 'another subtitle');
         $this->writtenDown('Show - S01E01 Old', 'Show - S01E01 New', ['.en.srt', '.nfo']);
 
-        self::assertSame(1, $this->recovery()->finish());
+        self::assertSame(1, self::followed($this->recovery()->finish()));
 
         self::assertSame(['Show - S01E01 New.en.srt', 'Show - S01E01 New.mkv', 'Show - S01E01 New.nfo', 'Show - S01E01 Old.en.srt'], $this->names());
         self::assertSame('another subtitle', file_get_contents($this->folder . '/Show - S01E01 New.en.srt'));
@@ -121,7 +129,7 @@ final class StoppedSidecarMovesTest extends TestCase
         $this->files(['Show - S01E01 New.mkv', 'Show - S01E01 Old.mkv', 'Show - S01E01 Old.en.srt']);
         $this->writtenDown('Show - S01E01 Old', 'Show - S01E01 New', ['.en.srt']);
 
-        self::assertSame(0, $this->recovery()->finish());
+        self::assertSame(0, self::followed($this->recovery()->finish()));
 
         self::assertSame(['Show - S01E01 New.mkv', 'Show - S01E01 Old.en.srt', 'Show - S01E01 Old.mkv'], $this->names());
         self::assertSame(0, $this->rows());
@@ -130,11 +138,40 @@ final class StoppedSidecarMovesTest extends TestCase
     public function testAFolderThatIsNotThereKeepsTheRowForALaterRun(): void
     {
         $this->writtenDown('Show - S01E01 Old', 'Show - S01E01 New', ['.en.srt']);
+        $this->diskIsAway();
+
+        self::assertSame(0, self::followed($this->recovery()->finish()));
+        self::assertSame(0, self::followed($this->recovery(now: self::NOW + 400 * 86_400)->finish()));
+
+        self::assertSame(1, $this->rows(), 'a share that is not mounted now is asked again for as long as it takes');
+    }
+
+    /** A person who deletes the title's folder leaves nothing to finish, and the disk it was on says so. */
+    public function testAFolderThatIsGoneForGoodEndsTheRow(): void
+    {
+        $this->writtenDown('Show - S01E01 Old', 'Show - S01E01 New', ['.en.srt']);
+        file_put_contents(dirname($this->folder) . '/another title', '');
         rmdir($this->folder);
 
-        self::assertSame(0, $this->recovery()->finish());
+        self::assertSame([], $this->recovery()->finish());
 
-        self::assertSame(1, $this->rows(), 'a share that is not mounted now is asked again later');
+        self::assertSame(0, $this->rows());
+    }
+
+    /** A row whose next attempt is not due stays as it is for the task that looks every few seconds, and a run of a task tries it. */
+    public function testTheNextAttemptBeginsWhenItIsDue(): void
+    {
+        $this->files(['Show - S01E01 New.mkv', 'Show - S01E01 Old.en.srt']);
+        $this->writtenDown('Show - S01E01 Old', 'Show - S01E01 New', ['.en.srt']);
+        $held = FileTransferFactory::refusingToRenameFrom($this->folder . '/Show - S01E01 Old.en.srt');
+
+        $first = $this->recovery($held)->finish(dueOnly: true);
+        $early = $this->recovery($held, now: self::NOW + 29)->finish(dueOnly: true);
+        $second = $this->recovery($held, now: self::NOW + 30)->finish(dueOnly: true);
+
+        self::assertSame([[true], [], [false]], array_map(static fn(array $renames): array => array_map(static fn(StoppedRename $rename): bool => $rename->isNews, $renames), [$first, $early, $second]), 'the same reason is told once');
+        self::assertSame([], $this->recovery(now: self::NOW + 89)->finish(dueOnly: true));
+        self::assertSame(1, self::followed($this->recovery(now: self::NOW + 89)->finish()));
     }
 
     /**
@@ -144,14 +181,14 @@ final class StoppedSidecarMovesTest extends TestCase
     public function testTheFirstRunThatCannotFinishARowSaysWhichSidecarsWaitAndWhy(): void
     {
         $this->writtenDown('Show - S01E01 Old', 'Show - S01E01 New', ['.en.srt', '.nfo']);
-        rmdir($this->folder);
+        $this->diskIsAway();
 
         $this->recovery()->finish();
         $this->recovery(now: self::NOW + 86_400)->finish();
 
-        $waiting = array_values(array_filter($this->logger->messagesAt(LogLevel::Info), static fn(string $line): bool => str_contains($line, 'later run')));
+        $waiting = array_values(array_filter($this->logger->messagesAt(LogLevel::Info), static fn(string $line): bool => str_contains($line, 'tries again by itself')));
         self::assertCount(1, $waiting);
-        self::assertStringContainsString('because the folder ' . $this->folder . ' cannot be read now', $waiting[0]);
+        self::assertStringContainsString('because the folder ' . PathNormalizer::forDisplay($this->folder) . ' is not there now', $waiting[0]);
         self::assertStringContainsString($this->folder . '/Show - S01E01 Old.en.srt', $waiting[0]);
         self::assertStringContainsString($this->folder . '/Show - S01E01 Old.nfo', $waiting[0]);
     }
@@ -163,19 +200,9 @@ final class StoppedSidecarMovesTest extends TestCase
 
         $this->recovery(FileTransferFactory::refusingToRenameFrom($this->folder . '/Show - S01E01 Old.en.srt'))->finish();
 
-        $waiting = array_values(array_filter($this->logger->messagesAt(LogLevel::Info), static fn(string $line): bool => str_contains($line, 'later run')));
+        $waiting = array_values(array_filter($this->logger->messagesAt(LogLevel::Info), static fn(string $line): bool => str_contains($line, 'tries again by itself')));
         self::assertCount(1, $waiting);
-        self::assertStringContainsString('because a sidecar could not be moved now', $waiting[0]);
-    }
-
-    public function testAHandedOverRowThatWaitsForTheMediaManagerSaysNothingAtInfo(): void
-    {
-        $this->files(['Show - S01E01 Old.mkv', 'Show - S01E01 Old.en.srt']);
-        $this->writtenDown('Show - S01E01 Old', 'Show - S01E01 New', ['.en.srt'], new ProcessIdentity(0, OwedSidecarMoves::HANDED_OVER));
-
-        $this->recovery()->finish();
-
-        self::assertSame([], array_values(array_filter($this->logger->messagesAt(LogLevel::Info), static fn(string $line): bool => str_contains($line, 'later run'))));
+        self::assertStringContainsString('because another program holds ' . PathNormalizer::forDisplay($this->folder . '/Show - S01E01 Old.en.srt') . ' open. ', $waiting[0]);
     }
 
     public function testTwoRunsThatStartAtOnceMakeTheMovesOnce(): void
@@ -183,7 +210,7 @@ final class StoppedSidecarMovesTest extends TestCase
         $this->files(['Show - S01E01 New.mkv', 'Show - S01E01 Old.en.srt']);
         $this->writtenDown('Show - S01E01 Old', 'Show - S01E01 New', ['.en.srt']);
 
-        self::assertSame([1, 0], [$this->recovery()->finish(), $this->recovery()->finish()]);
+        self::assertSame([1, 0], [self::followed($this->recovery()->finish()), self::followed($this->recovery()->finish())]);
         self::assertSame(['Show - S01E01 New.en.srt', 'Show - S01E01 New.mkv'], $this->names());
     }
 
@@ -197,7 +224,7 @@ final class StoppedSidecarMovesTest extends TestCase
         $written = $this->owed->write($this->folder . '/Show - S01E09.mkv', $other . '/Show - S02E01.mkv', [new SidecarMove($this->folder . '/Show - S01E09.en.srt', $other . '/Show - S02E01.en.srt')], new ProcessIdentity(self::GONE, ''), 1_800_000_000);
         self::assertTrue($written->isSuccess());
 
-        self::assertSame(1, $this->recovery()->finish());
+        self::assertSame(1, self::followed($this->recovery()->finish()));
 
         self::assertSame([], $this->names());
         self::assertFileExists($other . '/Show - S02E01.en.srt');
@@ -209,11 +236,12 @@ final class StoppedSidecarMovesTest extends TestCase
         $this->files(['Show - S01E01 New.mkv', 'Show - S01E01 New.nfo', 'Show - S01E01 Old.en.srt']);
         $old = $this->folder . '/Show - S01E01 Old';
         $new = $this->folder . '/Show - S01E01 New';
+        $this->db->exec("UPDATE jobs SET task_key = 'ee3206ea', status = 'canceled' WHERE id = 1");
         // The stopped run of job 1 wrote the video's move for Undo and moved the NFO file before it ended.
         self::assertTrue($this->results->appendToGroupList(1, RenameMoveList::GROUP_KEY, RenameMoveList::LIST_KEY, ['old_path' => $old . '.mkv', 'new_path' => $new . '.mkv'])->isSuccess());
         $this->writtenDown('Show - S01E01 Old', 'Show - S01E01 New', ['.nfo', '.en.srt']);
 
-        self::assertSame(1, $this->recovery()->finish());
+        self::assertSame(2, self::followed($this->recovery()->finish()));
         $this->recovery()->finish();
 
         $list = $this->results->findGroupValues(1, RenameMoveList::GROUP_KEY);
@@ -236,11 +264,11 @@ final class StoppedSidecarMovesTest extends TestCase
             ? Result::fileSystemFailure('The file is in use by another program.')
             : FileTransferFactory::sameDevice()->rename($from, $to));
 
-        self::assertSame(1, $this->recovery($refusing)->finish());
+        self::assertSame(1, self::followed($this->recovery($refusing)->finish()));
         self::assertSame(['Show - S01E01 New.mkv', 'Show - S01E01 New.nfo', 'Show - S01E01 Old.en.srt'], $this->names());
         self::assertSame(1, $this->rows(), 'the row stays for the subtitle that did not move');
 
-        self::assertSame(1, $this->recovery()->finish());
+        self::assertSame(2, self::followed($this->recovery()->finish()));
         self::assertSame(['Show - S01E01 New.en.srt', 'Show - S01E01 New.mkv', 'Show - S01E01 New.nfo'], $this->names());
         self::assertSame(0, $this->rows());
     }
@@ -265,14 +293,14 @@ final class StoppedSidecarMovesTest extends TestCase
 
         try {
             self::assertSame('ready', trim((string) fgets($pipes[1])));
-            self::assertSame(0, $this->recovery()->finish());
+            self::assertSame(0, self::followed($this->recovery()->finish()));
         } finally {
             proc_terminate($holder);
             proc_close($holder);
         }
         self::assertSame(1, $this->rows());
 
-        self::assertSame(1, $this->recovery()->finish());
+        self::assertSame(1, self::followed($this->recovery()->finish()));
         self::assertSame(['Show - S01E01 New.en.srt', 'Show - S01E01 New.mkv'], $this->names());
         self::assertSame(0, $this->rows());
     }
@@ -283,58 +311,71 @@ final class StoppedSidecarMovesTest extends TestCase
         $this->files(['Show - S01E01 NEW.mkv', 'show - s01e01 new.en.srt']);
         $this->writtenDown('show - s01e01 new', 'Show - S01E01 NEW', ['.en.srt']);
 
-        self::assertSame(1, $this->recovery()->finish());
+        self::assertSame(1, self::followed($this->recovery()->finish()));
 
         self::assertSame(['Show - S01E01 NEW.en.srt', 'Show - S01E01 NEW.mkv'], $this->names());
         self::assertSame(0, $this->rows());
     }
 
-    public function testARowWhoseFolderIsMissingForThirtyDaysIsDroppedWithAWarningThatNamesItsSidecars(): void
-    {
-        $this->writtenDown('Show - S01E01 Old', 'Show - S01E01 New', ['.en.srt', '.nfo']);
-        rmdir($this->folder);
-        $day = 86_400;
-
-        $this->recovery(now: self::NOW)->finish();
-        $this->recovery(now: self::NOW + 29 * $day)->finish();
-        self::assertSame(1, $this->rows(), 'a share that is away for 29 days keeps its sidecars');
-        $this->recovery(now: self::NOW + 30 * $day)->finish();
-
-        self::assertSame(0, $this->rows(), 'a folder that is gone for 30 days is gone for good');
-        $warnings = array_values(array_filter($this->logger->messagesAt(LogLevel::Warning), static fn(string $line): bool => str_contains($line, '30 days')));
-        self::assertCount(1, $warnings);
-        self::assertStringContainsString($this->folder . '/Show - S01E01 Old.en.srt', $warnings[0]);
-        self::assertStringContainsString($this->folder . '/Show - S01E01 Old.nfo', $warnings[0]);
-    }
-
-    public function testTheThirtyDaysCountFromTheFirstRunThatCouldNotFinishTheRow(): void
-    {
-        // Written long ago, and the first run since finds the share away.
-        $this->writtenDown('Show - S01E01 Old', 'Show - S01E01 New', ['.en.srt']);
-        rmdir($this->folder);
-
-        $this->recovery(now: self::NOW + 90 * 86_400)->finish();
-
-        self::assertSame(1, $this->rows());
-    }
-
     /**
-     * A media manager that did not answer may still rename the video after the run stopped waiting,
-     * so a row the run handed over waits while the video has its old name, and the sidecars follow
-     * once the video has its new one.
+     * A command that a run sent before it was stopped stays with Sonarr or Radarr, so the sidecars wait
+     * while it is left, whether the run handed the row over or its process ended, and once none is left
+     * the video decides: it has its new name, or it keeps the old one and its sidecars stay.
      */
-    public function testAHandedOverRowWaitsForTheMediaManagerToRenameTheVideo(): void
+    #[TestWith([0, OwedSidecarMoves::HANDED_OVER, false, true])]
+    #[TestWith([0, '', true, true])]
+    #[TestWith([0, '', true, false])]
+    public function testTheSidecarsWaitWhileTheMediaManagerMayStillRenameTheVideo(int $pid, string $mark, bool $byMediaManager, bool $isRenamed): void
     {
         $this->files(['Show - S01E01 Old.mkv', 'Show - S01E01 Old.en.srt']);
-        $this->writtenDown('Show - S01E01 Old', 'Show - S01E01 New', ['.en.srt'], new ProcessIdentity(0, OwedSidecarMoves::HANDED_OVER));
+        $this->writtenDown('Show - S01E01 Old', 'Show - S01E01 New', ['.en.srt'], new ProcessIdentity($pid, $mark), $byMediaManager);
+        $why = 'Lab Sonarr has not finished the rename of the files yet';
+        $manager = self::createStub(UnfinishedManagerRenames::class);
+        $manager->method('whyWait')->willReturnOnConsecutiveCalls($why, null);
 
-        self::assertSame(0, $this->recovery()->finish());
-        self::assertSame(1, $this->rows(), 'the media manager may still rename it');
-        rename($this->folder . '/Show - S01E01 Old.mkv', $this->folder . '/Show - S01E01 New.mkv');
+        $waits = $this->recovery(managerRenames: $manager)->finish();
+        self::assertSame([$why], array_map(static fn(StoppedRename $rename): ?string => $rename->why, $waits));
+        self::assertSame(1, $this->rows());
 
-        self::assertSame(1, $this->recovery()->finish());
-        self::assertSame(['Show - S01E01 New.en.srt', 'Show - S01E01 New.mkv'], $this->names());
+        if ($isRenamed) {
+            rename($this->folder . '/Show - S01E01 Old.mkv', $this->folder . '/Show - S01E01 New.mkv');
+        }
+        self::assertSame($isRenamed ? 1 : 0, self::followed($this->recovery(managerRenames: $manager)->finish()));
+        $name = $isRenamed ? 'New' : 'Old';
+        self::assertSame(['Show - S01E01 ' . $name . '.en.srt', 'Show - S01E01 ' . $name . '.mkv'], $this->names());
         self::assertSame(0, $this->rows());
+    }
+
+    /** A rename that Tabularr makes itself is no media manager's, so nobody is asked. */
+    public function testNoMediaManagerIsAskedAboutARenameTabularrMakes(): void
+    {
+        $this->files(['Show - S01E01 Old.mkv', 'Show - S01E01 Old.en.srt']);
+        $this->writtenDown('Show - S01E01 Old', 'Show - S01E01 New', ['.en.srt']);
+        $manager = $this->createMock(UnfinishedManagerRenames::class);
+        $manager->expects(self::never())->method('whyWait');
+
+        $this->recovery(managerRenames: $manager)->finish();
+
+        self::assertSame(0, $this->rows());
+    }
+
+    /** A run stopped while it copied a subtitle to another folder leaves it at both paths, and it ends at the new one alone. */
+    public function testASidecarThatIsAtBothPathsEndsAtTheNewOne(): void
+    {
+        $other = dirname($this->folder) . '/Season 02';
+        mkdir($other);
+        file_put_contents($other . '/Show - S02E01.mkv', 'video');
+        $this->files(['Show - S01E09.en.srt']);
+        $from = $this->folder . '/Show - S01E09.en.srt';
+        copy($from, $other . '/Show - S02E01.en.srt');
+        touch($from, 1_700_000_000);
+        touch($other . '/Show - S02E01.en.srt', 1_700_000_000);
+        self::assertTrue($this->owed->write($this->folder . '/Show - S01E09.mkv', $other . '/Show - S02E01.mkv', [new SidecarMove($from, $other . '/Show - S02E01.en.srt')], new ProcessIdentity(self::GONE, ''), self::NOW)->isSuccess());
+
+        self::assertSame(1, self::followed($this->recovery(FileTransferFactory::crossDevice())->finish()));
+
+        self::assertSame([], $this->names());
+        self::assertSame('Show - S01E09.en.srt', file_get_contents($other . '/Show - S02E01.en.srt'));
     }
 
     public function testTheLibraryRowsOfTheVideoAndEachSidecarFollowTheirFiles(): void
@@ -383,11 +424,11 @@ final class StoppedSidecarMovesTest extends TestCase
         });
         $sent = [];
         $updates = $this->createMock(StoppedMoveUpdates::class);
-        $updates->expects(self::once())->method('send')->willReturnCallback(static function (array $changes, array $facts, bool $askMediaServers, int $jobId) use (&$sent): void {
-            $sent = [$changes, count($facts), $askMediaServers, $jobId];
+        $updates->expects(self::once())->method('send')->willReturnCallback(static function (array $changes, array $facts, int $jobId) use (&$sent): void {
+            $sent = [$changes, count($facts), $jobId];
         });
 
-        $this->recovery(libraryRows: $rows, updates: $updates)->finish(askMediaServers: true, jobId: 42);
+        $this->recovery(libraryRows: $rows, updates: $updates)->finish(jobId: 42);
 
         self::assertSame([
             [
@@ -396,7 +437,6 @@ final class StoppedSidecarMovesTest extends TestCase
                 ['kind' => 'folder', 'oldPath' => $old . '.trickplay', 'newPath' => $new . '.trickplay'],
             ],
             3,
-            true,
             42,
         ], $sent, 'The video, the subtitle, and the picture in the folder each had their library row follow.');
         self::assertFileExists($new . '.trickplay/0.jpg');
@@ -409,7 +449,26 @@ final class StoppedSidecarMovesTest extends TestCase
         $updates = $this->createMock(StoppedMoveUpdates::class);
         $updates->expects(self::never())->method('send');
 
-        $this->recovery(updates: $updates)->finish(askMediaServers: true);
+        $this->recovery(updates: $updates)->finish();
+    }
+
+    /** A person who turned Ask Connections to Rescan off for the run that was stopped has no connection asked for it later. */
+    public function testAStoppedRunThatAsksNoConnectionsHasNoneAsked(): void
+    {
+        $this->files(['Show - S01E01 New.mkv', 'Show - S01E01 Old.en.srt', 'Show - S01E02 New.mkv', 'Show - S01E02 Old.en.srt']);
+        $this->process->beginRun(1, false);
+        $this->writtenDown('Show - S01E01 Old', 'Show - S01E01 New', ['.en.srt']);
+        $this->process->beginRun(2, true);
+        $this->writtenDown('Show - S01E02 Old', 'Show - S01E02 New', ['.en.srt']);
+        $sent = [];
+        $updates = $this->createMock(StoppedMoveUpdates::class);
+        $updates->expects(self::once())->method('send')->willReturnCallback(static function (array $changes) use (&$sent): void {
+            $sent = array_column($changes, 'oldPath');
+        });
+
+        self::assertSame(2, self::followed($this->recovery(updates: $updates)->finish()));
+
+        self::assertSame([$this->folder . '/Show - S01E02 Old.mkv', $this->folder . '/Show - S01E02 Old.en.srt'], $sent);
     }
 
     /**
@@ -425,7 +484,7 @@ final class StoppedSidecarMovesTest extends TestCase
         $this->writtenDown('Show - S01E02 Old', 'Show - S01E02 New', ['.nfo']);
         $recovery = $this->recovery(FileTransferFactory::refusingToRenameFrom($this->folder . '/Show - S01E02 Old.nfo'));
 
-        self::assertSame(0, $recovery->finish());
+        self::assertSame(0, self::followed($recovery->finish()));
 
         $one = $this->folder . '/Show - S01E01 ';
         self::assertSame([$one . 'Old.mkv', $one . 'New.mkv', $one . 'Old.en.srt', $one . 'New.en.srt', $this->folder . '/Show - S01E02 Old.nfo'], $recovery->leftOut());
@@ -510,23 +569,235 @@ final class StoppedSidecarMovesTest extends TestCase
         self::assertSame(0, $this->trades->count());
     }
 
+    /**
+     * A run can be stopped after Sonarr renamed one video of a trade and before its subtitle followed, which
+     * leaves a row of the subtitle beside the trade's. The subtitle is moved first, so the name it has is free
+     * for the other video's, and no library row follows until the trade has ended, because the library still
+     * lists the other video at the new path.
+     */
+    public function testTheSubtitleOfAVideoInAStoppedTradeMovesFirstAndTheLibraryFollowsTheTrade(): void
+    {
+        $stem = fn(int $number): string => $this->folder . '/Show - S01E0' . $number;
+        $this->files(['Show - S01E01.mkv', 'Show - S01E01.en.srt', 'Show - S01E02.mkv', 'Show - S01E02.en.srt']);
+        $subtitle = static fn(int $from, int $to): SidecarMove => new SidecarMove($stem($from) . '.en.srt', $stem($to) . '.en.srt');
+        $this->trades = new OwedNameTradesFactory();
+        $transfer = FileTransferFactory::stoppingAfterMoves(3);
+        try {
+            $carried = $this->trades->trades($transfer)->carryOut(
+                [new NameTradeMember($stem(1) . '.mkv', $stem(2) . '.mkv', false, expected: [$subtitle(1, 2)]), new NameTradeMember($stem(2) . '.mkv', $stem(1) . '.mkv', false, expected: [$subtitle(2, 1)])],
+                static fn(): Result => $transfer->rename($stem(2) . '.mkv', $stem(1) . '.mkv'),
+            );
+            self::assertTrue($carried->isFailure(), 'The run goes on.');
+            // @phpstan-ignore catch.swallowedException (the throw stands in for a process that ends at this step)
+        } catch (\RuntimeException $stop) {
+            self::assertStringContainsString('The run stopped', $stop->getMessage());
+        }
+        $this->tradeHasNoProcess();
+        $this->writtenDown('Show - S01E02', 'Show - S01E01', ['.en.srt'], byMediaManager: true);
+        $rows = self::createMock(StoppedMoveLibraryRows::class);
+        $rows->expects(self::never())->method('follow');
+        $rows->expects(self::once())->method('followAll')->with([
+            $stem(1) . '.mkv' => $stem(2) . '.mkv',
+            $stem(2) . '.mkv' => $stem(1) . '.mkv',
+            $stem(1) . '.en.srt' => $stem(2) . '.en.srt',
+            $stem(2) . '.en.srt' => $stem(1) . '.en.srt',
+        ])->willReturn([]);
+
+        $this->recovery(libraryRows: $rows)->finish();
+
+        foreach ([1 => 2, 2 => 1] as $from => $to) {
+            self::assertSame('Show - S01E0' . $from . '.mkv', file_get_contents($stem($to) . '.mkv'));
+            self::assertSame('Show - S01E0' . $from . '.en.srt', file_get_contents($stem($to) . '.en.srt'));
+        }
+        self::assertSame(0, $this->trades?->count());
+    }
+
+    /**
+     * A run of a trade that ended in error left its rows, a pass that finished it was stopped before its
+     * row went, and the next pass moves no library row a second time while it still tells the connections.
+     */
+    public function testAPassThatIsStoppedBeforeItToldTheConnectionsLeavesThatToTheNextOne(): void
+    {
+        $path = fn(int $number): string => $this->folder . '/Show - S01E0' . $number . '.mkv';
+        $this->stoppedTrade([1 => 2, 2 => 1], 2);
+        $rows = self::createMock(StoppedMoveLibraryRows::class);
+        $rows->expects(self::once())->method('followAll')->willReturn([]);
+        $updates = self::createStub(StoppedMoveUpdates::class);
+        $sent = 0;
+        $updates->method('send')->willReturnCallback(static function () use (&$sent): void {
+            if (++$sent === 1) {
+                // @phpstan-ignore throw.outsideBootstrap (the throw stands in for a process that ends at this step)
+                throw new \RuntimeException('The pass stopped');
+            }
+        });
+        try {
+            $this->recovery(libraryRows: $rows, updates: $updates)->finish();
+            self::fail('The pass goes on');
+            // @phpstan-ignore catch.swallowedException (the throw stands in for a process that ends at this step)
+        } catch (\RuntimeException) {
+            self::assertSame(1, $this->trades?->count());
+        }
+        $this->tradeHasNoProcess();
+
+        $this->recovery(libraryRows: $rows, updates: $updates)->finish();
+
+        self::assertSame([2, 0], [$sent, $this->trades?->count()]);
+        self::assertSame(['Show - S01E02.mkv', 'Show - S01E01.mkv'], [file_get_contents($path(1)), file_get_contents($path(2))]);
+    }
+
+    /** Undo of a stopped run puts back what happened: the names that were traded, and what went along with them. */
+    public function testTheListForUndoOfTheStoppedRunSaysWhatHappened(): void
+    {
+        $path = fn(int $number, string $ending = '.mkv'): string => $this->folder . '/Show - S01E0' . $number . $ending;
+        $this->db->exec("UPDATE jobs SET task_key = 'ee3206ea', status = 'canceled' WHERE id = 1");
+        foreach ([1 => 2, 2 => 1] as $from => $to) {
+            self::assertTrue($this->results->appendToGroupList(1, RenameMoveList::GROUP_KEY, RenameMoveList::LIST_KEY, ['old_path' => $path($from), 'new_path' => $path($to), 'item_id' => 70 + $from])->isSuccess());
+        }
+        $this->files(['Show - S01E01.en.srt']);
+        $this->stoppedTrade([1 => 2, 2 => 1], 3, 1);
+
+        $renames = $this->recovery()->finish();
+
+        self::assertSame([[1, [$path(1) => $path(2), $path(2) => $path(1)], 1, null]], array_map(static fn(StoppedRename $rename): array => [$rename->jobId, $rename->videos, $rename->besideCount, $rename->why], $renames));
+        $list = $this->results->findGroupValues(1, RenameMoveList::GROUP_KEY)->getValue();
+        self::assertSame([
+            ['old_path' => $path(1), 'new_path' => $path(2), 'item_id' => 71],
+            ['old_path' => $path(2), 'new_path' => $path(1), 'item_id' => 72],
+            ['old_path' => $path(1, '.en.srt'), 'new_path' => $path(2, '.en.srt'), 'sidecar_of' => $path(2)],
+        ], RenameMoveList::fromGroupValues($list));
+        self::assertSame(
+            [['old_path' => $path(1), 'new_path' => $path(2)], ['old_path' => $path(2), 'new_path' => $path(1)], ['old_path' => $path(1, '.en.srt'), 'new_path' => $path(2, '.en.srt')]],
+            $this->results->findGroupValues(1, StoppedRunRecord::GROUP_KEY)->getValue()[StoppedRunRecord::LIST_KEY] ?? null,
+        );
+    }
+
+    /** A trade that was stopped before any file was renamed gives each its name back, and Undo has nothing to put back. */
+    public function testATradeThatWentBackIsTakenOffTheListForUndo(): void
+    {
+        $path = fn(int $number): string => $this->folder . '/Show - S01E0' . $number . '.mkv';
+        $this->db->exec("UPDATE jobs SET task_key = 'ee3206ea', status = 'canceled' WHERE id = 1");
+        foreach ([1 => 2, 2 => 1] as $from => $to) {
+            self::assertTrue($this->results->appendToGroupList(1, RenameMoveList::GROUP_KEY, RenameMoveList::LIST_KEY, ['old_path' => $path($from), 'new_path' => $path($to)])->isSuccess());
+        }
+        $this->stoppedTrade([1 => 2, 2 => 1], 1, 1);
+
+        $renames = $this->recovery()->finish();
+
+        self::assertTrue($renames[0]->wentBack());
+        self::assertSame(['Show - S01E01.mkv', 'Show - S01E02.mkv'], [file_get_contents($path(1)), file_get_contents($path(2))]);
+        self::assertSame([], RenameMoveList::fromGroupValues($this->results->findGroupValues(1, RenameMoveList::GROUP_KEY)->getValue()));
+    }
+
+    /** The hidden folder is on a disk that is away, so the trade waits and says so, and goes on once the disk is back. */
+    public function testATradeWaitsForItsDisk(): void
+    {
+        $this->stoppedTrade([1 => 2, 2 => 1], 2);
+        $away = $this->folder . ' away';
+        rename($this->folder, $away);
+        $this->volumesAre('serial:of a disk that is away');
+
+        $waits = $this->recovery()->finish();
+        self::assertSame(['the folder ' . PathNormalizer::forDisplay($this->folder) . ' is not there now'], array_map(static fn(StoppedRename $rename): ?string => $rename->why, $waits));
+        self::assertSame(1, $this->trades?->count());
+        // The place of a share that is not connected is an empty folder, or holds one of the same name.
+        mkdir($this->folder);
+        self::assertStringContainsString('is on another disk than before and holds none of the files', (string) $this->recovery()->finish()[0]->why);
+        rmdir($this->folder);
+
+        // A library that a person moved to a new disk holds the files at the same path.
+        rename($away, $this->folder);
+        self::assertNull($this->recovery(now: self::NOW + 60)->finish()[0]->why);
+        self::assertSame(['Show - S01E01.mkv', 'Show - S01E02.mkv'], $this->names());
+        self::assertSame(0, $this->trades->count());
+    }
+
+    /**
+     * A person who empties the hidden folder, or who puts its file at a name by hand, ends the trade, and
+     * no file is renamed or overwritten.
+     */
+    #[TestWith([null, 'S01E01'])]
+    #[TestWith(['Show - S01E02.mkv', ''])]
+    #[TestWith(['By Hand.mkv', 'S01E01'])]
+    public function testAHiddenFolderAPersonPutRightEndsTheTrade(?string $name, string $gone): void
+    {
+        $this->stoppedTrade([1 => 2, 2 => 1], 2);
+        $hidden = (glob($this->folder . '/.*trading-names', GLOB_ONLYDIR) ?: [])[0] ?? '';
+        self::assertNotSame('', $hidden);
+        $waiting = $hidden . '/' . TempDirectoryNames::waitingNameOf('Show - S01E01.mkv');
+        $name === null ? unlink($waiting) : rename($waiting, $this->folder . '/' . $name);
+        rmdir($hidden);
+        $before = $this->names();
+
+        $renames = $this->recovery()->finish();
+
+        self::assertSame($before, $this->names());
+        self::assertSame(0, $this->trades?->count());
+        // A file that is not where the trade put it is never said to have its new file name.
+        self::assertSame($gone === '' ? [] : ['Show - ' . $gone . '.mkv'], array_map(basename(...), $renames[0]->gone ?? ['no rename']));
+        self::assertCount($gone === '' ? 2 : 1, $renames[0]->videos ?? []);
+        self::assertSame([], $this->logger->messagesAt(LogLevel::Error));
+    }
+
+    /**
+     * A trade of `$targets`, the number each file takes by the one it has, whose run was stopped after
+     * `$moves` moves.
+     *
+     * @param non-empty-array<int, int> $targets
+     */
+    private function stoppedTrade(array $targets, int $moves, int $jobId = 0): void
+    {
+        $path = fn(int $number): string => $this->folder . '/Show - S01E0' . $number . '.mkv';
+        $this->files(array_map(static fn(int $number): string => 'Show - S01E0' . $number . '.mkv', array_keys($targets)));
+        $this->trades = new OwedNameTradesFactory();
+        $this->trades->process->beginRun($jobId, true);
+        $transfer = FileTransferFactory::stoppingAfterMoves($moves);
+        $members = array_map(static fn(int $from, int $to): NameTradeMember => new NameTradeMember($path($from), $path($to), true), array_keys($targets), $targets);
+        try {
+            $carried = $this->trades->trades($transfer)->carryOut($members, static fn(int $place): Result => $transfer->rename($members[$place]->oldPath, $members[$place]->newPath));
+            self::assertTrue($carried->isFailure(), 'The run goes on.');
+            // @phpstan-ignore catch.swallowedException (the throw stands in for a process that ends at this step)
+        } catch (\RuntimeException $stop) {
+            self::assertStringContainsString('The run stopped', $stop->getMessage());
+        }
+        $this->tradeHasNoProcess();
+    }
+
+    /** The process that holds the trade is gone, and the run did not end it itself. */
+    private function tradeHasNoProcess(): void
+    {
+        self::assertTrue($this->trades?->db->exec("UPDATE scan_owed_work_items SET detail = json_set(json_remove(detail, '$.why', '$.tries', '$.retry_at', '$.unfinished_since'), '$.worker_pid', 0, '$.worker_start_mark', '') WHERE reason = 'name-trade'"));
+    }
+
+    /** The folder is gone with the disk it was on, whose place another volume has. */
+    private function diskIsAway(): void
+    {
+        rmdir($this->folder);
+        $this->volumesAre('serial:of a disk that is away');
+    }
+
+    private function volumesAre(string $volume): void
+    {
+        $volumes = "detail = json_set(detail, '$.volumes', json_object('" . $this->folder . "', '" . $volume . "'))";
+        $this->db->exec('UPDATE scan_owed_work_items SET ' . $volumes . " WHERE reason = 'sidecar-move'");
+        $this->trades?->db->exec('UPDATE scan_owed_work_items SET ' . $volumes . " WHERE reason = 'name-trade'");
+    }
+
     /** The time the tests start at, as a Unix time. */
     private const int NOW = 1_800_000_000;
 
-    private function recovery(?FileTransfer $transfer = null, ?StoppedMoveLibraryRows $libraryRows = null, int $now = self::NOW, ?StoppedMoveUpdates $updates = null): StoppedSidecarMoves
+    private function recovery(?FileTransfer $transfer = null, ?StoppedMoveLibraryRows $libraryRows = null, int $now = self::NOW, ?StoppedMoveUpdates $updates = null, ?UnfinishedManagerRenames $managerRenames = null): StoppedSidecarMoves
     {
-        return new StoppedSidecarMoves(
+        return self::stoppedRenames(
             $this->owed,
-            new SidecarFiles(FileTransferFactory::sameDevice(), new ResultHandler($this->logger), FixedLongNameConfig::policy(), $this->owed),
-            $transfer ?? FileTransferFactory::sameDevice(),
+            $this->trades ??= new OwedNameTradesFactory(),
+            $transfer,
             $this->results,
-            $libraryRows ?? self::createStub(StoppedMoveLibraryRows::class),
-            new ResultHandler($this->logger),
-            $this->logger,
-            $updates ?? self::createStub(StoppedMoveUpdates::class),
-            ($this->trades ??= new OwedNameTradesFactory())->stopped($libraryRows ?? self::createStub(StoppedMoveLibraryRows::class), $this->logger),
-            static fn(ProcessIdentity $writer): ProcessPresence => $writer->pid === self::GONE ? ProcessPresence::Gone : ProcessPresence::Running,
-            static fn(): int => $now,
+            $libraryRows,
+            $updates,
+            new StoppedRunRecord($this->results, new TaskJobRepository(new \App\Core\Utils\SystemMonotonicClock(), $this->library, new SqliteRunnerFactory(), $this->logger, new ResultHandler($this->logger), new TaskRegistry()), new TaskRegistry(), new ResultHandler($this->logger)),
+            $managerRenames,
+            logger: $this->logger,
+            now: $now,
         );
     }
 
@@ -539,10 +810,10 @@ final class StoppedSidecarMovesTest extends TestCase
     }
 
     /** @param list<string> $suffixes */
-    private function writtenDown(string $oldStem, string $newStem, array $suffixes, ?ProcessIdentity $writer = null): void
+    private function writtenDown(string $oldStem, string $newStem, array $suffixes, ?ProcessIdentity $writer = null, bool $byMediaManager = false): void
     {
         $moves = array_map(fn(string $suffix): SidecarMove => new SidecarMove($this->folder . '/' . $oldStem . $suffix, $this->folder . '/' . $newStem . $suffix), $suffixes);
-        $written = $this->owed->write($this->folder . '/' . $oldStem . '.mkv', $this->folder . '/' . $newStem . '.mkv', $moves, $writer ?? new ProcessIdentity(self::GONE, ''), 1_800_000_000);
+        $written = $this->owed->write($this->folder . '/' . $oldStem . '.mkv', $this->folder . '/' . $newStem . '.mkv', $moves, $writer ?? new ProcessIdentity(self::GONE, ''), 1_800_000_000, $byMediaManager);
         self::assertTrue($written->isSuccess());
     }
 

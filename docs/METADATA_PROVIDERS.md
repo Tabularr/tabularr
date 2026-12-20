@@ -1294,7 +1294,7 @@ alone. A key with no mark is older than the marks and counts as built by an earl
 Raising `VERSION` needs no migration. After the update, `RebuildEpisodeMatchesDuty` in the background
 runner finds the series whose map an earlier matcher built, through
 `EpisodeMapRepository::seriesMatchedBefore()`, and starts Rebuild Episode Matches, a system task that
-runs beside every other task. The task takes `REBUILD_EPISODE_MATCHES_SERIES_PER_STEP` series at a
+runs beside every other task where the memory has room for it. The task takes `REBUILD_EPISODE_MATCHES_SERIES_PER_STEP` series at a
 time, builds each one's map again, which counts the matches that changed, and merges them as a scan
 merges a series, so the guard, the next episode, the episodes' details, and open pages follow. It
 works from what Tabularr stores and sends no request, a series whose map the current matcher built
@@ -2113,8 +2113,9 @@ decides what each file is called and changes nothing, and the task renames in it
 `EpisodeNumberRewriter` writes over the one number block the scan reads and keeps its spelling, and
 `SeasonFolderNames` names a season's folder as the series' others are.
 
-A file is at its old name or its new one at every moment. No name is ever a third one, so files that
-would trade names stop their series. The planner sorts the renames so that each name is free when
+A file is at its old name or its new one at every moment, except one that waits in the hidden folder while
+files trade names. A ring is renamed in one step through `NameTrades`, its sidecars, folders, and season
+folders included, and where one file of it cannot be renamed every file of it keeps its name. The planner sorts the renames so that each name is free when
 its turn comes, and each number too where the numbers allow it. A file whose place was not freed
 keeps its name, because the task asks whether every file it waits for was renamed in this run, so a
 file the batch engine ended without asking the task, as when a step threw, still holds its number.
@@ -2132,7 +2133,7 @@ video's own and go along whole, by `SidecarFiles::folderMoves()`. A folder two v
 stays. No video takes a name that has such a folder, because a media server would show it for that video.
 
 A sidecar file that could not move with its video, as when a share went away between the two, stays
-at the old name, and the video that would take that name keeps its own. A later run moves the sidecar
+at the old name, and the video that would take that name keeps its own. Finish Stopped Renames moves the sidecar once it can, and a later run moves the sidecar
 to its video when the moves the rename tasks wrote down show which video left that name last, through
 `RenameMoveList::videoThatLeft()`, and that video is now a file of the series at its number, the same
 library item, and on disk. Only a sidecar written no later than the second the earlier run began writing
@@ -2480,7 +2481,8 @@ when that read fails, because it then cannot tell. A dry run still reads. `Provi
 
 `PlexProviderController` keeps each request it answers in `runtime.mediaserver_provider_requests`
 through `ProviderRequestLog`, a refusal for 413 included: the time, the ID and the name the server gave,
-what was asked by the app's title ID, season, and episode, the name Plex gave for a match, the ID it
+what was asked by the app's title ID, season, and episode, every episode of a match for a file of more
+than one in `episodes_json`, the name Plex gave for a match, the ID it
 asked by in `asked_id`, the outcome, how many items were answered, and the caller in `connection_key`.
 The ID is the item key without its signature, or the GUID that Plex sent with a match, so the list's
 Name or ID column says what Plex wanted even when the app does not have it. It keeps no address, secret, token, or

@@ -10,10 +10,12 @@ use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\MercureTopics;
 
 /**
- * Tells every open page that the number of files waiting in Staged Files changed.
+ * Tells every open page that the number of files waiting in Staged Files changed, and an open
+ * task monitor that a rejected file's row changed.
  *
- * It publishes on the tasks topic, which every page subscribes to, so the top bar badge
- * follows a run that stages files and a decision made in another tab.
+ * The count goes on the tasks topic, which every page subscribes to, so the top bar badge
+ * follows a run that stages files and a decision made in another tab. A row goes on its run's
+ * files topic, which only that run's open monitor subscribes to.
  */
 class StagedOutputNotifier
 {
@@ -22,6 +24,41 @@ class StagedOutputNotifier
         private readonly MercurePublisher       $publisher,
         private readonly ResultHandler          $resultHandler,
     ) {}
+
+    /**
+     * Tells the pages that these runs ended, when one of them left an output partly in place. The
+     * row of that output counts as being installed until its run ends and waits for Accept from
+     * then on, so the count changes although no row does. Every other run's end changes nothing
+     * here and sends nothing. The end is written before this is called, because a page reads the
+     * list as soon as it hears.
+     *
+     * @param list<int> $jobIds
+     */
+    public function runsEnded(array $jobIds): void
+    {
+        $left = $this->stagedOutputs->anyInstallLeftBy($jobIds)->log($this->resultHandler, __METHOD__);
+        if ($left->isSuccess() && $left->getValue()) {
+            $this->changed();
+        }
+    }
+
+    /**
+     * Tells the open task monitor of each run of this task that staged the file and saw its output
+     * rejected that the file's row changed, once the task's skip of the file is lifted, because that
+     * row offers Allow Again only while the skip stands. `$alsoChanged` names the runs whose row
+     * changed with the lift but no longer reads rejected, such as the run a returned output is
+     * staged under again, which the lookup of rejected rows cannot find. Each run hears once.
+     *
+     * @param list<int> $alsoChanged
+     */
+    public function rejectionLifted(string $taskKey, int $mediaFileId, array $alsoChanged = []): void
+    {
+        $runs = $this->stagedOutputs->runsThatRejected($taskKey, $mediaFileId)->log($this->resultHandler, __METHOD__);
+        $told = $runs->isSuccess() ? $runs->getValue() : [];
+        foreach (array_values(array_unique([...$told, ...$alsoChanged])) as $jobId) {
+            $this->publisher->publishMonitorRowChanged($jobId, $mediaFileId)->log($this->resultHandler, __METHOD__);
+        }
+    }
 
     public function changed(): void
     {

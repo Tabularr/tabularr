@@ -1,7 +1,7 @@
 ---
 title: Install External Tools
 description: Install External Tools downloads FFmpeg, MediaInfo, or MKVToolNix into Tabularr's data folder on Windows, and dovi_tool, the speech language model, and Tesseract's language models on every system, at the version Tabularr was tested with.
-order: 57
+order: 58
 covers:
   - task:34c8eda0
   - src/Tasks/System/InstallExternalToolsSystemTask.php

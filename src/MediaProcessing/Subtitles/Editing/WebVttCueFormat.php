@@ -26,6 +26,7 @@ final readonly class WebVttCueFormat implements CueFileFormat
 
     private const string TIMING = '/\A([ \t]*)(' . CueTime::PATTERN . ')([ \t]*-->[ \t]*)(' . CueTime::PATTERN . ')(.*)\z/s';
 
+    /** @return list<CueFilePiece> */
     #[\Override]
     public function pieces(string $text, string $lineEnding): array
     {

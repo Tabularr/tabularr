@@ -138,6 +138,13 @@ final readonly class ServarrTitleCommands implements MediaManagerTitleRescan, Me
         return $files === [] ? Result::success() : $this->commandProcessor->manualImportAndWait($title->context, $title->itemId, $files);
     }
 
+    public function mayStillRename(MediaManagerTitle $title): Result
+    {
+        return $title instanceof ServarrTitleRef
+            ? $this->commandProcessor->hasUnfinishedRename($title->context, $title->itemId)
+            : self::notResolvedHere($title);
+    }
+
     public function renamesFiles(MediaManagerTitle $title): ?bool
     {
         if (!$title instanceof ServarrTitleRef) {

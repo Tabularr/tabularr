@@ -84,7 +84,9 @@ names. The title-tag guard takes 27 s for 500 paths on a 700k-file library, and 
 A file stays under a staging name until every byte has arrived and been verified.
 
 - The staging file is `<folder>/.tmp/upload-<staging id>-<index>.upload`. The walk, the scan
-  exclusions, and the watcher never see `.tmp/`, and Plex and the *arrs skip it.
+  exclusions, and the watcher never see `.tmp/`. A library scan that names `.tmp/` itself has Plex read
+  it, but no server lists the file, because `.upload` is the ending of no media file. See
+  [MEDIA_SERVERS.md](MEDIA_SERVERS.md#what-each-app-reads-in-a-hidden-folder).
 - Beside the destination, the install is a same-device rename through
   `FileTransfer::rename()`, so a finished upload costs no second copy.
 - The staging path is derived from the plan's staging ID and the entry's index. A plan never

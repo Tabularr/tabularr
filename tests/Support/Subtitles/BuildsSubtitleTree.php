@@ -10,7 +10,6 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
-use App\Library\Files\MediaFileEventRepository;
 use App\Library\Files\MediaFileScopeRepository;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageVocabulary;
@@ -101,7 +100,6 @@ trait BuildsSubtitleTree
                 $resultHandler,
                 $logger,
             ),
-            new MediaFileEventRepository($database, new SqliteRunnerFactory(), self::createStub(LoggerInterface::class)),
             new MediaFileScopeRepository($database, self::createStub(LoggerInterface::class), new SqliteRunnerFactory()),
             $resultHandler,
         );
@@ -126,6 +124,7 @@ trait BuildsSubtitleTree
             new VobSubLanguages(new LanguageUtils()),
             new \Tests\Support\Subtitles\WaitingFiles(),
             new \Tests\Support\Subtitles\WaitingTracks(),
+            \Tests\Support\Subtitles\ReplacedVideosFactory::over($this->openLibraryDatabase(), self::createStub(\App\Config\Config::class)),
         );
     }
 

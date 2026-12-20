@@ -12,6 +12,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\PathNormalizer;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\OutputKind;
+use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Staging\StagedFile;
 use App\Tasks\Staging\StagedFileRole;
@@ -19,11 +20,15 @@ use App\Tasks\Staging\StagedOutput;
 use App\Tasks\Staging\StagedOutputProbe;
 use App\Tasks\Staging\StagedOutputRepository;
 use App\Tasks\Staging\StagedProbeTrack;
+use App\Tasks\Staging\WaitingRowsFilter;
+use App\Tasks\Staging\WaitingRowsOrder;
 use App\Tasks\User\Convert\ConvertToMkv;
 use App\Tasks\User\Manage\AcceptStagedOutput;
 use App\Tasks\User\Manage\SplitMultiEpisodeFile;
 use App\Tasks\User\Subtitles\FixSubtitleFiles;
 use PHPUnit\Framework\TestCase;
+use Random\Engine\Mt19937;
+use Random\Randomizer;
 use Tests\Support\Tasks\StoredRuns;
 use Tests\Support\Tasks\TaskKeys;
 
@@ -284,6 +289,24 @@ final class StagedOutputRepositoryTest extends TestCase
     }
 
     /**
+     * The runs whose row a lifted skip changes are the runs of that task whose row of the file says
+     * its output was rejected: not another task's run, not a run of the task that only passed over
+     * the file, and each run once.
+     */
+    public function testTheRunsThatRejectedAFileAreItsTasksRunsWhoseRowWasRejected(): void
+    {
+        $this->db->exec("ATTACH DATABASE ':memory:' AS runtime");
+        $this->db->exec('CREATE TABLE runtime.job_files (id INTEGER PRIMARY KEY, job_id INTEGER NOT NULL, media_file_id INTEGER, effect TEXT)');
+        $this->db->exec('CREATE TABLE jobs (id INTEGER PRIMARY KEY, task_key TEXT)');
+        $this->db->exec("INSERT INTO jobs (id, task_key) VALUES (12, 'split'), (13, 'split'), (14, 'split'), (15, 'join')");
+        $this->db->exec("INSERT INTO runtime.job_files (job_id, media_file_id, effect) VALUES
+            (12, 40, 'rejected'), (12, 40, 'rejected'), (13, 40, 'rejected'), (14, 40, NULL), (15, 40, 'rejected'), (13, 41, 'rejected')");
+
+        self::assertSame([12, 13], self::assertSucceeded($this->repository()->runsThatRejected('split', 40)));
+        self::assertSame([], self::assertSucceeded($this->repository()->runsThatRejected('split', 42)));
+    }
+
+    /**
      * An accepted replacement writes the processed row the staging task's live run would
      * have, which replaces a rejection and which the processed memory counts.
      */
@@ -420,6 +443,114 @@ final class StagedOutputRepositoryTest extends TestCase
             'top bar' => 7, 'page' => 7, 'needs a look' => 5, 'originals' => 7000, 'outputs' => 1_111_111,
             'chips' => [$split => 3, $convert => 4], 'menu of runs' => [12 => 3, 13 => 3, 14 => 1], 'history' => [12 => 3, 13 => 3, 14 => 1], 'size warning' => 1_111_111,
         ], $counted(), 'an install whose run ended waits for Accept or Reject like any other row');
+    }
+
+    /**
+     * Thousands of random sets of rows, each counted a second time by a plain loop over its rows. The
+     * rows have no reason, the reason of an unfinished install, or a reason that only resembles it,
+     * and come from runs in every state a run can have and from a run that is gone.
+     */
+    public function testEveryCountEqualsAPlainCountOfRandomRows(): void
+    {
+        $this->db->exec('CREATE TABLE jobs (id INTEGER PRIMARY KEY, task_key TEXT, status TEXT)');
+        $repository = $this->repository();
+        $tasks = [TaskKeys::of(SplitMultiEpisodeFile::class), TaskKeys::of(ConvertToMkv::class), TaskKeys::of(FixSubtitleFiles::class)];
+        $statuses = array_map(static fn(JobLifecycle $status): string => $status->value, JobLifecycle::cases());
+        $installing = StagedOutputRepository::INSTALL_UNFINISHED;
+        $reasons = [null, null, $installing, $installing, 'The cut is unsure.', '', $installing . ' ', lcfirst($installing)];
+        $random = new Randomizer(new Mt19937(841));
+        $at = static fn(array $from): int => $random->getInt(0, count($from) - 1);
+        $taskOf = [];
+        $insert = $this->db->prepare('INSERT INTO staged_outputs (id, job_id, task_key, media_file_id, source_path, source_size, source_mtime, outputs_json, bytes, staged_at, review_reason)
+            VALUES (:id, :job, :task, :id, :path, :size, 1, :files, :bytes, :at, :reason)');
+        self::assertNotFalse($insert);
+
+        for ($set = 0; $set < 2500; $set++) {
+            $this->db->exec('BEGIN');
+            $this->db->exec('DELETE FROM staged_outputs');
+            $this->db->exec('DELETE FROM jobs');
+            $runs = [];
+            foreach (range(1, $random->getInt(1, 5)) as $job) {
+                // Run 5 has no row of its own, as a run whose record is gone.
+                $taskOf[$job] = $tasks[$at($tasks)];
+                $runs[$job] = $job === 5 ? null : $statuses[$at($statuses)];
+                if ($runs[$job] !== null) {
+                    $this->db->exec("INSERT INTO jobs VALUES ({$job}, '{$taskOf[$job]}', '{$runs[$job]}')");
+                }
+            }
+            $expected = ['waiting' => 0, 'look' => 0, 'bytes' => 0, 'tasks' => [], 'runs' => [], 'installing' => []];
+            $rows = $random->getInt(0, 12);
+            for ($id = 1; $id <= $rows; $id++) {
+                $job = $random->getInt(1, count($runs));
+                $task = $taskOf[$job] ?? '';
+                $reason = $reasons[$at($reasons)];
+                $bytes = $random->getInt(0, 5_000_000_000);
+                $path = '/tv/' . $id . '.mkv';
+                foreach ([':id' => $id, ':job' => $job, ':task' => $task, ':path' => $path, ':size' => 1000, ':bytes' => $bytes,
+                    ':files' => StagedOutput::filesToJson([new StagedFile('/tv/.tmp/' . $id . '.mkv', $path, StagedFileRole::Replacement)]),
+                    ':at' => '2026-12-20 10:00:0' . $random->getInt(0, 9), ':reason' => $reason] as $name => $value) {
+                    $insert->bindValue($name, $value);
+                }
+                $insert->execute();
+                $insert->reset();
+                if ($reason === $installing && in_array($runs[$job] ?? null, ['queued', 'starting', 'running', 'cancel_requested'], true)) {
+                    $expected['installing'][$id] = true;
+                    continue;
+                }
+                $expected['waiting']++;
+                $expected['look'] += $reason === null ? 0 : 1;
+                $expected['bytes'] += $bytes;
+                $expected['tasks'][$task] = ($expected['tasks'][$task] ?? 0) + 1;
+                $expected['runs'][$job] = ($expected['runs'][$job] ?? 0) + 1;
+            }
+            $this->db->exec('COMMIT');
+
+            $label = 'set ' . $set;
+            foreach (array_keys($runs) as $job) {
+                self::assertSame(
+                    $this->db->querySingle("SELECT COUNT(*) FROM staged_outputs WHERE job_id = {$job} AND review_reason = '{$installing}'") > 0,
+                    self::assertSucceeded($repository->anyInstallLeftBy([$job])),
+                    $label,
+                );
+            }
+            $being = self::assertSucceeded($repository->idsBeingInstalled());
+            $summary = self::assertSucceeded($repository->waitingSummary($being));
+            $page = static fn(WaitingRowsFilter $filter): int => self::assertSucceeded($repository->waitingPage($filter, WaitingRowsOrder::Date, true, 1, 25, $being))['total'];
+            $all = self::assertSucceeded($repository->waitingPage(new WaitingRowsFilter(), WaitingRowsOrder::Date, true, 1, 25, $being));
+            self::assertCount($expected['waiting'], $all['rows'], $label);
+            self::assertEqualsCanonicalizing(array_keys($expected['installing']), array_map(static fn(StagedOutput $row): int => $row->id, $all['installing']), $label);
+            $chips = array_column($summary->tasks, 'count', 'taskKey');
+            $menu = array_column($summary->runs, 'count', 'jobId');
+            self::assertEquals($expected['installing'], $being, $label);
+            self::assertSame($expected['waiting'], self::assertSucceeded($repository->countWaiting()), $label);
+            self::assertSame([$expected['waiting'], $expected['look'], $expected['bytes']], [$summary->count, $summary->needsLook, $summary->outputBytes + $summary->addedBytes], $label);
+            self::assertEquals($expected['tasks'], $chips, $label);
+            self::assertEquals($expected['runs'], $menu, $label);
+            self::assertEquals($expected['runs'], self::assertSucceeded($repository->countsByJob([1, 2, 3, 4, 5])), $label);
+            self::assertSame($expected['bytes'], self::assertSucceeded($repository->totalBytes()), $label);
+            // Each number stands over a list of exactly that many rows.
+            self::assertSame($expected['waiting'], $page(new WaitingRowsFilter()), $label);
+            self::assertSame($expected['look'], $page(new WaitingRowsFilter(needsLook: true)), $label);
+            foreach ($tasks as $task) {
+                self::assertSame($expected['tasks'][$task] ?? 0, $page(new WaitingRowsFilter(taskKey: $task)), $label);
+            }
+            foreach (array_keys($runs) as $job) {
+                self::assertSame($expected['runs'][$job] ?? 0, $page(new WaitingRowsFilter(jobId: $job)), $label);
+            }
+        }
+    }
+
+    /**
+     * The sentence an unfinished install is told by is stored in the rows that 0.1.0-beta and
+     * 0.2.0-beta wrote, so other words would count an old row of a working run as waiting and
+     * would offer no undo for one that stopped. New words need a schema step that rewrites the rows.
+     */
+    public function testTheSentenceOfAnUnfinishedInstallStaysAsReleasedVersionsStoredIt(): void
+    {
+        self::assertSame(
+            'The run stopped or failed while it put this output in place, so part of it may already be in the folder. Accept puts the rest in place, and Reject puts back everything the run moved, so the folder holds the original and its files as it did before.',
+            StagedOutputRepository::INSTALL_UNFINISHED,
+        );
     }
 
     /**

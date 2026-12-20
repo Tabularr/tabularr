@@ -56,6 +56,14 @@ interface MediaManagerFileRenamer extends ConnectionPort
     public function moveToEpisodes(MediaManagerTitle $title, array $moves): Result;
 
     /**
+     * Whether a command the media manager has not finished may still give files of the title other names,
+     * as one a run sent before it was stopped can. A failure means that it did not say.
+     *
+     * @return Result<bool>
+     */
+    public function mayStillRename(MediaManagerTitle $title): Result;
+
+    /**
      * Whether the media manager renames files at all, which Sonarr's Rename Episodes in its Media
      * Management settings decides: while it is unchecked, Sonarr's rename preview is empty and its
      * rename gives no file a new name. Null when the media manager did not answer.

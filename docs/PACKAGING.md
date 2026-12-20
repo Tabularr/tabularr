@@ -1703,18 +1703,24 @@ Put `/data` on the NAS's own disks and use the share for the media. If you want 
 root somewhere specific, keep `db_dir` local and move only what you need. Mounting the share
 as a library path is the supported arrangement and is what a NAS is for.
 
-### 4. Give it at least 256 MB
+### 4. Give it at least 1 GB
 
 Set a memory limit in your NAS's app UI and Tabularr honors it. Task memory ceilings, the
 automatic mediainfo worker count, and the memory panel all size themselves against the
 container's limit rather than the machine's RAM.
 
-256 MB is the floor, and it is measured rather than guessed: on a 1,830-file library, a
-first full index fails under a 128 MB cap and completes under 256 MB. Below 256 MB Tabularr
-puts a row on Settings → Status saying so, because nothing else will. A container runtime
-reports an out-of-memory kill only for its own main process, so a worker killed inside the
-container shows as `OOMKilled=false` on a container the platform still calls healthy. 512 MB
-or 1 GB is comfortable, and Tabularr's steady-state working set is about 70 MB.
+1 GB is the floor, and it is measured rather than guessed, on Debian 13 with 2 cores and no swap.
+With nothing running, the web server holds about 213 MB and the background runner 131 MB. With 512 MB
+of memory, a first library scan of 2,000 videos fails, because Linux ends a Tabularr process, and it
+ends one in most of the steps after it too. With 1 GB, a first scan, a move, and the Undo of 55,000
+files finish, with 66 MB left at the least, and 42 MB under a service limited to 1 GB. With 2 GB, the
+same steps leave 807 MB at the least, so 2 GB is comfortable.
+
+Below 1 GB, Tabularr puts a row on Settings → Status saying so, because nothing else will. A container
+or service limit warns below exactly 1 GB, and a machine's own memory below 900 MB, because a machine of
+1 GB reads a little less, 960 MB on the guest above. A container runtime reports an out-of-memory kill
+only for its own main process, so a worker killed inside the container shows as `OOMKilled=false` on a
+container the platform still calls healthy, which the row's help says.
 
 ### 5. Two things that will surprise you
 

@@ -11,6 +11,7 @@ use App\Core\Utils\ResultHandler;
 use App\MetadataProvider\EpisodeMap\EpisodeMapBuilder;
 use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
 use App\Tasks\Execution\AfterStartupLauncher;
+use App\Tasks\Execution\BackgroundTaskRoom;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\ActiveLibraryScans;
 use App\Tasks\Jobs\TaskJobRepository;
@@ -21,10 +22,12 @@ use Override;
  * the matcher built, which every series has after an update that raised
  * {@see EpisodeMapBuilder::VERSION}, so nobody has to start it.
  *
- * It looks once a minute and starts nothing while a library scan runs or waits, because the scan
+ * It looks once a minute and starts nothing while {@see BackgroundTaskRoom} has no memory for it,
+ * nothing while a library scan runs or waits, because the scan
  * merges the series it reads itself and the run would end at once, nothing while a run of the task is
  * unfinished, and nothing for {@see REST_SECONDS} after a run ended, so a run a scan, Stop, or its
- * time limit ended is followed by the next one a while later, which goes on where it ended. Once no
+ * time limit ended is followed by the next one a while later, which goes on where it ended. A run
+ * that ended for the memory another run needs is followed as soon as there is room. Once no
  * series waits, it looks only every {@see SETTLED_SECONDS}, because only an update, an older backup
  * copy restored, or a provider connection turned on again brings back maps an earlier matcher built.
  * An update restarts the background runner, which looks at once, and the other two are found within
@@ -49,6 +52,7 @@ final class RebuildEpisodeMatchesDuty implements BackgroundDuty
         private readonly EpisodeMapRepository $maps,
         private readonly EpisodeMapBuilder $builder,
         private readonly ActiveLibraryScans $scans,
+        private readonly BackgroundTaskRoom $room,
         private readonly AfterStartupLauncher $launcher,
         private readonly TaskRegistry $taskRegistry,
         private readonly TaskJobRepository $jobs,
@@ -96,8 +100,13 @@ final class RebuildEpisodeMatchesDuty implements BackgroundDuty
         if ($active->isFailure() || $active->getValue() > 0) {
             return Result::noOp();
         }
-        $recent = $this->jobs->countFinishedWithinSeconds($taskKey, self::REST_SECONDS)->log($this->handler, __METHOD__);
-        if ($recent->isFailure() || $recent->getValue() > 0) {
+        if (!$this->room->isWaiting($taskKey)) {
+            $recent = $this->jobs->countFinishedWithinSeconds($taskKey, self::REST_SECONDS)->log($this->handler, __METHOD__);
+            if ($recent->isFailure() || $recent->getValue() > 0) {
+                return Result::noOp();
+            }
+        }
+        if (!$this->room->mayStart($taskKey)) {
             return Result::noOp();
         }
         $launched = $this->launcher->launch([

@@ -37,8 +37,16 @@ const EXEMPT = {
     'desktop-notify.js': 'raises a desktop notification for one run, which leaves no state on the page',
     'task-monitor-actions.js': 'counts the open run\'s elapsed time on a timer and only reads a frame to stop counting, and the monitor reads the run again on open',
     'events-page.js': 'a flush only offers the New Events button and never changes the table, and the next flush offers it again',
+    'staged-files.js': 'only asks the Staged Files region to read again when a run ends an install, and the region reads itself again on open',
     'review-matches-refill.js': 'only takes away a card another tab decided, and a card a missed update leaves keeps a Confirm that changes nothing and says so, while the view\'s counts read again on open',
 };
+
+/**
+ * Views whose triggers come from a page's count events and which do not read them again on open, with why.
+ *
+ * @type {Record<string, string>}
+ */
+const COUNTS_KEPT = {};
 
 /**
  * @param {string} dir
@@ -123,6 +131,20 @@ describe('everything a live update refreshes reads its state again when live upd
                 }
             }
         });
+        expect(missing).toEqual([]);
+    });
+
+    it('gives every view that takes its triggers from a page\'s count events the open too', () => {
+        // AppDestination::countEvents() names the events, so the text of such a view names none.
+        const named = readFileSync(path.join(ROOT, 'src/Web/Config/AppDestination.php'), 'utf8');
+        expect(events.filter((name) => named.includes(`${name} from:body`)).length).toBeGreaterThan(0);
+        const missing = filesUnder(VIEWS_ROOT, '.php')
+            .filter((file) => {
+                const source = readFileSync(file, 'utf8');
+                return source.includes('->countEvents()') && !source.includes(`${OPENED} from:body`);
+            })
+            .map((file) => path.relative(VIEWS_ROOT, file).split(path.sep).join('/'))
+            .filter((name) => !COUNTS_KEPT[name]);
         expect(missing).toEqual([]);
     });
 

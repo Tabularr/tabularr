@@ -20,6 +20,7 @@ import {registerActions} from "app/actions";
 import {hasOpenMenu} from "app/menu-controller";
 import {clearResults} from "app/subtitle-diff";
 import {stepPlayer, useSubtitles} from "app/subtitle-step-player";
+import {paintListRows, rowsOf} from "app/subtitle-step-rows";
 import {requestStepRender, setOption} from "app/subtitle-step-table";
 
 export const OFFSET = "offset_ms";
@@ -258,6 +259,10 @@ export function paintSync(root) {
         offset.step = String(stepMs);
     }
     retimePanel(panel);
+    const table = panel.querySelector("[data-sync-cues]");
+    if (table instanceof HTMLElement) {
+        paintListRows(table);
+    }
     takeSuggestion(panel);
 }
 
@@ -325,25 +330,27 @@ function retimePanel(panel) {
         return;
     }
     const hundredths = panel.dataset.hundredths === "1";
+    const table = panel.querySelector("[data-sync-cues]");
+    const rows = table instanceof HTMLElement ? rowsOf(table, "tbody tr") : [];
     let removed = 0;
-    panel.querySelectorAll("[data-sync-cues] tbody tr").forEach((node) => {
-        const row = /** @type {HTMLTableRowElement} */ (node);
-        const times = cueTimes(Number(row.dataset.start || 0), Number(row.dataset.end || 0), change, hundredths);
-        const start = row.querySelector("[data-sync-new=\"start\"]");
-        const end = row.querySelector("[data-sync-new=\"end\"]");
-        row.classList.toggle("is-removed", times === null);
+    rows.forEach((row) => {
+        const times = cueTimes(Number(row.data.start || 0), Number(row.data.end || 0), change, hundredths);
         removed += times === null ? 1 : 0;
-        if (start) {
-            start.textContent = times === null ? "Removed" : cueTime(times[0]);
-        }
-        if (end) {
-            end.textContent = times === null ? "" : cueTime(times[1]);
-        }
+        row.mark("is-removed", times === null);
+        row.paintWith((node) => {
+            const start = node.querySelector("[data-sync-new=\"start\"]");
+            const end = node.querySelector("[data-sync-new=\"end\"]");
+            if (start) {
+                start.textContent = times === null ? "Removed" : cueTime(times[0]);
+            }
+            if (end) {
+                end.textContent = times === null ? "" : cueTime(times[1]);
+            }
+        });
     });
     const count = panel.querySelector("[data-sync-count]");
     if (count) {
-        const cues = panel.querySelectorAll("[data-sync-cues] tbody tr").length;
-        count.textContent = `${countText(cues, "cue", "cues")}${removed > 0 ? `, ${formatCount(removed)} removed` : ""}`;
+        count.textContent = `${countText(rows.length, "cue", "cues")}${removed > 0 ? `, ${formatCount(removed)} removed` : ""}`;
     }
     const root = panel.closest("#subtitle-manager");
     const video = videoText(panel, change);

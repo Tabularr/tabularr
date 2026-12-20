@@ -44,10 +44,14 @@ final readonly class SubtitleInventoryService
         private VobSubLanguages $vobSubLanguages,
         private WaitingSubtitleFiles $waitingFiles,
         private WaitingVideoTracks $waitingTracks,
+        private ReplacedVideos $replaced,
     ) {}
 
     /**
-     * The inventory of the given videos. An id that is not a live video is left out.
+     * The inventory of the given videos. A video that was replaced, as a task that writes it again
+     * replaces it, is listed as the video that took its place, and {@see SubtitleInventory::find()}
+     * finds its subtitles by the keys an open page knows them by. An id that is neither a live video
+     * nor a replaced one is left out.
      *
      * @param list<int> $videoIds
      * @return Result<SubtitleInventory>
@@ -58,8 +62,20 @@ final readonly class SubtitleInventoryService
         if ($rows->isFailure()) {
             return $rows;
         }
+        $live = array_map(static fn(InventoryVideoRow $row): int => $row->id, $rows->getValue());
+        $lines = [];
+        foreach (array_unique(array_diff($videoIds, $live)) as $gone) {
+            $line = $this->replaced->lineOf($gone);
+            if ($line !== []) {
+                $lines[$gone] = $line;
+            }
+        }
+        if ($lines === []) {
+            return $this->build($rows->getValue(), false);
+        }
+        $rows = $this->repository->findVideosByIds([...$live, ...array_map(static fn(array $line): int => $line[count($line) - 1], array_values($lines))], $this->videoExtensions())->log($this->resultHandler, __METHOD__);
 
-        return $this->build($rows->getValue(), false);
+        return $rows->isFailure() ? $rows : $this->build($rows->getValue(), false, $lines);
     }
 
     /**
@@ -110,9 +126,10 @@ final readonly class SubtitleInventoryService
 
     /**
      * @param list<InventoryVideoRow> $rows
+     * @param array<int, list<int>> $lines the videos that took the place of each replaced one, one after the other, the one listed here last
      * @return Result<SubtitleInventory>
      */
-    private function build(array $rows, bool $truncated): Result
+    private function build(array $rows, bool $truncated, array $lines = []): Result
     {
         $started = hrtime(true);
         $ids = array_map(static fn(InventoryVideoRow $row): int => $row->id, $rows);
@@ -174,7 +191,15 @@ final readonly class SubtitleInventoryService
             );
         }
 
-        $inventory = new SubtitleInventory($videos, $unmatched, $unlisted, $truncated);
+        $renamed = $replacedBy = [];
+        foreach ($lines as $gone => $line) {
+            $video = array_find($videos, static fn(VideoSubtitles $video): bool => $video->videoId === $line[count($line) - 1]);
+            if ($video !== null) {
+                $replacedBy[$gone] = $video->videoId;
+                $renamed += $this->renamed($gone, $line, $video, $tracks->getValue()[$video->videoId] ?? []);
+            }
+        }
+        $inventory = new SubtitleInventory($videos, $unmatched, $unlisted, $truncated, $renamed, $replacedBy);
         $this->logger->debug(sprintf(
             'Inventory of %d videos, %s sources, %s needing a video, %s folders unlisted in %.1f ms.',
             count($videos),
@@ -185,6 +210,31 @@ final readonly class SubtitleInventoryService
         ), LogChannel::SUBTITLE_INVENTORY);
 
         return Result::successWithObject($inventory, 'Subtitle inventory built.', LogLevel::Debug)->withCategory(LogChannel::SUBTITLE_INVENTORY);
+    }
+
+    /**
+     * The key each subtitle of the video has now, by its key while the video still was the replaced
+     * one: a file beside the video by its path, and a track by the track it is now.
+     *
+     * @param list<int> $line
+     * @param list<MediaInfoText> $live the tracks of the video
+     * @return array<string, string>
+     */
+    private function renamed(int $gone, array $line, VideoSubtitles $video, array $live): array
+    {
+        $keys = [];
+        foreach ($video->sources as $source) {
+            if ($source->isExternal()) {
+                $keys['external:' . $gone . ':' . $source->path] = $source->key();
+            } elseif ($source->stagedId !== null && $source->stagedTrack !== null) {
+                $keys[WaitingVideoTrack::keyOf($gone, $source->stagedId, $source->stagedTrack)] = $source->key();
+            }
+        }
+        foreach ($this->replaced->tracks($gone, $line, $live) as $was => $track) {
+            $keys['embedded:' . $gone . ':' . $was] = 'embedded:' . $video->videoId . ':' . SubtitleSource::trackKey($track);
+        }
+
+        return $keys;
     }
 
     /**
@@ -384,7 +434,7 @@ final readonly class SubtitleInventoryService
             $sources[] = $this->factory->embedded(
                 videoId: $row->id,
                 videoPath: $row->filePath,
-                uniqueId: $track->uniqueId !== null && trim($track->uniqueId) !== '' ? trim($track->uniqueId) : null,
+                uniqueId: SubtitleSource::uidOf($track),
                 streamOrder: $track->streamOrder,
                 title: $title,
                 language: strtolower($language) === 'und' ? '' : $language,

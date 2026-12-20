@@ -17,6 +17,7 @@ use App\Library\Files\LiveFileSnapshotRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Release\MediaFileReleaseRepository;
 use App\Library\Services\ProcessedFileLineageService;
+use App\Library\Services\ReturningFiles;
 use App\Library\ValueObjects\MovedEpisodes;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
@@ -41,6 +42,10 @@ use App\Tasks\Batch\Results\MediaMutationFact;
  * then follows it there. No title, volume, entry, or item changes, because the scan would leave
  * them as they are too.
  *
+ * A file that a stopped move took out of every library has its row closed as a finished move closes it,
+ * and one that a stopped undo brought back from there has that row opened again, see
+ * {@see ReturningFiles}.
+ *
  * A file is left to the next library scan when the library has no live row at its old path, or
  * has one at its new path whose size and time are those of the file there, or when the file at
  * the new path differs in size or time from the old row, as a new version that a task installed
@@ -49,6 +54,9 @@ use App\Tasks\Batch\Results\MediaMutationFact;
  */
 class StoppedMoveLibraryRows
 {
+    /** @var array<int, MovedEpisodes> The episodes each file that went to others had and has, by its row now, until {@see afterRenumber()}. */
+    private array $movedEpisodes = [];
+
     public function __construct(
         private readonly MediaFileRepository             $mediaFiles,
         private readonly ProcessedFileLineageService     $lineage,
@@ -60,6 +68,7 @@ class StoppedMoveLibraryRows
         private readonly ResultHandler                   $resultHandler,
         private readonly LoggerInterface                 $logger,
         private readonly RenumberedFilesFollowUp         $renumberedFiles,
+        private readonly ReturningFiles                  $returningFiles,
     ) {}
 
     /**
@@ -71,8 +80,11 @@ class StoppedMoveLibraryRows
         $category = LogCategory::forClass(self::class);
         $old = $this->mediaFiles->findLiveFileByPath($oldPath)->log($this->resultHandler, __METHOD__);
         $new = $this->mediaFiles->findLiveFileByPath($newPath)->log($this->resultHandler, __METHOD__);
-        if ($old->isFailure() || $new->isFailure() || $old->getValue() === null) {
+        if ($old->isFailure() || $new->isFailure()) {
             return null;
+        }
+        if ($old->getValue() === null) {
+            return $new->getValue() === null && $this->returningFiles->isOutsideEveryLibrary($oldPath) ? $this->takeBack($newPath) : null;
         }
         $oldId = RowCast::int($old->getValue()['media_file_id'] ?? 0);
         $row = $oldId > 0 ? $this->mediaFiles->findFileById($oldId)->log($this->resultHandler, __METHOD__) : null;
@@ -86,12 +98,38 @@ class StoppedMoveLibraryRows
 
             return null;
         }
+        if ($this->returningFiles->isOutsideEveryLibrary($newPath)) {
+            return $this->returningFiles->close($oldId) ? MediaMutationFact::movedOutOfEveryLibrary($oldId, $oldPath) : null;
+        }
         $stale = $new->getValue();
         if ($stale !== null && !$this->setAsideRowOfAGoneFile(RowCast::int($stale['media_file_id'] ?? 0), $newPath, (int) $stat['size'], (int) $stat['mtime'])) {
             return null;
         }
 
-        return $this->relocate($oldId, $oldPath, $newPath);
+        $fact = $this->relocate($oldId, $oldPath, $newPath);
+        $this->afterRenumber();
+
+        return $fact;
+    }
+
+    /**
+     * Has what belongs to an episode follow the files that went to other episodes, all at once, because the
+     * files of a trade take each other's.
+     */
+    private function afterRenumber(): void
+    {
+        $moved = $this->movedEpisodes;
+        $this->movedEpisodes = [];
+        $this->renumberedFiles->after($moved);
+    }
+
+    /** Takes a file back that a stopped undo brought into the library, when its bytes are those that left it. */
+    private function takeBack(string $newPath): ?MediaMutationFact
+    {
+        $held = $this->returningFiles->heldMtime($newPath, $newPath)->log($this->resultHandler, __METHOD__);
+        $mediaFileId = $held->isSuccess() && $held->getValue() !== null ? $this->returningFiles->takeBack($newPath, $held->getValue()) : 0;
+
+        return $mediaFileId > 0 ? MediaMutationFact::independentAdded($mediaFileId) : null;
     }
 
     /** Records that the file of the row `$oldId` is at `$newPath` now, with all the row holds. */
@@ -110,7 +148,9 @@ class StoppedMoveLibraryRows
         $carried = $this->releases->carryOverAndMerge($oldId, $newId, basename($oldPath), basename($newPath), $now)->log($this->resultHandler, __METHOD__);
         $this->regenerableCleaner->purgeReplaced($oldId, $carried->isSuccess())->log($this->resultHandler, __METHOD__);
         $episodes = $moved->getValue()['moved_episodes'] ?? null;
-        $this->renumberedFiles->after($episodes instanceof MovedEpisodes ? [$newId => $episodes] : []);
+        if ($episodes instanceof MovedEpisodes) {
+            $this->movedEpisodes[$newId] = $episodes;
+        }
         $this->logger->verbose('The library row of ' . LogText::path($oldPath) . ' follows the file to ' . LogText::path($newPath) . ' (old=' . $oldId . ' new=' . $newId . ').', $category);
 
         return MediaMutationFact::relocated($oldId, $newId, $oldPath, $newPath);
@@ -145,6 +185,7 @@ class StoppedMoveLibraryRows
         foreach ($rows as $oldPath => $id) {
             $facts[] = $this->relocate($id, (string) $oldPath, $moves[$oldPath]);
         }
+        $this->afterRenumber();
         foreach (array_diff_key($moves, $traded) as $oldPath => $newPath) {
             $facts[] = $this->follow((string) $oldPath, $newPath);
         }

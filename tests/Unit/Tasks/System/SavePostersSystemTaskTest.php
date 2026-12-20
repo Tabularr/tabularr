@@ -36,6 +36,7 @@ use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Connections\ConnectionReaches;
 use Tests\Support\RunOptionsFactory;
 use Tests\Support\SystemTaskLines;
+use Tests\Support\Tasks\FixedBackgroundRoom;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
@@ -70,10 +71,13 @@ final class SavePostersSystemTaskTest extends ArtworkTest
     /** @var (\Closure(string): array{float, float})|null */
     private ?\Closure $diskRoom = null;
 
+    private FixedBackgroundRoom $memory;
+
     #[\Override]
     protected function setUp(): void
     {
         parent::setUp();
+        $this->memory = new FixedBackgroundRoom();
         $this->scanning = static fn(int $look): bool => false;
         $this->store = $this->newStore();
         $this->folder = $this->root . '/owed';
@@ -235,6 +239,33 @@ final class SavePostersSystemTaskTest extends ArtworkTest
         $this->scanning = static fn(int $look): bool => false;
         self::assertSame('2 posters saved.', $this->runTask()->terminalMessage());
         self::assertSame([], $this->files());
+    }
+
+    /** On a server whose memory holds one run, a run ends for another task and keeps its titles owed. */
+    public function testAnotherTaskThatNeedsTheMemoryEndsTheRunAndTheNextRunGoesOn(): void
+    {
+        $step = SettingsRegistry::SAVE_POSTERS_SCAN_LOOK;
+        $this->titles(1, $step + 2);
+        $this->owe(range(1, $step + 2));
+        $this->memory->endsAfter = 2;
+
+        self::assertSame('Paused to leave memory for another task. The next run goes on by itself once there is room.' . " {$step} of 27 posters saved.", $this->runTask()->terminalMessage());
+        self::assertCount(1, $this->files());
+
+        $this->memory->endsAfter = -1;
+        self::assertSame('2 posters saved.', $this->runTask()->terminalMessage());
+        self::assertSame([], $this->files());
+    }
+
+    /** A run that must end before its first poster says so and owes its titles still. */
+    public function testARunThatMustEndAtOnceKeepsItsTitlesOwed(): void
+    {
+        $this->titles(1, 2);
+        $this->owe([1, 2]);
+        $this->memory->endsAfter = 0;
+
+        self::assertSame('Paused to leave memory for another task. The next run goes on by itself once there is room.', $this->runTask()->terminalMessage());
+        self::assertCount(1, $this->files());
     }
 
     /** A run a person stops owes its titles no more, so nothing starts again for them. */
@@ -414,6 +445,7 @@ final class SavePostersSystemTaskTest extends ArtworkTest
             $registry,
             ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class), $this->outages),
             $scans,
+            $this->memory,
             new TaskDeadline(new SettableMonotonicClock()),
             RunOptionsFactory::with(),
             $this->results,

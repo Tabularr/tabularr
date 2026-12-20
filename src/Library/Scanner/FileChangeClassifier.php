@@ -19,6 +19,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Identity\TitleMakingFileRule;
+use App\Library\Rename\UnfinishedTradeFiles;
 
 /**
  * Determines what happened to a file since the last scan, from its path.
@@ -52,6 +53,7 @@ final class FileChangeClassifier
         private readonly ResultHandler       $resultHandler,
         private readonly DirectoryNameIndex  $directoryNames,
         private readonly TitleMakingFileRule $titleMakingFileRule,
+        private readonly ?UnfinishedTradeFiles $unfinishedTrades = null,
         private readonly ?RunHeldFolders     $runHeldFolders = null,
     ) {}
 
@@ -76,6 +78,9 @@ final class FileChangeClassifier
         bool              $eventNamed = false,
     ): FileClassification {
         $scanned = $this->readScannedFile($filePath);
+        if ($scanned === null && $this->unfinishedTrades?->holds($filePath) === true) {
+            return FileClassification::inTrade();
+        }
         if ($scanned === null) {
             return $this->heldByARun($filePath) ?? FileClassification::unreadable(self::statFailureReason($filePath));
         }
@@ -101,6 +106,10 @@ final class FileChangeClassifier
         $held = $this->heldByARun($filePath);
         if ($held !== null) {
             return $held;
+        }
+        // The same holds for a trade that a stopped run left, before any row is, because restoring a row writes it.
+        if ($this->unfinishedTrades?->holds($filePath) === true) {
+            return FileClassification::inTrade();
         }
 
         // The live row at this path is asked first. A file that changed at its own path is that

@@ -8,6 +8,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Utils\Json;
+use App\Core\Utils\PathNormalizer;
 
 /** Makes the {@see WatchPutBackLedger} of a run, and finds the ones nobody works with. */
 class WatchPutBackLedgers
@@ -20,9 +21,13 @@ class WatchPutBackLedgers
      */
     private const int SETTLED_SECONDS = 5;
 
+    /**
+     * @param (\Closure(): list<string>)|null $unfinished The paths of the files that a stopped run left in the middle of a trade of names.
+     */
     public function __construct(
         private readonly string $directory,
         private readonly LoggerInterface $logger,
+        private readonly ?\Closure $unfinished = null,
     ) {}
 
     /** A new ledger, or null when none can be kept. */
@@ -59,20 +64,29 @@ class WatchPutBackLedgers
     }
 
     /**
-     * The ledgers no process holds, locked by this one.
+     * The ledgers no process holds, locked by this one. A title whose files a stopped run left in the
+     * middle of a trade of names waits until each has its name, because a media server lists them only
+     * then, and a put back that waits for a server gives up after a few tries.
      *
      * @return list<WatchPutBackLedger>
      */
     public function waiting(): array
     {
         $ledgers = [];
+        $unfinished = null;
         foreach ($this->paths() as $path) {
             clearstatcache(true, $path);
             $touched = @filemtime($path);
             $ledger = $touched === false || time() - $touched < self::SETTLED_SECONDS ? null : $this->open($path);
-            if ($ledger !== null) {
-                $ledgers[] = $ledger;
+            if ($ledger === null) {
+                continue;
             }
+            $unfinished ??= $this->unfinished === null ? [] : ($this->unfinished)();
+            if (array_any($ledger->contents()->titlePaths, static fn(string $titlePath): bool => array_any($unfinished, static fn(string $file): bool => PathNormalizer::isDescendantOrSelf($file, $titlePath)))) {
+                $ledger->release();
+                continue;
+            }
+            $ledgers[] = $ledger;
         }
 
         return $ledgers;

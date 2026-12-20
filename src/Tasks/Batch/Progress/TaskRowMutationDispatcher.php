@@ -57,15 +57,20 @@ final class TaskRowMutationDispatcher
             // is unchanged, and otherwise the old row is removed and the new one inserted,
             // because the id is the DOM key and it changed.
             MediaMutationKind::ContentReplaced,
-            MediaMutationKind::Renamed,
+            MediaMutationKind::Renamed
+                => $this->replaceOrAddRemove($jobId, $source, $newId, $fact),
+
+            // A file moved out of every library has no new row, so its old one is dropped.
             MediaMutationKind::Moved
-                => $this->replaceOrAddRemove($jobId, $source, $newId),
+                => $newId < 1 && $source !== null && $source > 0
+                    ? $this->mercurePublisher->publishFileRemoved($jobId, $source, $fact->leftFolder)
+                    : $this->replaceOrAddRemove($jobId, $source, $newId, $fact),
 
             // Source removed with no successor, so the row is dropped.
             MediaMutationKind::Trashed,
             MediaMutationKind::AuxConsumed
                 => $source !== null && $source > 0
-                    ? $this->mercurePublisher->publishFileRemoved($jobId, $source)
+                    ? $this->mercurePublisher->publishFileRemoved($jobId, $source, $fact->leftFolder)
                     : Result::noOp('Removal fact had no source ID.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class)),
 
             // A pure add: a new row with no predecessor.
@@ -85,7 +90,7 @@ final class TaskRowMutationDispatcher
     }
 
     /** @return Result<null> */
-    private function replaceOrAddRemove(int $jobId, ?int $source, int $newId): Result
+    private function replaceOrAddRemove(int $jobId, ?int $source, int $newId, MediaMutationFact $fact): Result
     {
         if ($newId < 1) {
             return Result::noOp('Replace fact had no new ID.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -95,6 +100,6 @@ final class TaskRowMutationDispatcher
             return $this->mercurePublisher->publishFileMutated($jobId, $newId);
         }
 
-        return $this->mercurePublisher->publishAddRemove($jobId, $newId, $source);
+        return $this->mercurePublisher->publishAddRemove($jobId, $newId, $source, $fact->leftFolder, $fact->newFolder);
     }
 }

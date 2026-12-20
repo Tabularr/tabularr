@@ -8,6 +8,7 @@ use App\Config\Cli\RunOptions;
 use App\Config\SettingsRegistry;
 use App\Core\Exceptions\AbstractException;
 use App\Core\Files\HoldingShare;
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Files\TransferFailure;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LogCategory;
@@ -42,6 +43,7 @@ use App\Tasks\Batch\Contracts\ProvidesOwnFilesInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Contracts\SettlesFoundPathsInterface;
 use App\Tasks\Batch\Contracts\SettlesLibraryFilesInterface;
+use App\Tasks\Batch\Contracts\TakesFilesBackInterface;
 use App\Tasks\Batch\Contracts\TakesFilesOutsideLibrariesInterface;
 use App\Tasks\Batch\DetailedMediaInfoCheck;
 use App\Tasks\Batch\Locking\FileMutationClaim;
@@ -361,6 +363,8 @@ class BatchItemProcessor
         $skipOutcomes = [];
         /** @var array<int, SettledFile> $settledFiles keyed by spl_object_id */
         $settledFiles = [];
+        /** @var array<string, string> $leftOut Why a file of the batch is left out, for a task whose files need each other. */
+        $leftOut = [];
         /** @var list<string> $moved */
         $moved = [];
 
@@ -450,6 +454,7 @@ class BatchItemProcessor
             }
             $protection = $protectedFiles->getValue()->protectionOf((string) $file, $titlePath);
             if ($protection !== null) {
+                $leftOut[(string) $file] = FileReport::protectedBy($protection->policyName)->summary;
                 $this->skipProtected((string) $file, $protection->policyName, $protectedFiles->getValue()->mediaFileIdOf((string) $file), isset($this->followed[(string) $file]));
                 continue;
             }
@@ -506,8 +511,9 @@ class BatchItemProcessor
                 // media_items when it is untracked.
                 $taskRunFile->setDbIdentityResolver(
                     function () use ($file, $titlePath): ?array {
-                        // An accepted outside file is never registered, so it has no identity.
-                        if ($titlePath === '') {
+                        // An accepted outside file is never registered, so it has no identity, and
+                        // neither is a file that goes back to the place its own record names.
+                        if ($titlePath === '' || ($this->processorInterface instanceof TakesFilesBackInterface && $this->processorInterface->takesFileOutsideLibraries((string) $file))) {
                             return null;
                         }
                         $row = $this->identityRowOf((string) $file, $titlePath);
@@ -532,6 +538,7 @@ class BatchItemProcessor
                     // below.
                     $skipOutcomes[spl_object_id($taskRunFile)] = $skipOutcome;
                     $skippedItems[] = $taskRunFile;
+                    $leftOut[(string) $file] = $skipOutcome->report->summary ?? '';
                     continue;
                 }
 
@@ -598,6 +605,7 @@ class BatchItemProcessor
         }
 
         $batchContext = new BatchContext($taskRunFiles, $meta);
+        $batchContext->setLeftOut(array_filter($leftOut, static fn(string $why): bool => $why !== ''));
         $batchContext->setDeadline($this->deadline);
         $batchContext->setPacing($this->pacing);
         // Hand the run's live-update sink to the context so AbstractBatchProcessor emits
@@ -657,11 +665,12 @@ class BatchItemProcessor
 
             return true;
         });
-        // A task that cannot wait for the end of its batch has one item's outputs written at once.
-        $batchContext->setItemReconciler(function (TaskRunFile $taskRunFile) use ($batchContext, &$mutationFacts, &$mediaFileIdsToRepopulate, &$reconciled): void {
-            if (!isset($reconciled[spl_object_id($taskRunFile)])) {
-                $reconciled[spl_object_id($taskRunFile)] = true;
-                $ids = $this->outputFileReconciler->reconcile([$taskRunFile], $batchContext, $this->runHistoryIds, $mutationFacts);
+        // A task that cannot wait for the end of its batch has the outputs of some items written at once.
+        $batchContext->setItemReconciler(function (array $items) use ($batchContext, &$mutationFacts, &$mediaFileIdsToRepopulate, &$reconciled): void {
+            $items = array_values(array_filter($items, static fn(TaskRunFile $item): bool => !isset($reconciled[spl_object_id($item)])));
+            if ($items !== []) {
+                $reconciled += array_fill_keys(array_map(spl_object_id(...), $items), true);
+                $ids = $this->outputFileReconciler->reconcile($items, $batchContext, $this->runHistoryIds, $mutationFacts);
                 $mediaFileIdsToRepopulate = [...$mediaFileIdsToRepopulate, ...$ids];
             }
         });
@@ -855,8 +864,10 @@ class BatchItemProcessor
         }
 
         // Hidden-file skipping is its own concern, separate from the in-use check, so
-        // turning off "check file in use" leaves --skip-hidden working.
-        if ($this->runOptions->isSkipHidden() && str_starts_with(basename($taskRunFile->getRealPath()), '.')) {
+        // turning off "check file in use" leaves --skip-hidden working. A file in an output temp
+        // directory is one the run's plan names, such as a copy that waits in Staged Files, and its
+        // name starts with a dot only to keep media servers from listing it.
+        if ($this->runOptions->isSkipHidden() && str_starts_with(basename($path), '.') && !TempDirectoryNames::isOutputTempDirectory(dirname($path))) {
             $this->logger->closeProgress();
             $this->logger->info('The hidden file is skipped.', LogCategory::forClass(self::class));
             return ProcessOutcome::skipped()->withReport(FileReport::summary(FileReport::REASON_HIDDEN));
@@ -1315,6 +1326,12 @@ class BatchItemProcessor
         // key on the input identity.
         $runHistoryEntry = $this->runHistoryIds[spl_object_id($taskRunFile)] ?? null;
         $originalMediaFileId = $runHistoryEntry['inputId'] ?? $taskRunFile->getMediaFileId();
+        if ($originalMediaFileId !== null && $taskRunFile->getItemDataValue(OutputFileReconciler::TAKEN_BACK_ITEM) !== null) {
+            // The run listed a file that came back by its path, because it had no record then.
+            $this->taskJobLifecycleRepository
+                ->rebindJobFileByPath($this->jobId, $this->originalPathOf($taskRunFile), $originalMediaFileId)
+                ->log($this->resultHandler, __METHOD__);
+        }
         if ($outcome->isStaged()) {
             $outcome = $this->stagedOutputHolder->hold(
                 $outcome,

@@ -80,6 +80,7 @@ final class TasksControllerAdminTest extends TestCase
     private CsrfService&Stub $csrf;
     private LibraryRepository&Stub $libraryRepository;
     private MercurePublisher&MockObject $mercurePublisher;
+    private ?\App\Tasks\Staging\StagedOutputNotifier $stagedOutputNotifier = null;
 
     protected function setUp(): void
     {
@@ -122,6 +123,8 @@ final class TasksControllerAdminTest extends TestCase
                 self::createStub(ResultHandler::class),
                 self::createStub(LoggerInterface::class),
                 new TaskRegistry(),
+                self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class),
+                new \App\Tasks\Batch\Progress\TaskRowMutationDispatcher($this->mercurePublisher, self::createStub(ResultHandler::class)),
             ),
             $this->historyFilterResolver($this->taskRegistry),
             self::createStub(JobFolderProgressRepository::class),
@@ -131,6 +134,7 @@ final class TasksControllerAdminTest extends TestCase
             self::createStub(MediaFileRepository::class),
             new \App\Tasks\System\ViewExport\ViewCsvFileSweeper(self::createStub(\App\Core\Database\MainDatabase::class), new \App\Core\Database\SqliteRunnerFactory(), self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class)),
             new \App\Tasks\Execution\EditDryRunOptions($this->taskJobRepository, new TaskRegistry(), $this->taskLifecycleService, self::createStub(MediaFileRepository::class), self::createStub(TaskPresetRepository::class), self::createStub(ResultHandler::class), new \App\Core\Files\UnreachableRootGuard(new \Tests\Support\Logging\SpyLogger(), new \Tests\Support\Clock\SettableMonotonicClock(), new \Tests\Support\Files\InProcessDiskQuestions(), new \App\Core\Files\MountTable(sys_get_temp_dir() . '/tabularr-no-such-mounts-file'))),
+            $this->stagedOutputNotifier ?? self::createStub(\App\Tasks\Staging\StagedOutputNotifier::class),
         );
     }
 
@@ -199,6 +203,9 @@ final class TasksControllerAdminTest extends TestCase
             ->willReturn(Result::successWithArray(['changed' => 2, 'finished' => 0, 'live' => 0]));
         // The fan-out is load-bearing: other open dashboards must be told.
         $this->mercurePublisher->expects(self::once())->method('publishJobsMutated')->willReturn(Result::success());
+        // A run ended by hand can have left an output partly in place, which waits from now on.
+        $this->stagedOutputNotifier = $this->createMock(\App\Tasks\Staging\StagedOutputNotifier::class);
+        $this->stagedOutputNotifier->expects(self::once())->method('runsEnded')->with([1, 2]);
 
         $response = $this->controller()->bulkSetStatus($this->post([
             'job_ids' => ['1', '2', '0'], 'set_status' => 'Completed',

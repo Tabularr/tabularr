@@ -243,7 +243,10 @@ class StagedFilesController
         return ApiResponder::ok(['rejected' => $result->getValue()]);
     }
 
-    /** POST /ui/tasks/{id}/allow-again with `media_file_id`, from the monitor's Skipped tab. */
+    /**
+     * POST /ui/tasks/{id}/allow-again with `media_file_id`, from a task monitor row: the row of the
+     * run that staged a rejected file, or the row of a later run that passed over it.
+     */
     public function allowAgain(Request $request): Response
     {
         $jobId = $request->getRouteId() ?? 0;

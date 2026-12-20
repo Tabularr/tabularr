@@ -45,6 +45,64 @@ final class StagedOutputNotifierTest extends TestCase
         self::assertSame([true, true], [$lookup->isHandled(), $publication->isHandled()]);
     }
 
+    /** A run that leaves no output partly in place ends without a message here. */
+    public function testOnlyTheEndOfARunThatLeftAnInstallUnfinishedIsPublished(): void
+    {
+        foreach ([[true, 1], [false, 0]] as [$left, $messages]) {
+            $repository = $this->createMock(StagedOutputRepository::class);
+            $repository->expects(self::once())->method('anyInstallLeftBy')->with([12, 13])->willReturn(Result::successWithBool($left));
+            $repository->method('countWaiting')->willReturn(Result::successWithInt(1));
+            $publisher = $this->createMock(MercurePublisher::class);
+            $publisher->expects(self::exactly($messages))->method('publishEvent')
+                ->with(MercureTopics::tasks(), self::isInstanceOf(StagedOutputsChangedEvent::class))->willReturn(Result::success('Published.'));
+
+            (new StagedOutputNotifier($repository, $publisher, new ResultHandler(new SpyLogger())))->runsEnded([12, 13]);
+        }
+    }
+
+    /**
+     * A lifted skip tells the open task monitor of each run that staged the file and saw it
+     * rejected that the file's row changed, so the row drops its Allow Again without a reload.
+     */
+    public function testALiftedSkipTellsEachRunThatRejectedTheFileThatItsRowChanged(): void
+    {
+        $repository = $this->createMock(StagedOutputRepository::class);
+        $repository->expects(self::once())->method('runsThatRejected')->with('split', 40)->willReturn(Result::successWithArray([12, 13]));
+        $publisher = $this->createMock(MercurePublisher::class);
+        $publisher->expects(self::never())->method('publishEvent');
+        $told = [];
+        $publisher->expects(self::exactly(2))->method('publishMonitorRowChanged')->willReturnCallback(
+            static function (int $jobId, int $mediaFileId) use (&$told): Result {
+                $told[] = [$jobId, $mediaFileId];
+
+                return Result::success('Published.');
+            },
+        );
+
+        (new StagedOutputNotifier($repository, $publisher, new ResultHandler(new SpyLogger())))->rejectionLifted('split', 40);
+
+        self::assertSame([[12, 40], [13, 40]], $told);
+    }
+
+    public function testALiftedSkipAlsoTellsARunWhoseRowNoLongerReadsRejectedAndEachRunOnce(): void
+    {
+        $repository = $this->createMock(StagedOutputRepository::class);
+        $repository->expects(self::once())->method('runsThatRejected')->with('split', 40)->willReturn(Result::successWithArray([12]));
+        $publisher = $this->createMock(MercurePublisher::class);
+        $told = [];
+        $publisher->expects(self::exactly(2))->method('publishMonitorRowChanged')->willReturnCallback(
+            static function (int $jobId, int $mediaFileId) use (&$told): Result {
+                $told[] = [$jobId, $mediaFileId];
+
+                return Result::success('Published.');
+            },
+        );
+
+        (new StagedOutputNotifier($repository, $publisher, new ResultHandler(new SpyLogger())))->rejectionLifted('split', 40, [13, 12]);
+
+        self::assertSame([[12, 40], [13, 40]], $told);
+    }
+
     public function testAFailedCountLookupIsLoggedAndPublishesNothing(): void
     {
         $lookup = Result::databaseFailure('Count unavailable.');

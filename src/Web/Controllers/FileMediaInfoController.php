@@ -109,6 +109,8 @@ final class FileMediaInfoController
             : ($file->fileExtension !== '' ? $file->fileExtension : (string) pathinfo($file->filename, PATHINFO_EXTENSION));
         $record = $result->getValue();
         $playback = [
+            // A player opens this file, which is not the one it asked for where that one was replaced.
+            'media_file_id' => $mediaFileId,
             'container_mime' => self::containerMime($extension),
             'needs_video_encode' => $file !== null && $this->videoCopyCheck->needsEncode($file->filePath, $extension, self::videoFormat($record)),
             'starts_far_from_zero' => $file !== null && $this->clockStartsFarFromZero($record, $file),

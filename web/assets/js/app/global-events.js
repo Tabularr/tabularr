@@ -65,7 +65,7 @@ import {isTreeMode} from "app/tree-view";
 import {getMediaGrid, initMediaGrid, onMediaGrid, rowFocusKey} from "app/media-grid";
 import {focusRowKey} from "app/row-focus";
 import {installGridSelection} from "app/grid-selection";
-import {installGridPending, settleRun} from "app/grid-pending";
+import {installGridPending, settleHeldRuns, settleRun} from "app/grid-pending";
 import {installDiskCheck} from "app/disk-check";
 import {startFolderSort} from "app/folder-sort";
 import {installFolderValues} from "app/folder-values";
@@ -177,6 +177,8 @@ function wireGlobalEvents() {
         if (document.getElementById("sidebar-scan-activity")) {
             triggerSidebarScanRefresh(false, "live-updates-opened");
         }
+        // A run whose end nobody heard would keep the folders it emptied on the table.
+        settleHeldRuns();
     });
 
     window.addEventListener("task-progress-event", (event) => {

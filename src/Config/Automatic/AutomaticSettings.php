@@ -271,19 +271,30 @@ final class AutomaticSettings
             );
         }
 
-        $memoryMb = $this->effectiveMemoryMb();
-        if ($memoryMb !== null) {
-            $byMemory = max(
-                SettingsRegistry::TASK_WORKERS_AUTO_MEMORY_MIN,
-                intdiv(max(0, $memoryMb - SettingsRegistry::TASK_WORKERS_AUTO_RESERVE_MB), SettingsRegistry::TASK_WORKERS_AUTO_MEMORY_PER_WORKER_MB),
-            );
-            if ($byMemory < $workers) {
-                $note .= sprintf(', held to %d by %s MB of memory', $byMemory, CountFormatter::format($memoryMb));
-                $workers = $byMemory;
-            }
+        $byMemory = $this->tasksTheMemoryHolds();
+        if ($byMemory !== null && $byMemory < $workers) {
+            $note .= sprintf(', held to %d by %s MB of memory', $byMemory, CountFormatter::format($this->effectiveMemoryMb() ?? 0));
+            $workers = $byMemory;
         }
 
         return new AutomaticValue((string) $workers, $note);
+    }
+
+    /**
+     * How many tasks the machine's memory holds at once, cgroup ceiling included, whatever its
+     * processor and Max Parallel Workers say, or null when the memory cannot be read.
+     *
+     * Automatic Max Parallel Workers is held to it, and {@see \App\Tasks\Execution\BackgroundTaskRoom}
+     * asks it for the tasks that take no place under that setting.
+     */
+    public function tasksTheMemoryHolds(): ?int
+    {
+        $memoryMb = $this->effectiveMemoryMb();
+
+        return $memoryMb === null ? null : max(
+            SettingsRegistry::TASK_WORKERS_AUTO_MEMORY_MIN,
+            intdiv(max(0, $memoryMb - SettingsRegistry::TASK_WORKERS_AUTO_RESERVE_MB), SettingsRegistry::TASK_WORKERS_AUTO_MEMORY_PER_WORKER_MB),
+        );
     }
 
     /**

@@ -440,7 +440,7 @@ $TabularrDataKinds = @{
             '|directory-sizes\.json|known-browser\.key|login-form\.key|api-token-fingerprint\.key|address-check\.key|download-ticket\.key|preset-source-key|plex-provider(-activity|-hosts)?\.json|this-machine-names\.json' +
             '|migrat(e\.log|ion\.lock|ion-state\.json|ion-runner\.started)|worker-bootstrap\.log|embedded-text-extract\.log' +
             '|notification-worker\.log|notifications\.lock|script-task-probe\.(log|lock|request)|setup-webhook-job\.log|waveform-read\.log|setup-webhooks-(save|move)\.json|process-table\.json|tool-identity\.json' +
-            '|web-activity\.stamp|runner-release\.request|runner-first-start\.json|runner-launch\.json|restore-report\.json|background-restore\.(json|log|lock|claim)|media-location-move\.json|changed-folder-scan\.lock|webhook-port-move\.lock|cli-viewer\.lock|online-presets\.lock' +
+            '|web-activity\.stamp|runner-release\.request|runner-first-start\.json|background-task-turns\.json|runner-launch\.json|restore-report\.json|background-restore\.(json|log|lock|claim)|media-location-move\.json|changed-folder-scan\.lock|webhook-port-move\.lock|cli-viewer\.lock|online-presets\.lock' +
             '|port-changed\.json|webhook-saves-unconfirmed\.json|(loopback-relay|plain-http-visitor|refused-host-names|untrusted-proxy)\.json' +
             '|startup-issue\.txt|mercure-history\.db|earlier-hub-history\.txt|backup-run\.lock|restore\.lock|poster-fetch\.lock|library-draw\.lock|library-edit\.lock)' +
             '(\.[A-Za-z0-9.-]+\.tmp|\.\d+)?|detached-spawn-[0-9a-f]{16}\.ps1'

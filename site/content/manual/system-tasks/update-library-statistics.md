@@ -1,7 +1,7 @@
 ---
 title: Update Library Statistics
 description: Update Library Statistics computes the counts shown in a library header in the background, so a page never waits for them.
-order: 50
+order: 51
 covers:
   - task:02abd637
   - src/Tasks/System/UpdateLibraryStatisticsSystemTask.php

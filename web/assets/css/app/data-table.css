@@ -306,6 +306,12 @@
     white-space: nowrap;
 }
 
+/* The row that stands for rows that are not in the page, as high as those would be. */
+.data-table .data-table__gap > td {
+    padding: 0;
+    border: 0;
+}
+
 /* The column that takes what is left and clips with an ellipsis. `max-width: 0` drops
    its minimum to nothing, so a long name widens nothing and the card never scrolls
    sideways. */

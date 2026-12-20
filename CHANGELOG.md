@@ -77,6 +77,10 @@ All notable changes to this project are documented here. The format follows
   episode. At Finished Output's default for this task, Always Wait, the parts wait in Staged Files as
   before. If a preset of yours, or a script that calls the API, runs this task with Install, set it
   to Wait When Unsure to check these parts before they replace the original.
+- **Settings — Tabularr needs at least 1 GB of memory, and Settings, Status says so on a server with
+  less.** With 512 MB of memory, a first library scan of 2,000 videos runs out of memory and fails. A
+  server or container with less than 1 GB, which the pages called enough before, shows the warning
+  "Less memory than Tabularr needs" after the update. Give it 1 GB, or 2 GB to be comfortable.
 
 ### Added
 
@@ -695,6 +699,29 @@ All notable changes to this project are documented here. The format follows
   the memory of the web server and of the background runner as the physical footprint, the figure
   Activity Monitor shows. The background runner also starts again when it holds memory that PHP's own
   count leaves out, as it does on Linux and Windows.
+- **Tasks — On a server with little memory, the tasks that run in the background wait while another
+  task runs.** Read Detailed MediaInfo, Read New Subtitles, Read Audio for Subtitle Checks, Rebuild
+  Episode Matches, and Save Posters run beside every other task. On a server with 1 GB of memory,
+  Linux could end Tabularr or a large move that ran beside one of them. There they now wait until the
+  other task has ended, and one that works stops after the file it reads, keeps what it read, and goes
+  on by itself later. A task you start never waits for one of them, and one that has waited an hour
+  gets a few minutes beside the others. On a server with more memory, nothing changes.
+- **Tasks — The run that staged a rejected file offers Allow Again on its row.** After Reject with
+  Skip on Later Runs, the file's row in the run that staged it offers Allow Again for as long as the
+  task passes over the file, so the file can run again without first waiting for a later run to skip
+  it. The button leaves that row in every open tab once Allow Again on any run, or Return to Staged
+  Files on the Trash page, lets the task process the file again. Reject's question now names that row.
+- **Tasks — Staged Files and the top bar read at most once a second while a fast run stages files.**
+  While a run stages several files a second, an open Staged Files page reads its list at most once a
+  second and once more when the run stops staging, and a hidden tab reads once when it is shown
+  again, so many open tabs no longer read the list for every file.
+- **UI — A conversion's report on Staged Files leaves out the sentence about its sizes.** The row
+  shows both sizes, so the report of Convert to MKV, Convert to MP4, and Remux there no longer repeats
+  them as "4.49 GB to 4.47 GB, about the same size". The task monitor, which shows no sizes, keeps it.
+- **UI — The Metadata Matches page reads its counts again when it reconnects.** The heading, the
+  views' counts, and the Matches list read again once when a page reconnects to Tabularr, such as
+  after a restart, so they no longer show the counts from before. The open card, the place on the
+  page, and the focus stay as they are.
 - **UI — People Count, Distinct Role Count, and Credited People count the cast a title's page shows.**
   They added up the people of every source, so a title whose cast Plex, TMDB, and TheTVDB each gave
   counted more people than its page shows, and they went on counting the cast of a media server that is
@@ -718,7 +745,9 @@ All notable changes to this project are documented here. The format follows
   row is. The file name comes first with more room, and the task, its run, and the tags stand under
   it. The reason a file needs a look now shows in the row, so you no longer open Outputs to read it.
   The percentage and the bar show only where the new file's size differs by more than 1 percent, and
-  the date has a column and a heading of its own.
+  the date has a column and a heading of its own. A file that a run is installing right now stands above
+  the list under Being installed now, so the number on each chip is the number of files under Waiting
+  for approval. A task's long name stays inside its column and its chip.
 - **UI — Edit Cues stays quick with a long subtitle, and a video keeps its place when you choose another
   of its subtitles.** The table of cues draws only the rows near the screen, so opening it, scrolling,
   typing, and the first edit no longer take longer the more cues a subtitle has. The buttons, the keys,
@@ -727,6 +756,20 @@ All notable changes to this project are documented here. The format follows
   Subtitles that shows a video, another subtitle of the same video now shows on the video where it
   stands: it plays on if it played, with your volume, speed, and quality, and a video that is being
   converted for the player is not converted again.
+- **UI — Every other list of Edit Subtitles stays quick with a long subtitle too.** Clean, Fix, Convert,
+  Cover Burned-in Subtitles, Basic Sync, Sync to Audio, Label, the preview beside the list, and the
+  comparisons in Staged Files and File History draw only the rows near the screen when a list is long, so
+  a subtitle of 30,000 cues opens, scrolls, and plays with its video as a short one does. The chips, the
+  buttons, the keys, and the counts work on every row, and Apply never depends on what is drawn. The
+  browser's own search finds only the rows near the screen of such a list.
+- **UI — An open Edit Subtitles dialog goes on with the file that replaced its video.** When a task, Sonarr,
+  or Radarr replaces a video while the dialog shows it, each subtitle keeps your choices, and a video that
+  plays goes on from the same moment. Your edits are saved into the new file as long as the subtitle holds
+  the text you edited. When it holds other text, or is gone, nothing is saved over it, and the step shows
+  your edits with the reason and a button that copies them.
+- **MediaInfo — MediaInfo History keeps the MediaInfo of a video that an upgrade under another name
+  replaced.** It kept it only for a file that was replaced at its own path, so Compare had nothing to show
+  for such an upgrade.
 - **UI — Season / Disc + Episode / Track shows every episode of a file.** A file that holds
   S02E18 and S02E19 showed 2 x 18 and now shows 2 x 18-19, or S02E18-E19 in the style of that name. A
   file of episodes 18 and 20 shows 2 x 18, 20, and one of two seasons names both. The side panel,
@@ -1430,6 +1473,57 @@ All notable changes to this project are documented here. The format follows
 - **Desktop — A Mac update that could not copy the new app says why.** A full disk is named with the
   space the update needs and the space that is free, also when it fills up during the download, and a
   folder this account may not write to is named with what you can do about it.
+- **UI — A page that names a replaced file shows the file that took its place.** The player, the download,
+  the MediaInfo view, the subtitles, and Edit Tracks answered with nothing, or said that the file is not in
+  the library, when a task replaced the file after the page was opened. A subtitle you upload now goes
+  beside the new video too.
+- **UI — A very long subtitle opens in every step of Edit Subtitles.** Edit ran out of memory with about
+  90,000 cues, Fix with about 30,000, and Cover Burned-in Subtitles with about 10,000, and the dialog then
+  stayed on the list with no message.
+- **UI — The cues of Edit Subtitles stay where you scrolled them when you change an option.** In a step
+  with one subtitle, every change of an option moved the cues up by about a third, and Label went back to
+  its first cue.
+- **Processing — A subtitle track keeps its own check when its video is written again.** Two translations of
+  one subtitle have the same number of lines, so a track could get the check of the other language.
+- **UI — A folder that a task emptied leaves the table when the task ends.** After Move Files
+  took every file of a folder to a place outside your libraries, the open Media Table kept listing the
+  folder with "Move Files 10 of 10" until the page was read again. The folder now goes once the task
+  has ended, in Folder View, Tree View, and Posters View, and so does one that Move to Trash, a
+  rename, an undo, or a library scan finds empty. The table stays where it was, and the keyboard goes
+  on from the next row.
+- **Tasks — Undo Move brings back files that were moved out of your libraries.** Undo Move on such a
+  run of Move Files, or on the undo of an import, answered that no file of the task is in the library
+  and moved nothing. Each file now goes back to its folder with its subtitles, as the same file, with
+  its File Added date, its MediaInfo, and its history. A file that was changed or replaced meanwhile
+  stays where it is, and its row in the task monitor says why.
+- **Tasks — Undo Move of an import on Windows moves every file back.** It moved only the subtitles
+  back and left the videos and the images in the library, with no word of it in the task monitor. It
+  now moves every file back, also for an import that ran before this update.
+- **UI — The table stays where you left it when a task adds many files above it.** When an
+  undo, an import, or a library scan added more than a few hundred files above the rows on the screen,
+  the table showed other rows at the same scroll position. It now keeps the same rows on the screen.
+- **Library — A title whose files left every library and came back opens the right folder again.**
+  After a title's folder was moved outside your libraries and back by hand, its poster still led to
+  the folder outside, which holds no file.
+- **Tasks — Copy Files, Move Files, Import Files, and Rename Files no longer skip a file they already
+  processed.** A file you copied once was skipped when you copied it to a second folder, with the
+  reason "Already processed by this task", and a file you moved out of your libraries and back was
+  skipped by its next move.
+- **Tasks — Plex no longer lists a file that still waits in Staged Files.** Where a program such as
+  Autoscan asks Plex to scan the folder of every file that appears, Plex listed the parts of a split
+  that waited in the hidden `.tmp` folder, as versions of the episode or as episodes of their own.
+  Tabularr now puts a dot in front of the name of every file it has not put in its place yet, and
+  Plex, Jellyfin, and Emby list no file with such a name. The file gets its real name when you accept
+  it. A file that was already waiting when you update keeps the name it has, and you accept or reject
+  it as before. If Plex still lists one after you reject it, choose Scan Library Files in Plex. A
+  task you wrote yourself gets such a name for its output too and needs no change.
+- **Tasks — A file with a name near the limit of 255 bytes can be split and joined.** Tools write a
+  few helper files beside the new one, named after it with an ending more. For such a name the
+  helper's name was too long for the disk, so the task failed.
+- **Processing — *Edit* opens a subtitle track of a waiting video every time.** On Staged Files, *Edit*
+  beside a subtitle track of a waiting MKV sometimes said that the track could not be read, because
+  the dialog asks for the track twice at once and one answer took the other's file away. The same
+  could give one track the text of another when two videos were read at the same moment.
 - **Library — A file keeps its versions wherever it is renamed or moved.** A file's History, its
   checked subtitles, and its File Versions belong to the file and go with it. A file that was renamed to
   another episode, moved to another title's folder, or traded names with another file could lose its
@@ -1468,6 +1562,24 @@ All notable changes to this project are documented here. The format follows
   for your approval was left out of the number in the top bar until its run ended, and the number on
   the Staged Files page counted a file that a split or a join was still putting in place. The button,
   the page, its chips, and the Task Dashboard now count the same files.
+- **Tasks — A page that is open shows why a file waits as soon as a stopped install ends.** When a split
+  or a join was stopped, failed, or lost its worker while it put its parts in place, an open Staged
+  Files page could go on showing the file as being installed, with Accept and Reject turned off, and the
+  number on the Staged button was one short until the page was loaded again. Every open page now reads
+  again when such a run ends, after a restart of Tabularr too, so the row says why it waits and can be
+  accepted or rejected. A file that was installed well now also leaves an open page by itself.
+- **Tasks — Reject names the right runs when you reject files of several runs.** With Skip on Later
+  Runs, its question spoke of one task and one run whichever files were selected. It now says that
+  the files' tasks pass over them, and that you allow them again from each run's Skipped tab.
+- **UI — The totals at the top of Staged Files stay on the page with a large browser font.** With a
+  larger font set in the browser, the last totals ran past the right edge of a narrow window, where
+  nothing could show them. They now go to a second line when they do not fit beside the sentence.
+- **UI — A screen reader names the file that Accept installs and the sort that the size heading
+  applies.** In Staged Files, each row's Accept said only "Accept", and the heading that holds the
+  percentage and size sorts did not say which of the two was applied.
+- **UI — A page that updates itself keeps your place.** When a list on a page such as Staged Files
+  gained its first or lost its last page controls, the list was drawn anew, so the keyboard focus left
+  the button it was on and an open preview started over.
 - **Desktop — On a Mac with a nearly full disk, the app starts again once there is room.** The first
   open of a new version copies its server, and macOS could leave out the files there was no room for
   and still say the copy was made. The app then kept that copy, so it never started, even after you
@@ -1517,9 +1629,54 @@ All notable changes to this project are documented here. The format follows
   each and left both with their old names. Files that trade names, two or more, are now each renamed
   once through Sonarr or Radarr, and their subtitles and other sidecars stay with their videos. The
   subtitles, NFO files, and images that Sonarr deletes when it moves a file to another episode are
-  kept. When a file outside the run has the name, the task says so and waits for nothing, and when a
-  run is stopped in the middle, the next run of a task that changes files gives each file its name.
-  Rename Files in Media Manager has Undo Rename now.
+  kept. When a file outside the run has the name, the task says so and waits for nothing. Rename Files
+  in Media Manager has Undo Rename now.
+- **Processing — Every rename lets files trade names.** When two files each take the name the other
+  one has, or more files take each other's names in a ring, Rename Files to Episode Order, Rename from
+  Template, and Bulk Rename left them with their old names, and the Bulk Rename dialog marked them as
+  a conflict. Each file now gets its new name in one run, with its subtitles, NFO file, images, and
+  folders beside it, and Undo Rename gives every old name back. When one of the files cannot be
+  renamed, all of them keep their names, and the report says which file stopped them and why. Bulk
+  Rename marks only a real conflict, and List mode gives such files the names you typed, without a
+  number, while Auto Resolve Conflicting Names is on.
+- **Connections — A renamed file keeps its details in Sonarr, Radarr, and Lidarr.** After Tabularr renamed
+  a file, the media manager read it as a new one, so it lost its release group, its languages, and
+  whether it was a proper, and its quality became the one the new file name suggests. Each file now
+  keeps them, and only what the new file name says takes their place. This holds for every task that
+  renames or moves files and for Undo Rename, and needs no permission in the connection. When the
+  media manager does not answer, Tabularr gives the details back once it does, and the Status page
+  names what still waits.
+- **Tasks — Undo Rename gives every file its name back after a power cut.** When the computer lost its
+  power during a run that renames or moves files, Undo Rename could miss the last files that the run
+  had renamed, and they kept their new file names. Tabularr now has each rename on the disk before
+  it makes it.
+- **Tasks — List mode of Bulk Rename keeps the text after a dot.** With Keep Original Extensions on, a
+  name such as Mr. Robot lost everything after its last dot. Only an extension is replaced now, so
+  Mr. Robot becomes Mr. Robot.mkv, and a name that ends in a number, such as Version 2.0, stays whole.
+- **Processing — Rename Files in Media Manager keeps each subtitle with its own video.** After files
+  had changed episodes in Sonarr, Sonarr could rename a subtitle along with the video that has the
+  episode in the subtitle's file name, so the subtitle ended beside another video. The files beside
+  such videos now wait until Sonarr has renamed the videos, and then get the new names.
+- **Processing — Undo Rename works for videos that have seek previews.** Rename Files in Media Manager
+  could not be undone when Jellyfin kept seek previews in a folder beside one of the videos. Undo
+  Rename now gives such a folder its old name back with the video.
+- **Tasks — A rename that stopped in the middle finishes by itself.** When Tabularr, its service, or
+  the computer stopped while files traded names, or between a video and its subtitles, a video could
+  wait in a hidden folder, missing in Sonarr, Radarr, and every media server, until you ran a task
+  that changes files. The new system task Finish Stopped Renames now gives those files their names
+  within about a minute, at the next start or while Tabularr runs, and your media servers get a
+  library scan of the folder. A library scan of Tabularr that runs in between leaves those files as
+  they are. When the task cannot finish, such as while the disk is away, the Status page names the
+  file, the folder it waits in, and what you can do, and Tabularr tries again by itself. This also
+  holds after the computer lost its power.
+- **Tasks — A task stopped in the middle of a move on an NFS share is followed up right.** An NFS
+  share can show a file under its old name for more than a minute after the task that renamed it was
+  killed. In that time, Undo Rename left the file with its new name, Restore said the file could not
+  be moved although it was back, the trash did not list a file that was in it, and Reject could delete
+  a part of joined episodes that had no other copy. Each now asks the folder which files it holds.
+- **Connections — Recent Requests names every episode Plex asked about.** A request for a file of
+  several episodes named only the first of them, and now reads as the Media table does, such as
+  S02E18-E19. A request from before the update still names the first.
 - **Library — An episode counts as removed only while no file holds it.** When a file of two episodes
   was replaced by a file of one of them, List Library File History and the exported library list
   no longer listed the other episode, and when both came back in a file each, they still listed the

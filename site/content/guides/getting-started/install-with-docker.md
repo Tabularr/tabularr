@@ -244,7 +244,7 @@ A refused start and a shutdown from the menu both leave the container up with no
 
 Tabularr keeps its databases in `/data`, and SQLite cannot run on an SMB share. Tabularr refuses to start there and says why on the first line of its log. Mount the share as a library folder instead, which is what a NAS is for.
 
-Give the container at least 256 MB of memory. A first scan of 1,830 files fails under 128 MB and finishes under 256 MB, and below 256 MB {page:Settings.Status} says so. 512 MB or 1 GB is comfortable.
+Give the container at least 1 GB of memory. With 512 MB, a first scan of 2,000 videos runs out of memory and fails. With less than 1 GB, {page:Settings.Status} says so. 2 GB is comfortable.
 
 > [!CAUTION]
 > **Stop Tabularr before you roll back a snapshot.** A rollback while Tabularr runs damages its database, and a restart does not repair it. After a rollback with Tabularr stopped, the container can restart over and over on the web server's certificate store, which is kept in `.local` and `.config` in the data folder. Delete those two folders before you start Tabularr again, and Tabularr makes them anew.

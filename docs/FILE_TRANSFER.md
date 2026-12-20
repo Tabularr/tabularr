@@ -51,6 +51,7 @@ output identity contract, and the lab matrix that tests them on real mounts.
 | `putBackSetAsideSource()` | A source that a finish set aside under its `.move-finishing` name, in a process that ended before the delete, has its name again, so the caller's next step finds the file. |
 | `settleSetAsideSource()` | The same file, for the sweep of abandoned temp files: it is removed when the copy the ledger names is whole, and has its old name again when that copy is not. |
 | `isThere()` | Nothing changed. Whether a name is in its folder, read from the folder's listing as well, because an NFS client keeps finding a file at its old name for more than a minute after a process was killed in the middle of the rename. A name only the client still knows is renamed once, which the server refuses, so the client forgets it. |
+| `forgetFormerName()` | Nothing changed. Two paths that show one file, as the two names of a killed rename do on such a share, are each asked through `isThere()`, so a caller that decides by the file at a path decides right. Two files, and a path with no file, are told apart by the file number alone, so no folder is listed. |
 | `removeEmptyFile()` | A file the app emptied is gone, and one that holds anything stays. |
 | `opensForRewrite()` | Nothing changed. A file that refuses the rewrite, or one library access does, is known before a copy of it goes to the trash. |
 | `createDirectory()` | A folder and its missing parents, each taking its parent's group and mode, and the list of folders created so a failure can remove them. |
@@ -357,8 +358,8 @@ another app keeps its hold, and the move then fails with what Windows says.
 
 | `temp_placement` | Output is written to | Install |
 |---|---|---|
-| `beside`, the default | `<source folder>/.tmp/<stem>.<8 hex>.<ext>` | A rename, because the folder is the source's own |
-| `custom` | `<temp_dir>/.tmp/<stem>.<8 hex>.<ext>` | A rename when `temp_dir` shares the device, and a verified copy of the whole output otherwise |
+| `beside`, the default | `<source folder>/.tmp/.<stem>.<8 hex>.<ext>` | A rename, because the folder is the source's own |
+| `custom` | `<temp_dir>/.tmp/.<stem>.<8 hex>.<ext>` | A rename when `temp_dir` shares the device, and a verified copy of the whole output otherwise |
 
 A blank `temp_dir` with `custom` has no fallback. The provider refuses it, and the settings save
 refuses to store it.
@@ -371,13 +372,24 @@ needs anyway.
 - `TempDirectoryNames::OUTPUT` is the one spelling of `.tmp`. The disk walk, the scan
   exclusions, and the watcher skip it, so a temp file is never indexed or scanned. A `temp_dir`
   inside a library is skipped by its path, through `AppFolderRule`.
+- The name starts with a dot, because a hidden folder alone keeps no file out of Plex. Plex reads the
+  files of `.tmp/` when a library scan names that folder, as a program that watches the library for
+  Plex asks, and it leaves out only a file whose own name starts with a dot.
+  `TempDirectoryNames::waitingName()` gives the name, with a hyphen after the dot where the stem starts
+  with an underscore, because Samba refuses a name that starts with `._` where its support for Macs is
+  on. `WaitingNamesAreUnreadTest` holds that every name given to a file before it is in its place starts
+  with a dot or has an ending no media server reads, and
+  [MEDIA_SERVERS.md](MEDIA_SERVERS.md#what-each-app-reads-in-a-hidden-folder) has the measurements.
+- An output that was waiting before an update keeps the name it had, which every row and ledger names
+  in full, so nothing is renamed at an update. `TempDirectoryNames::sourcesOfAppOutput()` knows both
+  names, and so do the sweeps.
 - The real extension stays last, because ffmpeg reads the container off the name. The eight
   random hex characters mark a file nobody meant to keep. At least one is a letter, so a date of
   eight digits is never read as one.
-- Files that wait while files trade names are in a hidden folder beside their video, whose name
+- Files that wait while files trade names have a waiting name too, in a hidden folder beside their video, whose name
   `TempDirectoryNames::tradingNamesFolder()` gives and `isInTradingNamesFolder()` knows, and which no
-  scan enters. No sweep touches it, because each file in it is the only copy. `StoppedNameTrades`
-  gives the files their names back, see [TASK_ENGINE.md](TASK_ENGINE.md).
+  scan enters. No sweep touches it, because each file in it is the only copy. Finish Stopped Renames
+  gives the files their names back by itself after a run stopped, see [TASK_ENGINE.md](TASK_ENGINE.md).
 - A sweep deletes a file only where the ledger records it or `TempDirectoryNames` knows its name.
   Clean Up Tabularr Data takes recorded outputs and the `scratch-*` and `scan-enrich-lanes-*` folders of
   `temp_dir`. The scan's backstop takes the unrecorded outputs of a `.tmp/`. Any other file or
@@ -642,7 +654,7 @@ Each row is the shape a cell runs with and what its result shows beyond the six 
 | 23b | Windows | beside | mapped | baseline | trash | 50M | The same with `trash_dir` on the local disk, so the trash hop is a copy |
 | 24 | Docker | beside | bind | baseline | install | 2G | `method=` says whether an install inside the container, with `/data` on its own volume, renames |
 | 25 | Docker | custom-other | bind | baseline | install | 20G | The free-space check refuses an output larger than `/data` before the encode |
-| 26 | Debian | beside | smb | baseline | install | 2G | Whether Plex or Sonarr indexes anything under `.tmp/`, as `m8_plex=` and `m8_sonarr=` |
+| 26 | Debian | beside | smb | baseline | install | 2G | Whether Plex, Jellyfin, Emby, Sonarr, or Radarr lists an output that waits in `.tmp/`, with each server's own watching on and a library scan that names the folder, as `m8_plex=` and one more for each of the others. A listed output fails the cell. |
 | 27 | Debian | beside | smb | baseline | case-rename | 50M | A case-only rename over CIFS from Linux, with its sidecars |
 | 28 | Windows | beside | unc | baseline | case-rename | 50M | The same over a UNC path |
 | 29 | Docker | beside | bind | baseline | install | 2G | Two bind mounts of one host filesystem share `st_dev`. The result line carries the install hop, and the trash hop's `TransferReport` in the job log reads `stream-copy` when `DeviceIdentity` vetoes the rename. |

@@ -117,6 +117,15 @@ final class RenameMoveListTest extends TestCase
         sort($listed);
 
         self::assertSame($listed, $contracted);
+        foreach ($contracted as $class) {
+            $source = '';
+            foreach ([$class, ...array_values(class_parents($class) ?: [])] as $of) {
+                if ($of !== \App\Tasks\Batch\Processors\AbstractBatchProcessor::class) {
+                    $source .= (string) file_get_contents(dirname(__DIR__, 5) . '/src/' . str_replace('\\', '/', substr($of, strlen('App\\'))) . '.php');
+                }
+            }
+            self::assertStringContainsString('$this->writeMovesForUndo(', $source, $class . ' writes its moves down before it makes them.');
+        }
         self::assertSame([], array_values(array_diff(RenameMoveList::MOVING_TASK_CLASSES, RenameMoveList::TASK_CLASSES)));
     }
 }

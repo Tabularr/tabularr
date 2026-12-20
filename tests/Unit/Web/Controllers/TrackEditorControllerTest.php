@@ -183,6 +183,7 @@ final class TrackEditorControllerTest extends TestCase
             new TrackSourceMatcher(new TrackLanguageNormalizer(new LanguageUtils())),
             new StagedOutputNote($this->config, new TaskRegistry()),
             $this->editorAdjustment,
+            new \App\Web\Services\Files\CurrentFile(new \App\Library\Files\LiveFileFinder($this->mediaFileRepository, self::createStub(\App\Library\Files\MediaFileEventRepository::class), $logger), $this->mediaFileRepository, $resultHandler),
         );
     }
 

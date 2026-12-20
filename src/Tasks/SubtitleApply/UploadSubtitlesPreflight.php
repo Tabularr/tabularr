@@ -13,9 +13,12 @@ use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
 use App\Core\Utils\NameMark;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
+use App\Library\Files\LiveFileFinder;
 use App\Library\Files\MediaFileRepository;
+use App\Library\Models\MediaFile;
 use App\Library\TitleTags\TitleTagPolicyService;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleOrigin;
 use App\MediaProcessing\Subtitles\Received\ReceivedSubtitleStaging;
@@ -47,6 +50,7 @@ final readonly class UploadSubtitlesPreflight
         private LoggerInterface         $logger,
         private LongNamePolicy          $namePolicy,
         private TitleTagPolicyService   $titleTagPolicies,
+        private LiveFileFinder          $liveFiles,
     ) {}
 
     /**
@@ -72,7 +76,11 @@ final readonly class UploadSubtitlesPreflight
                 return Result::invalidArgumentFailure('The upload contains an unexpected entry.', LogLevel::Notice)->withCategory(LogChannel::SUBTITLE_APPLY);
             }
             $key = 'received:' . $entry->receivedId;
-            $refusal = $this->refusal($entry, $sessionId);
+            $now = $this->replacementOf($entry);
+            if ($now !== null) {
+                $rawEntries[$index] = ['video_id' => $now->id, 'video_path' => $now->filePath] + (array) $rawEntries[$index];
+            }
+            $refusal = $this->refusal($entry, $sessionId, $now);
             if ($refusal !== null) {
                 $refused[] = ['key' => $key, 'reason' => $refusal];
                 continue;
@@ -142,8 +150,20 @@ final readonly class UploadSubtitlesPreflight
             ->withCategory(LogChannel::SUBTITLE_APPLY);
     }
 
-    /** Why this entry can no longer be uploaded as it was reviewed, or null when it can. */
-    private function refusal(UploadSubtitleEntry $entry, string $sessionId): ?string
+    /** The video that took the place of the reviewed one while the review was open, or null when none did. */
+    private function replacementOf(UploadSubtitleEntry $entry): ?MediaFile
+    {
+        $line = $this->liveFiles->currentOf($entry->videoId)->log($this->resultHandler, __METHOD__);
+
+        return $line->isSuccess() ? (array_last($line->getValue()) ?? null) : null;
+    }
+
+    /**
+     * Why this entry can no longer be uploaded as it was reviewed, or null when it can. A video that
+     * took the place of the reviewed one takes the subtitle while its name is the one the person read
+     * in the review, whatever its extension, because the subtitle is named after it.
+     */
+    private function refusal(UploadSubtitleEntry $entry, string $sessionId, ?MediaFile $now): ?string
     {
         $found = $this->staging->findForSession($sessionId, $entry->receivedId);
         if ($found->isFailure() || $found->getValue()->sessionKey !== $entry->sessionKey
@@ -156,6 +176,11 @@ final readonly class UploadSubtitlesPreflight
         if (!is_string($hash) || !hash_equals($entry->sourceSha256, $hash)) {
             return 'The received subtitle changed after analysis. Analyze it again.';
         }
+        if ($now !== null) {
+            return PathNormalizer::equalsOnDisk(self::withoutExtension($now->filePath), self::withoutExtension($entry->videoPath))
+                ? $this->folderRefusal($entry)
+                : 'Its video was replaced by a file with another name. Check the new name of the subtitle, then upload it again.';
+        }
         $videoRead = $this->mediaFiles->findMediaFileById($entry->videoId)->log($this->resultHandler, __METHOD__);
         if ($videoRead->isFailure()) {
             return 'The database did not answer about its video, so the subtitle was not uploaded.';
@@ -165,6 +190,18 @@ final readonly class UploadSubtitlesPreflight
             || !is_file($entry->videoPath)) {
             return 'Its video changed after analysis. Analyze the subtitle again.';
         }
+
+        return $this->folderRefusal($entry);
+    }
+
+    private static function withoutExtension(string $path): string
+    {
+        return dirname($path) . '/' . pathinfo($path, PATHINFO_FILENAME);
+    }
+
+    /** Why the video's folder cannot take this subtitle, or null when it can. */
+    private function folderRefusal(UploadSubtitleEntry $entry): ?string
+    {
         $folder = dirname($entry->videoPath);
         if (!$this->libraryPathGuard->isWithin($folder, $this->libraryPathGuard->libraryRoots())
             || $this->writePolicy->verdictFor($folder)->isRefused()) {

@@ -24,6 +24,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\LibraryPathGuardFactory;
+use Tests\Support\MediaManager\RecordingFileRecords;
 
 /**
  * Shorten Long Paths for Windows over a show with a long title, whose folder name is 93 characters
@@ -101,6 +102,7 @@ final class ShortenFilenamesWholeWordsTest extends TestCase
             $transfer,
             LibraryPathGuardFactory::withRoots([self::ROOT]),
             self::inertTitleFolders(),
+            new RecordingFileRecords(),
         );
 
         return $task->processItem(new TaskRunFile($path));

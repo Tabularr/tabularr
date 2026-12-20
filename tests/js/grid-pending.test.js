@@ -16,6 +16,8 @@ let grid = null;
 /** @type {Array<(grid: any) => void>} */
 const binders = [];
 
+const removeRows = vi.fn();
+vi.mock("app/grid-removal", async (importOriginal) => ({...await importOriginal(), removeRows: (/** @type {any[]} */ ...args) => removeRows(...args)}));
 vi.mock("app/media-grid", () => ({
     getMediaGrid: () => grid,
     onMediaGrid: (/** @type {(grid: any) => void} */ bind) => {
@@ -24,7 +26,11 @@ vi.mock("app/media-grid", () => ({
     },
 }));
 
-const {installGridPending, pendRemoval, pendRename, resetGridPendingForTests, settleRows, settleRun} = await import("app/grid-pending");
+const {holdUntilRunEnds, installGridPending, pendRemoval, pendRename, resetGridPendingForTests, runIsHeld, settleHeldRuns, settleRows, settleRun} = await import("app/grid-pending");
+const {focusRowKey, getFocusedKey} = await import("app/row-focus");
+
+/** What the last change took out: the files and the folders. */
+const taken = () => ({files: [...removeRows.mock.calls.at(-1)?.[1].files].sort(), folders: [...removeRows.mock.calls.at(-1)?.[1].folders].sort()});
 
 /** @param {number} id @param {string} path */
 const file = (id, path) => ({id, kind: "file", attrs: {file_path: path}, cells: []});
@@ -39,7 +45,6 @@ function fakeGrid(rows) {
         rows,
         pending: new Map(),
         refreshed: /** @type {string[][]} */ ([]),
-        reloads: 0,
         *heldRows() {
             yield* fake.rows;
         },
@@ -55,9 +60,10 @@ function fakeGrid(rows) {
         refreshRows(/** @type {string[]} */ ids) {
             fake.refreshed.push([...ids]);
         },
-        reload() {
-            fake.reloads += 1;
-        },
+        /** @type {string | null} */
+        focusedId: null,
+        indexOfId: (/** @type {number | string} */ id) => fake.rows.findIndex((row) => String(row.id) === String(id)),
+        rowAt: (/** @type {number} */ index) => fake.rows[index] ?? null,
         onRows(/** @type {(rows: any[]) => void} */ handler) {
             rowHandlers.add(handler);
             return () => rowHandlers.delete(handler);
@@ -71,6 +77,7 @@ function fakeGrid(rows) {
 
 beforeEach(() => {
     vi.useFakeTimers();
+    removeRows.mockClear();
     resetGridPendingForTests();
     installGridPending();
     grid = fakeGrid([folder("/m/A"), file(1, "/m/A/a.mkv"), folder("/m/A/Season 1"), file(2, "/m/A/Season 1/b.mkv"), file(3, "/m/B/c.mkv")]);
@@ -132,23 +139,48 @@ describe("settling", () => {
         pendRemoval(41, [3], ["/m/A"]);
 
         settleRun(41);
-        expect(grid.reloads).toBe(1);
+        expect(removeRows).toHaveBeenCalledTimes(1);
+        expect(taken()).toEqual({files: ["/m/A", "/m/A/Season 1", "1", "2", "3"], folders: ["/m/A"]});
         grid.arrive([file(1, "/m/A/a.mkv"), file(6, "/m/A/f.mkv")]);
 
         expect(grid.pending.has("1")).toBe(false);
         expect(grid.pending.has("6")).toBe(false);
         expect(grid.pending.has("3")).toBe(true);
         settleRun(41);
-        expect(grid.reloads).toBe(1);
+        expect(removeRows).toHaveBeenCalledTimes(1);
     });
 
-    it("settles a run's marks on a list grid by listing their rows again rather than reloading", () => {
-        grid.listMode = true;
-        pendRemoval(41, [3], ["/m/A"]);
+    it("takes a moved file's row out at once and keeps its folder's row until the run ends", () => {
+        holdUntilRunEnds(41, [2], ["/m/A/Season 1", "/m/C"]);
+        expect([...grid.pending]).toEqual([["2", {remove: true}]]);
+        expect(runIsHeld(41)).toBe(true);
+        expect(removeRows).not.toHaveBeenCalled();
+
         settleRun(41);
-        expect(grid.reloads).toBe(0);
-        expect(grid.refreshed).toHaveLength(1);
-        expect(grid.refreshed[0].sort()).toEqual(["/m/A", "/m/A/Season 1", "1", "2", "3"].sort());
+        expect(taken()).toEqual({files: ["2"], folders: ["/m/A/Season 1", "/m/C"]});
+        expect(runIsHeld(41)).toBe(false);
+    });
+
+    it("lists the folders of a run whose files the grid does not hold, such as a collapsed folder's", () => {
+        holdUntilRunEnds(41, [], ["/m/Z"]);
+        settleRun(41);
+        expect(taken()).toEqual({files: [], folders: ["/m/Z"]});
+    });
+
+    it("ends the wait of every held run for a page that missed the end, and of no other", () => {
+        holdUntilRunEnds(41, [2], ["/m/A/Season 1"]);
+        pendRemoval(42, [3]);
+        settleHeldRuns();
+        expect(removeRows).toHaveBeenCalledTimes(1);
+        expect(taken()).toEqual({files: ["2"], folders: ["/m/A/Season 1"]});
+    });
+
+    it("hands the focus of a row it takes out to the next row that stays", () => {
+        grid.focusedId = "1";
+        focusRowKey("1");
+        pendRemoval(41, [1, 2]);
+        expect(getFocusedKey()).toBe("path:/m/A/Season 1");
+        focusRowKey("");
     });
 
     it("ends a settling mark no fresh copy ends, a row that left the view included", () => {
@@ -164,7 +196,7 @@ describe("settling", () => {
         pendRename(0, 1, "new.mkv");
 
         vi.advanceTimersByTime(120000);
-        expect(grid.reloads).toBe(1);
+        expect(removeRows).toHaveBeenCalledTimes(1);
         grid.arrive([file(1, "/m/A/a.mkv")]);
 
         expect(grid.pending.size).toBe(0);

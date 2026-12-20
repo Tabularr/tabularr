@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Services\SubtitleManager;
 
 use App\Config\AppDataRoot;
+use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Files\UploadStaging;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
+use App\Library\Files\LiveFileFinder;
+use App\Library\Files\MediaFileEventRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Libraries\LibraryRepository;
 use App\MediaProcessing\Subtitles\Received\ReceivedSubtitleStaging;
@@ -175,6 +178,23 @@ final class SubtitleUploadStepPresenterTest extends TestCase
         self::assertCount(1, $step['refused']);
     }
 
+    /** The dialog keeps the match it made, whose video a run or a media manager can replace before the review. */
+    public function testAFileMatchedToAReplacedVideoGoesToTheOneInItsPlace(): void
+    {
+        $raw = $this->received('Incoming.1x02.ass');
+        $old = $this->episodes[2];
+        $live = $this->replaceSecondEpisode();
+        $view = $this->presenter()->present(['received' => [[
+            ...$raw, 'video_id' => $old, 'video_path' => '/where/it/was.avi', 'values' => ['language' => 'it', 'type' => 'full'],
+        ]]], self::SESSION);
+
+        self::assertTrue($view->isSuccess(), $view->getMessage());
+        $step = $view->getValue()['step'];
+        self::assertSame([], $step['refused']);
+        $path = $this->inventoryService()->forVideos([$live])->getValue()->videos[0]->path;
+        self::assertSame([[$live, $path]], array_map(static fn(array $entry): array => [$entry['video_id'], $entry['video_path']], $step['uploadPlan']['entries']));
+    }
+
     /** @return array{id: string, session_key: string, name: string, size: int, sha256: string, video_id: int, video_path: string, match_reason: string} */
     private function received(string $name): array
     {
@@ -203,7 +223,9 @@ final class SubtitleUploadStepPresenterTest extends TestCase
     {
         $media = self::createStub(MediaFileRepository::class);
         $path = $this->inventoryService()->forVideos([$this->episodes[1]])->getValue()->videos[0]->path;
-        $media->method('findMediaFileById')->willReturn(Result::successWithArray(['file_path' => $path, 'deleted_at' => null]));
+        $media->method('findMediaFileById')->willReturnCallback(fn(int $id): Result => Result::successWithArray([
+            'file_path' => array_column($this->inventoryService()->forVideos([$id])->getValue()->videos, 'path')[0] ?? $path, 'deleted_at' => null,
+        ]));
         $libraries = self::createStub(LibraryRepository::class);
         $libraries->method('listPathStrings')->willReturn(Result::successWithArray([$this->treeRoot]));
         $registry = new TaskRegistry();
@@ -218,6 +240,7 @@ final class SubtitleUploadStepPresenterTest extends TestCase
             $this->logger,
             namePolicy: \Tests\Support\Config\FixedLongNameConfig::policy(),
             titleTagPolicies: TitleTagPolicyFixture::unprotected(),
+            liveFiles: new LiveFileFinder(new MediaFileRepository($this->openLibraryDatabase(), $this->logger, $runners = new SqliteRunnerFactory()), new MediaFileEventRepository($this->openLibraryDatabase(), $runners, $this->logger), $this->logger),
         );
 
         return new SubtitleUploadStepPresenter($this->inventoryService(), $preflight, new LanguageCatalog(new LanguageUtils()), new ResultHandler($this->logger));

@@ -6,6 +6,7 @@ namespace Tests\Integration\Web\Controllers;
 
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
+use App\Core\Utils\RowCast;
 use App\Tasks\User\Convert\ConvertToMkv;
 use App\Tasks\User\Convert\EditTracks;
 use App\Web\Controllers\MediaDetailController;
@@ -24,6 +25,31 @@ final class MediaDetailControllerDatabaseTest extends ControllerDatabaseTest
     {
         $response = $this->service(MediaDetailController::class)->titleDetailFromMediaFileId($this->request(1));
         $this->assertHtml($response, 200, ['Example &amp; Friends', 'episode.mkv', '1920', 'Main &amp; audio']);
+    }
+
+    /** A panel asked about a file that a run replaced shows the version that took its place. */
+    public function testAReplacedFileShowsTheVersionInItsPlace(): void
+    {
+        $columns = [];
+        $read = $this->db->query('PRAGMA table_info(media_files)');
+        self::assertNotFalse($read);
+        while (is_array($column = $read->fetchArray(SQLITE3_ASSOC))) {
+            $name = RowCast::string($column['name']);
+            if (!in_array($name, ['id', 'file_path', 'filename', 'deleted_at', 'deleted_reason'], true)) {
+                $columns[] = $name;
+            }
+        }
+        $list = implode(', ', $columns);
+        self::assertTrue($this->db->exec("INSERT INTO media_files ($list, file_path, filename, deleted_at, deleted_reason) SELECT $list, file_path || '.before.avi', 'episode-before.avi', '2026-12-01 10:00:00', 'processed' FROM media_files WHERE id = 1"));
+        $old = $this->db->lastInsertRowID();
+        self::assertTrue($this->db->exec("INSERT INTO media_file_events (media_file_id, new_media_file_id, kind, created_at) VALUES ($old, 1, 'processed', '2026-12-01 10:00:00')"));
+
+        $this->assertHtml(
+            $this->service(MediaDetailController::class)->titleDetailFromMediaFileId($this->request($old)),
+            200,
+            ['data-media-file-id="1"', 'episode.mkv', 'Main &amp; audio'],
+            ['episode-before.avi'],
+        );
     }
 
     public function testFileWithoutMediaInfoStillRendersFileFacts(): void

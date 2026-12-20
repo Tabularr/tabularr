@@ -84,7 +84,7 @@ While a new file waits, the things that normally follow a change are held back:
 
 A task can also hold back a new file for a look whatever *Finished Output* says, such as a split whose subtitle file cannot be cut at the parts. That file is marked *Needs a look*, and the task's reason stands under its file name.
 
-A split that {task:0dd0c39e} installs straight away records itself here first, and so does a join that {task:5819ec84} installs straight away. The row goes once the output is in the folder. When the run stops partway, the row stays and says that the run stopped while it put the output in place, so *Accept* can put the rest in place, and *Reject* puts back everything the run moved, so the folder holds the original and its files as it did before, each with the modified time it had. While that run is still working, the row is marked *Installing*, and neither *Accept* nor *Reject* touches it. It waits for nobody, so nothing that counts waiting files counts it: the *Staged* button, the totals at the top of the page, the chips, the *All Runs* menu, and the count under the run on the [Task Dashboard](task-dashboard.md). A run that replaces a split or a join waiting here records nothing, because the waiting row stays until the new output is in the folder.
+A split that {task:0dd0c39e} installs straight away records itself here first, and so does a join that {task:5819ec84} installs straight away. The row goes once the output is in the folder. When the run stops partway, the row stays and says that the run stopped while it put the output in place, so *Accept* can put the rest in place, and *Reject* puts back everything the run moved, so the folder holds the original and its files as it did before, each with the modified time it had. While that run is still working, the row is marked *Installing* and stands above the first page of the list under *Being installed now*, with the other files under *Waiting for approval*, and neither *Accept* nor *Reject* touches it. It waits for nobody, so nothing that counts waiting files counts it: the *Staged* button, the totals at the top of the page, the chips, the *All Runs* menu, the number of files under the list, and the count under the run on the [Task Dashboard](task-dashboard.md). Once the run has ended, whether it finished, failed, was stopped, or ended with a restart of Tabularr, every open page counts the row, shows its reason, and turns its buttons on. A run that replaces a split or a join waiting here records nothing, because the waiting row stays until the new output is in the folder.
 
 ## The page
 
@@ -113,6 +113,32 @@ A right click on a row opens its *Outputs*, *Changes*, *Accept*, and *Reject* in
 
 Check rows to accept or reject many files at once, with the bar at the bottom.
 
+## Media servers while a file waits
+
+A file that waits here has a dot in front of its name on the disk, such as `.Firefly - S01E01.3f9a1c2e.mkv`, and gets its real name when you accept it. Plex, Jellyfin, and Emby list no file with such a name, so nobody starts a new file you have not looked at yet. {page:Staged} always shows the name the file will get.
+
+You can still open the file in another program, such as a text editor or a player. Copy its path with the copy button after its name, and paste it where that program opens a file.
+
+<!-- fold Why do I not see the file in its folder? -->
+A name that starts with a dot is hidden on Linux and on a Mac, and on a network share of most NAS devices and Linux servers. The folder `.tmp`, which the file waits in, is hidden in the same way. In the Finder of a Mac, press Command, Shift, and the period key to show hidden files. In File Explorer on Windows, choose "View", "Show", and then "Hidden items". Most file managers on Linux show them when you press Ctrl and H.
+<!-- /fold -->
+
+### Autoscan
+
+A program such as [Autoscan](https://github.com/Cloudbox/autoscan) watches your library and asks Plex to scan the folder of every file that appears, so it also asks for a scan of the `.tmp` folder each time a task writes a file there. The scan finds nothing, but it keeps Autoscan and Plex busy. In tests that split 60 files, Autoscan asked Plex for 84 to 118 of these scans while the parts were made, and for none with the lines below. You can have Autoscan leave out the folders `.tmp` and `.trash` with these lines under `inotify` in its `config.yml`, and then start it again:
+
+```yaml
+triggers:
+  inotify:
+    - priority: 0
+      exclude:
+        - '/\.(tmp|trash)(/|$)'
+      paths:
+        - path: /mnt/media
+```
+
+Keep your own `paths`, and add only the line `exclude:` and the line below it.
+
 ## Run a task again
 
 *Run Again with Other Options*, in a row's *Outputs*, opens [Run Task](run-task.md) on the row's original with the options of the run that staged it, so you can change an option and run the task again without starting from its defaults. Check the rows of one task and choose *Run Again with Other Options* in the bar at the bottom to run the task again on all of them, with the options of the run that staged the newest of them. The bar offers it only while every checked row is of the same task.
@@ -138,7 +164,7 @@ Each of them runs the task again and replaces the output that waits here as *Run
 
 ## Accept
 
-*Accept* runs {task:484d8c6c}, which shows on the {page:Tasks} with its own task monitor. The row says *Being accepted* until it finishes.
+*Accept* runs {task:484d8c6c}, which shows on the {page:Tasks} with its own task monitor. Until it finishes, the row is dimmed, its buttons are off, and the tooltip of its *Accept* says *Being accepted*.
 
 It first checks that the original is still the file the task read, with the same size and modification time, and on a share whose file numbers do not last, such as a Windows share a Linux computer mounted without `serverino` or an sshfs or rclone mount, with the same first and last 64 KB. If the original changed after the new file was staged, the accept fails with "The original changed after its output was staged", and the original is left alone. To get a fresh one, reject the new file and run the task again. The task won't touch a file while its output is waiting here.
 
@@ -152,9 +178,11 @@ Otherwise the new file takes the original's place and the original goes to [the 
 
 With *Skip on Later Runs* checked, the task passes over that file on every later run. To let it process the file again:
 
-1. Open the run on the {page:Tasks}.
-2. Go to its *Skipped* tab.
-3. Choose *Allow Again* on the file.
+1. Open the run that staged the file on the {page:Tasks}.
+2. Find the file's row, which says the file was rejected in *Staged Files*.
+3. Choose *Allow Again* on the row.
+
+*Allow Again* stays on that row for as long as the task passes over the file, and a later run that passed over the file offers it on its *Skipped* tab too. Once you choose it in either place, or bring the file back with *Return to Staged Files*, the button leaves the row of the run that staged the file.
 
 ## Return to Staged Files
 
