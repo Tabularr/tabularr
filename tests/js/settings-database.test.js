@@ -597,6 +597,42 @@ describe('responsive database action state', () => {
         });
     });
 
+    it('keeps the names the server drew in the line of an action that could not start', () => {
+        mod.initDatabasePage();
+        const button = document.getElementById('backup-create-btn');
+        document.body.dispatchEvent(new CustomEvent('htmx:configRequest', {detail: {elt: button, parameters: {}}}));
+        document.body.dispatchEvent(new CustomEvent('htmx:beforeRequest', {detail: {elt: button}}));
+
+        const status = document.getElementById('backup-actions-status');
+        status.dataset.databaseAction = 'backup';
+        status.dataset.databaseActionState = 'error';
+        status.innerHTML = '<span><span class="option-name">Export Library List</span> could not be queued.</span>';
+        document.body.dispatchEvent(new CustomEvent('htmx:afterSwap', {detail: {target: status}}));
+
+        expect(status.querySelector('.option-name')?.textContent).toBe('Export Library List');
+        expect(status.textContent).toBe('Export Library List could not be queued.');
+        expect(button.disabled).toBe(false);
+    });
+
+    it('draws the names a run carries in its own message, and shows the rest of it as text', () => {
+        mod.initDatabasePage();
+        const button = document.getElementById('backup-create-btn');
+        document.body.dispatchEvent(new CustomEvent('htmx:configRequest', {detail: {elt: button, parameters: {}}}));
+        document.body.dispatchEvent(new CustomEvent('htmx:beforeRequest', {detail: {elt: button}}));
+        const status = document.getElementById('backup-actions-status');
+        status.dataset.databaseAction = 'backup';
+        status.dataset.databaseActionState = 'running';
+        status.dataset.taskJobId = '42';
+        document.body.dispatchEvent(new CustomEvent('htmx:afterSwap', {detail: {target: status}}));
+
+        mod.handleDatabaseTaskProgressEvent(new CustomEvent('task-progress-event', {
+            detail: JSON.stringify({task_job_id: 42, status: 'failed', message: 'Turn on \u2061Backup Folder\u2062 in <b>x</b>.'}),
+        }));
+
+        expect(status.querySelector('.option-name')?.textContent).toBe('Backup Folder');
+        expect(status.textContent).toBe('Turn on Backup Folder in <b>x</b>.');
+    });
+
     it.each(['canceled'])(
         "treats the '%s' status as terminal and unlocks the buttons",
         (spelling) => {
