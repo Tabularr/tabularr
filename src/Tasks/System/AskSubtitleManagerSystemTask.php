@@ -141,9 +141,9 @@ final readonly class AskSubtitleManagerSystemTask implements ExecutableTask
      */
     private static function failedRun(string $message, bool $onlyUnavailable): Result
     {
-        $failure = Result::dependencyFailure($message, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
-
-        return $onlyUnavailable ? $failure->withFailureReason(FailureCause::UnavailableConnection) : $failure;
+        return $onlyUnavailable
+            ? Result::dependencyFailure($message, LogLevel::Warning)->withFailureReason(FailureCause::UnavailableConnection)->withCategory(LogCategory::forClass(self::class))
+            : Result::dependencyFailure($message, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
