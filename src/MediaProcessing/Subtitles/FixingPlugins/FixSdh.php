@@ -60,9 +60,12 @@ class FixSdh implements PluginInterface
 
         $offset = 0;
 
+        // Each new line goes in as the list is built again, because an insert moves every line after it.
+        $split = [];
         /** @var SrtLine[] $lines */
         foreach ($lines as $key => $line) {
             $key += $offset;
+            $split[] = $line;
             $line->setKey($key);
 
             if (!$this->config->SPLIT_SDH_LINES_ENABLED) {
@@ -118,7 +121,7 @@ class FixSdh implements PluginInterface
             // Start creating the split line.
             $newLine = clone $line;
 
-            array_splice($lines, $key + 1, 0, [$newLine]);
+            $split[] = $newLine;
             $offset++; // IMPORTANT
 
             $newLine->setKey($line->getKey() + 1);
@@ -133,6 +136,6 @@ class FixSdh implements PluginInterface
             $this->printer->write($echo);
         }
 
-        $this->srtFile->setLines($lines);
+        $this->srtFile->setLines($split);
     }
 }

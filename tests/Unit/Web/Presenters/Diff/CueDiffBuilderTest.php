@@ -86,7 +86,7 @@ final class CueDiffBuilderTest extends TestCase
         self::assertSame(1, $diff->timingOnly);
         $named = $diff->withSame('Timing only', 'cue with cover timing only|cues with cover timing only');
         self::assertSame(['Timing only', 'cue with cover timing only|cues with cover timing only'], [$named->sameLabel, $named->foldNoun]);
-        self::assertSame($diff->rows, $named->rows);
+        self::assertEquals($diff->rows, $named->rows);
     }
 
     public function testARowSeeksToItsFirstSourceCueAndJumpsToItsMiddle(): void

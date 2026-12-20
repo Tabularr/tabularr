@@ -159,6 +159,7 @@ trait BuildsSubtitlePreview
             new VobSubLanguages(new LanguageUtils()),
             new \Tests\Support\Subtitles\WaitingFiles(),
             new \Tests\Support\Subtitles\WaitingTracks(),
+            \Tests\Support\Subtitles\ReplacedVideosFactory::over($this->openLibraryDatabase(), self::createStub(\App\Config\Config::class)),
         );
     }
 

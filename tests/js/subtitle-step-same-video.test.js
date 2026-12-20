@@ -132,17 +132,31 @@ describe('another subtitle of the same video', () => {
         choose(root, 'fr.srt');
         await settle();
         expect(players[0].setAudio).toHaveBeenCalledTimes(1);
+
+        root.querySelector('.sm-audio .combobox-toggle').click();
+        [...document.querySelectorAll('.combobox-menu [role="option"], .combobox-menu .menu-item')].find((option) => option.textContent.includes('English')).click();
+        expect(players[0].setAudio.mock.calls).toEqual([[1], [0]]);
+        choose(root, 'en.srt');
+        choose(root, 'fr.srt');
+        await settle();
+        expect(players[0].setAudio, 'the track that plays is not started again').toHaveBeenCalledTimes(2);
     });
 
     it('never shows the unsaved edits of one subtitle on another', async () => {
         const root = open('de.ass', 'ass');
-        useEditedAss(root, (source) => ({text: source.replace('one', 'edited'), drawn: 'edited'}), () => []);
+        useEditedAss(root, (source) => ({text: source + 'Dialogue: edited', drawn: 'edited'}), () => []);
         await settle();
         choose(root, 'es.ass', 'ass');
         await settle();
 
         expect(players[0].setSubtitles.mock.lastCall).toEqual([[{kind: 'ass', text: files['es.ass']}]]);
         expect(JSON.stringify(players[0].setSubtitles.mock.calls)).not.toContain('edited');
+        // The choice of a step, such as Before, is of the subtitle it was made for too.
+        choose(root, 'en.srt');
+        useSubtitles(root, [{kind: 'text', text: 'the words before'}]);
+        choose(root, 'fr.srt');
+        await settle();
+        expect(players[0].setSubtitles.mock.lastCall).toEqual([[{kind: 'text', text: 'French words'}]]);
     });
 
     it('puts the edits of the other subtitle in its own text once that is read, and shows nothing until then', async () => {
@@ -292,6 +306,29 @@ describe('a step that shows no video for a while', () => {
         expect(stepPlayer(root)).toBe(players[0]);
         expect(players[0].isPlaying()).toBe(true);
         expect(parkedPlayer(root)).toBeNull();
+    });
+
+    it('stays paused when a Play key reaches it out of sight, and plays once it shows again', async () => {
+        const root = open('en.srt');
+        await settle();
+        const host = root.querySelector('[data-step-player]');
+        const pressPlay = () => {
+            players[0].play();
+            players[0].video.dispatchEvent(new Event('play'));
+        };
+        root.querySelector('[data-slot]').replaceChildren();
+        parkPlayer(root, host);
+        pressPlay();
+        expect(players[0].isPlaying()).toBe(false);
+
+        const next = drawn(key('en.srt'));
+        root.querySelector('[data-slot]').replaceChildren(next);
+        next.replaceWith(host);
+        keepPlayer(host, next);
+        expect(players[0].isPlaying()).toBe(true);
+        players[0].pause();
+        pressPlay();
+        expect(players[0].isPlaying()).toBe(true);
     });
 
     it('lets go of the player when the step closes', async () => {

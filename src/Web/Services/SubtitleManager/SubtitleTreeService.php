@@ -8,9 +8,9 @@ use App\Config\SettingsRegistry;
 use App\Core\Logging\LogChannel;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\Cast;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
-use App\Library\Files\MediaFileEventRepository;
 use App\Library\Files\MediaFileScopeRepository;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventory;
@@ -26,22 +26,18 @@ use App\MediaProcessing\Subtitles\Inventory\VideoSubtitles;
  * share.
  *
  * A task that rewrites a video installs it as a new `media_files` row, so a file id the
- * modal opened on can name a replaced file by its next refresh. Such an id is followed
- * through `media_file_events` to the file that replaced it.
+ * modal opened on can name a replaced file by its next refresh. {@see SubtitleInventoryService}
+ * lists the file that replaced it instead.
  */
 final readonly class SubtitleTreeService
 {
     public const string FOLDER_OUT_OF_SCOPE = NameMark::OPEN . 'Edit Subtitles' . NameMark::CLOSE . ' opens on a title folder or a folder inside one.';
-
-    /** The most replacements followed from one file id, which bounds a chain that loops. */
-    private const int MAX_REPLACEMENT_HOPS = 16;
 
     public function __construct(
         private SubtitleInventoryService $inventoryService,
         private TitlePathResolver $titlePathResolver,
         private SubtitleTreePresenter $presenter,
         private SubtitleSourceDetailsReader $detailsReader,
-        private MediaFileEventRepository $events,
         private MediaFileScopeRepository $files,
         private ResultHandler $resultHandler,
     ) {}
@@ -63,6 +59,26 @@ final readonly class SubtitleTreeService
         }
 
         return Result::successWithArray($videos, count($videos) . ' videos found among the selected files.', LogLevel::Debug)->withCategory(LogChannel::SUBTITLE_MANAGER);
+    }
+
+    /**
+     * The key each of these subtitles has now, for those whose video was replaced since.
+     *
+     * @param list<string> $keys
+     * @return array<string, string>
+     */
+    public function renamed(array $keys): array
+    {
+        $videoIds = [];
+        foreach (array_slice($keys, 0, SettingsRegistry::SUBTITLE_MANAGER_MAX_VIDEOS) as $key) {
+            $videoId = Cast::toPositiveIntOrNull(explode(':', $key, 3)[1] ?? null);
+            if ($videoId !== null) {
+                $videoIds[$videoId] = $videoId;
+            }
+        }
+        $inventory = $videoIds === [] ? null : $this->inventoryService->forVideos(array_values($videoIds))->log($this->resultHandler, __METHOD__);
+
+        return $inventory?->isSuccess() === true ? array_intersect_key($inventory->getValue()->renamed, array_flip($keys)) : [];
     }
 
     /** @return Result<SubtitleTree> */
@@ -97,14 +113,6 @@ final readonly class SubtitleTreeService
             return $inventory;
         }
         $video = $inventory->getValue()->videos[0] ?? null;
-        $replacement = $video === null ? $this->replacementOf($videoId) : null;
-        if ($replacement !== null) {
-            $inventory = $this->inventoryService->forVideos([$replacement])->log($this->resultHandler, __METHOD__);
-            if ($inventory->isFailure()) {
-                return $inventory;
-            }
-            $video = $inventory->getValue()->videos[0] ?? null;
-        }
         if ($video === null) {
             return Result::fileNotFoundFailure('The video is no longer in the library.', LogLevel::Notice)->withCategory(LogChannel::SUBTITLE_MANAGER);
         }
@@ -152,14 +160,9 @@ final readonly class SubtitleTreeService
 
         $fileIds = array_slice($scope->fileIds, 0, $limit);
         $inventory = $this->inventoryService->forVideos($fileIds)->log($this->resultHandler, __METHOD__);
-        $current = $fileIds;
-        if ($inventory->isSuccess()) {
-            $current = $this->followReplacements($fileIds, $inventory->getValue());
-            if ($current !== $fileIds) {
-                $inventory = $this->inventoryService->forVideos($current)->log($this->resultHandler, __METHOD__);
-            }
-        }
         if ($scope->keepsOrder && $inventory->isSuccess()) {
+            $replacedBy = $inventory->getValue()->replacedBy;
+            $current = array_map(static fn(int $fileId): int => $replacedBy[$fileId] ?? $fileId, $fileIds);
             $inventory = Result::successWithObject(self::inOrderOf($inventory->getValue(), $current), '', LogLevel::Debug);
         }
         if ($inventory->isFailure() || count($scope->fileIds) <= $limit) {
@@ -168,7 +171,7 @@ final readonly class SubtitleTreeService
         $value = $inventory->getValue();
 
         return Result::successWithObject(
-            new SubtitleInventory($value->videos, $value->unmatched, $value->unlistedFolders, true),
+            new SubtitleInventory($value->videos, $value->unmatched, $value->unlistedFolders, true, $value->renamed, $value->replacedBy),
             'Subtitle inventory cut at ' . $limit . ' files.',
             LogLevel::Debug,
         )->withCategory(LogChannel::SUBTITLE_MANAGER);
@@ -181,52 +184,10 @@ final readonly class SubtitleTreeService
      */
     private static function inOrderOf(SubtitleInventory $inventory, array $fileIds): SubtitleInventory
     {
-        $place = array_flip($fileIds);
+        $place = array_flip(array_unique($fileIds));
         $videos = $inventory->videos;
         usort($videos, static fn(VideoSubtitles $left, VideoSubtitles $right): int => ($place[$left->videoId] ?? PHP_INT_MAX) <=> ($place[$right->videoId] ?? PHP_INT_MAX));
 
-        return new SubtitleInventory($videos, $inventory->unmatched, $inventory->unlistedFolders, $inventory->truncated);
-    }
-
-    /**
-     * The file ids with each one the inventory did not list replaced by the file that
-     * replaced it, when one did, in the same order and without repeats.
-     *
-     * @param list<int> $fileIds
-     * @return list<int>
-     */
-    private function followReplacements(array $fileIds, SubtitleInventory $inventory): array
-    {
-        $listed = [];
-        foreach ($inventory->videos as $video) {
-            $listed[$video->videoId] = true;
-        }
-
-        $current = [];
-        foreach ($fileIds as $fileId) {
-            $id = isset($listed[$fileId]) ? $fileId : ($this->replacementOf($fileId) ?? $fileId);
-            $current[$id] = $id;
-        }
-
-        return array_values($current);
-    }
-
-    /** The newest file in the chain of files that replaced this one, or null when none did. */
-    private function replacementOf(int $fileId): ?int
-    {
-        $seen = [$fileId => true];
-        $current = $fileId;
-        for ($hop = 0; $hop < self::MAX_REPLACEMENT_HOPS; $hop++) {
-            // A replacement the database did not answer about is logged and ends the walk.
-            $replacement = $this->events->findForwardReplacement($current)->log($this->resultHandler, __METHOD__);
-            $next = $replacement->isSuccess() ? $replacement->getValue() : null;
-            if ($next === null || isset($seen[$next])) {
-                break;
-            }
-            $seen[$next] = true;
-            $current = $next;
-        }
-
-        return $current === $fileId ? null : $current;
+        return new SubtitleInventory($videos, $inventory->unmatched, $inventory->unlistedFolders, $inventory->truncated, $inventory->renamed, $inventory->replacedBy);
     }
 }

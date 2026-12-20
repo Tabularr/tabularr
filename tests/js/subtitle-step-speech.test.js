@@ -24,7 +24,7 @@ function drawPanel({hasAfter = true, strip = ''} = {}) {
         <button data-action="subtitles.speech-view" data-view="after">After the Sync</button>
         <button data-action="subtitles.speech-ask-bazarr" hidden>Ask Bazarr to Sync</button>
         <button class="part" data-action="subtitles.speech-seek" data-seek-ms="12000" data-view="after">Check</button>
-        <table><tbody><tr class="cue" data-action="subtitles.speech-seek" data-now-ms="4000" data-after-ms="1000"><td>1</td></tr></tbody></table>
+        <table data-speech-cues><tbody><tr class="cue" data-action="subtitles.speech-seek" data-now-ms="4000" data-after-ms="1000"><td>1</td></tr></tbody></table>
         <button class="track" data-action="subtitles.speech-track" data-track="2">Use the Spanish Audio Track</button>
         <div class="speeds" data-action-change="subtitles.speech-speeds"><input name="speech_speeds" value="pal"></div>
         <div data-step-player></div>
@@ -202,7 +202,7 @@ describe('subtitle-step-speech', () => {
                     <svg data-lane="after" tabindex="0"></svg>
                     <span data-speech-cursor hidden><span class="sm-speech-cursor-time"></span></span>
                 </figure>
-                <table><tbody>
+                <table data-speech-cues><tbody>
                     <tr class="sm-sync-row" data-now-ms="10000" data-after-ms="8000"><td>1</td></tr>
                     <tr class="sm-sync-row" data-now-ms="40000" data-after-ms="38000"><td>2</td></tr>
                     <tr class="sm-sync-row is-removed" data-now-ms="70000" data-after-ms="70000"><td>3</td></tr>

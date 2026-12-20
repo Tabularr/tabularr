@@ -734,6 +734,20 @@ All notable changes to this project are documented here. The format follows
   Subtitles that shows a video, another subtitle of the same video now shows on the video where it
   stands: it plays on if it played, with your volume, speed, and quality, and a video that is being
   converted for the player is not converted again.
+- **UI — Every other list of Edit Subtitles stays quick with a long subtitle too.** Clean, Fix, Convert,
+  Cover Burned-in Subtitles, Basic Sync, Sync to Audio, Label, the preview beside the list, and the
+  comparisons in Staged Files and File History draw only the rows near the screen when a list is long, so
+  a subtitle of 30,000 cues opens, scrolls, and plays with its video as a short one does. The chips, the
+  buttons, the keys, and the counts work on every row, and Apply never depends on what is drawn. The
+  browser's own search finds only the rows near the screen of such a list.
+- **UI — An open Edit Subtitles dialog goes on with the file that replaced its video.** When a task, Sonarr,
+  or Radarr replaces a video while the dialog shows it, each subtitle keeps your choices, and a video that
+  plays goes on from the same moment. Your edits are saved into the new file as long as the subtitle holds
+  the text you edited. When it holds other text, or is gone, nothing is saved over it, and the step shows
+  your edits with the reason and a button that copies them.
+- **MediaInfo — MediaInfo History keeps the MediaInfo of a video that an upgrade under another name
+  replaced.** It kept it only for a file that was replaced at its own path, so Compare had nothing to show
+  for such an upgrade.
 - **UI — Season / Disc + Episode / Track shows every episode of a file.** A file that holds
   S02E18 and S02E19 showed 2 x 18 and now shows 2 x 18-19, or S02E18-E19 in the style of that name. A
   file of episodes 18 and 20 shows 2 x 18, 20, and one of two seasons names both. The side panel,
@@ -1426,6 +1440,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — A page that names a replaced file shows the file that took its place.** The player, the download,
+  the MediaInfo view, the subtitles, and Edit Tracks answered with nothing, or said that the file is not in
+  the library, when a task replaced the file after the page was opened. A subtitle you upload now goes
+  beside the new video too.
+- **UI — A very long subtitle opens in every step of Edit Subtitles.** Edit ran out of memory with about
+  90,000 cues, Fix with about 30,000, and Cover Burned-in Subtitles with about 10,000, and the dialog then
+  stayed on the list with no message.
+- **UI — The cues of Edit Subtitles stay where you scrolled them when you change an option.** In a step
+  with one subtitle, every change of an option moved the cues up by about a third, and Label went back to
+  its first cue.
+- **Processing — A subtitle track keeps its own check when its video is written again.** Two translations of
+  one subtitle have the same number of lines, so a track could get the check of the other language.
 - **UI — A folder that a task emptied leaves the table when the task ends.** After Move Files
   took every file of a folder to a place outside your libraries, the open Media Table kept listing the
   folder with "Move Files 10 of 10" until the page was read again. The folder now goes once the task

@@ -156,6 +156,7 @@ final class LibraryScannerTest extends TestCase
         $mediaLifecycleRepository = self::createStub(MediaFileLifecycleRepository::class);
         $mediaRemovalRepository = self::createStub(MediaFileRemovalRepository::class);
         $liveFileSnapshotRepository = self::createStub(LiveFileSnapshotRepository::class);
+        $liveFileSnapshotRepository->method('missingButReplaced')->willReturn(\App\Core\Models\Result::successWithArray([]));
         $mediaWriteTransaction = self::createStub(MediaWriteTransaction::class);
         $edgeHashProcessor = self::edgeHashes();
         $scanTitlePathCache = self::createStub(ScanTitlePathCache::class);
@@ -545,6 +546,7 @@ final class LibraryScannerTest extends TestCase
         $mediaRemovalRepository = self::createStub(MediaFileRemovalRepository::class);
         $mediaIdentityRepository = self::createStub(MediaIdentityRepository::class);
         $liveFileSnapshotRepository = self::createStub(LiveFileSnapshotRepository::class);
+        $liveFileSnapshotRepository->method('missingButReplaced')->willReturn(\App\Core\Models\Result::successWithArray([]));
         $mediaWriteTransaction = self::createStub(MediaWriteTransaction::class);
         $edgeHashProcessor = self::edgeHashes();
         $scanTitlePathCache = self::createStub(ScanTitlePathCache::class);
@@ -665,6 +667,7 @@ final class LibraryScannerTest extends TestCase
         $mediaRemovalRepository = self::createStub(MediaFileRemovalRepository::class);
         $mediaIdentityRepository = self::createStub(MediaIdentityRepository::class);
         $liveFileSnapshotRepository = self::createStub(LiveFileSnapshotRepository::class);
+        $liveFileSnapshotRepository->method('missingButReplaced')->willReturn(\App\Core\Models\Result::successWithArray([]));
         $mediaWriteTransaction = self::createStub(MediaWriteTransaction::class);
         $edgeHashProcessor = self::edgeHashes();
         $scanTitlePathCache = self::createStub(ScanTitlePathCache::class);
@@ -800,6 +803,7 @@ final class LibraryScannerTest extends TestCase
         $mediaLifecycleRepository = self::createStub(MediaFileLifecycleRepository::class);
         $mediaRemovalRepository = self::createStub(MediaFileRemovalRepository::class);
         $liveFileSnapshotRepository = self::createStub(LiveFileSnapshotRepository::class);
+        $liveFileSnapshotRepository->method('missingButReplaced')->willReturn(\App\Core\Models\Result::successWithArray([]));
         $mediaWriteTransaction = self::createStub(MediaWriteTransaction::class);
         $edgeHashProcessor = self::edgeHashes();
         $scanTitlePathCache = self::createStub(ScanTitlePathCache::class);
@@ -991,6 +995,7 @@ final class LibraryScannerTest extends TestCase
         $mediaLifecycleRepository = self::createStub(MediaFileLifecycleRepository::class);
         $mediaRemovalRepository = self::createStub(MediaFileRemovalRepository::class);
         $liveFileSnapshotRepository = self::createStub(LiveFileSnapshotRepository::class);
+        $liveFileSnapshotRepository->method('missingButReplaced')->willReturn(\App\Core\Models\Result::successWithArray([]));
         $mediaWriteTransaction = self::createStub(MediaWriteTransaction::class);
         $scanTitlePathCache = self::createStub(ScanTitlePathCache::class);
         $mediainfoRepository = self::createStub(MediaInfoRepository::class);
@@ -1080,6 +1085,7 @@ final class LibraryScannerTest extends TestCase
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
         $mediaIdentityRepository = $this->createMock(MediaIdentityRepository::class);
         $liveFileSnapshotRepository = $this->createMock(LiveFileSnapshotRepository::class);
+        $liveFileSnapshotRepository->method('missingButReplaced')->willReturn(\App\Core\Models\Result::successWithArray([]));
         $mediaWriteTransaction = $this->createMock(MediaWriteTransaction::class);
         $edgeHashProcessor = self::edgeHashes();
         $scanTitlePathCache = $this->createMock(ScanTitlePathCache::class);
@@ -1280,6 +1286,7 @@ final class LibraryScannerTest extends TestCase
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
         $mediaIdentityRepository = $this->createMock(MediaIdentityRepository::class);
         $liveFileSnapshotRepository = $this->createMock(LiveFileSnapshotRepository::class);
+        $liveFileSnapshotRepository->method('missingButReplaced')->willReturn(\App\Core\Models\Result::successWithArray([]));
         $mediaWriteTransaction = $this->createMock(MediaWriteTransaction::class);
         $edgeHashProcessor = $this->createMock(EdgeHashProcessor::class);
         $scanTitlePathCache = $this->createMock(ScanTitlePathCache::class);
@@ -1478,6 +1485,7 @@ final class LibraryScannerTest extends TestCase
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
         $mediaIdentityRepository = $this->createMock(MediaIdentityRepository::class);
         $liveFileSnapshotRepository = $this->createMock(LiveFileSnapshotRepository::class);
+        $liveFileSnapshotRepository->method('missingButReplaced')->willReturn(\App\Core\Models\Result::successWithArray([]));
         $mediaWriteTransaction = $this->createMock(MediaWriteTransaction::class);
         $edgeHashProcessor = self::edgeHashes();
         $scanTitlePathCache = $this->createMock(ScanTitlePathCache::class);
@@ -1658,6 +1666,7 @@ final class LibraryScannerTest extends TestCase
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
         $mediaIdentityRepository = self::createStub(MediaIdentityRepository::class);
         $liveFileSnapshotRepository = $this->createMock(LiveFileSnapshotRepository::class);
+        $liveFileSnapshotRepository->method('missingButReplaced')->willReturn(\App\Core\Models\Result::successWithArray([]));
         $mediaWriteTransaction = $this->createMock(MediaWriteTransaction::class);
         $edgeHashProcessor = $this->createMock(EdgeHashProcessor::class);
         $scanTitlePathCache = $this->createMock(ScanTitlePathCache::class);
@@ -1813,6 +1822,7 @@ final class LibraryScannerTest extends TestCase
         $mediaRemovalRepository = self::createStub(MediaFileRemovalRepository::class);
         $mediaIdentityRepository = self::createStub(MediaIdentityRepository::class);
         $liveFileSnapshotRepository = self::createStub(LiveFileSnapshotRepository::class);
+        $liveFileSnapshotRepository->method('missingButReplaced')->willReturn(\App\Core\Models\Result::successWithArray([]));
         $mediaWriteTransaction = self::createStub(MediaWriteTransaction::class);
         $edgeHashProcessor = self::edgeHashes();
         $scanTitlePathCache = self::createStub(ScanTitlePathCache::class);
@@ -1939,6 +1949,7 @@ final class LibraryScannerTest extends TestCase
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
         $mediaIdentityRepository = self::createStub(MediaIdentityRepository::class);
         $liveFileSnapshotRepository = $this->createMock(LiveFileSnapshotRepository::class);
+        $liveFileSnapshotRepository->method('missingButReplaced')->willReturn(\App\Core\Models\Result::successWithArray([]));
         $mediaWriteTransaction = $this->createMock(MediaWriteTransaction::class);
         $edgeHashProcessor = $this->createMock(EdgeHashProcessor::class);
         $scanTitlePathCache = $this->createMock(ScanTitlePathCache::class);
@@ -2104,6 +2115,7 @@ final class LibraryScannerTest extends TestCase
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
         $mediaIdentityRepository = $this->createMock(MediaIdentityRepository::class);
         $liveFileSnapshotRepository = $this->createMock(LiveFileSnapshotRepository::class);
+        $liveFileSnapshotRepository->method('missingButReplaced')->willReturn(\App\Core\Models\Result::successWithArray([]));
         $mediaWriteTransaction = $this->createMock(MediaWriteTransaction::class);
         $edgeHashProcessor = $this->createMock(EdgeHashProcessor::class);
         $scanTitlePathCache = $this->createMock(ScanTitlePathCache::class);
@@ -2237,6 +2249,7 @@ final class LibraryScannerTest extends TestCase
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
         $mediaIdentityRepository = $this->createMock(MediaIdentityRepository::class);
         $liveFileSnapshotRepository = $this->createMock(LiveFileSnapshotRepository::class);
+        $liveFileSnapshotRepository->method('missingButReplaced')->willReturn(\App\Core\Models\Result::successWithArray([]));
         $mediaWriteTransaction = $this->createMock(MediaWriteTransaction::class);
         $edgeHashProcessor = $this->createMock(EdgeHashProcessor::class);
         $scanTitlePathCache = $this->createMock(ScanTitlePathCache::class);
@@ -2364,6 +2377,7 @@ final class LibraryScannerTest extends TestCase
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
         $mediaIdentityRepository = $this->createMock(MediaIdentityRepository::class);
         $liveFileSnapshotRepository = $this->createMock(LiveFileSnapshotRepository::class);
+        $liveFileSnapshotRepository->method('missingButReplaced')->willReturn(\App\Core\Models\Result::successWithArray([]));
         $mediaWriteTransaction = $this->createMock(MediaWriteTransaction::class);
         $edgeHashProcessor = self::edgeHashes();
         $scanTitlePathCache = $this->createMock(ScanTitlePathCache::class);
@@ -2571,6 +2585,7 @@ final class LibraryScannerTest extends TestCase
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
         $mediaIdentityRepository = $this->createMock(MediaIdentityRepository::class);
         $liveFileSnapshotRepository = $this->createMock(LiveFileSnapshotRepository::class);
+        $liveFileSnapshotRepository->method('missingButReplaced')->willReturn(\App\Core\Models\Result::successWithArray([]));
         $mediaWriteTransaction = $this->createMock(MediaWriteTransaction::class);
         $edgeHashProcessor = self::edgeHashes();
         $scanTitlePathCache = $this->createMock(ScanTitlePathCache::class);
@@ -2757,6 +2772,7 @@ final class LibraryScannerTest extends TestCase
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
         $mediaIdentityRepository = self::createStub(MediaIdentityRepository::class);
         $liveFileSnapshotRepository = $this->createMock(LiveFileSnapshotRepository::class);
+        $liveFileSnapshotRepository->method('missingButReplaced')->willReturn(\App\Core\Models\Result::successWithArray([]));
         $mediaWriteTransaction = $this->createMock(MediaWriteTransaction::class);
         $edgeHashProcessor = $this->createMock(EdgeHashProcessor::class);
         $scanTitlePathCache = $this->createMock(ScanTitlePathCache::class);
@@ -2917,6 +2933,7 @@ final class LibraryScannerTest extends TestCase
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
         $mediaIdentityRepository = self::createStub(MediaIdentityRepository::class);
         $liveFileSnapshotRepository = $this->createMock(LiveFileSnapshotRepository::class);
+        $liveFileSnapshotRepository->method('missingButReplaced')->willReturn(\App\Core\Models\Result::successWithArray([]));
         $mediaWriteTransaction = $this->createMock(MediaWriteTransaction::class);
         $edgeHashProcessor = self::edgeHashes();
         $scanTitlePathCache = $this->createMock(ScanTitlePathCache::class);
@@ -3060,6 +3077,7 @@ final class LibraryScannerTest extends TestCase
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
         $mediaIdentityRepository = $this->createMock(MediaIdentityRepository::class);
         $liveFileSnapshotRepository = $this->createMock(LiveFileSnapshotRepository::class);
+        $liveFileSnapshotRepository->method('missingButReplaced')->willReturn(\App\Core\Models\Result::successWithArray([]));
         $mediaWriteTransaction = $this->createMock(MediaWriteTransaction::class);
         $edgeHashProcessor = self::edgeHashes();
         $scanTitlePathCache = $this->createMock(ScanTitlePathCache::class);
@@ -3326,6 +3344,7 @@ final class LibraryScannerTest extends TestCase
         $logger = self::createStub(LoggerInterface::class);
         $fileSearch = $this->createMock(FileSearch::class);
         $liveFileSnapshotRepository = $this->createMock(LiveFileSnapshotRepository::class);
+        $liveFileSnapshotRepository->method('missingButReplaced')->willReturn(\App\Core\Models\Result::successWithArray([]));
         $mediaRepository = $this->createMock(MediaFileRepository::class);
         $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
@@ -3399,6 +3418,7 @@ final class LibraryScannerTest extends TestCase
         $logger = self::createStub(LoggerInterface::class);
         $fileSearch = $this->createMock(FileSearch::class);
         $liveFileSnapshotRepository = $this->createMock(LiveFileSnapshotRepository::class);
+        $liveFileSnapshotRepository->method('missingButReplaced')->willReturn(\App\Core\Models\Result::successWithArray([]));
         $mediaRepository = self::createStub(MediaFileRepository::class);
         $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = self::createStub(MediaFileLifecycleRepository::class);
@@ -3681,6 +3701,8 @@ final class LibraryScannerTest extends TestCase
         $episodeParserFactory->method('create')->willReturn($episodeParser);
 
         $liveFileSnapshotRepository = $this->createMock(LiveFileSnapshotRepository::class);
+
+        $liveFileSnapshotRepository->method('missingButReplaced')->willReturn(\App\Core\Models\Result::successWithArray([]));
         $liveFileSnapshotRepository->method('getLiveFileSnapshotForScope')
             ->willReturn($snapshot ?? $this->slowPathSnapshot([]));
         $liveFileSnapshotRepository->method('markMissingLivePathsDeleted')->willReturn(\App\Core\Models\Result::successWithInt(0));

@@ -58,6 +58,8 @@ class SrtLine
 
     private readonly string $origText;
     private string $text;
+    /** The text the catalog of {@see CueTextTransformer::transform()} left as it was, which needs no second pass when a step writes it again. */
+    private ?string $settledText = null;
     private string $textClean = "";
     private string $textCleanKeepNotes = "";
     private string $textCleanKeepSymbols = "";
@@ -121,6 +123,7 @@ class SrtLine
      * @param int $start
      * @param int $end
      * @param string $text
+     * @param FixRecordPool $records What every line of the run shares, from {@see SrtLineFactory}.
      */
     public function __construct(
         private readonly SubFixerOptions      $config,
@@ -136,6 +139,7 @@ class SrtLine
         int                  $start,
         int                  $end,
         string               $text,
+        private readonly FixRecordPool        $records = new FixRecordPool(),
     ) {
         $this->key = $key;
         $this->index = $index;
@@ -156,18 +160,17 @@ class SrtLine
     /** @return list<FixStep> Each reason once, in the order it was first recorded. */
     public function getFixSteps(): array
     {
-        $steps = [];
-        foreach ($this->fixAspects as $reason => $aspects) {
-            $steps[] = new FixStep(FixReason::from($reason), $aspects);
-        }
-
-        return $steps;
+        return $this->records->steps($this->fixAspects);
     }
 
     /** @param int $aspects A mask of {@see FixStep} aspects the step changed. */
     public function addFixReason(FixReason $reason, int $aspects): void
     {
-        $this->fixAspects[$reason->value] = ($this->fixAspects[$reason->value] ?? 0) | $aspects;
+        $recorded = $this->fixAspects[$reason->value] ?? null;
+        if ($recorded === null || ($recorded | $aspects) !== $recorded) {
+            $this->fixAspects[$reason->value] = ($recorded ?? 0) | $aspects;
+            $this->fixAspects = $this->records->aspects($this->fixAspects);
+        }
     }
 
     /**
@@ -178,13 +181,15 @@ class SrtLine
     public function addFixRule(FixRule $rule, int $aspects): void
     {
         $this->addFixReason($rule->reason(), $aspects);
-        $this->fixRules[$rule->value] = true;
+        if (!isset($this->fixRules[$rule->value])) {
+            $this->fixRules = $this->records->rules([...$this->fixRules, $rule->value => true]);
+        }
     }
 
     /** @return list<FixRule> Each text rule that changed the cue once, in the order it first did. */
     public function getFixRules(): array
     {
-        return array_map(FixRule::from(...), array_keys($this->fixRules));
+        return $this->records->ruleList($this->fixRules);
     }
 
     /**
@@ -201,7 +206,7 @@ class SrtLine
         foreach ($merged->fixAspects as $reason => $aspects) {
             $this->addFixReason(FixReason::from($reason), $aspects);
         }
-        $this->fixRules += $merged->fixRules;
+        $this->fixRules = $this->records->rules($this->fixRules + $merged->fixRules);
         $this->recordChange(FixStep::STRUCTURE);
     }
 
@@ -236,18 +241,19 @@ class SrtLine
         // Assigned raw rather than through setText(), which calls this method, so routing
         // the rewrite through it would recurse forever. Same below for the symbol pass. Each
         // rule of both passes runs under Repair Text Errors or Restyle Punctuation and Capitals.
-        if ($this->config->NORMALIZE_TEXT_ENABLED || $this->config->RESTYLE_TEXT_ENABLED) {
+        if (($this->config->NORMALIZE_TEXT_ENABLED || $this->config->RESTYLE_TEXT_ENABLED) && $this->text !== $this->settledText) {
             $rules = [];
             $before = $this->text;
             $this->text = $this->transformer->transform($this, $this->text, $this->config, $rules);
             $this->recordRewrites($rules, $before, $this->text);
+            $this->settledText = $this->text === $before ? $before : null;
         }
 
         // generate clean text options that other Regex can use for evaluation
         $this->textClean = $this->utils->cleanLine($this->getText());
-        $this->textCleanKeepNotes = $this->utils->cleanLine($this->getText(), $this->config->STRIP_KEEP_NOTES);
-        $this->textCleanKeepSymbols = $this->utils->cleanLine($this->getText(), $this->config->STRIP_KEEP_SYMBOLS);
+        $this->textCleanKeepNotes = self::sameOr($this->textClean, $this->utils->cleanLine($this->getText(), $this->config->STRIP_KEEP_NOTES));
         $this->textCleanStripTags = $this->utils->cleanLine($this->getText(), $this->config->STRIP_TAGS);
+        $this->textCleanKeepSymbols = self::sameOr($this->textCleanStripTags, $this->utils->cleanLine($this->getText(), $this->config->STRIP_KEEP_SYMBOLS));
 
         $this->charCount = mb_strlen($this->getTextClean());
         $this->breaksCount = substr_count($this->getText(), "\n") + 1;
@@ -281,6 +287,12 @@ class SrtLine
             $rules,
         );
         $this->recordRewrites($rules, $before, $this->text);
+    }
+
+    /** `$text`, as the copy `$held` when the two read the same, so a line holds a text once. */
+    private static function sameOr(string $held, string $text): string
+    {
+        return $text === $held ? $held : $text;
     }
 
     private function updateTimes(): void

@@ -21,26 +21,25 @@ final readonly class SrtCueFormat implements CueFileFormat
     private const string WORD_JOINER = "\u{2060}";
 
     #[\Override]
-    public function pieces(string $text, string $lineEnding): ?array
+    public function pieces(string $text, string $lineEnding): \Generator
     {
-        if (preg_match_all(SrtParsingRule::CUE, $text, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE) === false) {
-            return null;
-        }
-        $pieces = [];
         $read = 0;
-        foreach ($matches as $match) {
+        while (($found = preg_match(SrtParsingRule::CUE, $text, $match, PREG_OFFSET_CAPTURE, $read)) === 1) {
             [$whole, $at] = $match[0];
             if ($at > $read) {
-                $pieces[] = new CueFilePiece(substr($text, $read, $at - $read));
+                yield new CueFilePiece(substr($text, $read, $at - $read));
             }
             $read = $at + strlen($whole);
-            $pieces[] = self::cueOf($whole, $at, $match);
+            yield self::cueOf($whole, $at, $match);
+        }
+        if ($found === false) {
+            yield null;
+
+            return;
         }
         if ($read < strlen($text)) {
-            $pieces[] = new CueFilePiece(substr($text, $read));
+            yield new CueFilePiece(substr($text, $read));
         }
-
-        return $pieces;
     }
 
     #[\Override]

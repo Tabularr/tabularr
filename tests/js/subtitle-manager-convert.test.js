@@ -55,6 +55,17 @@ describe("the question before a conversion to MKV", () => {
         document.body.innerHTML = "";
     });
 
+    it("says that a step did not load when the server answers with no step", async () => {
+        confirmAsk.mockResolvedValue({choice: "ok"});
+        post.mockImplementation(() => Promise.resolve(new Response("<br>Fatal error: Allowed memory size of 268435456 bytes exhausted")));
+        const modal = open({[KEYS.external]: "embed:avi"});
+
+        button("embed").click();
+
+        await vi.waitFor(() => expect(modal.querySelector("[data-subtitle-note]").textContent).toContain("Step 2 could not be loaded."));
+        expect(modal.classList.contains("is-step-2")).toBe(false);
+    });
+
     it("says what becomes of the video and opens nothing when the person goes back", async () => {
         confirmAsk.mockResolvedValue({choice: "cancel"});
         const modal = open({[KEYS.external]: "embed:avi"});

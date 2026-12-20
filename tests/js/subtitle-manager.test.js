@@ -597,7 +597,7 @@ describe('the Edit Subtitles modal', () => {
         let shown = 'a.srt';
         post.mockImplementation(() => Promise.resolve(new Response(`<div data-step-part="header"></div>
             <div data-step-part="body"><button data-action="subtitles.diff-options">Options</button>
-                <div class="sm-step-scroll"></div><div data-step-player data-source="${shown}"></div>
+                <div data-step-focus="${shown}"></div><div class="sm-step-scroll sm-diff-scroll"></div><div data-step-player data-source="${shown}"></div>
                 <div class="sm-step-options" data-step-options hidden><script type="application/json" data-step-options-schema>${schema}</script>
                 <div data-step-options-fields></div></div></div>
             <div data-step-part="footer"><span class="sm-foot-note"><span data-step-note></span></span></div>`)));
@@ -626,6 +626,66 @@ describe('the Edit Subtitles modal', () => {
         expect(cues().scrollTop, 'and the first one is where it was left').toBe(900);
         await draw('b.srt');
         expect(cues().scrollTop).toBe(50);
+    });
+
+    it('keeps the cues of Label at their row and the list above them at its place, though the rows before became higher', async () => {
+        let high = 30;
+        const own = Element.prototype.getBoundingClientRect;
+        Element.prototype.getBoundingClientRect = function () {
+            const list = this.closest('[data-list-scroll]');
+            const row = Number(this.dataset.high);
+            return list && row ? new DOMRect(0, this.rowIndex * row - list.scrollTop, 900, row) : new DOMRect(0, 0, 900, 600);
+        };
+        post.mockImplementation(() => Promise.resolve(new Response(`<div data-step-part="header"></div>
+            <div data-step-part="body"><div class="sm-step-scroll sm-label-rows"></div><div data-step-focus="a"></div>
+                <div class="sm-step-scroll" data-list-scroll><table data-label-cues><tbody>${`<tr data-high="${high}"><td>cue</td></tr>`.repeat(50)}</tbody></table></div>
+                <button data-action="subtitles.step-refresh">Again</button></div>
+            <div data-step-part="footer"><span class="sm-foot-note"><span data-step-note></span></span></div>`)));
+        const modal = mountModal();
+        chip('1-a').click();
+        button('name').click();
+        await vi.waitFor(() => expect(modal.querySelector('[data-label-cues]')).not.toBeNull());
+        const cues = () => modal.querySelector('[data-list-scroll]');
+        const first = cues();
+        first.scrollTop = 20 * 30 + 5;
+        modal.querySelector('.sm-label-rows').scrollTop = 12;
+        high = 40;
+        modal.querySelector('[data-action="subtitles.step-refresh"]').click();
+        await vi.waitFor(() => expect(cues()).not.toBe(first));
+        Element.prototype.getBoundingClientRect = own;
+
+        expect(cues().scrollTop).toBe(20 * 40 + 5);
+        expect(modal.querySelector('.sm-label-rows').scrollTop).toBe(12);
+    });
+
+    it('folds the list and opens the options before it scrolls the cues back, whose rows are as high as their width makes them', async () => {
+        post.mockImplementation(() => Promise.resolve(new Response(`<div data-step-part="header"></div>
+            <div data-step-part="body"><div class="sm-step"><div class="sm-step-list"><div class="sm-si"></div></div>
+                <div data-step-layout><button data-action="subtitles.diff-options">Options</button><div class="sm-step-scroll"></div>
+                <div class="sm-step-options" data-step-options hidden></div></div></div>
+                <button data-action="subtitles.step-refresh">Again</button></div>
+            <div data-step-part="footer"><span class="sm-foot-note"><span data-step-note></span></span></div>`)));
+        const modal = mountModal();
+        chip('1-a').click();
+        button('name').click();
+        await vi.waitFor(() => expect(modal.querySelector('.sm-step-scroll')).not.toBeNull());
+        modal.querySelector('[data-action="subtitles.diff-options"]').click();
+        const first = modal.querySelector('.sm-step-scroll');
+        /** @type {any[]} */
+        const placed = [];
+        const own = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop');
+        Object.defineProperty(Element.prototype, 'scrollTop', {...own, set(/** @type {number} */ value) {
+            if (this.matches('.sm-step-scroll')) {
+                placed.push([this.closest('.sm-step').classList.contains('is-list-folded'), this.closest('[data-step-layout]').hasAttribute('data-options-open')]);
+            }
+            own.set.call(this, value);
+        }});
+        modal.querySelector('[data-action="subtitles.step-refresh"]').click();
+        await vi.waitFor(() => expect(modal.querySelector('.sm-step-scroll')).not.toBe(first));
+        Object.defineProperty(Element.prototype, 'scrollTop', own);
+
+        expect(placed.length).toBeGreaterThan(0);
+        expect(placed.every(([folded, options]) => folded && options)).toBe(true);
     });
 
     it('keeps the video in the page for another subtitle of its file, and draws a new one for another file', async () => {

@@ -10,6 +10,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService;
 use App\Tasks\SubtitleApply\SubtitleApplyAction;
 use App\Tasks\SubtitleApply\SubtitleApplyRequest;
 use App\Tasks\SubtitleApply\SubtitleApplyRouter;
@@ -21,6 +22,7 @@ use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Services\SubtitleManager\SubtitleAction;
 use App\Web\Services\SubtitleManager\SubtitleChangedFiles;
+use App\Web\Services\SubtitleManager\SubtitleEditFit;
 use App\Web\Services\SubtitleManager\SubtitleTrashWaits;
 
 /**
@@ -47,6 +49,8 @@ final readonly class SubtitleApplyController
         private LoggerInterface          $logger,
         private SubtitleTrashWaits       $trashWaits,
         private SubtitleChangedFiles     $changedFiles,
+        private SubtitleInventoryService $inventory,
+        private SubtitleEditFit          $editFit,
     ) {}
 
     /**
@@ -129,7 +133,9 @@ final readonly class SubtitleApplyController
                 return ApiResponder::error(ReaderMessage::of($applied), 422, 'validation_error');
             }
 
-            return $this->launched(SubtitleApplyAction::Upload, $applied->getValue(), 'None of the received subtitles can be uploaded.');
+            $reasons = array_unique(array_column($applied->getValue()->refused, 'reason'));
+
+            return $this->launched(SubtitleApplyAction::Upload, $applied->getValue(), count($reasons) === 1 ? $reasons[0] : 'None of the received subtitles can be uploaded.');
         }
         $parsed = $this->parse($request);
         if ($parsed instanceof Response) {
@@ -137,20 +143,37 @@ final readonly class SubtitleApplyController
         }
         [$action, $applyRequest] = $parsed;
 
-        $applied = $this->router->apply($action, $applyRequest)->log($this->resultHandler, __METHOD__);
+        $inventory = $this->inventory->forVideos($applyRequest->videoIds())->log($this->resultHandler, __METHOD__);
+        if ($inventory->isFailure()) {
+            $this->logger->error('Could not list the subtitles of a ' . $action->value . ': ' . $inventory->getMessage(), LogCategory::forClass(self::CATEGORY));
+            return ApiResponder::error('The selected subtitles could not be read.', 500, 'routing_failed');
+        }
+        // No task starts while an edit fits its file no longer, so the person sees it before anything is saved.
+        $fitted = $this->editFit->bring($applyRequest, $inventory->getValue(), applies: true);
+        if ($fitted['waits'] || $fitted['lost'] !== []) {
+            $this->logger->notice('Apply ' . $action->value . ' did not start, because ' . ($fitted['waits'] ? 'an edited track is still being read.' : 'a subtitle changed after a person edited it.'), LogCategory::forClass(self::CATEGORY));
+            return ApiResponder::error($fitted['waits'] ? SubtitleEditFit::BEING_READ : implode(' ', array_column($fitted['lost'], 'reason')), 409, $fitted['waits'] ? 'still_read' : 'edits_do_not_fit');
+        }
+
+        $applied = $this->router->apply($action, $fitted['request'], $inventory->getValue())->log($this->resultHandler, __METHOD__);
         if ($applied->isFailure()) {
             $this->logger->error('Could not apply a ' . $action->value . ': ' . $applied->getMessage(), LogCategory::forClass(self::CATEGORY));
             return ApiResponder::error('The selected subtitles could not be read.', 500, 'routing_failed');
         }
 
-        return $this->launched($action, $applied->getValue(), 'None of the selected subtitles can be processed.');
+        return $this->launched($action, $applied->getValue(), 'None of the selected subtitles can be processed.', $fitted['renamed']);
     }
 
-    /** The launched routing, or 422 with it in `error.meta` when no job started. */
-    private function launched(SubtitleApplyAction $action, SubtitleApplyRouting $routing, string $nothingMessage): Response
+    /**
+     * The launched routing, or 422 with it in `error.meta` when no job started, and the new key of each
+     * subtitle whose video was replaced, so the page finds its own subtitles in the routes.
+     *
+     * @param array<string, string> $renamed
+     */
+    private function launched(SubtitleApplyAction $action, SubtitleApplyRouting $routing, string $nothingMessage, array $renamed = []): Response
     {
         if ($routing->launchedAny()) {
-            return ApiResponder::ok($routing->toArray());
+            return ApiResponder::ok($routing->toArray() + ['renamed' => $renamed]);
         }
 
         $message = $routing->routes === []

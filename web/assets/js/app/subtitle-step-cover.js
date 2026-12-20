@@ -9,6 +9,7 @@
  */
 
 import {registerActions} from "app/actions";
+import {diffRows} from "app/diff-view";
 import {clearResults} from "app/subtitle-diff";
 import {setVideoSize, videoSize} from "app/subtitle-step-layout";
 import {replaceAss, stepPlayer, useSubtitles} from "app/subtitle-step-player";
@@ -65,9 +66,7 @@ export function paintCover(root) {
         button.classList.toggle("is-active", on);
         button.setAttribute("aria-pressed", on ? "true" : "false");
     });
-    panel.querySelectorAll("[data-diff] .diff-view__row").forEach((row) => {
-        row.classList.toggle("is-picked", Number(/** @type {HTMLElement} */ (row).dataset.pos) === pickedPos);
-    });
+    coverRows(panel).forEach((row) => row.mark("is-picked", Number(row.data.pos) === pickedPos));
     const script = scriptOf(panel);
     if (script !== "") {
         useSubtitles(root, side === "after" ? [{kind: "ass", text: liveScript(panel, script)}] : []);
@@ -392,15 +391,24 @@ document.addEventListener("pointerup", endDrag);
 document.addEventListener("pointercancel", endDrag);
 
 /**
+ * @param {ParentNode} panel
+ * @returns {import("app/subtitle-step-rows").ListRow[]} every row of the panel's diff, in the page or not
+ */
+function coverRows(panel) {
+    const diff = panel.querySelector("[data-diff]");
+    return diff instanceof HTMLElement ? diffRows(diff) : [];
+}
+
+/**
  * The row Jump to Cue goes to: the picked one, else the first that shows a bottom cue.
  *
  * @param {ParentNode} panel
- * @returns {HTMLElement | null}
+ * @returns {import("app/subtitle-step-rows").ListRow | null}
  */
 function jumpRow(panel) {
-    const rows = /** @type {HTMLElement[]} */ (Array.from(panel.querySelectorAll("[data-diff] .diff-view__row")));
-    return rows.find((row) => Number(row.dataset.pos) === pickedPos)
-        ?? rows.find((row) => row.dataset.top === "0")
+    const rows = coverRows(panel);
+    return rows.find((row) => Number(row.data.pos) === pickedPos)
+        ?? rows.find((row) => row.data.top === "0")
         ?? rows[0]
         ?? null;
 }
@@ -481,9 +489,9 @@ registerActions({
         const panel = element.closest("[data-cover-panel]");
         const row = panel ? jumpRow(panel) : null;
         if (root instanceof HTMLElement && row) {
-            pickedPos = Number(row.dataset.pos);
+            pickedPos = Number(row.data.pos);
             paintCover(root);
-            void jumpTo(root, Number(row.dataset.jump || row.dataset.start || 0) / 1000);
+            void jumpTo(root, Number(row.data.jump || row.data.start || 0) / 1000);
         }
     },
 });

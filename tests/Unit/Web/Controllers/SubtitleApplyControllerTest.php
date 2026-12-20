@@ -21,13 +21,21 @@ use App\Web\Http\Response;
 use App\Web\Services\SubtitleManager\SubtitleTrashWaits;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Subtitles\BuildsSubtitlePreview;
 use Tests\Support\Tasks\TaskKeys;
 
 final class SubtitleApplyControllerTest extends TestCase
 {
+    use BuildsSubtitlePreview;
+
     private const array BODY = ['sources' => [['key' => 'external:4:/tv/Show/S01E04.en.srt']]];
 
     private ?SubtitleApplyAction $routedAction = null;
+
+    protected function tearDown(): void
+    {
+        $this->closeLibraryDatabases();
+    }
 
     public function testCheckAnswersTheRoutingWithoutLaunching(): void
     {
@@ -115,7 +123,7 @@ final class SubtitleApplyControllerTest extends TestCase
         $router->method('route')->willReturn(Result::databaseFailure('locked'));
         $logger = new SpyLogger();
 
-        $response = (new SubtitleApplyController($router, $this->unusedPreflight(), new ResultHandler($logger), $logger, self::createStub(SubtitleTrashWaits::class), self::createStub(\App\Web\Services\SubtitleManager\SubtitleChangedFiles::class)))->check($this->request('clean', self::BODY));
+        $response = (new SubtitleApplyController($router, $this->unusedPreflight(), new ResultHandler($logger), $logger, self::createStub(SubtitleTrashWaits::class), self::createStub(\App\Web\Services\SubtitleManager\SubtitleChangedFiles::class), ...$this->followers()))->check($this->request('clean', self::BODY));
 
         self::assertSame(500, $response->getStatusCode());
     }
@@ -135,7 +143,21 @@ final class SubtitleApplyControllerTest extends TestCase
         });
         $logger = new SpyLogger();
 
-        return new SubtitleApplyController($router, $this->unusedPreflight(), new ResultHandler($logger), $logger, self::createStub(SubtitleTrashWaits::class), self::createStub(\App\Web\Services\SubtitleManager\SubtitleChangedFiles::class));
+        return new SubtitleApplyController($router, $this->unusedPreflight(), new ResultHandler($logger), $logger, self::createStub(SubtitleTrashWaits::class), self::createStub(\App\Web\Services\SubtitleManager\SubtitleChangedFiles::class), ...$this->followers());
+    }
+
+    /**
+     * The library's own inventory, where an Apply without edits passes on as it is.
+     *
+     * @return array{\App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService, \App\Web\Services\SubtitleManager\SubtitleEditFit}
+     */
+    private function followers(): array
+    {
+        $this->buildLibrary();
+        $languages = new \App\Core\Utils\LanguageUtils();
+        $reader = (new \ReflectionClass(\App\Web\Services\SubtitleManager\SubtitleStepTextReader::class))->newInstanceWithoutConstructor();
+
+        return [$this->inventoryService(), new \App\Web\Services\SubtitleManager\SubtitleEditFit($reader, new \App\Web\Services\SubtitleManager\SubtitleStepPresenter($languages, new \App\Web\ValueCatalogs\LanguageCatalog($languages)))];
     }
 
     private function unusedPreflight(): UploadSubtitlesPreflight

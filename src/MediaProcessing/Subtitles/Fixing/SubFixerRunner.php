@@ -57,20 +57,21 @@ final class SubFixerRunner
      * Fix subtitle text held in memory, as {@see fixFile()} fixes the same bytes on disk.
      *
      * The Fix preview calls this. Nothing reads or writes `$sourcePath`, which names the
-     * subtitle in the console and in the language rule of the OCR repairs.
+     * subtitle in the language rule of the OCR repairs. The outcome holds no report sections and
+     * no console, because a preview shows neither.
      *
      * @param string|null $textBeforeClean The text of the subtitle's cues before the clean that ran first, as {@see fixFile()} takes it.
      * @return Result<SubFixerFileOutcome>
      */
     public function fixText(string $text, string $sourcePath, SubFixerOptions $options, ?string $textBeforeClean = null): Result
     {
-        return $this->fixOne($sourcePath, $text, $options, $textBeforeClean);
+        return $this->fixOne($sourcePath, $text, $options, $textBeforeClean, silent: true);
     }
 
     /** @return Result<SubFixerFileOutcome> */
-    private function fixOne(string $realPath, ?string $sourceText, SubFixerOptions $options, ?string $textBeforeClean, ?string $standsFor = null): Result
+    private function fixOne(string $realPath, ?string $sourceText, SubFixerOptions $options, ?string $textBeforeClean, ?string $standsFor = null, bool $silent = false): Result
     {
-        $pipelineResult = $this->pipelineFactory->create($options);
+        $pipelineResult = $this->pipelineFactory->create($options, $silent);
         if ($pipelineResult->isFailure()) {
             return Result::dependencyFailure($pipelineResult->getMessage())
                 ->withCause($pipelineResult)
@@ -94,10 +95,10 @@ final class SubFixerRunner
         return Result::successWithObject(
             new SubFixerFileOutcome(
                 $srtFile->srtText,
-                $pipeline->reports->sections(),
+                $silent ? [] : $pipeline->reports->sections(),
                 $srtFile->fileStats->newTotalLines,
                 $console,
-                $srtFile->provenance(),
+                $srtFile->takeProvenance(),
             ),
             'Fixed ' . LogText::path($realPath),
             LogLevel::Debug,

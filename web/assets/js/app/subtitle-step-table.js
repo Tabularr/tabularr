@@ -52,9 +52,11 @@ const step = {
     undone: new Map(),
     /** @type {Map<string, EditedCue[]>} the whole cue list a person left in the Edit step */
     cues: new Map(),
-    /** @type {Set<string>} the subtitles whose file's cues the Edit step holds */
-    held: new Set(),
-    /** @type {Map<string, {size: number, mtime: number}>} */
+    /** @type {Map<string, string>} the text of each subtitle whose cues the Edit step holds */
+    held: new Map(),
+    /** @type {Map<string, {reason: string, text: string}>} the edits whose file changed under them, as text to copy */
+    lost: new Map(),
+    /** @type {Map<string, Fingerprint>} */
     fingerprints: new Map(),
     /** @type {Map<string, string>} */
     previewRefused: new Map(),
@@ -84,6 +86,8 @@ export function beginStep(action, keys) {
     step.undone.clear();
     step.cues.clear();
     step.held.clear();
+    step.lost.clear();
+    restored.clear();
     step.fingerprints.clear();
     step.previewRefused.clear();
     step.received.clear();
@@ -119,7 +123,7 @@ export function requestStepRender() {
  * The cue lists of the Edit step that a save was asked for, until its run has written them, by the
  * subtitle. `job` is the run that writes the list, or empty once no run will.
  *
- * @type {Map<string, {job: string, cues: EditedCue[], fingerprint: {size: number, mtime: number} | undefined}>}
+ * @type {Map<string, {job: string, cues: EditedCue[], fingerprint: Fingerprint | undefined, text: string}>}
  */
 const asked = new Map();
 
@@ -128,13 +132,14 @@ const asked = new Map();
  * or leaves a file loses no edit. A list whose run never started is kept from the start.
  *
  * @param {{kind?: string, sources?: string[], job?: {job_id?: unknown} | null}[]} routes what the Apply answered
+ * @param {((key: string) => string) | null} [textOf] what a person changed in a list, as text
  * @returns {number} how many lists no run saves
  */
-export function keepEdits(routes) {
+export function keepEdits(routes, textOf = null) {
     let unsaved = 0;
     step.cues.forEach((cues, key) => {
         const job = String(routes.find((route) => route.job && route.sources?.includes(key))?.job?.job_id ?? "");
-        asked.set(key, {job, cues: [...cues], fingerprint: step.fingerprints.get(key)});
+        asked.set(key, {job, cues: [...cues], fingerprint: step.fingerprints.get(key), text: textOf?.(key) ?? ""});
         unsaved += job === "" ? 1 : 0;
     });
     return unsaved;
@@ -174,8 +179,93 @@ export function restoreEdits() {
         if (kept?.fingerprint) {
             setFingerprint(key, kept.fingerprint);
         }
+        restored.set(key, kept?.text ?? "");
     });
     return back.length;
+}
+
+/** @type {Map<string, string>} what a person changed in each list that came back, for one whose file changed since */
+const restored = new Map();
+
+/** @returns {string[]} the subtitles whose edits no run saved */
+export function unsavedKeys() {
+    return Array.from(asked.keys()).filter((key) => asked.get(key)?.job === "");
+}
+
+/** @type {((renamed: Record<string, string>) => void)[]} */
+const renamers = [];
+
+/**
+ * Has `rename` move what a module keeps for a subtitle to the key the subtitle has now.
+ *
+ * @param {(renamed: Record<string, string>) => void} rename
+ */
+export function whenRenamed(rename) {
+    renamers.push(rename);
+}
+
+/**
+ * Goes on with each subtitle under the key it has now, because a run that writes a video again gives it
+ * and its subtitles new ones: in the step, in the edits no run saved, and in what every module keeps.
+ *
+ * @param {Record<string, string> | undefined} renamed the new key of each old one
+ */
+export function renameSources(renamed) {
+    if (!renamed || Object.keys(renamed).length === 0) {
+        return;
+    }
+    const now = (/** @type {string} */ key) => renamed[key] ?? key;
+    step.keys = [...new Set(step.keys.map(now))];
+    [step.anchor, step.focus, step.focused] = [now(step.anchor), now(step.focus), now(step.focused)];
+    [step.excluded, step.selected].forEach((keys) => {
+        const all = [...keys];
+        keys.clear();
+        all.forEach((key) => keys.add(now(key)));
+    });
+    [step.values, step.choices, step.edits, step.undone, step.cues, step.held, step.lost, step.fingerprints, step.previewRefused, asked, restored]
+        .forEach((kept) => renameKeysOf(/** @type {Map<string, unknown>} */ (kept), renamed));
+    renamers.forEach((rename) => rename(renamed));
+}
+
+/**
+ * Moves each value of a map to the key its subtitle has now.
+ *
+ * @param {Map<string, unknown>} kept
+ * @param {Record<string, string>} renamed
+ */
+export function renameKeysOf(kept, renamed) {
+    Object.entries(renamed).forEach(([was, now]) => {
+        if (was !== now && kept.has(was)) {
+            kept.set(now, kept.get(was));
+            kept.delete(was);
+        }
+    });
+}
+
+/**
+ * Takes a subtitle's edits out of the step, because its file changed under them, and keeps what they
+ * wrote to copy. With no reason it forgets them.
+ *
+ * @param {string} key
+ * @param {string | null} reason
+ * @param {string} [text]
+ */
+export function loseEdits(key, reason, text = "") {
+    if (reason === null) {
+        step.lost.delete(key);
+        return;
+    }
+    const wrote = text || restored.get(key) || "";
+    restored.delete(key);
+    [step.cues, step.edits, step.choices, step.undone, step.held, step.fingerprints].forEach((map) => map.delete(key));
+    if (wrote !== "") {
+        step.lost.set(key, {reason, text: wrote});
+    }
+}
+
+/** @returns {{key: string, reason: string, text: string}[]} */
+export function lostEdits() {
+    return Array.from(step.lost, ([key, lost]) => ({key, ...lost}));
 }
 
 /** @returns {string} the action step 2 shows, or an empty string outside step 2 */
@@ -491,23 +581,29 @@ export function cuesOf(key) {
 }
 
 /**
- * Notes that the page holds the cues of this subtitle's file, so the server leaves them out when it
- * draws the Edit step again and the file is still the one they were read from.
+ * Notes that the page holds the cues of this subtitle, so the server leaves them out when it draws the
+ * Edit step again and the subtitle still has the text they were read from.
  *
  * @param {string} key
  */
 export function setHeld(key) {
-    step.held.add(key);
+    const text = step.fingerprints.get(key)?.text;
+    if (text) {
+        step.held.set(key, text);
+    } else {
+        step.held.delete(key);
+    }
 }
 
 /**
  * Whether step 2 holds a change a person made and has not saved: a Keep or Remove choice, a cue
- * edited with its pencil, a change of Fix left out with Undo, or the cues of the Edit step.
+ * edited with its pencil, a change of Fix left out with Undo, the cues of the Edit step, or edits whose
+ * file changed under them.
  *
  * @returns {boolean}
  */
 export function hasUnsavedEdits() {
-    return step.action !== "" && (step.choices.size + step.edits.size + step.undone.size + step.cues.size) > 0;
+    return step.action !== "" && (step.choices.size + step.edits.size + step.undone.size + step.cues.size + step.lost.size) > 0;
 }
 
 /**
@@ -603,6 +699,8 @@ function leaveBox(root, box) {
     const row = box.closest("[data-edit-row]");
     if (row && (box instanceof HTMLInputElement || box instanceof HTMLTextAreaElement) && box.dataset.editField) {
         box.value = box.defaultValue;
+        // The row's measures and the text's direction follow what the box holds.
+        box.dispatchEvent(new Event("input", {bubbles: true}));
         const play = row.querySelector(".sm-edit-play");
         if (play instanceof HTMLElement) {
             play.focus();
@@ -621,13 +719,19 @@ export function editsOf(key) {
 }
 
 /**
+ * When the file a preview read was written, how large it is, and which text it holds.
+ *
+ * @typedef {{size: number, mtime: number, text?: string}} Fingerprint
+ */
+
+/**
  * Records the fingerprint a preview read, which the Apply sends so a later change is refused.
  *
  * @param {string} key
- * @param {{size: number, mtime: number}} fingerprint
+ * @param {Fingerprint} fingerprint
  */
-export function setFingerprint(key, fingerprint) {
-    step.fingerprints.set(key, fingerprint);
+export function setFingerprint(key, {size, mtime, text}) {
+    step.fingerprints.set(key, {size: Number(size), mtime: Number(mtime), ...(text ? {text: String(text)} : {})});
 }
 
 /**
@@ -644,7 +748,7 @@ export function applySources() {
  * ones, for Label the row whose cues it lists, and for a previewed action the options, the
  * preset and the focus.
  *
- * @returns {{sources: Array<StepSource>, excluded: string[], selected: string[], options?: Record<string, unknown>, preset?: string, focus?: string, held_cues?: string[]}}
+ * @returns {{sources: Array<StepSource>, excluded: string[], selected: string[], options?: Record<string, unknown>, preset?: string, focus?: string, held_cues?: Record<string, string>}}
  */
 export function stepRequest() {
     if (step.action === "upload") {
@@ -667,7 +771,7 @@ export function stepRequest() {
     }
     const preview = {...request, options: stepOptions(), preset: step.preset, focus: step.focus};
     if (step.action === "edit") {
-        return {...preview, sources: request.sources.map(summaryOf), held_cues: [...step.held]};
+        return {...preview, sources: request.sources.map(summaryOf), held_cues: Object.fromEntries(step.held)};
     }
     return step.action === "fix" ? {...preview, preview_refused: Object.fromEntries(step.previewRefused)} : preview;
 }
@@ -688,7 +792,7 @@ function summaryOf(source) {
 /**
  * One subtitle as a request names it.
  *
- * @typedef {{key: string, name?: NameValues, fingerprint?: {size: number, mtime: number}, line_overrides?: Record<string, "keep" | "remove">, cue_edits?: Record<string, string>, undone_changes?: string[][], cues?: EditedCue[]}} StepSource
+ * @typedef {{key: string, name?: NameValues, fingerprint?: Fingerprint, line_overrides?: Record<string, "keep" | "remove">, cue_edits?: Record<string, string>, undone_changes?: string[][], cues?: EditedCue[]}} StepSource
  */
 
 /** @param {string} key @returns {StepSource} */

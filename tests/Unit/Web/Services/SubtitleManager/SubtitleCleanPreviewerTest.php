@@ -54,7 +54,7 @@ final class SubtitleCleanPreviewerTest extends TestCase
         self::assertNotNull($preview->clean);
         self::assertSame(['removed', 'removed'], array_column($preview->clean['changes'], 'kind'), 'At 2 the scored cue goes too.');
         self::assertSame($this->direct(self::ADS, $path, ['purge_threshold' => 2], true), $preview->clean['afterText']);
-        self::assertEquals(new SourceFingerprint((int) filesize($path), (int) filemtime($path)), $preview->fingerprint);
+        self::assertTrue($preview->fingerprint?->equals(new SourceFingerprint((int) filesize($path), (int) filemtime($path))) ?? false);
         self::assertSame($path, $preview->name);
     }
 

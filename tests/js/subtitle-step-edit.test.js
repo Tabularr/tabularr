@@ -4,6 +4,7 @@
  */
 import {afterEach, describe, expect, it} from 'vitest';
 import {
+    changesAsText,
     cueWarnings,
     oneCueAtATime,
     WARN_JOINED,
@@ -206,17 +207,16 @@ describe('the panel', () => {
         expect(applySources()[0].cues).toBeUndefined();
     });
 
-    it('lets go of edits of a cue the subtitle no longer holds, and says so', () => {
+    it('tells what a person changed, moved, added, and deleted as text to copy', () => {
         beginStep('edit', ['external:1']);
         setFocus('external:1');
-        setCues('external:1', [cue(1000, 2000, 'Hello there', '1000:Hello'), cue(5000, 6000, 'Inserted')]);
-        const root = panel([{key: '1000:Good day', start: 1000, end: 2000, text: 'Good day'}]);
+        const cues = [{key: 'a', start: 1000, end: 2000, text: 'Stays'}, {key: 'b', start: 3000, end: 4000, text: 'Was'}, {key: 'c', start: 5000, end: 6000, text: 'Gone'}];
+        paintEdit(panel(cues));
+        expect(changesAsText('external:1')).toBe('');
 
-        paintEdit(root);
+        setCues('external:1', [cue(1000, 2000, 'Stays', 'a'), cue(3000, 4500, 'Was', 'b'), cue(8000, 9000, 'Mine')]);
 
-        expect(root.querySelector('[data-edit-row="0"] textarea').value).toBe('Good day');
-        expect(applySources()[0].cues).toBeUndefined();
-        expect(document.body.textContent).toContain('This subtitle changed after you edited it, so the edits you had not saved no longer fit it.');
+        expect(changesAsText('external:1')).toBe('0:00:03.000 --> 0:00:04.500\nWas\n\n0:00:05.000 --> 0:00:06.000\n(Deleted) Gone\n\n0:00:08.000 --> 0:00:09.000\nMine');
     });
 
     it('shows the edits a save did not write, where the subtitle still holds their cues', () => {

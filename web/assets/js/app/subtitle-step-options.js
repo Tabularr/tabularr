@@ -51,6 +51,24 @@ export function resetOptions() {
 }
 
 /**
+ * Shows or hides the options panel as the person left it. Step 2 calls it before a drawn step enters the
+ * page as well, because the panel takes its width from the cues.
+ *
+ * @param {ParentNode} root
+ */
+export function openOptions(root) {
+    const host = root.querySelector("[data-step-options]");
+    if (!(host instanceof HTMLElement)) {
+        return;
+    }
+    host.hidden = !open;
+    host.closest("[data-step-layout]")?.toggleAttribute("data-options-open", open);
+    root.querySelectorAll("[data-action=\"subtitles.diff-options\"]").forEach((button) => {
+        button.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+}
+
+/**
  * Draws the fold's fields from the panel's schema block and opens or closes the fold. A
  * field being edited keeps its element, so the redraw its change asks for never takes the
  * caret away.
@@ -62,11 +80,7 @@ export function paintOptions(root) {
     if (!(host instanceof HTMLElement)) {
         return;
     }
-    host.hidden = !open;
-    host.closest("[data-step-layout]")?.toggleAttribute("data-options-open", open);
-    root.querySelectorAll("[data-action=\"subtitles.diff-options\"]").forEach((button) => {
-        button.setAttribute("aria-expanded", open ? "true" : "false");
-    });
+    openOptions(root);
     const fields = host.querySelector("[data-step-options-fields]");
     const schema = host.querySelector("[data-step-options-schema]");
     if (!(fields instanceof HTMLElement) || !schema) {
