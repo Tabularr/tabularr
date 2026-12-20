@@ -44,7 +44,7 @@ final class MacAppUpdateScriptTest extends TestCase
         file_put_contents($this->root . '/Applications/Tabularr.app/Contents/MacOS/Tabularr', 'old');
         file_put_contents($this->root . '/image/Tabularr.app/Contents/MacOS/Tabularr', 'new');
         file_put_contents($this->root . '/Tabularr.dmg', 'image');
-        $this->answers = ['OLD_TEAM' => 'ABCDE12345', 'NEW_TEAM' => 'ABCDE12345', 'VERIFY' => '0', 'NOTARIZED' => '0', 'SHORT' => '0.3.0', 'BUILD' => '200', 'SWAPS' => '1'];
+        $this->answers = ['OLD_TEAM' => 'ABCDE12345', 'NEW_TEAM' => 'ABCDE12345', 'VERIFY' => '0', 'NOTARIZED' => '0', 'SHORT' => '0.3.0', 'BUILD' => '200', 'SWAPS' => '1', 'WHOLE' => '0'];
         $this->standIns();
     }
 
@@ -57,6 +57,26 @@ final class MacAppUpdateScriptTest extends TestCase
         self::assertSame("checked\r\n0.3.0.200-beta", file_get_contents($this->root . '/outcome.txt'));
         self::assertStringContainsString('open ' . $this->root . '/Applications/Tabularr.app', (string) file_get_contents($this->root . '/calls.log'));
         self::assertFileDoesNotExist($this->root . '/Tabularr.dmg', 'The disk image is deleted once it was used.');
+        self::assertSame(['Tabularr.app'], array_values(array_diff(scandir($this->root . '/Applications') ?: [], ['.', '..'])));
+    }
+
+    /**
+     * On a nearly full disk ditto leaves out the files that do not fit and still answers 0, as it
+     * did on macOS 27 with the server's runtime, so the copy itself is checked.
+     */
+    public function testACopyThatIsNotWholeNeverTakesTheAppsPlace(): void
+    {
+        $this->answers['WHOLE'] = '1';
+        $this->standIns();
+
+        [$code] = $this->runScript();
+
+        self::assertSame(3, $code);
+        self::assertSame(
+            "refused\r\nThe new app could not be copied into " . $this->root . '/Applications, so nothing was installed.',
+            file_get_contents($this->root . '/outcome.txt'),
+        );
+        self::assertSame('old', file_get_contents($this->root . '/Applications/Tabularr.app/Contents/MacOS/Tabularr'));
         self::assertSame(['Tabularr.app'], array_values(array_diff(scandir($this->root . '/Applications') ?: [], ['.', '..'])));
     }
 
@@ -145,7 +165,7 @@ final class MacAppUpdateScriptTest extends TestCase
         $scripts = [
             // `attach` mounts the image by copying its folder to the mount point.
             'hdiutil'  => 'if [ "$1" = attach ]; then cp -R "$MOUNTED_IMAGE/." "$7"; fi',
-            'codesign' => 'case "$1" in -dv) case "$2" in *image*|*tabularr-update*) echo "TeamIdentifier=' . $this->answers['NEW_TEAM'] . '" >&2 ;; *) echo "TeamIdentifier=' . $this->answers['OLD_TEAM'] . '" >&2 ;; esac ;; --verify) exit ' . $this->answers['VERIFY'] . ' ;; esac',
+            'codesign' => 'case "$1" in -dv) case "$2" in *image*|*tabularr-update*) echo "TeamIdentifier=' . $this->answers['NEW_TEAM'] . '" >&2 ;; *) echo "TeamIdentifier=' . $this->answers['OLD_TEAM'] . '" >&2 ;; esac ;; --verify) case "${*: -1}" in *.Tabularr.app.update-*) exit ' . $this->answers['WHOLE'] . ' ;; *) exit ' . $this->answers['VERIFY'] . ' ;; esac ;; esac',
             'spctl'    => 'exit ' . $this->answers['NOTARIZED'],
             'defaults' => 'case "$3" in CFBundleShortVersionString) echo ' . $this->answers['SHORT'] . ' ;; CFBundleVersion) echo ' . $this->answers['BUILD'] . ' ;; esac',
             'ditto'    => 'cp -R "$1" "$2"',

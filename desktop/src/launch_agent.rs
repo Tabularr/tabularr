@@ -300,13 +300,38 @@ fn copy_server(bundled: &Path, program: &Path) -> Result<(), String> {
         std::fs::create_dir_all(parent).map_err(failed)?;
     }
     let copied = Command::new("/usr/bin/ditto").arg(bundled).arg(&partial).output().map_err(failed)?;
-    if !copied.status.success() {
+    if !copied.status.success() || !is_whole_copy(bundled, &partial) {
         let _ = std::fs::remove_dir_all(&partial);
         return Err(said(&copied, "Tabularr Server could not be copied out of Tabularr.app."));
     }
     let _ = std::fs::remove_dir_all(program);
 
     std::fs::rename(&partial, program).map_err(failed)
+}
+
+/// Whether `copy` holds every file and folder of `original`, each file at its full size.
+///
+/// On a nearly full disk ditto can leave out the files that do not fit and still succeed, measured
+/// on macOS 27 with the Server's runtime. Such a copy would be registered and never made again.
+fn is_whole_copy(original: &Path, copy: &Path) -> bool {
+    let Ok(entries) = std::fs::read_dir(original) else {
+        return false;
+    };
+
+    entries.into_iter().all(|entry| {
+        let Ok(entry) = entry else {
+            return false;
+        };
+        let there = copy.join(entry.file_name());
+        let (Ok(wanted), Ok(found)) = (entry.metadata(), std::fs::symlink_metadata(&there)) else {
+            return false;
+        };
+        if wanted.is_dir() {
+            return found.is_dir() && is_whole_copy(&entry.path(), &there);
+        }
+
+        wanted.file_type() == found.file_type() && wanted.len() == found.len()
+    })
 }
 
 /// Remove every other copy once the agent runs `keep`. A failure leaves a folder behind, which
@@ -407,6 +432,28 @@ mod tests {
             plist_under(Path::new("/Users/someone")),
             PathBuf::from("/Users/someone/Library/LaunchAgents/com.tabularr.tabularr.server.plist"),
         );
+    }
+
+    /// On a nearly full disk ditto left the Server's runtime out of the copy and succeeded.
+    #[test]
+    fn a_copy_that_lacks_a_file_is_not_whole() {
+        let root = std::env::temp_dir().join(format!("tabularr-whole-copy-{}", std::process::id()));
+        let (original, copy) = (root.join("original"), root.join("copy"));
+        for folder in [&original, &copy] {
+            std::fs::create_dir_all(folder.join("runtime")).unwrap();
+            std::fs::write(folder.join("runtime").join("frankenphp"), "the runtime").unwrap();
+            std::os::unix::fs::symlink("runtime", folder.join("link")).unwrap();
+        }
+        let whole = is_whole_copy(&original, &copy);
+        std::fs::write(copy.join("runtime").join("frankenphp"), "the run").unwrap();
+        let short = is_whole_copy(&original, &copy);
+        std::fs::remove_file(copy.join("runtime").join("frankenphp")).unwrap();
+        let missing = is_whole_copy(&original, &copy);
+        std::fs::remove_dir_all(&root).ok();
+
+        assert!(whole);
+        assert!(!short);
+        assert!(!missing);
     }
 
     /// Install Update replaces the app the copy names, so the same build opened from another folder

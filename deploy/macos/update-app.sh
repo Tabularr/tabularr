@@ -95,6 +95,11 @@ team_of() {
     codesign -dv "$1" 2>&1 | sed -n 's/^TeamIdentifier=//p'
 }
 
+# Whether every file the signature covers is there and unchanged, signed by the installed app's team.
+is_sealed() {
+    codesign --verify --deep --strict -R="anchor apple generic and certificate leaf[subject.OU] = \"$TEAM\"" "$1" >/dev/null 2>&1
+}
+
 clean_up_stopped_updates
 
 hdiutil attach "$IMAGE" -nobrowse -readonly -noautoopen -mountpoint "$MOUNT" -quiet \
@@ -110,7 +115,7 @@ case "$TEAM" in
 esac
 [ "$(team_of "$NEW")" = "$TEAM" ] \
     || refuse "The app in the disk image is not signed by the developer who signed this one, so nothing was installed."
-codesign --verify --deep --strict -R="anchor apple generic and certificate leaf[subject.OU] = \"$TEAM\"" "$NEW" >/dev/null 2>&1 \
+is_sealed "$NEW" \
     || refuse "The app in the disk image does not pass its signature check, so nothing was installed."
 spctl --assess --type execute "$NEW" >/dev/null 2>&1 \
     || refuse "macOS does not accept the app in the disk image as notarized, so nothing was installed."
@@ -126,7 +131,9 @@ BUILD="$(defaults read "$NEW/Contents/Info" CFBundleVersion 2>/dev/null)"
 
 # Copied beside the installed app first, so the two folders change places on one volume.
 rm -rf "$STAGED"
-ditto "$NEW" "$STAGED" \
+# On a nearly full disk ditto can leave out the files that do not fit and answer 0, measured on
+# macOS 27, so the copy is checked as the image's app was.
+ditto "$NEW" "$STAGED" && is_sealed "$STAGED" \
     || refuse "The new app could not be copied into $PARENT, so nothing was installed."
 
 say checked "$VERSION"

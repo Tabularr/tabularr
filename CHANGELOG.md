@@ -168,13 +168,14 @@ All notable changes to this project are documented here. The format follows
   on and otherwise from the checked package file, with apt, dnf, zypper, or pacman, and refuses
   while `updates.feed_url` in config.json is `off`. Removing the package removes what it made. The
   Mac app downloads the disk image, checks that Tabularr's developer signed the app in it and that
-  Apple notarized it, replaces itself, and opens the new version. A Windows service whose account is
-  not an administrator, such as the one Windows gives a new service, asks the Tabularr tray icon of
-  a person signed in to Windows to check the installer against the signed release list and start it
-  after Windows asks them, one person at a time and only a person at the computer's screen or
-  connected to it, and when nobody does, it says what each person answered and names the checked
-  file. Docker, Podman, and Homebrew keep their commands, and the
-  Podman guide says how Podman can update Tabularr by itself.
+  Apple notarized it, replaces itself in one step, so a Mac that restarts in the middle keeps a
+  whole app, and opens the new version, wherever you moved the app and whatever you named it. A
+  Windows service whose account is not an administrator, such as the one Windows gives a new
+  service, asks the Tabularr tray icon of a person signed in to Windows to check the installer
+  against the signed release list and start it after Windows asks them, one person at a time and
+  only a person at the computer's screen or connected to it, and when nobody does, it says what each
+  person answered and names the checked file. Docker, Podman, and Homebrew keep their commands, and
+  the Podman guide says how Podman can update Tabularr by itself.
 - **Deploy — The Updates card lists what the versions you skip ask before you update.** When a
   version between yours and the new release has a Before You Update entry in its release notes, the
   card lists its title above the install button, oldest version first, and the confirmation asks
@@ -1356,6 +1357,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Desktop — On a Mac with a nearly full disk, the app no longer runs a server that is missing files.**
+  The first open of a new version copies its server, and macOS could leave out a file there was no
+  room for and still say the copy was made. The app then used that copy at every start. It now checks
+  the copy, says what did not fit, and copies the server again at the next open.
+- **Desktop — On a Mac, the server follows an app you replaced while it was closed.** With Open in the
+  Menu Bar When I Sign In on, an app replaced by hand and next started at sign-in showed its menu bar
+  icon while the old version of the server went on running, until you opened a window. The app now
+  starts its own server in both cases. Opening an app you moved or renamed also points Open in the
+  Menu Bar When I Sign In at its new place right away.
 - **Tasks — Retime Embedded Subtitles, Fix Embedded Subtitles, Check Actual Subtitle Language, and
   Embed Subtitles name every reason they left a subtitle.** When none of a video's subtitles
   changed and they were left for different reasons, the row in the Task Monitor gave one of the
