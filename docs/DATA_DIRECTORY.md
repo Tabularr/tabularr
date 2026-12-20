@@ -75,7 +75,8 @@ agent sets `TABULARR_DATA_DIR` to it as well.
   support/           sanitized support exports
   tasks/             script tasks the user writes, one .php file each
   scripts/           programs the user's Script notification targets run
-  tools/             managed FFmpeg / MediaInfo / MKVToolNix installs
+  tools/             the tools Tabularr installed, one folder each, Tesseract's models,
+                     and .downloads, what an install that stopped leaves for the next
 ```
 
 The container depends on this list. A PUID/PGID remap walks the data root's own directories

@@ -13,10 +13,11 @@ use App\Core\Utils\NameMark;
 /**
  * Downloads the pinned Tesseract language models of one set into the data folder.
  *
- * Each model is downloaded into staging, its size and SHA-256 are checked, and only then is it
- * moved into the models folder by a rename, so Tesseract never reads half a model and a model whose
- * bytes changed upstream is never kept. A model already in place is left alone, so a second run
- * downloads only what the first one did not finish.
+ * Each model is downloaded beside the models folder, its size and SHA-256 are checked, and only
+ * then is it moved into that folder by a rename, so Tesseract never reads half a model and a model
+ * whose bytes changed upstream is never kept. A model already in place is left alone, and
+ * {@see UnfinishedDownloads} keeps the one that stopped partway, so a second run downloads only
+ * what the first one did not finish.
  *
  * Each failure names the model and says what a person can do, because the run's Run Info shows the
  * message to the person who pressed Install. The downloader's own message names Tesseract, which
@@ -52,21 +53,23 @@ final class OcrModelInstaller
         }
         $total = array_sum(array_map(static fn(OcrModel $model): int => $model->bytes, $missing));
         $done = 0;
+        $downloads = UnfinishedDownloads::open($staging);
+        // The part of a model that this version no longer pins goes at once.
+        $downloads->keepOnly(ToolPackage::Tesseract, array_map(static fn(OcrModel $model): ToolDownload => $model->download(), $this->catalog->all()));
         try {
             foreach ($missing as $model) {
-                $file = $staging . DIRECTORY_SEPARATOR . $model->fileName();
+                $checked = null;
                 $progress = $onProgress === null ? null : static function (int $received) use ($onProgress, $done, $total): void {
                     $onProgress($done + $received, $total);
                 };
-                $downloaded = $this->downloader->download($model->download(), $file, $progress);
-                if ($downloaded->isFailure()) {
-                    return self::notDownloaded($model, $downloaded);
+                $download = $model->download();
+                $fetched = $downloads->fetch($this->downloader, $download, static function (string $path) use ($model, &$checked): Result {
+                    return $checked = self::check($model, $path);
+                }, $progress);
+                if ($fetched->isFailure()) {
+                    return $fetched === $checked ? $fetched : self::notDownloaded($model, $fetched);
                 }
-                $checked = self::check($model, $file);
-                if ($checked->isFailure()) {
-                    return $checked;
-                }
-                if (!@rename($file, OcrModels::pathOf($model))) {
+                if (!@rename($downloads->path($download), OcrModels::pathOf($model))) {
                     return Result::fileSystemFailure('The ' . $model->language . ' model was downloaded, but Tabularr could not put it in '
                         . LogText::path($target) . NameMark::fromStars(', so it was not installed. Check that the account Tabularr runs as can write to that folder, then press *Install* again.'))
                         ->withCategory(LogCategory::forClass(self::class));
@@ -74,6 +77,7 @@ final class OcrModelInstaller
                 $done += $model->bytes;
             }
         } finally {
+            $downloads->close();
             foreach (glob($staging . DIRECTORY_SEPARATOR . '*') ?: [] as $left) {
                 @unlink($left);
             }

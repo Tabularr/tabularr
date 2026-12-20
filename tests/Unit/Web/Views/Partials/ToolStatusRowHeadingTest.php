@@ -91,6 +91,20 @@ final class ToolStatusRowHeadingTest extends TestCase
         self::assertSame(['6.1 MB', 'Project page'], array_map(static fn(\DOMElement $child): string => trim($child->textContent), $this->children($links)));
     }
 
+    /** An install that stopped loses nothing, and its row says so with the button's own words. */
+    public function testARowSaysWhereTheNextInstallGoesOn(): void
+    {
+        self::assertSame(
+            ['120 MB of 206 MB are downloaded already, and Install goes on from there.'],
+            $this->rowLines(['runnable' => false, 'resolvedPath' => '', 'actionable' => true, 'downloaded' => '120 MB', 'size' => '206 MB']),
+        );
+        self::assertSame(
+            ['30 MB of 90 MB are downloaded already, and Update goes on from there.'],
+            $this->rowLines(['state' => 'update-available', 'actionable' => true, 'actionLabel' => 'Update', 'downloaded' => '30 MB', 'size' => '90 MB']),
+        );
+        self::assertSame([], $this->rowLines(['state' => 'up-to-date', 'downloaded' => '30 MB', 'size' => '90 MB']), 'A tool that is up to date goes on with nothing.');
+    }
+
     /**
      * A program that is there but empty is not missing, so its row says it is an empty file, and
      * a program that is missing beside it is still named as not found.

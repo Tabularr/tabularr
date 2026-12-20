@@ -674,6 +674,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Settings — A tool download that stops goes on where it stopped.** When the connection drops, you
+  stop the run, or Tabularr or the computer restarts, the next Install on Settings → Media Tools
+  goes on with what is already here, and the tool's line says how much that is. Before, it started
+  from the first byte. The whole file is still checked against the hash Tabularr knows before
+  anything of it is used. Install External Tools no longer has a time limit of 30 minutes, so the
+  Speech Language Model, about 200 MB, also installs over a slow connection, and a download that
+  stands still for a minute still ends.
+- **Desktop — On a Mac, Tabularr comes back from an update the way it was.** Install Update always
+  opened a window, also when you started it from another computer. Now a window opens only if one was
+  open, the menu bar icon comes back alone if only it was there, and nothing shows if you had quit
+  the app while its server ran on. If the new server does not start, a window opens and says why.
+- **Settings — A Mac says how much memory Tabularr uses.** Settings → Status and the log give
+  the memory of the web server and of the background runner as the physical footprint, the figure
+  Activity Monitor shows. The background runner also starts again when it holds memory that PHP's own
+  count leaves out, as it does on Linux and Windows.
 - **UI — Edit Cues stays quick with a long subtitle, and a video keeps its place when you choose another
   of its subtitles.** The table of cues draws only the rows near the screen, so opening it, scrolling,
   typing, and the first edit no longer take longer the more cues a subtitle has. The buttons, the keys,
@@ -1374,6 +1389,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Desktop — A Mac update that another account's app stands in the way of says what to do.** When
+  another account on the Mac installed Tabularr, the update works, but this account cannot delete
+  the old version, which stays in a hidden folder. Last Update on Settings → Status now says where
+  that folder is and how to delete it, until it is gone.
+- **Desktop — A Mac update that could not copy the new app says why.** A full disk is named with the
+  space the update needs and the space that is free, also when it fills up during the download, and a
+  folder this account may not write to is named with what you can do about it.
 - **Desktop — On a Mac with a nearly full disk, the app starts again once there is room.** The first
   open of a new version copies its server, and macOS could leave out the files there was no room for
   and still say the copy was made. The app then kept that copy, so it never started, even after you

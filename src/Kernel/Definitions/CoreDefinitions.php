@@ -436,6 +436,7 @@ final class CoreDefinitions
                         self::resolve($container, ConnectionMonitoringDuty::class),
                         self::resolve($container, \App\Web\PlexProvider\PlexProviderHostLookupDuty::class),
                         self::resolve($container, \App\Core\Net\ThisMachineNamesDuty::class),
+                        self::resolve($container, \App\Tools\Provisioning\UnfinishedDownloadsDuty::class),
                         self::resolve($container, RefusedLibraryRecheckDuty::class),
                         self::resolve($container, \App\Tasks\System\RefusedShareScanDuty::class),
                         self::resolve($container, LibraryRootPresenceDuty::class),

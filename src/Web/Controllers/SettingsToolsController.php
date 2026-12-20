@@ -29,10 +29,12 @@ use App\Tools\Provisioning\OcrModel;
 use App\Tools\Provisioning\OcrModelCatalog;
 use App\Tools\Provisioning\OcrModels;
 use App\Tools\Provisioning\OcrModelSet;
+use App\Tools\Provisioning\ToolDownload;
 use App\Tools\Provisioning\ToolInstallState;
 use App\Tools\Provisioning\ToolInstallStatus;
 use App\Tools\Provisioning\ToolInventory;
 use App\Tools\Provisioning\ToolPackage;
+use App\Tools\Provisioning\UnfinishedDownloads;
 use App\Web\Config\Icon;
 use App\Web\Config\SettingsPage;
 use App\Web\Http\Request;
@@ -352,7 +354,7 @@ final class SettingsToolsController
      * its English model. A badge is a tone, an icon, a text, and its attributes.
      *
      * @param list<ToolInstallStatus> $statuses
-     * @return list<array{package: string, label: string, badge: array{0: BadgeTone, 1: Icon, 2: string, 3: array<string, string>}, desc: string, instruction: ?InstallInstruction, actionable: bool, size: string, homepageUrl: string, version: string}>
+     * @return list<array{package: string, label: string, badge: array{0: BadgeTone, 1: Icon, 2: string, 3: array<string, string>}, desc: string, instruction: ?InstallInstruction, actionable: bool, size: string, downloaded: string, homepageUrl: string, version: string}>
      */
     private function ocrRows(array $statuses): array
     {
@@ -398,6 +400,7 @@ final class SettingsToolsController
                 'instruction' => $instruction,
                 'actionable' => !$english,
                 'size' => $this->byteFormatter->format($this->ocrModelCatalog->bytes(OcrModelSet::English)),
+                'downloaded' => $this->downloaded($this->bytesOfModels(OcrModelSet::English)),
                 'homepageUrl' => ToolPackage::Tesseract->homepageUrl(),
                 // Tabularr reads no version of Tesseract, so the row says up to date alone.
                 'version' => '',
@@ -412,7 +415,7 @@ final class SettingsToolsController
      * languages they read, which ones Install adds, and the size of the rest, because the tasks
      * already read with the models that are there.
      *
-     * @return array{package: string, label: string, badge: array{0: BadgeTone, 1: Icon, 2: string, 3: array<string, string>}, desc: string, instruction: ?InstallInstruction, actionable: bool, size: string, homepageUrl: string, version: string}
+     * @return array{package: string, label: string, badge: array{0: BadgeTone, 1: Icon, 2: string, 3: array<string, string>}, desc: string, instruction: ?InstallInstruction, actionable: bool, size: string, downloaded: string, homepageUrl: string, version: string}
      */
     private function otherLanguagesRow(): array
     {
@@ -436,10 +439,23 @@ final class SettingsToolsController
             'instruction' => null,
             'actionable' => $missing !== [],
             'size' => $this->byteFormatter->format(array_sum(array_map(static fn(OcrModel $model): int => $model->bytes, $missing === [] ? $all : $missing))),
+            'downloaded' => $this->downloaded($this->bytesOfModels(OcrModelSet::OtherLanguages)),
             'homepageUrl' => 'https://github.com/tesseract-ocr/tessdata_best',
             // The version of the models, which the row gives beside up to date once every model is there.
             'version' => $missing === [] ? OcrModelCatalog::VERSION : '',
         ];
+    }
+
+    /** The bytes an install of the set that stopped left of the models that are missing. */
+    private function bytesOfModels(OcrModelSet $set): int
+    {
+        return UnfinishedDownloads::bytesOf(array_map(static fn(OcrModel $model): ToolDownload => $model->download(), $this->ocrModels->missing($set)));
+    }
+
+    /** The size of what is downloaded already, or '' where nothing is. */
+    private function downloaded(int $bytes): string
+    {
+        return $bytes > 0 ? $this->byteFormatter->format($bytes) : '';
     }
 
     /**
@@ -672,6 +688,7 @@ final class SettingsToolsController
                 'installedVersion' => $status->installedVersion ?? '',
                 'availableVersion' => $status->availableVersion,
                 'size'             => $this->byteFormatter->format($status->downloadBytes),
+                'downloaded'       => $this->downloaded($status->downloadedBytes),
                 'runnable'         => $status->isRunnable(),
                 'resolvedPath'     => $status->resolvedPath ?? '',
                 'missing'          => implode(', ', array_values(array_diff($status->missingTools, $status->emptyTools))),

@@ -7,8 +7,12 @@
 # that the app in the image carries the Developer ID of the same team as the installed app, passes
 # `codesign --verify --strict` against that team, is accepted by Gatekeeper as notarized, and is the
 # version the feed named. Then it copies the new app beside the old one, quits the window, swaps the
-# two folders in one step, and opens the new app, whose first open copies its server and registers
+# two folders in one step, and starts the new app, whose first start copies its server and registers
 # the agent again, which restarts the server on the new version, as DESKTOP.md "macOS" says.
+#
+# The new app comes back the way the old one was: with a window, with the menu bar icon alone, or
+# with nothing on the screen when the app had been quit while its server ran on, because the update
+# may have been started in a browser on another computer.
 #
 # A Mac that restarts or a script that is killed can stop this at any line. Before the swap the old
 # app is whole in its place, and after it the new one is. The next run deletes what a stopped one
@@ -100,6 +104,48 @@ is_sealed() {
     codesign --verify --deep --strict -R="anchor apple generic and certificate leaf[subject.OU] = \"$TEAM\"" "$1" >/dev/null 2>&1
 }
 
+# A size in kilobytes as Tabularr writes sizes, in whole megabytes below a gigabyte.
+size_of() {
+    awk -v kb="$1" 'BEGIN { if (kb >= 1048576) printf "%.2f GB", kb / 1048576; else printf "%.0f MB", kb / 1024 }'
+}
+
+# Why the new app was not copied into its folder, when the disk is full, from what ditto said. ditto
+# can also leave files out and say nothing, so the sizes decide: what was free before the copy, which
+# is what is free now and what the copy took, against what the app needs.
+full_disk() {
+    local needed copied free
+    needed="$(du -sk "$NEW" 2>/dev/null | cut -f1)"
+    copied="$(du -sk "$STAGED" 2>/dev/null | cut -f1)"
+    free="$(df -kP "$PARENT" 2>/dev/null | awk 'NR == 2 { print $4 }')"
+    if [ -n "$needed" ] && [ -n "$free" ] && [ $((free + ${copied:-0})) -lt "$needed" ]; then
+        echo "There is not enough free space in $PARENT for the new version, so nothing was installed. It needs $(size_of "$needed"), and $(size_of $((free + ${copied:-0}))) is free. Free up some space, and then choose Install Update again."
+    else
+        case "$1" in *"No space left on device"*) echo "There is not enough free space in $PARENT for the new version, so nothing was installed. Free up some space, and then choose Install Update again." ;; esac
+    fi
+}
+
+# What the app has on the screen: `window`, `menu-bar` for its icon alone, or `nothing` when it was
+# quit. Only the app itself knows whether a window is open, and desktop/src/on_screen.rs writes it
+# down beside the process number. A note that names no running process of the app says nothing, and
+# then a window opens.
+what_is_on_screen() {
+    local processes process shown
+    processes="$(window_processes)"
+    [ -n "$processes" ] || { echo nothing; return; }
+    read -r process shown 2>/dev/null < "$HOME/Library/Application Support/com.tabularr.tabularr.shell/on-screen"
+    if [ "${shown:-}" = menu-bar ] && echo "$processes" | grep -qx "$process"; then echo menu-bar; else echo window; fi
+}
+
+# Starts the app with what the old one had on the screen. With nothing there, the program runs
+# without Launch Services, so no icon appears in the Dock, sets up its server, and ends.
+come_back() {
+    case "$ON_SCREEN" in
+    nothing) "$APP/Contents/MacOS/Tabularr" --after-update=nothing ;;
+    menu-bar) open -g "$APP" --args --after-update=menu-bar ;;
+    *) open "$APP" --args --after-update=window ;;
+    esac
+}
+
 clean_up_stopped_updates
 
 hdiutil attach "$IMAGE" -nobrowse -readonly -noautoopen -mountpoint "$MOUNT" -quiet \
@@ -131,10 +177,18 @@ BUILD="$(defaults read "$NEW/Contents/Info" CFBundleVersion 2>/dev/null)"
 
 # Copied beside the installed app first, so the two folders change places on one volume.
 rm -rf "$STAGED"
+# The folder is asked first, by making one in it, so a refused copy has one reason left to look for.
+COMPLAINT="$(LC_ALL=C mkdir "$STAGED" 2>&1 && rmdir "$STAGED")" || case "$COMPLAINT" in
+*"Permission denied"* | *"Operation not permitted"*)
+    refuse "Your account on this Mac may not add apps to $PARENT, so nothing was installed. To install the update yourself, download the disk image of the new version and drag Tabularr from it into $PARENT in the Finder, which asks for the name and password of an administrator."
+    ;;
+esac
 # On a nearly full disk ditto can leave out the files that do not fit and answer 0, measured on
 # macOS 27, so the copy is checked as the image's app was.
-ditto "$NEW" "$STAGED" && is_sealed "$STAGED" \
-    || refuse "The new app could not be copied into $PARENT, so nothing was installed."
+if ! { COMPLAINT="$(LC_ALL=C ditto "$NEW" "$STAGED" 2>&1)" && is_sealed "$STAGED"; }; then
+    REASON="$(full_disk "$COMPLAINT")"
+    refuse "${REASON:-The new app could not be copied into $PARENT, so nothing was installed.}"
+fi
 
 say checked "$VERSION"
 sleep "$GRACE_SECONDS"
@@ -146,6 +200,8 @@ window_processes() {
     lsof -a -d txt -t -- "$APP/Contents/MacOS/Tabularr" 2>/dev/null
 }
 
+# Read now rather than when the update began, so a window closed or opened since is known.
+ON_SCREEN="$(what_is_on_screen)"
 for pid in $(window_processes); do
     kill -TERM "$pid" 2>/dev/null
 done
@@ -165,12 +221,13 @@ elif mv "$APP" "$OLD" && mv "$STAGED" "$APP"; then
 else
     [ -d "$APP" ] || mv "$OLD" "$APP"
     say refused "The new app could not take the place of the old one in $PARENT, so the old one stays."
-    open "$APP"
+    # The old app's server still runs, so an app that was quit needs no start.
+    [ "$ON_SCREEN" = nothing ] || come_back
     clean_up
     exit 1
 fi
 
-open "$APP"
+come_back
 clean_up
 echo "installed: $VERSION"
 exit 0

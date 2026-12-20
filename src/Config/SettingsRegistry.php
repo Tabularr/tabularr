@@ -2899,11 +2899,19 @@ final class SettingsRegistry
     public const int SUPPORT_LOG_EXPORT_BOOT_LIMIT_BYTES = 1024 * 1024;
     public const int SYSTEM_PRUNE_HISTORY_AND_LOGS_RUN_TIME_LIMIT_SECONDS = 1800;
     /**
-     * Time limit for Install External Tools, which downloads about 68 MB. It allows for a
-     * slow connection. {@see \App\Tools\Provisioning\CurlToolDownloader} gives up on a
-     * stalled download much sooner.
+     * Install External Tools has no time limit, because how long a download takes depends on the
+     * connection, and the largest package is over 200 MB. A limit would stop a download that still
+     * moves. {@see \App\Tools\Provisioning\CurlToolDownloader} gives up on one that stands still
+     * for a minute.
      */
-    public const int SYSTEM_INSTALL_EXTERNAL_TOOLS_RUN_TIME_LIMIT_SECONDS = 1800;
+    public const int SYSTEM_INSTALL_EXTERNAL_TOOLS_RUN_TIME_LIMIT_SECONDS = 0;
+
+    /**
+     * How long the part of a tool download that stopped is kept for the next install to go on with,
+     * counted from its last byte. Two weeks cover a person who presses Install again on another
+     * weekend, and a part can take over 200 MB of the data folder.
+     */
+    public const int UNFINISHED_TOOL_DOWNLOAD_KEEP_SECONDS = 1_209_600;
     /**
      * Time limit for Check for Updates, which fetches one small file. It stops a
      * server that stops answering from holding a task worker.

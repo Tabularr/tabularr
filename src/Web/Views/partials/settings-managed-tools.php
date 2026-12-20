@@ -92,6 +92,8 @@ $ocrRows = is_array($ocrRows ?? null) ? $ocrRows : [];
             $runnable = !empty($row['runnable'] ?? false);
             $actionable = !empty($row['actionable'] ?? false);
             $providedBySystem = !empty($row['providedBySystem'] ?? false);
+            // What an install that stopped left, because a person who pays for the traffic or waits hours wants to know that it is not lost.
+            $downloaded = Cast::toString($row['downloaded'] ?? '');
             // dovi_tool or the speech language model, which only one task needs, so a machine without it lacks nothing.
             $optionalPackage = !empty($row['optional'] ?? false);
 
@@ -149,6 +151,9 @@ $ocrRows = is_array($ocrRows ?? null) ? $ocrRows : [];
                                  button. A reader whose own copy already works has no reason to
                                  point at a button they were not going to press. */ ?>
                         <span class="settings-row-desc">Optional. Downloads the build Tabularr pins and uses that instead of the copy already on this machine. A custom executable path still comes first.</span>
+                    <?php endif; ?>
+                    <?php if ($actionable && $downloaded !== ''): ?>
+                        <span class="settings-row-desc" data-tool-downloaded><?= ViewEscape::escape($downloaded) ?> of <?= ViewEscape::escape(Cast::toString($row['size'] ?? '')) ?> are downloaded already, and <?= OptionName::html($actionLabel) ?> goes on from there.</span>
                     <?php endif; ?>
                 </div>
                 <div class="settings-row-value settings-row-value--stack managed-tool-actions">
@@ -229,6 +234,7 @@ $ocrRows = is_array($ocrRows ?? null) ? $ocrRows : [];
             $ocrDesc = Cast::toString($ocrRow['desc'] ?? '');
             $ocrActionable = !empty($ocrRow['actionable'] ?? false);
             $ocrVersion = Cast::toString($ocrRow['version'] ?? '');
+            $ocrDownloaded = Cast::toString($ocrRow['downloaded'] ?? '');
             ?>
             <div class="settings-row" data-tool-package="<?= ViewEscape::escape($package) ?>">
                 <div class="settings-row-key">
@@ -245,6 +251,9 @@ $ocrRows = is_array($ocrRows ?? null) ? $ocrRows : [];
                                 <?= InstallInstructionPresenter::html($ocrInstruction) ?>
                             <?php endif; ?>
                         </span>
+                    <?php endif; ?>
+                    <?php if ($ocrActionable && $ocrDownloaded !== ''): ?>
+                        <span class="settings-row-desc" data-tool-downloaded><?= ViewEscape::escape($ocrDownloaded) ?> of <?= ViewEscape::escape(Cast::toString($ocrRow['size'] ?? '')) ?> are downloaded already, and <?= OptionName::html('Install') ?> goes on from there.</span>
                     <?php endif; ?>
                 </div>
                 <div class="settings-row-value settings-row-value--stack managed-tool-actions">

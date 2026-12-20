@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Views\Partials;
 
 use App\Core\Utils\NameMark;
 use App\Scheduling\Models\Schedule;
+use App\Updates\OldMacApp;
 use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMElement;
@@ -50,6 +51,33 @@ final class UpdateCardFactsTest extends TestCase
 
         self::assertSame(['Latest Release', 'Channel', 'Last Checked', 'Scheduled Check', 'What It Sends'], $labels);
         self::assertSame(1, $this->countNodes($xpath, '//div[contains(@class, "settings-facts-actions")]//button[@data-update-action="check"]'));
+    }
+
+    /**
+     * The update worked, so the note says that before it names the hidden folder the update could
+     * not delete, and its steps start where the folder is.
+     */
+    public function testLastUpdateSaysWhereTheOldMacAppIsAndHowToDeleteIt(): void
+    {
+        $xpath = $this->xpath($this->render(['oldMacApp' => new OldMacApp('/Applications', '.Tabularr.app.update-812', '0.2.0')]));
+        $note = $this->fact($xpath, 'Last Update');
+
+        self::assertStringStartsWith('Tabularr was updated, but the old version, 0.2.0, could not be deleted, because another account on this Mac installed it.', $note);
+        self::assertStringContainsString('in the Applications folder as the hidden folder .Tabularr.app.update-812, which Tabularr does not use.', $note);
+        self::assertSame(4, $this->countNodes($xpath, '//*[@data-old-mac-app]//li'));
+        self::assertStringContainsString('choose Applications from the Go menu', $note);
+        self::assertSame(0, $this->countNodes($xpath, '//*[contains(@class, "settings-row-desc--warn")]'), 'The update worked, so nothing warns.');
+    }
+
+    public function testAnOldMacAppInAnotherFolderIsReachedByItsPath(): void
+    {
+        $note = $this->fact($this->xpath($this->render([
+            'oldMacApp' => new OldMacApp('/Volumes/Work & Play', '.Tabularr.app.old-9', '0.2.0'),
+            'refusal'   => 'The new app could not be copied.',
+        ])), 'Last Update');
+
+        self::assertStringStartsWith('The new app could not be copied. Tabularr was updated, but the old version', $note);
+        self::assertStringContainsString('choose Go to Folder from the Go menu at the top of the screen, type /Volumes/Work & Play, and press Return.', $note);
     }
 
     /** A newer release puts the install button beside Check Now, under the rows. */

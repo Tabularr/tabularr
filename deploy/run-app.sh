@@ -749,8 +749,11 @@ finish_stopped_update() {
         if [ ! -e "$app" ] && is_app "$left" && [ "$(file_id "$left")" = "$id" ] && mv "$left" "$app"; then
             log "put Tabularr.app back at $app, because an update stopped before the new app took its place"
         elif is_app "$app"; then
-            rm -rf "$left"
-            log "deleted $left, which a stopped update left"
+            if rm -rf "$left" 2>/dev/null; then
+                log "deleted $left, which a stopped update left"
+            else
+                log "could not delete $left, an earlier Tabularr.app that this account may not delete. The server does not use it"
+            fi
         fi
     done
 }

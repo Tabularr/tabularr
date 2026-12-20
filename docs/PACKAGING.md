@@ -2149,6 +2149,17 @@ Settings → Media Tools queue the [Install External Tools](../site/content/manu
 - `App\Tools\Provisioning\ToolDownloadCatalog` pins each package's version, versioned URL,
   SHA-256, archive format, and executable layout. A "latest" alias is never pinned.
   `ExternalToolDeploymentVocabularyTest` holds `tabularr.iss` and `verify-install.ps1` to it.
+- Every file of a package is downloaded into `<data root>/tools/.downloads/`, named by its package
+  and its pinned SHA-256, and stays there when the connection drops, the run is stopped, or the
+  process ends. The next install asks the server for the rest with a range, and downloads no file
+  again that is whole. The size and the SHA-256 are checked over the whole file, and a file that was
+  continued and fails is downloaded once more from its start before the install fails. A server that
+  knows no ranges, or that offers a file of another size, gives the whole file instead.
+  `UnfinishedDownloads` owns the folder and lets one install use it at a time, and
+  `UnfinishedDownloadsDuty` deletes what nobody goes on with.
+- A download has no time limit, because the largest package is over 200 MB and the limit would
+  depend on the connection. `CurlToolDownloader` gives up once less than 1 KB arrives in each second
+  of a whole minute.
 - The download is verified before extraction, extracted under
   `<data root>/tools/.staging/`, normalized to the catalog's layout, and renamed into
   `<data root>/tools/<package>/`. `.installed.json` records what was installed, so a repeat run
@@ -2348,10 +2359,24 @@ check someone pressed for ends red.
   `codesign --verify --deep --strict` against that team, is not accepted by `spctl` as notarized,
   or carries another version than the feed named. Then it copies the new app beside the old one,
   checks the copy's signature too, because `ditto` can leave out the files a nearly full disk has no
-  room for and still answer 0, quits the window, swaps the two folders in one step, and opens the new app, whose first open copies
-  its server and registers the agent again. An app that was moved or renamed since it opened is found
-  by the inode `app-location` holds. An app with no Developer ID signature, such as a local
-  build, is refused, because there is nothing to compare with.
+  room for and still answer 0, quits the window, swaps the two folders in one step, and starts the
+  new app, whose first start copies its server and registers the agent again.
+- The app comes back as it was. `desktop/src/on_screen.rs` writes whether the running app has a
+  window or only its menu bar icon, the script reads it just before it quits the app, and it starts
+  the new one with `--after-update=window`, `menu-bar`, or `nothing`. With `nothing` the app sets its
+  server up and ends without a window or a menu bar icon. Whichever it was, an app whose new server
+  does not come up opens its window and says why, because nobody would learn of it otherwise. The old
+  app, opened again when the swap fails, comes back the same way.
+- The script names a full disk, with the space the copy needs and the space that is free, and a
+  folder this account may not write to, because it finds out both before it copies. A copy that fails
+  for another reason gets a sentence that names none.
+- An app that another account of the Mac installed is replaced, but its old version cannot be
+  deleted by this account, so it stays beside the new one as `.Tabularr.app.old-<pid>` or
+  `.Tabularr.app.update-<pid>`. `OldMacAppSearch` looks for it on the disk each time the Status page
+  is drawn, so *Last Update* says where it is and how to delete it for as long as it is there.
+- An app that was moved or renamed since it opened is found by the inode `app-location` holds. An
+  app with no Developer ID signature, such as a local build, is refused, because there is nothing to
+  compare with.
 - The `updates.state.*` rows are on the settings bundle's non-portable list.
 
 ### The release signing key

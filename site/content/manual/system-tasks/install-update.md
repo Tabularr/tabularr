@@ -21,7 +21,7 @@ It installs the newest release on your update channel, and refuses whenever that
 |---|---|
 | Windows, running as a service | Downloads the installer, checks it, and runs it. A service that runs on an account without administrator rights, such as the one Windows gives a new service, downloads the installer and checks it, and then the Tabularr tray icon of a person signed in to Windows asks them to allow it. |
 | Windows, Desktop | Downloads the installer and checks it, and then Windows asks you to allow it. |
-| The Mac app | Downloads the disk image, checks it and Apple's notarization of the new Tabularr, and puts the new Tabularr in place of the old one. |
+| The Mac app | Downloads the disk image, checks it and Apple's notarization of the new Tabularr, and puts the new Tabularr in place of the old one. Its window opens again only if it was open. |
 | A Linux package | Asks Tabularr's updater, which runs as root, to check the release and install it with apt, dnf, zypper, or pacman. |
 
 <!-- fold Why does a Linux package need an updater of its own? -->

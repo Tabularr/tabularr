@@ -172,7 +172,7 @@ final class SettingsStatusControllerTest extends TestCase
         self::assertSame([
             ['partials/settings/status/update-card.php', [
                 'state' => $state->value, 'currentVersion' => AppVersion::full(), 'latestVersion' => $configured ? '99.0.0' : '', 'channel' => AppVersion::channelKey(),
-                'checkedAt' => $configured ? 'yesterday' : '', 'notesUrl' => $configured ? '/notes' : AppVersion::CHANGELOG_URL, 'error' => '', 'refusal' => '', 'canApply' => $configured,
+                'checkedAt' => $configured ? 'yesterday' : '', 'notesUrl' => $configured ? '/notes' : AppVersion::CHANGELOG_URL, 'error' => '', 'refusal' => '', 'oldMacApp' => null, 'canApply' => $configured,
                 'throughTray' => false, 'runsNewer' => false, 'beforeYouUpdate' => [], 'installSentence' => '', 'configured' => $configured, 'turnedOff' => false, 'feedHost' => $configured ? 'updates.invalid' : '', 'channelPin' => '',
                 'dailyCheck' => null,
                 'csrfToken' => 'status-token',

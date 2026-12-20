@@ -39,6 +39,7 @@ use App\Tasks\System\MeasureFolderSizesSystemTask;
 use App\Tasks\System\UpdateCheckSystemTask;
 use App\Tools\Provisioning\HostPackageManager;
 use App\Updates\UpdateAvailability;
+use App\Updates\OldMacAppSearch;
 use App\Updates\UpdateService;
 use App\Updates\UpdateSettings;
 use App\Web\About\ProjectCredits;
@@ -95,6 +96,7 @@ class SettingsStatusController
         private readonly SetupWebhookPortMove $webhookPortMove,
         private readonly ScheduleRepository $schedules,
         private readonly RelayedVisitors $relayedVisitors = new RelayedVisitors(),
+        private readonly OldMacAppSearch $oldMacApp = new OldMacAppSearch(),
     ) {}
 
     /**
@@ -502,6 +504,7 @@ class SettingsStatusController
             'notesUrl'       => $status->releaseNotesUrl(),
             'error'          => $status->error,
             'refusal'        => $status->refusal,
+            'oldMacApp'      => $this->oldMacApp->find(),
             'canApply'       => $status->canApply,
             'throughTray'      => $status->appliesThroughTray,
             'runsNewer'      => $status->runsNewerThanTheNewestRelease(),

@@ -1451,6 +1451,12 @@ and stopped frames. `--tray`, which the sign-in agent passes, starts the process
 and no window. Such a start registers the app's own Server as a window does, because an app that
 was replaced while it was closed may next start at sign-in.
 
+`--after-update=window`, `menu-bar`, or `nothing` is how `deploy/macos/update-app.sh` starts the app
+that an update put in place, so it comes back as the old one was. `nothing` sets the new Server up
+and ends before Tauri starts, so nothing shows on a Mac whose person had quit the app. In each case
+an app whose new Server does not come up opens its window and says why. PACKAGING.md "Updates" says
+how the script learns what was on the screen.
+
 Start at Sign-In, shown as Open in the Menu Bar When I Sign In, is the presence of
 `~/Library/LaunchAgents/com.tabularr.tabularr.window.plist`, which runs the app's own
 `Contents/MacOS/Tabularr --tray`. macOS names an agent by its first program's file name in
