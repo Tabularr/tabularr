@@ -246,6 +246,81 @@ describe('the Staged files page', () => {
         await vi.waitFor(() => expect(confirmAsk).toHaveBeenCalledTimes(1));
         expect(confirmAsk.mock.calls[0][0].message).toBe(message);
     });
+
+    it.each([
+        ['one file', [['split', 12, 'Split']],
+            'With Skip on Later Runs, Split passes over this file until you allow it again from the run\'s Skipped tab.'],
+        ['several files of one run', [['split', 12, 'Split'], ['split', 12, 'Split']],
+            'With Skip on Later Runs, Split passes over these files until you allow them again from the run\'s Skipped tab.'],
+        ['several runs of one task', [['split', 12, 'Split'], ['split', 13, 'Split']],
+            'With Skip on Later Runs, Split passes over these files until you allow them again from each run\'s Skipped tab.'],
+        ['several tasks', [['split', 12, 'Split'], ['join', 13, 'Join']],
+            'With Skip on Later Runs, their tasks pass over these files until you allow them again from each run\'s Skipped tab.'],
+    ])('says where Skip on Later Runs is taken back for %s', async (_name, staged, detail) => {
+        buildPage(staged.map((_row, index) => row(index + 1, 1024 ** 3, 1024 ** 3)));
+        document.querySelectorAll('[data-staged-row]').forEach((element, index) => {
+            const [task, job, name] = staged[index];
+            element.dataset.task = task;
+            element.dataset.job = String(job);
+            element.insertAdjacentHTML('beforeend', `<span class="sf-task-name">${name}</span>`);
+        });
+        installStagedFiles();
+        selectAll();
+
+        document.querySelector('[data-action="staged.reject-selected"]').click();
+        await vi.waitFor(() => expect(confirmAsk).toHaveBeenCalledTimes(1));
+        expect(confirmAsk.mock.calls[0][0].detail).toBe(detail);
+    });
+});
+
+/**
+ * A row its run is installing when the page reads the list leaves without a message of its own once
+ * the install succeeds, so the page asks again when the run's progress says the file is done.
+ */
+describe('a page that read the list while a run installed', () => {
+    const read = vi.fn();
+    const tick = (payload) => window.dispatchEvent(new CustomEvent('task-progress-event', {detail: JSON.stringify(payload)}));
+
+    beforeEach(() => {
+        buildPage([row(1, 1000, 900, true), row(2, 1000, 900)]);
+        const [installing, waiting] = document.querySelectorAll('[data-staged-row]');
+        installing.dataset.installing = '41';
+        installing.dataset.job = '12';
+        waiting.dataset.job = '11';
+        read.mockReset();
+        document.body.addEventListener('staged-outputs-changed', read);
+    });
+
+    afterEach(() => {
+        document.body.removeEventListener('staged-outputs-changed', read);
+        document.body.innerHTML = '';
+        // With no such row left, the page forgets what it asked about.
+        tick({});
+    });
+
+    it('reads it again once when the run goes on to its next file', () => {
+        tick({task_job_id: 12, status: 'running', current_media_file_id: 41});
+        tick({task_job_id: 12, status: 'running'});
+        tick({task_job_id: 11, status: 'running', current_media_file_id: 42});
+        expect(read).not.toHaveBeenCalled();
+
+        tick({task_job_id: 12, status: 'running', current_media_file_id: 42});
+        tick({task_job_id: 12, status: 'running', current_media_file_id: 42});
+        expect(read).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['completed', 'completed_with_errors', 'failed', 'canceled'])('reads it again when the run ends as %s', (status) => {
+        tick({task_job_id: 12, status, media_file_id: 41});
+        expect(read).not.toHaveBeenCalled();
+        tick({task_job_id: 12, status});
+        expect(read).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks nothing while it shows no such row', () => {
+        document.querySelector('[data-installing]').removeAttribute('data-installing');
+        tick({task_job_id: 12, status: 'completed'});
+        expect(read).not.toHaveBeenCalled();
+    });
 });
 
 /**
@@ -373,6 +448,30 @@ describe('a live refresh of the Staged files page', () => {
         liveRefresh(root, liveContent([4, 3, 1]));
 
         expect(document.activeElement).toBe(root.querySelector('#staged-row-1 [data-row-action="changes"]'));
+    });
+
+    it('keeps the panel, the focus, and the row itself when the row goes from being installed to waiting', () => {
+        const root = document.getElementById('staged-files');
+        const group = (id, label) => `<div class="sf-group" id="${id}" role="row">${label}</div>`;
+        const installing = document.createElement('template');
+        installing.innerHTML = liveContent([1, 3, 2]);
+        const first = installing.content.querySelector('#staged-row-1');
+        first.classList.add('is-accepting');
+        first.insertAdjacentHTML('beforebegin', group('staged-group-installing', 'Being installed now'));
+        first.insertAdjacentHTML('afterend', group('staged-group-waiting', 'Waiting for approval'));
+        liveRefresh(root, installing.innerHTML);
+        const row1 = root.querySelector('#staged-row-1');
+        const toggle = row1.querySelector('[data-panel="outputs"].sf-toggle');
+        toggle.click();
+        toggle.focus();
+
+        liveRefresh(root, liveContent([3, 2, 1]));
+
+        expect(root.querySelector('#staged-row-1')).toBe(row1);
+        expect(root.querySelector('.sf-group')).toBeNull();
+        expect(row1.classList.contains('is-accepting')).toBe(false);
+        expect(row1.querySelector('[data-panel="outputs"].sf-fold').hidden).toBe(false);
+        expect(document.activeElement).toBe(toggle);
     });
 
     it('puts the focus on the row before when the last row leaves', () => {

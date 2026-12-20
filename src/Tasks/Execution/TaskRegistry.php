@@ -2067,6 +2067,28 @@ class TaskRegistry implements TaskLabels
             writesFiles: false,
         );
 
+        // Finish Stopped Renames, which the background runner queues once a run ended in the middle
+        // of a rename.
+        $definitions[] = new TaskDefinition(
+            'c5a94e17',
+            \App\Tasks\System\FinishStoppedRenamesSystemTask::class,
+            'Finish Stopped Renames',
+            'Files that a stopped task left in the middle of a rename get their file names, and so do the subtitles and other files beside them. Tabularr starts it by itself.',
+            false,
+            false,
+            1,
+            TaskDefinition::SCOPE_SYSTEM,
+            [
+                ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
+            ],
+            ['run_time_limit_seconds' => SettingsRegistry::STOPPED_RENAME_RUN_TIME_LIMIT_SECONDS],
+            'fa-right-left',
+            'system',
+            showInTaskPicker: false,
+            schedulable: Schedulable::StartedByTabularr,
+            writesFiles: false,
+        );
+
         // Find Unrecorded Trash Files, from Run Task. It lists by default, and records or deletes
         // only when the run asks.
         $definitions[] = new TaskDefinition(

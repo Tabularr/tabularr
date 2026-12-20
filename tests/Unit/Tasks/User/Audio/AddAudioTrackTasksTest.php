@@ -18,6 +18,7 @@ use App\MediaProcessing\Pipeline\Models\AddedAudioTrack;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Processors\FfmpegProcessor;
 use App\Tasks\AudioTracks\AbstractAddAudioTrackTask;
+use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ReportFormatNames;
@@ -363,6 +364,9 @@ final class AddAudioTrackTasksTest extends TestCase
         ]));
         self::assertNotNull($guessed->reviewReason);
         self::assertStringContainsString(NameMark::fromStars('no audio track is marked *Default*'), $guessed->reviewReason);
+        // The row of Staged Files leaves out the report's sentence that is the reason, so the
+        // cause is said once.
+        self::assertSame([$guessed->reviewReason], array_values(array_filter(array_map(static fn(FileReportDetail $detail): string => $detail->text, $guessed->report->details ?? []))));
 
         $sure = self::outcome($this->process(AddStereoAacTrack::class, [
             self::audio(1, 'en', 'DTS', 6, default: true),

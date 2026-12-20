@@ -14,6 +14,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\MediaManager\FileRecords\RenamedFilePlace;
 use App\MediaManager\TitleMoveWatch;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
@@ -30,11 +31,14 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\WindowsReadDeny;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\MediaManager\ChecksKeptFileRecords;
+use Tests\Support\MediaManager\RecordingFileRecords;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 final class MoveFilesTest extends TestCase
 {
     use \Tests\Support\Logging\AssertsNormalLogs;
+    use ChecksKeptFileRecords;
 
     use CreatesTemporaryDirectories;
     use \Tests\Support\Temp\CreatesDirectoryLinks;
@@ -434,6 +438,23 @@ final class MoveFilesTest extends TestCase
 
         self::assertTrue($outcome->changed);
         self::assertSame([[$destDir . '/a.mkv', OutputKind::Move]], array_map(static fn(OutputFile $o): array => [$o->path, $o->kind], $outcome->outputs));
+        self::assertFileDoesNotExist($src);
+        self::assertSame('content', file_get_contents($destDir . '/a.mkv'));
+    }
+
+    /** An undo right after a killed move finds the file at both names on a share, and moves it back. */
+    public function testAFileAShareStillShowsWhereItGoesBackToIsMoved(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        $destDir = $this->tmp . '/dest';
+        mkdir($destDir, 0777, true);
+        $transfer = FileTransferFactory::showingFormerNames();
+        $transfer->show($destDir . '/a.mkv', $src);
+        $this->seed($destDir, $src);
+
+        $result = $this->task(transfer: $transfer)->processItem($this->taskRunFile($src));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertFileDoesNotExist($src);
         self::assertSame('content', file_get_contents($destDir . '/a.mkv'));
     }
@@ -864,10 +885,10 @@ final class MoveFilesTest extends TestCase
         $task->afterRun();
 
         self::assertSame([
-            [\App\Tasks\User\Rename\RenameMoveList::MADE_FOLDERS_KEY, ['path' => $root . '/Adults/show']],
-            [\App\Tasks\User\Rename\RenameMoveList::MADE_FOLDERS_KEY, ['path' => $root . '/Adults/show/Season 01']],
             [\App\Tasks\User\Rename\RenameMoveList::ASKED_CONNECTIONS_KEY, ['asked' => false]],
             [\App\Tasks\User\Rename\RenameMoveList::LIST_KEY, ['old_path' => $first, 'new_path' => $root . '/Adults/show/Season 01/ep1.mkv']],
+            [\App\Tasks\User\Rename\RenameMoveList::MADE_FOLDERS_KEY, ['path' => $root . '/Adults/show']],
+            [\App\Tasks\User\Rename\RenameMoveList::MADE_FOLDERS_KEY, ['path' => $root . '/Adults/show/Season 01']],
             [\App\Tasks\User\Rename\RenameMoveList::LIST_KEY, ['old_path' => $subtitle, 'new_path' => $root . '/Adults/show/Season 01/ep1.en.srt', \App\Tasks\User\Rename\RenameMoveList::SIDECAR_OF_KEY => $root . '/Adults/show/Season 01/ep1.mkv']],
             [\App\Tasks\User\Rename\RenameMoveList::LIST_KEY, ['old_path' => $second, 'new_path' => $root . '/Adults/show/Season 01/ep2.mkv']],
             [\App\Tasks\User\Rename\RenameMoveList::MOVED_FOLDERS_KEY, ['old_path' => $root . '/KIDS/show', 'new_path' => $root . '/Adults/show']],
@@ -1729,6 +1750,7 @@ final class MoveFilesTest extends TestCase
                     self::createStub(LoggerInterface::class),
                     self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class),
                     self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class),
+                    $this->fileRecords(),
                 ),
                 self::createStub(MediaServerNotifier::class),
                 self::createStub(\App\MediaServer\Sync\MediaServerAppChangeReads::class),
@@ -1741,6 +1763,7 @@ final class MoveFilesTest extends TestCase
             followingSidecars: new \App\Tasks\User\Manage\FollowingSidecars(new \App\Library\Rename\SidecarFiles($fileTransfer, self::createStub(ResultHandler::class), \Tests\Support\Config\FixedLongNameConfig::policy(), \Tests\Support\Library\OwedSidecarMovesFactory::repository()), $fileTransfer, self::createStub(ResultHandler::class), \Tests\Support\Config\FixedLongNameConfig::policy()),
             plexmatchCarry: $carry ?? self::createStub(PlexmatchCarry::class),
             returningFiles: (new \ReflectionClass(\App\Library\Services\ReturningFiles::class))->newInstanceWithoutConstructor(),
+            fileRecords: $this->fileRecords(),
         );
     }
 
@@ -1778,5 +1801,40 @@ final class MoveFilesTest extends TestCase
         }
 
         self::assertFileExists($folder . '/ep.mkv');
+    }
+
+    public function testWhatTheMediaManagerRecordsForAFileIsKeptBeforeItMoves(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        $dest = $this->tmp . '/dest';
+
+        $this->assertRecordsAreKeptBeforeTheRename([$src => $dest . '/a.mkv'], RenamedFilePlace::Held, function () use ($src, $dest): Result {
+            $this->seed($dest, $src);
+
+            return $this->task()->processItem($this->taskRunFile($src));
+        });
+    }
+
+    /** Every file in the folder gets another path, so what is recorded for each is written down before the folder moves. */
+    public function testWhatTheMediaManagerRecordsForTheFilesOfAFolderIsKeptBeforeItsRename(): void
+    {
+        $root = PathNormalizer::normalize($this->tmp);
+        $file = PathNormalizer::normalize($this->makeFile('Show/Season 1/e1.mkv'));
+        if (!is_dir($root . '/Show/SEASON 1')) {
+            self::markTestSkipped('The disk the tests run on tells letter case apart.');
+        }
+        $rename = function () use ($root, $file): Result {
+            $this->seedLinkRename($root . '/Show/Season 1', $root . '/Show/SEASON 1', ['e1.mkv']);
+
+            return $this->task()->processItem($this->taskRunFile($file));
+        };
+        $this->fileRecords = new RecordingFileRecords(fails: true);
+        self::assertTrue($rename()->isFailure());
+        self::assertFileExists($file);
+
+        $records = $this->fileRecords = new RecordingFileRecords(onKeep: static fn() => self::assertFileExists($file));
+        self::assertTrue($rename()->isSuccess());
+        self::assertContains('SEASON 1', (array) scandir($root . '/Show'));
+        self::assertSame([['moves' => [$root . '/Show/Season 1' => $root . '/Show/SEASON 1'], 'place' => RenamedFilePlace::Held]], $records->kept);
     }
 }

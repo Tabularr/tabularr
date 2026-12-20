@@ -33,6 +33,20 @@ final class EpisodeNumberRewriter
     /** The longest range two joined numbers are read as, which is the parser's own cap. */
     private const int MAX_RANGE = 100;
 
+    /** Whether two file names hold other season and episode numbers, as S02E05 and S02E06 do. A name with none of them changes none. */
+    public static function changesNumber(string $name, string $newName): bool
+    {
+        $numbers = static function (string $of): array {
+            $found = preg_match(self::SEASON_AND_EPISODE, $of, $read) === 1 || preg_match(self::SEASON_X_EPISODE, $of, $read) === 1;
+
+            return $found ? [(int) $read['season'], ...self::read($read['first'], $read['rest'])] : [];
+        };
+        $before = $numbers($name);
+        $after = $numbers($newName);
+
+        return $before !== [] && $after !== [] && $before !== $after;
+    }
+
     /**
      * The name with the new number, or null when it does not hold the old one in a spelling that
      * can be written over.

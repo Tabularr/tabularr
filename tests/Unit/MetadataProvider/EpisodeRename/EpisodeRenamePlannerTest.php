@@ -187,12 +187,27 @@ final class EpisodeRenamePlannerTest extends EpisodeRenameDatabaseTest
         self::assertSame([$this->show . '/Season 01/Show S01E03.mkv'], $plan->after[$this->show . '/Season 01/Show S01E02.mkv']);
     }
 
-    public function testFilesThatTradeNamesStopTheSeriesAndFilesThatTradeNumbersAloneDoNot(): void
+    /** Files that get each other's names are planned one after the other as one step, and files that follow each other wait as ever. */
+    public function testFilesThatTradeNamesAreRenamedInOneStep(): void
     {
         $this->episode('Season 01/Show S01E01.mkv', 1, [1], ['a']);
         $this->episode('Season 01/Show S01E02.mkv', 1, [2], ['b']);
         $this->order = [[1, 2, 'a'], [1, 1, 'b']];
-        self::assertSame(EpisodeRenameState::TradesNames, $this->plan()->stop?->state);
+        $plan = $this->plan();
+        self::assertNull($plan->stop);
+        $pair = [$this->show . '/Season 01/Show S01E01.mkv', $this->show . '/Season 01/Show S01E02.mkv'];
+        self::assertCount(1, $plan->rings);
+        self::assertEqualsCanonicalizing($pair, $plan->rings[0]);
+        self::assertSame($plan->rings[0], $plan->ringOf($pair[1]));
+        self::assertSame([], $plan->after);
+
+        $this->episode('Season 01/Show S01E03.mkv', 1, [3], ['c']);
+        $this->episode('Season 01/Show S01E04.mkv', 1, [4], ['d']);
+        $this->order = [[1, 2, 'a'], [1, 1, 'b'], [1, 4, 'c'], [1, 5, 'd']];
+        $plan = $this->plan();
+        self::assertCount(1, $plan->rings);
+        self::assertSame([], $plan->ringOf($this->show . '/Season 01/Show S01E03.mkv'));
+        self::assertSame([$this->show . '/Season 01/Show S01E03.mkv' => [$this->show . '/Season 01/Show S01E04.mkv']], $plan->after);
 
         $this->exec('DELETE FROM media_files');
         $this->exec('DELETE FROM media_entry_items');
@@ -201,6 +216,25 @@ final class EpisodeRenamePlannerTest extends EpisodeRenameDatabaseTest
         $plan = $this->plan();
         self::assertNull($plan->stop);
         self::assertSame(['S01E01' => 'Season 01/Show S01E02 One.mkv', 'S01E02' => 'Season 01/Show S01E01 Two.mkv'], $this->renames($plan));
+    }
+
+    /** Where one file of the ring gets no new name, the ones that would take its name keep theirs and name it. */
+    public function testAFileThatKeepsItsNameKeepsTheRingFromRenaming(): void
+    {
+        $this->episode('Season 01/Show S01E01.mkv', 1, [1], ['a']);
+        $this->episode('Season 01/Show S01E02.mkv', 1, [2], ['b']);
+        $this->order = [[1, 2, 'a'], [1, 1, 'b']];
+        $first = $this->show . '/Season 01/Show S01E01.mkv';
+        $second = $this->show . '/Season 01/Show S01E02.mkv';
+
+        $plan = $this->plan(inPart: true, run: [$first]);
+
+        self::assertSame([], $plan->moves);
+        self::assertSame(EpisodeRenameState::NotInRun, $plan->file($second)?->state);
+        self::assertTrue($plan->file($first)?->waits());
+        self::assertSame($second, $plan->file($first)->detail);
+        self::assertSame('', $plan->sharedNumber(), 'No two files would have one number, because one only waits for the other.');
+        self::assertSame(EpisodeRenameState::NotInRun, $this->plan(run: [$first])->stop?->state);
     }
 
     public function testANameAnotherFileHoldsStopsTheSeries(): void

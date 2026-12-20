@@ -45,6 +45,14 @@ final class ProviderRequest
 
     public ?int $episode = null;
 
+    /**
+     * Every episode of the file a match for an episode named, each as its season and number, of which
+     * {@see $season} and {@see $episode} are the first. It is kept for a file of more than one.
+     *
+     * @var list<array{int, int}>
+     */
+    public array $fileEpisodes = [];
+
     /** The name the server gave for a match, or null. */
     public ?string $askedName = null;
 

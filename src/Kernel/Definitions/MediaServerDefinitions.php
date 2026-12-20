@@ -6,6 +6,9 @@ namespace App\Kernel\Definitions;
 
 use App\Config\AppDataRoot;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\ResultHandler;
+use App\Library\Rename\OwedNameTrade;
+use App\Library\Rename\OwedNameTradeRepository;
 use App\MediaServer\EpisodeOrders\MediaServerShowOrders;
 use App\MediaServer\EpisodeOrders\MediaServerShowOrdersRegistry;
 use App\MediaServer\MediaServerArtworkSource;
@@ -186,6 +189,11 @@ final class MediaServerDefinitions
             WatchPutBackLedgers::class => factory(static fn(Container $container): WatchPutBackLedgers => new WatchPutBackLedgers(
                 AppDataRoot::runtimeDir() . '/watch-history-owed',
                 self::resolve($container, LoggerInterface::class),
+                static function () use ($container): array {
+                    $trades = self::resolve($container, OwedNameTradeRepository::class)->all()->log(self::resolve($container, ResultHandler::class), __METHOD__);
+
+                    return $trades->isSuccess() ? array_merge(...array_map(static fn(OwedNameTrade $trade): array => $trade->paths(), $trades->getValue())) : [];
+                },
             )),
             SeriesWriters::class => factory(static fn(Container $container): SeriesWriters => new SeriesWriters(
                 AppDataRoot::runtimeDir() . '/series-writers',

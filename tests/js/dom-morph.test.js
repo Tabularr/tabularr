@@ -61,6 +61,20 @@ describe('morphChildren()', () => {
         expect(removed.filter((node) => node instanceof Element).map((node) => node.id)).toEqual(['a', 'c']);
     });
 
+    it('pairs a refresh that starts without the blank text the page was first drawn with', () => {
+        // The page includes the part on a line of its own, and the refresh answers with the part alone.
+        const region = document.createElement('div');
+        region.innerHTML = '\n    <header>Files</header>\n<div class="list"><p id="a">a</p></div>\n<footer>1</footer>\n';
+        const [header, list, footer] = Array.from(region.children);
+
+        morphChildren(region, fragment('<header>Files</header>\n<div class="list"><p id="a">b</p></div>\n<nav id="pager">1 of 1</nav>\n<footer>2</footer>\n'));
+
+        expect(region.innerHTML).toBe('<header>Files</header>\n<div class="list"><p id="a">b</p></div>\n<nav id="pager">1 of 1</nav>\n<footer>2</footer>\n');
+        expect([region.children[0], region.children[1], region.children[3]]).toEqual([header, list, footer]);
+        expect(region.children[1]).toBe(list);
+        expect(region.children[3]).toBe(footer);
+    });
+
     it('pairs rows by data-morph-key, so a row that leaves takes no other row\'s place', () => {
         const list = document.createElement('div');
         list.innerHTML = '<p data-morph-key="1">one</p><p data-morph-key="2">two</p><p data-morph-key="3">three</p>';

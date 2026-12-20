@@ -22,6 +22,7 @@ use App\Connections\Servarr\Probes\ServarrWebIdentity;
 use App\Connections\Servarr\Resolution\ServarrTitleListing;
 use App\Connections\Servarr\Services\FilenameLayoutPuller;
 use App\Connections\Servarr\Services\LidarrFolderRescan;
+use App\Connections\Servarr\Services\ServarrFileRecords;
 use App\Connections\Servarr\Services\ServarrHistoryFeed;
 use App\Connections\Servarr\Services\ServarrLibraryRescan;
 use App\Connections\Servarr\Services\ServarrNfoWriter;
@@ -130,6 +131,7 @@ final class ServarrModule implements ConnectionModule
             ServarrArtworkSource::class,
             ServarrTitleCommands::class,
             LidarrFolderRescan::class,
+            ServarrFileRecords::class,
             ServarrTitleRecords::class,
             ServarrTitleListing::class,
             ServarrTitleEdits::class,

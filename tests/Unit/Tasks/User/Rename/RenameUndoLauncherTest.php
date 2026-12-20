@@ -741,4 +741,73 @@ final class RenameUndoLauncherTest extends TestCase
         ]], $plan['entries'] ?? null);
         self::assertTrue(RenamePlan::fromArray($plan)->isSuccess());
     }
+
+    /** Rename Files in Media Manager writes down each file of a folder beside the video, and the folder goes back whole. */
+    public function testAFolderWhoseFilesWereWrittenDownGoesBackWhole(): void
+    {
+        $video = '/tv/Show/Season 01/S01E02.mkv';
+        $moves = [RenameMoveList::LIST_KEY => [
+            ['old_path' => '/tv/Show/Season 01/S01E01.mkv', 'new_path' => $video],
+            ['old_path' => '/tv/Show/Season 01/S01E01.en.srt', 'new_path' => '/tv/Show/Season 01/S01E02.en.srt', 'sidecar_of' => $video],
+            ['old_path' => '/tv/Show/Season 01/S01E01.trickplay/320/0.jpg', 'new_path' => '/tv/Show/Season 01/S01E02.trickplay/320/0.jpg', 'sidecar_of' => $video],
+            ['old_path' => '/tv/Show/Season 01/S01E01.trickplay/320/1.jpg', 'new_path' => '/tv/Show/Season 01/S01E02.trickplay/320/1.jpg', 'sidecar_of' => $video],
+            ['old_path' => '/tv/Show/Season 01/Subs/S01E01/2_English.srt', 'new_path' => '/tv/Show/Season 01/Subs/S01E02/2_English.srt', 'sidecar_of' => $video],
+        ]];
+        $files = self::createStub(MediaFileRepository::class);
+        $files->method('findMediaFileIdentityByPath')->willReturn(FileRowLookup::found(['id' => 4]));
+        $launched = [];
+        $handler = self::createStub(TaskHandler::class);
+        $handler->method('launch')->willReturnCallback(static function (array $launch) use (&$launched): Result {
+            $launched = $launch;
+
+            return Result::successWithArray([]);
+        });
+        $job = $this->job(['task_key' => TaskKeys::of(RenameToEpisodeOrder::class), 'options_json' => '{}']);
+
+        self::assertTrue($this->launcher($job, $moves, $files, $handler)->launch(9)->isSuccess());
+
+        $plan = Cast::toStringKeyedArray($launched['plan'] ?? null);
+        self::assertSame([[
+            'media_file_id' => 4, 'path' => $video, 'new_name' => 'S01E01.mkv',
+            'sidecars' => [
+                ['path' => '/tv/Show/Season 01/S01E02.en.srt', 'new_name' => 'S01E01.en.srt'],
+                ['path' => '/tv/Show/Season 01/S01E02.trickplay', 'new_name' => 'S01E01.trickplay'],
+                ['path' => '/tv/Show/Season 01/Subs/S01E02', 'new_name' => 'S01E01', 'subfolder' => 'Subs'],
+            ],
+        ]], $plan['entries'] ?? null);
+        self::assertTrue(RenamePlan::fromArray($plan)->isSuccess());
+    }
+
+    /** @return iterable<string, array{array<string, mixed>, bool}> */
+    public static function runsAndEpisodes(): iterable
+    {
+        yield 'names a person typed' => [['plan_json' => '{"mode":"explicit"}'], false];
+        yield 'names a template made' => [['plan_json' => '{"mode":"template","template":"x"}'], true];
+        yield 'names the Rename from Template task made' => [['task_key' => TaskKeys::of(\App\Tasks\User\Rename\RenameFromTemplate::class)], true];
+        yield 'names Sonarr gave' => [['task_key' => TaskKeys::of(\App\Tasks\User\Rename\RenameFilesInMediaManager::class)], true];
+        yield 'the undo of names a template made' => [['plan_json' => '{"mode":"explicit","undo_of":4,"keeps_episodes":true}'], true];
+        yield 'names the rules of a task made' => [['task_key' => TaskKeys::of(\App\Tasks\User\Rename\StripSpecialCharacters::class)], false];
+    }
+
+    /**
+     * A name that was made from the episode Sonarr has the file on goes back without changing that episode.
+     *
+     * @param array<string, mixed> $job
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('runsAndEpisodes')]
+    public function testTheUndoKeepsTheEpisodesOfNamesThatWereMadeFromThem(array $job, bool $keeps): void
+    {
+        $plan = [];
+        $handler = self::createStub(TaskHandler::class);
+        $handler->method('launch')->willReturnCallback(static function (array $request) use (&$plan): Result {
+            $plan = Cast::toStringKeyedArray($request['plan'] ?? null);
+
+            return Result::successWithArray(['job_id' => 10]);
+        });
+        $files = self::createStub(MediaFileRepository::class);
+        $files->method('findMediaFileIdentityByPath')->willReturnMap(FileRowLookup::map([['D:/tv/a.mkv', ['id' => 31, 'media_item_id' => 1]], ['D:/tv/b.mkv', ['id' => 32, 'media_item_id' => 2]]]));
+
+        self::assertTrue($this->launcher($this->job($job), self::MOVES, $files, $handler)->launch(9)->isSuccess());
+        self::assertSame($keeps, $plan['keeps_episodes'] ?? false);
+    }
 }

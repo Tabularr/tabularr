@@ -15,6 +15,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
+use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
 use App\Core\Process\ExternalTool;
@@ -47,6 +48,7 @@ use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ReportFormatNames;
+use App\Tasks\Batch\Results\RingStop;
 use App\Tasks\Batch\Results\ShortenedNameReport;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Batch\Results\WrittenSubtitleTracksReport;
@@ -97,6 +99,12 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     private array $claimedAlong = [];
     private ?FileUseVerdict $itemFileUseVerdict = null;
 
+    /** @var array<string, array{string, string}> The old and the new path of each file whose move {@see writeMovesForUndo()} wrote down and that has no result yet, by its normalized old path. */
+    private array $writtenMoves = [];
+
+    /** @var array<int, true> The items of the batch that {@see settleTogether()} settled, by object ID. */
+    private array $settledTogether = [];
+
     /** The safety policy the current item's claim found protecting the file, which its skip names. */
     private ?TitleTagProtection $itemProtection = null;
 
@@ -144,6 +152,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         $deadline = $batch->getDeadline();
         $this->currentBatch = $batch;
         $this->claimedAlong = [];
+        $this->settledTogether = [];
 
         $itemCount = count($batch->getTaskRunFiles());
         $this->logger->debug('processBatch: starting batch with ' . $itemCount . ' items', LogCategory::forClass(self::class));
@@ -253,7 +262,9 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                 $taskRunFile->setTransferProgressCallback($this->transferProgressCallback($taskRunFile->getRealPath()));
 
                 $processResult = $this->withNamedFormats($this->processItem($taskRunFile));
-                $this->recordMovesForUndo($taskRunFile, $processResult);
+                if (!isset($this->settledTogether[spl_object_id($taskRunFile)])) {
+                    $this->recordMovesForUndo($taskRunFile, $processResult);
+                }
                 // A file that changed, or would change, logs its report as its one result
                 // line, the text the task monitor shows, and the processor's own success
                 // message drops to verbose.
@@ -367,6 +378,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                     $batch->setOutcome($taskRunFile, ProcessOutcome::failed()->withReport(FileReport::summary($stopReason)));
                 }
             } finally {
+                $this->settleWrittenMove($taskRunFile->getRealPath(), []);
                 // A file stopped at a limit is one that failed or threw with the limit passed.
                 // Work that succeeded keeps its outcome, even when its install finished late.
                 $this->afterItem($taskRunFile, $batch);
@@ -463,10 +475,76 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     }
 
     /**
+     * Writes the moves a task is about to make down on the disk, for the run's Undo, by the path each file
+     * has and the one it gets, because a computer that loses its power keeps the move and loses what was
+     * not on the disk. The result of each file says whether its move was made, and takes one that was not
+     * out of the list again. A failure means that Undo would not know the moves, so the caller makes none.
+     *
+     * @param array<array-key, string> $moves
+     * @return Result<null>
+     */
+    protected function writeMovesForUndo(array $moves): Result
+    {
+        $recorder = $this->getResultRecorder();
+        if ($recorder !== null) {
+            $this->writeAskedConnections($recorder);
+            $last = array_key_last($moves);
+            foreach ($moves as $oldPath => $newPath) {
+                // The write that is synced to the disk takes the ones before it along.
+                if (!RenameMoveList::record($recorder, (string) $oldPath, $newPath, isSynced: $oldPath === $last)) {
+                    return Result::databaseFailure('The data folder took no note of the rename')->withCategory(LogCategory::forClass(self::class));
+                }
+                $this->writtenMoves[PathNormalizer::normalize((string) $oldPath)] = [(string) $oldPath, $newPath];
+            }
+        }
+
+        return Result::success('The moves are written down.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** Writes down once for each run whether it asks connections to rescan, which its Undo then does too. */
+    private function writeAskedConnections(TaskResultRecorder $recorder): void
+    {
+        if ($this->askRecordedFor !== $recorder->jobId()) {
+            $this->askRecordedFor = $recorder->jobId();
+            RenameMoveList::recordAskedConnections($recorder, $this->askedConnectionsForUndo());
+        }
+    }
+
+    /**
+     * Gives the moves of `$moves` that Undo does not know yet, and takes the one that
+     * {@see writeMovesForUndo()} wrote down for the file at `$oldPath` out of the list when it was not made.
+     *
+     * @param list<array{string, string}> $moves
+     * @return list<array{string, string}>
+     */
+    private function settleWrittenMove(string $oldPath, array $moves): array
+    {
+        $key = PathNormalizer::normalize($oldPath);
+        $written = $this->writtenMoves[$key] ?? null;
+        if ($written === null) {
+            return $moves;
+        }
+        unset($this->writtenMoves[$key]);
+        $others = array_values(array_filter($moves, static fn(array $move): bool => array_map(PathNormalizer::normalize(...), $move) !== array_map(PathNormalizer::normalize(...), $written)));
+        if (count($others) < count($moves)) {
+            return $others;
+        }
+        [$oldPath, $newPath] = $written;
+        clearstatcache();
+        // A step after the move can fail too, and the file is at its new path then.
+        if (file_exists(WindowsLongPath::forPhp($oldPath)) || !file_exists(WindowsLongPath::forPhp($newPath))) {
+            RenameMoveList::takeBack($this->getResultRecorder(), $oldPath, $newPath);
+        }
+
+        return $moves;
+    }
+
+    /**
      * Writes down the moves of a file a task that takes {@see RecordsMovesForUndoInterface} changed,
      * right after the task returns, so the run's Undo puts the file back: the move from the file's
      * path to its {@see OutputKind::Move} output, or to a path its file was registered at anew
-     * after it left its own, and each sidecar that followed it. A sidecar renamed beside a file that
+     * after it left its own, unless {@see writeMovesForUndo()} wrote that one before it was made, and each
+     * sidecar that followed it. A sidecar renamed beside a file that
      * kept its path is written down as a move of its own, because no move of a file takes it back.
      * A dry run moves nothing and writes nothing.
      *
@@ -500,10 +578,10 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         if ($moves === [] && $sidecars === []) {
             return;
         }
+        $moves = $this->settleWrittenMove($oldPath, $moves);
         $recorder = $this->getResultRecorder();
-        if ($recorder !== null && $this->askRecordedFor !== $recorder->jobId()) {
-            $this->askRecordedFor = $recorder->jobId();
-            RenameMoveList::recordAskedConnections($recorder, $this->askedConnectionsForUndo());
+        if ($recorder !== null) {
+            $this->writeAskedConnections($recorder);
         }
         foreach ($moves as [$from, $to]) {
             if (!RenameMoveList::record($recorder, $from, $to)) {
@@ -788,6 +866,135 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     }
 
     /**
+     * What this item's batch answers about the files that trade names with it, as one value a task can
+     * pass on.
+     */
+    protected function ringTurn(TaskRunFile $taskRunFile): RingTurn
+    {
+        return new RingTurn(
+            $this->ringStop(...),
+            fn(array $files, array $alongside): ?RingStop => $this->claimRing($taskRunFile, $files, $alongside),
+            fn(RingStop $stop, TaskSkip $skip): Result => $this->stoppedRing($taskRunFile, $stop, $skip),
+            $this->settleTogether(...),
+        );
+    }
+
+    /**
+     * What keeps files from trading names, or null when nothing does. The files get their new names
+     * together or not at all, so each one is asked what an item of its own would be asked: whether
+     * another program has it open, whether it may be written, whether a safety policy protects it, and
+     * whether the batch holds it.
+     *
+     * @param non-empty-list<string> $files The files that trade names.
+     * @param list<string> $alongside The subtitles and other files that go with them.
+     */
+    protected function ringStop(array $files, array $alongside): ?RingStop
+    {
+        $batch = $this->currentBatch;
+        $inspector = $this->runOptions->isCheckFileUse() ? $batch?->getFileUseInspector() : null;
+        foreach ([...$files, ...$alongside] as $path) {
+            $verdict = $inspector?->inspect($path);
+            if ($verdict?->isInUse() === true) {
+                return new RingStop($path, $verdict->describe(), $verdict);
+            }
+        }
+        $present = array_map(static fn(TaskRunFile $file): string => $file->getRealPath(), $batch?->getTaskRunFiles() ?? []);
+        foreach ($files as $path) {
+            $why = $this->readOnlyRefusalAt($path, $batch)
+                ?? $this->protectionAt($path, $batch)
+                ?? ($batch === null || in_array($path, $present, true) ? null : ($batch->whyLeftOut($path) ?? 'This run does not rename it.'));
+            if ($why !== null) {
+                return new RingStop($path, $why);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Claims the item with the other files it trades names with, once {@see ringStop()} finds nothing
+     * that keeps them from it, and gives what does otherwise. A claim the item holds already is given
+     * back first, because the files of a ring can be others than those it was taken for.
+     *
+     * @param non-empty-list<string> $files The item's path among them.
+     * @param list<string> $alongside
+     */
+    protected function claimRing(TaskRunFile $taskRunFile, array $files, array $alongside): ?RingStop
+    {
+        $stop = $this->ringStop($files, $alongside);
+        if ($stop !== null) {
+            return $stop;
+        }
+        $this->releaseItemClaim();
+        $claimed = $this->claimFileForMutation($taskRunFile, [...array_values(array_diff($files, [$taskRunFile->getRealPath()])), ...$alongside]);
+
+        return $claimed->isFailureOrNoOp() ? new RingStop($taskRunFile->getRealPath(), ReaderMessage::of($claimed), $this->itemFileUseVerdict) : null;
+    }
+
+    /**
+     * Settles items of the batch that changed together, such as files that traded names, at the moment
+     * they changed: each has its outcome, its moves are written down for Undo, and the library lists them
+     * all where they are now. A run stopped before the next item has nothing of the trade left to do.
+     *
+     * @param array<string, ProcessOutcome> $outcomes By the path each file had.
+     */
+    protected function settleTogether(array $outcomes): void
+    {
+        $batch = $this->currentBatch;
+        if ($batch === null) {
+            return;
+        }
+        $settled = [];
+        foreach ($batch->getTaskRunFiles() as $taskRunFile) {
+            $outcome = $outcomes[$taskRunFile->getRealPath()] ?? null;
+            if ($outcome !== null) {
+                $batch->setOutcome($taskRunFile, $outcome);
+                $this->recordMovesForUndo($taskRunFile, Result::successWithObject($outcome));
+                $this->settledTogether[spl_object_id($taskRunFile)] = true;
+                $settled[] = $taskRunFile;
+            }
+        }
+        $batch->reconcileItems($settled);
+    }
+
+    /** Why a safety policy keeps the file at `$path` from this run's change, in words a person reads, or null. */
+    private function protectionAt(string $path, ?BatchContext $batch): ?string
+    {
+        $protection = $batch?->getTitleTagPolicies()?->protectionOf($path, $this->titleTagRunEffect())->log($this->resultHandler, __METHOD__);
+        if ($protection === null) {
+            return null;
+        }
+        if ($protection->isFailure()) {
+            return 'Could not read the safety policies';
+        }
+        $policy = $protection->getValue();
+
+        return $policy === null ? null : FileReport::protectedBy($policy->policyName)->summary;
+    }
+
+    /**
+     * What a file of a ring that cannot trade names reports: a deferral while another program has one
+     * of them open, so a later run takes them all, and `$skip` otherwise.
+     *
+     * @return Result<ProcessOutcome>
+     */
+    protected function stoppedRing(TaskRunFile $taskRunFile, RingStop $stop, TaskSkip $skip): Result
+    {
+        if ($stop->inUse === null) {
+            return ItemResult::skippedReason($skip);
+        }
+        $this->itemFileUseVerdict = $stop->path === $taskRunFile->getRealPath() ? $stop->inUse : FileUseVerdict::inUse(
+            $stop->inUse->source,
+            'it trades names with "' . basename($stop->path) . '": ' . $stop->inUse->reason,
+            $stop->inUse->cause,
+            $stop->inUse->connectionType,
+        );
+
+        return Result::fileInUseNoOp('Skipping the trade of names of "' . LogText::path($taskRunFile->getRealPath()) . '": ' . $this->itemFileUseVerdict->describe() . '.')
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Claims a folder the task is about to move and every file below it, so no other run changes a
      * file while the folder moves. The caller moves the folder only when {@see FolderClaim::isHeld()}
      * says so, and releases the claim with {@see releaseFolder()} in a `finally`, once the move
@@ -944,17 +1151,17 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
      */
     private function readOnlyRefusal(TaskRunFile $taskRunFile, BatchContext $batch): ?string
     {
+        return $this->readOnlyRefusalAt($taskRunFile->getRealPath(), $batch);
+    }
+
+    private function readOnlyRefusalAt(string $path, ?BatchContext $batch): ?string
+    {
         if (!$this->taskWritesFiles() || $this->runOptions->isDryRun()) {
             return null;
         }
 
-        $policy = $batch->getWritePolicy();
-        if ($policy === null) {
-            return null;
-        }
-
-        $path = $taskRunFile->getRealPath();
-        if ($path === '') {
+        $policy = $batch?->getWritePolicy();
+        if ($policy === null || $path === '') {
             return null;
         }
 
@@ -1111,6 +1318,12 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     protected function currentDeadline(): ?TaskDeadline
     {
         return $this->currentBatch?->getDeadline();
+    }
+
+    /** The batch that runs, or null for an item processed outside one. */
+    protected function batchInWork(): ?BatchContext
+    {
+        return $this->currentBatch;
     }
 
     protected function getCurrentBatchContext(): BatchContext

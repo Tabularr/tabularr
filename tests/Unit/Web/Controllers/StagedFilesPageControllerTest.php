@@ -48,7 +48,7 @@ final class StagedFilesPageControllerTest extends TestCase
     use CreatesTemporaryDirectories;
 
     /** The page of a table that holds no row. */
-    private const array NO_PAGE = ['total' => 0, 'page' => 1, 'rows' => []];
+    private const array NO_PAGE = ['total' => 0, 'page' => 1, 'rows' => [], 'installing' => []];
 
     private StagedOutputRepository&Stub $repository;
     private TaskJobRepository&Stub $jobs;
@@ -110,7 +110,7 @@ final class StagedFilesPageControllerTest extends TestCase
             ['jobId' => 13, 'taskKey' => 'other', 'count' => 1, 'stagedAt' => '2026-10-06 12:00:00'],
             ['jobId' => 12, 'taskKey' => 'split', 'count' => 2, 'stagedAt' => '2026-10-06 11:00:00'],
         ]);
-        $page = ['total' => 26, 'page' => 2, 'rows' => [$beta]];
+        $page = ['total' => 26, 'page' => 2, 'rows' => [$beta], 'installing' => []];
         $this->repository = $this->createMock(StagedOutputRepository::class);
         $this->repository->expects(self::never())->method('listWaiting');
         $this->repository->method('waitingSummary')->willReturn(Result::successWithObject($summary));

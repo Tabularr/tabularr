@@ -1,0 +1,19 @@
+[
+  ["a name without an extension", "Show S01E01", "old.mkv", "Show S01E01.mkv"],
+  ["the extension the file has", "Show S01E01.mkv", "old.mkv", "Show S01E01.mkv"],
+  ["another extension", "Show S01E01.mp4", "old.mkv", "Show S01E01.mkv"],
+  ["an extension in capital letters", "Show S01E01.MKV", "old.mkv", "Show S01E01.mkv"],
+  ["a dot in a title", "Mr. Robot", "old.mkv", "Mr. Robot.mkv"],
+  ["a dot in a title without a space", "Mr.Robot", "old.mkv", "Mr.Robot.mkv"],
+  ["a dot in a title and an extension", "Mr. Robot.mkv", "old.mkv", "Mr. Robot.mkv"],
+  ["a dot and a number at the end", "Version 2.0", "old.mkv", "Version 2.0.mkv"],
+  ["a dot and a year at the end", "The.Movie.1999", "old.mkv", "The.Movie.1999.mkv"],
+  ["a dot at the end", "Monsters, Inc.", "old.mkv", "Monsters, Inc..mkv"],
+  ["an extension Tabularr does not know, which the file has", "new.xyz", "old.xyz", "new.xyz"],
+  ["an extension Tabularr does not know, which the file does not have", "new.xyz", "old.mkv", "new.xyz.mkv"],
+  ["an extension a person added to a group", "new.custom", "old.mkv", "new.mkv"],
+  ["a file without an extension", "Mr. Robot", "old", "Mr. Robot"],
+  ["a subtitle file with its language", "Show S01E01.en.srt", "old.en.srt", "Show S01E01.en.srt"],
+  ["a subtitle file's language without the extension", "Show S01E01.en", "old.en.srt", "Show S01E01.en.srt"],
+  ["the name of a video for a subtitle file", "Show S01E01.mkv", "old.srt", "Show S01E01.srt"]
+]

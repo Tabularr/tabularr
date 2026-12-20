@@ -707,7 +707,9 @@ All notable changes to this project are documented here. The format follows
   row is. The file name comes first with more room, and the task, its run, and the tags stand under
   it. The reason a file needs a look now shows in the row, so you no longer open Outputs to read it.
   The percentage and the bar show only where the new file's size differs by more than 1 percent, and
-  the date has a column and a heading of its own.
+  the date has a column and a heading of its own. A file that a run is installing right now stands above
+  the list under Being installed now, so the number on each chip is the number of files under Waiting
+  for approval. A task's long name stays inside its column and its chip.
 - **UI — Edit Cues stays quick with a long subtitle, and a video keeps its place when you choose another
   of its subtitles.** The table of cues draws only the rows near the screen, so opening it, scrolling,
   typing, and the first edit no longer take longer the more cues a subtitle has. The buttons, the keys,
@@ -1485,6 +1487,24 @@ All notable changes to this project are documented here. The format follows
   for your approval was left out of the number in the top bar until its run ended, and the number on
   the Staged Files page counted a file that a split or a join was still putting in place. The button,
   the page, its chips, and the Task Dashboard now count the same files.
+- **Tasks — A page that is open shows why a file waits as soon as a stopped install ends.** When a split
+  or a join was stopped, failed, or lost its worker while it put its parts in place, an open Staged
+  Files page could go on showing the file as being installed, with Accept and Reject turned off, and the
+  number on the Staged button was one short until the page was loaded again. Every open page now reads
+  again when such a run ends, after a restart of Tabularr too, so the row says why it waits and can be
+  accepted or rejected. A file that was installed well now also leaves an open page by itself.
+- **Tasks — Reject names the right runs when you reject files of several runs.** With Skip on Later
+  Runs, its question spoke of one task and one run whichever files were selected. It now says that
+  the files' tasks pass over them, and that you allow them again from each run's Skipped tab.
+- **UI — The totals at the top of Staged Files stay on the page with a large browser font.** With a
+  larger font set in the browser, the last totals ran past the right edge of a narrow window, where
+  nothing could show them. They now go to a second line when they do not fit beside the sentence.
+- **UI — A screen reader names the file that Accept installs and the sort that the size heading
+  applies.** In Staged Files, each row's Accept said only "Accept", and the heading that holds the
+  percentage and size sorts did not say which of the two was applied.
+- **UI — A page that updates itself keeps your place.** When a list on a page such as Staged Files
+  gained its first or lost its last page controls, the list was drawn anew, so the keyboard focus left
+  the button it was on and an open preview started over.
 - **Desktop — On a Mac with a nearly full disk, the app starts again once there is room.** The first
   open of a new version copies its server, and macOS could leave out the files there was no room for
   and still say the copy was made. The app then kept that copy, so it never started, even after you
@@ -1534,9 +1554,54 @@ All notable changes to this project are documented here. The format follows
   each and left both with their old names. Files that trade names, two or more, are now each renamed
   once through Sonarr or Radarr, and their subtitles and other sidecars stay with their videos. The
   subtitles, NFO files, and images that Sonarr deletes when it moves a file to another episode are
-  kept. When a file outside the run has the name, the task says so and waits for nothing, and when a
-  run is stopped in the middle, the next run of a task that changes files gives each file its name.
-  Rename Files in Media Manager has Undo Rename now.
+  kept. When a file outside the run has the name, the task says so and waits for nothing. Rename Files
+  in Media Manager has Undo Rename now.
+- **Processing — Every rename lets files trade names.** When two files each take the name the other
+  one has, or more files take each other's names in a ring, Rename Files to Episode Order, Rename from
+  Template, and Bulk Rename left them with their old names, and the Bulk Rename dialog marked them as
+  a conflict. Each file now gets its new name in one run, with its subtitles, NFO file, images, and
+  folders beside it, and Undo Rename gives every old name back. When one of the files cannot be
+  renamed, all of them keep their names, and the report says which file stopped them and why. Bulk
+  Rename marks only a real conflict, and List mode gives such files the names you typed, without a
+  number, while Auto Resolve Conflicting Names is on.
+- **Connections — A renamed file keeps its details in Sonarr, Radarr, and Lidarr.** After Tabularr renamed
+  a file, the media manager read it as a new one, so it lost its release group, its languages, and
+  whether it was a proper, and its quality became the one the new file name suggests. Each file now
+  keeps them, and only what the new file name says takes their place. This holds for every task that
+  renames or moves files and for Undo Rename, and needs no permission in the connection. When the
+  media manager does not answer, Tabularr gives the details back once it does, and the Status page
+  names what still waits.
+- **Tasks — Undo Rename gives every file its name back after a power cut.** When the computer lost its
+  power during a run that renames or moves files, Undo Rename could miss the last files that the run
+  had renamed, and they kept their new file names. Tabularr now has each rename on the disk before
+  it makes it.
+- **Tasks — List mode of Bulk Rename keeps the text after a dot.** With Keep Original Extensions on, a
+  name such as Mr. Robot lost everything after its last dot. Only an extension is replaced now, so
+  Mr. Robot becomes Mr. Robot.mkv, and a name that ends in a number, such as Version 2.0, stays whole.
+- **Processing — Rename Files in Media Manager keeps each subtitle with its own video.** After files
+  had changed episodes in Sonarr, Sonarr could rename a subtitle along with the video that has the
+  episode in the subtitle's file name, so the subtitle ended beside another video. The files beside
+  such videos now wait until Sonarr has renamed the videos, and then get the new names.
+- **Processing — Undo Rename works for videos that have seek previews.** Rename Files in Media Manager
+  could not be undone when Jellyfin kept seek previews in a folder beside one of the videos. Undo
+  Rename now gives such a folder its old name back with the video.
+- **Tasks — A rename that stopped in the middle finishes by itself.** When Tabularr, its service, or
+  the computer stopped while files traded names, or between a video and its subtitles, a video could
+  wait in a hidden folder, missing in Sonarr, Radarr, and every media server, until you ran a task
+  that changes files. The new system task Finish Stopped Renames now gives those files their names
+  within about a minute, at the next start or while Tabularr runs, and your media servers get a
+  library scan of the folder. A library scan of Tabularr that runs in between leaves those files as
+  they are. When the task cannot finish, such as while the disk is away, the Status page names the
+  file, the folder it waits in, and what you can do, and Tabularr tries again by itself. This also
+  holds after the computer lost its power.
+- **Tasks — A task stopped in the middle of a move on an NFS share is followed up right.** An NFS
+  share can show a file under its old name for more than a minute after the task that renamed it was
+  killed. In that time, Undo Rename left the file with its new name, Restore said the file could not
+  be moved although it was back, the trash did not list a file that was in it, and Reject could delete
+  a part of joined episodes that had no other copy. Each now asks the folder which files it holds.
+- **Connections — Recent Requests names every episode Plex asked about.** A request for a file of
+  several episodes named only the first of them, and now reads as the Media table does, such as
+  S02E18-E19. A request from before the update still names the first.
 - **Library — An episode counts as removed only while no file holds it.** When a file of two episodes
   was replaced by a file of one of them, List Library File History and the exported library list
   no longer listed the other episode, and when both came back in a file each, they still listed the

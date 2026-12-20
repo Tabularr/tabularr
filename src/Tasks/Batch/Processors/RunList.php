@@ -555,6 +555,27 @@ class RunList implements RunTitles, ListedFilesTable
     }
 
     /**
+     * The listed files of these paths, in the list's order.
+     *
+     * @param list<string> $paths
+     * @return Result<list<array{seq: int, path: string, title: string, media_file_id: int, unit_id: int}>>
+     */
+    public function rowsOf(array $paths): Result
+    {
+        $rows = [];
+        foreach (array_chunk($paths, self::ROWS_PER_INSERT) as $chunk) {
+            $in = self::list($chunk);
+            $read = $this->rows('l.path IN (' . $in->sql . ') ORDER BY l.seq', $in->bindings, 'RunList rowsOf');
+            if ($read->isFailure()) {
+                return $read;
+            }
+            array_push($rows, ...$read->getValue());
+        }
+
+        return Result::successWithArray($rows, 'Listed rows read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * The next page of whole batches in the order {@see orderBy()} set, the order of each batch's
      * first file, after the batch whose first place is `$afterFirst`: at least `$minRows` files, or
      * a page, unless the run has fewer left, and every file of each batch, wherever it is in the list.
@@ -848,7 +869,7 @@ class RunList implements RunTitles, ListedFilesTable
     /**
      * The listed rows `$where` names, with what the run learned of each.
      *
-     * @param array<string, array{0: int|string, 1: int}> $bindings
+     * @param array<string, array{0: float|int|string|null, 1: int}> $bindings
      * @return Result<list<array{seq: int, path: string, title: string, media_file_id: int, unit_id: int}>>
      */
     private function rows(string $where, array $bindings, string $context): Result

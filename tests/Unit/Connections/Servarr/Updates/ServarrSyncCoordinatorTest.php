@@ -12,6 +12,7 @@ use App\Connections\Servarr\Updates\ServarrSyncCoordinator;
 use App\Core\Logging\LoggerInterface;
 use App\MediaManager\TitleMoveWatch;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\MediaManager\RecordingFileRecords;
 
 final class ServarrSyncCoordinatorTest extends TestCase
 {
@@ -27,14 +28,14 @@ final class ServarrSyncCoordinatorTest extends TestCase
         $outside->expects(self::once())->method('endRun');
         $outside->method('rescanScope')->willReturn('');
         $outside->expects(self::exactly(2))->method('rescan')->willReturn(true);
-        (new ServarrSyncCoordinator($outside, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class)))
+        (new ServarrSyncCoordinator($outside, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class), new RecordingFileRecords()))
             ->afterCopy(['/music/one.flac', '/music/two.flac']);
 
         $inside = $this->createMock(ServarrProcessor::class);
         $inside->method('runIsOpen')->willReturn(true);
         $inside->expects(self::never())->method('beginRun');
         $inside->expects(self::never())->method('endRun');
-        (new ServarrSyncCoordinator($inside, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class)))
+        (new ServarrSyncCoordinator($inside, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class), new RecordingFileRecords()))
             ->afterDelete(['/music/three.flac']);
     }
 
@@ -47,7 +48,7 @@ final class ServarrSyncCoordinatorTest extends TestCase
             ->willReturn(true);
         $servarrProcessor->expects(self::never())->method('rescan');
 
-        $coordinator = new ServarrSyncCoordinator($servarrProcessor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class));
+        $coordinator = new ServarrSyncCoordinator($servarrProcessor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class), new RecordingFileRecords());
 
         $coordinator->afterMoveOrRename([
             ['kind' => 'folder', 'oldPath' => '/media/Show (2024) {tvdb-1}', 'newPath' => '/media/moved/Show (2024) {tvdb-1}'],
@@ -64,7 +65,7 @@ final class ServarrSyncCoordinatorTest extends TestCase
             ->method('rescan')
             ->with('/media/Show (2024) {tvdb-1}/Season 02');
 
-        $coordinator = new ServarrSyncCoordinator($servarrProcessor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class));
+        $coordinator = new ServarrSyncCoordinator($servarrProcessor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class), new RecordingFileRecords());
 
         $coordinator->afterMoveOrRename([
             ['kind' => 'folder', 'oldPath' => '/media/Show (2024) {tvdb-1}/Season 01', 'newPath' => '/media/Show (2024) {tvdb-1}/Season 02'],
@@ -80,7 +81,7 @@ final class ServarrSyncCoordinatorTest extends TestCase
             ->willReturn(true);
         $servarrProcessor->expects(self::never())->method('rescan');
 
-        $coordinator = new ServarrSyncCoordinator($servarrProcessor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class));
+        $coordinator = new ServarrSyncCoordinator($servarrProcessor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class), new RecordingFileRecords());
 
         $coordinator->afterMoveOrRename([
             ['kind' => 'folder', 'oldPath' => '/media/Show (2024) {tvdb-1}', 'newPath' => '/media/moved/Show (2024) {tvdb-1}'],
@@ -94,7 +95,7 @@ final class ServarrSyncCoordinatorTest extends TestCase
             ->method('rescan')
             ->with('/media/Show (2024) {tvdb-1}/Season 01/ep1.mkv');
 
-        $coordinator = new ServarrSyncCoordinator($servarrProcessor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class));
+        $coordinator = new ServarrSyncCoordinator($servarrProcessor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class), new RecordingFileRecords());
 
         $coordinator->afterMoveOrRename([
             ['kind' => 'file', 'oldPath' => '/old/ep1.mkv', 'newPath' => '/media/Show (2024) {tvdb-1}/Season 01/ep1.mkv'],
@@ -110,7 +111,7 @@ final class ServarrSyncCoordinatorTest extends TestCase
             ->method('rescan')
             ->with('/media/Other Show (2024) {tvdb-2}/ep1.mkv');
 
-        $coordinator = new ServarrSyncCoordinator($servarrProcessor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class));
+        $coordinator = new ServarrSyncCoordinator($servarrProcessor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class), new RecordingFileRecords());
 
         $coordinator->afterMoveOrRename([
             ['kind' => 'folder', 'oldPath' => '/media/Show (2024) {tvdb-1}', 'newPath' => '/media/moved/Show (2024) {tvdb-1}'],
@@ -123,7 +124,7 @@ final class ServarrSyncCoordinatorTest extends TestCase
         $servarrProcessor = $this->createMock(ServarrProcessor::class);
         $servarrProcessor->expects(self::exactly(2))->method('rescan');
 
-        $coordinator = new ServarrSyncCoordinator($servarrProcessor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class));
+        $coordinator = new ServarrSyncCoordinator($servarrProcessor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class), new RecordingFileRecords());
 
         $coordinator->afterCopy(['/media/Show A (2024) {tvdb-1}', '/media/Show B (2024) {tvdb-2}']);
     }
@@ -137,7 +138,7 @@ final class ServarrSyncCoordinatorTest extends TestCase
         $processor->expects(self::exactly(2))->method('rescan')->willReturnCallback(static function (string $path) use (&$paths): void {
             $paths[] = $path;
         });
-        (new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class)))->afterMoveOrRename([
+        (new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class), new RecordingFileRecords()))->afterMoveOrRename([
             ['kind' => 'file', 'oldPath' => '/a', 'newPath' => '/one/a.mkv'],
             ['kind' => 'file', 'oldPath' => '/b', 'newPath' => '/one/b.mkv'],
             ['kind' => 'folder', 'oldPath' => '/old', 'newPath' => '/title'],
@@ -152,7 +153,7 @@ final class ServarrSyncCoordinatorTest extends TestCase
         $guard = $this->createMock(ServarrRefreshPassGuard::class);
         $guard->expects(self::once())->method('waitBeforeMove')->with(['/media/Show'])->willReturn($watch);
 
-        $coordinator = new ServarrSyncCoordinator(self::createStub(ServarrProcessor::class), self::createStub(LoggerInterface::class), $guard, self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class));
+        $coordinator = new ServarrSyncCoordinator(self::createStub(ServarrProcessor::class), self::createStub(LoggerInterface::class), $guard, self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class), new RecordingFileRecords());
 
         self::assertSame($watch, $coordinator->beforeTitleFolderMove(['/media/Show'], true));
     }
@@ -162,7 +163,7 @@ final class ServarrSyncCoordinatorTest extends TestCase
         $guard = $this->createMock(ServarrRefreshPassGuard::class);
         $guard->expects(self::never())->method('waitBeforeMove');
 
-        $coordinator = new ServarrSyncCoordinator(self::createStub(ServarrProcessor::class), self::createStub(LoggerInterface::class), $guard, self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class));
+        $coordinator = new ServarrSyncCoordinator(self::createStub(ServarrProcessor::class), self::createStub(LoggerInterface::class), $guard, self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class), new RecordingFileRecords());
 
         self::assertSame([], $coordinator->beforeTitleFolderMove(['/media/Show'], false)->sinceCommandIds);
         self::assertSame([], $coordinator->beforeTitleFolderMove([], true)->sinceCommandIds);
@@ -177,7 +178,7 @@ final class ServarrSyncCoordinatorTest extends TestCase
         $guard = $this->createMock(ServarrRefreshPassGuard::class);
         $guard->expects(self::once())->method('repairAfterMove')->with($watch, ['/dest/Show']);
 
-        (new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), $guard, self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class)))->afterMoveOrRename([
+        (new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), $guard, self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class), new RecordingFileRecords()))->afterMoveOrRename([
             ['kind' => 'folder', 'oldPath' => '/src/Show', 'newPath' => '/dest/Show'],
             ['kind' => 'folder', 'oldPath' => '/src/Extras', 'newPath' => '/dest/Extras'],
         ], true, $watch);
@@ -190,7 +191,7 @@ final class ServarrSyncCoordinatorTest extends TestCase
         $guard = $this->createMock(ServarrRefreshPassGuard::class);
         $guard->expects(self::never())->method('repairAfterMove');
 
-        $coordinator = new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), $guard, self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class));
+        $coordinator = new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), $guard, self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class), new RecordingFileRecords());
         $coordinator->afterMoveOrRename([['kind' => 'folder', 'oldPath' => '/src/Show', 'newPath' => '/dest/Show']]);
         $coordinator->afterMoveOrRename([['kind' => 'folder', 'oldPath' => '/src/Show', 'newPath' => '/dest/Show']], false, new TitleMoveWatch([3 => 1]));
     }
@@ -215,7 +216,7 @@ final class ServarrSyncCoordinatorTest extends TestCase
             return new \App\MediaManager\MediaManagerSyncStats();
         });
 
-        (new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), $titleReads))->afterMoveOrRename([
+        (new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), $titleReads, new RecordingFileRecords()))->afterMoveOrRename([
             ['kind' => 'file', 'oldPath' => '/tv/Show/Season 01/a.mkv', 'newPath' => '/tv/Show/Season 01/b.mkv'],
             ['kind' => 'file', 'oldPath' => '/tv/Show/Season 02/c.mkv', 'newPath' => '/tv/Show/Season 02/d.mkv'],
             ['kind' => 'file', 'oldPath' => '/movies/Movie (2020)/m.mkv', 'newPath' => '/movies/Movie (2020)/n.mkv'],
@@ -238,7 +239,7 @@ final class ServarrSyncCoordinatorTest extends TestCase
         $titleReads = $this->createMock(ServarrSyncService::class);
         $titleReads->expects(self::once())->method('syncChangedTitles')->with('sonarr', ['/tv/Show'])->willReturn(new \App\MediaManager\MediaManagerSyncStats());
 
-        (new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), $titleReads))->afterInPlaceChange(['/tv/Show']);
+        (new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), $titleReads, new RecordingFileRecords()))->afterInPlaceChange(['/tv/Show']);
     }
 
     /** A delete and a copy read nothing again, because neither renamed a file Sonarr held. */
@@ -247,7 +248,7 @@ final class ServarrSyncCoordinatorTest extends TestCase
         $titleReads = $this->createMock(ServarrSyncService::class);
         $titleReads->expects(self::never())->method('syncChangedTitles');
 
-        (new ServarrSyncCoordinator(self::createStub(ServarrProcessor::class), self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), $titleReads))->afterDelete(['/tv/Show']);
+        (new ServarrSyncCoordinator(self::createStub(ServarrProcessor::class), self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), $titleReads, new RecordingFileRecords()))->afterDelete(['/tv/Show']);
     }
 
     /**
@@ -261,7 +262,7 @@ final class ServarrSyncCoordinatorTest extends TestCase
         $processor->method('rescanScope')->willReturn('/tv/Show (2020) {tvdb-1}');
         $processor->expects(self::once())->method('rescan')->with('/tv/Show (2020) {tvdb-1}');
 
-        (new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(ServarrSyncService::class)))->afterMoveOrRename([
+        (new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(ServarrSyncService::class), new RecordingFileRecords()))->afterMoveOrRename([
             ['kind' => 'file', 'oldPath' => '/tv/Show (2020) {tvdb-1}/Season 01/a.mkv', 'newPath' => '/tv/Show (2020) {tvdb-1}/Season 01/A.mkv'],
             ['kind' => 'file', 'oldPath' => '/tv/Show (2020) {tvdb-1}/Season 02/b.mkv', 'newPath' => '/tv/Show (2020) {tvdb-1}/Season 02/B.mkv'],
             ['kind' => 'file', 'oldPath' => '/tv/Show (2020) {tvdb-1}/Season 03/c.mkv', 'newPath' => '/tv/Show (2020) {tvdb-1}/Season 03/C.mkv'],
@@ -276,7 +277,7 @@ final class ServarrSyncCoordinatorTest extends TestCase
         $processor->expects(self::once())->method('syncTitleFolderPath')->willReturn(true);
         $processor->expects(self::never())->method('rescan');
 
-        (new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(ServarrSyncService::class)))->afterMoveOrRename([
+        (new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(ServarrSyncService::class), new RecordingFileRecords()))->afterMoveOrRename([
             ['kind' => 'file', 'oldPath' => '/tv/Old (2020) {tvdb-1}/Season 01/a.mkv', 'newPath' => '/tv/New (2020) {tvdb-1}/Season 01/a.mkv'],
             ['kind' => 'folder', 'oldPath' => '/tv/Old (2020) {tvdb-1}', 'newPath' => '/tv/New (2020) {tvdb-1}'],
         ]);
@@ -294,7 +295,7 @@ final class ServarrSyncCoordinatorTest extends TestCase
             return true;
         });
 
-        (new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(ServarrSyncService::class)))
+        (new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(ServarrSyncService::class), new RecordingFileRecords()))
             ->afterCopy(['/movies/A (2020)/A.mkv', '/movies/A (2020)/Extras/x.mkv', '/movies/A (2020)/A.en.srt', '/movies/B (2021)/B.mkv']);
         self::assertSame(['/movies/A (2020)', '/movies/B (2021)'], $paths);
     }
@@ -306,7 +307,63 @@ final class ServarrSyncCoordinatorTest extends TestCase
         $processor->method('rescanScope')->willReturn('/tv/Show (2020) {tvdb-1}');
         $processor->expects(self::once())->method('rescan')->with('/tv/Show (2020) {tvdb-1}', null);
 
-        (new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(ServarrSyncService::class)))
+        (new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(ServarrSyncService::class), new RecordingFileRecords()))
             ->afterDelete(['/tv/Show (2020) {tvdb-1}/Season 01', '/tv/Show (2020) {tvdb-1}/Season 02']);
+    }
+
+    /**
+     * The renamed files of a title get their records again after its library scan and before Tabularr reads the
+     * title, so what it reads is right, and whatever is left gets them when the run ends.
+     */
+    public function testRenamedFilesGetTheirRecordsBetweenTheLibraryScanAndTheRead(): void
+    {
+        $title = '/media/Show (2024) {tvdb-1}';
+        $records = new RecordingFileRecords(waiting: [$title]);
+        $processor = self::createStub(ServarrProcessor::class);
+        $processor->method('runIsOpen')->willReturn(true);
+        $processor->method('rescanScope')->willReturn($title);
+        $processor->method('rescan')->willReturnCallback(static function (string $path, ?ServarrRescanReads $reads, bool $waits) use ($records): bool {
+            $records->calls[] = 'library scan of ' . $path . ($waits ? ', waited for' : '');
+            $reads?->add('sonarr', $path);
+
+            return true;
+        });
+        $sync = self::createStub(ServarrSyncService::class);
+        $sync->method('syncChangedTitles')->willReturnCallback(static function () use ($records): \App\Core\Models\Result {
+            $records->calls[] = 'read';
+
+            return \App\Core\Models\Result::success();
+        });
+        $coordinator = new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), $sync, $records);
+
+        $coordinator->beginRun();
+        $coordinator->afterMoveOrRename([['kind' => 'file', 'oldPath' => $title . '/a.mkv', 'newPath' => $title . '/b.mkv'], ['kind' => 'file', 'oldPath' => $title . '/c.mkv', 'newPath' => $title . '/d.mkv']]);
+        $coordinator->endRun();
+
+        self::assertSame(['begin', 'library scan of ' . $title . ', waited for', 'settle ' . $title, 'read', 'end'], $records->calls);
+    }
+
+    /** A title with no renamed file is asked for no more than before. */
+    public function testATitleWithNoRecordToGiveBackIsNotSettled(): void
+    {
+        $records = new RecordingFileRecords();
+        $processor = $this->createMock(ServarrProcessor::class);
+        $processor->method('rescanScope')->willReturn('/media/Show');
+        $processor->expects(self::once())->method('rescan')->with('/media/Show', self::isInstanceOf(ServarrRescanReads::class), false)->willReturn(true);
+        $coordinator = new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(ServarrSyncService::class), $records);
+
+        $coordinator->afterInPlaceChange(['/media/Show/a.mkv']);
+
+        self::assertNotContains('settle /media/Show', $records->calls);
+    }
+
+    public function testWhatIsWrittenDownFollowsARenamedFolderAlsoWithScanRequestsOff(): void
+    {
+        $records = new RecordingFileRecords();
+        $coordinator = new ServarrSyncCoordinator(self::createStub(ServarrProcessor::class), self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(ServarrSyncService::class), $records);
+
+        $coordinator->afterMoveOrRename([['kind' => 'folder', 'oldPath' => '/media/Show', 'newPath' => '/media/New Show']], updateMediaManager: false);
+
+        self::assertContains('folder /media/Show > /media/New Show', $records->calls);
     }
 }

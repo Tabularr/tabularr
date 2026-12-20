@@ -25,6 +25,8 @@ use App\Library\Paths\LinkedFolderTargets;
 use App\Library\Rename\SidecarMove;
 use App\Library\Scanner\FollowedLinkRecord;
 use App\Library\Services\ReturningFiles;
+use App\MediaManager\FileRecords\KeptFileRecords;
+use App\MediaManager\FileRecords\RenamedFilePlace;
 use App\MediaManager\TitleMoveWatch;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
@@ -188,6 +190,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         private readonly FollowingSidecars $followingSidecars,
         private readonly PlexmatchCarry $plexmatchCarry,
         private readonly ReturningFiles $returningFiles,
+        private readonly KeptFileRecords $fileRecords,
     ) {
         parent::__construct($config, $logger, $resultHandler);
         $this->titleMoveWatch = TitleMoveWatch::none();
@@ -286,6 +289,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             if ($putBack->isFailure()) {
                 return Result::fileSystemFailure('Could not move the file')->withCause($putBack);
             }
+            $this->fileTransfer->forgetFormerName($realPath, $newPath);
         }
 
         if ($entry->returning && (is_file(WindowsLongPath::forPhp($realPath)) || is_link(WindowsLongPath::forPhp($realPath)))) {
@@ -377,6 +381,14 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             return $claim;
         }
 
+        // What the media manager records for the file is written down, so it has it again at the new path.
+        $noted = $this->writeMovesForUndo([$realPath => $newPath])->log($this->resultHandler, __METHOD__);
+        $kept = $noted->isFailure() ? $noted : $this->fileRecords->keep([$realPath => $newPath], RenamedFilePlace::Held)->log($this->resultHandler, __METHOD__);
+        if ($kept->isFailure()) {
+            $this->fileTransfer->removeCreatedFolders($folder->getValue());
+
+            return Result::fileSystemFailure('Could not move the file')->withCause($kept);
+        }
         // The sidecars are written down before the video moves, so a run stopped in between
         // leaves them for the next run to move rather than in a folder the video left.
         $owed = $this->followingSidecars->writeDown($realPath, $newPath, $sidecars)->log($this->resultHandler, __METHOD__);
@@ -476,6 +488,13 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             $this->fileTransfer->removeCreatedFolders($folder->getValue());
 
             return $claim;
+        }
+        $noted = $this->writeMovesForUndo([$realPath => $newPath])->log($this->resultHandler, __METHOD__);
+        $kept = $noted->isFailure() ? $noted : $this->fileRecords->keep([$realPath => $newPath], RenamedFilePlace::Held)->log($this->resultHandler, __METHOD__);
+        if ($kept->isFailure()) {
+            $this->fileTransfer->removeCreatedFolders($folder->getValue());
+
+            return Result::fileSystemFailure('Could not move the link')->withCause($kept)->withCategory(LogCategory::forClass(self::class));
         }
         $moved = $this->fileTransfer->moveLink($realPath, $newPath)->log($this->resultHandler, __METHOD__);
         if ($moved->isFailure()) {
@@ -784,6 +803,18 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             if ($folder->isFailure()) {
                 return Result::fileSystemFailure("Could not create the destination folder\n" . LogText::path(dirname($newFolder)))
                     ->withCause($folder)->withCategory(LogCategory::forClass(self::class));
+            }
+            $moves = [];
+            foreach ([PathNormalizer::normalize($realPath), ...self::otherFilesBelow($oldFolder, PathNormalizer::normalize($realPath), $plan)] as $path) {
+                $moves[$path] = PathNormalizer::normalize($newFolder) . substr($path, strlen(PathNormalizer::normalize($oldFolder)));
+            }
+            $noted = $this->writeMovesForUndo($moves)->log($this->resultHandler, __METHOD__);
+            $kept = $noted->isFailure() ? $noted : $this->fileRecords->keepFolder($oldFolder, $newFolder)->log($this->resultHandler, __METHOD__);
+            if ($kept->isFailure()) {
+                $this->fileTransfer->removeCreatedFolders($folder->getValue());
+
+                return Result::fileSystemFailure("Could not rename the folder\n" . LogText::path($oldFolder))
+                    ->withCause($kept)->withCategory(LogCategory::forClass(self::class));
             }
             $renamed = ($isLink
                 ? $this->fileTransfer->moveLink($oldFolder, $newFolder)

@@ -55,6 +55,7 @@ use App\Library\Libraries\LibraryFirstScans;
 use App\Library\Libraries\TitleFolderEvidenceRepository;
 use App\Library\Paths\MediaTypeClassifier;
 use App\Library\Release\MediaFileReleaseRepository;
+use App\Library\Rename\UnfinishedTradeFiles;
 use App\Library\Services\LiveFileRegistrar;
 use App\Library\ValueObjects\LostRootReason;
 use App\Library\ValueObjects\RegisteredFileRow;
@@ -211,6 +212,7 @@ class ScannedFilePipeline
         private readonly ?RenumberedFileAnswers $renumberedAnswers = null,
         private readonly ?FileStillWritten $stillWritten = null,
         private readonly ?ReturnedTitle $returnedTitle = null,
+        private readonly ?UnfinishedTradeFiles $unfinishedTrades = null,
         private readonly ?RunHeldFolders $runHeldFolders = null,
     ) {
         $this->volumeSettleWait = $volumeSettleWait ?? VolumeSettleWait::system();
@@ -958,6 +960,10 @@ class ScannedFilePipeline
                 // The classifier logged the failed read. The file was counted as seen above, so
                 // its row is not marked missing, and the next scan classifies it again.
                 $this->logger->verbose('Left as it is, because the database did not answer about it: ' . LogText::path($filePath), LogChannel::LIBRARY_SCAN);
+                return;
+
+            case FileClass::InTrade:
+                $this->logger->verbose('Left as it is, because it is trading file names with another file: ' . LogText::path($filePath), LogChannel::LIBRARY_SCAN);
                 return;
 
             case FileClass::Held:
@@ -2611,6 +2617,8 @@ class ScannedFilePipeline
         if ($libraryWide) {
             $missingPaths = $this->withoutUnheldRows($this->withoutWorkFolderRows($missingPaths));
         }
+        // Asked before the disk is, because the files of a trade that ends in between are then found there.
+        $missingPaths = $this->unfinishedTrades?->without($missingPaths) ?? $missingPaths;
 
         // A path the walk did not produce is one of three things.
         //

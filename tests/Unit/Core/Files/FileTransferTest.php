@@ -22,6 +22,7 @@ use PHPUnit\Framework\Attributes\WithoutErrorHandler;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\FakeTempFileRegistry;
 use Tests\Support\Files\FixedWritePolicy;
+use Tests\Support\FileTransferFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -315,6 +316,39 @@ final class FileTransferTest extends TestCase
         self::assertFalse($transfer->isThere($source));
         self::assertTrue($transfer->isThere($this->destinationDir . '/movie.mkv'));
         self::assertSame(['movie.mkv'], array_values(array_diff((array) scandir($this->destinationDir), ['.', '..'])), 'Looking leaves every name as it is.');
+    }
+
+    /** An undo renames the other way, so the two names are given in either order. */
+    public function testOnlyTheFormerNameOfOneFileIsForgotten(): void
+    {
+        $transfer = FileTransferFactory::showingFormerNames();
+        $file = $this->writeSource('movie.mkv', 32);
+        $former = dirname($file) . '/former.mkv';
+        foreach ([[$former, $file], [$file, $former]] as [$one, $other]) {
+            $transfer->show($former, $file);
+
+            $transfer->forgetFormerName($one, $other);
+
+            self::assertFileDoesNotExist($former);
+            self::assertFileExists($file);
+        }
+
+        link($file, $former);
+        $transfer->forgetFormerName($former, $file);
+        self::assertFileExists($former, 'A hard link is in its folder, so it stays.');
+    }
+
+    /** An ordinary run asks no folder for its names, because two files are told apart without it. */
+    public function testTwoFilesAreToldApartWithoutAListing(): void
+    {
+        $transfer = FileTransferFactory::showingFormerNames();
+        $first = $this->writeSource('first.mkv', 32);
+        $second = $this->writeSource('second.mkv', 32);
+
+        $transfer->forgetFormerName($first, $second);
+        $transfer->forgetFormerName($first, dirname($first) . '/none.mkv');
+
+        self::assertSame([], $transfer->asked);
     }
 
     public function testAnExistingDestinationIsRefusedUnlessOverwriteWasAskedFor(): void

@@ -143,7 +143,8 @@ final readonly class RenameUndoLauncher
         $sidecarsByVideo = [];
         $videosBefore = array_column($moves, 'old_path', 'new_path');
         foreach ($sidecarMoves as $move) {
-            $sidecarsByVideo[$move['sidecar_of']][$move['new_path']] = RenameMoveList::undoSidecar($move['old_path'], $move['new_path'], dirname(Cast::toString($videosBefore[$move['sidecar_of']] ?? '')));
+            $beside = RenameMoveList::besideVideo($move['old_path'], $move['new_path'], $move['sidecar_of']);
+            $sidecarsByVideo[$move['sidecar_of']][$beside['new_path']] = RenameMoveList::undoSidecar($beside['old_path'], $beside['new_path'], dirname(Cast::toString($videosBefore[$move['sidecar_of']] ?? '')));
         }
 
         // An undo puts back the exact earlier names, so the name limit is its only check. The undo
@@ -362,6 +363,11 @@ final readonly class RenameUndoLauncher
         // choice from its option tiers stores it nowhere else. An older run of Rename Files carries
         // the choice in its plan, and of any other task in its options.
         $choices = ['ask_connections_to_rescan' => $asked ?? Cast::toBool($job->planChoices()['ask_connections_to_rescan'] ?? $job->options['ask_connections_to_rescan'] ?? false)];
+        // Names that were made from the episode Sonarr has each file on go back without a file changing its episode.
+        if (($job->planChoices()['mode'] ?? '') === RenamePlan::MODE_TEMPLATE || Cast::toBool($job->planChoices()['keeps_episodes'] ?? false)
+            || in_array($job->taskKey, array_map($this->taskRegistry->keyFor(...), [RenameFromTemplate::class, RenameFilesInMediaManager::class]), true)) {
+            $choices['keeps_episodes'] = true;
+        }
 
         return Cast::toBool($job->planChoices()['renumbers'] ?? false)
             ? $choices + ['renumbers' => true, 'put_watch_history_back' => Cast::toBool($job->planChoices()['put_watch_history_back'] ?? false)]

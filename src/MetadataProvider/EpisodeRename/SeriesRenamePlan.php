@@ -8,7 +8,7 @@ namespace App\MetadataProvider\EpisodeRename;
  * What a rename to an episode order does with one series, file by file.
  *
  * `$moves` lists the files to rename in an order in which each new name is free when its turn
- * comes. A series that is left whole has none.
+ * comes, or held by a file that trades names with it. A series that is left whole has none.
  */
 final readonly class SeriesRenamePlan
 {
@@ -22,6 +22,8 @@ final readonly class SeriesRenamePlan
      * @param array<string, EpisodeRenameFile> $files By path.
      * @param list<string> $moves Paths of $files.
      * @param array<string, list<string>> $after The paths whose files have to leave before a move, by the move's path.
+     * @param list<non-empty-list<string>> $rings The files that trade names, where each takes the name of
+     *     the next and the last takes the name of the first. They follow one another in $moves.
      * @param string $service The provider the order is of, TMDB's or TVDB's connection type, which Compare Episodes opens on.
      */
     public function __construct(
@@ -34,11 +36,24 @@ final readonly class SeriesRenamePlan
         public array $moves = [],
         public array $after = [],
         public string $service = '',
+        public array $rings = [],
     ) {}
+
+    /** @return list<string> The files that trade names with the file at `$path`, with it, or none. */
+    public function ringOf(string $path): array
+    {
+        return array_find($this->rings, static fn(array $ring): bool => in_array($path, $ring, true)) ?? [];
+    }
 
     public function file(string $path): ?EpisodeRenameFile
     {
         return $this->files[$path] ?? null;
+    }
+
+    /** The number two files of the series would both have, or '' when no two would. */
+    public function sharedNumber(): string
+    {
+        return array_find($this->inState(EpisodeRenameState::Conflict), static fn(EpisodeRenameFile $file): bool => !$file->waits())?->newNumber() ?? '';
     }
 
     /** How many files outside the specials the series has. */

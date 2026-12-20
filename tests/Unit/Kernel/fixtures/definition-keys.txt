@@ -64,6 +64,7 @@ App\Connections\Registry\SignIn\ConnectionSignInRegistry
 App\Connections\Servarr\Clients\ServarrFetchFailureTracker
 App\Connections\Servarr\Cover\ServarrCoverClient
 App\Connections\Servarr\Services\LidarrFolderRescan
+App\Connections\Servarr\Services\ServarrFileRecords
 App\Connections\Servarr\Services\ServarrSyncService
 App\Connections\Servarr\Updates\LidarrUpdateProcessor
 App\Connections\Servarr\Updates\ServarrProcessor
@@ -200,6 +201,7 @@ App\Library\Health\LibraryWritabilityHealthCheck
 App\Library\Health\MissingLibraryRootHealthCheck
 App\Library\Health\OutsideLibraryFilesHealthCheck
 App\Library\Health\OwedRefreshHealthCheck
+App\Library\Health\StoppedRenamesHealthCheck
 App\Library\Identity\FilmPartStacks
 App\Library\Libraries\LibraryEditLock
 App\Library\Libraries\LibraryFirstScans
@@ -294,6 +296,7 @@ App\Library\Watch\WatchDuty
 App\Library\Watch\WatchScopeCounter
 App\MediaInfo\Worker\FfprobeCommandRunner
 App\MediaInfo\Worker\MediaInfoReadCommand
+App\MediaManager\FileRecords\MediaManagerFileRecordPorts
 App\MediaManager\MediaManagerArtworkSources
 App\MediaManager\MediaManagerChangeSink
 App\MediaManager\MediaManagerDeepLinks

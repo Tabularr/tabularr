@@ -9,7 +9,6 @@ use App\Config\Config;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Process\ProcessIdentity;
-use App\Core\Process\ProcessPresence;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitlePathResolver;
@@ -24,10 +23,13 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Batch\Processors\StoppedRunRecord;
 use App\Tasks\Batch\Processors\StoppedSidecarMoves;
 use App\Tasks\Execution\History\JobListedFileRepository;
+use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
+use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Plans\RenamePlan;
 use App\Tasks\Plans\TaskPlanRegistry;
 use App\Tasks\Results\TaskResultRecorder;
@@ -38,7 +40,9 @@ use App\Tasks\User\Rename\EpisodeRenameRunFactory;
 use App\Tasks\User\Rename\RenameMoveList;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLongNameConfig;
+use Tests\Support\Files\FormerNamesShowingFileTransfer;
 use Tests\Support\FileTransferFactory;
+use Tests\Support\MediaManager\RecordingFileRecords;
 use Tests\Support\Tasks\CreatesMigratedJobDatabase;
 
 /**
@@ -49,6 +53,7 @@ use Tests\Support\Tasks\CreatesMigratedJobDatabase;
  */
 final class UndoAfterAStoppedRenameTest extends TestCase
 {
+    use \Tests\Support\Library\FinishesStoppedRenames;
     use CreatesMigratedJobDatabase;
 
     /** The stopped rename is job 1 of the migrated database and the Undo is job 2. */
@@ -58,12 +63,14 @@ final class UndoAfterAStoppedRenameTest extends TestCase
     private string $folder;
     private OwedSidecarMoveRepository $owed;
     private TaskResultRepository $results;
+    private ?FormerNamesShowingFileTransfer $transfer = null;
 
     #[\Override]
     protected function setUp(): void
     {
         $this->createJobDatabase();
-        $this->owed = new OwedSidecarMoveRepository($this->library, $this->logger, new SqliteRunnerFactory(), new \App\Library\Owed\OwedWorkLedger($this->library, $this->logger, new SqliteRunnerFactory()));
+        $this->db->exec("UPDATE jobs SET task_key = 'ee3206ea', status = 'canceled' WHERE id = " . self::STOPPED_JOB);
+        $this->owed = new OwedSidecarMoveRepository($this->library, $this->logger, new SqliteRunnerFactory(), new \App\Library\Owed\OwedWorkLedger($this->library, $this->logger, new SqliteRunnerFactory()), new \App\Library\Rename\OwedRenameRows($this->library, $this->logger, new SqliteRunnerFactory(), new \App\Core\Process\RuntimeProcessContext(), new \App\Core\Files\VolumeIdentity()));
         $this->results = new TaskResultRepository($this->library, new SqliteRunnerFactory(), $this->logger, new JobListedFileRepository($this->library, new SqliteRunnerFactory(), $this->logger));
         $this->folder = $this->createTemporaryDirectory('undo-stopped-rename');
     }
@@ -110,6 +117,20 @@ final class UndoAfterAStoppedRenameTest extends TestCase
         self::assertSame(['Show - S01E01 Old.en.srt', 'Show - S01E01 Old.mkv'], $this->names());
     }
 
+    /** A share shows the video at its old name for a minute after the rename was killed, and the Undo gives it that name. */
+    public function testAnUndoGivesBackANameTheShareStillShows(): void
+    {
+        $this->files(['Show - S01E01 New.mkv']);
+        $this->transfer = FileTransferFactory::showingFormerNames();
+        $this->transfer->show($this->folder . '/Show - S01E01 Old.mkv', $this->folder . '/Show - S01E01 New.mkv');
+
+        $this->runTheUndo(['version' => 1, 'mode' => 'explicit', 'undo_of' => self::STOPPED_JOB, 'preserve_subtitle_tags' => false, 'entries' => [
+            ['media_file_id' => 1, 'path' => $this->folder . '/Show - S01E01 New.mkv', 'new_name' => 'Show - S01E01 Old.mkv'],
+        ]]);
+
+        self::assertSame(['Show - S01E01 Old.mkv'], $this->names());
+    }
+
     /**
      * Runs the Undo as its run does: the stopped run's sidecars follow their video first, see
      * {@see \App\Tasks\Batch\Processors\BatchProcessor}, and then Rename Files renames by the plan.
@@ -154,7 +175,7 @@ final class UndoAfterAStoppedRenameTest extends TestCase
             new ResultHandler($this->logger),
             $registry,
             self::createStub(LibraryChangeBroadcaster::class),
-            FileTransferFactory::sameDevice(),
+            $this->transfer ?? FileTransferFactory::sameDevice(),
             self::createStub(TemplateContextSource::class),
             $policy,
             new RenameEditEngine($policy, new RenameRuleEngine()),
@@ -166,23 +187,18 @@ final class UndoAfterAStoppedRenameTest extends TestCase
             new FollowingSidecars($this->sidecarFiles(), FileTransferFactory::sameDevice(), new ResultHandler($this->logger), FixedLongNameConfig::policy()),
             \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none(),
             self::shortenedNames(),
-            \Tests\Support\Library\OwedNameTradesFactory::service(),
+            (new \Tests\Support\Library\OwedNameTradesFactory())->recorded(),
+            new RecordingFileRecords(),
         );
     }
 
     private function recovery(): StoppedSidecarMoves
     {
-        return new StoppedSidecarMoves(
+        return self::stoppedRenames(
             $this->owed,
-            $this->sidecarFiles(),
-            FileTransferFactory::sameDevice(),
-            $this->results,
-            self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class),
-            new ResultHandler($this->logger),
-            $this->logger,
-            self::createStub(\App\Tasks\Batch\Processors\StoppedMoveUpdates::class),
-            (new \Tests\Support\Library\OwedNameTradesFactory())->stopped(self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class)),
-            static fn(ProcessIdentity $writer): ProcessPresence => $writer->pid === 0 ? ProcessPresence::Gone : ProcessPresence::Running,
+            results: $this->results,
+            runRecord: new StoppedRunRecord($this->results, new TaskJobRepository(new \App\Core\Utils\SystemMonotonicClock(), $this->library, new SqliteRunnerFactory(), $this->logger, new ResultHandler($this->logger), new TaskRegistry()), new TaskRegistry(), new ResultHandler($this->logger)),
+            logger: $this->logger,
         );
     }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\User\Rename;
 
 use App\Config\Config;
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNameMode;
 use App\Core\Logging\LogCategory;
@@ -18,6 +19,8 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\StringUtils;
 use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\SidecarFiles;
+use App\MediaManager\FileRecords\KeptFileRecords;
+use App\MediaManager\FileRecords\RenamedFilePlace;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
 use App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface;
@@ -33,6 +36,7 @@ use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\ShortenedNameReport;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
@@ -41,6 +45,7 @@ use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Logging\BatchLogPresenter;
 use App\Tasks\User\Manage\MovedAlong;
 
+#[ReadsConnections(through: [ConnectionRunWatch::class])]
 #[Task(
     key          : 'd40f1014',
     label        : 'Replace Special Characters in Filenames',
@@ -108,6 +113,7 @@ class StripSpecialCharacters extends AbstractBatchProcessor implements CarriesSi
         private readonly FileTransfer $fileTransfer,
         private readonly TaskRunOptions $taskRunOptions,
         private readonly RenamedNameFitter $renamedNameFitter,
+        private readonly KeptFileRecords $fileRecords,
     ) {
         parent::__construct($config, $logger, $resultHandler);
         $this->presenter = $presenter;
@@ -180,6 +186,12 @@ class StripSpecialCharacters extends AbstractBatchProcessor implements CarriesSi
         // The directory is not created here. Renaming from Radarr and Sonarr preserves
         // the ability to re-add the new folder name.
 
+        // What the media manager records for the file is written down too, so it has it again under the new name.
+        $noted = $this->writeMovesForUndo([$taskRunFile->getRealPath() => $new_file])->log($this->resultHandler, __METHOD__);
+        $kept = $noted->isFailure() ? $noted : $this->fileRecords->keep([$taskRunFile->getRealPath() => $new_file], RenamedFilePlace::Named)->log($this->resultHandler, __METHOD__);
+        if ($kept->isFailure()) {
+            return Result::fileSystemFailure('Could not rename the file')->withCause($kept);
+        }
         // Written down before the video moves, so a run stopped in between leaves the sidecars
         // for the next run to move rather than at a name no video has.
         $owed = $this->sidecarFiles->writeDown($taskRunFile->getRealPath(), $new_file, $override, ownEnding: $ownEnding)->log($this->resultHandler, __METHOD__);

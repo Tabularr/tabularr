@@ -36,6 +36,7 @@ use App\Tasks\Jobs\JobFolderProgressRepository;
 use App\Tasks\Jobs\ReviewSource;
 use App\Tasks\Jobs\TaskDashboardKind;
 use App\Tasks\Jobs\TaskJobRepository;
+use App\Tasks\Staging\StagedOutputNotifier;
 use App\Tasks\System\ViewExport\ViewCsvFile;
 use App\Tasks\System\ViewExport\ViewCsvFileSweeper;
 use App\Tasks\User\Convert\EditTracks;
@@ -79,6 +80,7 @@ class TasksController
         private readonly MediaFileRepository  $mediaFileRepository,
         private readonly ViewCsvFileSweeper   $viewCsvFileSweeper,
         private readonly EditDryRunOptions    $editDryRunOptions,
+        private readonly StagedOutputNotifier $stagedOutputNotifier,
         private readonly ?DryRunFoundFiles    $dryRunFoundFiles = null,
     ) {}
 
@@ -138,6 +140,7 @@ class TasksController
         if ($counts['changed'] > 0) {
             $this->mercurePublisher->publishJobsMutated(TaskJobsMutatedEvent::statusSet($counts['changed'], $status))
                 ->log($this->resultHandler, __METHOD__);
+            $this->stagedOutputNotifier->runsEnded($jobIds);
         }
 
         return Response::json(['ok' => true, 'data' => $counts]);

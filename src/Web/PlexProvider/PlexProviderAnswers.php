@@ -170,6 +170,7 @@ final class PlexProviderAnswers
             self::TYPE_EPISODE => [$file->episodes[0]['season'] ?? null, $file->episodes[0]['number'] ?? null],
             default            => [null, null],
         };
+        $note->fileEpisodes = $type === self::TYPE_EPISODE ? array_map(static fn(array $place): array => [$place['season'], $place['number']], $file->episodes) : [];
         $title = $this->text($file->series, $type === self::TYPE_MOVIE);
         if ($title === null) {
             $note->answered(0, ProviderRequestOutcome::NotSure);

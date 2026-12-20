@@ -48,6 +48,9 @@ class JoinedInstallUndo
      */
     public function undo(array $files): array
     {
+        foreach ($files as $file) {
+            $this->fileTransfer->forgetFormerName($file->tempPath, $this->placedPath($file) ?? $file->finalPath);
+        }
         $left = [];
         foreach ($files as $file) {
             if (StagedOutputInstaller::isCopiedAhead($file) && !@unlink(WindowsLongPath::forPhp($file->finalPath))) {

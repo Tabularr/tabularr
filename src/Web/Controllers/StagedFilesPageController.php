@@ -186,7 +186,7 @@ class StagedFilesPageController
 
         return $this->presenter->present(
             $summaryValue,
-            $page->isSuccess() ? $page->getValue() : ['total' => 0, 'page' => 1, 'rows' => []],
+            $page->isSuccess() ? $page->getValue() : ['total' => 0, 'page' => 1, 'rows' => [], 'installing' => []],
             $jobs,
             $beingAccepted->isSuccess() ? $beingAccepted->getValue() : [],
             $query,

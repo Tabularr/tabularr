@@ -1,7 +1,7 @@
 ---
 title: Record Trash Drives
 description: Record Trash Drives notes which drive or share each trash copy is on, for every copy that has none, so a drive that takes another's place is never read as the copies being gone.
-order: 43
+order: 44
 covers:
   - task:07c478db
   - src/Tasks/System/FindTrashFoldersSystemTask.php

@@ -200,8 +200,10 @@ final class LibraryDefinitions
                 ->constructorParameter('renumberedAnswers', get(\App\MetadataProvider\EpisodeMap\RenumberedFileAnswers::class))
                 ->constructorParameter('stillWritten', get(\App\Library\FileUse\FileStillWritten::class))
                 ->constructorParameter('returnedTitle', get(\App\Library\Identity\ReturnedTitle::class))
+                ->constructorParameter('unfinishedTrades', get(\App\Library\Rename\UnfinishedTradeFiles::class))
                 ->constructorParameter('runHeldFolders', get(\App\Library\Scanner\RunHeldFolders::class)),
             \App\Library\Scanner\FileChangeClassifier::class => autowire()
+                ->constructorParameter('unfinishedTrades', get(\App\Library\Rename\UnfinishedTradeFiles::class))
                 ->constructorParameter('runHeldFolders', get(\App\Library\Scanner\RunHeldFolders::class)),
             // The runs write the folders they hold, and a library scan only reads and marks them.
             \App\Library\Scanner\RunHeldFolders::class => get(\App\Tasks\Jobs\JobHeldFolderRepository::class),
@@ -341,6 +343,7 @@ final class LibraryDefinitions
             \App\Library\Health\MissingLibraryRootHealthCheck::class => autowire(),
             // Counts the live files no library path claims, which only a purge removes.
             \App\Library\Health\OutsideLibraryFilesHealthCheck::class => autowire(),
+            \App\Library\Health\StoppedRenamesHealthCheck::class => autowire(),
             // Says that an upgrade left refreshes owed, which Settings → Libraries runs.
             \App\Library\Health\OwedRefreshHealthCheck::class => autowire(),
             // Migration steps declare owed refreshes, and so do the connection types, whose

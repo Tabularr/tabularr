@@ -274,6 +274,12 @@ final class StagedFilesPresenterTest extends TestCase
 
         self::assertSame(['Tabularr is unsure of the main track, because English, Audio 1, TrueHD came first.'], $this->presenter()->present($summary, $page, [], [], $query, [], friendlyLabels: true)['rows'][0]['notes']);
         self::assertSame(['Tabularr is unsure of the main track, because English, Audio 1, MLP FBA came first.'], $this->presenter()->present($summary, $page, [], [], $query, [], friendlyLabels: false)['rows'][0]['notes']);
+
+        // The same sentence as the reason a look is asked for stands once, named the same way.
+        $table = self::tableHolding([new StagedOutput(1, 12, TaskKeys::of(ConvertToMp4::class), 41, '/movies/Film.mkv', 100, 1, [], 99, '2026-09-24 10:00:00', $report, $report->details[0]->text)]);
+        $page = self::assertSucceeded($table->waitingPage($query->filter(), $query->sort->order(), $query->descending, $query->page, $query->pageSize, []));
+        $row = $this->presenter()->present($summary, $page, [], [], $query, [], friendlyLabels: true)['rows'][0];
+        self::assertSame(['Tabularr is unsure of the main track, because English, Audio 1, TrueHD came first.', []], [$row['reviewReason'], $row['notes']]);
     }
 
     /**
@@ -302,12 +308,14 @@ final class StagedFilesPresenterTest extends TestCase
         self::assertSame(0, $presented['needsLook']);
         self::assertSame([0, 1], [$presented['totals']['count'], $presented['installing']], 'A row its run is installing waits for nobody, and the page still lists it.');
         self::assertSame([[], []], [$presented['pills'], $presented['runs']]);
-        self::assertTrue($presented['rows'][0]['installing']);
-        self::assertTrue($presented['rows'][0]['accepting'], 'Accept is off while the run installs the row.');
-        self::assertNull($presented['rows'][0]['reviewReason']);
-        self::assertContains(['text' => 'Installing', 'kind' => 'installing'], $presented['rows'][0]['tags']);
-        self::assertNotContains(['text' => 'Needs a look', 'kind' => 'warn'], $presented['rows'][0]['tags']);
-        self::assertSame([], $this->present($this->presenter(), [$installing], [], [], new StagedFilesQuery(task: StagedFilesQuery::NEEDS_LOOK), [1 => true])['rows']);
+        self::assertSame([[], 0], [$presented['rows'], $presented['pagination']['total']], 'The list and the pager hold the rows that wait, so each number stands over its own rows.');
+        self::assertTrue($presented['installingRows'][0]['installing']);
+        self::assertTrue($presented['installingRows'][0]['accepting'], 'Accept is off while the run installs the row.');
+        self::assertNull($presented['installingRows'][0]['reviewReason']);
+        self::assertContains(['text' => 'Installing', 'kind' => 'installing'], $presented['installingRows'][0]['tags']);
+        self::assertNotContains(['text' => 'Needs a look', 'kind' => 'warn'], $presented['installingRows'][0]['tags']);
+        $needsLook = $this->present($this->presenter(), [$installing], [], [], new StagedFilesQuery(task: StagedFilesQuery::NEEDS_LOOK), [1 => true]);
+        self::assertSame([[], []], [$needsLook['rows'], $needsLook['installingRows']]);
 
         $stopped = $this->present($this->presenter(), [$installing], [])['rows'][0];
         self::assertFalse($stopped['installing'], 'A row whose run has ended needs a look.');

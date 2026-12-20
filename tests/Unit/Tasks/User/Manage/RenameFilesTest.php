@@ -28,6 +28,7 @@ use App\Library\Rename\TemplateContext;
 use App\Library\Rename\TemplateContextLoader;
 use App\Library\Rename\TemplateContextSource;
 use App\Library\Scanner\FilmFileRoleParser;
+use App\MediaManager\FileRecords\RenamedFilePlace;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\MediaServer\Plexmatch\PlexmatchNumbers;
@@ -63,6 +64,7 @@ use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\MediaManager\ChecksKeptFileRecords;
 use Tests\Support\SeriesWritersFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\Temp\ReachesLongSharePaths;
@@ -70,6 +72,7 @@ use Tests\Support\Temp\ReachesLongSharePaths;
 final class RenameFilesTest extends TestCase
 {
     use \Tests\Support\Logging\AssertsNormalLogs;
+    use ChecksKeptFileRecords;
 
     use CreatesTemporaryDirectories;
     use ReachesLongSharePaths;
@@ -84,6 +87,7 @@ final class RenameFilesTest extends TestCase
     private ?array $contexts = null;
 
     private bool $dryRun = false;
+    private bool $checksFileUse = false;
     private ?\Tests\Support\Library\OwedNameTradesFactory $trades = null;
 
     /** The stored `library.long_names` value the run's policy reads. */
@@ -109,6 +113,7 @@ final class RenameFilesTest extends TestCase
         $this->registry = new TaskPlanRegistry();
         $this->contexts = null;
         $this->dryRun = false;
+        $this->checksFileUse = false;
         $this->longNamesSetting = 'fit_file_names';
         $this->windowsPathLimit = 259;
         $this->longNamesOption = null;
@@ -745,29 +750,383 @@ final class RenameFilesTest extends TestCase
         }
     }
 
-    /** Files that trade names keep them, because no order of renames frees the first name. */
-    public function testFilesThatTradeNamesAreEachSkippedAndKeepTheirContent(): void
+    /** @return iterable<string, array{array<string, string>}> */
+    public static function trades(): iterable
     {
-        $first = $this->tmp . '/A.mkv';
-        $second = $this->tmp . '/B.mkv';
-        file_put_contents($first, 'a');
-        file_put_contents($second, 'b');
-        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
-            ['media_file_id' => 1, 'path' => $first, 'new_name' => 'B.mkv'],
-            ['media_file_id' => 2, 'path' => $second, 'new_name' => 'A.mkv'],
-        ]], $first);
+        $ring = static fn(int ...$numbers): array => array_combine(
+            array_map(static fn(int $number): string => 'E0' . $number . '.mkv', $numbers),
+            array_map(static fn(int $number): string => 'E0' . $number . '.mkv', [...array_slice($numbers, 1), $numbers[0]]),
+        );
+        yield 'two files' => [$ring(1, 2)];
+        yield 'a ring of three' => [$ring(1, 2, 3)];
+        yield 'a ring of five' => [$ring(1, 2, 3, 4, 5)];
+        yield 'two rings' => [$ring(1, 2) + $ring(3, 4, 5)];
+        yield 'a ring beside files that follow each other' => [['E05.mkv' => 'E06.mkv', 'E06.mkv' => 'E07.mkv'] + $ring(1, 2)];
+        yield 'files of two extensions' => [['E01.mkv' => 'E02.mkv', 'E02.mp4' => 'E01.mp4']];
+        yield 'two versions of two episodes' => [$ring(1, 2) + ['E01.mp4' => 'E02.mp4', 'E02.mp4' => 'E01.mp4']];
+        yield 'a file that follows one of the ring' => [['E03.srt' => 'E04.srt'] + $ring(1, 2)];
+    }
+
+    /**
+     * Files that get each other's names each have their new one, with the subtitles, pictures, and folders
+     * beside it, whichever files the plan holds beside them.
+     *
+     * @param array<string, string> $names
+     */
+    #[DataProvider('trades')]
+    public function testFilesThatTradeNamesGetThem(array $names): void
+    {
+        $stems = [];
+        foreach ($names as $from => $to) {
+            file_put_contents($this->tmp . '/' . $from, $from);
+            $stems[SidecarFiles::stem($from)] = SidecarFiles::stem($to);
+        }
+        foreach ($stems as $from => $to) {
+            file_put_contents($this->tmp . '/' . $from . '.en.srt', 'subtitle of ' . $from);
+            file_put_contents($this->tmp . '/' . $from . '-thumb.jpg', 'picture of ' . $from);
+        }
+        $withFolders = !in_array('E01.mp4', array_keys($names), true);
+        foreach ($withFolders ? ['E01', 'E02'] : [] as $from) {
+            mkdir($this->tmp . '/Subs/' . $from, 0o777, true);
+            file_put_contents($this->tmp . '/Subs/' . $from . '/en.srt', 'other subtitle of ' . $from);
+            mkdir($this->tmp . '/' . $from . '.trickplay');
+            file_put_contents($this->tmp . '/' . $from . '.trickplay/1.jpg', 'pictures of ' . $from);
+        }
+        $task = $this->task();
+        $batch = $this->tradeBatch($task, $names);
+
+        $task->processBatch($batch);
+        $task->afterRun();
+
+        foreach ($batch->getTaskRunFiles() as $file) {
+            self::assertTrue($batch->getOutcome($file)?->changed, basename($file->getRealPath()) . ': ' . $batch->getOutcome($file)?->report?->summary);
+            self::assertContains($names[basename($file->getRealPath())], self::outputNames($batch->getOutcome($file)));
+        }
+        foreach ($names as $from => $to) {
+            self::assertSame($from, file_get_contents($this->tmp . '/' . $to));
+        }
+        foreach ($stems as $from => $to) {
+            if ($from === 'E03' && !isset($names['E03.mkv'])) {
+                continue;
+            }
+            self::assertSame('subtitle of ' . $from, file_get_contents($this->tmp . '/' . $to . '.en.srt'));
+            self::assertSame('picture of ' . $from, file_get_contents($this->tmp . '/' . $to . '-thumb.jpg'));
+        }
+        foreach ($withFolders ? ['E01' => $stems['E01'], 'E02' => $stems['E02']] : [] as $from => $to) {
+            self::assertSame('other subtitle of ' . $from, file_get_contents($this->tmp . '/Subs/' . $to . '/en.srt'));
+            self::assertSame('pictures of ' . $from, file_get_contents($this->tmp . '/' . $to . '.trickplay/1.jpg'));
+        }
+        self::assertSame(0, $this->trades?->count());
+    }
+
+    /** @return iterable<string, array{array<string, mixed>, RenamedFilePlace}> */
+    public static function plansAndPlaces(): iterable
+    {
+        yield 'a typed name' => [['mode' => 'explicit'], RenamedFilePlace::Named];
+        yield 'an undo of a typed name' => [['mode' => 'explicit', 'undo_of' => 4], RenamedFilePlace::Named];
+        yield 'an undo of a name a template made' => [['mode' => 'explicit', 'undo_of' => 4, 'keeps_episodes' => true], RenamedFilePlace::Held];
+        yield 'rules' => [['mode' => 'rules', 'rules' => ['find' => 'a', 'replace_with' => 'b']], RenamedFilePlace::Named];
+        yield 'a template' => [['mode' => 'template'], RenamedFilePlace::Held];
+    }
+
+    /**
+     * A template names a file after the episode Sonarr has it on, so the file stays on it, and any other name
+     * numbers the episode itself.
+     *
+     * @param array<string, mixed> $plan
+     */
+    #[DataProvider('plansAndPlaces')]
+    public function testWhatTheMediaManagerRecordsForAFileIsKeptBeforeItsRename(array $plan, RenamedFilePlace $place): void
+    {
+        $src = $this->makeFile('a.mkv');
+
+        $this->assertRecordsAreKeptBeforeTheRename([$src => $this->tmp . '/b.mkv'], $place, function () use ($plan, $src): Result {
+            if ($plan['mode'] === 'template') {
+                $this->contexts = [1 => TemplateContext::fromArray(['movietitle' => 'b'])];
+                $this->seedTemplate('{Movie Title}', $src);
+            } else {
+                $this->seed(['version' => 1, 'entries' => [['media_file_id' => 1, 'path' => $src] + ($plan['mode'] === 'explicit' ? ['new_name' => 'b.mkv'] : [])]] + $plan, $src);
+            }
+
+            return $this->task()->processItem($this->taskRunFile($src));
+        });
+    }
+
+    /** The files of a ring are written down together, because each name keeps the record of the file that had it. */
+    public function testWhatTheMediaManagerRecordsForFilesThatTradeNamesIsKeptTogether(): void
+    {
+        $names = ['E01.mkv' => 'E02.mkv', 'E02.mkv' => 'E01.mkv'];
+        foreach (array_keys($names) as $name) {
+            file_put_contents($this->tmp . '/' . $name, $name);
+        }
+        $moves = [$this->tmp . '/E01.mkv' => $this->tmp . '/E02.mkv', $this->tmp . '/E02.mkv' => $this->tmp . '/E01.mkv'];
+
+        $this->assertRecordsAreKeptBeforeTheRename($moves, RenamedFilePlace::Named, function () use ($names): void {
+            $task = $this->task();
+            $task->processBatch($this->tradeBatch($task, $names));
+        });
+        self::assertCount(1, $this->fileRecords->landed ?? []);
+    }
+
+    /** Subtitles the plan renames itself go in the same step as their videos, and each keeps a row of its own. */
+    public function testSubtitlesOfThePlanGoWithTheVideosThatTradeNames(): void
+    {
+        $names = ['E01.en.srt' => 'E02.en.srt', 'E01.mkv' => 'E02.mkv', 'E02.en.srt' => 'E01.en.srt', 'E02.fr.srt' => 'E01.french.srt', 'E02.mkv' => 'E01.mkv'];
+        foreach (array_keys($names) as $name) {
+            file_put_contents($this->tmp . '/' . $name, $name);
+        }
+        $task = $this->task();
+        $batch = $this->tradeBatch($task, $names, ['preserve_subtitle_tags' => false]);
+        self::assertCount(1, $task->filesKeptTogether());
+        self::assertCount(5, $task->filesKeptTogether()[0]);
+
+        // The first item alone has them all trade, so no stop leaves a subtitle beside the other video.
+        self::assertTrue($task->processItem($batch->getTaskRunFiles()[0])->getValue()->changed);
+
+        foreach ($names as $from => $to) {
+            self::assertSame($from, file_get_contents($this->tmp . '/' . $to));
+        }
+        foreach ($batch->getTaskRunFiles() as $file) {
+            self::assertSame([$names[basename($file->getRealPath())]], self::outputNames($task->processItem($file)->getValue()));
+        }
+    }
+
+    /** A plan that leaves subtitles where they are has only the videos trade names. */
+    public function testATradeWithoutRenameSidecarsLeavesTheSubtitles(): void
+    {
+        $names = ['E01.mkv' => 'E02.mkv', 'E02.mkv' => 'E01.mkv'];
+        foreach ([...array_keys($names), 'E01.en.srt'] as $name) {
+            file_put_contents($this->tmp . '/' . $name, $name);
+        }
+        $task = $this->task();
+        $task->processBatch($this->tradeBatch($task, $names, ['rename_sidecars' => false]));
+
+        self::assertSame(['E02.mkv', 'E01.en.srt', 'E01.mkv'], array_map(fn(string $name): string => (string) file_get_contents($this->tmp . '/' . $name), ['E01.mkv', 'E01.en.srt', 'E02.mkv']));
+    }
+
+    /** Where a third file has the name of a subtitle, every file keeps its name and says which one stopped it. */
+    public function testASubtitleNameThatIsTakenStopsEveryFileOfTheRing(): void
+    {
+        $names = ['E01.mkv' => 'E02.mkv', 'E02.mkv' => 'E01.mkv'];
+        foreach ([...array_keys($names), 'E01.en.srt'] as $name) {
+            file_put_contents($this->tmp . '/' . $name, $name);
+        }
+        // A folder is no sidecar, so nothing takes it away.
+        mkdir($this->tmp . '/E02.en.srt');
+        $task = $this->task();
+        $batch = $this->tradeBatch($task, $names);
+
+        $task->processBatch($batch);
+
+        $reports = $this->reports($batch);
+        self::assertSame('The sidecar name E02.en.srt is taken', $reports['E01.mkv'][0]);
+        self::assertSame(['It would trade file names with E01.mkv, which cannot be renamed', 'The sidecar name E02.en.srt is taken'], $reports['E02.mkv']);
+        self::assertSame('E01.mkv', file_get_contents($this->tmp . '/E01.mkv'));
+    }
+
+    /** A name that does not fit stops the ring, and the reason says which file and why. */
+    public function testANameThatIsTooLongStopsEveryFileOfTheRing(): void
+    {
+        $this->longNamesSetting = 'refuse';
+        $long = str_repeat('a', 248);
+        $names = ['E01.mkv' => $long . '.mkv', $long . '.mkv' => 'E01.mkv'];
+        foreach ([...array_keys($names), 'E01.en.forced.srt'] as $name) {
+            file_put_contents($this->tmp . '/' . $name, 'content');
+        }
+        $task = $this->task();
+        $batch = $this->tradeBatch($task, $names);
+
+        $task->processBatch($batch);
+
+        $reports = $this->reports($batch);
+        self::assertSame('The new name is too long', $reports['E01.mkv'][0]);
+        self::assertSame('It would trade file names with E01.mkv, which cannot be renamed', $reports[$long . '.mkv'][0]);
+        self::assertStringStartsWith('The new name is too long. ', $reports[$long . '.mkv'][1]);
+    }
+
+    /** @return iterable<string, array{\Closure(BatchContext, string): void, string}> */
+    public static function membersThatStay(): iterable
+    {
+        yield 'a filter leaves it out of the run' => [static function (BatchContext $batch, string $path): void {
+            $batch->setTaskRunFiles(array_values(array_filter($batch->getTaskRunFiles(), static fn(TaskRunFile $file): bool => $file->getRealPath() !== $path)));
+            $batch->setLeftOut([$path => 'Left out by the filter']);
+        }, 'Left out by the filter'];
+        yield 'the run does not reach it' => [static function (BatchContext $batch, string $path): void {
+            $batch->setTaskRunFiles(array_values(array_filter($batch->getTaskRunFiles(), static fn(TaskRunFile $file): bool => $file->getRealPath() !== $path)));
+        }, 'This run does not rename it.'];
+        yield 'its library is read only' => [static function (BatchContext $batch, string $path): void {
+            $policy = self::createStub(\App\Core\Files\WritePolicy::class);
+            $policy->method('placementVerdictFor')->willReturnCallback(static fn(string $asked): \App\Core\Files\WriteVerdict => $asked === $path
+                ? \App\Core\Files\WriteVerdict::refused(\App\Core\Files\WriteRefusal::cases()[0], 'The library Shows is read only')
+                : \App\Core\Files\WriteVerdict::allowed());
+            $batch->setWritePolicy($policy);
+        }, 'The library Shows is read only'];
+        yield 'a safety policy protects it' => [static function (BatchContext $batch, string $path): void {
+            $fixture = new \Tests\Support\TitleTagPolicyFixture();
+            $fixture->protect($path);
+            $batch->setTitleTagPolicies($fixture->service);
+        }, 'Protected by the safety policy "Keep it"'];
+    }
+
+    /**
+     * Where one file cannot move, no file of the ring does, and the others say which one stopped them.
+     *
+     * @param \Closure(BatchContext, string): void $hold
+     */
+    #[DataProvider('membersThatStay')]
+    public function testAFileThatCannotMoveLeavesEveryFileOfTheRingItsName(\Closure $hold, string $why): void
+    {
+        $names = ['E01.mkv' => 'E02.mkv', 'E02.mkv' => 'E03.mkv', 'E03.mkv' => 'E01.mkv'];
+        foreach (array_keys($names) as $name) {
+            file_put_contents($this->tmp . '/' . $name, $name);
+        }
+        $task = $this->task();
+        $batch = $this->tradeBatch($task, $names);
+        $hold($batch, $this->tmp . '/E02.mkv');
+
+        $task->processBatch($batch);
+
+        $reports = $this->reports($batch);
+        foreach (['E01.mkv', 'E03.mkv'] as $name) {
+            self::assertSame(['It would trade file names with E02.mkv, which cannot be renamed', $why], $reports[$name]);
+        }
+        foreach (array_keys($names) as $name) {
+            self::assertSame($name, file_get_contents($this->tmp . '/' . $name));
+        }
+    }
+
+    /** A file another program has open defers every file of the ring, so a retry renames them all. */
+    public function testAFileInUseDefersEveryFileOfTheRing(): void
+    {
+        $names = ['E01.mkv' => 'E02.mkv', 'E02.mkv' => 'E01.mkv'];
+        foreach (array_keys($names) as $name) {
+            file_put_contents($this->tmp . '/' . $name, $name);
+        }
+        $this->checksFileUse = true;
+        $task = $this->task();
+        $batch = $this->tradeBatch($task, $names);
+        $probe = self::createStub(\App\Library\FileUse\FileUseProbe::class);
+        $probe->method('probe')->willReturnCallback(static fn(string $path): \App\Library\FileUse\FileUseVerdict => basename($path) === 'E02.mkv'
+            ? \App\Library\FileUse\FileUseVerdict::inUse('plex', 'playing in Plex')
+            : \App\Library\FileUse\FileUseVerdict::free('plex'));
+        $batch->setFileUseInspector(new \App\Library\FileUse\FileUseInspector([$probe]));
+
+        $task->processBatch($batch);
+
+        foreach ($batch->getTaskRunFiles() as $file) {
+            self::assertTrue($batch->getOutcome($file)?->isDeferred());
+        }
+        self::assertSame('Deferred: it trades names with "E02.mkv": playing in Plex', $this->reports($batch)['E01.mkv'][0]);
+        self::assertSame('E01.mkv', file_get_contents($this->tmp . '/E01.mkv'));
+    }
+
+    /** A dry run says what the run does with every file, and renames none. */
+    public function testADryRunShowsTheTrade(): void
+    {
+        $names = ['E01.mkv' => 'E02.mkv', 'E02.mkv' => 'E01.mkv'];
+        foreach ([...array_keys($names), 'E01.en.srt'] as $name) {
+            file_put_contents($this->tmp . '/' . $name, $name);
+        }
+        $this->dryRun = true;
+        $task = $this->task();
+        $batch = $this->tradeBatch($task, $names);
+
+        $task->processBatch($batch);
+
+        foreach ($batch->getTaskRunFiles() as $file) {
+            self::assertTrue($batch->getOutcome($file)?->wouldChange);
+        }
+        self::assertSame('Would rename to the entered name', $this->reports($batch)['E01.mkv'][0]);
+        self::assertSame('E01.mkv', file_get_contents($this->tmp . '/E01.mkv'));
+        self::assertSame(0, $this->trades?->count());
+    }
+
+    /** Auto Resolve Conflicting Names gives a number only where a name stays taken, so files that trade names get the names asked for. */
+    public function testFilesThatTradeNamesGetNoNumber(): void
+    {
+        $names = ['E01.mkv' => 'E02.mkv', 'E02.mkv' => 'E01.mkv', 'E03.mkv' => 'E04.mkv'];
+        foreach ([...array_keys($names), 'E04.mkv'] as $name) {
+            file_put_contents($this->tmp . '/' . $name, $name);
+        }
         $task = $this->task();
 
-        $order = $task->provideFiles(new \App\Tasks\Batch\Progress\NullBatchProgressListener(), null);
-        self::assertEqualsCanonicalizing([$first, $second], $order);
-        foreach ($order as $path) {
-            $outcome = $this->runTaskWith($task, $path);
-            self::assertTrue($outcome->isSkipped());
-            self::assertSame('The file trades names in a circle with other files of this run', $outcome->report?->summary);
+        $task->processBatch($this->tradeBatch($task, $names, ['number_conflicts' => true]));
+
+        self::assertSame(['E02.mkv', 'E01.mkv', 'E04.mkv'], array_map(fn(string $name): string => (string) file_get_contents($this->tmp . '/' . $name), ['E01.mkv', 'E02.mkv', 'E04.mkv']));
+        self::assertCount(4, $this->names());
+    }
+
+    /** Names that differ in letter case alone are one name on a disk that ignores case, so they trade too. */
+    public function testNamesThatDifferInLetterCaseTrade(): void
+    {
+        file_put_contents($this->tmp . '/Show e01.mkv', 'one');
+        file_put_contents($this->tmp . '/Show e02.mkv', 'two');
+        if (!file_exists($this->tmp . '/SHOW E01.MKV')) {
+            self::markTestSkipped('This folder tells letter case apart.');
+        }
+        $task = $this->task();
+
+        $task->processBatch($this->tradeBatch($task, ['Show e01.mkv' => 'Show E02.mkv', 'Show e02.mkv' => 'Show E01.mkv']));
+
+        self::assertSame(['Show E01.mkv', 'Show E02.mkv'], $this->names());
+        self::assertSame(['two', 'one'], [file_get_contents($this->tmp . '/Show E01.mkv'), file_get_contents($this->tmp . '/Show E02.mkv')]);
+    }
+
+    /** Every file of a ring is settled the moment it has its name, so a run stopped right after owes the library nothing. */
+    public function testATradeSettlesEveryFileOfTheRingAtOnce(): void
+    {
+        $names = ['E01.mkv' => 'E02.mkv', 'E02.mkv' => 'E01.mkv'];
+        foreach (array_keys($names) as $name) {
+            file_put_contents($this->tmp . '/' . $name, $name);
+        }
+        $task = $this->task();
+        $batch = $this->tradeBatch($task, $names);
+        $reconciled = [];
+        $batch->setItemReconciler(function (array $items) use (&$reconciled, $batch): void {
+            self::assertSame(1, $this->trades?->count(), 'The trade stays written down until the library lists the files.');
+            $reconciled[] = array_map(static fn(TaskRunFile $file): bool => $batch->getOutcome($file)?->changed === true, $items);
+        });
+
+        $task->processBatch($batch);
+
+        self::assertSame([[true, true]], $reconciled);
+        self::assertSame(0, $this->trades?->count());
+    }
+
+    /**
+     * A batch of the plan's files in the order the run takes them.
+     *
+     * @param array<string, string> $names The new name of each file, by its name now.
+     * @param array<string, mixed> $options
+     */
+    private function tradeBatch(RenameFiles $task, array $names, array $options = []): BatchContext
+    {
+        $entries = [];
+        foreach (array_map(strval(...), array_keys($names)) as $index => $from) {
+            $entries[] = ['media_file_id' => $index + 1, 'path' => $this->tmp . '/' . $from, 'new_name' => $names[$from]];
+        }
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => $entries] + $options + ['rename_sidecars' => true], $entries[0]['path']);
+
+        return new BatchContext(array_map($this->taskRunFile(...), $task->provideFiles(new \App\Tasks\Batch\Progress\NullBatchProgressListener(), null)));
+    }
+
+    /** @return array<string, list<string>> What each file of the batch reports, by its name. */
+    private function reports(BatchContext $batch): array
+    {
+        $reports = [];
+        foreach ($batch->getTaskRunFiles() as $file) {
+            $report = $batch->getOutcome($file)?->report;
+            self::assertNotNull($report);
+            $reports[basename($file->getRealPath())] = [$report->summary, ...array_map(static fn(\App\Tasks\Batch\Results\FileReportDetail $detail): string => $detail->text, $report->details)];
         }
 
-        self::assertSame('a', file_get_contents($first));
-        self::assertSame('b', file_get_contents($second));
+        return $reports;
+    }
+
+    /** @return list<string> */
+    private static function outputNames(?ProcessOutcome $outcome): array
+    {
+        return array_values(array_map(static fn(\App\Tasks\Batch\Results\OutputFile $output): string => basename($output->path), $outcome->outputs ?? []));
     }
 
     public function testNumberedCollisionUsesTheFirstFreeSuffixBeforeTheExtension(): void
@@ -1196,6 +1555,7 @@ final class RenameFilesTest extends TestCase
         $runOptions = self::createStub(RunOptions::class);
         $config->method('runOptions')->willReturn($runOptions);
         $runOptions->method('isDryRun')->willReturn($this->dryRun);
+        $runOptions->method('isCheckFileUse')->willReturn($this->checksFileUse);
 
         $library = self::createStub(MainDatabase::class);
         $library->method('getDb')->willReturn(new SqliteConnection(':memory:'));
@@ -1231,7 +1591,8 @@ final class RenameFilesTest extends TestCase
             new FollowingSidecars(new SidecarFiles($guarded, new ResultHandler(FileTransferFactory::silentLogger()), FixedLongNameConfig::policy($this->longNamesSetting), \Tests\Support\Library\OwedSidecarMovesFactory::repository()), $guarded, new ResultHandler(FileTransferFactory::silentLogger()), FixedLongNameConfig::policy($this->longNamesSetting)),
             $this->searchMatchHolds ?? \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none(),
             $this->shortenedNames ?? self::shortenedNamesThatPutBack(),
-            ($this->trades = new \Tests\Support\Library\OwedNameTradesFactory())->trades($guarded),
+            ($this->trades = new \Tests\Support\Library\OwedNameTradesFactory())->recorded($guarded),
+            $this->fileRecords(),
         );
     }
 
@@ -1673,7 +2034,7 @@ final class RenameFilesTest extends TestCase
             $changes = $moved;
         });
         $task = $this->task($broadcaster);
-        self::assertSame('title', $task->getDefaultBatchMode());
+        self::assertEqualsCanonicalizing([$path(1), $path(2), $path(3)], $task->filesKeptTogether()[0]);
         $batch = new \App\Tasks\Batch\Models\BatchContext(array_map(fn(int $number): TaskRunFile => $this->taskRunFile($path($number)), array_keys($back)));
 
         $task->processBatch($batch);
@@ -2249,6 +2610,7 @@ final class RenameFilesTest extends TestCase
     {
         $names = self::createStub(\App\Library\Rename\ShortenedFileNameRepository::class);
         $names->method('putBack')->willReturn(\App\Core\Models\Result::success());
+        $names->method('putBackTogether')->willReturn(\App\Core\Models\Result::success());
 
         return $names;
     }

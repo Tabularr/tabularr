@@ -1,7 +1,7 @@
 ---
 title: Check for Updates
 description: Check for Updates reads the release feed and records whether a newer version exists. It downloads and installs nothing.
-order: 55
+order: 56
 covers:
   - task:67c2f357
   - src/Tasks/System/UpdateCheckSystemTask.php
