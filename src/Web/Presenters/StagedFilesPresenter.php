@@ -47,7 +47,7 @@ use App\Web\Config\Icon;
  *
  * @phpstan-type StagedSubtitleView array{name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, size: string, missing: bool}
  * @phpstan-type StagedOutputView array{index: int, name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, answered: bool, placed: bool, editCues: bool, subtitles: list<StagedSubtitleView>}
- * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{added: bool, changed: bool, original: string, output: string, percent: string, diff: string, state: string, fill: float, tip: string}, acceptTip: string, outputs: list<StagedOutputView>, subtitleOutputs: list<array{name: string, format: string, viewUrl: string, compareUrl: string, editFileId: int, editStagedId: int, editTrack: int}>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool}
+ * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{added: bool, changed: bool, original: string, output: string, percent: string, diff: string, state: string, fill: float, tip: string}, acceptTip: string, outputs: list<StagedOutputView>, subtitleOutputs: list<array{name: string, format: string, viewUrl: string, compareUrl: string, editFileId: int, editStagedId: int, editTrack: int}>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool}
  * @phpstan-type StagedPageView array{
  *     totals: array{count: int, originals: string, outputs: string, change: string, state: string, replaces: bool, added: string},
  *     installing: int,
@@ -116,8 +116,8 @@ final class StagedFilesPresenter
             if ($row->report !== null) {
                 $row = $row->withReport(ReportFormatNames::shown($row->report, $friendlyLabels));
             }
-            [$label, $icon] = $this->task($row->taskKey);
-            $presented[] = $this->row($row, $label, $icon, isset($beingAccepted[$row->id]), $this->goesToTrash($row, $trashAnswers), isset($beingInstalled[$row->id]));
+            [$label] = $this->task($row->taskKey);
+            $presented[] = $this->row($row, $label, isset($beingAccepted[$row->id]), $this->goesToTrash($row, $trashAnswers), isset($beingInstalled[$row->id]));
         }
         $run = $query->job !== 0 ? ($runs[$query->job] ?? null) : null;
         // Originals, Outputs, and Change count only the rows that replace a file, and the files
@@ -236,7 +236,7 @@ final class StagedFilesPresenter
     }
 
     /** @return StagedRowView */
-    private function row(StagedOutput $row, string $label, string $icon, bool $accepting, bool $trashed, bool $installing = false): array
+    private function row(StagedOutput $row, string $label, bool $accepting, bool $trashed, bool $installing = false): array
     {
         $outputs = [];
         $partSubtitles = [];
@@ -292,7 +292,6 @@ final class StagedFilesPresenter
             'jobId'        => $row->jobId,
             'taskKey'       => $row->taskKey,
             'taskLabel'    => $label,
-            'taskIcon'     => $icon,
             'stagedAt'     => $row->stagedAt,
             'mediaFileId'  => $row->mediaFileId,
             'fileName'     => $sourceName,

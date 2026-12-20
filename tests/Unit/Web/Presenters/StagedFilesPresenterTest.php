@@ -580,7 +580,7 @@ final class StagedFilesPresenterTest extends TestCase
         self::assertSame(1, $model['runs'][0]['count']);
         self::assertSame('All runs', $model['filter']['runLabel']);
         $view = $model['rows'][0];
-        self::assertSame([8, 12, 'split', 'Split episodes', 'fa-film', '2026-10-01 10:00:00', 48, 'mkv', 3000, 1000, true, true], [$view['id'], $view['jobId'], $view['taskKey'], $view['taskLabel'], $view['taskIcon'], $view['stagedAt'], $view['mediaFileId'], $view['extension'], $view['originalBytes'], $view['outputBytes'], $view['hasChanges'], $view['accepting']]);
+        self::assertSame([8, 12, 'split', 'Split episodes', '2026-10-01 10:00:00', 48, 'mkv', 3000, 1000, true, true], [$view['id'], $view['jobId'], $view['taskKey'], $view['taskLabel'], $view['stagedAt'], $view['mediaFileId'], $view['extension'], $view['originalBytes'], $view['outputBytes'], $view['hasChanges'], $view['accepting']]);
         self::assertSame(['added' => false, 'changed' => true, 'original' => '2.93 KB', 'output' => '1,000 B', 'percent' => '33%', 'diff' => '−2 KB', 'state' => 'smaller', 'fill' => 33.3, 'tip' => ''], $view['size']);
         self::assertSame('Install the output over its original', $view['acceptTip']);
         self::assertSame([['text' => '3 parts', 'kind' => 'split'], ['text' => 'Needs a look', 'kind' => 'warn']], $view['tags']);
