@@ -72,6 +72,7 @@ final class TitleHistoryPresenter
         $beganAt = $began->getValue();
         $foundBefore = $beganAt !== null && $foundAt !== false && $foundAt < $beganAt;
         $labels = $this->labels($events->getValue());
+        $folders = new TitleFolderTimeline($titles->getValue(), $this->read($this->history->folderRows(array_keys($titles->getValue()))));
 
         $byParent = [];
         $top = [];
@@ -88,11 +89,11 @@ final class TitleHistoryPresenter
         $firstFolder = $title['path'];
         $seenPairs = [];
         foreach ($top as $event) {
-            $details = array_values(array_filter(array_map(fn(TitleEvent $child): string => $this->sentence($child, $titles->getValue(), $labels, '', $title['kind']), array_reverse($byParent[$event->id] ?? []))));
+            $details = array_values(array_filter(array_map(fn(TitleEvent $child): string => $this->sentence($child, $folders, $labels, $title['kind']), array_reverse($byParent[$event->id] ?? []))));
             $line = [
                 'id'         => $event->id,
                 'when'       => $this->dates->event($event->at),
-                'sentence'   => $this->sentence($event, $titles->getValue(), $labels, $newerFolder, $title['kind']),
+                'sentence'   => $this->sentence($event, $folders, $labels, $title['kind'], $newerFolder, $this->keptTitleThen($event, $top)),
                 'who'        => $this->who($event, $labels['jobs']),
                 'log'        => $event->jobId !== null && isset($labels['jobs'][$event->jobId]) ? $event->jobId : 0,
                 'details'    => $details,
@@ -136,6 +137,20 @@ final class TitleHistoryPresenter
     }
 
     /**
+     * The title that this title was merged into when `$event` happened, or null when it was merged
+     * into none then.
+     *
+     * @param list<TitleEvent> $events The title's own rows, newest first.
+     */
+    private function keptTitleThen(TitleEvent $event, array $events): ?int
+    {
+        $last = array_find($events, static fn(TitleEvent $earlier): bool => $earlier->id < $event->id
+            && in_array($earlier->action, [TitleEventAction::MergedInto, TitleEventAction::SplitFrom], true));
+
+        return $last !== null && $last->action === TitleEventAction::MergedInto ? $last->otherTitleId : null;
+    }
+
+    /**
      * The names the rows need, read once for all of them.
      *
      * @param list<TitleEvent> $events
@@ -172,10 +187,12 @@ final class TitleHistoryPresenter
     }
 
     /**
-     * The labels a read found, or none when it failed, which leaves the rows with their own words.
+     * What a read of names or folders found, by id, or nothing when it failed, which leaves the rows
+     * with their own words.
      *
-     * @param Result<array<int, string>> $read
-     * @return array<int, string>
+     * @template T
+     * @param Result<array<int, T>> $read
+     * @return array<int, T>
      */
     private function read(Result $read): array
     {
@@ -203,20 +220,25 @@ final class TitleHistoryPresenter
     }
 
     /**
-     * The row's sentence. `$newerFolder` is the folder the title moved to next, for a folder row,
-     * and `$titleKind` the dialog title's kind, which names its media manager.
+     * The row's sentence. `$titleKind` is the dialog title's kind, which names its media manager,
+     * and `$newerFolder` the folder the title moved to next, for a folder row. `$keptTitleId` is
+     * the title this one was merged into then.
      *
-     * @param array<int, array{title: string, year: ?int, path: string, kind: string, found_at: string, merged_into: ?int, live: bool}> $titles
+     * A merge and a split name the folder the other title had then, because a title merged into one
+     * whose folder took its name back has another folder since.
+     *
      * @param array{tags: array<int, string>, links: array<int, string>, episodes: array<int, string>, jobs: array<int, string>} $labels
      */
-    private function sentence(TitleEvent $event, array $titles, array $labels, string $newerFolder, string $titleKind): string
+    private function sentence(TitleEvent $event, TitleFolderTimeline $folders, array $labels, string $titleKind, string $newerFolder = '', ?int $keptTitleId = null): string
     {
         $value = Json::decodeArrayOrEmpty($event->value);
-        $other = $event->otherTitleId === null ? null : ($titles[$event->otherTitleId] ?? null);
-        $otherFolder = $other === null ? 'a title that was removed' : '“' . $other['path'] . '”';
+        $other = $event->otherTitleId === null ? null : $folders->folderAt($event->otherTitleId, $event->id);
+        $otherFolder = $other === null ? 'a title that was removed' : '“' . $other . '”';
 
         return match ($event->action) {
-            TitleEventAction::Folder => self::folderSentence($event->value, $newerFolder) . ($event->actor === TitleChangeCause::FOUND_LISTED ? self::listedSentence($titleKind) : ''),
+            TitleEventAction::Folder => $keptTitleId !== null && $folders->folderAt($keptTitleId, $event->id) === $newerFolder
+                ? self::tradeSentence($event->value, $newerFolder)
+                : self::folderSentence($event->value, $newerFolder) . ($event->actor === TitleChangeCause::FOUND_LISTED ? self::listedSentence($titleKind) : ''),
             TitleEventAction::Merged => 'Merged with the title that was at ' . $otherFolder . ', because ' . match (RowCast::string($value['evidence'] ?? null)) {
                 'away'    => 'its files were found here while their drive was away.',
                 'manager' => 'Sonarr, Radarr, or Lidarr lists it here.',
@@ -241,6 +263,15 @@ final class TitleHistoryPresenter
                 . (RowCast::int($value['h'] ?? null) === 1 ? '” hidden on this title.' : '”.'),
             TitleEventAction::EpisodeMatch => self::episodeSentence($value, $labels['episodes']),
         };
+    }
+
+    /**
+     * What happened to a merged title's folder when the title it was merged into took the name
+     * back: that title's earlier folder went to this one, and nothing was renamed for this one.
+     */
+    private static function tradeSentence(string $old, string $new): string
+    {
+        return 'The title this one was merged into took back the folder “' . $old . '”, so this one has the folder that title left, “' . $new . '”.';
     }
 
     private static function folderSentence(string $old, string $new): string

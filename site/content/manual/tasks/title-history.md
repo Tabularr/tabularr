@@ -26,7 +26,7 @@ Tabularr keeps a title's history since the update that added it. A title Tabular
 
 | A line about | Says |
 |---|---|
-| The folder | That the folder was renamed or moved, with its old and new name. A folder that a task renamed or moved names the task, such as "By Rename Title Folders to Match Media Manager", with *View Log* for its run, the moves it asked Sonarr, Radarr, or Lidarr for included. A folder that you, Sonarr, Radarr, or Lidarr moved on its own says "Found by Library Scan", with *View Log* for the scan that found it at its new place, and says that Sonarr, Radarr, or Lidarr lists the title at the new folder when it does. An album whose artist folder was renamed is found as a new title instead, and its history says it was merged with the title at the old folder |
+| The folder | That the folder was renamed or moved, with its old and new name. A folder that a task renamed or moved names the task, such as "By Rename Title Folders to Match Media Manager", with *View Log* for its run, the moves it asked Sonarr, Radarr, or Lidarr for included. A folder that you, Sonarr, Radarr, or Lidarr moved on its own says "Found by Library Scan", with *View Log* for the scan that found it at its new place, and says that Sonarr, Radarr, or Lidarr lists the title at the new folder when it does. An album whose artist folder was renamed is found as a new title instead, and its history says it was merged with the title at the old folder. A title that was merged into another says when that title took back its folder name, as [below](#merges-and-split-apart) says |
 | A merge | That another title's files moved into this title's folder, so Tabularr made the two one title, as [below](#merges-and-split-apart) says. A merge that a scan made says "Found by Library Scan", with *View Log* for that scan |
 | A split | That a merge was undone, and which title it gave back. A split that a scan made, because files came back, says "By Library Scan", with *View Log* for that scan |
 | A tag | Which tag was turned on or off, by you or by Tabularr for you, as a merge does. Tags that Sonarr, Radarr, or a media server sets are not listed, because Tabularr reads them again on every sync |
@@ -59,3 +59,5 @@ The merge's line lists what came along. *Split Apart* undoes it, and asks first:
 - Tabularr does not merge the two again
 
 {task:df67aee3} then reads the title again in the background. A split you made shows *Merge Again*, which makes the two one title again while the old title still has no files. When files come back to the old folder, Tabularr splits the merge by itself.
+
+When the folder gets its old name back, as when {task:dc7f9e6d} renames a folder you had renamed by hand, the title that holds the files takes the old folder again. The title that was merged into it then has the folder the files just left, because two titles cannot share one. *Split Apart* still gives both titles back.

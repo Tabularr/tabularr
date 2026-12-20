@@ -27,8 +27,8 @@ use Override;
  * a changed line, and an emptied file, and lists each file under the episode its line gives (Plex
  * 1.43.6.11212, 2026-12-16). A forced library scan gave the same and queued a metadata refresh of
  * every show of the section, so it is never sent. The library scan leaves through
- * {@see PlexFolderRefresh}, so a series folder that is a library's own folder, or holds one, is not
- * scanned.
+ * {@see PlexFolderRefresh}, so a library whose own folder is the series folder, or lies inside it, is
+ * not asked, while every other library that holds the series is.
  */
 final class PlexPlexmatchReader implements PlexmatchReader
 {

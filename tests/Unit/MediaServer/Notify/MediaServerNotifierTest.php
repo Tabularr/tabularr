@@ -168,13 +168,18 @@ final class MediaServerNotifierTest extends TestCase
         self::assertSame(['C:/media/Show' => LibraryScanAnswer::ConnectionOff], $this->askToScan([], $show));
         self::assertSame(['C:/media/Show' => LibraryScanAnswer::NotOnLibraryPath], $this->askToScan([$jellyfin], $show, path: new LibraryPath('C:/media', 'series', 1, null, false, ['plex'])));
         self::assertSame(
-            ['C:/media/Show' => LibraryScanAnswer::Sent, 'C:/media/Alone' => LibraryScanAnswer::WholeLibrary],
+            ['C:/media/Show' => LibraryScanAnswer::Sent, 'C:/media/Alone' => LibraryScanAnswer::Sent],
             $this->askToScan([$jellyfin], ['C:/media/Show', 'C:/media/Alone'], ['/srv/media/Alone']),
+            'A library over one title is sent one library scan at the end of the run.',
         );
         self::assertSame(['C:/media/Show' => LibraryScanAnswer::NoLibrary], $this->askToScan([$this->connection('plex', 'plex')], $show, id: 'plex'));
-        // Plex is asked for the library whose own folder the series is, and not for the one that holds
-        // every series, which goes on showing the old file names (818, guest 1572).
-        self::assertSame(['C:/media/Show' => LibraryScanAnswer::WholeLibrary], $this->askToScan([$this->connection('plex', 'plex')], $show, id: 'plex', sections: ['/srv/media', '/srv/media/Show']));
+        // Plex is asked in the library whose own folder the series is and in the one that holds every
+        // series (824, guest 1580).
+        $plex = [$this->connection('plex', 'plex')];
+        self::assertSame(['C:/media/Show' => LibraryScanAnswer::Sent], $this->askToScan($plex, $show, id: 'plex', sections: [['/srv/media'], ['/srv/media/Show']]));
+        // A Plex library can have one folder inside another, and then the series folder between them is
+        // not asked for in it, whatever the other libraries are asked.
+        self::assertSame(['C:/media/Show' => LibraryScanAnswer::HoldsLibraryFolder], $this->askToScan($plex, $show, id: 'plex', sections: [['/srv/media', '/srv/media/Show/Season 01'], ['/srv']]));
         self::assertSame(['C:/media/Show' => LibraryScanAnswer::Refused], $this->askToScan([$jellyfin], $show, answer: Result::runtimeFailure('HTTP 500')->withFailureReason(ConnectionFailure::ServiceError)));
         self::assertSame(['C:/media/Show' => LibraryScanAnswer::ServerAway], $this->askToScan([$jellyfin], $show, answer: Result::runtimeFailure('refused')->withFailureReason(ConnectionFailure::Refused)));
         // A title that is new to the server is reached by the one library scan at the end of the run.
@@ -188,10 +193,10 @@ final class MediaServerNotifierTest extends TestCase
      * @param list<string> $titles
      * @param list<string> $folders the library folders of the Jellyfin server
      * @param Result<mixed>|null $answer what the Jellyfin server answers
-     * @param list<string> $sections the own folder of each Plex library
+     * @param list<list<string>> $sections the own folders of each Plex library
      * @return array<string, \App\MediaServer\Notify\LibraryScanAnswer>
      */
-    private function askToScan(array $connections, array $titles, array $folders = ['/srv/media'], ?Result $answer = null, ?LibraryPath $path = null, string $id = 'jellyfin', array $sections = ['/srv/other']): array
+    private function askToScan(array $connections, array $titles, array $folders = ['/srv/media'], ?Result $answer = null, ?LibraryPath $path = null, string $id = 'jellyfin', array $sections = [['/srv/other']]): array
     {
         [$notifier, $plex, $server] = $this->notifier(
             $connections,
@@ -200,7 +205,7 @@ final class MediaServerNotifierTest extends TestCase
             held: ['C:/media/Show' => 'series', 'C:/media/Alone' => 'series'],
         );
         $plex->method('getSections')->willReturn(Result::successWithArray(array_map(
-            static fn(int $number, string $folder): array => ['key' => (string) ($number + 7), 'Location' => [['path' => $folder]]],
+            static fn(int $number, array $folders): array => ['key' => (string) ($number + 7), 'Location' => array_map(static fn(string $folder): array => ['path' => $folder], $folders)],
             array_keys($sections),
             $sections,
         )));

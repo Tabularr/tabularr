@@ -94,6 +94,9 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
     /** @var list<array{string, string}> Each stored-path move, old then new. */
     private array $storedMoves = [];
 
+    /** @var array<string, array{live_files: int, titles: int, library_paths: int}> The rows the library holds at a path for a move from a folder, as "<path> from <folder>". */
+    private array $merged = [];
+
     /** @var array<string, array{live_files: int, titles: int, library_paths: int}> The rows the library holds at a path, by that path. */
     private array $standing = [];
 
@@ -254,6 +257,26 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
         self::assertDirectoryExists($this->title . '/Season 1');
         self::assertDirectoryDoesNotExist($this->root . '/Show (2020) {tvdb-81189}');
         self::assertSame([], $this->storedMoves);
+    }
+
+    /**
+     * The library is asked what stands at the new name for a move of this folder, so a title merged
+     * into this one that still has the name does not hold the folder up, for the title folder and for
+     * a season folder.
+     */
+    public function testANameOnlyAMergedTitleOfTheSameTitleHoldsIsFree(): void
+    {
+        $new = $this->root . '/Show (2020) {tvdb-81189}';
+        $none = ['live_files' => 0, 'titles' => 0, 'library_paths' => 0];
+        $this->standing = [$new => ['titles' => 1] + $none, $this->title . '/Season 01' => ['titles' => 1] + $none];
+        $this->merged = [$new . ' from ' . $this->title => $none, $this->title . '/Season 01 from ' . $this->title . '/Season 1' => $none];
+        $file = self::file($this->title . '/Season 1/Show - S01E01.mkv');
+        $batch = new BatchContext([$file]);
+
+        $this->task(seasons: true)->processBatch($batch);
+
+        self::assertFalse($batch->getOutcome($file)?->isFailed());
+        self::assertDirectoryExists($new . '/Season 01');
     }
 
     /** A season folder name the library still holds files under fails the title the same way. */
@@ -672,7 +695,7 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
             }
         };
         $stored = $this->createStub(MediaLocationMoveRepository::class);
-        $stored->method('conflictsUnder')->willReturnCallback(fn(string $prefix): Result => Result::successWithArray($this->standing[$prefix] ?? ['titles' => 0, 'live_files' => 0, 'library_paths' => 0], 'counted'));
+        $stored->method('conflictsUnder')->willReturnCallback(fn(string $prefix, string $movingFrom = ''): Result => Result::successWithArray($this->merged[$prefix . ' from ' . $movingFrom] ?? $this->standing[$prefix] ?? ['titles' => 0, 'live_files' => 0, 'library_paths' => 0], 'counted'));
         $stored->method('rewrite')->willReturnCallback(function (MediaLocationMove $move): Result {
             $this->storedMoves[] = [$move->oldPrefix, $move->newPrefix];
 
