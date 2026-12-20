@@ -113,7 +113,7 @@ final class FileChangeClassifierTest extends TestCase
         // per run, forever.
     }
 
-    private function classifier(?MediaFileRepository $repo = null): FileChangeClassifier
+    private function classifier(?MediaFileRepository $repo = null, ?\App\Library\Rename\UnfinishedTradeFiles $trades = null): FileChangeClassifier
     {
         return new FileChangeClassifier(
             self::createStub(LoggerInterface::class),
@@ -124,7 +124,24 @@ final class FileChangeClassifierTest extends TestCase
             new ResultHandler($this->resultLogger),
             new DirectoryNameIndex(),
             self::titleMakingFileRule(),
+            $trades,
         );
+    }
+
+    /** A file met at the path of another one while the two trade file names is not read, restored, or registered, and one that left after the walk is not reported. */
+    public function testAFileOfAnUnfinishedTradeIsLeftAsItIs(): void
+    {
+        $owed = new \Tests\Support\Library\OwedNameTradesFactory();
+        $gone = $this->tempDir . '/S01E02.mkv';
+        self::assertTrue($owed->repository->write([
+            new \App\Library\Rename\NameTradeMember($this->file, $gone),
+            new \App\Library\Rename\NameTradeMember($gone, $this->file),
+        ], new \App\Core\Process\ProcessIdentity(42, 'mark'), 1)->isSuccess());
+        $this->repo->expects($this->never())->method('findLiveFileByPath');
+        $this->lifecycleRepo->expects($this->never())->method('tryRestoreDeletedFile');
+        $classifier = $this->classifier(trades: $owed->files());
+
+        self::assertSame([FileClass::InTrade, FileClass::InTrade], [$classifier->classify($this->file)->class, $classifier->classify($gone)->class]);
     }
 
     #[DataProvider('relocationHashes')]

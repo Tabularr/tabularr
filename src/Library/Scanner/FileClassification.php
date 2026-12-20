@@ -39,6 +39,12 @@ final readonly class FileClassification
         return new self(FileClass::Unanswered, reason: $reason);
     }
 
+    /** A file of a trade of names that is not finished, whose row the run or the finisher moves. */
+    public static function inTrade(): self
+    {
+        return new self(FileClass::InTrade);
+    }
+
     public static function fastPath(): self
     {
         return new self(FileClass::FastPath);

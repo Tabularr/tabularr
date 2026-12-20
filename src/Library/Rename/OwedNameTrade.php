@@ -205,26 +205,27 @@ final readonly class OwedNameTrade
     }
 
     /**
-     * Every path the trade reads or moves, which no other run works on meanwhile.
+     * Every path the trade reads, moves, or gives, which no other run and no library scan works on
+     * meanwhile.
      *
      * @return list<string>
      */
     public function paths(): array
     {
-        $paths = [];
+        $paths = [...array_values($this->planned), ...array_values($this->back), ...array_values($this->ended->at ?? [])];
+        $moves = array_merge([], ...array_values($this->ended->sidecars ?? []));
         foreach ($this->members as $member) {
-            $paths[] = $member->oldPath;
-            $paths[] = $member->newPath;
-            foreach ($member->beside ?? [] as $move) {
-                $paths[] = $move->oldPath;
-                $paths[] = $move->newPath;
-            }
+            array_push($paths, $member->oldPath, $member->newPath);
+            array_push($moves, ...$member->beside ?? [], ...$member->expected);
+        }
+        foreach ($moves as $move) {
+            array_push($paths, $move->oldPath, $move->newPath);
         }
         foreach ($this->asides as $aside) {
             $paths[] = $aside->home;
             $paths[] = $aside->aside;
         }
 
-        return array_values(array_unique($paths));
+        return array_values(array_unique(array_filter($paths, static fn(string $path): bool => $path !== '')));
     }
 }

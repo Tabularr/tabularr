@@ -184,6 +184,8 @@ final class LibraryDefinitions
             \App\Library\Scanner\ScanChangeAbsorber::class => autowire()
                 ->constructorParameter('nfoReadPass', get(\App\Nfo\Scan\NfoReadPass::class))
                 ->constructorParameter('emptiedTitleHandover', get(\App\Library\Identity\EmptiedTitleHandover::class)),
+            \App\Library\Scanner\FileChangeClassifier::class => autowire()
+                ->constructorParameter('unfinishedTrades', get(\App\Library\Rename\UnfinishedTradeFiles::class)),
             ScannedFilePipeline::class => autowire()
                 ->constructorParameter('mediaFileReleaseRepository', get(MediaFileReleaseRepository::class))
                 ->constructorParameter('nfoWalkFactory', get(\App\Nfo\Scan\NfoWalkFactory::class))
@@ -193,7 +195,8 @@ final class LibraryDefinitions
                 ->constructorParameter('owedHandovers', get(\App\Library\Identity\OwedHandoverRepository::class))
                 ->constructorParameter('fileNameIndexPause', get(\App\Library\Scanner\FileNameIndexPause::class))
                 ->constructorParameter('renumberedAnswers', get(\App\MetadataProvider\EpisodeMap\RenumberedFileAnswers::class))
-                ->constructorParameter('stillWritten', get(\App\Library\FileUse\FileStillWritten::class)),
+                ->constructorParameter('stillWritten', get(\App\Library\FileUse\FileStillWritten::class))
+                ->constructorParameter('unfinishedTrades', get(\App\Library\Rename\UnfinishedTradeFiles::class)),
             // The walk writes the library path it is in where the background runner reads it.
             \App\Library\Scanner\ScanWalkRecord::class => static fn(): \App\Library\Scanner\ScanWalkRecord => new \App\Library\Scanner\ScanWalkRecord(
                 AppDataRoot::runtimeDir() . '/' . \App\Library\Scanner\ScanWalkRecord::DIRECTORY,

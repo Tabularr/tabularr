@@ -1412,9 +1412,32 @@ All notable changes to this project are documented here. The format follows
   each and left both with their old names. Files that trade names, two or more, are now each renamed
   once through Sonarr or Radarr, and their subtitles and other sidecars stay with their videos. The
   subtitles, NFO files, and images that Sonarr deletes when it moves a file to another episode are
-  kept. When a file outside the run has the name, the task says so and waits for nothing, and when a
-  run is stopped in the middle, the next run of a task that changes files gives each file its name.
-  Rename Files in Media Manager has Undo Rename now.
+  kept. When a file outside the run has the name, the task says so and waits for nothing. Rename Files
+  in Media Manager has Undo Rename now.
+- **Processing — Every rename lets files trade names.** When two files each take the name the other
+  one has, or more files take each other's names in a ring, Rename Files to Episode Order, Rename from
+  Template, and Bulk Rename left them with their old names, and the Bulk Rename dialog marked them as
+  a conflict. Each file now gets its new name in one run, with its subtitles, NFO file, images, and
+  folders beside it, and Undo Rename gives every old name back. When one of the files cannot be
+  renamed, all of them keep their names, and the report says which file stopped them and why. Bulk
+  Rename marks only a real conflict, and List mode gives such files the names you typed, without a
+  number, while Auto Resolve Conflicting Names is on.
+- **Tasks — A rename that stopped in the middle finishes by itself.** When Tabularr, its service, or
+  the computer stopped while files traded names, or between a video and its subtitles, a video could
+  wait in a hidden folder, missing in Sonarr, Radarr, and every media server, until you ran a task
+  that changes files. The new system task Finish Stopped Renames now gives those files their names
+  within about a minute, at the next start or while Tabularr runs, and your media servers get a
+  library scan of the folder. A library scan of Tabularr that runs in between leaves those files as
+  they are. When the task cannot finish, such as while the disk is away, the Status page names the
+  file, the folder it waits in, and what you can do, and Tabularr tries again by itself.
+- **Tasks — A task stopped in the middle of a move on an NFS share is followed up right.** An NFS
+  share can show a file under its old name for more than a minute after the task that renamed it was
+  killed. In that time, Undo Rename left the file with its new name, Restore said the file could not
+  be moved although it was back, the trash did not list a file that was in it, and Reject could delete
+  a part of joined episodes that had no other copy. Each now asks the folder which files it holds.
+- **Connections — Recent Requests names every episode Plex asked about.** A request for a file of
+  several episodes named only the first of them, and now reads as the Media table does, such as
+  S02E18-E19. A request from before the update still names the first.
 - **Library — An episode counts as removed only while no file holds it.** When a file of two episodes
   was replaced by a file of one of them, List Library File History and the exported library list
   no longer listed the other episode, and when both came back in a file each, they still listed the

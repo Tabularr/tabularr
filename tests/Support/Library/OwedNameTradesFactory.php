@@ -18,6 +18,7 @@ use App\Library\Rename\NameTrades;
 use App\Library\Rename\OwedNameTradeRepository;
 use App\Library\Rename\OwedRenameRows;
 use App\Library\Rename\ShortenedFileNameRepository;
+use App\Library\Rename\UnfinishedTradeFiles;
 use App\MediaManager\UnfinishedManagerRenames;
 use App\Tasks\Batch\Processors\StoppedMoveLibraryRows;
 use App\Tasks\Batch\Processors\StoppedNameTrades;
@@ -71,6 +72,12 @@ final class OwedNameTradesFactory
         $fileTransfer ??= FileTransferFactory::sameDevice();
 
         return new RecordedTrades($this->trades($fileTransfer), $fileTransfer, FileTransferFactory::sidecarFiles(), new ResultHandler(new SpyLogger()));
+    }
+
+    /** What a library scan asks about the files of these trades. */
+    public function files(): UnfinishedTradeFiles
+    {
+        return new UnfinishedTradeFiles($this->repository, new ResultHandler(new SpyLogger()));
     }
 
     /** A service of its own, for a test that does not read what was written down. */

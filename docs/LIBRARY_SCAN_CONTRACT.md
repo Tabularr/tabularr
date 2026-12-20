@@ -3555,6 +3555,19 @@ A scan of the same folder made while the write goes on leaves the file again, so
 on a file copied in place for eight minutes queues a Scan & Update at each check of its rows, as
 before, and each one keeps the row where each one gave a new row before.
 
+## Files that trade names are left as they are
+
+While files trade names, one of them waits in a hidden folder and another can be at its path, so a
+library scan that took the disk as it is then would mark a waiting file missing and register a file
+under the number of another one. The same holds between a stop in the middle of a trade and Finish
+Stopped Renames, which gives every file a name. A scan therefore asks `UnfinishedTradeFiles` after it
+read the disk, and leaves every path that an unfinished trade names, the sidecars and the folders
+beside the videos included. `FileChangeClassifier` answers `FileClass::InTrade` for such a file it
+meets, and the missing files pass leaves out such a row before it asks the disk. The run or the
+finisher moves the records itself once each file has its name, so no library scan is owed for them.
+The rows are read again for every file that is new or changed and once for the missing files, because
+a trade can begin or end while a scan runs.
+
 ## A file without a title
 
 A picture or an nfo in a music library's artist folder has no title, as
