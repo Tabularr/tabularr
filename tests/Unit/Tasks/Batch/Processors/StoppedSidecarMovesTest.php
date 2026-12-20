@@ -569,6 +569,49 @@ final class StoppedSidecarMovesTest extends TestCase
     }
 
     /**
+     * A run can be stopped after Sonarr renamed one video of a trade and before its subtitle followed, which
+     * leaves a row of the subtitle beside the trade's. The subtitle is moved first, so the name it has is free
+     * for the other video's, and no library row follows until the trade has ended, because the library still
+     * lists the other video at the new path.
+     */
+    public function testTheSubtitleOfAVideoInAStoppedTradeMovesFirstAndTheLibraryFollowsTheTrade(): void
+    {
+        $stem = fn(int $number): string => $this->folder . '/Show - S01E0' . $number;
+        $this->files(['Show - S01E01.mkv', 'Show - S01E01.en.srt', 'Show - S01E02.mkv', 'Show - S01E02.en.srt']);
+        $subtitle = static fn(int $from, int $to): SidecarMove => new SidecarMove($stem($from) . '.en.srt', $stem($to) . '.en.srt');
+        $this->trades = new OwedNameTradesFactory();
+        $transfer = FileTransferFactory::stoppingAfterMoves(3);
+        try {
+            $carried = $this->trades->trades($transfer)->carryOut(
+                [new NameTradeMember($stem(1) . '.mkv', $stem(2) . '.mkv', false, expected: [$subtitle(1, 2)]), new NameTradeMember($stem(2) . '.mkv', $stem(1) . '.mkv', false, expected: [$subtitle(2, 1)])],
+                static fn(): Result => $transfer->rename($stem(2) . '.mkv', $stem(1) . '.mkv'),
+            );
+            self::assertTrue($carried->isFailure(), 'The run goes on.');
+            // @phpstan-ignore catch.swallowedException (the throw stands in for a process that ends at this step)
+        } catch (\RuntimeException $stop) {
+            self::assertStringContainsString('The run stopped', $stop->getMessage());
+        }
+        $this->tradeHasNoProcess();
+        $this->writtenDown('Show - S01E02', 'Show - S01E01', ['.en.srt'], byMediaManager: true);
+        $rows = self::createMock(StoppedMoveLibraryRows::class);
+        $rows->expects(self::never())->method('follow');
+        $rows->expects(self::once())->method('followAll')->with([
+            $stem(1) . '.mkv' => $stem(2) . '.mkv',
+            $stem(2) . '.mkv' => $stem(1) . '.mkv',
+            $stem(1) . '.en.srt' => $stem(2) . '.en.srt',
+            $stem(2) . '.en.srt' => $stem(1) . '.en.srt',
+        ])->willReturn([]);
+
+        $this->recovery(libraryRows: $rows)->finish();
+
+        foreach ([1 => 2, 2 => 1] as $from => $to) {
+            self::assertSame('Show - S01E0' . $from . '.mkv', file_get_contents($stem($to) . '.mkv'));
+            self::assertSame('Show - S01E0' . $from . '.en.srt', file_get_contents($stem($to) . '.en.srt'));
+        }
+        self::assertSame(0, $this->trades?->count());
+    }
+
+    /**
      * A run of a trade that ended in error left its rows, a pass that finished it was stopped before its
      * row went, and the next pass moves no library row a second time while it still tells the connections.
      */

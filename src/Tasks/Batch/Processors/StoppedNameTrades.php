@@ -84,6 +84,22 @@ class StoppedNameTrades
         }
     }
 
+    /**
+     * The path each file of every unfinished trade had before it.
+     *
+     * @return list<string>
+     */
+    public function members(): array
+    {
+        $rows = $this->owedTrades->all()->log($this->resultHandler, __METHOD__);
+        $paths = [];
+        foreach ($rows->isSuccess() ? $rows->getValue() : [] as $trade) {
+            array_push($paths, ...($trade->isHoldAlone() ? [] : array_column($trade->members, 'oldPath')));
+        }
+
+        return $paths;
+    }
+
     /** Where the files of the trade are once as much of it is done as can be done now. */
     private function endOf(OwedNameTrade $trade): NameTradeEnd
     {

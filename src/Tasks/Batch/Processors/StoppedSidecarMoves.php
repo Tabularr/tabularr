@@ -93,6 +93,7 @@ class StoppedSidecarMoves
         $this->listed = [];
         $pass = $this->pass = $this->newPass($dueOnly);
         $self = null;
+        $inTrades = $this->nameTrades->members();
         $rows = $this->owedMoves->all()->log($this->resultHandler, __METHOD__);
         foreach ($rows->isSuccess() ? $rows->getValue() : [] as $owed) {
             // A run that is still at work moves its own sidecars, so this run leaves its files be.
@@ -112,7 +113,7 @@ class StoppedSidecarMoves
                 $this->leaveHeldOut($owed);
                 continue;
             }
-            $why = $this->carryOn($owed);
+            $why = $this->carryOn($owed, in_array($owed->videoPath, $inTrades, true));
             if ($why === null) {
                 $pass->ends[] = function () use ($owed): void {
                     $this->owedMoves->rows->delete($owed->id)->log($this->resultHandler, __METHOD__);
@@ -283,15 +284,17 @@ class StoppedSidecarMoves
     /**
      * Moves the sidecars of one row that are still owed a move, and has the library, the run's own
      * records, and the connections follow. Gives why the row is not finished, or null when it is. It is
-     * not when it waits, as {@see stateOf()} says, or when a sidecar could not be moved.
+     * not when it waits, as {@see stateOf()} says, or when a sidecar could not be moved. Where the video is
+     * in a trade of names, `$isInTrade`, the trade has them follow once every file of it has its name,
+     * because the library lists another of its files at the video's new path until then.
      */
-    private function carryOn(OwedSidecarMoves $owed): ?string
+    private function carryOn(OwedSidecarMoves $owed, bool $isInTrade): ?string
     {
         $state = $this->stateOf($owed);
         if ($state['state'] !== 'move') {
             return $state['state'] === 'stay' ? null : $state['why'];
         }
-        $fact = $this->libraryRows->follow($owed->videoPath, $owed->newVideoPath);
+        $fact = $isInTrade ? null : $this->libraryRows->follow($owed->videoPath, $owed->newVideoPath);
         $facts = $fact === null ? [] : [$fact];
         $made = [];
         $landed = 0;
@@ -321,6 +324,9 @@ class StoppedSidecarMoves
             $this->logger->info('Moved ' . LogText::path($move->oldPath) . ', which a stopped run left at the old name of its video, to ' . LogText::path($move->newPath) . ' beside the video.', LogCategory::forClass(self::class));
             $made[] = $move;
             $landed++;
+        }
+        if ($isInTrade) {
+            return $why;
         }
         $this->recordForUndo($owed, $made);
         // The stopped run told no connection of the video's move, nor of any sidecar's.
