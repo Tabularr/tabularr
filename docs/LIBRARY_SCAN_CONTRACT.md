@@ -1694,10 +1694,10 @@ server holds its title, other than a Jellyfin movie, and the folder is still the
 whole library that the scan sends at its end, because they reach such a folder only through their
 whole library. Both sets count toward the
 notification storm cap, which each server counts over the folders of every connection to it, and dry
-runs send nothing. A title folder that is a server library's own folder is never asked for on its
-own, by this or by the follow-up read below, because a library scan of it walks the whole library,
-so its changes reach the server only through the one library scan of the whole library that the
-run sends at its end, as MEDIA_SERVERS.md "No request reads a whole library" says.
+runs send nothing. A title folder that is a server library's own folder reaches that library through
+the one library scan of that folder that the run sends at its end, by this and by the follow-up read
+below, and every other library of the server that holds the title reads it as any title's folder, as
+MEDIA_SERVERS.md "No request reads a whole library" says.
 A title whose only changed files are NFO files or images, `ScanState::sidecarOnlyTitlePaths()`,
 takes no room under the cap, and neither does a source folder whose only files that left are NFO
 files or images, because `ScanState::noteTitleMove()` keeps the kind of each moved file. Jellyfin and Emby give it a cap of its own, past which it is left

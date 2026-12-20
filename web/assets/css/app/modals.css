@@ -881,6 +881,12 @@
     border-top: 0;
 }
 
+/* A section of a narrow column of buttons, whose own gap sets it apart from the one before it. */
+.modal-form-section--tight {
+    margin-top: 0;
+    padding-top: var(--space-3);
+}
+
 /* A section with no heading is the rule alone, for a break that needs no name. */
 .modal-form-section:empty {
     margin-top: var(--space-4);

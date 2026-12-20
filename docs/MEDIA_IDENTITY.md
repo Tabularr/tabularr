@@ -768,7 +768,9 @@ The title that holds the files is kept, and the other is marked `merged_into_id 
 The kept title's folder and live files do not move, so `media_titles.title_path` stays unique and
 no lookup by folder needs to know about merges, and the scan that merges is the scan that places
 files on the kept title, so nothing it holds goes stale. The merged title keeps its own folder,
-the gone one, and its own rows. In one transaction, `TitleMerge`:
+the gone one, and its own rows, until the kept title takes that folder back, as
+[A folder that takes back a name its title left](#a-folder-that-takes-back-a-name-its-title-left)
+says. In one transaction, `TitleMerge`:
 
 1. Moves every file row of the merged title onto the kept title's item for the same episode,
    track, part, or extra, found or created by the scan's rules, so each item's history runs from
@@ -843,6 +845,46 @@ whose newest merge or split is not a person's Split Apart, and a Merge Again tha
 the two kept apart. Tabularr splits a merge by itself when a live file appears in the merged title's
 own folder, because the evidence that merged it is gone, and keeps nothing apart then. That split runs
 inside a scan, which deletes no identity, so it leaves the empty items.
+
+### A folder that takes back a name its title left
+
+A folder renamed by hand gives a new title, and the old title merges into it, so the old folder name
+is then held only by the merged title, whose folder is gone from the disk. When the folder takes that
+name again, the two titles trade their folders: the kept title gets the name back, and the merged
+title gets the folder that the kept title leaves, `MediaLocationMoveRepository::withMergedTitlesAside()`.
+
+- The merged title cannot keep its folder, because `media_titles.title_path` is unique and is never
+  empty, and it needs a folder, because a file that comes back there is what shows that the merge was
+  wrong. The folder the kept title leaves is the one to give it: it is free, because everything in it
+  moves, it is gone from the disk, and it held the same files.
+- A library scan after the rename finds the live files at the kept title's folder, so it splits
+  nothing. A file that comes back at the folder left splits the merge, as it does for any merged title.
+- Split Apart and Merge Again give both titles back as before, because each reads the file rows and
+  the titles by their IDs. After Split Apart the kept title has the folder on the disk, and the merged
+  one the gone folder it was given, with its own file rows, whose stored paths keep the folder the
+  files had.
+- The Title History has one folder row for each of the two. The kept title's says that its folder was
+  renamed. The merged title's says "The title this one was merged into took back the folder", with both
+  folders, because nothing was renamed for it. The sentence of a merge or a split names the folder the
+  other title had then, which `TitleFolderTimeline` reads from the folder rows.
+- Only a title merged into one that moves counts, whether directly or through later merges.
+  `MediaLocationMoveRepository::conflictsUnder()` counts every other title, live file, and library
+  path that stands at the new folder, so the name stays taken, and a folder on the disk refuses the
+  rename before the stored paths are read.
+- Every caller that asks what stands at a folder names the folder that moves: Rename Title Folders
+  from Template for the title folder and for each season folder, the rename tasks' follow of a moved
+  folder (`MovedTitleFolder`), a folder that Sonarr, Radarr, or Lidarr renamed back
+  (`MovedTitleClaims`), and Change Media Location, where a library moves back to a location that
+  merged titles of its own still name. A movie, a series, and an album each meet it as a title folder.
+  A season folder meets it where a folder was a title of its own before, as after a changed title
+  depth.
+- A folder that a person renames back by hand ends the same way after a library scan, with the two
+  roles traded: the files come back to the merged title's folder, which splits the merge, and the
+  title at the folder that emptied merges into the one that holds the files.
+
+A path that an earlier rename left, such as the target of a saved schedule, leads to the title that
+holds the files now: `TitleHistoryRepository::foldersNow()` follows a merged title to the kept one,
+and answers nothing for a folder that the kept title has again.
 
 V331 drops `media_title_move_pairs`, which held the pairs Metadata Matches offered before. The pairs
 a person kept apart with Keep Both are copied to `media_title_split_choices`. A pair still waiting is

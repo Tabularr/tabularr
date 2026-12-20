@@ -10,6 +10,7 @@ use App\Core\Utils\DateFormatter;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
+use App\Library\Libraries\Location\MediaLocationMoveRepository;
 use App\Library\TitleHistory\TitleChangeCause;
 use App\Library\TitleHistory\TitleHistory;
 use App\Library\TitleHistory\TitleHistoryRepository;
@@ -130,6 +131,39 @@ final class TitleHistoryPresenterTest extends LibraryMutationDatabaseTest
             ],
             $lines(),
         );
+    }
+
+    /**
+     * A title whose folder takes back the name of the title merged into it trades folders with it, so
+     * the kept title's history says its folder was renamed and the merged one's says what happened to
+     * its folder. A merge and a split name the folder the other title had when they were made.
+     */
+    public function testAFolderThatTakesBackANameSaysWhatHappenedToBothTitles(): void
+    {
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (1, 'A', '/m/A', 'movie', 'now', 'now'), (2, 'A', '/m/A X', 'movie', 'now', 'now')");
+        $this->exec('UPDATE media_titles SET merged_into_id = 2 WHERE id = 1');
+        $moves = new MediaLocationMoveRepository($this->main, $this->logger, new SqliteRunnerFactory());
+        self::assertTrue($moves->withMergedTitlesAside('/m/A X', '/m/A', function (): Result {
+            $this->moveFolder(2, '/m/A', null);
+
+            return Result::success();
+        })->isSuccess());
+        $this->exec('UPDATE media_titles SET merged_into_id = NULL WHERE id = 1');
+        $this->moveFolder(1, '/m/A Y', null);
+        $sentences = fn(int $id): array => array_column($this->presenter()->model($id)->getValue()['lines'], 'sentence');
+
+        self::assertSame([
+            'Split apart from the title at “/m/A X”.',
+            'Folder renamed from “A X” to “A”.',
+            'Merged with the title that was at “/m/A”, because every file it still had moved here.',
+        ], $sentences(2));
+        self::assertSame([
+            'Folder renamed from “A X” to “A Y”.',
+            'Split apart from the title at “/m/A”.',
+            'The title this one was merged into took back the folder “/m/A”, so this one has the folder that title left, “/m/A X”.',
+            'Merged into the title at “/m/A X”.',
+        ], $sentences(1));
+        self::assertSame('/m/A', $this->presenter()->model(1)->getValue()['firstFolder']);
     }
 
     /**

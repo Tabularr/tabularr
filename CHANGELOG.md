@@ -474,7 +474,10 @@ All notable changes to this project are documented here. The format follows
   and they follow again when you press Play or move the video. A click on a row brings its box into
   view on the waveform, and a click on a box brings its row into view in the table. The new Auto
   Scroll switch turns the scrolling off, and Tabularr remembers it. The buttons of Edit Cues stand
-  beside the video, so the waveform and the table have more of the dialog's height.
+  in named groups beside the video, so the waveform and the table have more of the dialog's height.
+- **UI — Shift with the up or down arrow key changes a cue's time by ten in Edit Cues.** In the Start
+  or the End of a cue, the arrow keys alone still change the hours, minutes, seconds, or milliseconds
+  the cursor is on by one. A tip above the table says so until you hide it.
 
 - **Tasks — A finished dry run runs for real on the files it found.** The task monitor of a dry
   run that found files offers Run for Real on 5 Files, which runs the task only on the files the dry
@@ -731,6 +734,10 @@ All notable changes to this project are documented here. The format follows
 - **Processing — Most Space for Audio Readings holds the speech profiles and the waveforms
   together.** The setting is one space for both, and past it the least recently used of either is
   deleted first, where each had a space of that size of its own.
+
+- **UI — The preview panel of Edit Subtitles marks the cue being spoken in blue.** The line of Sync to
+  Audio that the video plays from has the same blue, which marks the place of the video in Edit Cues as
+  well, so it no longer looks like the teal of a selected cue.
 
 - **UI — A change in Edit Cues draws again only the rows it changed.** On a subtitle of 3,000
   cues, a change takes about a third of the time it took, because the other rows stay as they are.
@@ -1325,6 +1332,23 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — Plex, Jellyfin, and Emby hear of a change in a title whose folder is a library of
+  its own.** Where one library holds every series and another holds the folder of a single one of
+  them, Tabularr sent Jellyfin and Emby no library scan of that series' folder, and Plex one for
+  the smaller library alone, so after a rename they went on showing the old file names, and Restore
+  Watch History After Renames waited 30 minutes for them. Tabularr now sends the library scan of
+  such a folder to every library that holds it, for a series, for a movie, and for a library over a
+  single season. Emby can read that folder in the smaller library alone, so Emby is also sent one
+  library scan of the library that holds the series or movie among others, at the end of the run.
+  Where no other library holds the title, as with a library that has a single series, Jellyfin and
+  Emby are sent one library scan of its folder at the end of the run, where they were sent none.
+- **Tasks — Rename Title Folders from Template gives a folder back a name that the same title had
+  before.** When a person had renamed a title's folder by hand and a library scan had found it, the
+  task could not give the folder its old name back and failed with "The new folder name is taken",
+  because Tabularr still kept the old name for the same title. The folder now takes the name, the
+  title stays one title after the next library scan, Split Apart still gives both titles back, and
+  the Title History says what happened to each folder. Change Media Location likewise moves a
+  library back to a location whose names only its own titles had before.
 - **Processing — A cue you edit in a waiting MP4 no longer disappears when it overlaps another.** An
   MP4, M4V, or MOV video shows one cue at a time, and when two cues started together, Edit Subtitle
   Tracks in Staged Files wrote one of them with no time on screen. A cue that overlaps the next one
@@ -1350,13 +1374,12 @@ All notable changes to this project are documented here. The format follows
   minutes for them. Tabularr now sends the library scan of such a folder, for a series and for a
   movie. Emby can read that folder in the smaller library alone, so Emby is also sent one library
   scan of the library that holds the series or movie among others, at the end of the run.
-- **Tasks — Restore Watch History After Renames no longer waits 30 minutes for a media server
-  that Tabularr did not ask for a library scan.** A media server whose connection has Scan
-  Requests set to Off, whose library is the series' folder itself, or that refused the library
-  scan does not read a rename by itself, and the task waited for it three times. It now puts back
-  the marks on the other servers, and its closing line names the server it left out, the reason,
-  and what to do. The watch history stays saved, and Tabularr puts it back by itself after you
-  scan the library in that server.
+- **Tasks — Restore Watch History After Renames no longer waits 30 minutes for a media server that
+  Tabularr did not ask for a library scan.** A media server whose connection has Scan Requests set
+  to Off, or that refused the library scan, does not read a rename by itself, and the task waited
+  for it three times. It now puts back the marks on the other servers, and its closing line names
+  the server it left out, the reason, and what to do. The watch history stays saved, and Tabularr
+  puts it back by itself after you scan the library in that server.
 - **Connections — Restore Watch History After Renames puts back the marks of a series that two Emby
   libraries hold.** The task took such a series for one that the two libraries show in two episode
   orders, looked for its old items, which Emby had replaced, and said that the marks were left out
@@ -1437,8 +1460,7 @@ All notable changes to this project are documented here. The format follows
   such as a library over one season folder, kept Tabularr from sending either server the library
   scan of that series' folder, so a rename of the series' files reached neither server and Restore
   Watch History After Renames waited 30 minutes for them. Tabularr now sends the library scan of a
-  series folder that holds another library's folder, which these servers read as that one series,
-  and leaves out only a library scan of a library's own folder.
+  series folder that holds another library's folder, which these servers read as that one series.
 - **Connections — A change in a Jellyfin or Emby library's own folder no longer scans a library inside
   it.** When a run renamed a series folder directly in a library's own folder, Tabularr sent a library
   scan of the whole library to every library whose folder lies inside that folder too, such as a
@@ -1632,6 +1654,13 @@ All notable changes to this project are documented here. The format follows
   a link to a file outside every library, and showed no cues, and Save said the file was not in the
   library. The Edit step, the player, and Download now read it there, and Save writes it where it
   waits.
+- **UI — Another subtitle in a step of Edit Subtitles opens at its first cue.** A click on another
+  subtitle in the list on the left showed its cues scrolled as far as those of the subtitle before. Each
+  subtitle now keeps its own place, so you find the first one where you left it.
+- **UI — The Column, Filter, and Style Preset Builders keep their name and description inside the
+  window.** In a window 960 pixels wide or narrower, the end of the Description field was cut off at the
+  edge of the panel. It now gets narrower with the window and then takes a line of its own.
+
 - **UI — Edit Cues says that a cue ends before it starts.** The Duration of such a cue said it
   showed for less than 0.833 seconds.
 

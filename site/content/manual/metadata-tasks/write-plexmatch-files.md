@@ -107,7 +107,7 @@ Plex keeps what you watched by the episode, and a file that moves to another num
 
 The option is on by default and sits in the *Advanced* section. It sends a library scan of the series folder, never a metadata refresh, and that library scan puts the episodes at the numbers the file gives, for a series Plex already holds and for one it does not hold yet. With it off, Plex reads the file at its next scan.
 
-A series whose folder is a Plex library's own folder is not sent that library scan, even with the option on, because a library scan of that folder reads the whole library. Plex reads its file at its next scan, as with the option off.
+A Plex library whose own folder is the series folder is not sent that library scan, even with the option on, and reads the file at its next scan, as with the option off. Every other Plex library that holds the series is sent it.
 
 ## What it skips
 

@@ -411,7 +411,7 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         $ledger = $this->begun();
         $ledger->moving(self::SHOW . '/S02E01.mkv', self::SHOW . '/S01E05.mkv');
         $ledger->release();
-        $this->answering([self::SHOW => LibraryScanAnswer::WholeLibrary]);
+        $this->answering([self::SHOW => LibraryScanAnswer::HoldsLibraryFolder]);
         self::assertCount(1, $this->putBack(moved: true)->problems);
 
         $this->server->add('5105', '/data/Some Show/S01E05.mkv', 1, 5, 'Renamed');
@@ -434,7 +434,7 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         $ledger->moving(self::SHOW . '/S02E01.mkv', self::SHOW . '/S01E05.mkv');
         $ledger->moving(self::OTHER . '/Other S01E01.mkv', self::OTHER . '/Other S01E02.mkv');
         $ledger->release();
-        $this->answering([self::SHOW => LibraryScanAnswer::WholeLibrary, self::OTHER => LibraryScanAnswer::Sent]);
+        $this->answering([self::SHOW => LibraryScanAnswer::HoldsLibraryFolder, self::OTHER => LibraryScanAnswer::Sent]);
         $looks = 0;
 
         $outcome = $this->putBack(pause: function () use (&$looks): void {
@@ -446,7 +446,7 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         }, moved: true);
 
         self::assertCount(1, $outcome->problems);
-        self::assertStringContainsString('the renamed files of Some Show, because the folder is a whole library there', $outcome->problems[0]);
+        self::assertStringContainsString('the renamed files of Some Show, because another folder of the same library lies inside the series folder, and Tabularr does not ask for a library scan of such a folder. The watch history is saved.', $outcome->problems[0]);
         self::assertTrue($this->server->states['1']['7002']->watched, 'The series the server was asked about is put back.');
         self::assertGreaterThan(60, $looks);
 

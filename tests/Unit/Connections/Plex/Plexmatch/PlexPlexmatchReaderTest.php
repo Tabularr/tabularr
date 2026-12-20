@@ -89,14 +89,21 @@ final class PlexPlexmatchReaderTest extends TestCase
         self::assertSame(['/library/sections', '/library/sections/2/refresh?path=/data/Some Show'], $this->asked);
     }
 
-    /** A series folder that is a library's own folder is not sent a library scan, because it would walk the whole library. */
-    public function testASeriesFolderThatIsALibrarysFolderIsNotRefreshed(): void
+    /**
+     * A library whose own folder is the series folder is not sent a library scan of it, because it
+     * would walk that whole library, while another library that holds the series is.
+     */
+    public function testASeriesFolderThatIsALibrarysFolderIsScannedInTheOtherLibraryAlone(): void
     {
-        $this->answers = ['/library/sections/2/refresh' => [], '/library/sections' => ['Directory' => [['key' => '2', 'Location' => [['path' => '/data/Some Show/']]]]]];
+        $this->answers = ['/library/sections/3/refresh' => [], '/library/sections' => ['Directory' => [
+            ['key' => '2', 'Location' => [['path' => '/data/Some Show/']]],
+            ['key' => '3', 'Location' => [['path' => '/data']]],
+        ]]];
 
         self::assertFalse(self::assertSucceeded($this->reader()->scanFolder(self::connection(), 'http://plex', '2', '/data/Some Show')));
+        self::assertTrue(self::assertSucceeded($this->reader()->scanFolder(self::connection(), 'http://plex', '3', '/data/Some Show')));
 
-        self::assertSame(['/library/sections'], $this->asked);
+        self::assertSame(['/library/sections/3/refresh?path=/data/Some Show'], array_values(array_filter($this->asked, static fn(string $path): bool => str_contains($path, 'refresh'))));
     }
 
     public function testEveryFileIsReadWithItsNumberPageAfterPage(): void

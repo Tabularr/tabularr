@@ -169,6 +169,48 @@ final class MovedTitleClaimsTest extends TestCase
     }
 
     /**
+     * A folder that Sonarr or Radarr renames back, to the name of a title that was merged into the one
+     * they list, moves the title there as any rename does, and the merged title gets the folder it
+     * left. Both the library scan and a task that meets the folder first do so.
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith([true])]
+    #[\PHPUnit\Framework\Attributes\TestWith([false])]
+    public function testATitleGoesBackToTheFolderOfATitleMergedIntoIt(bool $byScan): void
+    {
+        $first = $this->root . '/Series/ANIME/11eyes (2009) {tvdb-117851}';
+        $second = $this->root . '/Series/ANIME/11eyes {tvdb-117851}';
+        $mergedId = $this->heldTitle($first, MediaKind::Series);
+        $keptId = $this->heldTitle($second, MediaKind::Series);
+        $this->db()->exec("DELETE FROM mediamanager_titles WHERE media_title_id = $mergedId");
+        $this->db()->exec("UPDATE media_titles SET merged_into_id = $keptId WHERE id = $mergedId");
+
+        $claims = $this->claims(listed: true);
+        $byScan
+            ? self::assertSame([$first => $keptId], $claims->claim([$first => $first . '/file.mkv'], self::NOW))
+            : self::assertTrue($claims->follow($first, $first . '/file.mkv', self::NOW));
+
+        self::assertSame([$second, $first], $this->titlePaths());
+        self::assertSame([[$mergedId, $first], [$keptId, $second]], array_map(static fn(array $row): array => [$row[0], $row[1]], $this->folderEvents()));
+        self::assertSame($keptId, RowCast::int($this->db()->querySingle("SELECT merged_into_id FROM media_titles WHERE id = $mergedId")));
+    }
+
+    /** The folder of a title merged into another title is claimed by no third one. */
+    public function testATitleDoesNotGoToTheFolderOfATitleMergedIntoAnother(): void
+    {
+        $taken = $this->root . '/Series/ANIME/11eyes (2009) {tvdb-117851}';
+        $old = $this->root . '/Series/ANIME/Eleven {tvdb-117851}';
+        $mergedId = $this->heldTitle($taken, MediaKind::Series);
+        $keptId = $this->heldTitle($this->root . '/Series/ANIME/Other Show (2020) {tvdb-1}', MediaKind::Series);
+        $this->heldTitle($old, MediaKind::Series);
+        $this->db()->exec("DELETE FROM mediamanager_titles WHERE media_title_id = $mergedId");
+        $this->db()->exec("UPDATE media_titles SET merged_into_id = $keptId WHERE id = $mergedId");
+
+        self::assertSame([], $this->claims(listed: true)->claim([$taken => $taken . '/file.mkv'], self::NOW));
+        self::assertFalse($this->claims(listed: true)->follow($taken, $taken . '/file.mkv', self::NOW));
+        self::assertContains($old, $this->titlePaths());
+    }
+
+    /**
      * A series Sonarr moved to the folder of another library follows into that library, so the
      * Media Table, the library's statistics, and a purge of either library count each file where it
      * is. A scan finds the files at their paths already and leaves their library as it is.
@@ -217,9 +259,9 @@ final class MovedTitleClaimsTest extends TestCase
             }
 
             /** The rename commits its own move right after this read, when no write holds the database. */
-            public function conflictsUnder(string $prefix): Result
+            public function conflictsUnder(string $prefix, string $movingFrom = ''): Result
             {
-                $standing = parent::conflictsUnder($prefix);
+                $standing = parent::conflictsUnder($prefix, $movingFrom);
                 if ($this->armed) {
                     $this->armed = false;
                     $other = new \SQLite3($this->path);

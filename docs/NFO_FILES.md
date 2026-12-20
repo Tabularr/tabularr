@@ -628,14 +628,16 @@ asks nothing itself, so no request holds it.
   that reads NFO files one library scan of its whole library, however many such movies asked for it. On a
   library of 150 movies on Plex NFO Movie, that library scan added the new movie with the title and plot of
   its NFO file, walked the 151 folders and skipped the 150 it knew, and queued, matched, and analyzed the
-  new movie alone, so no other item's metadata was refreshed (Plex 1.43.6.11212, 2026-12-17). A folder above
-  a library's own folder is not scanned, because `PlexFolderRefresh` leaves out every library scan that
-  would walk a whole library, as MEDIA_SERVERS.md "No request reads a whole library" says.
+  new movie alone, so no other item's metadata was refreshed (Plex 1.43.6.11212, 2026-12-17). A folder that
+  is or holds one of a library's own folders is not scanned in that library, because `PlexFolderRefresh`
+  leaves out every library scan that would walk a whole library, while every other library that holds the
+  title is, as MEDIA_SERVERS.md "No request reads a whole library" says.
 - Jellyfin and Emby are told the folders of the written files in one `/Library/Media/Updated` request, as of
   any changed file, when the server holds the title and reads its folder alone. Where that folder is another
   library's own folder, Emby can read it in that library alone, so each library that holds the title is also
-  sent one library scan of the whole library after the last title of the run. A title it does not hold, one
-  in a library's own folder, and in Jellyfin a movie, which it reaches only through its whole library, answer
+  sent one library scan of the whole library after the last title of the run. Where no other library holds
+  the title, the library over its folder is sent one library scan of that folder then, which reads that
+  title alone. A title it does not hold, one in a library's own folder, and in Jellyfin a movie, which it reaches only through its whole library, answer
   `NfoReadAnswer::Held`: the reader sends each library one library scan of the whole library after the last
   title of the run, from `afterLedger()`, and the duty counts those titles as asked only then, so a runner
   that stops first asks them again. Each server reads the files about a minute later. Both read a file only where its modification time is

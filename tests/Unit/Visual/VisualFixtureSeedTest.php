@@ -72,6 +72,15 @@ final class VisualFixtureSeedTest extends TestCase
         }
     }
 
+    /** A new install is read only, which turns off the buttons that open the steps the suite measures. */
+    public function testTheFixtureLetsTabularrChangeFiles(): void
+    {
+        $config = VisualFixtureSeed::configDocument('C:/visual-fixture-root', 'C:/visual-fixture-root/media', 8841);
+
+        self::assertIsArray($config['global_config']);
+        self::assertFalse($config['global_config']['library_read_only'] ?? null);
+    }
+
     /**
      * The Media Table's base condition is `mf.deleted_at IS NULL`, and a config→DB sync that
      * finds no matching library soft-deletes the fixture's files with reason 'library_deleted',
