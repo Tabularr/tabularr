@@ -76,7 +76,7 @@ function modal() {
     }
     const root = document.createElement("div");
     root.id = "timeline-adjust-modal";
-    root.className = "modal-backdrop";
+    root.className = "modal-backdrop tla-backdrop";
     root.hidden = true;
     root.innerHTML = `<div class="modal-content modal-size--wide tla" role="dialog" aria-modal="true" aria-labelledby="timeline-adjust-title">
         <div class="modal-header"><div class="modal-header__main" data-tla-title></div>
