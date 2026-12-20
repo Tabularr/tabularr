@@ -44,7 +44,7 @@ The task asks Sonarr or Radarr to rescan each title, waits for the rescan, reads
 
 Two files can each get the name that the other one has, as when you swap two episodes in [Reorder Files](/manual/media-table/episode-orders#reorder-files), and three or more can pass their names on in a ring. Sonarr and Radarr rename no file to a name that another file has. The task therefore puts one of the files in a hidden folder beside it for a moment, has Sonarr or Radarr rename the others, and then that one. Each file is renamed once, so its history in Sonarr and in Tabularr shows one rename.
 
-The hidden folder has a name that ends in `.trading-names`, and no app takes a file in it for an episode. It is gone when the files have their names. While Sonarr moves files to other episodes, their subtitles and other sidecars wait in such a folder as well, because Sonarr deletes the ones it knows of when it moves an episode file.
+The hidden folder has a name that ends in `.trading-names`, and no app takes a file in it for an episode. It is gone when the files have their names. While Sonarr moves files to other episodes, their subtitles and other sidecars wait in such a folder as well, because Sonarr deletes the ones it knows of when it moves an episode file. They also wait while Sonarr renames files to the numbers of other episodes, because with each rename Sonarr also renames every subtitle it knows of after the file of the episode that the subtitle's name gives, and that would be another file then.
 
 When a file that gets no new name in the run has the name, both files keep their names, and the task lists the file with "Another file is named …, so both files keep their names". The same holds for every file of a ring when one of them cannot be renamed. Rename or remove the other file, and run the task again.
 
@@ -102,7 +102,7 @@ A track edit that only changes a language keeps the file's size, so Sonarr and R
 
 ### The rename can finish after the run gives up
 
-A busy Sonarr can take longer than the task waits. The file is then skipped with "The rename did not finish", and Sonarr may still rename it a moment later. Scan the folder to see the name it ended up with. The subtitles and other files beside it that Sonarr does not track keep the old name until then, and {task:c5a94e17} gives them the video's new name once Sonarr renamed it. The same holds when Sonarr reports the rename done but this computer does not show the new name yet, as a network share on another computer can show the old name for a while: the file is listed with "The media manager reported the rename complete, but the file is missing", and {task:c5a94e17} brings the files beside it along once the new name shows.
+A busy Sonarr can take longer than the task waits. The file is then skipped with "The rename did not finish", and Sonarr may still rename it a moment later. Scan the folder to see the name it ended up with. The subtitles and other files beside it that Sonarr does not track keep the old name until then, or wait in a hidden folder when the file gets another episode's number, and {task:c5a94e17} gives them the video's new name once Sonarr renamed it. The same holds when Sonarr reports the rename done but this computer does not show the new name yet, as a network share on another computer can show the old name for a while: the file is listed with "The media manager reported the rename complete, but the file is missing", and {task:c5a94e17} brings the files beside it along once the new name shows.
 
 ### Folders beside a video
 
