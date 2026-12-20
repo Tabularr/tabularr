@@ -91,8 +91,8 @@ final readonly class SubtitleCueEditor
             if ($source === null && $cue->from !== '') {
                 return self::changedSince($name);
             }
-            $hasText = mb_trim($cue->text) !== '';
-            if ($hasText || ($source !== null && mb_trim($source->text) === '')) {
+            $hasText = $cue->hasText();
+            if ($hasText || ($source !== null && EditedCue::isBlank($source->text))) {
                 $kept[] = $cue;
                 $showsText = $showsText || $hasText;
             }

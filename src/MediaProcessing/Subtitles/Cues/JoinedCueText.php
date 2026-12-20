@@ -13,6 +13,9 @@ final class JoinedCueText
 {
     private const string TOP = '{\an8}';
 
+    /** The characters that show nothing, which are the ones the browser's `trim()` takes off. */
+    public const string SPACES = "\t\n\v\f\r \u{A0}\u{1680}\u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2007}\u{2008}\u{2009}\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}";
+
     public static function of(string $text, string $next): string
     {
         $isTop = str_starts_with($text, self::TOP);
@@ -24,6 +27,6 @@ final class JoinedCueText
 
     private static function withoutTop(string $text): string
     {
-        return trim(str_replace(self::TOP, '', $text));
+        return mb_trim(str_replace(self::TOP, '', $text), self::SPACES);
     }
 }
