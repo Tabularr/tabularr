@@ -6,6 +6,7 @@ covers:
   - src/Web/Controllers/FileStreamController.php
   - src/Web/Controllers/FileMediaInfoController.php
   - src/Web/Http/MimeTypes.php
+  - src/Web/Http/PlayedFile.php
   - src/Web/Controllers/PlayerPreferencesController.php
   - src/Streaming/HlsVideoMode.php
   - src/Streaming/VideoCopyCheck.php
@@ -561,6 +562,15 @@ A file with at most one audio track and no audio that needs transcoding skips HL
 the raw file from `/ui/files/{id}/serve`. That shortcut requires the same codec answer,
 because a browser that cannot decode the video cannot decode it from the container either.
 
+The player's address carries `play=1`, which no download link has. For it the route also answers a
+video a task replaced, from its copy in the trash, so the player goes on with the file it opened. On
+Windows `App\Web\Http\PlayedFile` answers it in parts of at most 4 MB, each read whole and closed
+before it is sent, because the web server would otherwise hold the file open for as long as the
+player reads one answer, and no task could move it. A media element asks for the next part by itself.
+A read that fails, as one that comes while the file moves, ends a media element for good, so
+`watchFilePlay()` of `app/player-mount` loads the file again where it stood, and shows the server's
+reason when four tries are refused.
+
 An audio file plays its default track from the serve route, with its waveform, when the browser
 decodes it. A file with more than one audio track offers the video player's Audio list, and
 any other track plays converted through `app/audio-conversion` with that track's index, because
@@ -586,10 +596,12 @@ and `st{id}o{index}` for a staged output, so two kinds never share a session.
   them first through `HlsSessionStopper::stopSubjects()`. An encode therefore never reads a
   file that has gone, and no cache outlives the output.
 - A library video that a task replaces with a new version has its conversions ended on Windows
-  alone, because Windows refuses to move a file while ffmpeg reads it. `FileInstaller` asks
-  `HlsSessionStopper::freeForReplacement()` just before the old video moves, so a video that plays in
-  step 2 of Edit Subtitles, in its preview, or in another tab is replaced all the same, and that
-  player stops. On Linux and macOS the old video moves while it plays, and the player goes on.
+  alone, because Windows refuses to move a file while ffmpeg reads it. `FileTransfer` asks
+  `App\Streaming\TabularrFileReaders` just before any task moves, renames, or deletes a file, as
+  docs/FILE_TRANSFER.md "Tabularr's own readers on Windows" says. The player then gets 409 for its next
+  segment, and `watchStreamingErrors()` of `app/player-mount` starts a new conversion once the video
+  has played what it holds, from the copy in the trash. A paused player starts none until it is played
+  on. On Linux and macOS the old video moves while it plays, and the player goes on.
 - A file's length comes from its MediaInfo record, the probe its staged row holds, or, for a
   trash copy and for a library file with no record, such as a trashed version, from MediaInfo
   run on the file itself, because a session with no length writes no playlist and its player

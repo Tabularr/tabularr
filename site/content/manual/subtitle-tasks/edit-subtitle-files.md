@@ -24,7 +24,7 @@ Some fixes no option makes, such as a cue that holds an advertisement and a line
 
 1. It takes the files the *Edit* step lists, each with every cue as you left it. A file that changed since the *Edit* step read it, by its size or modified time, is skipped, and the task monitor and the toast name it and tell you to open it in *Edit Subtitles* again, so your changes never land on text you did not see.
 2. A file whose cues are as the file holds them is counted as needing no change.
-3. It writes each cue in the file's own format. A cue you did not change stays as it was. An ASS or SSA cue keeps its style, and a WebVTT cue keeps its position and its identifier, which the *Edit* step does not show. A cue you inserted takes the style or position of the cue before it, and a cue with no text is left out. The header, styles, and notes of a WebVTT, ASS, or SSA file stay where they were.
+3. It writes each cue in the file's own format. A cue you did not change stays as it was. An ASS or SSA cue keeps its style, and a WebVTT cue keeps its position and its identifier, which the *Edit* step does not show. A cue you inserted takes the style or position of the cue before it, and a cue whose text you empty is left out. The header, styles, and notes of a WebVTT, ASS, or SSA file stay where they were.
 4. The new text keeps the original's encoding, byte order mark, and line endings.
 5. It copies the original into the trash, then writes the new text over the file under its own name, so the file still pairs with its video.
 
@@ -74,7 +74,9 @@ When you save the *Edit* step with a changed track inside a video, {task:b620173
 
 ### The warnings do not stop a save
 
-The *Edit* step warns of a cue that overlaps the next one, a cue that ends before it starts, and a cue with no text. Each is your choice to make, so the task writes the first two as they are and leaves the third out.
+The *Edit* step warns of a cue that overlaps the next one, a cue that ends before it starts, and a cue with no text. Each is your choice to make, so the task writes the first two as they are in a subtitle file, and leaves out a cue whose text you emptied. A cue that had no text before you opened the file stays as it was. In [a track inside a video](/manual/subtitle-tasks/edit-embedded-subtitles), a cue that ends before it starts ends where it starts.
+
+When no cue of a subtitle has text anymore, *Save* leaves that subtitle out. To remove a whole file, use *Move to Trash* in *Edit Subtitles*.
 
 ## Examples
 

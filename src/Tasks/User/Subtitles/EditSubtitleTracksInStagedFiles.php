@@ -82,7 +82,7 @@ use App\Tasks\SubtitleApply\SkipsFilesOffThePlan;
     acceptedSharedOptions: [],
     toolsFor             : [
         ToolFiles::MKV        => [ExternalTool::Ffmpeg, ExternalTool::MkvExtract, ExternalTool::MkvMerge, ExternalTool::MkvPropEdit],
-        ToolFiles::OTHER_FILE => [ExternalTool::Ffprobe, ExternalTool::Ffmpeg],
+        ToolFiles::OTHER_FILE => [ExternalTool::Ffprobe, ExternalTool::Ffmpeg, ExternalTool::MediaInfo],
     ],
 )]
 class EditSubtitleTracksInStagedFiles extends AbstractBatchProcessor implements ClosingNoteInterface, ProvidesOwnFilesInterface, RunStartProcessorInterface, TakesFilesOutsideLibrariesInterface

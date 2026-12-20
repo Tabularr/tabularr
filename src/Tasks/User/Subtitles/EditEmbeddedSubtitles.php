@@ -82,8 +82,8 @@ use App\Tasks\SubtitleApply\VideoSubtitlePlanAdmission;
     sharedOptions        : false,
     acceptedSharedOptions: ['check_file_use', 'ask_connections_to_rescan'],
     toolsFor             : [
-        ToolFiles::MKV        => [ExternalTool::Ffmpeg, ExternalTool::MkvExtract, ExternalTool::MkvMerge],
-        ToolFiles::OTHER_FILE => [ExternalTool::Ffprobe, ExternalTool::Ffmpeg],
+        ToolFiles::MKV        => [ExternalTool::Ffmpeg, ExternalTool::MkvExtract, ExternalTool::MkvMerge, ExternalTool::MkvPropEdit],
+        ToolFiles::OTHER_FILE => [ExternalTool::Ffprobe, ExternalTool::Ffmpeg, ExternalTool::MediaInfo],
     ],
 )]
 class EditEmbeddedSubtitles extends AbstractBatchProcessor implements ClosingNoteInterface, RunStartProcessorInterface
