@@ -87,6 +87,7 @@ final class SubtitleEditStepTest extends TestCase
         $fingerprint = $first['results'][$key]['fingerprint'];
 
         $held = $this->answerOf($key, $inventory, ['fingerprint' => $fingerprint], [], [$key]);
+        self::assertNotNull($fingerprint);
         $changed = $this->answerOf($key, $inventory, ['fingerprint' => ['size' => $fingerprint['size'] + 1, 'mtime' => $fingerprint['mtime']]], [], [$key]);
         $another = $this->answerOf($key, $inventory, ['fingerprint' => $fingerprint], [], ['external:7:/media/other.srt']);
 
