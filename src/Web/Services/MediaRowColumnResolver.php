@@ -18,6 +18,7 @@ use App\Core\Utils\StoredJsonProblem;
 use App\Library\Merge\MetadataSourceCounts;
 use App\MediaInfo\Display\MediaInfoDisplayLabels;
 use App\MediaInfo\VideoResolution;
+use App\MediaTable\Fields\EpisodeOrdinal;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\MediaTable\Fields\PageResolvedFields;
 use App\MediaTable\Fields\VideoBitrateColumn;
@@ -46,10 +47,12 @@ class MediaRowColumnResolver
     ) {}
 
     /**
-     * Resolves file-level foreign key columns into their textual display values. It
-     * handles `file.library_id`, which becomes `libraries.name` through one separate query.
+     * Resolves what a file's own columns show beyond the row's statement, each through one read
+     * for the page: `file.library_id` becomes the library's name, and `entry.volume_plus_entry`,
+     * whose statement holds the number of the first episode, gets every episode of a file that
+     * holds several, under {@see EpisodeOrdinal::EPISODES}.
      *
-     * The lookup runs only when the column is present in $visibleColumnKeys, so an
+     * Each lookup runs only when its column is present in $visibleColumnKeys, so an
      * unselected column never costs an extra query.
      *
      * @param list<MediaTableRow> $rows
@@ -61,6 +64,9 @@ class MediaRowColumnResolver
     {
         if ($rows === []) {
             return $rows;
+        }
+        if (in_array('entry.' . EpisodeOrdinal::FIELD, $visibleColumnKeys, true)) {
+            $this->attachEpisodes($rows);
         }
 
         $needsLibrary = in_array('file.library_id', $visibleColumnKeys, true);
@@ -79,6 +85,25 @@ class MediaRowColumnResolver
         }
 
         return $rows;
+    }
+
+    /**
+     * Keeps every episode or track of the rows whose file holds several, as a season or disc and a
+     * number each. A read that fails is logged and leaves the first episode, which the row has.
+     *
+     * @param list<MediaTableRow> $rows
+     */
+    private function attachEpisodes(array $rows): void
+    {
+        $read = $this->mediaRowEnrichmentRepository
+            ->fetchEpisodesOfSeveral(array_values(array_unique(array_map(static fn(MediaTableRow $row): int => $row->id, $rows))))
+            ->log($this->resultHandler, __METHOD__);
+        $episodes = $read->isSuccess() ? $read->getValue() : [];
+        foreach ($rows as $row) {
+            if (isset($episodes[$row->id])) {
+                $row->extra['col_entry_' . EpisodeOrdinal::FIELD . EpisodeOrdinal::EPISODES] = $episodes[$row->id];
+            }
+        }
     }
 
     /**

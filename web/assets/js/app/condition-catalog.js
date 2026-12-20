@@ -75,6 +75,7 @@ export function buildFieldOptions(catalog, source, currentField, onPopulationCha
     const options = visible.map((field) => decorateFieldOption({
         value: field.field,
         label: field.label,
+        ...(field.help ? {title: String(field.help)} : {}),
     }, String(field.key || (source + "." + field.field))));
     return [{value: "", label: ""}, ...options];
 }

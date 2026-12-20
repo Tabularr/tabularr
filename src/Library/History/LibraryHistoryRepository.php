@@ -39,12 +39,27 @@ class LibraryHistoryRepository
      * versions that version belongs to. {@see SameIdentitySql} tells the lines of one identity.
      *
      * Only items with at least one deleted version can qualify, so the read starts from the
-     * deleted-row index rather than grouping the whole table. Ties on `deleted_at` go to the
-     * later version.
+     * deleted-row index rather than grouping the whole table. `removed_lines` holds the last version
+     * of each line none of whose versions is live. The lines of the titles that hold one are then
+     * grouped by identity once, so a removed library costs one pass and not a search for each of its
+     * files, and an identity stays out when one of its lines has a live version. Ties on `deleted_at`
+     * go to the later version.
      */
     private static function removedItemsCte(): SqlFragment
     {
-        return SqlFragment::raw("removed_items AS MATERIALIZED (
+        return SqlFragment::raw("removed_lines AS MATERIALIZED (
+        SELECT v.media_item_id, v.id, v.deleted_at, v.deleted_reason
+        FROM (
+            SELECT f.media_item_id, f.id, f.deleted_at, f.deleted_reason,
+                   ROW_NUMBER() OVER (PARTITION BY f.media_item_id ORDER BY f.deleted_at DESC, f.id DESC) AS version_rank,
+                   COUNT(*) OVER (PARTITION BY f.media_item_id) AS versions,
+                   COUNT(f.deleted_at) OVER (PARTITION BY f.media_item_id) AS deleted_versions
+            FROM media_files f
+            WHERE f.media_item_id IN (SELECT d.media_item_id FROM media_files d WHERE d.deleted_at IS NOT NULL)
+        ) v
+        WHERE v.version_rank = 1 AND v.versions = v.deleted_versions
+    ),
+    removed_items AS MATERIALIZED (
         SELECT v.media_item_id, v.id AS last_media_file_id, v.deleted_at AS removed_at,
                v.deleted_reason AS removed_reason,
                COALESCE(tr.task_key, (
@@ -54,21 +69,16 @@ class LibraryHistoryRepository
                )) AS removed_task_key,
                CASE WHEN tr.media_file_id IS NULL THEN NULL WHEN tr.deleted_at IS NULL THEN 1 ELSE 0 END AS removed_in_trash
         FROM (
-            SELECT f.media_item_id, f.id, f.deleted_at, f.deleted_reason,
-                   ROW_NUMBER() OVER (PARTITION BY f.media_item_id ORDER BY f.deleted_at DESC, f.id DESC) AS version_rank,
-                   COUNT(*) OVER (PARTITION BY f.media_item_id) AS versions,
-                   COUNT(f.deleted_at) OVER (PARTITION BY f.media_item_id) AS deleted_versions
-            FROM media_files f
-            WHERE f.media_item_id IN (SELECT d.media_item_id FROM media_files d WHERE d.deleted_at IS NOT NULL)
+            SELECT rl.media_item_id, rl.id, rl.deleted_at, rl.deleted_reason,
+                   ROW_NUMBER() OVER (PARTITION BY k.title_id, k.identity_key ORDER BY rl.deleted_at DESC, rl.id DESC) AS version_rank,
+                   MAX(EXISTS (SELECT 1 FROM media_files lf WHERE lf.media_item_id = k.id AND lf.deleted_at IS NULL))
+                       OVER (PARTITION BY k.title_id, k.identity_key) AS is_live
+            FROM (" . SameIdentitySql::keyedItems()->sql . ") k
+            LEFT JOIN removed_lines rl ON rl.media_item_id = k.id
+            WHERE k.title_id IN (SELECT ri.media_title_id FROM removed_lines rm JOIN media_items ri ON ri.id = rm.media_item_id)
         ) v
         LEFT JOIN media_file_trash_entries tr ON tr.media_file_id = v.id
-        WHERE v.version_rank = 1 AND v.versions = v.deleted_versions
-          AND NOT EXISTS (
-              SELECT 1 FROM media_items vi
-              CROSS JOIN media_files sf INDEXED BY idx_media_files_media_item_id
-              WHERE vi.id = v.media_item_id AND sf.media_item_id IN (" . SameIdentitySql::itemIds('vi')->sql . ") AND sf.media_item_id <> vi.id
-                AND (sf.deleted_at IS NULL OR sf.deleted_at > v.deleted_at OR (sf.deleted_at = v.deleted_at AND sf.id > v.id))
-          )
+        WHERE v.id IS NOT NULL AND v.version_rank = 1 AND v.is_live = 0
     )");
     }
 

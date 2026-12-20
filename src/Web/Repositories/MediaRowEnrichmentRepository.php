@@ -115,6 +115,42 @@ class MediaRowEnrichmentRepository
     }
 
     /**
+     * The season or disc and the number of every episode or track of the files `$mediaFileIds` that
+     * hold several, by file id. A file of one episode is absent, because its row has the number.
+     *
+     * @param list<int> $mediaFileIds
+     * @return Result<array<int, list<array{int, int}>>>
+     */
+    public function fetchEpisodesOfSeveral(array $mediaFileIds): Result
+    {
+        if ($mediaFileIds === []) {
+            return Result::successWithArray([], 'No ids to read the episodes of.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $fetched = $this->sqliteStatementRunner->fetchAll(
+            'SELECT /* bulk-read-allow: the episodes of the files of one page */ mf.id, mvo.number AS volume, me.number AS entry
+               FROM json_each(:ids) page
+               JOIN media_files mf ON mf.id = page.value
+               JOIN media_entry_items mei ON mei.media_item_id = mf.media_item_id
+               JOIN media_entries me ON me.id = mei.media_entry_id
+               JOIN media_volumes mvo ON mvo.id = me.media_volume_id
+              WHERE EXISTS (SELECT 1 FROM media_entry_items second WHERE second.media_item_id = mf.media_item_id AND second.position > 1)
+              ORDER BY mf.id, mei.position',
+            [':ids' => [Json::encodeValue($mediaFileIds) ?? '[]', SQLITE3_TEXT]],
+            'fetchEpisodesOfSeveral',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetched->isFailure()) {
+            return $fetched;
+        }
+        $episodes = [];
+        foreach ($fetched->getValue() as $row) {
+            $episodes[RowCast::int($row['id'] ?? null)][] = [RowCast::int($row['volume'] ?? null), RowCast::int($row['entry'] ?? null)];
+        }
+
+        return Result::successWithArray($episodes, 'Episodes of files that hold several read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * The media-file ids on this page whose FULL raw-JSON document satisfies one style
      * rule's condition.
      *

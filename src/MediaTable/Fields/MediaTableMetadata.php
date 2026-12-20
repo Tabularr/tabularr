@@ -1334,6 +1334,9 @@ class MediaTableMetadata
                     'operators'  => $calcMeta['operators'] ?? $numOps,
                     'label'      => $calcMeta['label'],
                 ];
+                if (isset($calcMeta['help'])) {
+                    $calcFields[$calcField]['help'] = $calcMeta['help'];
+                }
                 if (isset($calcMeta['static_values'])) {
                     $calcFields[$calcField]['static_values'] = $calcMeta['static_values'];
                 }

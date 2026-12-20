@@ -54,6 +54,33 @@ final class MediaHistoryIdentitySectionsTest extends TestCase
         self::assertSame(0, $rows[12]['compare_after'], 'the file of another line is not compared with the file listed above it');
     }
 
+    /**
+     * A file that was renamed and changed, and then put back, has four rows and two versions: the
+     * rename kept the bytes, and the restore brought the first version back under its own number.
+     */
+    public function testRowsOfTheSameBytesShareAVersionNumberAndAreNotCompared(): void
+    {
+        $payload = self::payload();
+        $row = static fn(int $id, ?string $deletedAt, ?string $reason, string $content): array => [
+            ...$payload['files'][0], 'id' => $id, 'deleted_at' => $deletedAt, 'deleted_reason' => $reason, 'content' => $content,
+        ];
+        $payload['files'] = [
+            $row(30, null, null, 'a'),
+            $row(20, '2026-12-03 10:00:00', DeleteReason::PROCESSED, 'b'),
+            $row(19, '2026-12-02 10:00:00', DeleteReason::PROCESSED, 'a'),
+            $row(18, '2026-12-01 10:00:00', DeleteReason::PROCESSED, 'a'),
+        ];
+        $payload['identities'] = [];
+        $view = $this->presenter()->buildFileHistoryViewModel($payload);
+
+        self::assertSame(2, $view['file_count']);
+        /** @var list<array<string, mixed>> $historyRows */
+        $historyRows = $view['history_rows'];
+        $rows = array_column($historyRows, null, 'id');
+        self::assertSame([30 => 1, 20 => 2, 19 => 1, 18 => 1], array_column($rows, 'version_number', 'id'));
+        self::assertSame([30 => 0, 20 => 30, 19 => 20, 18 => 0], array_column($rows, 'compare_after', 'id'));
+    }
+
     public function testTheDialogDrawsAHeadingOverEachOtherFileAndNoVersionBadgeOnIt(): void
     {
         $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');

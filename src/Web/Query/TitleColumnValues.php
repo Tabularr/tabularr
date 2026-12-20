@@ -108,7 +108,7 @@ final class TitleColumnValues
         'text' => ['unique_id', 'title', 'duration', 'frame_count', 'element_count', 'stream_size', 'bit_rate', 'extra', 'misc'],
         'music' => ['track_title', 'track_position', 'isrc', 'work', 'acoustid_id', 'musicbrainz_recording_id', 'musicbrainz_track_id', 'musicbrainz_work_id'],
         'mediamanager_file' => ['remote_file_id'],
-        'calc_file' => ['duplicate_group_size', 'item_file_count', 'directory_file_count', 'directory_extension_count'],
+        'calc_file' => ['duplicate_group_size', 'item_file_count', 'entry_count', 'version_count', 'part_number', 'video_filename', 'directory_file_count', 'directory_extension_count'],
         'calc_title' => ['file_size_deviation_pct'],
         'calc_general' => ['container_overhead_bytes'],
         'calc_video' => ['total_stream_size'],
@@ -259,14 +259,15 @@ final class TitleColumnValues
     /**
      * The condition that a video's line is its title's own rather than an extra's: a line of its
      * episodes or tracks, a film's line, or a line nothing identified in a title none of whose lines
-     * links an episode or a track yet.
+     * links an episode or a track yet. A link names its title, so the title is asked with one seek of
+     * `idx_media_entry_items_title`, where a walk of the title's lines would read all of them again for
+     * each of them.
      */
     public static function ownItemSql(string $item): string
     {
         return "({$item}.kind = '" . MediaItemKind::MEDIA . "'"
             . " AND (EXISTS (SELECT 1 FROM media_entry_items l WHERE l.media_item_id = {$item}.id)"
-            . " OR NOT EXISTS (SELECT 1 FROM media_items e WHERE e.media_title_id = {$item}.media_title_id"
-            . " AND EXISTS (SELECT 1 FROM media_entry_items el WHERE el.media_item_id = e.id))))";
+            . " OR NOT EXISTS (SELECT 1 FROM media_entry_items e WHERE e.media_title_id = {$item}.media_title_id)))";
     }
 
     /**

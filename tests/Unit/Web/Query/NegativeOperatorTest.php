@@ -84,7 +84,7 @@ final class NegativeOperatorTest extends TestCase
         'calc_file.parse_state', 'calc_file.duplicate_group_size', 'calc_title.missing_entry_count', 'calc_volume.missing_entry_count',
         'calc_general.container_overhead_bytes', 'calc_audio.default_count', 'calc_audio.forced_count', 'calc_audio.commentary_count',
         'calc_text.forced_count', 'calc_text.default_count', 'calc_text.sdh_count',
-        'calc_file.directory_file_count', 'calc_file.directory_extension_count',
+        'calc_file.version_count', 'calc_file.video_filename', 'calc_file.directory_file_count', 'calc_file.directory_extension_count',
         'mediamanager_title.artist_remote_id',
     ];
 

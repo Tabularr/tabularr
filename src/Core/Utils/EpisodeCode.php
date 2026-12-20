@@ -96,6 +96,39 @@ final class EpisodeCode
     }
 
     /**
+     * Every episode a file holds, in a style {@see styled()} writes, so "S02E18-E19" or "2 x 18-19"
+     * for a run, "S02E18, E20" for episodes that do not follow each other, and "S01E24, S02E01" for
+     * episodes of two seasons. The season is written once for its episodes, which stand in order.
+     * Episodes given without a season, where it stands elsewhere, are "E18-E19".
+     *
+     * @param list<array{int|null, int}> $episodes Each episode as its season and its number.
+     */
+    public static function ofFile(array $episodes, string $style = 'standard'): string
+    {
+        sort($episodes);
+        $runs = [];
+        foreach ($episodes as [$season, $episode]) {
+            $first = $episode;
+            $last = $runs[array_key_last($runs) ?? -1] ?? null;
+            if ($last !== null && $last[0] === $season && $episode <= $last[2] + 1) {
+                array_pop($runs);
+                $first = $last[1];
+            }
+            $runs[] = [$season, $first, $episode];
+        }
+        $text = '';
+        $seasonWritten = null;
+        foreach ($runs as [$season, $first, $last]) {
+            $text .= ($text === '' ? '' : ', ')
+                . ($season === null || $season === $seasonWritten ? self::numberIn($style, $first) : self::styled($season, $first, $style))
+                . ($last === $first ? '' : '-' . self::numberIn($style, $last));
+            $seasonWritten = $season;
+        }
+
+        return $text;
+    }
+
+    /**
      * The code of a `.plexmatch` episode line, "S01E02", which Plex's own reader of the file
      * matches, so it stays this exact spelling whatever Tabularr shows.
      */
@@ -120,6 +153,16 @@ final class EpisodeCode
     public static function fileNameParts(int $season, int $episode, int $width): array
     {
         return ['season' => sprintf('S%02d', $season), 'number' => 'E' . str_pad((string) $episode, $width, '0', STR_PAD_LEFT)];
+    }
+
+    /** An episode's number as a style {@see styled()} writes it after its season. */
+    private static function numberIn(string $style, int $episode): string
+    {
+        return match ($style) {
+            'x_padded', 'numeric' => self::twoDigits($episode),
+            'x_plain' => (string) $episode,
+            default => self::number($episode),
+        };
     }
 
     private static function number(int $episode): string

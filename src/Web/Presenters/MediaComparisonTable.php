@@ -313,12 +313,14 @@ final readonly class MediaComparisonTable
         if ($file->entries === []) {
             return '';
         }
-        $first = $file->entries[0]['number'];
-        $last = $file->entries[count($file->entries) - 1]['number'];
         if ($kind === MediaKind::Music) {
-            return (string) $first;
+            return (string) $file->entries[0]['number'];
         }
-        return EpisodeCode::range($withVolume ? $file->volume : null, $first, $last);
+        $episodes = array_map(static fn(array $entry): array => [$entry['volume'] ?? $file->volume, $entry['number']], $file->entries);
+        // A season the whole table shares is left out, and a file of two seasons names both.
+        $withVolume = $withVolume || count(array_unique(array_column($episodes, 0))) > 1;
+
+        return EpisodeCode::ofFile($withVolume ? $episodes : array_map(static fn(array $episode): array => [null, $episode[1]], $episodes));
     }
 
     private static function title(MediaComparisonFile $file): string

@@ -59,7 +59,7 @@ final class MediaHistoryPresenter
     ) {}
 
     /**
-     * @param array{files: array<int, array{id: int, deleted_at: string|null, filename: string, file_path?: string, file_extension: string, file_size: int, file_mtime: string, created_at: string, deleted_reason: string|null, trashed_path?: string|null, line?: string}>, identities?: list<array{key: string, kind: string, volume: int|null, number: int|null, held_before: bool, file_ids: list<int>}>, task_rows: array<int, array{media_file_id: int, new_media_file_id?: int, task_key: string, task_job_id: int, result_status: string, created_at: string, task_file_history_id: int, task_job_status: string}>, selected_media_file_id: int, scope_path: string, media_item_id: int} $payload
+     * @param array{files: array<int, array{id: int, deleted_at: string|null, filename: string, file_path?: string, file_extension: string, file_size: int, file_mtime: string, created_at: string, deleted_reason: string|null, trashed_path?: string|null, line?: string, content?: string}>, identities?: list<array{key: string, kind: string, volume: int|null, number: int|null, held_before: bool, file_ids: list<int>}>, task_rows: array<int, array{media_file_id: int, new_media_file_id?: int, task_key: string, task_job_id: int, result_status: string, created_at: string, task_file_history_id: int, task_job_status: string}>, selected_media_file_id: int, scope_path: string, media_item_id: int} $payload
      * @return array<string, mixed>
      */
     public function buildFileHistoryViewModel(array $payload): array
@@ -124,20 +124,27 @@ final class MediaHistoryPresenter
         // task's Compare needs to know whether the version it replaced can still be read.
         // Only the file's own line of versions is numbered, because the files of another line
         // are other files of the same episode, film, or extra and not versions of this one.
+        // Rows of the same bytes share a number, because a rename, a move, and a file that left
+        // and came back write another row for the version that was there, and a restore puts an
+        // earlier one back.
         $actionsById = [];
+        $contentById = [];
         $lineById = [];
         $ownIds = [];
         foreach ($files as $file) {
             $fileId = (int) ($file['id'] ?? 0);
             $actionsById[$fileId] = $this->resolveVersionActions($file, ($file['deleted_at'] ?? null) === null);
             $lineById[$fileId] = Cast::toString($file['line'] ?? FileHistoryIdentities::OWN_LINE);
+            $contentById[$fileId] = Cast::toString($file['content'] ?? 'file ' . $fileId);
             if ($lineById[$fileId] === FileHistoryIdentities::OWN_LINE) {
                 $ownIds[] = $fileId;
             }
         }
         $versionById = [];
-        foreach ($ownIds as $ownIndex => $fileId) {
-            $versionById[$fileId] = count($ownIds) - $ownIndex;
+        $numberOfContent = [];
+        foreach (array_reverse($ownIds) as $fileId) {
+            $numberOfContent[$contentById[$fileId]] ??= count($numberOfContent) + 1;
+            $versionById[$fileId] = $numberOfContent[$contentById[$fileId]];
         }
         $nameById = array_column($files, 'filename', 'id');
         $versionName = static fn(int $id): string => isset($versionById[$id]) ? 'v' . $versionById[$id] : Cast::toString($nameById[$id] ?? '');
@@ -157,6 +164,7 @@ final class MediaHistoryPresenter
                 $input = Cast::toInt($task['media_file_id'] ?? 0);
                 $firstPart = Cast::toInt($task['first_output_id'] ?? 0);
                 if ($input !== $fileId && Cast::toInt($task['new_media_file_id'] ?? 0) === $fileId
+                    && ($contentById[$input] ?? '') !== $contentById[$fileId]
                     && self::opensCompare($actionsById[$input] ?? null, $actionsById[$fileId])) {
                     $tasks[$taskIndex]['compare_before'] = $input;
                     $tasks[$taskIndex]['compare_title'] = 'Compare ' . $versionName($input) . ' with ' . $versionName($fileId);
@@ -204,7 +212,7 @@ final class MediaHistoryPresenter
             // A version replaced from outside the app has no task row, so Compare sits on the
             // version itself, against the next one.
             $newer = $newerInLine[$fileId];
-            $compareAfter = $newer > 0 && $status['key'] === 'replaced' && !isset($supersededBy[$fileId])
+            $compareAfter = $newer > 0 && $contentById[$newer] !== $contentById[$fileId] && $status['key'] === 'replaced' && !isset($supersededBy[$fileId])
                 && self::opensCompare($actions, $actionsById[$newer]) ? $newer : 0;
             if ($actions['fate_note'] !== '') {
                 $fateDetail = str_replace($status['explanation'], $actions['fate_note'], $fateDetail);
@@ -214,8 +222,7 @@ final class MediaHistoryPresenter
                 'id'               => $fileId,
                 'index'            => $index + 1,
                 // The repository puts the live version first, then superseded
-                // versions by file_mtime. The highest version number therefore
-                // stays on the current file even after restoring older bytes.
+                // versions by file_mtime, and the numbers count from the last row.
                 'version_number'   => $versionById[$fileId] ?? 0,
                 'is_newest'        => $index === 0,
                 'line'             => $lineById[$fileId],
@@ -278,7 +285,7 @@ final class MediaHistoryPresenter
             'media_file_id'        => (int) ($payload['selected_media_file_id'] ?? 0),
             'scope_path'           => (string) ($payload['scope_path'] ?? ''),
             'media_item_id'        => (int) ($payload['media_item_id'] ?? 0),
-            'file_count'           => count($ownIds),
+            'file_count'           => count($numberOfContent),
             'other_file_count'     => count($historyRows) - count($ownIds),
             'history_rows'         => $historyRows,
             'history_sections'     => self::historySections($historyRows, (array) ($payload['identities'] ?? [])),

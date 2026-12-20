@@ -74,6 +74,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — Four columns say what a file holds, and find files by it.** They are in Calc: File,
+  and each is a filter, a sort, and a column of a style too. Episodes in File counts the episodes or
+  tracks one file holds, so Episodes in File > 1 finds every file that holds more than one episode,
+  with the subtitles beside it. File Versions counts the versions a file has had, the current one
+  included, so 1 means it was never replaced. Part Number says which part a file is when an episode
+  or a movie is split into several files. Belongs to Video shows the file name of the video that a
+  subtitle, an NFO file, or an image is named after. Point at one of them in the column list or at
+  its header to read what it counts and when it is empty.
 - **Processing — A subtitle track in a copy that waits in Staged Files is edited before you accept
   it.** Edit on the track's row in Staged Files, or in the Files menu of its run in the task
   monitor, opens Edit Subtitles at the Edit step with the track's cues as the run left them. Saving
@@ -648,6 +656,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Season / Disc + Episode / Track shows every episode of a file.** A file that holds
+  S02E18 and S02E19 showed 2 x 18 and now shows 2 x 18-19, or S02E18-E19 in the style of that name. A
+  file of episodes 18 and 20 shows 2 x 18, 20, and one of two seasons names both. The side panel,
+  Compare, and Copy show the same, and the sort, the filters, and the column's header stay as they
+  were.
+- **UI — Three columns name the episode or the track instead of an entry.** Files on This
+  Entry is now Files on This Episode / Track, Media Files on This Entry is Media Files on This
+  Episode / Track, and Items on This Entry is Items on This Episode / Track. They count what they
+  counted before, and every saved preset and header stays as it is.
+- **UI — A file that was only moved or renamed keeps its version number.** File History gave
+  each place the file had been a number of its own, so a file that was renamed twice and never
+  changed was at v3. Its rows now share one number, a version a restore brought back has the number
+  it had before, and the number of versions at the top is the one File Versions shows in the Media
+  Table.
 - **Connections — The connection dialog says what each choice of Scan Requests and Details to Keep
   does in their open menus.** Each option is described under its name, for the connection's own type,
   and Off says what the app misses. The setting Preset Descriptions in Menus describes its options
