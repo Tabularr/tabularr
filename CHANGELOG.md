@@ -74,6 +74,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Processing — Edit Subtitles edits the subtitle tracks inside a video.** The Edit step opens an
+  SRT, ASS, SSA, or WebVTT track of an MKV, MP4, M4V, or MOV video, and saving writes your cues into
+  the track with the new Edit Embedded Subtitles. The track keeps its name, language, flags, and
+  place, every other track, attachment, and chapter stays as it was, and the original video goes to
+  the trash or stays in place while the new one waits in Staged Files, as Finished Output says. One
+  save writes every track you edited in one pass, and files, tracks, and waiting copies can be saved
+  together.
+- **Processing — Edit Subtitles edits WebVTT and SSA subtitles.** The Edit step opens them as files
+  beside a video, as tracks inside one, and where they wait in Staged Files. A subtitle keeps its
+  format, and everything you did not change stays as it was, such as the styles, the notes, and each
+  cue's position. An ampersand, a less-than sign, an arrow, or an empty line you type into a WebVTT
+  cue shows in the player as you typed it.
 - **Processing — A subtitle track in a copy that waits in Staged Files is edited before you accept
   it.** Edit on the track's row in Staged Files, or in the Files menu of its run in the task
   monitor, opens Edit Subtitles at the Edit step with the track's cues as the run left them. Saving
@@ -1301,6 +1313,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Processing — A cue you edit in a waiting MP4 no longer disappears when it overlaps another.** An
+  MP4, M4V, or MOV video shows one cue at a time, and when two cues started together, Edit Subtitle
+  Tracks in Staged Files wrote one of them with no time on screen. A cue that overlaps the next one
+  now ends where the next one starts, and cues that start together become one cue with both texts.
+  The Edit step says so on each such cue before you save, and the run says how many cues it
+  shortened and joined.
+- **Processing — A subtitle track that a task rewrites in an MKV no longer reads as a dubbed track.**
+  A rewrite wrote every flag the track never had as off, and a player takes an Original flag that is
+  off to mean a dub. A rewritten track now names only the flags it had.
+- **Processing — Two tasks that write into one folder at the same moment no longer fail each other.**
+  The task that finished first could remove the temporary folder that both use just before the other
+  wrote its file there, and the other then failed with "Failed to open stream".
+- **Library — A WebVTT track that FFmpeg wrote into an MKV or a WebM is listed as WebVTT.** Edit
+  Subtitles called its format Other and offered nothing for it.
 - **Deploy — On Windows, an update offered to someone who leaves the computer moves to the next
   person.** When Tabularr runs as a service and several people are signed in, its tray icon offers
   Install Update to one of them. When that person switched to another account or disconnected without
