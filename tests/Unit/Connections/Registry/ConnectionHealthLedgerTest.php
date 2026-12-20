@@ -127,22 +127,26 @@ final class ConnectionHealthLedgerTest extends TestCase
         $this->observe(false, 'b', '04');
         self::assertSame([' to 04', ' to open'], $this->kept());
 
-        $this->ledger->pruneExcept(['sonarr_main']);
+        self::assertTrue($this->ledger->pruneExcept(['sonarr_main'])->isSuccess());
         self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM "runtime"."connection_outages" WHERE ended_at IS NULL'));
         $this->observe(false, 'c', '05');
         $this->observe(false, 'c', '06');
-        $this->ledger->pruneExcept([]);
+        self::assertTrue($this->ledger->pruneExcept([])->isSuccess());
         self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM "runtime"."connection_outages" WHERE ended_at IS NULL'));
     }
 
     /** @return list<string> each kept outage, oldest first, as the seconds it runs from and to */
     private function kept(): array
     {
-        $rows = $this->db->query('SELECT answered_before, ended_at FROM "runtime"."connection_outages" ORDER BY id');
+        $rows = $this->db->query(<<<'SQL'
+            SELECT substr(answered_before, 18, 2) || ' to ' || COALESCE(substr(ended_at, 18, 2), 'open')
+            FROM "runtime"."connection_outages" ORDER BY id
+            SQL);
         self::assertNotFalse($rows);
         $kept = [];
         while ($row = $rows->fetchArray(SQLITE3_NUM)) {
-            $kept[] = substr((string) $row[0], 17, 2) . ' to ' . ($row[1] === null ? 'open' : substr((string) $row[1], 17, 2));
+            self::assertIsString($row[0]);
+            $kept[] = $row[0];
         }
 
         return $kept;

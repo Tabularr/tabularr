@@ -262,7 +262,8 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         self::assertSame(['reject'], $this->asked);
         self::assertSame(['Bazarr'], $ran->getValue()['notRead']->names());
         self::assertSame(2, $ran->getValue()['failed']);
-        self::assertSame(['bazarr'], array_column($ran->getValue()['onlyOutages']->waiting ?? [], 'id'), 'The monitor holds Bazarr available, so the run waits for what it finds.');
+        self::assertNotNull($ran->getValue()['onlyOutages']);
+        self::assertSame(['bazarr'], array_column($ran->getValue()['onlyOutages']->waiting, 'id'), 'The monitor holds Bazarr available, so the run waits for what it finds.');
     }
 
     /**

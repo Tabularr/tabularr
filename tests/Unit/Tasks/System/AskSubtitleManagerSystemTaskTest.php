@@ -115,9 +115,12 @@ final class AskSubtitleManagerSystemTaskTest extends TestCase
     public function testARunOnlyAnUnavailableSubtitleManagerFailedSaysSo(): void
     {
         $held = $this->runTask(['done' => 0, 'failed' => 1, 'declined' => 0, 'stopped' => false, 'onlyOutages' => new OnlyConnectionOutages()]);
-        self::assertSame([], $this->task?->onlyOutages()?->waiting);
+        $outages = $this->task?->onlyOutages();
+        self::assertNotNull($outages);
+        self::assertSame([], $outages->waiting);
         $other = $this->runTask(['done' => 0, 'failed' => 1, 'declined' => 0, 'stopped' => false]);
-        self::assertNull($this->task?->onlyOutages());
+        $outages = $this->task?->onlyOutages();
+        self::assertNull($outages);
 
         self::assertTrue($held->isFailure() && $other->isFailure());
         self::assertSame($other->getMessage(), $held->getMessage(), 'The message stays the same.');

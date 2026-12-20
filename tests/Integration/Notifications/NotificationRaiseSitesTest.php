@@ -307,17 +307,17 @@ final class NotificationRaiseSitesTest extends ControllerDatabaseTest
      */
     public function testEachConnectionThatBecomesUnavailableIsAnnouncedOnce(): void
     {
-        [$down, $up, $pass, $registry] = $this->connectionAlerts();
+        [$down, $up, $pass, $names] = $this->connectionAlerts();
 
         $down('lidarr_main', '2026-12-20 04:00:00');
         self::assertSame(['Lidarr is unavailable'], $pass());
         self::assertSame([], $pass(), 'The same outage.');
-        self::assertSame([], $pass(restarted: true), 'A restart.');
+        self::assertSame([], $pass(true), 'A restart.');
 
         $down('bazarr_main', '2026-12-20 04:10:00');
         self::assertSame(['Bazarr is unavailable'], $pass());
-        $registry->names['bazarr_main'] = 'Subtitles';
-        self::assertSame([], $pass(restarted: true), 'A rename.');
+        $names['bazarr_main'] = 'Subtitles';
+        self::assertSame([], $pass(true), 'A rename.');
 
         self::assertTrue($this->db->exec('ALTER TABLE "runtime"."connection_health_states" RENAME TO "kept"'));
         self::assertSame([], $pass(), 'A row that could not be read is no problem.');
@@ -352,21 +352,18 @@ final class NotificationRaiseSitesTest extends ControllerDatabaseTest
     }
 
     /**
-     * The duty over the real check and the real ledger, with three connections whose names the
-     * returned object holds.
+     * The duty over the real check and the real ledger, with three connections and their names. The
+     * third closure makes one pass, with true after a restart, and returns the titles it sent.
      *
-     * @return array{\Closure(string, string): void, \Closure(string, string): void, \Closure(bool=): list<mixed>, object{names: array<string, string>}}
+     * @return array{\Closure(string, string): void, \Closure(string, string): void, \Closure(bool=): list<mixed>, \ArrayObject<array-key, string>}
      */
     private function connectionAlerts(): array
     {
-        $names = new class {
-            /** @var array<string, string> */
-            public array $names = ['lidarr_main' => 'Lidarr', 'bazarr_main' => 'Bazarr', '7' => 'Seven'];
-        };
+        $names = new \ArrayObject(['lidarr_main' => 'Lidarr', 'bazarr_main' => 'Bazarr', '7' => 'Seven']);
         $connections = static fn(): array => array_map(
             static fn(int|string $id, string $name): Connection => new Connection((string) $id, $name, $id === 'bazarr_main' ? 'bazarr' : 'lidarr', true, 'host', 80, false, '', 'key', ''),
-            array_keys($names->names),
-            $names->names,
+            array_keys($names->getArrayCopy()),
+            $names->getArrayCopy(),
         );
         $registry = self::createStub(ConnectionRegistry::class);
         $registry->method('getEnabledConnections')->willReturnCallback($connections);

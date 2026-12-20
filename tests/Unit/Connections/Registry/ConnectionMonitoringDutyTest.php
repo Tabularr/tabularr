@@ -87,7 +87,7 @@ final class ConnectionMonitoringDutyTest extends TestCase
         self::assertSame([['radarr_main', '6.0.1']], $this->versionObserver->observed);
     }
 
-    /** Each check that the connection answered is heard, so work owed to it starts, and a check it failed is not. */
+    /** Each check that the connection answered is heard, so work owed to it starts, and a check it failed is heard only by what follows every check. */
     public function testEachCheckThatAnsweredIsHeardAndAFailedOneIsNot(): void
     {
         $connection = $this->connection();
@@ -107,6 +107,7 @@ final class ConnectionMonitoringDutyTest extends TestCase
         }
 
         self::assertSame(['radarr_main', 'radarr_main'], $this->answerObserver->answered);
+        self::assertCount(3, $this->checkObserver->changes);
     }
 
     public function testConfirmedTransitionsRecordTheCuratedMessages(): void

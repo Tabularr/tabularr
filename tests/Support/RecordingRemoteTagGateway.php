@@ -201,9 +201,9 @@ final class RecordingRemoteTagGateway implements RemoteTagGateway
         if (in_array($target->connectionId, $this->failApplyOnConnectionIds, true)) {
             $this->calls[] = 'apply';
 
-            $failed = Result::commandFailure($target->name . ' could not be reached.');
-
-            return $this->applyMeetsNoAnswer ? $failed->withFailureReason(\App\Connections\Registry\ConnectionFailure::NoAnswer) : $failed;
+            return $this->applyMeetsNoAnswer
+                ? Result::commandFailure($target->name . ' could not be reached.')->withFailureReason(\App\Connections\Registry\ConnectionFailure::NoAnswer)
+                : Result::commandFailure($target->name . ' could not be reached.');
         }
         $accepted = [];
         $reported = [];

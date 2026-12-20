@@ -281,6 +281,7 @@ final class SavePostersSystemTaskTest extends ArtworkTest
         $run = function (bool $sonarrFails, array $failure): ?\App\Connections\Registry\OnlyConnectionOutages {
             $this->store->deleteKeysUnder(['']);
             $this->owe([1, 2]);
+            /** @var array{ok: bool, status: int, body: string, error: string|null, errno: int, content_type: string} $failure */
             $this->response = static fn(string $url): array => str_contains($url, 'sonarr.test') === $sonarrFails ? $failure : self::http(200, TinyImages::jpeg(7), 'image/jpeg');
 
             return $this->runTask()->onlyOutages();

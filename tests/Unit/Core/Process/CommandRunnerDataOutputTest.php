@@ -120,6 +120,7 @@ final class CommandRunnerDataOutputTest extends TestCase
 
         $ran = $this->start($runner, $entryPoint, $this->command('He said an error ' . self::MARK, 'Error, could not read 012.pgm', 1, 'tesseract')->with('stdout', '-l', 'eng'));
 
+        self::assertTrue($ran->isFailure());
         self::assertSame('tesseract failed with exit code 1: Error, could not read 012.pgm', $ran->getMessage());
         self::assertStringNotContainsString(self::MARK, $this->log());
     }
@@ -129,10 +130,12 @@ final class CommandRunnerDataOutputTest extends TestCase
     public function testTextWithAControlCharacterOrInUtf16KeepsItsWords(string $entryPoint): void
     {
         $belled = $this->start($this->runner(), $entryPoint, $this->command("Copied 3 files.\x07\nThe disk is full, error 112.\n", '', 1, 'my-tool'));
+        self::assertTrue($belled->isFailure());
         self::assertStringContainsString('The disk is full, error 112.', $belled->getMessage());
 
         $wide = mb_convert_encoding("There is no distribution with the supplied name.\r\nError code: 4\r\n", 'UTF-16LE', 'UTF-8');
         $ran = $this->start($this->runner(), $entryPoint, $this->command($wide, '', 1, 'my-tool'));
+        self::assertTrue($ran->isFailure());
         self::assertStringEndsWith("failed with exit code 1: Error code: 4", $ran->getMessage());
         self::assertStringContainsString('There is no distribution with the supplied name.', $this->log());
         self::assertStringNotContainsString('bytes of data', $this->log());

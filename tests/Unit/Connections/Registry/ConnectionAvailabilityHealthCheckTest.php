@@ -269,13 +269,13 @@ final class ConnectionAvailabilityHealthCheckTest extends TestCase
         self::assertSame([], $this->check([])->issues());
     }
 
-    /** @param list<Connection> $connections */
     /** The issue as Health shows it, without the parts an alert reads. */
     private static function withoutParts(HealthIssue $issue): HealthIssue
     {
         return new HealthIssue($issue->key, $issue->severity, $issue->title, $issue->message, $issue->actionUrl, $issue->actionLabel, $issue->dismissable, $issue->fingerprint, $issue->commands, $issue->button, $issue->helpTitle, $issue->help);
     }
 
+    /** @param list<Connection> $connections */
     private function check(array $connections): ConnectionAvailabilityHealthCheck
     {
         $registry = self::createStub(ConnectionRegistry::class);
