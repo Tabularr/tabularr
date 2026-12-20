@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
 
-use App\Web\Config\Icon;
 use App\Web\Config\CommandKey;
+use App\Web\Config\Icon;
 use App\Web\Config\KeyboardChord;
 use App\Web\Config\KeyboardShortcut;
 use App\Web\Config\KeyboardShortcutGroup;
