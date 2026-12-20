@@ -25,19 +25,24 @@ final class FileRecordPlacesTest extends TestCase
     /** @return iterable<string, array{list<array{wanted: list<int>, own: list<int>, now: list<int>}>, list<int>, list<list<int>>}> */
     public static function titles(): iterable
     {
-        /**
-         * @param list<int> $wanted
-         * @param list<int> $own
-         * @param list<int> $now
-         */
-        $file = static fn(array $wanted, array $own, array $now): array => ['wanted' => $wanted, 'own' => $own, 'now' => $now];
-        yield 'two files go back to their episodes' => [[$file([1], [1], [2]), $file([2], [2], [1])], [], [[1], [2]]];
-        yield 'two new names number one episode, and the second keeps the one it had' => [[$file([3], [1], [3]), $file([3], [2], [])], [], [[3], [2]]];
-        yield 'the file that is there already keeps it, whatever the order' => [[$file([3], [1], []), $file([3], [2], [3])], [], [[1], [3]]];
-        yield 'a file outside the rename keeps its episode' => [[$file([3], [1], [])], [3], [[1]]];
-        yield 'a file of two episodes is not put on one of them alone' => [[$file([1, 2], [4], []), $file([2], [2], [])], [], [[1, 2], []]];
-        yield 'an episode that another file wants is not taken as the second choice' => [[$file([], [2], []), $file([2], [1], [])], [], [[], [2]]];
-        yield 'what the media manager says stays where nothing better is free' => [[$file([3], [4], [5])], [3, 4], [[5]]];
-        yield 'nothing is free' => [[$file([3], [3], [3])], [3], [[]]];
+        yield 'two files go back to their episodes' => [[self::file([1], [1], [2]), self::file([2], [2], [1])], [], [[1], [2]]];
+        yield 'two new names number one episode, and the second keeps the one it had' => [[self::file([3], [1], [3]), self::file([3], [2], [])], [], [[3], [2]]];
+        yield 'the file that is there already keeps it, whatever the order' => [[self::file([3], [1], []), self::file([3], [2], [3])], [], [[1], [3]]];
+        yield 'a file outside the rename keeps its episode' => [[self::file([3], [1], [])], [3], [[1]]];
+        yield 'a file of two episodes is not put on one of them alone' => [[self::file([1, 2], [4], []), self::file([2], [2], [])], [], [[1, 2], []]];
+        yield 'an episode that another file wants is not taken as the second choice' => [[self::file([], [2], []), self::file([2], [1], [])], [], [[], [2]]];
+        yield 'what the media manager says stays where nothing better is free' => [[self::file([3], [4], [5])], [3, 4], [[5]]];
+        yield 'nothing is free' => [[self::file([3], [3], [3])], [3], [[]]];
+    }
+
+    /**
+     * @param list<int> $wanted
+     * @param list<int> $own
+     * @param list<int> $now
+     * @return array{wanted: list<int>, own: list<int>, now: list<int>}
+     */
+    private static function file(array $wanted, array $own, array $now): array
+    {
+        return ['wanted' => $wanted, 'own' => $own, 'now' => $now];
     }
 }

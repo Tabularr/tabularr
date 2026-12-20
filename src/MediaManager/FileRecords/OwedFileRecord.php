@@ -23,7 +23,7 @@ final readonly class OwedFileRecord
      * @param int $connectionId The connection whose record it is.
      * @param int $itemId The title's ID there, which is another one than the title's of `$titlePath` after a move to another title.
      * @param array{size: int, mtime: int, inode: int} $file The file itself, so it is known again at either path.
-     * @param ManagedFileRecord|null $own The file's record before the rename, or null when the media manager did not answer.
+     * @param ManagedFileRecord|null $own The file's record before the rename, or null when the media manager did not answer or, with `$known` null too, had none.
      * @param array{id: int, release_group: string, edition: string, quality: string, languages: list<string>}|null $known What Tabularr last read of that record, held only when the media manager did not answer.
      * @param ManagedFileRecord|null $former The record that was at the new path before the rename, or null.
      * @param bool $isChanged Whether something wrote the file anew since the rename, which no row holds.

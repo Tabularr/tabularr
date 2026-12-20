@@ -56,7 +56,25 @@ class FileRecordPlanner
         foreach ($files as $file) {
             $own = $file->own ?? $this->ownOf($context, $file, $records);
             $record = $records->at($file->newPath, $own->id ?? 0);
-            if ($own === null || $record?->id === $own->id) {
+            $isLate = $file->isLate($self);
+            $isMain = $context->isRadarr() && !$isLate && $own?->isMain === true && $file->itemId === $titleId;
+            if ($own === null) {
+                $guessed = $record !== null && $context->isRadarr() && $record->id === $file->former?->id && isset($owners[$record->id]);
+                if ($guessed) {
+                    $details = $this->guessedOf($context, basename($file->newPath), $record);
+                    if ($details->isFailure()) {
+                        return $details;
+                    }
+                    $places[] = ['wanted' => $record->on, 'own' => [], 'now' => $record->on];
+                    $plans[] = new FileRecordPlan($file->newPath, $record, $details->getValue());
+                }
+                continue;
+            }
+            if ($record?->id === $own->id) {
+                if ($isMain && !$record->isMain) {
+                    $places[] = ['wanted' => $record->on, 'own' => $own->on, 'now' => $record->on];
+                    $plans[] = new FileRecordPlan($file->newPath, $record, $record->details, isMain: true);
+                }
                 continue;
             }
             $isFormer = $record !== null && ($file->former !== null ? $record->id === $file->former->id : isset($owners[$record->id]));
@@ -66,7 +84,7 @@ class FileRecordPlanner
             }
             $read = $isFormer ? null : $record;
             $held = $file->itemId === $titleId && $file->connectionId === $records->connectionId ? $own->on : [];
-            $isLate = $read !== null && $file->isLate($self);
+            $isLate = $read !== null && $isLate;
             $wanted = $this->wantedOn($context, $titleId, $entries, $file, $held, $read, $isLate);
             if ($wanted->isFailure()) {
                 return $wanted;
@@ -82,18 +100,20 @@ class FileRecordPlanner
                 return $details;
             }
             $places[] = ['wanted' => $on, 'own' => $held, 'now' => $record->on ?? []];
-            $plans[] = new FileRecordPlan($file->newPath, $record, $details->getValue());
+            $plans[] = new FileRecordPlan($file->newPath, $record, $details->getValue(), isMain: $isMain);
             $ours += [$own->id => true, $record->id ?? 0 => true];
         }
         $others = [];
         foreach ($records->all() as $record) {
             $others += isset($ours[$record->id]) && !isset($stays[$record->id]) ? [] : array_fill_keys($record->on, true);
         }
-        foreach (FileRecordPlaces::of($places, $others) as $index => $on) {
-            $plans[$index] = new FileRecordPlan($plans[$index]->path, $plans[$index]->record, $plans[$index]->details, $on);
+        // Every file of a movie is on the movie in Radarr, so only the others have to be kept apart.
+        $on = $context->isRadarr() ? array_map(static fn(): array => [$titleId], $places) : FileRecordPlaces::of($places, $others);
+        foreach ($plans as $index => $plan) {
+            $plans[$index] = new FileRecordPlan($plan->path, $plan->record, $plan->details, $on[$index], $plan->isMain);
         }
 
-        return Result::successWithArray(array_values($plans), count($plans) . ' files are to have their records again.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($plans, count($plans) . ' files are to have their records again.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -177,6 +197,24 @@ class FileRecordPlanner
         }
 
         return Result::successWithObject($details, 'The details of the file are known.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The details Radarr would give a file that it had no record of, which took the path of one that it had: the
+     * quality of the name and of the file's resolution, the languages of the audio tracks, and nothing else.
+     *
+     * @return Result<FileRecordDetails>
+     */
+    private function guessedOf(ServarrContext $context, string $name, ManagedFileRecord $record): Result
+    {
+        $assumed = $this->names->assumed($context, $name);
+        if ($assumed->isFailure()) {
+            return $assumed;
+        }
+        $details = $assumed->getValue();
+        $spoken = $this->lists->languagesSpoken($context, $record->audioLanguages);
+
+        return Result::successWithObject($details->with(['languages' => $spoken !== [] ? $spoken : $details->languages]), 'The details of the file are guessed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

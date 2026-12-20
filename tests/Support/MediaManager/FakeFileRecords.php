@@ -25,9 +25,9 @@ final class FakeFileRecords implements MediaManagerFileRecords
 
     /**
      * @param array<string, int> $records The record's ID of each path, which is also its episode's ID and its group.
-     * @param bool $readsWholeFolder Whether it answers as Lidarr does for an album.
+     * @param bool $changesTogether Whether it answers as Lidarr does for an album.
      */
-    public function __construct(public array $records = [], private readonly bool $readsWholeFolder = false) {}
+    public function __construct(public array $records = [], private readonly bool $changesTogether = false) {}
 
     #[\Override]
     public function types(): array
@@ -50,7 +50,7 @@ final class FakeFileRecords implements MediaManagerFileRecords
             $paths[$key] = $path;
         }
 
-        return Result::successWithObject(new TitleFileRecords(1, 7, 'Lab Sonarr', $byPath, $paths, $this->readsWholeFolder));
+        return Result::successWithObject(new TitleFileRecords(1, 7, 'Lab Sonarr', $byPath, $paths, $this->changesTogether));
     }
 
     #[\Override]

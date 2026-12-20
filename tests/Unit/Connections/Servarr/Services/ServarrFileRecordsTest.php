@@ -288,9 +288,8 @@ final class ServarrFileRecordsTest extends TestCase
         foreach ($moves as $old => $new) {
             $owed[] = $this->owed($old, $new, $place, $records->at(Sonarr::FOLDER . '/' . $old), $records->at(Sonarr::FOLDER . '/' . $new), $isLate);
         }
-        self::assertNotEmpty($owed);
 
-        return $owed;
+        return $owed === [] ? self::fail('A rename moves a file.') : $owed;
     }
 
     /** @param array{id: int, release_group: string, edition: string, quality: string, languages: list<string>}|null $known */

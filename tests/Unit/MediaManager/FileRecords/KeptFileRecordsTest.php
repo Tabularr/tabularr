@@ -291,7 +291,7 @@ final class KeptFileRecordsTest extends TestCase
     /** Lidarr reads every file of an album as new once one is, so each other file keeps its record the same way. */
     public function testEveryFileOfAnAlbumIsWrittenDownWithTheFirstThatIsRenamed(): void
     {
-        $this->manager = new FakeFileRecords(readsWholeFolder: true);
+        $this->manager = new FakeFileRecords(changesTogether: true);
         $one = $this->file('01.mp3', 1);
         $this->file('02.mp3', 2);
         $three = $this->file('03.mp3', 3);

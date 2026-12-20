@@ -43,8 +43,9 @@ final class StoppedFileRecordsTest extends TestCase
         $this->written('/tv/A', 'E02', new OwedRenameNote(asks: true));
         $this->written('/tv/B', 'E01', new OwedRenameNote(asks: true));
         $calls = [];
-        $this->mediaManagers->expects(self::exactly(2))->method('afterInPlaceChange')->willReturnCallback(/** @param list<string> $paths */ static function (array $paths) use (&$calls): void {
-            $calls[] = 'library scan of ' . implode(',', $paths);
+        $this->mediaManagers->expects(self::exactly(2))->method('afterInPlaceChange')->willReturnCallback(static function (array $paths) use (&$calls): void {
+            self::assertCount(1, $paths);
+            $calls[] = 'library scan of ' . (is_string($paths[0] ?? null) ? $paths[0] : '');
         });
         $this->records->expects(self::exactly(2))->method('settle')->willReturnCallback(static function (string $title) use (&$calls): null {
             $calls[] = 'records of ' . $title;

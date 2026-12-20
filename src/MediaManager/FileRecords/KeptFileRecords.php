@@ -83,7 +83,7 @@ class KeptFileRecords
             if ($earlier->isFailure()) {
                 return $earlier;
             }
-            $row = $earlier->getValue() ?? $this->rowOf($oldPath);
+            $row = $earlier->getValue() ?? $this->rowOf($oldPath, $newPath);
             if ($row === null) {
                 continue;
             }
@@ -109,7 +109,7 @@ class KeptFileRecords
                 'writer'    => $this->self(),
                 'note'      => $this->owed->rows->noteOf([]),
             ]);
-            if ($answered?->readsWholeFolder === true && !isset($this->open[$titlePath]) && !isset($titles[$titlePath])) {
+            if ($answered?->changesTogether === true && !isset($this->open[$titlePath]) && !isset($titles[$titlePath])) {
                 $rows += $this->othersOf($titlePath, $answered, array_map(strval(...), array_keys($moves)));
             }
             $titles[$titlePath] = true;
@@ -166,8 +166,11 @@ class KeptFileRecords
         return $files;
     }
 
-    /** What the media manager records for the file at the path, or null for a file that it does not record. */
-    private function rowOf(string $path): ?OwedFileRecord
+    /**
+     * What the media manager records for the file at the path, or null for a file that it does not record,
+     * unless that file takes the path of one that it does, whose record then stays at that path.
+     */
+    private function rowOf(string $path, string $newPath): ?OwedFileRecord
     {
         $titlePath = $this->titlePaths->getTitlePath($path);
         $records = $titlePath === '' ? null : $this->recordsOf($titlePath);
@@ -175,7 +178,7 @@ class KeptFileRecords
         $own = $held?->at($path);
         $known = $records?->isFailure() === true ? $this->knownOf($path) : null;
 
-        return $own === null && $known === null ? null : new OwedFileRecord(
+        return $own === null && $known === null && $held?->at($newPath) === null ? null : new OwedFileRecord(
             0,
             $titlePath,
             $path,
@@ -190,7 +193,7 @@ class KeptFileRecords
     }
 
     /**
-     * A row for each other file of a title whose library scan gives every file a new record.
+     * A row for each other file of a title whose records change together.
      *
      * @param list<string> $renamed
      * @return array<string, OwedFileRecord>

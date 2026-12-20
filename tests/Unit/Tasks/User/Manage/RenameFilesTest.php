@@ -826,7 +826,7 @@ final class RenameFilesTest extends TestCase
         yield 'an undo of a typed name' => [['mode' => 'explicit', 'undo_of' => 4], RenamedFilePlace::Named];
         yield 'an undo of a name a template made' => [['mode' => 'explicit', 'undo_of' => 4, 'keeps_episodes' => true], RenamedFilePlace::Held];
         yield 'rules' => [['mode' => 'rules', 'rules' => ['find' => 'a', 'replace_with' => 'b']], RenamedFilePlace::Named];
-        yield 'a template' => [['mode' => 'template', 'template' => 'b'], RenamedFilePlace::Held];
+        yield 'a template' => [['mode' => 'template'], RenamedFilePlace::Held];
     }
 
     /**
@@ -840,9 +840,15 @@ final class RenameFilesTest extends TestCase
     {
         $src = $this->makeFile('a.mkv');
 
-        $this->assertRecordsAreKeptBeforeTheRename([$src => $this->tmp . '/b.mkv'], $place, function () use ($plan, $src): void {
-            $this->seed(['version' => 1, 'entries' => [['media_file_id' => 1, 'path' => $src] + ($plan['mode'] === 'explicit' ? ['new_name' => 'b.mkv'] : [])]] + $plan, $src);
-            $this->task()->processItem($this->taskRunFile($src));
+        $this->assertRecordsAreKeptBeforeTheRename([$src => $this->tmp . '/b.mkv'], $place, function () use ($plan, $src): Result {
+            if ($plan['mode'] === 'template') {
+                $this->contexts = [1 => TemplateContext::fromArray(['movietitle' => 'b'])];
+                $this->seedTemplate('{Movie Title}', $src);
+            } else {
+                $this->seed(['version' => 1, 'entries' => [['media_file_id' => 1, 'path' => $src] + ($plan['mode'] === 'explicit' ? ['new_name' => 'b.mkv'] : [])]] + $plan, $src);
+            }
+
+            return $this->task()->processItem($this->taskRunFile($src));
         });
     }
 

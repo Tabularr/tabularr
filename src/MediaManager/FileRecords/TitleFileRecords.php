@@ -20,7 +20,7 @@ final readonly class TitleFileRecords
      * @param string $manager The connection as a person knows it, such as Lab Sonarr.
      * @param array<string, non-empty-list<ManagedFileRecord>> $byPath By {@see PathNormalizer::onDiskKey()} of the path.
      * @param array<string, string> $paths The paths, by the same keys.
-     * @param bool $readsWholeFolder Whether a library scan that finds one new file gives every file of the title a new record, as Lidarr's does for an album.
+     * @param bool $changesTogether Whether the rename of one file can change what is recorded for the others, as in Lidarr, which reads every file of an album as new once one is, and in Radarr, which shows the file it read last.
      */
     public function __construct(
         public int $connectionId,
@@ -28,7 +28,7 @@ final readonly class TitleFileRecords
         public string $manager,
         public array $byPath,
         public array $paths = [],
-        public bool $readsWholeFolder = false,
+        public bool $changesTogether = false,
     ) {}
 
     /** The record at the path, the one with the ID `$preferred` when two name it, or null. */

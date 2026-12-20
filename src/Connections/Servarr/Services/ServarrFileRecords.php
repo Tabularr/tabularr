@@ -105,6 +105,8 @@ final class ServarrFileRecords implements MediaManagerFileRecords
             $plan->needsImport() ? $imports[] = $plan : $edits[] = $plan;
         }
         if ($imports !== []) {
+            // Radarr shows the file of a movie that it imported last.
+            usort($imports, static fn(FileRecordPlan $a, FileRecordPlan $b): int => $a->isMain <=> $b->isMain);
             $imported = $this->import($context, $titleId, $imports);
             if ($imported->isFailure()) {
                 return $imported;
@@ -214,9 +216,10 @@ final class ServarrFileRecords implements MediaManagerFileRecords
         }
         $entries = [];
         $on = [];
+        $shown = 0;
         if ($context->isRadarr()) {
-            $movieFile = Cast::toStringKeyedArray($item['movieFile'] ?? null);
-            $on[Cast::toInt($movieFile['id'] ?? 0)] = [$titleId];
+            // Every file Radarr records of a movie is on it, and it shows the one it names here.
+            $shown = Cast::toInt($item['movieFileId'] ?? 0);
         } else {
             $read = $this->client->entries($context, $titleId);
             if ($read->isFailure()) {
@@ -233,10 +236,10 @@ final class ServarrFileRecords implements MediaManagerFileRecords
         $paths = [];
         foreach ($files->getValue() as $file) {
             $id = Cast::toInt($file['id'] ?? 0);
-            $places = $on[$id] ?? [];
+            $places = $context->isRadarr() ? [$titleId] : $on[$id] ?? [];
             sort($places);
             $media = is_array($file['mediaInfo'] ?? null) ? $file['mediaInfo'] : [];
-            $record = new ManagedFileRecord($id, $places, FileRecordDetails::from($file), Cast::toString($media['audioLanguages'] ?? ''));
+            $record = new ManagedFileRecord($id, $places, FileRecordDetails::from($file), Cast::toString($media['audioLanguages'] ?? ''), $shown < 1 || $id === $shown);
             foreach ($mapper->toLocalCandidates(Cast::toString($file['path'] ?? '')) as $path) {
                 $path = PathNormalizer::normalize($path);
                 $key = PathNormalizer::onDiskKey($path);
@@ -244,7 +247,7 @@ final class ServarrFileRecords implements MediaManagerFileRecords
                 $paths[$key] = $path;
             }
         }
-        $records = new TitleFileRecords($context->getDbId() ?? 0, $titleId, $context->label(), $byPath, $paths, $context->isLidarr());
+        $records = new TitleFileRecords($context->getDbId() ?? 0, $titleId, $context->label(), $byPath, $paths, $context->isLidarr() || ($context->isRadarr() && count($files->getValue()) > 1));
 
         return Result::successWithArray(['records' => $records, 'entries' => $entries], 'The records of the files are read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
