@@ -51,6 +51,8 @@ final readonly class SubtitleApplyGates
 
     public const string EMBED_CONTAINER = 'Only MKV and MP4 keep their container. Turn on ' . NameMark::OPEN . 'Convert Video to MKV' . NameMark::CLOSE . ' to embed into this video.';
 
+    public const string EDIT_FORMAT = 'Edit reads SRT, ASS, SSA, and WebVTT subtitles only.';
+
     /** Convert Embedded ASS to SRT's option that converts a styled track too. */
     private const string CONVERT_STYLED = 'convert_styled';
 
@@ -102,7 +104,7 @@ final readonly class SubtitleApplyGates
             return match (true) {
                 $action !== SubtitleApplyAction::Edit => NameMark::fromStars(WaitingVideoTrack::ONLY_EDIT),
                 $definition === null || $definition->getPlanClass() !== StagedTrackEditPlan::class => 'This task is not available.',
-                !$source->format->canClean() => 'Edit reads SRT and ASS tracks only.',
+                !$source->format->canEdit() => self::EDIT_FORMAT,
                 default => null,
             };
         }
@@ -352,6 +354,9 @@ final readonly class SubtitleApplyGates
     {
         if ($action === SubtitleApplyAction::Fix || $action === SubtitleApplyAction::Sync) {
             return SubtitleFormat::fixableExtensions();
+        }
+        if ($action === SubtitleApplyAction::Edit) {
+            return SubtitleFormat::editableExtensions();
         }
         if ($action === SubtitleApplyAction::Convert) {
             return $definition->getClassName() === ConvertVttToSrt::class ? ['vtt'] : ['ass'];

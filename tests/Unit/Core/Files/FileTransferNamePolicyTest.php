@@ -116,7 +116,7 @@ final class FileTransferNamePolicyTest extends TestCase
         'App\Tasks\Staging\SplitInstallUndo::removePartFolders' => 'Removes the Subs folders of the parts that a rejected split emptied, and names nothing.',
         'App\Tasks\User\Manage\JoinVideoParts::joinedSubtitle' => 'OutputTempPathProvider supplies the internal output temp name.',
         'App\MediaProcessing\Splitting\MediaSplitter::segmentTempFor' => 'Renames a split segment within the internal output temp directory.',
-        'App\Tasks\User\Subtitles\EditSubtitleTracksInStagedFiles::writeTrack' => 'OutputTempPathProvider supplies the internal output temp name the mux reads the edited track from.',
+        'App\MediaProcessing\Subtitles\Editing\EditedTrackWriter::writeFile' => 'OutputTempPathProvider supplies the internal output temp name the mux reads the edited track from.',
         'App\MediaProcessing\Splitting\SplitSubtitleCutter::writePiece' => 'OutputTempPathProvider supplies the internal output temp name. The part names were fitted with room for each subtitle suffix.',
         'App\MediaProcessing\Subtitles\Conversion\SubtitleConversionPipeline::convertSubtitle' => 'Converts internal working subtitles before their final names are checked for installation.',
         'App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaner::cleanSubtitle' => 'Rewrites the subtitle at its unchanged path.',

@@ -328,6 +328,12 @@ enum SubtitleFormat: string
         return self::extensionsWhere(static fn(self $format): bool => $format->canTrim());
     }
 
+    /** @return list<string> Lists the extensions of the subtitles the Edit step opens: SRT, ASS, SSA, and WebVTT. */
+    public static function editableExtensions(): array
+    {
+        return self::extensionsWhere(static fn(self $format): bool => $format->canEdit());
+    }
+
     /** @return list<string> Lists the sidecar extensions SubFixer processes. */
     public static function fixableExtensions(): array
     {

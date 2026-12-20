@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\SubtitleApply;
 
+use App\MediaProcessing\Subtitles\Cues\EditedCue;
 use App\MediaProcessing\Subtitles\Inventory\ExternalSubtitleReader;
 use App\MediaProcessing\Subtitles\PlannedTracks;
 use App\MediaProcessing\Subtitles\SubtitleTrack;
@@ -106,6 +107,24 @@ final readonly class VideoSubtitlePlanAdmission
         }
 
         return new PlannedTracks($overrides, $holds);
+    }
+
+    /**
+     * The cue list a person left in the Edit step for each track of this video, by its stream order,
+     * empty outside a plan run.
+     *
+     * @return array<int, list<EditedCue>>
+     */
+    public function editedCues(string $realPath): array
+    {
+        $cues = [];
+        foreach (($this->isPlanRun() ? $this->entry($realPath) : null)->tracks ?? [] as $track) {
+            if ($track->editedCues !== []) {
+                $cues[$track->streamOrder] = $track->editedCues;
+            }
+        }
+
+        return $cues;
     }
 
     private function entry(string $realPath): ?VideoSubtitleEntry
