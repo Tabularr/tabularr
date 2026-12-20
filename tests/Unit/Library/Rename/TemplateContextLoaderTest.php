@@ -606,7 +606,8 @@ final class TemplateContextLoaderTest extends TestCase
         self::assertSame(2, $ctx->intOrNull('entry.count'));
         self::assertNull($ctx->intOrNull('lastepisode'));
         self::assertNull($ctx->intOrNull('lastabsolute'));
-        self::assertSame([[1, 1], [1, 3]], $ctx->episodes);
+        self::assertSame([[1, 1], [1, 3]], $ctx->episodes, 'A text a person reads names both.');
+        self::assertSame(['scope', 'values'], array_keys($ctx->toArray()), 'No file name spells them, so the dialog is not handed them.');
     }
 
     /** Episode 1 of one season and episode 2 of the next are no run, so no name of the file is a range. */

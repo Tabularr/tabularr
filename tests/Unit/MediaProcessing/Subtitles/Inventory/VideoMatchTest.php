@@ -15,7 +15,7 @@ final class VideoMatchTest extends TestCase
 {
     public function testAMatchCarriesItsVideosAndEvidence(): void
     {
-        $candidate = new VideoMatchCandidate(4, 'Show', 1, [4]);
+        $candidate = new VideoMatchCandidate(4, 'Show', [[1, 4]]);
         $evidence = new MatchEvidence(MatchEvidenceKind::ExactStem);
 
         $match = VideoMatch::matched([$candidate], $evidence);

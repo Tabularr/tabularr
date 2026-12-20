@@ -128,7 +128,7 @@ final class SubtitleEditStepTest extends TestCase
         $video = $this->locator()->locate($this->externalKey('.en.srt'))->getValue()->video;
         $source = (new SubtitleInventoryFactory())->waitingTrack(new WaitingVideoTrack(41, $video->videoId, $video->path, $copy, 0, '', 'eng', 'en', 'srt', false, false, new SourceFingerprint(4, 1)));
 
-        return $this->panelOf($source->key(), new SubtitleInventory([new VideoSubtitles($video->videoId, $video->path, $video->titleName, $video->season, $video->episodes, $video->entryTitle, $video->runtimeSeconds, $video->fingerprint, [$source])], [], [], false));
+        return $this->panelOf($source->key(), new SubtitleInventory([new VideoSubtitles($video->videoId, $video->path, $video->titleName, $video->episodes, $video->entryTitle, $video->runtimeSeconds, $video->fingerprint, [$source])], [], [], false));
     }
 
     /** @return array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, format: string, oneCueAtATime: bool, language: string, mercureUrl: string, cuesHeld: bool, cues: list<array{key: string, start: int, end: int, text: string}>} */

@@ -60,8 +60,7 @@ final class FilterValueConditions
         if (($operator === 'is_null' || $operator === 'is_not_null') && CalculatedFieldCatalog::neverEmpty($source, $field)) {
             return SqlFragment::raw($operator === 'is_null' ? 'mf.id IS NULL' : 'mf.id IS NOT NULL');
         }
-        // Only a count of the file's own track rows, whose expression reads nothing but the file,
-        // because a page of known files need not join the title that a count of people reads.
+        // Only a count of the file's own track rows, whose expression reads nothing but the file.
         if ($onePage && in_array($operator, ['eq', 'neq', 'gt', 'gte', 'lt', 'lte'], true)
             && CalculatedFieldCatalog::perFileRows($source, $field) !== null
         ) {
@@ -70,12 +69,6 @@ final class FilterValueConditions
         $valueRows = CalculatedFieldCatalog::valueRows($source, $field);
         if ($valueRows !== null && in_array($operator, ['eq', 'neq', 'gt', 'gte', 'lt', 'lte'], true)) {
             $compared = self::buildNumericComparison('value', $operator, $values, self::resolveFilterFieldMeta($source, $field), $alloc);
-            $comparison = $compared === null ? '' : substr($compared->sql, strlen('CAST(value AS REAL) '));
-            $items = $compared === null || self::zeroPasses($compared) ? null : CalculatedFieldCatalog::peopleItemsSql($source, $field, $comparison);
-            if ($compared !== null && $items !== null) {
-                // 0 does not pass, so only an item with a count can, and the items are read once.
-                return self::negatedWhen($operator, new SqlFragment('mf.media_item_id IN (' . $items . ')', $compared->bindings));
-            }
 
             return $compared === null ? null : self::negatedWhen($operator, new SqlFragment(
                 'mf.id IN (SELECT media_file_id FROM (' . $valueRows . ') WHERE ' . $compared->sql . ')',
@@ -116,28 +109,6 @@ final class FilterValueConditions
                 'lt'  => '<',
                 default => '<=',
             }, $values, $fieldMeta, $alloc);
-    }
-
-    /**
-     * Whether 0 passes a comparison `buildNumericComparison()` wrote on `value`, read from its
-     * bound numbers.
-     */
-    private static function zeroPasses(SqlFragment $compared): bool
-    {
-        $numbers = array_map(static fn(array $binding): int|float => is_int($binding[0]) ? $binding[0] : (float) $binding[0], array_values($compared->bindings));
-        $sql = $compared->sql;
-
-        return array_any($numbers, static function (int|float $number) use ($sql): bool {
-            $order = FilterValueMatch::compareNumbers(0, $number);
-
-            return match (true) {
-                str_contains($sql, ' IN (') => $order === 0,
-                str_contains($sql, ' >= ') => $order >= 0,
-                str_contains($sql, ' > ') => $order > 0,
-                str_contains($sql, ' <= ') => $order <= 0,
-                default => $order < 0,
-            };
-        });
     }
 
     /** The condition, or for `neq` its complement, which holds the files with no value. */

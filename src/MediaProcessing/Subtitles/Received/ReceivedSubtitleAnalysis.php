@@ -55,7 +55,6 @@ final readonly class ReceivedSubtitleAnalysis
         $candidates = array_map(static fn(VideoSubtitles $video): VideoMatchCandidate => new VideoMatchCandidate(
             $video->videoId,
             pathinfo($video->path, PATHINFO_FILENAME),
-            $video->season,
             $video->episodes,
         ), $inventory->videos);
         $match = $this->matcher->match($file->name, $candidates, $placedVideoId);

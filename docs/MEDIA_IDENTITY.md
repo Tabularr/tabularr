@@ -416,6 +416,11 @@ whose line holds the same episodes as the closed row's line continues it, a side
 its video's, and where none or more than one does, neither continues it, so a file's History never
 lists another episode's files by their checksum alone.
 
+History also joins two files that followed one another at one path, as a file replaced in place. A
+rename takes a file away from its path, so a file that arrives at the old path later is another file,
+and a file a rename brought to a path is not the next version of the one that left it. History joins
+neither pair, unless the two hold the same bytes.
+
 The History dialog of a file lists the file's own versions first and numbers only those. A version
 is the content of the file, its size and its edge hash, so a row that a rename, a move, or a scan
 wrote for the same bytes has the number of the row before it, and the timeline says what became of

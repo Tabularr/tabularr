@@ -83,8 +83,8 @@ final class VideoMatcherTest extends TestCase
     public function testTheLongestStemWins(): void
     {
         $candidates = [
-            new VideoMatchCandidate(1, 'Film', null, []),
-            new VideoMatchCandidate(2, 'Film.Part2', null, []),
+            new VideoMatchCandidate(1, 'Film', []),
+            new VideoMatchCandidate(2, 'Film.Part2', []),
         ];
 
         self::assertSame([2], self::ids($this->matcher->match('Film.Part2.en.srt', $candidates)));
@@ -94,8 +94,8 @@ final class VideoMatcherTest extends TestCase
     public function testVideosSharingAStemAllClaimTheFile(): void
     {
         $candidates = [
-            new VideoMatchCandidate(1, 'Film', null, []),
-            new VideoMatchCandidate(2, 'film', null, []),
+            new VideoMatchCandidate(1, 'Film', []),
+            new VideoMatchCandidate(2, 'film', []),
         ];
 
         self::assertSame([1, 2], self::ids($this->matcher->match('FILM.en.srt', $candidates)));
@@ -103,7 +103,7 @@ final class VideoMatcherTest extends TestCase
 
     public function testAStemNeedsADotAfterIt(): void
     {
-        $candidates = [new VideoMatchCandidate(1, 'Film', null, [])];
+        $candidates = [new VideoMatchCandidate(1, 'Film', [])];
 
         $match = $this->matcher->match('Film 2.en.srt', $candidates);
 
@@ -122,21 +122,41 @@ final class VideoMatcherTest extends TestCase
 
     public function testTwoEpisodesMatchADoubleEpisodeVideo(): void
     {
-        $candidates = [...self::season(), new VideoMatchCandidate(67, 'Harbor Lights - S01E06-E07', 1, [6, 7])];
+        $candidates = [...self::season(), new VideoMatchCandidate(67, 'Harbor Lights - S01E06-E07', [[1, 6], [1, 7]])];
 
         self::assertSame([67], self::ids($this->matcher->match('Harbor.Lights.S01E06E07.srt', $candidates)));
     }
 
     public function testOneEpisodeOfADoubleEpisodeVideoMatchesIt(): void
     {
-        $candidates = [new VideoMatchCandidate(67, 'Double', 1, [6, 7])];
+        $candidates = [new VideoMatchCandidate(67, 'Double', [[1, 6], [1, 7]])];
 
         self::assertSame([67], self::ids($this->matcher->match('Harbor.Lights.S01E07.srt', $candidates)));
     }
 
+    /** Episode 1 of two seasons is two episodes, so the name matches only a video of those two. */
+    public function testANameOfOneEpisodeNumberInTwoSeasonsNamesTwoEpisodes(): void
+    {
+        $name = 'Harbor.Lights.S01E01.S02E01.srt';
+
+        self::assertSame([67], self::ids($this->matcher->match($name, [new VideoMatchCandidate(67, 'Premieres', [[1, 1], [2, 1]])])));
+        self::assertNotSame(MatchOutcome::Matched, $this->matcher->match($name, [new VideoMatchCandidate(68, 'More', [[1, 1], [2, 1], [2, 2]])])->outcome);
+    }
+
+    /** A video of S01E24 and S02E01 holds neither S01E01 nor S02E24. */
+    public function testAVideoOfTwoSeasonsMatchesEachEpisodeInItsOwnSeason(): void
+    {
+        $candidates = [new VideoMatchCandidate(67, 'Finale', [[1, 24], [2, 1]])];
+
+        self::assertSame([67], self::ids($this->matcher->match('Harbor.Lights.S01E24.srt', $candidates)));
+        self::assertSame([67], self::ids($this->matcher->match('Harbor.Lights.S02E01.srt', $candidates)));
+        self::assertSame(MatchOutcome::NoVideo, $this->matcher->match('Harbor.Lights.S01E01.srt', $candidates)->outcome);
+        self::assertSame(MatchOutcome::NoVideo, $this->matcher->match('Harbor.Lights.S02E24.srt', $candidates)->outcome);
+    }
+
     public function testTwoVideosOfOneEpisodeAreAmbiguous(): void
     {
-        $candidates = [...self::season(), new VideoMatchCandidate(40, 'Harbor Lights - S01E04 - 720p', 1, [4])];
+        $candidates = [...self::season(), new VideoMatchCandidate(40, 'Harbor Lights - S01E04 - 720p', [[1, 4]])];
 
         $match = $this->matcher->match('Harbor.Lights.S01E04.srt', $candidates);
 
@@ -146,7 +166,7 @@ final class VideoMatcherTest extends TestCase
 
     public function testAnEpisodeWithoutASeasonIsAmbiguousAcrossSeasons(): void
     {
-        $candidates = [...self::season(), new VideoMatchCandidate(205, 'Harbor Lights - S02E05', 2, [5])];
+        $candidates = [...self::season(), new VideoMatchCandidate(205, 'Harbor Lights - S02E05', [[2, 5]])];
 
         $match = $this->matcher->match('harbor lights ep 5.ass', $candidates);
 
@@ -187,7 +207,7 @@ final class VideoMatcherTest extends TestCase
 
     public function testAMovieIsNeverMatchedByNumber(): void
     {
-        $candidates = [new VideoMatchCandidate(1, 'Toy Story 3 (2010)', null, [])];
+        $candidates = [new VideoMatchCandidate(1, 'Toy Story 3 (2010)', [])];
 
         $match = $this->matcher->match('Toy.Story.3.en.srt', $candidates);
 
@@ -213,7 +233,7 @@ final class VideoMatcherTest extends TestCase
         $titles = [1 => 'Pilot Light', 'Low Water', "The Keeper's Log", 'The Tide Table', 'Fog Signal', 'Salt', 'Undertow', 'Landfall'];
         $candidates = [];
         foreach ($titles as $episode => $title) {
-            $candidates[] = new VideoMatchCandidate($episode, sprintf('Harbor Lights - S01E%02d - %s', $episode, $title), 1, [$episode]);
+            $candidates[] = new VideoMatchCandidate($episode, sprintf('Harbor Lights - S01E%02d - %s', $episode, $title), [[1, $episode]]);
         }
 
         return $candidates;

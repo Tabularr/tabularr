@@ -35,11 +35,27 @@ final class StatusHealthActionsShareOneColumnTest extends TestCase
         self::assertSame('calc(var(--list-row-padding) * 2) 0', $row['padding'] ?? '', 'A row pads only its top and bottom, twice a list row\'s, and the edge columns hold its side padding.');
     }
 
+    /**
+     * A sentence ends 32 px before the links and the widest link 24 px before the close buttons. The
+     * action carries what the gap of the columns lacks, so the column grows by it for every row.
+     */
+    public function testAnActionStandsApartFromTheTextAndTheDismissButton(): void
+    {
+        $tokens = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/tokens.css');
+        $px = static fn(string $token): int => preg_match('/' . preg_quote($token, '/') . ': (\d+)px;/', $tokens, $size) === 1 ? (int) $size[1] : 0;
+        $margin = self::declarations('.status-health-action')['margin-inline'] ?? '';
+
+        self::assertSame(1, preg_match('/^calc\(var\((--space-\d+)\) - var\(--space-5\)\) calc\(var\((--space-\d+)\) - var\(--space-5\)\)$/', $margin, $spaces), $margin);
+        self::assertSame([32, 24], [$px($spaces[1] ?? ''), $px($spaces[2] ?? '')]);
+        self::assertSame('var(--space-5)', self::declarations('.status-health-row')['gap'] ?? '', 'The margins are what the gap lacks, so the gap is the one they take off.');
+    }
+
     public function testTheNarrowLayoutGivesTheListItsThreeColumns(): void
     {
         $css = self::css();
         self::assertSame(1, preg_match('/@media \(width < 960px\) \{(.*?)\n\}/s', $css, $narrow));
         self::assertMatchesRegularExpression('/\.status-health-list \{\s*grid-template-columns: calc\(var\(--space-10\) \+ 30px\) minmax\(0, 1fr\) calc\(28px \+ var\(--space-10\)\);/', $narrow[1] ?? '');
+        self::assertMatchesRegularExpression('/\.status-health-action \{[^}]*margin-inline: 0;/', $narrow[1] ?? '', 'The action stands under the text there, at its left edge.');
         self::assertDoesNotMatchRegularExpression('/\.status-health-row \{[^}]*grid-template-columns/', $narrow[1] ?? '', 'A row takes the list\'s columns at every width.');
     }
 
