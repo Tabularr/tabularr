@@ -15,6 +15,7 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Rename\SidecarFiles;
 use App\MediaInfo\Services\MediaInfoService;
+use App\MediaManager\FileRecords\RenamedFilePlace;
 use App\MediaManager\Models\MediaManagerReleaseSelection;
 use App\MediaManager\Models\RenamedFileQuality;
 use App\MediaManager\RenamedFileQualities;
@@ -37,7 +38,7 @@ use Tests\Support\FileTransferFactory;
 use Tests\Support\Library\OwedSidecarMovesFactory;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\MediaInfo\SizedMediaInfoRecords;
-use Tests\Support\MediaManager\RecordingFileRecords;
+use Tests\Support\MediaManager\ChecksKeptFileRecords;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -52,6 +53,7 @@ final class RenameFromMediaInfoTest extends TestCase
 {
     use \Tests\Support\Library\FinishesStoppedRenames;
     use \Tests\Support\Tasks\GuardsTemporaryTransfers;
+    use ChecksKeptFileRecords;
 
     use CreatesTemporaryDirectories;
     use \Tests\Support\Tasks\ProvidesDeniedMutationClaim;
@@ -693,7 +695,7 @@ final class RenameFromMediaInfoTest extends TestCase
             FileTransferFactory::renamedNameFitter(),
             new AudioLanguageTag(new LanguageUtils()),
             $this->fileQualities ?? self::createStub(RenamedFileQualities::class),
-            new RecordingFileRecords(),
+            $this->fileRecords(),
         );
 
         $file = new TaskRunFile($path);
@@ -728,5 +730,14 @@ final class RenameFromMediaInfoTest extends TestCase
         ));
 
         return $factory;
+    }
+
+    public function testWhatTheMediaManagerRecordsForAFileIsKeptBeforeItsRename(): void
+    {
+        $dir = $this->createTemporaryDirectory('rename-mediainfo-records');
+        $source = $dir . '/Movie [x264][1080p].mkv';
+        file_put_contents($source, 'video');
+
+        $this->assertRecordsAreKeptBeforeTheRename([$source => $dir . '/Movie [x265][1080p].mkv'], RenamedFilePlace::Named, fn() => $this->rename($source, 'hevc', '1080p', false));
     }
 }

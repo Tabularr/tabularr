@@ -44,6 +44,12 @@ final class RecordingFileRecords extends KeptFileRecords
     }
 
     #[\Override]
+    public function keepFolder(string $oldFolder, string $newFolder): Result
+    {
+        return $this->keep([$oldFolder => $newFolder], RenamedFilePlace::Held);
+    }
+
+    #[\Override]
     public function landed(array $at): void
     {
         $this->landed[] = $at;

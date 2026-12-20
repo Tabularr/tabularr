@@ -14,6 +14,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\MediaManager\FileRecords\RenamedFilePlace;
 use App\MediaManager\TitleMoveWatch;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
@@ -30,12 +31,14 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\WindowsReadDeny;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\MediaManager\ChecksKeptFileRecords;
 use Tests\Support\MediaManager\RecordingFileRecords;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 final class MoveFilesTest extends TestCase
 {
     use \Tests\Support\Logging\AssertsNormalLogs;
+    use ChecksKeptFileRecords;
 
     use CreatesTemporaryDirectories;
     use \Tests\Support\Temp\CreatesDirectoryLinks;
@@ -1747,7 +1750,7 @@ final class MoveFilesTest extends TestCase
                     self::createStub(LoggerInterface::class),
                     self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class),
                     self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class),
-                    new RecordingFileRecords(),
+                    $this->fileRecords(),
                 ),
                 self::createStub(MediaServerNotifier::class),
                 self::createStub(\App\MediaServer\Sync\MediaServerAppChangeReads::class),
@@ -1759,7 +1762,7 @@ final class MoveFilesTest extends TestCase
             followedLinkRecord: $followedLinkRecord,
             followingSidecars: new \App\Tasks\User\Manage\FollowingSidecars(new \App\Library\Rename\SidecarFiles($fileTransfer, self::createStub(ResultHandler::class), \Tests\Support\Config\FixedLongNameConfig::policy(), \Tests\Support\Library\OwedSidecarMovesFactory::repository()), $fileTransfer, self::createStub(ResultHandler::class), \Tests\Support\Config\FixedLongNameConfig::policy()),
             plexmatchCarry: $carry ?? self::createStub(PlexmatchCarry::class),
-            fileRecords: new RecordingFileRecords(),
+            fileRecords: $this->fileRecords(),
         );
     }
 
@@ -1797,5 +1800,40 @@ final class MoveFilesTest extends TestCase
         }
 
         self::assertFileExists($folder . '/ep.mkv');
+    }
+
+    public function testWhatTheMediaManagerRecordsForAFileIsKeptBeforeItMoves(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        $dest = $this->tmp . '/dest';
+
+        $this->assertRecordsAreKeptBeforeTheRename([$src => $dest . '/a.mkv'], RenamedFilePlace::Held, function () use ($src, $dest): Result {
+            $this->seed($dest, $src);
+
+            return $this->task()->processItem($this->taskRunFile($src));
+        });
+    }
+
+    /** Every file in the folder gets another path, so what is recorded for each is written down before the folder moves. */
+    public function testWhatTheMediaManagerRecordsForTheFilesOfAFolderIsKeptBeforeItsRename(): void
+    {
+        $root = PathNormalizer::normalize($this->tmp);
+        $file = PathNormalizer::normalize($this->makeFile('Show/Season 1/e1.mkv'));
+        if (!is_dir($root . '/Show/SEASON 1')) {
+            self::markTestSkipped('The disk the tests run on tells letter case apart.');
+        }
+        $rename = function () use ($root, $file): Result {
+            $this->seedLinkRename($root . '/Show/Season 1', $root . '/Show/SEASON 1', ['e1.mkv']);
+
+            return $this->task()->processItem($this->taskRunFile($file));
+        };
+        $this->fileRecords = new RecordingFileRecords(fails: true);
+        self::assertTrue($rename()->isFailure());
+        self::assertFileExists($file);
+
+        $records = $this->fileRecords = new RecordingFileRecords(onKeep: static fn() => self::assertFileExists($file));
+        self::assertTrue($rename()->isSuccess());
+        self::assertContains('SEASON 1', (array) scandir($root . '/Show'));
+        self::assertSame([['moves' => [$root . '/Show/Season 1' => $root . '/Show/SEASON 1'], 'place' => RenamedFilePlace::Held]], $records->kept);
     }
 }

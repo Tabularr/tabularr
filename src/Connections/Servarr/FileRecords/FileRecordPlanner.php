@@ -52,6 +52,7 @@ class FileRecordPlanner
         $places = [];
         $plans = [];
         $ours = [];
+        $stays = [];
         foreach ($files as $file) {
             $own = $file->own ?? $this->ownOf($context, $file, $records);
             $record = $records->at($file->newPath, $own->id ?? 0);
@@ -59,7 +60,8 @@ class FileRecordPlanner
                 continue;
             }
             $isFormer = $record !== null && ($file->former !== null ? $record->id === $file->former->id : isset($owners[$record->id]));
-            if ($isFormer ? $file->former !== null && !$record->isSameAs($file->former) : $record !== null && $file->isChanged) {
+            if ($record !== null && ($isFormer ? $file->former !== null && !$record->isSameAs($file->former) : $file->isChanged)) {
+                $stays[$record->id] = true;
                 continue;
             }
             $read = $isFormer ? null : $record;
@@ -70,11 +72,12 @@ class FileRecordPlanner
                 return $wanted;
             }
             if ($wanted->isNoOp()) {
+                $stays[$record->id ?? 0] = true;
                 continue;
             }
             $on = $wanted->getValue();
             $titles = self::titlesOf($item, $entries, [...$held, ...$record->on ?? [], ...$on]);
-            $details = $this->detailsOf($context, basename($file->newPath), $titles, $own->details, $read, $record->audioLanguages ?? '', $isLate);
+            $details = $this->detailsOf($context, basename($file->newPath), $titles, $own->details, $read, ($read ?? $own)->audioLanguages, $isLate);
             if ($details->isFailure()) {
                 return $details;
             }
@@ -84,7 +87,7 @@ class FileRecordPlanner
         }
         $others = [];
         foreach ($records->all() as $record) {
-            $others += isset($ours[$record->id]) ? [] : array_fill_keys($record->on, true);
+            $others += isset($ours[$record->id]) && !isset($stays[$record->id]) ? [] : array_fill_keys($record->on, true);
         }
         foreach (FileRecordPlaces::of($places, $others) as $index => $on) {
             $plans[$index] = new FileRecordPlan($plans[$index]->path, $plans[$index]->record, $plans[$index]->details, $on);

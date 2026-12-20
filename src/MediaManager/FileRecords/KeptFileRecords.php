@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaManager\FileRecords;
 
+use App\Core\Files\FolderListing;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -43,6 +44,8 @@ class KeptFileRecords
 
     /** @var array<string, string> Why the records of a title folder could not be given back. */
     private array $whyNot = [];
+
+    private ?ProcessIdentity $self = null;
 
     /** @param ?\Closure(ProcessIdentity): ProcessPresence $presenceOf Reads whether the process that wrote a row runs. */
     public function __construct(
@@ -103,7 +106,7 @@ class KeptFileRecords
                 'place'     => $place,
                 'file'      => $file,
                 'former'    => $answered?->at($newPath),
-                'writer'    => ProcessIdentity::current(),
+                'writer'    => $this->self(),
                 'note'      => $this->owed->rows->noteOf([]),
             ]);
             if ($answered?->readsWholeFolder === true && !isset($this->open[$titlePath]) && !isset($titles[$titlePath])) {
@@ -121,6 +124,46 @@ class KeptFileRecords
         $this->open += $titles;
 
         return $written;
+    }
+
+    /**
+     * Does the same as {@see keep()} for every file in a folder that is about to be moved or renamed whole, as
+     * a season folder is. The title folder itself needs none, because the media manager is told of its new
+     * path and then finds each file below it under the record it has.
+     *
+     * @return Result<null>
+     */
+    public function keepFolder(string $oldFolder, string $newFolder): Result
+    {
+        $oldFolder = PathNormalizer::normalize($oldFolder);
+        $titlePath = $this->titlePaths->getTitlePath($oldFolder . '/file');
+        $records = $titlePath === '' || PathNormalizer::onDiskKey($titlePath) === PathNormalizer::onDiskKey($oldFolder) ? null : $this->recordsOf($titlePath);
+        if ($records === null || $records->isNoOp()) {
+            return Result::success('No media manager records files below this folder.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $moves = [];
+        foreach ($records->isSuccess() ? $records->getValue()->paths : self::filesBelow($oldFolder) as $path) {
+            if (PathNormalizer::isDescendantOrSelf($path, $oldFolder)) {
+                $moves[$path] = PathNormalizer::normalize($newFolder) . substr($path, strlen($oldFolder));
+            }
+        }
+
+        return $this->keep($moves, RenamedFilePlace::Held);
+    }
+
+    /** @return list<string> */
+    private static function filesBelow(string $folder): array
+    {
+        $files = [];
+        foreach (FolderListing::scan(WindowsLongPath::forPhp($folder)) ?: [] as $entry) {
+            $path = $folder . '/' . $entry;
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+            is_dir(WindowsLongPath::forPhp($path)) ? array_push($files, ...self::filesBelow($path)) : $files[] = $path;
+        }
+
+        return $files;
     }
 
     /** What the media manager records for the file at the path, or null for a file that it does not record. */
@@ -156,7 +199,7 @@ class KeptFileRecords
     {
         $rows = [];
         $skip = array_map(PathNormalizer::onDiskKey(...), $renamed);
-        $writer = ProcessIdentity::current();
+        $writer = $this->self();
         $note = $this->owed->rows->noteOf([]);
         foreach ($records->paths as $key => $path) {
             $file = in_array($key, $skip, true) ? null : self::fileAt($path);
@@ -312,10 +355,16 @@ class KeptFileRecords
         return null;
     }
 
+    /** This process, whose start mark costs a program on some systems, so it is read once. */
+    private function self(): ProcessIdentity
+    {
+        return $this->self ??= ProcessIdentity::current();
+    }
+
     /** Whether this process wrote the row, or the one that did has ended. */
     private function isOurs(OwedFileRecord $row): bool
     {
-        $self = ProcessIdentity::current();
+        $self = $this->self();
 
         return ($row->writer->pid === $self->pid && $row->writer->startMark === $self->startMark) || $this->isLeft($row);
     }

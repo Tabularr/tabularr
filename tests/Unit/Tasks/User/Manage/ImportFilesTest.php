@@ -14,6 +14,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
 use App\Library\FileUse\FileUseInspector;
 use App\Library\Libraries\LibraryRepository;
+use App\MediaManager\FileRecords\RenamedFilePlace;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Models\ProcessState;
@@ -29,12 +30,14 @@ use App\Tasks\User\Manage\ImportLauncher;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\FileTransferFactory;
+use Tests\Support\MediaManager\ChecksKeptFileRecords;
 use Tests\Support\MediaManager\RecordingFileRecords;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 final class ImportFilesTest extends TestCase
 {
     use \Tests\Support\Logging\AssertsNormalLogs;
+    use ChecksKeptFileRecords;
 
     use CreatesTemporaryDirectories;
     use \Tests\Support\Tasks\ProvidesDeniedMutationClaim;
@@ -929,7 +932,7 @@ final class ImportFilesTest extends TestCase
             processState: $processState ?? new ProcessState(),
             importLauncher: $this->launcher($config, $taskHandler),
             deadline: $deadline ?? new TaskDeadline(new SettableMonotonicClock()),
-            fileRecords: new RecordingFileRecords(),
+            fileRecords: $this->fileRecords(),
         );
     }
 
@@ -1022,7 +1025,7 @@ final class ImportFilesTest extends TestCase
             processState: new ProcessState(),
             importLauncher: $this->launcher($config),
             deadline: new TaskDeadline(new SettableMonotonicClock()),
-            fileRecords: new RecordingFileRecords(),
+            fileRecords: $this->fileRecords(),
         );
     }
 
@@ -1053,5 +1056,22 @@ final class ImportFilesTest extends TestCase
         file_put_contents($path, 'content');
 
         return $path;
+    }
+
+    public function testWhatTheMediaManagerRecordsForAFileIsKeptBeforeAMoveAndNotForACopy(): void
+    {
+        $src = $this->makeFile('drop/a.mkv');
+        $newPath = $this->libRoot . '/a.mkv';
+        $import = function (string $mode) use ($src, $newPath): Result {
+            $this->seed($mode, $src, $newPath);
+
+            return $this->task()->processItem($this->taskRunFile($src));
+        };
+        $records = $this->fileRecords = new RecordingFileRecords();
+        self::assertTrue($import(ImportPlan::MODE_COPY)->isSuccess());
+        self::assertSame([], $records->kept);
+        unlink($newPath);
+
+        $this->assertRecordsAreKeptBeforeTheRename([$src => $newPath], RenamedFilePlace::Held, static fn() => $import(ImportPlan::MODE_MOVE));
     }
 }

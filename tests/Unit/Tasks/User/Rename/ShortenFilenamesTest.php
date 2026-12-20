@@ -18,6 +18,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Rename\OwedSidecarMoveRepository;
 use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\SidecarFiles;
+use App\MediaManager\FileRecords\RenamedFilePlace;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
 use App\Tasks\Batch\Models\BatchContext;
@@ -34,6 +35,7 @@ use Tests\Support\FileTransferFactory;
 use Tests\Support\Library\OwedSidecarMovesFactory;
 use Tests\Support\LibraryPathGuardFactory;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\MediaManager\ChecksKeptFileRecords;
 use Tests\Support\MediaManager\RecordingFileRecords;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -49,6 +51,7 @@ final class ShortenFilenamesTest extends TestCase
 {
     use \Tests\Support\Library\FinishesStoppedRenames;
     use \Tests\Support\Tasks\StubsTitleFolderShortening;
+    use ChecksKeptFileRecords;
 
     use \Tests\Support\Tasks\GuardsTemporaryTransfers;
 
@@ -451,7 +454,7 @@ final class ShortenFilenamesTest extends TestCase
             $transfer,
             LibraryPathGuardFactory::withRoots($roots),
             self::inertTitleFolders(),
-            new RecordingFileRecords(),
+            $this->fileRecords(),
         );
         $this->task = $task;
         if ($batch !== null) {
@@ -777,5 +780,24 @@ final class ShortenFilenamesTest extends TestCase
         self::assertSame(substr($newVideo, 0, -4) . '.en.srt', $details[1]['items'][0]['text'] ?? '');
         self::assertFileExists($subtitle->getRealPath());
         self::assertFileExists($video->getRealPath());
+    }
+
+    public function testWhatTheMediaManagerRecordsForAFileIsKeptBeforeItsRename(): void
+    {
+        ['video' => $video, 'target' => $target] = $this->videoWithSubtitleListedFirst();
+        $old = $video->getRealPath();
+        $new = '';
+        $this->fileRecords = new RecordingFileRecords(fails: true);
+        self::assertTrue($this->runTask($old, false, ['target_path_length' => $target])->isFailure());
+        self::assertFileExists($old);
+
+        $this->fileRecords = new RecordingFileRecords(onKeep: static function (array $moves) use ($old, &$new): void {
+            self::assertFileExists($old);
+            $new = $moves[$old] ?? '';
+        });
+        self::assertTrue($this->runTask($old, false, ['target_path_length' => $target])->isSuccess());
+        self::assertFileExists((string) $new);
+        self::assertFileDoesNotExist($old);
+        self::assertSame(RenamedFilePlace::Named, $this->fileRecords->kept[0]['place']);
     }
 }

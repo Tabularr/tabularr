@@ -642,4 +642,37 @@ final class RenameUndoLauncherTest extends TestCase
         ]], $plan['entries'] ?? null);
         self::assertTrue(RenamePlan::fromArray($plan)->isSuccess());
     }
+
+    /** @return iterable<string, array{array<string, mixed>, bool}> */
+    public static function runsAndEpisodes(): iterable
+    {
+        yield 'names a person typed' => [['plan_json' => '{"mode":"explicit"}'], false];
+        yield 'names a template made' => [['plan_json' => '{"mode":"template","template":"x"}'], true];
+        yield 'names the Rename from Template task made' => [['task_key' => TaskKeys::of(\App\Tasks\User\Rename\RenameFromTemplate::class)], true];
+        yield 'names Sonarr gave' => [['task_key' => TaskKeys::of(\App\Tasks\User\Rename\RenameFilesInMediaManager::class)], true];
+        yield 'the undo of names a template made' => [['plan_json' => '{"mode":"explicit","undo_of":4,"keeps_episodes":true}'], true];
+        yield 'names the rules of a task made' => [['task_key' => TaskKeys::of(\App\Tasks\User\Rename\StripSpecialCharacters::class)], false];
+    }
+
+    /**
+     * A name that was made from the episode Sonarr has the file on goes back without changing that episode.
+     *
+     * @param array<string, mixed> $job
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('runsAndEpisodes')]
+    public function testTheUndoKeepsTheEpisodesOfNamesThatWereMadeFromThem(array $job, bool $keeps): void
+    {
+        $plan = [];
+        $handler = self::createStub(TaskHandler::class);
+        $handler->method('launch')->willReturnCallback(static function (array $request) use (&$plan): Result {
+            $plan = Cast::toStringKeyedArray($request['plan'] ?? null);
+
+            return Result::successWithArray(['job_id' => 10]);
+        });
+        $files = self::createStub(MediaFileRepository::class);
+        $files->method('findMediaFileIdentityByPath')->willReturnMap(FileRowLookup::map([['D:/tv/a.mkv', ['id' => 31, 'media_item_id' => 1]], ['D:/tv/b.mkv', ['id' => 32, 'media_item_id' => 2]]]));
+
+        self::assertTrue($this->launcher($this->job($job), self::MOVES, $files, $handler)->launch(9)->isSuccess());
+        self::assertSame($keeps, $plan['keeps_episodes'] ?? false);
+    }
 }

@@ -21,6 +21,7 @@ use App\Core\Utils\RowCast;
 use App\Core\Utils\SettingsPath;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Rename\SidecarFiles;
+use App\MediaManager\FileRecords\RenamedFilePlace;
 use App\MediaManager\Models\MediaManagerFileRename;
 use App\MediaManager\Models\MediaManagerRenameAdjustments;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -43,6 +44,7 @@ use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\Files\RemoteRenameWaitFactory;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\MediaManager\ChecksKeptFileRecords;
 use Tests\Support\MediaManager\MediaManagerPorts;
 use Tests\Support\MediaManager\RecordingFileRecords;
 use Tests\Support\RunOptionsFactory;
@@ -59,6 +61,7 @@ final class RenameFilesInMediaManagerTest extends TestCase
 {
     use \Tests\Support\Library\FinishesStoppedRenames;
     use \Tests\Support\Tasks\GuardsTemporaryTransfers;
+    use ChecksKeptFileRecords;
 
     use CreatesTemporaryDirectories;
 
@@ -1207,7 +1210,7 @@ final class RenameFilesInMediaManagerTest extends TestCase
             $this->keptOrders(),
             $this->scanSyncs ?? new \App\MediaManager\MediaManagerScanSyncs([]),
             $this->items ?? $this->items(),
-            new RecordingFileRecords(),
+            $this->fileRecords(),
         );
     }
 
@@ -1283,4 +1286,27 @@ final class RenameFilesInMediaManagerTest extends TestCase
         self::assertSame('video', file_get_contents($second->getRealPath()));
     }
 
+    /** Sonarr follows a file it renames itself, so only what Tabularr renames in its place is written down. */
+    public function testWhatSonarrRecordsIsKeptForTheFilesTabularrRenamesForIt(): void
+    {
+        $first = $this->episode('Show - S01E01.mkv');
+        $second = $this->episode('Show - S01E02.mkv');
+        $third = $this->episode('Show - S01E03.mkv');
+        foreach ([$first, $second, $third] as $number => $file) {
+            file_put_contents($file->getRealPath(), 'video ' . $number);
+        }
+        $new = dirname($third->getRealPath()) . '/Show - S01E04.mkv';
+        $this->plan([
+            $first->getRealPath()  => MediaManagerFileRename::rename(1, $first->getRealPath(), $second->getRealPath()),
+            $second->getRealPath() => MediaManagerFileRename::rename(2, $second->getRealPath(), $first->getRealPath()),
+            $third->getRealPath()  => MediaManagerFileRename::rename(3, $third->getRealPath(), $new),
+        ]);
+        $this->commands->method('renameFilesAndWait')->willReturn(Result::successWithObject(ServarrCommandStatus::Completed));
+        $this->fileRecords = new RecordingFileRecords();
+        $this->runBatch([$first, $second, $third], ['rescan_first' => false]);
+
+        self::assertCount(1, $this->fileRecords->kept);
+        self::assertSame([$first->getRealPath() => $second->getRealPath(), $second->getRealPath() => $first->getRealPath()], $this->fileRecords->kept[0]['moves']);
+        self::assertSame(RenamedFilePlace::Held, $this->fileRecords->kept[0]['place']);
+    }
 }

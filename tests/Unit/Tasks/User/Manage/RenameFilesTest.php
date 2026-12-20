@@ -28,6 +28,7 @@ use App\Library\Rename\TemplateContext;
 use App\Library\Rename\TemplateContextLoader;
 use App\Library\Rename\TemplateContextSource;
 use App\Library\Scanner\FilmFileRoleParser;
+use App\MediaManager\FileRecords\RenamedFilePlace;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\MediaServer\Plexmatch\PlexmatchNumbers;
@@ -63,7 +64,7 @@ use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\Logging\SpyLogger;
-use Tests\Support\MediaManager\RecordingFileRecords;
+use Tests\Support\MediaManager\ChecksKeptFileRecords;
 use Tests\Support\SeriesWritersFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\Temp\ReachesLongSharePaths;
@@ -71,6 +72,7 @@ use Tests\Support\Temp\ReachesLongSharePaths;
 final class RenameFilesTest extends TestCase
 {
     use \Tests\Support\Logging\AssertsNormalLogs;
+    use ChecksKeptFileRecords;
 
     use CreatesTemporaryDirectories;
     use ReachesLongSharePaths;
@@ -817,6 +819,49 @@ final class RenameFilesTest extends TestCase
         self::assertSame(0, $this->trades?->count());
     }
 
+    /** @return iterable<string, array{array<string, mixed>, RenamedFilePlace}> */
+    public static function plansAndPlaces(): iterable
+    {
+        yield 'a typed name' => [['mode' => 'explicit'], RenamedFilePlace::Named];
+        yield 'an undo of a typed name' => [['mode' => 'explicit', 'undo_of' => 4], RenamedFilePlace::Named];
+        yield 'an undo of a name a template made' => [['mode' => 'explicit', 'undo_of' => 4, 'keeps_episodes' => true], RenamedFilePlace::Held];
+        yield 'rules' => [['mode' => 'rules', 'rules' => ['find' => 'a', 'replace_with' => 'b']], RenamedFilePlace::Named];
+        yield 'a template' => [['mode' => 'template', 'template' => 'b'], RenamedFilePlace::Held];
+    }
+
+    /**
+     * A template names a file after the episode Sonarr has it on, so the file stays on it, and any other name
+     * numbers the episode itself.
+     *
+     * @param array<string, mixed> $plan
+     */
+    #[DataProvider('plansAndPlaces')]
+    public function testWhatTheMediaManagerRecordsForAFileIsKeptBeforeItsRename(array $plan, RenamedFilePlace $place): void
+    {
+        $src = $this->makeFile('a.mkv');
+
+        $this->assertRecordsAreKeptBeforeTheRename([$src => $this->tmp . '/b.mkv'], $place, function () use ($plan, $src): void {
+            $this->seed(['version' => 1, 'entries' => [['media_file_id' => 1, 'path' => $src] + ($plan['mode'] === 'explicit' ? ['new_name' => 'b.mkv'] : [])]] + $plan, $src);
+            $this->task()->processItem($this->taskRunFile($src));
+        });
+    }
+
+    /** The files of a ring are written down together, because each name keeps the record of the file that had it. */
+    public function testWhatTheMediaManagerRecordsForFilesThatTradeNamesIsKeptTogether(): void
+    {
+        $names = ['E01.mkv' => 'E02.mkv', 'E02.mkv' => 'E01.mkv'];
+        foreach (array_keys($names) as $name) {
+            file_put_contents($this->tmp . '/' . $name, $name);
+        }
+        $moves = [$this->tmp . '/E01.mkv' => $this->tmp . '/E02.mkv', $this->tmp . '/E02.mkv' => $this->tmp . '/E01.mkv'];
+
+        $this->assertRecordsAreKeptBeforeTheRename($moves, RenamedFilePlace::Named, function () use ($names): void {
+            $task = $this->task();
+            $task->processBatch($this->tradeBatch($task, $names));
+        });
+        self::assertCount(1, $this->fileRecords->landed ?? []);
+    }
+
     /** Subtitles the plan renames itself go in the same step as their videos, and each keeps a row of its own. */
     public function testSubtitlesOfThePlanGoWithTheVideosThatTradeNames(): void
     {
@@ -1541,7 +1586,7 @@ final class RenameFilesTest extends TestCase
             $this->searchMatchHolds ?? \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none(),
             $this->shortenedNames ?? self::shortenedNamesThatPutBack(),
             ($this->trades = new \Tests\Support\Library\OwedNameTradesFactory())->recorded($guarded),
-            new RecordingFileRecords(),
+            $this->fileRecords(),
         );
     }
 

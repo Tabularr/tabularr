@@ -771,6 +771,13 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
                 return Result::fileSystemFailure("Could not create the destination folder\n" . LogText::path(dirname($newFolder)))
                     ->withCause($folder)->withCategory(LogCategory::forClass(self::class));
             }
+            $kept = $this->fileRecords->keepFolder($oldFolder, $newFolder)->log($this->resultHandler, __METHOD__);
+            if ($kept->isFailure()) {
+                $this->fileTransfer->removeCreatedFolders($folder->getValue());
+
+                return Result::fileSystemFailure("Could not rename the folder\n" . LogText::path($oldFolder))
+                    ->withCause($kept)->withCategory(LogCategory::forClass(self::class));
+            }
             $renamed = ($isLink
                 ? $this->fileTransfer->moveLink($oldFolder, $newFolder)
                 : $this->fileTransfer->renameFolder($oldFolder, $newFolder))->log($this->resultHandler, __METHOD__);

@@ -1,0 +1,349 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Connections\Servarr\Services;
+
+use App\Connections\Servarr\Clients\LidarrAlbumClient;
+use App\Connections\Servarr\Clients\ServarrFetchFailureTracker;
+use App\Connections\Servarr\Clients\ServarrFileRecordClient;
+use App\Connections\Servarr\Clients\ServarrFilesClient;
+use App\Connections\Servarr\Clients\ServarrLanguageClient;
+use App\Connections\Servarr\Clients\ServarrQualityDefinitionClient;
+use App\Connections\Servarr\FileRecords\FileRecordPlanner;
+use App\Connections\Servarr\FileRecords\ServarrFileRecordLists;
+use App\Connections\Servarr\FileRecords\ServarrNameReader;
+use App\Connections\Servarr\Models\ServarrContext;
+use App\Connections\Servarr\Models\ServarrLanguageMapper;
+use App\Connections\Servarr\Models\ServarrTypeMeta;
+use App\Connections\Servarr\Resolution\ServarrTitleResolver;
+use App\Connections\Servarr\Services\ServarrContextProcessor;
+use App\Connections\Servarr\Services\ServarrFileRecords;
+use App\Connections\Servarr\Updates\ServarrCommandProcessor;
+use App\Core\Models\Result;
+use App\Core\Process\ProcessIdentity;
+use App\Core\Utils\Cast;
+use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\ResultHandler;
+use App\Library\Rename\NameTrades;
+use App\Library\Rename\OwedRenameNote;
+use App\MediaManager\FileRecords\ManagedFileRecord;
+use App\MediaManager\FileRecords\OwedFileRecord;
+use App\MediaManager\FileRecords\RenamedFilePlace;
+use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Connections\Servarr\FakeSonarrRecords as Sonarr;
+use Tests\Support\Logging\SpyLogger;
+
+/** Renamed files have the episode, the quality, the revision, the languages, and the group in Sonarr that are theirs. */
+final class ServarrFileRecordsTest extends TestCase
+{
+    private const string ONE = 'Show - S01E01.mkv';
+    private const string TWO = 'Show - S01E02.mkv';
+    private const string THREE = 'Show - S01E03.mkv';
+
+    private Sonarr $sonarr;
+
+    #[\Override]
+    protected function setUp(): void
+    {
+        $this->sonarr = new Sonarr();
+    }
+
+    /**
+     * Each rename is tried with Sonarr's library scan between it and the write, and with none, as a run does
+     * that does not ask connections to rescan. A library scan of Sonarr's own afterwards changes nothing.
+     *
+     * @param array<string, string> $moves The new name of each renamed file.
+     * @param array<string, array<string, mixed>> $wanted What each new name's record says in the end, where it differs from the file's own.
+     */
+    #[DataProvider('renames')]
+    public function testEachRenamedFileKeepsItsRecord(bool $isScanned, array $moves, RenamedFilePlace $place, array $wanted): void
+    {
+        $before = $this->library();
+        $owed = $this->written($moves, $place);
+        $names = array_map(static fn(string $name): string => $moves[$name] ?? $name, array_keys($before));
+        if ($isScanned) {
+            $this->sonarr->scan($names);
+        }
+
+        self::assertTrue($this->records()->putBack(Sonarr::FOLDER, $owed)->isSuccess());
+
+        $this->sonarr->scan($names);
+        $on = [];
+        foreach ($before as $name => $record) {
+            $now = $moves[$name] ?? $name;
+            $held = $this->sonarr->record($now);
+            self::assertEquals(($wanted[$now] ?? []) + $record, $held, $name . ' is ' . $now . ' now');
+            array_push($on, ...array_values(array_map(Cast::toInt(...), is_array($held['on']) ? $held['on'] : [])));
+        }
+        self::assertSame($on, array_values(array_unique($on)), 'no two files are on one episode');
+    }
+
+    /** @return iterable<string, array{bool, array<string, string>, RenamedFilePlace, array<string, array<string, mixed>>}> */
+    public static function renames(): iterable
+    {
+        $trade = [self::ONE => self::TWO, self::TWO => self::ONE];
+        $named = RenamedFilePlace::Named;
+        $held = RenamedFilePlace::Held;
+        $cases = [
+            'two files trade names that a template made'        => [$trade, $held, []],
+            'two files trade names that a person typed'         => [$trade, $named, [self::TWO => ['on' => [102]], self::ONE => ['on' => [101]]]],
+            'files follow each other'                           => [[self::ONE => self::TWO, self::TWO => 'Show - S01E04.mkv'], $named, [self::TWO => ['on' => [102]], 'Show - S01E04.mkv' => ['on' => [104]]]],
+            'a file gets an unused name that states nothing'    => [[self::ONE => 'S01E01.mkv'], $named, []],
+            'a name without a number leaves the episode'        => [[self::TWO => 'Holiday.mkv'], $named, []],
+            'a name by its air date'                            => [[self::ONE => 'Show - 2012-02-04 - Dead.mkv'], $named, ['Show - 2012-02-04 - Dead.mkv' => ['on' => [104]]]],
+            'a name by its absolute number'                     => [[self::ONE => 'Show - 24 - Dead.mkv'], $named, ['Show - 24 - Dead.mkv' => ['on' => [104]]]],
+            'a special'                                         => [[self::ONE => 'Show - S00E01.mkv'], $named, ['Show - S00E01.mkv' => ['on' => [1]]]],
+            'a file of two episodes'                            => [
+                [self::ONE => self::THREE, self::THREE => 'Show - S01E01-E02.mkv', self::TWO => 'Show - S01E04.mkv'],
+                $named,
+                [self::THREE => ['on' => [103]], 'Show - S01E01-E02.mkv' => ['on' => [101, 102]], 'Show - S01E04.mkv' => ['on' => [104]]],
+            ],
+            'a template\'s names for a file of two episodes'    => [[self::ONE => 'Show - S01E01-E02.mkv', self::TWO => 'Show - S01E04.mkv'], $held, []],
+            'a name states a quality, a proper, and a group'    => [
+                [self::ONE => 'Show - S01E01 PROPER Bluray-720p-NEW.mkv'],
+                $named,
+                ['Show - S01E01 PROPER Bluray-720p-NEW.mkv' => ['quality' => 'Bluray-720p', 'version' => 2, 'group' => 'NEW']],
+            ],
+            'a name states a language, as the audio tracks say' => [[self::ONE => 'Show - S01E01 GERMAN.mkv'], $named, ['Show - S01E01 GERMAN.mkv' => ['language' => 'English']]],
+            'a name states the resolution alone'                => [[self::ONE => 'Show - S01E01 1080p.mkv'], $named, []],
+            'a word of the episode title is no language'        => [[self::TWO => 'Show - S01E02 - The French Connection.mkv'], $held, []],
+        ];
+        foreach ($cases as $name => $case) {
+            yield $name . ', after a library scan' => [true, ...$case];
+            yield $name . ', with no library scan asked for' => [false, ...$case];
+        }
+    }
+
+    /** One command and one write serve the title, however many of its files were renamed. */
+    public function testATradeAsksOnceForTheTitle(): void
+    {
+        $this->library();
+        $owed = $this->written([self::ONE => self::TWO, self::TWO => self::ONE], RenamedFilePlace::Held);
+        $this->sonarr->asked = [];
+        self::assertTrue($this->records()->putBack(Sonarr::FOLDER, $owed)->isSuccess());
+
+        self::assertSame(['GET /episodefile', 'GET /episode', 'POST /command ManualImport', 'GET /episodefile', 'GET /episode'], $this->sonarr->asked);
+    }
+
+    public function testFilesThatOnlyLoseTheirDetailsAreWrittenTogether(): void
+    {
+        $this->library();
+        $moves = [self::ONE => 'S01E01.mkv', self::TWO => 'S01E02.mkv', self::THREE => 'S01E03.mkv'];
+        $owed = $this->written($moves, RenamedFilePlace::Named);
+        $this->sonarr->scan(array_values($moves));
+        $this->sonarr->asked = [];
+        self::assertTrue($this->records()->putBack(Sonarr::FOLDER, $owed)->isSuccess());
+
+        self::assertSame(['GET /episodefile', 'GET /episode', 'PUT /episodefile/bulk'], $this->sonarr->asked);
+    }
+
+    public function testARecordSonarrKeptItselfIsLeftAlone(): void
+    {
+        $this->library();
+        $owed = $this->written([self::ONE => 'S01E01.mkv'], RenamedFilePlace::Held);
+        $this->sonarr->change(self::ONE, ['path' => Sonarr::FOLDER . '/S01E01.mkv', 'releaseGroup' => 'A person\'s']);
+        $this->sonarr->asked = [];
+
+        self::assertTrue($this->records()->putBack(Sonarr::FOLDER, $owed)->isSuccess());
+        self::assertSame(['GET /episodefile', 'GET /episode'], $this->sonarr->asked);
+        self::assertSame('A person\'s', $this->sonarr->record('S01E01.mkv')['group']);
+    }
+
+    /**
+     * @param array<string, mixed> $change
+     * @param array<string, mixed> $wanted
+     */
+    #[DataProvider('changes')]
+    public function testWhatAPersonChangedWhileTheRecordWaitedIsNotWrittenOver(array $change, array $wanted): void
+    {
+        $own = $this->library()[self::ONE];
+        $owed = $this->written([self::ONE => 'S01E01.mkv'], RenamedFilePlace::Named, isLate: true);
+        $this->sonarr->scan(['S01E01.mkv', self::TWO, self::THREE]);
+        $this->sonarr->change('S01E01.mkv', $change);
+
+        self::assertTrue($this->records()->putBack(Sonarr::FOLDER, $owed)->isSuccess());
+        self::assertEquals($wanted + $own, $this->sonarr->record('S01E01.mkv'));
+    }
+
+    /** @return iterable<string, array{array<string, mixed>, array<string, mixed>}> */
+    public static function changes(): iterable
+    {
+        yield 'nothing was changed' => [[], []];
+        yield 'the quality' => [['quality' => ['quality' => Sonarr::BLURAY, 'revision' => ['version' => 1]]], ['quality' => 'Bluray-1080p']];
+        yield 'the languages' => [['languages' => [['id' => 8, 'name' => 'Japanese']]], ['language' => 'Japanese']];
+        yield 'the group' => [['releaseGroup' => 'NEW'], ['group' => 'NEW']];
+    }
+
+    public function testARecordThatAPersonChangedAtATradedNameIsNotWrittenOver(): void
+    {
+        $this->library();
+        $owed = $this->written([self::ONE => self::TWO, self::TWO => self::ONE], RenamedFilePlace::Held, isLate: true);
+        $this->sonarr->change(self::TWO, ['releaseGroup' => 'A person\'s']);
+
+        self::assertTrue($this->records()->putBack(Sonarr::FOLDER, $owed)->isSuccess());
+        self::assertSame(['A person\'s', [102]], [$this->sonarr->record(self::TWO)['group'], $this->sonarr->record(self::TWO)['on']]);
+    }
+
+    public function testAnEpisodeAPersonGaveTheFileWhileItsRecordWaitedStays(): void
+    {
+        $this->library();
+        $owed = $this->written([self::ONE => 'S01E01.mkv'], RenamedFilePlace::Held, isLate: true);
+        $this->sonarr->scan(['S01E01.mkv', self::TWO, self::THREE]);
+        $this->sonarr->on[104] = $this->sonarr->on[101];
+        $this->sonarr->on[101] = 0;
+
+        self::assertTrue($this->records()->putBack(Sonarr::FOLDER, $owed)->isSuccess());
+        self::assertSame([104], $this->sonarr->record('S01E01.mkv')['on']);
+    }
+
+    /** Sonarr was away before the rename, so what Tabularr last read stands in for a record that is gone since. */
+    public function testAFileWhoseRecordCouldNotBeReadGetsWhatTabularrLastReadOfIt(): void
+    {
+        $this->library();
+        $known = ['id' => $this->sonarr->idOf(self::ONE), 'release_group' => 'ONE', 'edition' => '', 'quality' => 'WEBDL-1080p', 'languages' => ['German']];
+        $owed = [$this->owed(self::ONE, 'S01E01.mkv', RenamedFilePlace::Held, known: $known)];
+        $this->sonarr->scan(['S01E01.mkv', self::TWO, self::THREE]);
+
+        self::assertTrue($this->records()->putBack(Sonarr::FOLDER, $owed)->isSuccess());
+        self::assertEquals(['on' => [101], 'quality' => 'WEBDL-1080p', 'version' => 1, 'language' => 'German', 'group' => 'ONE'], $this->sonarr->record('S01E01.mkv'));
+    }
+
+    /** Sonarr still has the record under its number when no library scan has run since. */
+    public function testAFileWhoseRecordCouldNotBeReadGetsItOnceSonarrAnswersAgain(): void
+    {
+        $own = $this->library()[self::TWO];
+        $known = ['id' => $this->sonarr->idOf(self::TWO), 'release_group' => 'OLD', 'edition' => '', 'quality' => 'SDTV', 'languages' => []];
+
+        self::assertTrue($this->records()->putBack(Sonarr::FOLDER, [$this->owed(self::TWO, 'S01E02.mkv', RenamedFilePlace::Held, known: $known)])->isSuccess());
+        self::assertEquals($own, $this->sonarr->record('S01E02.mkv'));
+    }
+
+    public function testASonarrThatIsAwaySaysSo(): void
+    {
+        $this->library();
+        $owed = $this->written([self::ONE => 'S01E01.mkv'], RenamedFilePlace::Held);
+        $this->sonarr->isUp = false;
+
+        self::assertTrue($this->records()->read(Sonarr::FOLDER)->isFailure());
+        $back = $this->records()->putBack(Sonarr::FOLDER, $owed);
+        self::assertTrue($back->isFailure());
+        self::assertSame('Lab Sonarr did not answer', $back->getMessage());
+    }
+
+    public function testATitleNoSonarrHoldsHasNothingToGiveBack(): void
+    {
+        $records = $this->records(resolves: false);
+
+        self::assertTrue($records->read(Sonarr::FOLDER)->isNoOp());
+        self::assertTrue($records->putBack(Sonarr::FOLDER, [$this->owed('a.mkv', 'b.mkv', RenamedFilePlace::Held)])->isSuccess());
+        self::assertSame([], $this->sonarr->asked);
+    }
+
+    /** The files beside a video wait in a hidden folder while the command runs, because Sonarr would delete them. */
+    public function testTheFilesBesideTheVideosArePutAsideForAnImport(): void
+    {
+        $this->library();
+        $owed = $this->written([self::ONE => self::TWO, self::TWO => self::ONE], RenamedFilePlace::Held);
+        $trades = $this->createMock(NameTrades::class);
+        $trades->expects(self::once())->method('hold')->with(self::callback(static function (array $paths): bool {
+            sort($paths);
+
+            return $paths === [Sonarr::FOLDER . '/' . self::ONE, Sonarr::FOLDER . '/' . self::TWO];
+        }))->willReturn(Result::databaseFailure('they could not be written down'));
+        $this->sonarr->asked = [];
+
+        $back = $this->records(trades: $trades)->putBack(Sonarr::FOLDER, $owed);
+        self::assertTrue($back->isFailure());
+        self::assertSame('the subtitles and other files beside the videos could not be put aside for it', $back->getMessage());
+        self::assertNotContains('POST /command ManualImport', $this->sonarr->asked);
+    }
+
+    /** @return array<string, array<string, mixed>> Three files with details of their own, by name. */
+    private function library(): array
+    {
+        $names = [1 => 'English', 4 => 'German', 8 => 'Japanese'];
+        $of = static fn(array $quality, int $version, int $language, string $group): array => [
+            'quality'      => ['quality' => $quality, 'revision' => ['version' => $version, 'real' => 0, 'isRepack' => false]],
+            'languages'    => [['id' => $language, 'name' => $names[$language] ?? '']],
+            'releaseGroup' => $group,
+        ];
+        $this->sonarr->has(self::ONE, [101], $of(Sonarr::WEBDL, 1, 4, 'ONE'));
+        $this->sonarr->has(self::TWO, [102], $of(Sonarr::BLURAY, 2, 8, 'TWO'));
+        $this->sonarr->has(self::THREE, [103], $of(Sonarr::WEBDL, 3, 1, 'THR'));
+
+        return [self::ONE => $this->sonarr->record(self::ONE), self::TWO => $this->sonarr->record(self::TWO), self::THREE => $this->sonarr->record(self::THREE)];
+    }
+
+    /**
+     * @param array<string, string> $moves
+     * @return non-empty-list<OwedFileRecord>
+     */
+    private function written(array $moves, RenamedFilePlace $place, bool $isLate = false): array
+    {
+        $records = $this->records()->read(Sonarr::FOLDER)->getValue();
+        $owed = [];
+        foreach ($moves as $old => $new) {
+            $owed[] = $this->owed($old, $new, $place, $records->at(Sonarr::FOLDER . '/' . $old), $records->at(Sonarr::FOLDER . '/' . $new), $isLate);
+        }
+        self::assertNotEmpty($owed);
+
+        return $owed;
+    }
+
+    /** @param array{id: int, release_group: string, edition: string, quality: string, languages: list<string>}|null $known */
+    private function owed(string $old, string $new, RenamedFilePlace $place, ?ManagedFileRecord $own = null, ?ManagedFileRecord $former = null, bool $isLate = false, ?array $known = null): OwedFileRecord
+    {
+        return new OwedFileRecord(1, Sonarr::FOLDER, Sonarr::FOLDER . '/' . $old, Sonarr::FOLDER . '/' . $new, $place, 5, 7, ['size' => 1, 'mtime' => 1, 'inode' => 1], $own, $known, $former, ProcessIdentity::current(), new OwedRenameNote(tries: $isLate ? 1 : 0));
+    }
+
+    private function records(bool $resolves = true, ?NameTrades $trades = null): ServarrFileRecords
+    {
+        $logger = new SpyLogger();
+        $handler = new ResultHandler($logger);
+        $failures = new ServarrFetchFailureTracker();
+        $meta = ServarrTypeMeta::forType('sonarr');
+        self::assertNotNull($meta);
+        $contexts = self::createStub(ServarrContextProcessor::class);
+        $contexts->method('create')->willReturn(new ServarrContext($meta, Sonarr::FOLDER, 'http://sonarr', 'key', 5, 'Lab Sonarr', connectionKey: 'sonarr'));
+        $titles = self::createStub(ServarrTitleResolver::class);
+        $titles->method('resolve')->willReturnCallback(fn(): Result => match (true) {
+            !$resolves           => Result::noOp('no series there'),
+            !$this->sonarr->isUp => Result::dependencyFailure('away'),
+            default              => Result::successWithArray(['id' => 7, 'title' => 'Show']),
+        });
+        $commands = self::createStub(ServarrCommandProcessor::class);
+        $commands->method('manualImportAndWait')->willReturnCallback(function (ServarrContext $context, int $id, array $files): Result {
+            $this->sonarr->import($files);
+
+            return Result::success();
+        });
+        if ($trades === null) {
+            $trades = self::createStub(NameTrades::class);
+            $trades->method('hold')->willReturn(Result::success());
+        }
+        $client = new ServarrFileRecordClient($logger, $this->sonarr, $failures);
+        $lists = new ServarrFileRecordLists(
+            new ServarrQualityDefinitionClient($logger, $this->sonarr, $failures),
+            new ServarrLanguageClient($logger, $this->sonarr, $failures),
+            new ServarrLanguageMapper(new LanguageUtils()),
+            $handler,
+        );
+
+        return new ServarrFileRecords(
+            $contexts,
+            $titles,
+            self::createStub(MediaManagerSatelliteRepository::class),
+            $client,
+            new FileRecordPlanner(new ServarrNameReader($client), $lists),
+            self::createStub(LidarrAlbumClient::class),
+            $commands,
+            self::createStub(ServarrFilesClient::class),
+            $trades,
+            $handler,
+            $logger,
+        );
+    }
+}

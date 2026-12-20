@@ -32,13 +32,14 @@ final readonly class ManagedFileRecord
             Cast::toInt($data['id'] ?? 0),
             array_values(array_map(Cast::toInt(...), is_array($data['on'] ?? null) ? $data['on'] : [])),
             FileRecordDetails::from(is_array($data['details'] ?? null) ? $data['details'] : []),
+            Cast::toString($data['audio'] ?? ''),
         );
     }
 
     /** @return array<string, mixed> */
     public function stored(): array
     {
-        return ['id' => $this->id, 'on' => $this->on, 'details' => $this->details->stored()];
+        return ['id' => $this->id, 'on' => $this->on, 'details' => $this->details->stored(), 'audio' => $this->audioLanguages];
     }
 
     public function isSameAs(self $other): bool

@@ -310,4 +310,60 @@ final class ServarrSyncCoordinatorTest extends TestCase
         (new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(ServarrSyncService::class), new RecordingFileRecords()))
             ->afterDelete(['/tv/Show (2020) {tvdb-1}/Season 01', '/tv/Show (2020) {tvdb-1}/Season 02']);
     }
+
+    /**
+     * The renamed files of a title get their records again after its library scan and before Tabularr reads the
+     * title, so what it reads is right, and whatever is left gets them when the run ends.
+     */
+    public function testRenamedFilesGetTheirRecordsBetweenTheLibraryScanAndTheRead(): void
+    {
+        $title = '/media/Show (2024) {tvdb-1}';
+        $records = new RecordingFileRecords(waiting: [$title]);
+        $processor = self::createStub(ServarrProcessor::class);
+        $processor->method('runIsOpen')->willReturn(true);
+        $processor->method('rescanScope')->willReturn($title);
+        $processor->method('rescan')->willReturnCallback(static function (string $path, ?ServarrRescanReads $reads, bool $waits) use ($records): bool {
+            $records->calls[] = 'library scan of ' . $path . ($waits ? ', waited for' : '');
+            $reads?->add('sonarr', $path);
+
+            return true;
+        });
+        $sync = self::createStub(ServarrSyncService::class);
+        $sync->method('syncChangedTitles')->willReturnCallback(static function () use ($records): \App\Core\Models\Result {
+            $records->calls[] = 'read';
+
+            return \App\Core\Models\Result::success();
+        });
+        $coordinator = new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), $sync, $records);
+
+        $coordinator->beginRun();
+        $coordinator->afterMoveOrRename([['kind' => 'file', 'oldPath' => $title . '/a.mkv', 'newPath' => $title . '/b.mkv'], ['kind' => 'file', 'oldPath' => $title . '/c.mkv', 'newPath' => $title . '/d.mkv']]);
+        $coordinator->endRun();
+
+        self::assertSame(['begin', 'library scan of ' . $title . ', waited for', 'settle ' . $title, 'read', 'end'], $records->calls);
+    }
+
+    /** A title with no renamed file is asked for no more than before. */
+    public function testATitleWithNoRecordToGiveBackIsNotSettled(): void
+    {
+        $records = new RecordingFileRecords();
+        $processor = $this->createMock(ServarrProcessor::class);
+        $processor->method('rescanScope')->willReturn('/media/Show');
+        $processor->expects(self::once())->method('rescan')->with('/media/Show', self::isInstanceOf(ServarrRescanReads::class), false)->willReturn(true);
+        $coordinator = new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(ServarrSyncService::class), $records);
+
+        $coordinator->afterInPlaceChange(['/media/Show/a.mkv']);
+
+        self::assertNotContains('settle /media/Show', $records->calls);
+    }
+
+    public function testWhatIsWrittenDownFollowsARenamedFolderAlsoWithScanRequestsOff(): void
+    {
+        $records = new RecordingFileRecords();
+        $coordinator = new ServarrSyncCoordinator(self::createStub(ServarrProcessor::class), self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(ServarrSyncService::class), $records);
+
+        $coordinator->afterMoveOrRename([['kind' => 'folder', 'oldPath' => '/media/Show', 'newPath' => '/media/New Show']], updateMediaManager: false);
+
+        self::assertContains('folder /media/Show > /media/New Show', $records->calls);
+    }
 }

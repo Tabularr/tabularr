@@ -13,6 +13,10 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Rename\NameTradeMember;
 use App\Library\Rename\SidecarMove;
 use App\Library\Rename\StoppedRename;
+use App\MediaManager\FileRecords\FileRecordDetails;
+use App\MediaManager\FileRecords\ManagedFileRecord;
+use App\MediaManager\FileRecords\OwedFileRecord;
+use App\MediaManager\FileRecords\RenamedFilePlace;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Processors\StoppedFileRecord;
 use App\Tasks\Batch\Processors\StoppedFileRecords;
@@ -89,6 +93,11 @@ final class FinishStoppedRenamesTest extends TestCase
         self::assertSame(0, $look(), 'the next attempt is not due yet');
         self::assertTrue($sidecars->repository->write('/a.mkv', '/b.mkv', [new SidecarMove('/a.srt', '/b.srt')], new ProcessIdentity(self::GONE, ''), 1)->isSuccess());
         self::assertSame(1, $look(), 'the files beside a video are finished the same way');
+
+        self::assertTrue($sidecars->db->exec("DELETE FROM scan_owed_work_items"));
+        self::assertSame(0, $look());
+        self::assertTrue($records->repository->write([new OwedFileRecord(0, '/s', '/s/a.mkv', '/s/b.mkv', RenamedFilePlace::Held, 1, 7, ['size' => 1, 'mtime' => 1, 'inode' => 1], new ManagedFileRecord(5, [1], new FileRecordDetails()), writer: new ProcessIdentity(self::GONE, ''))])->isSuccess());
+        self::assertSame(1, $look(), 'and so are the details of renamed files');
     }
 
     /**
@@ -154,6 +163,27 @@ final class FinishStoppedRenamesTest extends TestCase
             NameMark::fromStars('The files of a stopped run still wait for their file names, for the reason the *Status* page shows.'),
             false,
             false,
+        ];
+        yield 'the details of renamed files are back' => [
+            [],
+            'Lab Sonarr keeps the details of 2 renamed files of Show.',
+            true,
+            false,
+            [new StoppedFileRecord('Lab Sonarr', 'Show', 2, null, true)],
+        ];
+        yield 'a media manager that does not answer' => [
+            [],
+            'Lab Sonarr does not have the details of 1 renamed file of Show yet, because Lab Sonarr did not answer. Tabularr tries again by itself.',
+            true,
+            true,
+            [new StoppedFileRecord('Lab Sonarr', 'Show', 1, 'Lab Sonarr did not answer', true)],
+        ];
+        yield 'a media manager that still does not answer' => [
+            [],
+            NameMark::fromStars('The details of renamed files still wait for their media manager, for the reason the *Status* page shows.'),
+            false,
+            false,
+            [new StoppedFileRecord('Lab Sonarr', 'Show', 1, 'Lab Sonarr did not answer', false)],
         ];
     }
 

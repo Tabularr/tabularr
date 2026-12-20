@@ -23,6 +23,7 @@ use App\Library\Rename\SidecarFiles;
 use App\Library\Rename\TemplateContextSource;
 use App\Library\Scanner\SeriesEntryParser;
 use App\Library\ValueObjects\LibraryScanOptions;
+use App\MediaManager\FileRecords\RenamedFilePlace;
 use App\MediaManager\MediaManagerPathContext;
 use App\MediaManager\MediaManagerPathContexts;
 use App\MediaManager\MediaManagerSeasonFolderSource;
@@ -42,7 +43,7 @@ use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\Library\OwedSidecarMovesFactory;
-use Tests\Support\MediaManager\RecordingFileRecords;
+use Tests\Support\MediaManager\ChecksKeptFileRecords;
 use Tests\Support\Tasks\GuardsTemporaryTransfers;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -51,6 +52,7 @@ final class MoveEpisodesIntoSeasonFoldersTest extends TestCase
 {
     use CreatesTemporaryDirectories;
     use GuardsTemporaryTransfers;
+    use ChecksKeptFileRecords;
     /** @var list<array{string, string, array<array-key, mixed>}> The group, the list, and the item of each append to the run's lists. */
     private array $appended = [];
 
@@ -322,7 +324,7 @@ final class MoveEpisodesIntoSeasonFoldersTest extends TestCase
             new NamingFormats($config),
             self::createStub(TemplateContextSource::class),
             $policy,
-            new RecordingFileRecords(),
+            $this->fileRecords(),
         );
     }
 
@@ -335,5 +337,16 @@ final class MoveEpisodesIntoSeasonFoldersTest extends TestCase
         file_put_contents($path, 'x');
 
         return $path;
+    }
+
+    public function testWhatSonarrRecordsForAnEpisodeIsKeptBeforeItMoves(): void
+    {
+        $video = $this->file('/tv/Firefly (2002)/Firefly (2002) - S01E01.mkv');
+
+        $this->assertRecordsAreKeptBeforeTheRename(
+            [$video => $this->series . '/Firefly (2002)/Season 01/Firefly (2002) - S01E01.mkv'],
+            RenamedFilePlace::Held,
+            fn() => $this->task()->processItem(new TaskRunFile($video)),
+        );
     }
 }
