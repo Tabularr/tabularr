@@ -10,6 +10,7 @@ use App\Notifications\ChatFact;
 use App\Notifications\ChatLink;
 use App\Notifications\ChatNotification;
 use App\Notifications\NotificationTone;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Notifications\ChatDeliveryFactory;
 
@@ -161,6 +162,32 @@ final class ChatNotificationTest extends TestCase
         self::assertSame('File Changed by Task: Mushi-Shi (2005) S01E26', $chat->title);
         self::assertSame(['Task' => 'Remove Subtitles in Other Languages', 'Change' => 'Rewritten', 'Size' => '2.13 GB', 'Library' => 'Anime'], $this->facts($chat));
         self::assertSame(NotificationTone::Info, $chat->tone);
+    }
+
+    /**
+     * A file whose episodes do not follow each other, or are of two seasons, names every one.
+     *
+     * @param list<array{int, int}> $episodes
+     */
+    #[DataProvider('filesOfEpisodes')]
+    public function testAFileChangeNamesEveryEpisode(array $episodes, string $named): void
+    {
+        $chat = $this->chat(ChatDeliveryFactory::envelope('file.changed', 'Renamed.', [
+            'change'  => 'renamed',
+            'title'   => ['id' => 1, 'kind' => 'series', 'name' => 'Pioneer One', 'year' => 2010],
+            'entries' => array_map(static fn(array $episode): array => ['id' => 1, 'volumeNumber' => $episode[0], 'number' => $episode[1], 'name' => null], $episodes),
+        ]));
+
+        self::assertSame('File Changed by Task: Pioneer One (2010)' . $named, $chat->title);
+    }
+
+    /** @return iterable<string, array{list<array{int, int}>, string}> */
+    public static function filesOfEpisodes(): iterable
+    {
+        yield 'a gap' => [[[2, 18], [2, 20]], ' S02E18, E20'];
+        yield 'two seasons' => [[[1, 24], [2, 1]], ' S01E24, S02E01'];
+        yield 'linked out of order' => [[[1, 2], [1, 1]], ' S01E01-E02'];
+        yield 'none' => [[], ''];
     }
 
     /** A double episode names its range, and a movie its year alone. */

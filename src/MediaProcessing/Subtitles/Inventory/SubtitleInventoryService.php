@@ -166,7 +166,6 @@ final readonly class SubtitleInventoryService
         foreach ($rows as $row) {
             $videos[] = $this->factory->video(
                 row: $row,
-                season: $identity[$row->id]['season'],
                 episodes: $identity[$row->id]['episodes'],
                 entryTitle: $identity[$row->id]['name'],
                 runtimeSeconds: $runtimes->getValue()[$row->id] ?? null,
@@ -225,7 +224,7 @@ final readonly class SubtitleInventoryService
      * @param list<InventoryVideoRow> $rows
      * @param list<string>|null $entries
      * @param array<string, int> $indexed file name to its `media_files` id
-     * @param array<int, array{season: int|null, episodes: list<int>, name: string}> $identity
+     * @param array<int, array{episodes: list<array{int|null, int}>, name: string}> $identity
      * @param array<int, list<SubtitleSource>> $externals
      * @param list<UnmatchedSubtitle> $unmatched
      */
@@ -273,7 +272,7 @@ final readonly class SubtitleInventoryService
      *
      * @param list<InventoryVideoRow> $rows
      * @param list<string> $entries
-     * @param array<int, array{season: int|null, episodes: list<int>, name: string}> $identity
+     * @param array<int, array{episodes: list<array{int|null, int}>, name: string}> $identity
      * @return list<VideoMatchCandidate>
      */
     private function candidates(array $rows, array $entries, array $identity): array
@@ -281,7 +280,7 @@ final readonly class SubtitleInventoryService
         $candidates = [];
         $known = [];
         foreach ($rows as $row) {
-            $candidates[] = new VideoMatchCandidate($row->id, pathinfo($row->filename, PATHINFO_FILENAME), $identity[$row->id]['season'], $identity[$row->id]['episodes']);
+            $candidates[] = new VideoMatchCandidate($row->id, pathinfo($row->filename, PATHINFO_FILENAME), $identity[$row->id]['episodes']);
             $known[$row->filename] = true;
         }
 
@@ -290,8 +289,7 @@ final readonly class SubtitleInventoryService
             if (isset($known[$entry]) || !isset($videoExtensions[strtolower(pathinfo($entry, PATHINFO_EXTENSION))])) {
                 continue;
             }
-            [$season, $episodes] = $this->episodesFromName($entry);
-            $candidates[] = new VideoMatchCandidate(null, pathinfo($entry, PATHINFO_FILENAME), $season, $episodes);
+            $candidates[] = new VideoMatchCandidate(null, pathinfo($entry, PATHINFO_FILENAME), $this->episodesFromName($entry));
         }
 
         return $candidates;
@@ -330,12 +328,12 @@ final readonly class SubtitleInventoryService
     }
 
     /**
-     * Each video's season, episodes and episode name, from the identity chain, or from the
+     * Each video's episodes and first episode's title, from the identity chain, or from the
      * file name's `SxxEyy` or `1x04` when the video has no episode entry.
      *
      * @param list<InventoryVideoRow> $rows
      * @param array<int, list<array{season: int|null, episode: int, name: string}>> $episodes
-     * @return array<int, array{season: int|null, episodes: list<int>, name: string}>
+     * @return array<int, array{episodes: list<array{int|null, int}>, name: string}>
      */
     private function identities(array $rows, array $episodes): array
     {
@@ -344,39 +342,32 @@ final readonly class SubtitleInventoryService
             $entries = $episodes[$row->id] ?? [];
             if ($entries !== []) {
                 $identity[$row->id] = [
-                    'season' => $entries[0]['season'],
-                    'episodes' => array_values(array_unique(array_column($entries, 'episode'))),
+                    'episodes' => array_map(static fn(array $entry): array => [$entry['season'], $entry['episode']], $entries),
                     'name' => $entries[0]['name'],
                 ];
                 continue;
             }
 
-            [$season, $numbers] = $this->episodesFromName($row->filename);
-            $identity[$row->id] = ['season' => $season, 'episodes' => $numbers, 'name' => ''];
+            $identity[$row->id] = ['episodes' => $this->episodesFromName($row->filename), 'name' => ''];
         }
 
         return $identity;
     }
 
     /**
-     * The season and episodes a video's own name states. Only a notation that carries a
+     * The episodes a video's own name states, each as its season and its number. Only a notation that carries a
      * season counts, because a lone number in a video's name is as often a year or a part.
      *
-     * @return array{0: int|null, 1: list<int>}
+     * @return list<array{int|null, int}>
      */
     private function episodesFromName(string $fileName): array
     {
-        $references = array_values(array_filter(
+        $references = array_filter(
             $this->episodeParser->parse($fileName),
             static fn(EpisodeReference $reference): bool => $reference->notation->carriesSeason(),
-        ));
-        if ($references === []) {
-            return [null, []];
-        }
+        );
 
-        $numbers = array_values(array_unique(array_map(static fn(EpisodeReference $reference): int => $reference->episode, $references)));
-
-        return [$references[0]->season, $numbers];
+        return array_values(array_unique(array_map(static fn(EpisodeReference $reference): array => [$reference->season, $reference->episode], $references), SORT_REGULAR));
     }
 
     /**

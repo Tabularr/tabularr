@@ -43,12 +43,10 @@ final class WholeLibraryStatementsReadItOnceTest extends TestCase
     private const float SLACK = 1.05;
 
     /**
-     * The statements that search the library again for each row and did so before this test, each with
-     * why it is left. A statement leaves the list when it no longer does, which the test asks for.
+     * The lists a statement may read again for each row, because they hold the same few rows in
+     * every library: the places of a character in a file name, and the marks of a first part.
      */
-    private const array SEARCHES_AGAIN = [
-        'A filter on calc_people.role_count' => 'It looks in a title\'s credits for each credit of an episode, and it took as long in 0.2.0.',
-    ];
+    private const array LISTS_OF_ONE_SIZE = ['_cpa', '_cpm'];
 
     /** @var array<string, GrowingLibrary> */
     private static array $libraries = [];
@@ -157,15 +155,37 @@ final class WholeLibraryStatementsReadItOnceTest extends TestCase
         self::assertSame(['copies'], array_keys($this->growsFaster($searched)));
     }
 
+    /**
+     * The measure sees a list a statement made itself and reads again for each row, whose rows no
+     * count of a table's rows holds.
+     */
+    #[DataProvider('listsReadAgain')]
+    public function testTheMeasureSeesAListReadForEachRow(string $sql, bool $again): void
+    {
+        $query = new BuiltQuery($sql, []);
+
+        self::assertSame([], $this->growsFaster($query));
+        self::assertSame($again, self::library([])->listsReadForEachRow($sql) !== []);
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function listsReadAgain(): iterable
+    {
+        $lines = 'WITH l AS MATERIALIZED (SELECT id, media_title_id AS title_id FROM media_items) SELECT i.id, ';
+        yield 'a list joined on an expression' => [$lines . '(SELECT COUNT(*) FROM l WHERE l.title_id + 0 = i.media_title_id) FROM media_items i', true];
+        yield 'a list joined under another name' => [$lines . 'COUNT(*) FROM media_items i CROSS JOIN l AS other ON other.title_id + 0 = i.media_title_id GROUP BY i.id', true];
+        yield 'a NOT IN over two columns' => ['SELECT i.id FROM media_items i WHERE (i.media_title_id, i.id) NOT IN (SELECT o.media_title_id, o.part_number FROM media_items o)', true];
+        yield 'the values of a JSON text' => ['SELECT i.id, (SELECT COUNT(*) FROM json_each(x.ids)) FROM media_items i JOIN (SELECT media_title_id AS title_id, json_group_array(id) AS ids FROM media_items GROUP BY 1) x ON x.title_id = i.media_title_id', true];
+        yield 'a list joined on an equal column' => [$lines . '(SELECT COUNT(*) FROM l WHERE l.title_id = i.media_title_id) FROM media_items i', false];
+        yield 'a NOT IN over one column' => ['SELECT i.id FROM media_items i WHERE i.id NOT IN (SELECT o.part_number FROM media_items o)', false];
+    }
+
     private function assertReadsTheLibraryOnce(string $what, BuiltQuery $query): void
     {
+        $lists = array_values(array_diff(self::library([])->listsReadForEachRow($query->sql), self::LISTS_OF_ONE_SIZE));
+        self::assertSame([], $lists, $what . ' reads a list it made itself again for each row: ' . implode(', ', $lists)
+            . '. Join the list on equal columns instead, which SQLite finds through an index it builds once. ' . $query->sql);
         $faster = $this->growsFaster($query);
-        if (isset(self::SEARCHES_AGAIN[$what])) {
-            self::assertNotSame([], $faster, $what . ' reads the library once now, so take it out of SEARCHES_AGAIN.');
-
-            return;
-        }
-
         self::assertSame([], $faster, $what . ' searches the library again for each row: with ' . self::GROWTH . ' times as many '
             . implode(', ', array_map(static fn(string $axis, float $times): string => "{$axis} it visits " . round($times, 1) . ' times the rows', array_keys($faster), $faster))
             . '. Work the value out for every row in one grouped pass instead. ' . $query->sql);

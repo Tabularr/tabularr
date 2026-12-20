@@ -38,7 +38,7 @@ final class SubtitleCleanPanelPresenterTest extends TestCase
     {
         $this->file = SubtitleSourceBuilder::external(4, self::STEM . '.en.srt');
         $this->track = SubtitleSourceBuilder::embedded(4, self::STEM . '.mkv', SubtitleFormat::Ass, uniqueId: '333', title: '');
-        $this->inventory = new SubtitleInventory([new VideoSubtitles(4, self::STEM . '.mkv', 'Show', 1, [4], 'Tide', 3000.0, new SourceFingerprint(1, 1), [$this->file, $this->track])], [], [], false);
+        $this->inventory = new SubtitleInventory([new VideoSubtitles(4, self::STEM . '.mkv', 'Show', [[1, 4]], 'Tide', 3000.0, new SourceFingerprint(1, 1), [$this->file, $this->track])], [], [], false);
     }
 
     /** A file whose only change is a correction is written, and its row says so. */

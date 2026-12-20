@@ -154,14 +154,9 @@ final class CalculatedFieldCatalog
      * that yields `media_file_id` and `value` for every file with a value, in one grouped pass. A
      * rule on one asks it once. `CalculatedFieldRowsTest` holds each to its expression.
      *
-     * A person or a role counts once whether the title or one of the item's entries credits it, so
-     * a file's count is its title's plus the entries' credits the title does not hold.
-     *
      * @var array<string, string>
      */
     private const array VALUE_ROWS = [
-        'calc_people.credit_count' => self::PEOPLE_VALUE_ROWS_PERSON,
-        'calc_people.role_count'   => self::PEOPLE_VALUE_ROWS_ROLE,
         'calc_general.container_overhead_bytes' => 'SELECT f.id AS media_file_id, f.file_size - s.total AS value
             FROM media_files f
             JOIN (SELECT media_file_id, SUM(stream_size) AS total FROM (
@@ -170,34 +165,6 @@ final class CalculatedFieldCatalog
                     UNION ALL SELECT media_file_id, stream_size FROM mediainfo_text_tracks)
                   GROUP BY media_file_id HAVING COUNT(stream_size) > 0) s ON s.media_file_id = f.id',
     ];
-
-    /** {@see VALUE_ROWS} of the people a file's title and entries credit. */
-    private const string PEOPLE_VALUE_ROWS_PERSON = 'SELECT f.id AS media_file_id, COALESCE(t.n, 0) + COALESCE(x.n, 0) AS value
-        FROM media_files f
-        LEFT JOIN media_items mi ON mi.id = f.media_item_id
-        LEFT JOIN (SELECT _ct.media_title_id AS title_id, COUNT(DISTINCT _ct.person_id) AS n FROM media_title_people _ct WHERE (_ct.provider_connection_id IS NULL OR _ct.provider_connection_id <= 0 OR +_ct.provider_connection_id IN ' . ConnectionInUseSql::IN_USE_IDS . ') GROUP BY _ct.media_title_id) t
-               ON t.title_id = mi.media_title_id
-        LEFT JOIN (SELECT mei.media_item_id AS item_id, COUNT(DISTINCT ep.person_id) AS n
-                     FROM media_entry_items mei
-                     JOIN media_entry_people ep ON ep.media_entry_id = mei.media_entry_id
-                     JOIN media_items emi ON emi.id = mei.media_item_id
-                    WHERE NOT EXISTS (SELECT 1 FROM media_title_people tp WHERE tp.media_title_id = emi.media_title_id AND tp.person_id = ep.person_id AND (tp.provider_connection_id IS NULL OR tp.provider_connection_id <= 0 OR +tp.provider_connection_id IN ' . ConnectionInUseSql::IN_USE_IDS . '))
-                    GROUP BY mei.media_item_id) x
-               ON x.item_id = f.media_item_id';
-
-    /** {@see VALUE_ROWS} of the roles a file's title and entries credit. */
-    private const string PEOPLE_VALUE_ROWS_ROLE = 'SELECT f.id AS media_file_id, COALESCE(t.n, 0) + COALESCE(x.n, 0) AS value
-        FROM media_files f
-        LEFT JOIN media_items mi ON mi.id = f.media_item_id
-        LEFT JOIN (SELECT _ct.media_title_id AS title_id, COUNT(DISTINCT _ct.role_kind) AS n FROM media_title_people _ct WHERE (_ct.provider_connection_id IS NULL OR _ct.provider_connection_id <= 0 OR +_ct.provider_connection_id IN ' . ConnectionInUseSql::IN_USE_IDS . ') GROUP BY _ct.media_title_id) t
-               ON t.title_id = mi.media_title_id
-        LEFT JOIN (SELECT mei.media_item_id AS item_id, COUNT(DISTINCT ep.role_kind) AS n
-                     FROM media_entry_items mei
-                     JOIN media_entry_people ep ON ep.media_entry_id = mei.media_entry_id
-                     JOIN media_items emi ON emi.id = mei.media_item_id
-                    WHERE NOT EXISTS (SELECT 1 FROM media_title_people tp WHERE tp.media_title_id = emi.media_title_id AND tp.role_kind = ep.role_kind AND (tp.provider_connection_id IS NULL OR tp.provider_connection_id <= 0 OR +tp.provider_connection_id IN ' . ConnectionInUseSql::IN_USE_IDS . '))
-                    GROUP BY mei.media_item_id) x
-               ON x.item_id = f.media_item_id';
 
     /** The placeholder for the quoted `media_titles.kind` of a movie, which {@see MediaKind} spells. */
     private const string MOVIE_TITLE_KIND = '{{MOVIE_TITLE_KIND}}';
@@ -234,17 +201,17 @@ final class CalculatedFieldCatalog
     /** The placeholder for {@see self::FIRST_PARTS_SQL}. */
     private const string FIRST_PARTS = '{{FIRST_PARTS}}';
 
-    /** Whether the character of the later part's name at the position is the index of its part. */
-    private const string INDEX_OF_LATER_PART = "lower(substr(_cpl.filename, _cpc.at, 1)) IN (CAST(_cpi.part_number AS TEXT), substr('abcdefgh', _cpi.part_number, 1))";
+    /** The placeholder for {@see self::indexOfLaterPartSql()}. */
+    private const string INDEX_OF_LATER_PART = '{{INDEX_OF_LATER_PART}}';
 
     /**
      * Whether the file of the line `mi_c`, or of the video a side file follows, is the first part of a
      * film or an episode split into several files. `part_number` holds 1 for a first part and for a
      * whole file alike, so a first part is told by a later part on the disk that stacks with it, as
      * `MediaPartParser::stackPart()` reads a stack: a file of the same film or episode, in the same
-     * folder, whose name differs in the one character of the part index. A whole copy beside the parts
-     * is therefore no part, and a first part whose other parts are gone from the disk reads as whole,
-     * because nothing tells it from a whole file that replaced the parts.
+     * folder, whose name differs in the one character of the part index, which follows a part word.
+     * A whole copy beside the parts is therefore no part, and a first part whose other parts are gone
+     * from the disk reads as whole, because nothing tells it from a whole file that replaced the parts.
      *
      * It searches for one line, so only a rollup's `page` form holds it.
      */
@@ -262,9 +229,9 @@ final class CalculatedFieldCatalog
           AND _cpl.directory = _cpf.directory AND length(_cpl.filename) = length(_cpf.filename)
          WHERE _cpf.media_item_id = COALESCE(mi_c.video_item_id, mi_c.id) AND _cpf.deleted_at IS NULL
            AND EXISTS (WITH RECURSIVE _cpc(at) AS (SELECT 1 UNION ALL SELECT at + 1 FROM _cpc WHERE at < length(_cpf.filename))
-                SELECT 1 FROM _cpc WHERE substr(_cpf.filename, _cpc.at, 1) IN ('1', 'a', 'A') AND " . self::INDEX_OF_LATER_PART . "
+                SELECT 1 FROM _cpc WHERE substr(_cpf.filename, _cpc.at, 1) IN ('1', 'a', 'A')
                    AND substr(_cpf.filename, 1, _cpc.at - 1) = substr(_cpl.filename, 1, _cpc.at - 1)
-                   AND substr(_cpf.filename, _cpc.at + 1) = substr(_cpl.filename, _cpc.at + 1)))";
+                   AND substr(_cpf.filename, _cpc.at + 1) = substr(_cpl.filename, _cpc.at + 1) AND " . self::INDEX_OF_LATER_PART . "))";
 
     /**
      * The lines of every first part of the library, as {@see self::IS_FIRST_PART_SQL} tells one. Each
@@ -541,6 +508,7 @@ final class CalculatedFieldCatalog
             'needs' => 'media_items',
             'scope' => 'mei_c.media_title_id = mi.media_title_id',
         ],
+        // The people and the roles a title's own credits name.
         'title_people'        => [
             'alias' => 'ctp',
             'sql'   => '(SELECT mtp_c.media_title_id AS title_id, COUNT(DISTINCT mtp_c.person_id) AS person_count
@@ -550,6 +518,53 @@ final class CalculatedFieldCatalog
             'on'    => 'ctp.title_id = mi.media_title_id',
             'needs' => 'media_items',
             'scope' => 'mtp_c.media_title_id = mi.media_title_id',
+        ],
+        'title_roles'         => [
+            'alias' => 'ctl',
+            'sql'   => '(SELECT mtp_c.media_title_id AS title_id, COUNT(DISTINCT mtp_c.role_kind) AS role_count
+                         FROM media_title_people mtp_c
+                         WHERE (mtp_c.provider_connection_id IS NULL OR mtp_c.provider_connection_id <= 0 OR +mtp_c.provider_connection_id IN ' . ConnectionInUseSql::IN_USE_IDS . ')
+                         GROUP BY mtp_c.media_title_id)',
+            'on'    => 'ctl.title_id = mi.media_title_id',
+            'needs' => 'media_items',
+            'scope' => 'mtp_c.media_title_id = mi.media_title_id',
+        ],
+        // The people and the roles the episodes or tracks of a line credit and its title does not, so a
+        // line's count is its title's and these, and a person or a role both credit counts once. An
+        // index finds one person among a title's credits. It finds no role, so the library lists the
+        // roles of every title once, and a page looks through the credits of its few titles. The CASE
+        // is there because SQLite reads that whole list again for each row a NOT IN does not find.
+        'item_people'         => [
+            'alias' => 'cip',
+            'sql'   => '(SELECT mei_c.media_item_id AS item_id, COUNT(DISTINCT mep_c.person_id) AS person_count
+                         FROM media_entry_items mei_c
+                         JOIN media_entry_people mep_c ON mep_c.media_entry_id = mei_c.media_entry_id
+                         WHERE NOT EXISTS (SELECT 1 FROM media_title_people mtp_c
+                                WHERE mtp_c.media_title_id = mei_c.media_title_id AND mtp_c.person_id = mep_c.person_id
+                                  AND (mtp_c.provider_connection_id IS NULL OR mtp_c.provider_connection_id <= 0 OR +mtp_c.provider_connection_id IN ' . ConnectionInUseSql::IN_USE_IDS . '))
+                         GROUP BY mei_c.media_item_id)',
+            'on'    => 'cip.item_id = mf.media_item_id',
+            'needs' => '',
+            'scope' => 'mei_c.media_item_id = mf.media_item_id',
+        ],
+        'item_roles'          => [
+            'alias' => 'cir',
+            'sql'   => '(SELECT mei_c.media_item_id AS item_id, COUNT(DISTINCT mep_c.role_kind) AS role_count
+                         FROM media_entry_items mei_c
+                         JOIN media_entry_people mep_c ON mep_c.media_entry_id = mei_c.media_entry_id
+                         WHERE CASE WHEN (mei_c.media_title_id, mep_c.role_kind) IN (SELECT mtp_c.media_title_id, mtp_c.role_kind
+                                FROM media_title_people mtp_c WHERE (mtp_c.provider_connection_id IS NULL OR mtp_c.provider_connection_id <= 0 OR +mtp_c.provider_connection_id IN ' . ConnectionInUseSql::IN_USE_IDS . ')) THEN 0 ELSE 1 END
+                         GROUP BY mei_c.media_item_id)',
+            'page'  => '(SELECT mei_c.media_item_id AS item_id, COUNT(DISTINCT mep_c.role_kind) AS role_count
+                         FROM media_entry_items mei_c
+                         JOIN media_entry_people mep_c ON mep_c.media_entry_id = mei_c.media_entry_id
+                         WHERE NOT EXISTS (SELECT 1 FROM media_title_people mtp_c
+                                WHERE mtp_c.media_title_id = mei_c.media_title_id AND mtp_c.role_kind = mep_c.role_kind
+                                  AND (mtp_c.provider_connection_id IS NULL OR mtp_c.provider_connection_id <= 0 OR +mtp_c.provider_connection_id IN ' . ConnectionInUseSql::IN_USE_IDS . '))
+                         GROUP BY mei_c.media_item_id)',
+            'on'    => 'cir.item_id = mf.media_item_id',
+            'needs' => '',
+            'scope' => 'mei_c.media_item_id = mf.media_item_id',
         ],
 
         // Volume-grain groupings
@@ -929,28 +944,16 @@ final class CalculatedFieldCatalog
         // Unified across both credit grains, mirroring the People filter group: album/title
         // credits plus per-track credits, deduplicated by person.
         'calc_people.credit_count'                  => [
-            'label' => 'People Count',
-            'type'  => 'integer',
-            'needs' => 'titles',
-            'sql'   => '(SELECT COUNT(*) FROM (
-                            SELECT _cpt.person_id FROM media_title_people _cpt
-                            WHERE _cpt.media_title_id = mt.id AND (_cpt.provider_connection_id IS NULL OR _cpt.provider_connection_id <= 0 OR +_cpt.provider_connection_id IN ' . ConnectionInUseSql::IN_USE_IDS . ')
-                            UNION
-                            SELECT _cpe.person_id FROM media_entry_items _cpi
-                            JOIN media_entry_people _cpe ON _cpe.media_entry_id = _cpi.media_entry_id
-                            WHERE _cpi.media_item_id = mf.media_item_id))',
+            'label'   => 'People Count',
+            'type'    => 'integer',
+            'derived' => 'title_people+item_people',
+            'sql'     => 'COALESCE(ctp.person_count, 0) + COALESCE(cip.person_count, 0)',
         ],
         'calc_people.role_count'                    => [
-            'label' => 'Distinct Role Count',
-            'type'  => 'integer',
-            'needs' => 'titles',
-            'sql'   => '(SELECT COUNT(*) FROM (
-                            SELECT _crt.role_kind FROM media_title_people _crt
-                            WHERE _crt.media_title_id = mt.id AND (_crt.provider_connection_id IS NULL OR _crt.provider_connection_id <= 0 OR +_crt.provider_connection_id IN ' . ConnectionInUseSql::IN_USE_IDS . ')
-                            UNION
-                            SELECT _cre.role_kind FROM media_entry_items _cri
-                            JOIN media_entry_people _cre ON _cre.media_entry_id = _cri.media_entry_id
-                            WHERE _cri.media_item_id = mf.media_item_id))',
+            'label'   => 'Distinct Role Count',
+            'type'    => 'integer',
+            'derived' => 'title_roles+item_roles',
+            'sql'     => 'COALESCE(ctl.role_count, 0) + COALESCE(cir.role_count, 0)',
         ],
 
         // Season / Disc
@@ -1303,37 +1306,6 @@ final class CalculatedFieldCatalog
         return self::PER_FILE_ROWS[$source . '.' . $field] ?? null;
     }
 
-    /** The column a people count counts distinct values of, by field. */
-    private const array PEOPLE_COUNT_COLUMNS = ['calc_people.credit_count' => 'person_id', 'calc_people.role_count' => 'role_kind'];
-
-    /**
-     * The items whose people count is not 0 and passes `$comparison`, such as `IN (:v1)`, or null
-     * for any other field. An item counts its title's credits and the entries' credits the title
-     * does not hold. An item whose entries credit nobody else takes its title's count, so only the
-     * items with such entries are summed one by one.
-     */
-    public static function peopleItemsSql(string $source, string $field, string $comparison): ?string
-    {
-        $column = self::PEOPLE_COUNT_COLUMNS[$source . '.' . $field] ?? null;
-        if ($column === null) {
-            return null;
-        }
-
-        return 'WITH _pt AS MATERIALIZED (SELECT mtp.media_title_id AS title_id, COUNT(DISTINCT mtp.' . $column . ') AS n
-                     FROM media_title_people mtp WHERE ' . ConnectionInUseSql::creditCountsAcrossTitles('mtp') . ' GROUP BY mtp.media_title_id),
-                 _px AS MATERIALIZED (SELECT mei.media_item_id AS item_id, COUNT(DISTINCT ep.' . $column . ') AS n
-                     FROM media_entry_items mei
-                     JOIN media_entry_people ep ON ep.media_entry_id = mei.media_entry_id
-                     JOIN media_items emi ON emi.id = mei.media_item_id
-                    WHERE NOT EXISTS (SELECT 1 FROM media_title_people tp WHERE tp.media_title_id = emi.media_title_id AND tp.' . $column . ' = ep.' . $column . ' AND ' . ConnectionInUseSql::creditCounts('tp') . ')
-                    GROUP BY mei.media_item_id)
-            SELECT _px.item_id FROM _px JOIN media_items _pxi ON _pxi.id = _px.item_id LEFT JOIN _pt ON _pt.title_id = _pxi.media_title_id
-             WHERE CAST(COALESCE(_pt.n, 0) + _px.n AS REAL) ' . $comparison . '
-            UNION ALL
-            SELECT _pti.id FROM _pt JOIN media_items _pti ON _pti.media_title_id = _pt.title_id
-             WHERE CAST(_pt.n AS REAL) ' . $comparison . ' AND _pti.id NOT IN (SELECT item_id FROM _px)';
-    }
-
     /** Every file's value of the field in one grouped pass, or null for a field without one. {@see VALUE_ROWS} says what. */
     public static function valueRows(string $source, string $field): ?string
     {
@@ -1342,14 +1314,14 @@ final class CalculatedFieldCatalog
 
     /**
      * Whether a field always has a value: a rollup's count or total that reads a number where the
-     * rollup holds no row. Its `is_null` matches nothing and its `is_not_null` every file, so
-     * neither needs the rollup.
+     * rollup holds no row, or the sum of two such numbers. Its `is_null` matches nothing and its
+     * `is_not_null` every file, so neither needs the rollup.
      */
     public static function neverEmpty(string $source, string $field): bool
     {
         $meta = self::FIELDS[$source . '.' . $field] ?? null;
 
-        return $meta !== null && preg_match('/^COALESCE\([a-z_]+\.[a-z_]+, -?\d+\)$/D', $meta['sql']) === 1;
+        return $meta !== null && preg_match('/^(?:(?:^| \+ )COALESCE\([a-z_]+\.[a-z_]+, -?\d+\))+$/D', $meta['sql']) === 1;
     }
 
     /** The test that MediaInfo analyzed the file `mf`, whose per-file counts read 0 then rather than empty. */
@@ -1694,14 +1666,36 @@ final class CalculatedFieldCatalog
             self::HOLDS_ITS_ENTRIES => MediaItemKind::holdsItsEntriesSql('hi_c'),
             self::ITEM_HOLDS_ITS_ENTRIES => MediaItemKind::holdsItsEntriesSql('mi_c'),
             self::IN_DISC_FOLDER => self::inDiscFolderSql(),
-            self::IS_FIRST_PART => self::IS_FIRST_PART_SQL,
-            self::FIRST_PARTS => self::FIRST_PARTS_SQL,
+            self::IS_FIRST_PART => str_replace(self::INDEX_OF_LATER_PART, self::indexOfLaterPartSql(), self::IS_FIRST_PART_SQL),
+            self::FIRST_PARTS => str_replace(self::INDEX_OF_LATER_PART, self::indexOfLaterPartSql(), self::FIRST_PARTS_SQL),
             self::IDENTITY_ITEMS => SameIdentitySql::itemIds('mi_c')->sql,
             self::IDENTITY_KEY => SameIdentitySql::key('mi_c')->sql,
             self::KEYED_ITEMS => SameIdentitySql::keyedItems()->sql,
             self::MAX_HEIGHT_TRACK_IS_VIDEO => MainVideoStream::sqlCondition('_cvm'),
             self::COUNTED_TRACK_IS_VIDEO => MainVideoStream::sqlCondition('mv_c'),
         ]);
+    }
+
+    /**
+     * Whether the character of the later part's name, `_cpl.filename`, at `_cpc.at` is the index of a
+     * part after the first, as {@see \App\Library\Scanner\MediaPartParser::stackPart()} reads one: a digit
+     * from 2 to 9 or a letter from b to h, with no digit after it, behind a part word, any spaces, and
+     * an optional 0. A film and an episode split by the same words, and a song is never a part.
+     */
+    private static function indexOfLaterPartSql(): string
+    {
+        $words = [];
+        foreach (MediaKind::Movie->partTokens() as $word) {
+            $words[strlen($word)][] = "'" . $word . "'";
+        }
+        $tests = array_map(
+            static fn(int $length, array $ofLength): string => "lower(substr(word, -{$length})) IN (" . implode(', ', $ofLength) . ')',
+            array_keys($words),
+            $words,
+        );
+
+        return "substr(_cpl.filename, _cpc.at, 1) GLOB '[2-9b-hB-H]' AND substr(_cpl.filename, _cpc.at + 1, 1) NOT GLOB '[0-9]'"
+            . ' AND (SELECT ' . implode(' OR ', $tests) . " FROM (SELECT rtrim(substr(_cpl.filename, 1, _cpc.at - CASE substr(_cpl.filename, _cpc.at - 1, 1) WHEN '0' THEN 2 ELSE 1 END), ' ') AS word))";
     }
 
     /**

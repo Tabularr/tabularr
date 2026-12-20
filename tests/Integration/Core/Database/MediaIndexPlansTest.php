@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration\Core\Database;
 
 use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Utils\RowCast;
 use App\Library\Artwork\TitleAgeRepository;
 use App\Library\Files\MediaFileEventRepository;
@@ -24,9 +25,9 @@ use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadRepository;
 use App\MediaServer\Repositories\MediaServerOwedReadRepository;
 use App\MetadataProvider\NextEpisode\NextEpisodeRepository;
 use App\MetadataProvider\Repositories\MetadataProviderDetailRepository;
-use App\Web\Query\FilterSetSourceBuilder;
 use App\Web\Query\GeneralSearchMusicBrainz;
 use App\Web\Query\GeneralSearchNames;
+use App\Web\Query\TitleRelationFilterConditions;
 use App\Web\Repositories\DistinctFilterValueRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -91,7 +92,7 @@ final class MediaIndexPlansTest extends TestCase
             'the titles that emptied in the last days' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(TitleMergeRepository::class)->findEmptiedSince('2026-12-07 00:00:00')->isSuccess()), 'idx_media_files_deleted_at'],
             'the other names a provider connection holds' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(MetadataProviderDetailRepository::class)->countForConnection(2)->isSuccess()), 'idx_media_title_names_connection'],
             'the other names of a title from one connection' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(TitleNameRepository::class)->namesFor(7, 2)->isSuccess()), 'idx_media_title_names_title'],
-            'the Credit Count filter of people' => [static fn(self $test): string => $test->planOfRule('calc_people', 'credit_count', 'gt', ['5']), 'idx_media_title_people_server_credit'],
+            'the titles a rule on Director finds' => [static fn(self $test): string => $test->planOf(TitleRelationFilterConditions::peopleItemSelect('director', false, 'contains', ['ford'], new SqlPlaceholderAllocator())->sql ?? ''), 'idx_media_title_people_server_credit'],
             'the titles a rule turned its tag on for' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(TitleTagRuleRepository::class)->assignedTitleIds(2)->isSuccess()), 'idx_media_title_tags_source'],
             'the titles, the newest first' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(TitleAgeRepository::class)->newestFirst()->isSuccess()), 'idx_media_titles_added_at'],
             'the season of a title by its number' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(MediaIdentityRepository::class)->findMediaVolume(7, 2)->isSuccess()), 'idx_media_volumes_title'],
@@ -108,19 +109,6 @@ final class MediaIndexPlansTest extends TestCase
     private function planOf(string $sql): string
     {
         return $this->explain($this->appDb(), $sql);
-    }
-
-    /**
-     * The plan of the key set a filter rule reads, as the table's filter builds it.
-     *
-     * @param list<string> $values
-     */
-    private function planOfRule(string $source, string $field, string $operator, array $values): string
-    {
-        $set = FilterSetSourceBuilder::filterSetSourceForRule('plan', ['source' => $source, 'field' => $field, 'operator' => $operator, 'values' => $values], true);
-        self::assertNotNull($set, 'The rule on ' . $source . '.' . $field . ' builds no key set.');
-
-        return $this->planOf($set->keySelectSql);
     }
 
     /**

@@ -1333,10 +1333,11 @@ task takes, and the browser reads the preview's lists from the page, which
 
 `App\Core\Utils\EpisodeCode` writes the code a person reads for an episode, "S01E02", a run of
 episodes, "S01E01-E02", a season, "S01", a special, "S00E05", and an absolute number, "#12", and
-the media table's Episode column writes each of its styles through `styled()`. A double episode
-reads one way everywhere, from its first episode to its last, and `ofFile()` names every episode a file
-holds where they do not follow one another or belong to two seasons, as "S02E18, E20". `app/episode-ordinal` writes the
-standard code in the browser, and both test suites read `tests/Fixtures/episode-codes.json`.
+the media table's Episode column writes each of its styles through `styled()`. Every text
+that names the episodes of a file writes them through `ofFile()`, so a double episode reads one way
+everywhere, and a file whose episodes do not follow one another or belong to two seasons names each
+of them, as "S02E18, E20" and "S01E24, S02E01". `app/episode-ordinal` writes the standard code in the
+browser, and both test suites read `tests/Fixtures/episode-codes.json`.
 
 - A code another program reads is that program's format and a named method of `EpisodeCode`
   with the program it serves, such as `plexmatch()` for a `.plexmatch` line, so a change to

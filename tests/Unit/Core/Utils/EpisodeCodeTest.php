@@ -54,17 +54,6 @@ final class EpisodeCodeTest extends TestCase
         }
     }
 
-    /** A double episode reads one way everywhere, from its first episode to its last. */
-    public function testARunOfEpisodes(): void
-    {
-        self::assertSame('S01E01-E02', EpisodeCode::range(1, 1, 2));
-        self::assertSame('S01E01-E02', EpisodeCode::range(1, 2, 1));
-        self::assertSame('S01E03', EpisodeCode::range(1, 3, 3));
-        self::assertSame('E01-E02', EpisodeCode::range(null, 1, 2));
-        self::assertSame('S02E04-E06', EpisodeCode::ofEpisodes(2, [5, 4, 6]));
-        self::assertSame('', EpisodeCode::ofEpisodes(2, []));
-    }
-
     /**
      * Every episode of one file, in each style of the media table's column.
      *
@@ -93,6 +82,9 @@ final class EpisodeCodeTest extends TestCase
         yield 'two seasons' => [[[1, 24], [2, 1]], 'standard', 'S01E24, S02E01'];
         yield 'two seasons, x plain' => [[[1, 23], [1, 24], [2, 1], [2, 2]], 'x_plain', '1 x 23-24, 2 x 1-2'];
         yield 'out of order' => [[[2, 19], [2, 18]], 'standard', 'S02E18-E19'];
+        yield 'a run given out of order' => [[[2, 5], [2, 4], [2, 6]], 'standard', 'S02E04-E06'];
+        yield 'one episode given twice' => [[[1, 3], [1, 3]], 'standard', 'S01E03'];
+        yield 'a run without a season' => [[[null, 1], [null, 2]], 'standard', 'E01-E02'];
         yield 'without a season' => [[[null, 18], [null, 20]], 'standard', 'E18, E20'];
         yield 'an album of two discs' => [[[1, 1], [1, 2], [1, 3], [2, 1]], 'x_plain', '1 x 1-3, 2 x 1'];
         yield 'none' => [[], 'standard', ''];

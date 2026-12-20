@@ -10,21 +10,20 @@ use App\Core\Utils\EpisodeCode;
  * One video and its subtitle sources in display order: external files by name, then
  * embedded tracks by stream order.
  *
- * `season` and `episodes` come from the library's identity, or from the file name when the
- * video has no episode entry. `entryTitle` is the episode's name, or empty. `videoListed` is
+ * `episodes` are every episode the video holds, each as its season and its number. They come from
+ * the library's identity, or from the file name when the video has no episode entry. `entryTitle` is the episode's name, or empty. `videoListed` is
  * whether the folder listing holds the video itself, or null when the folder was not listed.
  */
 final readonly class VideoSubtitles
 {
     /**
-     * @param list<int> $episodes
+     * @param list<array{int|null, int}> $episodes
      * @param list<SubtitleSource> $sources
      */
     public function __construct(
         public int $videoId,
         public string $path,
         public string $titleName,
-        public ?int $season,
         public array $episodes,
         public string $entryTitle,
         public ?float $runtimeSeconds,
@@ -39,11 +38,11 @@ final readonly class VideoSubtitles
     }
 
     /**
-     * The episode code a file row shows, such as `S01E04` or `S01E01-E02`, or empty for a
-     * video that is not an episode.
+     * The episode code a file row shows, such as `S01E04`, `S01E01-E02`, or `S02E18, E20`, or empty for
+     * a video that is not an episode.
      */
     public function episodeCode(): string
     {
-        return EpisodeCode::ofEpisodes($this->season, $this->episodes);
+        return EpisodeCode::ofFile($this->episodes);
     }
 }

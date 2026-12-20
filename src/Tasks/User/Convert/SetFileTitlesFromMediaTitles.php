@@ -93,7 +93,7 @@ use App\Tasks\TrackEdit\TrackPropertyRecorder;
             'key'         => 'episode_title_form',
             'type'        => 'select',
             'label'       => 'Episode Title Form',
-            'description' => NameMark::OPEN . 'Episode Title' . NameMark::CLOSE . ' writes the episode title alone, such as Pilot. ' . NameMark::OPEN . 'Series, Number, and Episode Title' . NameMark::CLOSE . ' writes it as Breaking Bad - S01E01 - Pilot.',
+            'description' => NameMark::OPEN . 'Episode Title' . NameMark::CLOSE . ' writes the episode title alone, such as Pilot. ' . NameMark::OPEN . 'Series, Number, and Episode Title' . NameMark::CLOSE . ' writes it as Breaking Bad - S01E01 - Pilot, with the number of every episode the file holds.',
             'options'     => [
                 ['value' => self::FORM_EPISODE, 'label' => 'Episode Title'],
                 ['value' => self::FORM_SERIES_NUMBER_EPISODE, 'label' => 'Series, Number, and Episode Title'],
@@ -273,8 +273,9 @@ class SetFileTitlesFromMediaTitles extends AbstractBatchProcessor
 
     /**
      * The episode title, with the titles of a file of two or more episodes joined as Sonarr joins
-     * them, such as `Part One + Part Two`. The longer form adds the series title and the numbers,
-     * such as `Breaking Bad - S01E01 - Pilot`, or `S01E01-E02` for two episodes in a row.
+     * them, such as `Part One + Part Two`. The longer form adds the series title and the number of
+     * every episode, such as `Breaking Bad - S01E01 - Pilot`, with `S01E01-E02` for two episodes in a
+     * row and `S02E18, E20` for two that are not.
      */
     private function episodeTitle(TemplateContext $context): string
     {
@@ -282,12 +283,8 @@ class SetFileTitlesFromMediaTitles extends AbstractBatchProcessor
         if ($episode === '' || $this->taskRunOptions->get('episode_title_form', self::DEFAULT_EPISODE_FORM) !== self::FORM_SERIES_NUMBER_EPISODE) {
             return $episode;
         }
-        $season = $context->intOrNull('season');
-        $first = $context->intOrNull('episode');
-        $last = $context->intOrNull('lastepisode');
-        $number = $season === null || $first === null ? '' : EpisodeCode::range($season, $first, $last ?? $first);
 
-        return implode(' - ', array_values(array_filter([$context->print('seriestitle'), $number, $episode], static fn(string $part): bool => $part !== '')));
+        return implode(' - ', array_values(array_filter([$context->print('seriestitle'), EpisodeCode::ofFile($context->episodes), $episode], static fn(string $part): bool => $part !== '')));
     }
 
     /** The movie title, with its year after it when the run asks for it and the library holds one. */

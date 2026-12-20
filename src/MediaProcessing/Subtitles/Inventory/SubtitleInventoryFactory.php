@@ -203,12 +203,11 @@ final readonly class SubtitleInventoryFactory
     }
 
     /**
-     * @param list<int> $episodes
+     * @param list<array{int|null, int}> $episodes
      * @param list<SubtitleSource> $sources
      */
     public function video(
         InventoryVideoRow $row,
-        ?int $season,
         array $episodes,
         string $entryTitle,
         ?float $runtimeSeconds,
@@ -219,7 +218,6 @@ final readonly class SubtitleInventoryFactory
             videoId: $row->id,
             path: $row->filePath,
             titleName: $row->titleName,
-            season: $season,
             episodes: $episodes,
             entryTitle: $entryTitle,
             runtimeSeconds: $runtimeSeconds,

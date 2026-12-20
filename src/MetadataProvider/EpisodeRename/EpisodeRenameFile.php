@@ -76,13 +76,13 @@ final readonly class EpisodeRenameFile
         return $this->season > 0;
     }
 
-    /** The number the name holds, such as S02E03-E04. */
+    /** The numbers of the episodes it holds, such as S02E03-E04, or S02E18, E20 where they do not follow each other. */
     public function number(): string
     {
         return self::spelled($this->season, $this->episodes);
     }
 
-    /** The number the order gives it, or '' where it gives none. */
+    /** The numbers the order gives it, written as {@see number()} writes them, or '' where it gives none. */
     public function newNumber(): string
     {
         return $this->toEpisodes === [] ? '' : self::spelled($this->toSeason, $this->toEpisodes);
@@ -116,6 +116,6 @@ final readonly class EpisodeRenameFile
     /** @param non-empty-list<int> $episodes */
     private static function spelled(int $season, array $episodes): string
     {
-        return EpisodeCode::range($season, $episodes[0], $episodes[count($episodes) - 1]);
+        return EpisodeCode::ofFile(array_map(static fn(int $episode): array => [$season, $episode], $episodes));
     }
 }

@@ -143,6 +143,7 @@ final class TemplateContextLoader implements TemplateContextSource
                     [...($fieldValues[$fileId] ?? []), ...$context->values],
                     $context->scope,
                     $context->episodeTitles,
+                    $context->episodes,
                 );
             }
         }
@@ -245,13 +246,14 @@ final class TemplateContextLoader implements TemplateContextSource
     /** One row for each entry of each file in `$in`, in the item's order. */
     private function entriesSql(SqlBoundValues $in): SqlFragment
     {
-        return new SqlFragment('SELECT mf.id AS media_file_id, mei.media_entry_id AS entry_id, me.number AS entry_number,
+        return new SqlFragment('SELECT mf.id AS media_file_id, mei.media_entry_id AS entry_id, mvo.number AS volume_number, me.number AS entry_number,
                 COALESCE(me.absolute_number, mme.absolute_number) AS entry_absolute_number,
                 ' . SeriesTypeRepository::absoluteNumberSql('me', 'mme') . ' AS entry_manager_absolute,
                 COALESCE(me.name, mme.title) AS entry_name
             FROM media_files mf
             JOIN media_entry_items mei ON mei.media_item_id = mf.media_item_id
             LEFT JOIN media_entries me ON me.id = mei.media_entry_id
+            LEFT JOIN media_volumes mvo ON mvo.id = me.media_volume_id
             LEFT JOIN mediamanager_entries mme ON mme.id = ' . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . '
             WHERE mf.id IN (' . $in->sql . ')
             ORDER BY mf.id, mei.position, me.number', $in->bindings);
@@ -368,7 +370,7 @@ final class TemplateContextLoader implements TemplateContextSource
      * @param list<array<string, mixed>> $audioRows
      * @param list<array<string, mixed>> $textRows
      * @param array<string, array<int, array{name: string, include: bool}>> $formatIndex
-     * @param list<array{number: ?int, absolute: ?int, name: ?string, managerAbsolute: ?int}> $entries The entries the
+     * @param list<array{season: ?int, number: ?int, absolute: ?int, name: ?string, managerAbsolute: ?int}> $entries The entries the
      *     file's media item covers, in order.
      */
     private function buildContext(
@@ -640,7 +642,14 @@ final class TemplateContextLoader implements TemplateContextSource
             RowCast::int($row['mediamanager_file_id'] ?? null),
         );
 
-        return TemplateContext::fromArray($values, $scope, count($episodeTitles) < 2 ? null : new EpisodeTitles($episodeTitles, $episodeCleanTitles));
+        $episodes = [];
+        foreach ($entries as $entry) {
+            if ($entry['number'] !== null) {
+                $episodes[] = [$entry['season'], $entry['number']];
+            }
+        }
+
+        return TemplateContext::fromArray($values, $scope, count($episodeTitles) < 2 ? null : new EpisodeTitles($episodeTitles, $episodeCleanTitles), $episodes);
     }
 
     /**
@@ -734,7 +743,7 @@ final class TemplateContextLoader implements TemplateContextSource
      * Each file's entries in order, one per entry however many rows name it.
      *
      * @param list<array<string, mixed>> $rows
-     * @return array<int, list<array{number: ?int, absolute: ?int, name: ?string, managerAbsolute: ?int}>>
+     * @return array<int, list<array{season: ?int, number: ?int, absolute: ?int, name: ?string, managerAbsolute: ?int}>>
      */
     private static function entriesByFileId(array $rows): array
     {
@@ -748,6 +757,7 @@ final class TemplateContextLoader implements TemplateContextSource
             }
             $seen[$fileId][$entryId] = true;
             $entries[$fileId][] = [
+                'season'   => RowCast::nullableInt($row['volume_number'] ?? null),
                 'number'   => RowCast::nullableInt($row['entry_number'] ?? null),
                 'absolute' => RowCast::nullableInt($row['entry_absolute_number'] ?? null),
                 'name'     => RowCast::nullableString($row['entry_name'] ?? null),
@@ -765,7 +775,7 @@ final class TemplateContextLoader implements TemplateContextSource
      * A number is null for a file of one episode, or when the numbers have a gap or a blank,
      * because no range names episodes 1 and 3 alone.
      *
-     * @param list<array{number: ?int, absolute: ?int, name: ?string, managerAbsolute: ?int}> $entries
+     * @param list<array{season: ?int, number: ?int, absolute: ?int, name: ?string, managerAbsolute: ?int}> $entries
      * @return array{0: ?int, 1: ?int}
      */
     private static function lastNumbers(array $entries): array
@@ -784,7 +794,7 @@ final class TemplateContextLoader implements TemplateContextSource
      * The lowest of the file's episode numbers, whatever order its entries are linked in, or
      * null when the file holds one episode or an entry has no number.
      *
-     * @param list<array{number: ?int, absolute: ?int, name: ?string, managerAbsolute: ?int}> $entries
+     * @param list<array{season: ?int, number: ?int, absolute: ?int, name: ?string, managerAbsolute: ?int}> $entries
      * @param 'number'|'absolute' $key
      */
     private static function lowest(array $entries, string $key): ?int
@@ -815,7 +825,7 @@ final class TemplateContextLoader implements TemplateContextSource
     /**
      * The stored titles of the file's episodes, in order, without the ones that have none.
      *
-     * @param list<array{number: ?int, absolute: ?int, name: ?string, managerAbsolute: ?int}> $entries
+     * @param list<array{season: ?int, number: ?int, absolute: ?int, name: ?string, managerAbsolute: ?int}> $entries
      * @return list<string>
      */
     private static function entryNames(array $entries): array

@@ -53,7 +53,7 @@ It needs a library scan to have matched each file to its episode or movie.
 
 ### Episode Title Form
 
-*Episode Title* writes the episode's title alone, such as "Pilot". *Series, Number, and Episode Title* writes "Breaking Bad - S01E01 - Pilot", which reads well in a player that shows the stored title with no series name around it. It sits in the *Advanced* section.
+*Episode Title* writes the episode's title alone, such as "Pilot". *Series, Number, and Episode Title* writes "Breaking Bad - S01E01 - Pilot", which reads well in a player that shows the stored title with no series name around it. A file of two or more episodes takes the number of every one, such as "S01E01-E02" for two that follow each other and "S02E18, E20" for two that do not. The option sits in the *Advanced* section.
 
 ### Add Movie Years
 
