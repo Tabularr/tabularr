@@ -246,14 +246,14 @@ final class TemplateContextLoader implements TemplateContextSource
     /** One row for each entry of each file in `$in`, in the item's order. */
     private function entriesSql(SqlBoundValues $in): SqlFragment
     {
-        return new SqlFragment('SELECT mf.id AS media_file_id, mei.media_entry_id AS entry_id, mvo.number AS volume_number, me.number AS entry_number,
+        return new SqlFragment('SELECT mf.id AS media_file_id, mei.media_entry_id AS entry_id, mev.number AS entry_season, me.number AS entry_number,
                 COALESCE(me.absolute_number, mme.absolute_number) AS entry_absolute_number,
                 ' . SeriesTypeRepository::absoluteNumberSql('me', 'mme') . ' AS entry_manager_absolute,
                 COALESCE(me.name, mme.title) AS entry_name
             FROM media_files mf
             JOIN media_entry_items mei ON mei.media_item_id = mf.media_item_id
             LEFT JOIN media_entries me ON me.id = mei.media_entry_id
-            LEFT JOIN media_volumes mvo ON mvo.id = me.media_volume_id
+            LEFT JOIN media_volumes mev ON mev.id = me.media_volume_id
             LEFT JOIN mediamanager_entries mme ON mme.id = ' . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . '
             WHERE mf.id IN (' . $in->sql . ')
             ORDER BY mf.id, mei.position, me.number', $in->bindings);
@@ -642,14 +642,7 @@ final class TemplateContextLoader implements TemplateContextSource
             RowCast::int($row['mediamanager_file_id'] ?? null),
         );
 
-        $episodes = [];
-        foreach ($entries as $entry) {
-            if ($entry['number'] !== null) {
-                $episodes[] = [$entry['season'], $entry['number']];
-            }
-        }
-
-        return TemplateContext::fromArray($values, $scope, count($episodeTitles) < 2 ? null : new EpisodeTitles($episodeTitles, $episodeCleanTitles), $episodes);
+        return TemplateContext::fromArray($values, $scope, count($episodeTitles) < 2 ? null : new EpisodeTitles($episodeTitles, $episodeCleanTitles), self::episodesOf($entries));
     }
 
     /**
@@ -757,7 +750,7 @@ final class TemplateContextLoader implements TemplateContextSource
             }
             $seen[$fileId][$entryId] = true;
             $entries[$fileId][] = [
-                'season'   => RowCast::nullableInt($row['volume_number'] ?? null),
+                'season'   => RowCast::nullableInt($row['entry_season'] ?? null),
                 'number'   => RowCast::nullableInt($row['entry_number'] ?? null),
                 'absolute' => RowCast::nullableInt($row['entry_absolute_number'] ?? null),
                 'name'     => RowCast::nullableString($row['entry_name'] ?? null),
@@ -785,7 +778,7 @@ final class TemplateContextLoader implements TemplateContextSource
         }
 
         return [
-            self::lastOfARun(array_column($entries, 'number')),
+            count(array_unique(array_column($entries, 'season'))) === 1 ? self::lastOfARun(array_column($entries, 'number')) : null,
             self::lastOfARun(array_column($entries, 'absolute')),
         ];
     }
@@ -802,6 +795,25 @@ final class TemplateContextLoader implements TemplateContextSource
         $numbers = array_filter(array_column($entries, $key), is_int(...));
 
         return count($entries) > 1 && count($numbers) === count($entries) ? min($numbers) : null;
+    }
+
+    /**
+     * Each episode the file holds, as its season and its number, or none where one has no number.
+     *
+     * @param list<array{season: ?int, number: ?int, absolute: ?int, name: ?string, managerAbsolute: ?int}> $entries
+     * @return list<array{int, int}>
+     */
+    private static function episodesOf(array $entries): array
+    {
+        $episodes = [];
+        foreach ($entries as $entry) {
+            if ($entry['season'] === null || $entry['number'] === null) {
+                return [];
+            }
+            $episodes[] = [$entry['season'], $entry['number']];
+        }
+
+        return $episodes;
     }
 
     /** @param list<?int> $numbers */

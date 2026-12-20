@@ -1792,22 +1792,21 @@ class MediaIdentityRepository
     }
 
     /**
-     * Whether a file's bytes came from another path of its title, so that a rename and not a new version
-     * put them at this path: the newest row of the title that holds the same bytes, beside the live one at
-     * this path, is at another path. A name swapped back counts too, because the file was at the other
-     * path last. See docs/MEDIA_IDENTITY.md "A file renamed to another
-     * episode".
+     * The paths of the title's rows that hold these bytes, the newest row first, beside the live row at
+     * `$filePath`. They say whether a rename and not a new version put the bytes at this path, which
+     * {@see \App\Library\Services\LiveFileRegistrar} decides, because a path that still holds them on
+     * the disk is a copy that stayed. See docs/MEDIA_IDENTITY.md "A file renamed to another episode".
      *
      * @param string|null $edgeHash The bytes' binary edge hash, or null for a file that has none.
-     * @return Result<bool>
+     * @return Result<list<string>>
      */
-    public function cameFromAnotherPath(int $mediaTitleId, string $filePath, ?string $edgeHash, int $fileSize): Result
+    public function pathsThatHeld(int $mediaTitleId, string $filePath, ?string $edgeHash, int $fileSize): Result
     {
         if ($edgeHash === null || $edgeHash === '') {
-            return Result::successWithBool(false, '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return Result::successWithArray([], '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
-        $row = $this->sqliteStatementRunner->fetchOne(
-            'SELECT mf.file_path <> :path AS elsewhere
+        $rows = $this->sqliteStatementRunner->fetchAll(
+            'SELECT mf.file_path
                FROM media_items mi
               CROSS JOIN media_files mf ON mf.media_item_id = mi.id
               WHERE mi.media_title_id = :title_id AND mf.file_size = :size AND mf.edge_hash = :edge
@@ -1819,14 +1818,14 @@ class MediaIdentityRepository
                 ':size'     => [$fileSize, SQLITE3_INTEGER],
                 ':edge'     => [$edgeHash, SQLITE3_BLOB],
             ],
-            'cameFromAnotherPath',
+            'pathsThatHeld',
             LogCategory::forClass(self::class),
         );
-        if ($row->isFailure()) {
-            return Result::databaseFailure($row->getMessage());
+        if ($rows->isFailure()) {
+            return Result::databaseFailure($rows->getMessage());
         }
 
-        return Result::successWithBool(RowCast::int($row->getValue()['elsewhere'] ?? null) === 1, '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray(array_map(static fn(array $row): string => RowCast::string($row['file_path'] ?? null), $rows->getValue()), '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

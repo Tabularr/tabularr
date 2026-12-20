@@ -246,18 +246,20 @@ hyphen is an episode only when no letter or digit follows it, so `S01E04-1080p`,
 and `S01E04-x265` name one episode, and a Duplicate link names the same season, so
 `S01E04-S02E05` names one episode too.
 
-Before every style was read, only `S01E04-E05` read as two episodes, and a file named in another
-style sits on its first episode alone. A plain scan moves such a file onto every episode its name
-gives: `EpisodeSpanCheck` asks about each unchanged file whose name holds a second episode, and
-`FileChangeClassifier` classifies the file as relinked when its item holds the name's first
-episode and no other, so `ScannedFilePipeline::applyRelink()` moves its row onto the item of all
-its episodes and writes no new one. Its subtitle moves with it in the same scan, because a scan
-walks a folder's videos first. The item of the first episode stays with no file, as an item a
-file left does. A file whose item holds any other set of episodes, as Plex or a person placed it,
-stays where it is, and a file that moved is not asked about again, because its item then holds
-more than the first episode. `EpisodeSpanCheck` reads the name quietly, so a range past the cap of
-100 episodes, as in `S01E04-2019`, is said once, when the scan finds the file or the file changes,
-and not again on every scan of the unchanged file.
+A library scan reads the name of a file when the file is new, renamed, or moved, and never the name of an
+unchanged file, because Sonarr or a person may have the file on other episodes than its name gives. A
+file named `S01E05E06` that Sonarr has on episode 5 alone therefore stays on episode 5 through every scan.
+A file whose title folder alone was renamed, or that a corrected title depth gives another title, keeps
+its own name, so it keeps the season and episode it was on there too, while a file moved alone into
+another series goes by its name.
+
+So a change to how names are read, such as a new range pattern, reaches only the files found after it. A
+change that must reach the files already in the library brings a step with it that reads their names once,
+when Tabularr is updated, and moves the file of each name that reads otherwise now onto the episodes the
+name gives. The step leaves alone every file that is on other episodes than the old reading of its name
+gave, and every file Sonarr lists, because Sonarr or a person put those where they are. It is a step and
+never a check that every scan makes again, because a check cannot tell a name that was read wrong once
+from a file that Sonarr moved.
 
 ## The layers, and why each must be kept
 
@@ -434,9 +436,29 @@ Every reader that asks about an identity rather than a line goes through
 `App\Library\Identity\SameIdentitySql`, which finds the items of the same title, kind, part, and
 key that link the same entries at the same positions, and a side file's line with its video. A line
 of a video that links nothing and is no film's is only itself, with its side files. A media
-server's count of the files on an episode, the media table's running time of a title and its item
-and file counts, the Library History's removal of an episode, and the stand-in a missing file has in
-a new file all count an identity once however many lines hold it.
+server's count of the files on an episode and the media table's count of the files on an item count
+an identity once however many lines hold it.
+
+Some readers ask about an episode and not about the set of them a file holds, because a file of two
+episodes and a file of one of them both hold that one. `SameIdentitySql::itemIdsOfItsEntries()`
+finds the lines that hold any entry of a line, and a film, an extra, or a video nothing identified
+goes by its identity there. These readers ask that way:
+
+- What was removed. `LibraryHistoryRepository`, which List Library File History, the exported library
+  list, and Add Titles Back to Media Manager read, lists a file that left only while one of its
+  episodes, tracks, or parts, or its film or extra, has no video or audio file now. A file of two
+  episodes that two files of one episode replaced is no removal, and one of which a single episode is
+  back stays listed and says which episode is still missing. Each loss is listed once, on the file
+  that held it last. A list of a past date marks every file of that date whose episode is gone now,
+  a copy that left earlier included, so it agrees with the list of removed files. A side file holds
+  nothing for itself there, so a subtitle or a poster that stays never hides that its video went.
+- What a scan finds missing. `RecentlyMissingFileRepository` lets a new file stand in once for each
+  episode it holds, and counts a missing file as replaced only when every episode of it has a
+  stand-in, so a scan after which one episode of a double is gone still counts for the guard.
+- What else holds a file's episodes. `MediaFileRepository::findLiveFilesOfIdentity()` gives the other
+  files with the episodes each shares. Find Untracked Episode Files names the tracked files of an
+  untracked one only where the media manager tracks a file for each of its episodes, because a
+  person who deletes the file would lose the others.
 
 A statement about one file or one page asks `SameIdentitySql::itemIds()`, which seeks the lines of
 the identity. A statement about the whole library never asks that for each row, because a title with
@@ -475,9 +497,6 @@ Every writer keeps the file's own line:
   has it on, and a file on another line of those episodes stays a copy on its own line. A line that
   another video still shares stays with that video, and the file moves to a new line of its own,
   `newLineForEntries()`.
-- A scan that relinks a video of a series inside its title, as it does for a file of several
-  episodes found on its first episode alone, points the file's own line at the episodes its name
-  gives, `ScannedFilePipeline::ownLineRenumbered()`.
 - A video or audio file a task adds beside its source, as the audio track Extract Audio writes
   beside its video, gets a line of its own linked to the identities its source's line links, the
   same episodes or track at the same part, the film, or the same extra, through
@@ -592,6 +611,8 @@ Sonarr, Reorder Files, or a person put on another episode stays there too
 (`LiveFileRegistrar::keptByReplacement()`), because an upgrade under the same name is a new version of the
 same episode, and Sonarr's next read moves it where Sonarr says otherwise. Two files that swapped their
 whole names are no replacement: the bytes at each path came from the other, so each goes by its new name.
+A copy with the same bytes that is still at its own path is no sign of that, so a file whose time alone
+changed stays on its episode beside its copy.
 A file whose line links nothing, and a side file, find nothing by those, so
 `LiveFileRegistrar::insertNewFileRow()` passes the line of the replaced row on as the former line,
 and `MediaItemIdentityResolver` continues it where it is a line of the same kind that links nothing,

@@ -351,6 +351,22 @@ final class SubtitleInventoryServiceTest extends TestCase
         self::assertTrue($this->video($inventory, 4)->videoListed);
     }
 
+    /** A video of two seasons' episodes names both with their seasons, and its title joins theirs. */
+    public function testAVideoOfTwoSeasonsNamesBothEpisodes(): void
+    {
+        $show = $this->seedShow($this->db, 'Loose', $this->show . '/Loose');
+        $path = $this->show . '/Season 02/Loose.S01E24-S02E01.mkv';
+        touch($path);
+        $id = $this->seedVideo($this->db, $show, $path, [24, 1], 'End');
+        $this->insert($this->db, 'media_volumes', ['media_title_id' => $show[0], 'number' => 22, 'created_at' => $this->seededAt, 'updated_at' => $this->seededAt]);
+        $this->db->exec('UPDATE media_entries SET name = \'Start\', media_volume_id = ' . $this->db->lastInsertRowID() . ' WHERE number = 1 AND media_title_id = ' . $show[0]);
+
+        $video = $this->videoById($this->inventoryOfFolder(), $id);
+
+        self::assertStringEndsWith('E24, S22E01', $video->episodeCode());
+        self::assertSame('End + Start', $video->entryTitle);
+    }
+
     public function testAVideoWithoutAnEpisodeEntryReadsItsName(): void
     {
         $show = $this->seedShow($this->db, 'Loose', $this->show . '/Loose');

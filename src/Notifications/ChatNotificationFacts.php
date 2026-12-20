@@ -398,8 +398,7 @@ final class ChatNotificationFacts
     }
 
     /**
-     * The title and the episodes of the file, such as "Mushi-Shi (2005) S01E26" or "Mushi-Shi (2005)
-     * S01E01-E02", or the title and year.
+     * The title and its episodes, such as "Mushi-Shi (2005) S01E26", or the title and year.
      *
      * @param array<mixed> $data
      */
@@ -419,7 +418,7 @@ final class ChatNotificationFacts
             }
         }
 
-        return rtrim($name . ' ' . EpisodeCode::ofFile($codes));
+        return trim($name . ' ' . EpisodeCode::ofFile($codes));
     }
 
     /** @param array<mixed> $title */

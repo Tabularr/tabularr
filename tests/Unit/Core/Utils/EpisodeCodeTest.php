@@ -54,6 +54,15 @@ final class EpisodeCodeTest extends TestCase
         }
     }
 
+    /** A double episode reads one way everywhere, from its first episode to its last. */
+    public function testARunOfEpisodes(): void
+    {
+        self::assertSame('S01E01-E02', EpisodeCode::range(1, 1, 2));
+        self::assertSame('S01E01-E02', EpisodeCode::range(1, 2, 1));
+        self::assertSame('S01E03', EpisodeCode::range(1, 3, 3));
+        self::assertSame('E01-E02', EpisodeCode::range(null, 1, 2));
+    }
+
     /**
      * Every episode of one file, in each style of the media table's column.
      *

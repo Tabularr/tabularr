@@ -8,7 +8,6 @@ use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\SqlIdentifier;
 use App\Core\Utils\Cast;
 use App\Library\Identity\MediaItemKind;
-use App\Library\Identity\SameIdentitySql;
 use App\MediaInfo\VideoResolution;
 use App\MediaTable\Fields\CalculatedFieldCatalog;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
@@ -45,20 +44,13 @@ final class TitleColumnValues
         'audio.duration'    => 'calc_title.total_duration',
     ];
 
-    /** The placeholder for every item with its title, kind, and identity key, {@see SameIdentitySql::keyedItems()}. */
-    private const string IDENTITY_ITEMS = '{{IDENTITY_ITEMS}}';
+    /** The title's running time, which its column's own rollup adds up for every title in one pass. */
+    private const string TITLE_DURATION = 'calc_title.total_duration';
 
     /** The titles' own totals, read in one pass over their files. */
     private const array TITLE_TOTALS = [
         'calc_title.file_count' => 'SELECT i.media_title_id AS id, COUNT(1) AS v FROM media_files f CROSS JOIN media_items i ON i.id = f.media_item_id WHERE f.deleted_at IS NULL GROUP BY i.media_title_id',
         'calc_title.total_file_size' => 'SELECT i.media_title_id AS id, SUM(f.file_size) AS v FROM media_files f CROSS JOIN media_items i ON i.id = f.media_item_id WHERE f.deleted_at IS NULL GROUP BY i.media_title_id',
-        // Two versions or two copies of a film count once and the parts of one add up, as the
-        // column counts them. Each copy has an item of its own, so the longest video of each item
-        // is taken again over the items of one identity key.
-        'calc_title.total_duration' => 'SELECT y.t AS id, SUM(y.d) AS v FROM (SELECT k.title_id AS t, MAX(x.d) AS d'
-            . ' FROM (SELECT f.media_item_id AS m, MAX(g.duration) AS d FROM mediainfo_general_tracks g'
-            . ' CROSS JOIN media_files f ON f.id = g.media_file_id WHERE f.deleted_at IS NULL GROUP BY f.media_item_id) x'
-            . ' CROSS JOIN ({{IDENTITY_ITEMS}}) k ON k.id = x.m WHERE k.extra_id IS NULL GROUP BY k.title_id, k.identity_key) y GROUP BY y.t',
     ];
 
     /** The other columns over a title's files, as an aggregate of its live files `f` and, where it reads one, of a file's track `g`. */
@@ -173,7 +165,7 @@ final class TitleColumnValues
     public static function isSlow(string $columnKey): bool
     {
         $columnKey = self::TOTALS[$columnKey] ?? $columnKey;
-        if ($columnKey === self::TITLE_COLUMN || isset(self::TITLE_TOTALS[$columnKey])) {
+        if (in_array($columnKey, [self::TITLE_COLUMN, self::TITLE_DURATION], true) || isset(self::TITLE_TOTALS[$columnKey])) {
             return false;
         }
         $group = self::parts($columnKey)[0];
@@ -314,7 +306,8 @@ final class TitleColumnValues
         $group = self::parts($columnKey)[0];
 
         return match (true) {
-            isset(self::TITLE_TOTALS[$columnKey]) => str_replace(self::IDENTITY_ITEMS, SameIdentitySql::keyedItems()->sql, self::TITLE_TOTALS[$columnKey]),
+            $columnKey === self::TITLE_DURATION => 'SELECT title_id AS id, total_duration AS v FROM (' . (CalculatedFieldCatalog::materializationStatements('title_runtime')['select'] ?? '') . ')',
+            isset(self::TITLE_TOTALS[$columnKey]) => self::TITLE_TOTALS[$columnKey],
             isset(self::TITLE_AGGREGATES[$columnKey]) => self::titleAggregateSql(self::TITLE_AGGREGATES[$columnKey]),
             isset(self::titleRows()[$columnKey]) => self::titleRows()[$columnKey],
             in_array($columnKey, self::NEWEST, true) => 'SELECT t AS id, MAX(v) AS v FROM (' . self::perFileSql($columnKey, $column, $titles) . ') GROUP BY t',

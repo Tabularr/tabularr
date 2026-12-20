@@ -38,6 +38,17 @@ final class EpisodeCode
         return self::episode(0, $episode);
     }
 
+    /**
+     * The episodes from `$first` to `$last` of one season, as "S01E01-E02", or "S01E01" when they
+     * are one episode. Without a season, as for a file that names none, it is "E01-E02".
+     */
+    public static function range(?int $season, int $first, int $last): string
+    {
+        $code = ($season === null ? '' : self::season($season)) . self::number(min($first, $last));
+
+        return $last === $first ? $code : $code . '-' . self::number(max($first, $last));
+    }
+
     /** A season, as "S01". */
     public static function season(int $season): string
     {

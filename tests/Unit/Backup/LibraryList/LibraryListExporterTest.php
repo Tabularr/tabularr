@@ -22,6 +22,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\RowCast;
 use App\Library\History\LibraryHistoryRepository;
 use App\Tasks\Execution\TaskRegistry;
 use PHPUnit\Framework\TestCase;
@@ -135,6 +136,52 @@ final class LibraryListExporterTest extends TestCase
         self::assertSame([['id' => 329865]], $this->readJson($export->path . '/radarr-list.json'));
         self::assertSame([['title' => 'Severance', 'tvdbId' => 371980, 'tmdbId' => 95396]], $this->readJson($export->path . '/sonarr-list.json'));
         self::assertSame([['MusicBrainzId' => 'b10bbbfc-cf9e-42e0-be17-e2c3e1d2600d']], $this->readJson($export->path . '/lidarr-list.json'));
+    }
+
+    /**
+     * A file of several episodes lists each of them, and a removed one says which of its episodes is
+     * still missing where other files hold the rest.
+     */
+    public function testAFileOfSeveralEpisodesListsThemAndTheOnesStillMissing(): void
+    {
+        $shows = $this->library('Shows');
+        $title = $this->title('Dark', '/shows/Dark', 'series', ['tvdb_id' => 334824]);
+        $entries = [];
+        foreach ([1, 3, 4, 5] as $number) {
+            $item = $this->item($title, $number);
+            $entries[$number] = [RowCast::int($this->db->querySingle("SELECT media_entry_id FROM media_entry_items WHERE media_item_id = $item")), $item];
+        }
+        $this->db->exec("INSERT INTO media_volumes (media_title_id, number, created_at, updated_at) VALUES ($title, 2, '2026-08-13', '2026-08-13')");
+        $second = $this->db->lastInsertRowID();
+        $this->db->exec("INSERT INTO media_entries (media_volume_id, media_title_id, number, created_at, updated_at) VALUES ($second, $title, 1, '2026-08-13', '2026-08-13')");
+        $entries['S02E01'] = [$this->db->lastInsertRowID(), 0];
+        $holds = function (int ...$ids) use ($title): int {
+            $this->db->exec("INSERT INTO media_items (media_title_id, kind, created_at, updated_at) VALUES ($title, 'media', '2026-08-13', '2026-08-13')");
+            $item = $this->db->lastInsertRowID();
+            foreach ($ids as $index => $id) {
+                $this->db->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES ($id, $item, $title, $index + 1, '2026-08-13')");
+            }
+
+            return $item;
+        };
+        $this->file($holds($entries[3][0], $entries[4][0]), $shows, '/shows/Dark/follow.mkv', 1, null, null);
+        $this->file($holds($entries[3][0], $entries[5][0]), $shows, '/shows/Dark/apart.mkv', 1, null, null);
+        $this->file($holds($entries[5][0], $entries['S02E01'][0]), $shows, '/shows/Dark/seasons.mkv', 1, null, null);
+        $this->file($holds($entries[1][0], $entries[3][0]), $shows, '/shows/Dark/left.mkv', 1, '2026-10-02 08:00:00', 'missing');
+
+        $export = self::assertSucceeded($this->exporter()->export(self::assertSucceeded(LibraryListRequest::forDay('2026-09-15', new \DateTimeZone('UTC'), $this->now(), false, LibraryListTrigger::Manual))));
+
+        $rows = [];
+        foreach (array_slice($this->readCsv('compress.zlib://' . $export->path . '/tabularr-files-2026-09-15.csv.gz'), 1) as $row) {
+            $rows[basename($row[13])] = [$row[0], $row[9], $row[10], $row[18]];
+        }
+        ksort($rows);
+        self::assertSame([
+            'apart.mkv' => ['Current', '1', '3, 5', ''],
+            'follow.mkv' => ['Current', '1', '3-4', ''],
+            'left.mkv' => ['Removed', '1', '1, 3', 'Gone from disk. Still missing: S01E01'],
+            'seasons.mkv' => ['Current', '1, 2', 'S01E05, S02E01', ''],
+        ], $rows);
     }
 
     public function testRemovedFilesOnlyListsWhatHasLeft(): void

@@ -133,6 +133,21 @@ final class FlatSortPlanOrderingTest extends TestCase
     }
 
     /**
+     * File 71 holds an episode of its own and the one files 11 and 12 hold, so it counts three files, and
+     * it sorts by that count and not by the one file of its first episode.
+     */
+    public function testAFileOfTwoEpisodesSortsByTheFilesOfBoth(): void
+    {
+        $this->seedLibrary();
+        $this->insert('media_entry_items', ['media_item_id' => 11, 'media_title_id' => 1, 'media_entry_id' => 11]);
+        $this->insert('media_entry_items', ['media_item_id' => 11, 'media_title_id' => 1, 'media_entry_id' => 1, 'position' => 2]);
+        $this->seedFile(71, 11, 10);
+
+        $this->assertOrders('calc_entry.media_file_count', 'asc', [61, 51, 41, 31, 21, 71, 12, 11]);
+        $this->assertOrders('calc_entry.media_file_count', 'desc', [11, 12, 71, 21, 31, 41, 51, 61]);
+    }
+
+    /**
      * A coded column sorts by the name a person reads in its cells, so Series Type puts
      * Documentary before Miniseries before Scripted, which their codes 2, 4, and 1 do not.
      */

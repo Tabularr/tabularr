@@ -301,6 +301,22 @@ final class FileTransferTest extends TestCase
         self::assertNull($report->sameDevice);
     }
 
+    /** The name an NFS client keeps showing after a killed rename cannot be made here, and was checked on one. */
+    public function testANameIsThereWhileTheFolderListsIt(): void
+    {
+        $source = $this->writeSource('movie.mkv', 32);
+        $transfer = $this->transfer(sameDevice: true);
+
+        self::assertTrue($transfer->isThere($source));
+        self::assertTrue($transfer->isThere(dirname($source)), 'A folder has a name too.');
+        self::assertFalse($transfer->isThere(dirname($source) . '/other.mkv'));
+
+        rename($source, $this->destinationDir . '/movie.mkv');
+        self::assertFalse($transfer->isThere($source));
+        self::assertTrue($transfer->isThere($this->destinationDir . '/movie.mkv'));
+        self::assertSame(['movie.mkv'], array_values(array_diff((array) scandir($this->destinationDir), ['.', '..'])), 'Looking leaves every name as it is.');
+    }
+
     public function testAnExistingDestinationIsRefusedUnlessOverwriteWasAskedFor(): void
     {
         $source = $this->writeSource('movie.mkv', 32);

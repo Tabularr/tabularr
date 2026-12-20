@@ -166,6 +166,7 @@ final class UndoAfterAStoppedRenameTest extends TestCase
             new FollowingSidecars($this->sidecarFiles(), FileTransferFactory::sameDevice(), new ResultHandler($this->logger), FixedLongNameConfig::policy()),
             \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none(),
             self::shortenedNames(),
+            \Tests\Support\Library\OwedNameTradesFactory::service(),
         );
     }
 
@@ -180,6 +181,7 @@ final class UndoAfterAStoppedRenameTest extends TestCase
             new ResultHandler($this->logger),
             $this->logger,
             self::createStub(\App\Tasks\Batch\Processors\StoppedMoveUpdates::class),
+            (new \Tests\Support\Library\OwedNameTradesFactory())->stopped(self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class)),
             static fn(ProcessIdentity $writer): ProcessPresence => $writer->pid === 0 ? ProcessPresence::Gone : ProcessPresence::Running,
         );
     }

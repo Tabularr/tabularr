@@ -82,7 +82,9 @@ final class CountsOfMadeUpLibrariesTest extends TestCase
         self::assertInstanceOf(SqlFragment::class, $removed);
         $found = [];
         foreach ($this->rowsOf($this->library->db, new BuiltQuery('WITH ' . $removed->sql . ' SELECT r.*, f.deleted_at, f.deleted_reason FROM removed_items r JOIN media_files f ON f.id = r.last_media_file_id ORDER BY r.media_item_id', [])) as $row) {
-            $found[RowCast::int($row['media_item_id'] ?? null)] = RowCast::int($row['last_media_file_id'] ?? null);
+            $missing = array_map(intval(...), array_values(array_filter(explode(',', RowCast::string($row['missing_entries'] ?? null)), static fn(string $entry): bool => $entry !== '')));
+            sort($missing);
+            $found[RowCast::int($row['media_item_id'] ?? null)] = ['last' => RowCast::int($row['last_media_file_id'] ?? null), 'own' => RowCast::int($row['is_last'] ?? null) === 1, 'missing' => $missing];
             self::assertSame([$row['deleted_at'], $row['deleted_reason']], [$row['removed_at'], $row['removed_reason']]);
         }
 

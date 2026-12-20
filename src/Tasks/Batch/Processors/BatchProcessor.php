@@ -957,7 +957,11 @@ class BatchProcessor
             : '';
         $marks = (new \ReflectionClass($this->processorInterface))->getAttributes(\App\Tasks\Contracts\ReadsConnections::class);
         $consequence = $marks === [] ? null : $marks[0]->newInstance();
-        $notTold = $this->libraryChangeBroadcaster->connectionsNotTold($consequence->one ?? '', $consequence->many ?? '');
+        $notTold = $this->libraryChangeBroadcaster->connectionsNotTold(
+            $consequence->one ?? '',
+            $consequence->many ?? '',
+            $this->processorInterface instanceof LeadsWithConnectionsNotReadInterface ? $this->processorInterface->connectionsNotReadKeys() : [],
+        );
         $nothing = new OnlyConnectionOutages();
         $this->processState->setClosingLead(trim($lead . ' ' . $notTold), OnlyConnectionOutages::both(
             $lead !== '' && $this->processorInterface instanceof LeadsWithConnectionsNotReadInterface ? $this->processorInterface->leadOnlyOutages() : $nothing,

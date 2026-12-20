@@ -159,7 +159,7 @@ final class LibraryScannerTest extends TestCase
         $edgeHashProcessor = self::edgeHashes();
         $scanTitlePathCache = self::createStub(ScanTitlePathCache::class);
         $mediainfoRepository = self::createStub(MediaInfoRepository::class);
-        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule(), self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class));
+        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule());
 
         $optionsFactory->method('create')
             ->willReturn(new LibraryScanOptions('/S(?P<season>\d{2})E(?P<start>\d{2})/i'));
@@ -562,7 +562,7 @@ final class LibraryScannerTest extends TestCase
         $mediainfoRepository = self::createStub(MediaInfoRepository::class);
         $mediainfoService = $this->createMock(MediaInfoService::class);
         $episodeParser = self::createStub(EpisodeParser::class);
-        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule(), self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class));
+        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule());
 
         $optionsFactory->method('create')
             ->willReturn(new LibraryScanOptions('/S(?P<season>\d{2})E(?P<start>\d{2})/i'));
@@ -681,7 +681,7 @@ final class LibraryScannerTest extends TestCase
         $mediainfoRepository = self::createStub(MediaInfoRepository::class);
         $mediainfoService = $this->createMock(MediaInfoService::class);
         $episodeParser = self::createStub(EpisodeParser::class);
-        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule(), self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class));
+        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule());
 
         $optionsFactory->method('create')
             ->willReturn(new LibraryScanOptions('/S(?P<season>\d{2})E(?P<start>\d{2})/i'));
@@ -802,7 +802,7 @@ final class LibraryScannerTest extends TestCase
         $edgeHashProcessor = self::edgeHashes();
         $scanTitlePathCache = self::createStub(ScanTitlePathCache::class);
         $mediainfoRepository = self::createStub(MediaInfoRepository::class);
-        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule(), self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class));
+        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule());
 
         $optionsFactory->method('create')
             ->willReturn(new LibraryScanOptions('/S(?P<season>\d{2})E(?P<start>\d{2})/i'));
@@ -991,7 +991,7 @@ final class LibraryScannerTest extends TestCase
         $mediaWriteTransaction = self::createStub(MediaWriteTransaction::class);
         $scanTitlePathCache = self::createStub(ScanTitlePathCache::class);
         $mediainfoRepository = self::createStub(MediaInfoRepository::class);
-        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, self::edgeHashes(), $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule(), self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class));
+        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, self::edgeHashes(), $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule());
 
         $optionsFactory->method('create')->willReturn(new LibraryScanOptions('/S(?P<season>\d{2})E(?P<start>\d{2})/i'));
         $episodeParserFactory->method('create')->willReturn(self::createStub(EpisodeParser::class));
@@ -1084,7 +1084,7 @@ final class LibraryScannerTest extends TestCase
         $mediainfoRepository = $this->createMock(MediaInfoRepository::class);
         $mediainfoService = $this->createMock(MediaInfoService::class);
         $episodeParser = $this->createMock(EpisodeParser::class);
-        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule(), self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class));
+        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule());
 
         $optionsFactory->expects($this->atLeastOnce())
             ->method('create')
@@ -1284,7 +1284,7 @@ final class LibraryScannerTest extends TestCase
         $mediainfoRepository = $this->createMock(MediaInfoRepository::class);
         $mediainfoService = $this->createMock(MediaInfoService::class);
         $episodeParser = $this->createMock(EpisodeParser::class);
-        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule(), self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class));
+        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule());
 
         $optionsFactory->expects($this->atLeastOnce())
             ->method('create')
@@ -1481,7 +1481,7 @@ final class LibraryScannerTest extends TestCase
         $mediainfoRepository = self::createStub(MediaInfoRepository::class);
         $mediainfoService = $this->createMock(MediaInfoService::class);
         $episodeParser = $this->createMock(EpisodeParser::class);
-        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule(), self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class));
+        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule());
 
         $optionsFactory->expects($this->atLeastOnce())
             ->method('create')
@@ -1660,7 +1660,7 @@ final class LibraryScannerTest extends TestCase
         $mediainfoRepository = $this->createMock(MediaInfoRepository::class);
         $mediainfoService = $this->createMock(MediaInfoService::class);
         $episodeParser = $this->createMock(EpisodeParser::class);
-        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule(), self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class));
+        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule());
 
         $optionsFactory->expects($this->atLeastOnce())
             ->method('create')
@@ -1813,7 +1813,7 @@ final class LibraryScannerTest extends TestCase
         $mediainfoRepository = self::createStub(MediaInfoRepository::class);
         $mediainfoService = self::createStub(MediaInfoService::class);
         $episodeParser = self::createStub(EpisodeParser::class);
-        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule(), self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class));
+        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule());
         $rowUpdatePublisher = $this->createMock(RowUpdatePublisher::class);
 
         $optionsFactory->method('create')->willReturn(
@@ -1938,7 +1938,7 @@ final class LibraryScannerTest extends TestCase
         $mediainfoRepository = $this->createMock(MediaInfoRepository::class);
         $mediainfoService = $this->createMock(MediaInfoService::class);
         $episodeParser = self::createStub(EpisodeParser::class);
-        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule(), self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class));
+        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule());
         $rowUpdatePublisher = $this->createMock(RowUpdatePublisher::class);
 
         $optionsFactory->expects($this->atLeastOnce())
@@ -2101,7 +2101,7 @@ final class LibraryScannerTest extends TestCase
         $mediainfoRepository = $this->createMock(MediaInfoRepository::class);
         $mediainfoService = $this->createMock(MediaInfoService::class);
         $episodeParser = $this->createMock(EpisodeParser::class);
-        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule(), self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class));
+        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule());
         $rowUpdatePublisher = $this->createMock(RowUpdatePublisher::class);
 
         $optionsFactory->expects($this->atLeastOnce())->method('create')
@@ -2232,7 +2232,7 @@ final class LibraryScannerTest extends TestCase
         $mediainfoRepository = $this->createMock(MediaInfoRepository::class);
         $mediainfoService = $this->createMock(MediaInfoService::class);
         $episodeParser = self::createStub(EpisodeParser::class);
-        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule(), self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class));
+        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule());
         $rowUpdatePublisher = $this->createMock(RowUpdatePublisher::class);
 
         $optionsFactory->expects($this->atLeastOnce())->method('create')
@@ -2353,7 +2353,7 @@ final class LibraryScannerTest extends TestCase
         $mediainfoRepository = $this->createMock(MediaInfoRepository::class);
         $mediainfoService = $this->createMock(MediaInfoService::class);
         $episodeParser = $this->createMock(EpisodeParser::class);
-        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule(), self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class));
+        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule());
 
         $optionsFactory->expects($this->atLeastOnce())
             ->method('create')
@@ -2559,7 +2559,7 @@ final class LibraryScannerTest extends TestCase
         $mediainfoRepository = $this->createMock(MediaInfoRepository::class);
         $mediainfoService = $this->createMock(MediaInfoService::class);
         $episodeParser = $this->createMock(EpisodeParser::class);
-        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule(), self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class));
+        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule());
 
         $optionsFactory->expects($this->atLeastOnce())
             ->method('create')
@@ -2744,7 +2744,7 @@ final class LibraryScannerTest extends TestCase
         $mediainfoRepository = $this->createMock(MediaInfoRepository::class);
         $mediainfoService = $this->createMock(MediaInfoService::class);
         $episodeParser = self::createStub(EpisodeParser::class);
-        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule(), self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class));
+        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule());
 
         $optionsFactory->expects($this->atLeastOnce())
             ->method('create')
@@ -2903,7 +2903,7 @@ final class LibraryScannerTest extends TestCase
         $mediainfoRepository = $this->createMock(MediaInfoRepository::class);
         $mediainfoService = $this->createMock(MediaInfoService::class);
         $episodeParser = self::createStub(EpisodeParser::class);
-        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule(), self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class));
+        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule());
 
         $optionsFactory->expects($this->atLeastOnce())
             ->method('create')
@@ -3045,7 +3045,7 @@ final class LibraryScannerTest extends TestCase
         $mediainfoRepository = $this->createMock(MediaInfoRepository::class);
         $mediainfoService = $this->createMock(MediaInfoService::class);
         $episodeParser = $this->createMock(EpisodeParser::class);
-        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule(), self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class));
+        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule());
 
         $optionsFactory->expects($this->atLeastOnce())
             ->method('create')
@@ -3272,7 +3272,7 @@ final class LibraryScannerTest extends TestCase
             self::createStub(MediaInfoRepository::class),
             self::createStub(MediaInfoService::class),
             $this->regenerableCleaner,
-            new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, self::edgeHashes(), $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule(), self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class)),
+            new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, self::edgeHashes(), $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule()),
         );
 
         $result = $scanner->scan(ScanGates::forcePopulateServarr());
@@ -3347,7 +3347,6 @@ final class LibraryScannerTest extends TestCase
                 new ResultHandler($logger),
                 new \App\Library\Scanner\DirectoryNameIndex(),
                 self::titleMakingFileRule(),
-                self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class),
             ),
         );
 
@@ -3449,7 +3448,6 @@ final class LibraryScannerTest extends TestCase
                 new ResultHandler($logger),
                 new \App\Library\Scanner\DirectoryNameIndex(),
                 self::titleMakingFileRule(),
-                self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class),
             ),
         );
 
@@ -3694,7 +3692,6 @@ final class LibraryScannerTest extends TestCase
             new ResultHandler($logger),
             new \App\Library\Scanner\DirectoryNameIndex(),
             self::titleMakingFileRule(),
-            self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class),
         );
 
         return $this->assembleScanner(

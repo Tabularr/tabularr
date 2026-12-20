@@ -599,7 +599,7 @@ final class AskConnectionsToRescanTest extends TestCase
         $this->runBatch($task, [new TaskRunFile($title . '/E01.mkv')]);
         $task->afterRun();
 
-        self::assertStringStartsWith('Lab Sonarr did not answer, so it was not asked to rescan. Nothing is accepting connections at 192.0.2.7:8989. ' . basename($title) . ' waits for ', $this->runWait->line());
+        self::assertStringStartsWith('Lab Sonarr did not answer, so its titles were not rescanned. Nothing is accepting connections at 192.0.2.7:8989. ' . basename($title) . ' waits for ', $this->runWait->line());
         self::assertStringContainsString(' This run looks again at ', $this->runWait->line());
     }
 

@@ -17554,7 +17554,11 @@
                 },
                 {
                     "reason": "The rename did not finish",
-                    "when": "Sonarr or Radarr gives no answer to the rename before the wait ends. It may still rename the file."
+                    "when": "Sonarr or Radarr gives no answer to the rename before the wait ends. It may still rename the file. Files of one run that trade names with each other keep their names when the trade could not be made, and the cause follows the reason."
+                },
+                {
+                    "reason": "Another file is named {name}, so both files keep their names",
+                    "when": "Another file has the new name and keeps it, as a copy that Sonarr or Radarr does not manage does, so Sonarr or Radarr is not asked, because it gives no file a name that another file has. Files of one run that trade names with each other are renamed."
                 }
             ]
         },
@@ -20429,7 +20433,7 @@
                 "writes_files": true,
                 "mutates_files": true,
                 "stages_output": false,
-                "reversible": false,
+                "reversible": true,
                 "leaves_disc_trees_whole": true,
                 "resolves_sidecars": false,
                 "accepts_outside_library_paths": false,
@@ -20615,7 +20619,11 @@
                 },
                 {
                     "reason": "The rename did not finish",
-                    "when": "Sonarr or Radarr gives no answer to the rename before the wait ends. It may still rename the file."
+                    "when": "Sonarr or Radarr gives no answer to the rename before the wait ends. It may still rename the file. Files of one run that trade names with each other keep their names when the trade could not be made, and the cause follows the reason."
+                },
+                {
+                    "reason": "Another file is named {name}, so both files keep their names",
+                    "when": "Another file has the new name and keeps it, as a copy that Sonarr or Radarr does not manage does, so Sonarr or Radarr is not asked, because it gives no file a name that another file has. Files of one run that trade names with each other are renamed."
                 }
             ]
         },

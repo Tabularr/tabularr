@@ -51,7 +51,6 @@ final class FileChangeClassifier
         private readonly ResultHandler       $resultHandler,
         private readonly DirectoryNameIndex  $directoryNames,
         private readonly TitleMakingFileRule $titleMakingFileRule,
-        private readonly EpisodeSpanCheck    $episodeSpanCheck,
     ) {}
 
     /**
@@ -93,7 +92,7 @@ final class FileChangeClassifier
                 return $this->classify($filePath, $snapshot);
             }
 
-            return $this->onItsFirstEpisodeAlone($scanned, $snapshot) ?? FileClassification::fastPath();
+            return FileClassification::fastPath();
         }
 
         // The live row at this path is asked first. A file that changed at its own path is that
@@ -375,29 +374,6 @@ final class FileChangeClassifier
         $utf16 = mb_convert_encoding($filePath, 'UTF-16LE', 'UTF-8');
 
         return is_string($utf16) ? intdiv(strlen($utf16), 2) : strlen($filePath);
-    }
-
-    /**
-     * An unchanged file of several episodes that an earlier scan put on its first episode alone,
-     * classified as relinked so the scan moves it onto every episode its name gives and keeps its
-     * row, or null for any other file. See {@see EpisodeSpanCheck}.
-     */
-    private function onItsFirstEpisodeAlone(ScannedFile $scanned, ?LiveFileSnapshot $snapshot): ?FileClassification
-    {
-        if (!$this->episodeSpanCheck->mayNameSeveralEpisodes($scanned->filePath)) {
-            return null;
-        }
-        $mediaFileId = $snapshot?->mediaFileIdForPath($scanned->filePath);
-        if ($snapshot === null) {
-            $liveRead = $this->mediaFileRepository->findLiveFileByPath($scanned->filePath)->log($this->resultHandler, __METHOD__);
-            $mediaFileId = $liveRead->isFailure() || $liveRead->getValue() === null ? null : Cast::toInt($liveRead->getValue()['media_file_id'] ?? null);
-        }
-        if ($mediaFileId === null || !$this->episodeSpanCheck->sitsOnItsFirstEpisodeAlone($scanned->filePath, $mediaFileId)) {
-            return null;
-        }
-        $this->logger->verbose('Moving onto every episode its name gives: ' . LogText::path($scanned->filePath), LogChannel::LIBRARY_SCAN);
-
-        return FileClassification::relinked($scanned, ['media_file_id' => $mediaFileId, 'file_path' => $scanned->filePath]);
     }
 
     /**

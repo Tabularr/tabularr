@@ -87,6 +87,44 @@ final class RenamedEpisodeScanTest extends EpisodeLibraryTest
         yield 'two to two' => ['Goedam - S01E05-E06.mkv', 'Goedam - S01E06-E07.mkv', ['S01E06', 'S01E07']];
     }
 
+    /**
+     * A file no Sonarr holds goes by its name, so it is on every episode its name gives in each of the six
+     * multi-episode styles Sonarr writes, as a new file, after a rename, and after another file replaced it.
+     *
+     * @param list<string> $expected
+     */
+    #[DataProvider('multiEpisodeStyles')]
+    public function testAFileWithoutSonarrIsOnEveryEpisodeOfItsName(string $name, array $expected): void
+    {
+        $this->write($this->season() . '/Goedam - S01E09.mkv', 'renamed later');
+        $this->write($this->season() . '/' . $name, 'new');
+        $this->scan();
+        self::assertSame($expected, $this->places()[$name], 'New.');
+
+        $this->write($this->season() . '/' . $name, 'another file, under the same name');
+        $this->scan();
+        self::assertSame($expected, $this->places()[$name], 'Replaced.');
+
+        unlink($this->season() . '/' . $name);
+        $this->move('Goedam - S01E09.mkv', $name);
+        $this->scan();
+        self::assertSame([$name => $expected], $this->places(), 'Renamed.');
+        $this->scan();
+        self::assertSame([$name => $expected], $this->places(), 'And after one more scan.');
+    }
+
+    /** @return iterable<string, array{string, list<string>}> */
+    public static function multiEpisodeStyles(): iterable
+    {
+        $three = ['S01E04', 'S01E05', 'S01E06'];
+        yield 'Extend' => ['Goedam - S01E04-05-06.mkv', $three];
+        yield 'Duplicate' => ['Goedam - S01E04.S01E05.mkv', ['S01E04', 'S01E05']];
+        yield 'Repeat' => ['Goedam - S01E04E05E06.mkv', $three];
+        yield 'Scene' => ['Goedam - S01E04-E05-E06.mkv', $three];
+        yield 'Range' => ['Goedam - S01E04-06.mkv', $three];
+        yield 'Prefixed Range' => ['Goedam - S01E04-E06.mkv', $three];
+    }
+
     public function testOneOfTwoFilesOfAnEpisodeMovesAndTheOtherStays(): void
     {
         $this->write($this->season() . '/Goedam - S01E02 - WEBDL-720p.mkv', 'two');

@@ -167,6 +167,16 @@ final class SubtitleInventoryRepository
     }
 
     /**
+     * The title of a video's episodes, which joins the titles of several with a plus sign, as Sonarr does in a file name.
+     *
+     * @param list<array{season: int|null, episode: int, name: string}> $episodes One video's of {@see findEpisodes()}.
+     */
+    public static function titleOf(array $episodes): string
+    {
+        return implode(' + ', array_unique(array_filter(array_column($episodes, 'name'), static fn(string $name): bool => $name !== '')));
+    }
+
+    /**
      * Each video's stored text tracks, in stream order.
      *
      * @param list<int> $ids

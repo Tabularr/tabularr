@@ -15,8 +15,6 @@ use App\Core\Files\EpisodeTitles;
  * file's {@see MediaKind}, which decides the builder scope the dialog opens on and the
  * numbers whose absence skips the file. `$episodeTitles` are the titles of the episodes of a
  * file of two or more, which a rename hands to Long Name Handling with the name it writes.
- * `$episodes` are every episode the file holds, each as its season and its number, for a text a
- * person reads. No token prints them, because a file name spells only a run of episodes.
  *
  * @phpstan-type ContextValue bool|float|int|string|null
  */
@@ -24,7 +22,7 @@ final readonly class TemplateContext
 {
     /**
      * @param array<string, ContextValue> $values
-     * @param list<array{int|null, int}> $episodes
+     * @param list<array{int, int}> $episodes Each episode the file holds, as its season and its number.
      */
     public function __construct(
         public array $values,
@@ -35,7 +33,7 @@ final readonly class TemplateContext
 
     /**
      * @param array<string, ContextValue> $values
-     * @param list<array{int|null, int}> $episodes
+     * @param list<array{int, int}> $episodes
      */
     public static function fromArray(array $values, ?MediaKind $scope = null, ?EpisodeTitles $episodeTitles = null, array $episodes = []): self
     {

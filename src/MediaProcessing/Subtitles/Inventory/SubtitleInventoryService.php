@@ -328,7 +328,7 @@ final readonly class SubtitleInventoryService
     }
 
     /**
-     * Each video's episodes and first episode's title, from the identity chain, or from the
+     * Each video's episodes and their titles joined, from the identity chain, or from the
      * file name's `SxxEyy` or `1x04` when the video has no episode entry.
      *
      * @param list<InventoryVideoRow> $rows
@@ -343,7 +343,7 @@ final readonly class SubtitleInventoryService
             if ($entries !== []) {
                 $identity[$row->id] = [
                     'episodes' => array_map(static fn(array $entry): array => [$entry['season'], $entry['episode']], $entries),
-                    'name' => $entries[0]['name'],
+                    'name' => SubtitleInventoryRepository::titleOf($entries),
                 ];
                 continue;
             }

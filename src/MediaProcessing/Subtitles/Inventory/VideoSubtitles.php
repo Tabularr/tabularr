@@ -10,9 +10,11 @@ use App\Core\Utils\EpisodeCode;
  * One video and its subtitle sources in display order: external files by name, then
  * embedded tracks by stream order.
  *
- * `episodes` are every episode the video holds, each as its season and its number. They come from
- * the library's identity, or from the file name when the video has no episode entry. `entryTitle` is the episode's name, or empty. `videoListed` is
- * whether the folder listing holds the video itself, or null when the folder was not listed.
+ * `episodes` are every episode the video holds, each as its season and its number, which name it and
+ * which a subtitle's name is matched with. They come from the library's identity, or from the file
+ * name when the video has no episode entry. `entryTitle` is the episode's name, the names of several
+ * joined, or empty. `videoListed` is whether the folder listing holds the video itself, or null when
+ * the folder was not listed.
  */
 final readonly class VideoSubtitles
 {

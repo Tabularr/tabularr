@@ -16,6 +16,7 @@ final readonly class EpisodeRenameFile
      * @param string $detail What the state says nothing of, such as the limit a name is over.
      * @param string $partsOf The group of files a person chose as the parts of one episode that the file is in, '' for none.
      * @param int $part The part of that episode the file is, 1 for the first, 0 outside a group.
+     * @param list<array{int, int}> $numbers Each episode it holds with its own season, where they are of two.
      */
     public function __construct(
         public int $mediaFileId,
@@ -31,18 +32,19 @@ final readonly class EpisodeRenameFile
         public int $mediaItemId = 0,
         public string $partsOf = '',
         public int $part = 0,
+        public array $numbers = [],
     ) {}
 
     /** The same file in another state, with nothing of its new place kept but the numbers. */
     public function as(EpisodeRenameState $state, string $detail = ''): self
     {
-        return new self($this->mediaFileId, $this->path, $this->season, $this->episodes, $this->entryIds, $state, $this->toSeason, $this->toEpisodes, '', $detail, $this->mediaItemId, $this->partsOf, $this->part);
+        return new self($this->mediaFileId, $this->path, $this->season, $this->episodes, $this->entryIds, $state, $this->toSeason, $this->toEpisodes, '', $detail, $this->mediaItemId, $this->partsOf, $this->part, $this->numbers);
     }
 
     /** @param non-empty-list<int> $episodes */
     public function to(int $season, array $episodes, EpisodeRenameState $state, string $newPath = ''): self
     {
-        return new self($this->mediaFileId, $this->path, $this->season, $this->episodes, $this->entryIds, $state, $season, $episodes, $newPath, '', $this->mediaItemId, $this->partsOf, $this->part);
+        return new self($this->mediaFileId, $this->path, $this->season, $this->episodes, $this->entryIds, $state, $season, $episodes, $newPath, '', $this->mediaItemId, $this->partsOf, $this->part, $this->numbers);
     }
 
     /**
@@ -58,7 +60,7 @@ final readonly class EpisodeRenameFile
     /** The file as part `$part` of the group of parts `$group` a person chose for one episode. */
     public function asPart(string $group, int $part): self
     {
-        return new self($this->mediaFileId, $this->path, $this->season, $this->episodes, $this->entryIds, $this->state, $this->toSeason, $this->toEpisodes, $this->newPath, $this->detail, $this->mediaItemId, $group, $part);
+        return new self($this->mediaFileId, $this->path, $this->season, $this->episodes, $this->entryIds, $this->state, $this->toSeason, $this->toEpisodes, $this->newPath, $this->detail, $this->mediaItemId, $group, $part, $this->numbers);
     }
 
     /**
@@ -76,13 +78,13 @@ final readonly class EpisodeRenameFile
         return $this->season > 0;
     }
 
-    /** The numbers of the episodes it holds, such as S02E03-E04, or S02E18, E20 where they do not follow each other. */
+    /** The number the name holds, such as S02E03-E04, or S02E03, E05 for episodes that do not follow each other. */
     public function number(): string
     {
-        return self::spelled($this->season, $this->episodes);
+        return $this->numbers !== [] ? EpisodeCode::ofFile($this->numbers) : self::spelled($this->season, $this->episodes);
     }
 
-    /** The numbers the order gives it, written as {@see number()} writes them, or '' where it gives none. */
+    /** The number the order gives it, or '' where it gives none. */
     public function newNumber(): string
     {
         return $this->toEpisodes === [] ? '' : self::spelled($this->toSeason, $this->toEpisodes);

@@ -16,6 +16,7 @@ final class VideoSubtitlesTest extends TestCase
         self::assertSame('S01E04', self::video([[1, 4]])->episodeCode());
         self::assertSame('S01E01-E02', self::video([[1, 2], [1, 1]])->episodeCode());
         self::assertSame('S02E18, E20', self::video([[2, 18], [2, 20]])->episodeCode());
+        self::assertSame('S01E04, E06', self::video([[1, 4], [1, 6]])->episodeCode());
         self::assertSame('S01E24, S02E01', self::video([[1, 24], [2, 1]])->episodeCode());
         self::assertSame('S2009E01', self::video([[2009, 1]])->episodeCode());
         self::assertSame('E05', self::video([[null, 5]])->episodeCode());

@@ -91,7 +91,7 @@ final class CountedByHand
         $entry = $line === null ? null : $this->links[$line][1] ?? null;
 
         return $this->ofFile($file, $line) + $this->ofTitle($file, $title) + $this->ofPeople($line, $title)
-            + $this->ofVolume($file, $entry === null ? null : self::int($this->entries[$entry]['media_volume_id'])) + $this->ofEntry($entry);
+            + $this->ofVolume($file, $entry === null ? null : self::int($this->entries[$entry]['media_volume_id'])) + $this->ofEntries($line);
     }
 
     /**
@@ -122,24 +122,61 @@ final class CountedByHand
     }
 
     /**
-     * The last version of every identity none of whose files is on the disk, by the line it is on.
+     * Every line whose files are all gone and that held an episode, a track, a part, a film, or an
+     * extra that no file holds now, with the file that held it last, whether that file is the line's
+     * own, and the entries without a file where other files hold the rest. A side file holds a thing
+     * only where no video or audio file ever did.
      *
-     * @return array<int, int>
+     * @return array<int, array{last: int, own: bool, missing: list<int>}>
      */
     public function removed(): array
     {
         $removed = [];
-        foreach ($this->lines() as $lineId) {
-            $files = array_merge(...array_map(fn(int $other): array => $this->filesOfLine[$other] ?? [], $this->linesOfItsIdentity($lineId)));
-            if ($files === [] || $this->live($files) !== []) {
-                continue;
+        foreach ($this->linesOfTitle as $lines) {
+            $holders = [];
+            foreach ($lines as $line) {
+                foreach (isset($this->filesOfLine[$line]) ? $this->heldBy($line) : [] as $thing) {
+                    $holders[$thing][$this->lines[$line]['kind'] === MediaItemKind::COMPANION ? 'side' : 'video'][] = $line;
+                }
             }
-            usort($files, fn(int $a, int $b): int => [RowCast::string($this->files[$b]['deleted_at']), $b] <=> [RowCast::string($this->files[$a]['deleted_at']), $a]);
-            $removed[self::int($this->files[$files[0]]['media_item_id'])] = $files[0];
+            $holderOf = [];
+            foreach ($holders as $thing => $kinds) {
+                $of = $kinds['video'] ?? $kinds['side'];
+                if ($this->liveOf($of) === []) {
+                    $holderOf[$thing] = $this->lastGone(array_merge(...array_map(fn(int $line): array => $this->filesOfLine[$line], $of)));
+                }
+            }
+            foreach ($lines as $line) {
+                $files = $this->filesOfLine[$line] ?? [];
+                if ($files === [] || $this->live($files) !== []) {
+                    continue;
+                }
+                $held = $this->heldBy($line);
+                $lost = array_intersect_key($holderOf, array_flip($held));
+                if ($lost === []) {
+                    continue;
+                }
+                $own = in_array($this->lastGone($files), $lost, true);
+                $missing = array_values(array_filter($this->links[$line] ?? [], fn(int $entry): bool => isset($lost[$this->heldAt($line, $entry)])));
+                sort($missing);
+                $removed[$line] = [
+                    'last' => $own ? $this->lastGone($files) : $this->lastGone(array_values($lost)),
+                    'own' => $own,
+                    'missing' => count($lost) < count($held) ? $missing : [],
+                ];
+            }
         }
         ksort($removed);
 
         return $removed;
+    }
+
+    /** @param list<int> $files */
+    private function lastGone(array $files): int
+    {
+        usort($files, fn(int $a, int $b): int => [RowCast::string($this->files[$b]['deleted_at']), $b] <=> [RowCast::string($this->files[$a]['deleted_at']), $a]);
+
+        return $files[0] ?? 0;
     }
 
     /**
@@ -179,12 +216,17 @@ final class CountedByHand
         $files = $this->liveOf($lines);
         $entries = $title === null ? [] : $this->entriesOfTitle[$title] ?? [];
         $filled = $this->filled($lines);
-        $longest = [];
+        $longest = $items = [];
         foreach ($lines as $line) {
-            foreach ($this->lines[$line]['media_title_extra_id'] === null ? $this->live($this->filesOfLine[$line] ?? []) : [] as $id) {
+            $held = $this->heldBy($line);
+            $there = $this->live($this->filesOfLine[$line] ?? []);
+            if ($there !== [] && $this->lines[$line]['kind'] !== MediaItemKind::COMPANION) {
+                array_push($items, ...$held);
+            }
+            foreach ($this->lines[$line]['media_title_extra_id'] === null ? $there : [] as $id) {
                 $duration = $this->general[$id]['duration'] ?? null;
-                if ($duration !== null) {
-                    $longest[$this->identityOf($line)] = max($longest[$this->identityOf($line)] ?? 0.0, RowCast::float($duration));
+                foreach ($duration === null ? [] : $held as $thing) {
+                    $longest[$thing] = max($longest[$thing] ?? 0.0, RowCast::float($duration) / count($held));
                 }
             }
         }
@@ -192,7 +234,7 @@ final class CountedByHand
 
         return [
             'calc_title.file_count' => count($files),
-            'calc_title.item_count' => count(array_unique(array_map($this->identityOf(...), $lines))),
+            'calc_title.item_count' => count(array_unique($items)),
             'calc_title.entry_count' => count($entries),
             'calc_title.volume_count' => count(array_unique(array_map(fn(int $entry): int => self::int($this->entries[$entry]['media_volume_id']), $entries))),
             'calc_title.entry_with_file_count' => count($filled),
@@ -200,7 +242,7 @@ final class CountedByHand
             'calc_title.completion_percent' => $entries === [] ? null : count($filled) * 100 / count($entries),
             'calc_title.total_file_size' => $this->size($files),
             'calc_title.avg_file_size' => $average,
-            'calc_title.total_duration' => $longest === [] ? null : array_sum($longest),
+            'calc_title.total_duration' => $longest === [] ? null : round(array_sum($longest), 3),
             'calc_title.avg_duration' => $this->average($files, 'duration'),
             'calc_title.avg_bit_rate' => $this->average($files, 'overall_bit_rate'),
             'calc_title.file_size_deviation_pct' => $average === null ? null : (self::int($file['file_size']) - $average) * 100 / $average,
@@ -224,25 +266,22 @@ final class CountedByHand
      */
     private function ofVolume(array $file, ?int $volume): array
     {
-        $links = $entries = [];
+        $lines = $entries = [];
         if ($volume !== null) {
             $entries = array_keys(array_filter($this->entries, static fn(array $entry): bool => self::int($entry['media_volume_id']) === $volume));
             foreach ($this->linesOfTitle[self::int($this->entries[$entries[0]]['media_title_id'])] as $line) {
-                foreach (array_intersect($this->links[$line] ?? [], $entries) as $ignored) {
-                    $links[] = $line;
+                if (array_intersect($this->links[$line] ?? [], $entries) !== []) {
+                    $lines[] = $line;
                 }
             }
         }
-        // A file of two episodes of the season counts for each in a sum and an average.
-        $files = [];
-        foreach ($links as $line) {
-            array_push($files, ...$this->live($this->filesOfLine[$line] ?? []));
-        }
-        $filled = array_intersect($this->filled(array_values(array_unique($links))), $entries);
+        // A file of two episodes of the season counts once.
+        $files = $this->liveOf($lines);
+        $filled = array_intersect($this->filled($lines), $entries);
         $average = $this->averageSize($files);
 
         return [
-            'calc_volume.file_count' => $files === [] ? null : count(array_unique($files)),
+            'calc_volume.file_count' => $files === [] ? null : count($files),
             'calc_volume.entry_count' => $volume === null ? null : count($entries),
             'calc_volume.missing_entry_count' => $volume === null ? null : count($entries) - count($filled),
             'calc_volume.completion_percent' => $entries === [] ? null : count($filled) * 100 / count($entries),
@@ -256,12 +295,17 @@ final class CountedByHand
         ];
     }
 
-    /** @return array<string, int> */
-    private function ofEntry(?int $entry): array
+    /**
+     * The files and the sets of every episode or track that the line holds.
+     *
+     * @return array<string, int>
+     */
+    private function ofEntries(?int $of): array
     {
-        $lines = $entry === null ? [] : array_values(array_filter(
-            $this->linesOfTitle[self::int($this->entries[$entry]['media_title_id'])],
-            fn(int $line): bool => in_array($entry, $this->links[$line] ?? [], true),
+        $entries = $of === null ? [] : $this->links[$of] ?? [];
+        $lines = $entries === [] ? [] : array_values(array_filter(
+            $this->linesOfTitle[self::int($this->lines[$of]['media_title_id'])],
+            fn(int $line): bool => array_intersect($this->links[$line] ?? [], $entries) !== [],
         ));
         $files = $this->liveOf($lines);
         $holding = array_filter($lines, fn(int $line): bool => $this->holdsItsEntries($line) && $this->live($this->filesOfLine[$line] ?? []) !== []);
@@ -271,6 +315,19 @@ final class CountedByHand
             'calc_entry.media_file_count' => count(array_filter($files, $this->carriesMedia(...))),
             'calc_entry.item_count' => count(array_unique(array_map($this->identityOf(...), $holding))),
         ];
+    }
+
+    /** @return non-empty-list<string> Each episode or track of the line at its part, or what it holds where it has none. */
+    private function heldBy(int $lineId): array
+    {
+        $held = array_map(fn(int $entry): string => $this->heldAt($lineId, $entry), array_values($this->links[$lineId] ?? []));
+
+        return $held === [] ? [$this->identityOf($lineId)] : $held;
+    }
+
+    private function heldAt(int $lineId, int $entry): string
+    {
+        return 'part ' . self::int($this->lines[$lineId]['part_number']) . " of entry {$entry}";
     }
 
     private function readIdentity(int $lineId): string
@@ -381,7 +438,7 @@ final class CountedByHand
     private function distinctOfTracks(string $table, string $column, array $files): int
     {
         $values = [];
-        foreach (array_unique($files) as $id) {
+        foreach ($files as $id) {
             foreach ($this->rows("SELECT {$column} AS value FROM {$table} WHERE {$column} IS NOT NULL AND media_file_id = {$id}") as $row) {
                 $values[] = RowCast::string($row['value']);
             }

@@ -941,6 +941,7 @@ class MediaTableRepository
             'title' => 'mi.media_title_id',
             'entry' => 'mei_primary.media_entry_id',
             'volume' => 'me.media_volume_id',
+            'item' => 'mf.media_item_id',
             default => 'mf.id',
         };
 
@@ -978,6 +979,7 @@ class MediaTableRepository
             'volume' => 'CROSS JOIN media_entries me ON me.media_volume_id = tk.source_id '
                 . 'CROSS JOIN media_entry_items mei_primary ON mei_primary.media_entry_id = me.id '
                 . 'AND mei_primary.position = 1 CROSS JOIN media_files mf ON mf.media_item_id = mei_primary.media_item_id',
+            'item' => 'CROSS JOIN media_files mf ON mf.media_item_id = tk.source_id',
             default => 'CROSS JOIN media_files mf ON mf.id = tk.source_id',
         };
         $order = ' ORDER BY k COLLATE NOCASE ' . $keyDirection . ', ID ' . $idDirection . ' LIMIT :limit';

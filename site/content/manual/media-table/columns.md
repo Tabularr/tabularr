@@ -145,9 +145,17 @@ These columns of *Calc: File* and *Calc: Episode / Track* say how a file and its
 | *Part Number* | Which part this file is when an episode or a movie is split into several files. It is empty for a file that holds all of it, and for the first part while no other part is beside it. A subtitle of a part shows the number of the part |
 | *Belongs to Video* | The file name of the video that a subtitle, an NFO file, or an image is named after. It is empty for a video, for a file that is named after no video, and for a file whose video is no longer on the disk |
 | *Files on This Item* | How many files hold the same episodes, track, or movie as this file, with every copy and every subtitle. Each part of an episode or a movie that is split into several files is counted on its own |
-| *Files on This Episode / Track* | How many files there are of one episode or track, with every copy and every subtitle |
-| *Media Files on This Episode / Track* | How many video or audio files there are of one episode or track, so 2 means two copies or two parts |
-| *Items on This Episode / Track* | How many different sets of episodes hold the episode. An episode that has a file of its own and is also in a double episode shows 2 |
+| *Files on This Episode / Track* | How many files there are of one episode or track, with every copy and every subtitle. For a file that holds several episodes, it counts the files of all of them |
+| *Media Files on This Episode / Track* | How many video or audio files there are of one episode or track, so 2 means two copies or two parts. For a file that holds several episodes, it counts the files of all of them |
+| *Items on This Episode / Track* | How many different sets of episodes hold the episode. An episode that has a file of its own and is also in a double episode shows 2. For a file that holds several episodes, it counts the sets that hold any of them |
+
+The totals of *Calc: Title* and *Calc: Season / Disc* count each file and each episode once:
+
+| Column | Shows |
+|---|---|
+| *Items in Title* | How many episodes or tracks, parts, and extras of the title have a file now. Two copies of an episode count as one, and a file of two episodes counts as two |
+| *Title Total Duration* | The running time of each episode or track, added once. Where an episode has two copies of different lengths, it counts the longer one, and a file of several episodes counts as an equal share for each of them. Extras are left out |
+| The season's or disc's total size and averages | Each file of the season once, also when it holds several of its episodes. A file that holds episodes of two seasons counts in both |
 
 [What a file holds](filters.md#what-a-file-holds) on the filters page shows how to find such files.
 

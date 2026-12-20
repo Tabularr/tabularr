@@ -160,7 +160,7 @@ class ListLibraryFiles extends AbstractBatchProcessor implements SettlesLibraryF
             $this->paths[] = $file->path;
             $this->ids[] = $file->listedFileId();
             if ($file->removal !== null) {
-                $this->removals[$file->mediaFileId] = $this->removalValues($file->removal, $timezone);
+                $this->removals[$file->mediaFileId] = $this->removalValues($file, $file->removal, $timezone);
             }
 
             return true;
@@ -267,18 +267,18 @@ class ListLibraryFiles extends AbstractBatchProcessor implements SettlesLibraryF
     }
 
     /** @return array{removed: string, why: string} */
-    private function removalValues(FileRemoval $removal, \DateTimeZone $timezone): array
+    private function removalValues(HistoryFile $file, FileRemoval $removal, \DateTimeZone $timezone): array
     {
         $removedAt = DbClock::parse($removal->removedAt);
         $when = $removedAt === null ? $removal->removedAt : (new \DateTimeImmutable('@' . $removedAt))->setTimezone($timezone)->format('Y-m-d H:i');
 
-        return [self::RESULT_REMOVED => $when, self::RESULT_WHY => $this->why($removal)];
+        return [self::RESULT_REMOVED => $when, self::RESULT_WHY => $this->why($file, $removal)];
     }
 
     /** Why a file left, in the words the exported library list uses too. */
-    private function why(FileRemoval $removal): string
+    private function why(HistoryFile $file, FileRemoval $removal): string
     {
-        return FileRemovalWording::why($removal, $removal->taskKey === null ? '' : $this->taskRegistry->labelFor($removal->taskKey));
+        return FileRemovalWording::whyOf($file, $removal->taskKey === null ? '' : $this->taskRegistry->labelFor($removal->taskKey));
     }
 
     /**

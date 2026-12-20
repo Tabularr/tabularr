@@ -611,7 +611,7 @@ readonly class NewSubtitleRows implements NewSubtitleReads
     {
         $detail = $context['rows'][$listing->id] ?? ['hash' => '', 'videoId' => null];
         $video = $detail['videoId'] === null ? null : ($context['videos'][$detail['videoId']] ?? null);
-        $episode = $context['episodes'][$listing->mediaFileId][0]['name'] ?? '';
+        $episode = SubtitleInventoryRepository::titleOf($context['episodes'][$listing->mediaFileId] ?? []);
 
         [$languageCode, $language, $forced, $default, $hearingImpaired, $commentary, $trackTitle, $trackKey] = $this->languageOf($listing, $context);
 

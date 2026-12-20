@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Library\History;
 
+use App\Config\Model\MediaKind;
+use App\Core\Utils\EpisodeCode;
 use App\Library\Files\DeleteReason;
 
 /**
@@ -16,6 +18,22 @@ use App\Library\Files\DeleteReason;
 final class FileRemovalWording
 {
     private function __construct() {}
+
+    /**
+     * Why a file of the history left, as {@see why()} says, and which of its episodes or tracks are
+     * still missing where other files hold the rest, as "Gone from disk. Still missing: S01E02".
+     */
+    public static function whyOf(HistoryFile $file, string $taskLabel): string
+    {
+        if ($file->removal === null) {
+            return '';
+        }
+        $missing = $file->title->kind === MediaKind::Music
+            ? implode(', ', array_map(static fn(array $track): string => (($track[0] ?? 1) > 1 ? 'Disc ' . $track[0] . ' ' : '') . 'Track ' . $track[1], $file->missingEpisodes))
+            : EpisodeCode::ofFile($file->missingEpisodes);
+
+        return self::why($file->removal, $taskLabel) . ($missing === '' ? '' : '. Still missing: ' . $missing);
+    }
 
     /** The reason as a short sentence-case phrase, naming the task when one did it. */
     public static function why(FileRemoval $removal, string $taskLabel): string

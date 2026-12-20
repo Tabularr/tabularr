@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Query;
 
+use App\Library\Identity\SameIdentitySql;
 use App\MediaTable\Fields\CalculatedFieldCatalog;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\MediaTable\Fields\PageResolvedFields;
@@ -176,12 +177,18 @@ final class FolderColumnValues
         return [$value, $value, ''];
     }
 
-    /** Two versions of a film count once and the parts of one add up, as a title's total counts them. */
+    /**
+     * Each episode or film a folder holds counts once and the parts of one add up, as a title's total
+     * counts them, {@see SameIdentitySql::heldKey()}. A file of several episodes has a row for each, and
+     * the first of them lists the file.
+     */
     private static function durationSql(string $filesSql): string
     {
-        return 'SELECT y.d AS d, SUM(y.cnt) AS cnt, SUM(y.v) AS v FROM (SELECT p.d AS d, COUNT(1) AS cnt, MAX(CASE WHEN ' . self::countedSql() . ' THEN g.duration END) AS v'
-            . ' FROM (' . $filesSql . ') p LEFT JOIN media_items i ON i.id = p.item LEFT JOIN mediainfo_general_tracks g ON g.media_file_id = p.id'
-            . ' GROUP BY p.d, COALESCE(p.item, -p.id)) y GROUP BY y.d';
+        $share = SameIdentitySql::shareOfEach('g.duration', 'i', 'l')->sql;
+
+        return 'SELECT y.d AS d, SUM(y.cnt) AS cnt, ROUND(SUM(y.v), 3) AS v FROM (SELECT p.d AS d, SUM(IFNULL(l.position, 1) = 1) AS cnt, MAX(CASE WHEN ' . self::countedSql() . " THEN {$share} END) AS v"
+            . ' FROM (' . $filesSql . ') p LEFT JOIN media_items i ON i.id = p.item LEFT JOIN media_entry_items l ON l.media_item_id = i.id LEFT JOIN mediainfo_general_tracks g ON g.media_file_id = p.id'
+            . ' GROUP BY p.d, i.media_title_id, CASE WHEN i.id IS NULL THEN -p.id ELSE ' . SameIdentitySql::heldKey('i', 'l')->sql . ' END) y GROUP BY y.d';
     }
 
     private static function group(string $columnKey): string

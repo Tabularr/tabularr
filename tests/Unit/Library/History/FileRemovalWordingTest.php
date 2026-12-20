@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Library\History;
 
+use App\Config\Model\MediaKind;
 use App\Library\Files\DeleteReason;
+use App\Library\History\FileHistoryStatus;
 use App\Library\History\FileRemoval;
 use App\Library\History\FileRemovalWording;
+use App\Library\History\HistoryFile;
+use App\Library\History\HistoryTitleIdentity;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -33,5 +37,42 @@ final class FileRemovalWordingTest extends TestCase
         $removal = new FileRemoval('2026-10-01 08:00:00', $reason, $taskLabel === '' ? null : 'abcd1234', $inTrash);
 
         self::assertSame($expected, FileRemovalWording::why($removal, $taskLabel));
+    }
+
+    /**
+     * @param list<array{int|null, int}> $missing
+     */
+    #[DataProvider('missingEpisodes')]
+    public function testItNamesTheEpisodesStillMissingWhereOthersOfTheFileAreBack(MediaKind $kind, array $missing, string $expected): void
+    {
+        $file = new HistoryFile(
+            1,
+            1,
+            1,
+            '/shows/A/S01E01-E05.mkv',
+            null,
+            'S01E01-E05.mkv',
+            1,
+            null,
+            '2026-09-01 00:00:00',
+            'media',
+            1,
+            [],
+            $missing,
+            new HistoryTitleIdentity(1, $kind, 'A', 2020, '/shows/A', null, null, null, null, null),
+            FileHistoryStatus::Removed,
+            new FileRemoval('2026-10-01 08:00:00', DeleteReason::MISSING, null, null),
+        );
+
+        self::assertSame($expected, FileRemovalWording::whyOf($file, ''));
+    }
+
+    /** @return iterable<string, array{MediaKind, list<array{int|null, int}>, string}> */
+    public static function missingEpisodes(): iterable
+    {
+        yield 'every episode gone' => [MediaKind::Series, [], 'Gone from disk'];
+        yield 'one episode' => [MediaKind::Series, [[1, 2]], 'Gone from disk. Still missing: S01E02'];
+        yield 'episodes that do not follow each other' => [MediaKind::Series, [[1, 1], [1, 3]], 'Gone from disk. Still missing: S01E01, E03'];
+        yield 'tracks of two discs' => [MediaKind::Music, [[1, 4], [2, 1]], 'Gone from disk. Still missing: Track 4, Disc 2 Track 1'];
     }
 }
