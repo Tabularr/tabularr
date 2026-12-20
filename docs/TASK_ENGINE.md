@@ -747,8 +747,10 @@ they are one file where the disk gives them one device and inode, or gives no an
 [PATHS.md "Comparison keys"](PATHS.md#comparison-keys) says. The folders a waiting scan takes in
 compare the same way. A job on a folder does not answer a launch for a file in it, because its run
 may leave that file out, and a job on a file does not answer a launch for the folder. The check that
-makes a launch wait, `hasActiveJobForPath()`, compares by one key for every spelling of a file on
-every host, because it only delays. The lock a job claims on each file holds the path the job was
+makes a launch wait, `hasActiveJobForPath()` for a launch of one file or folder and
+`hasActiveJobForAnyPath()` for a launch of more, compares by one key for every spelling of a file on
+every host, because it only delays. The second reads the paths of the waiting and running jobs once
+for the whole launch, because one question for each file of a move of 50,000 files takes minutes. The lock a job claims on each file holds the path the job was
 given, and a claim reads every lock that shares its key and asks `SameFileOnDisk` about another
 spelling, so two spellings of one file or folder are one lock and two files are two. The claim on a file inside
 a run, `tryClaimFileForProcessing()`, asks the same about the files other runs work on, because the
@@ -1244,7 +1246,9 @@ scope.
 A plan-driven task takes a third input beside targets and options. Its `#[Task]` names a
 `planClass` implementing `PlanInterface`, whose `fromArray()` validates untrusted JSON.
 `TaskHandler` validates the plan once at launch and stores it in `jobs.plan_json`, so an
-invalid plan never creates a job. A plan with no explicit targets supplies them. In the
+invalid plan never creates a job. `TaskJob` keeps that text and decodes it only in `plan()`, because
+the plan of a move of 50,000 files is 21 MB of text and takes 48 MB more once decoded, and the
+background runner, which reads the running jobs again and again, has 128 MB in all. A plan with no explicit targets supplies them. In the
 worker, the registry is seeded with each entry's own path, so the task can say where a planned
 file is now, then each entry's path is re-resolved through `StaleTargetResolver`, except one the
 task says it knows the place of, and the registry is seeded again with the resolved paths, where

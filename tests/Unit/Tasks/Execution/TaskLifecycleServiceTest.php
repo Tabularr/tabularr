@@ -468,7 +468,7 @@ final class TaskLifecycleServiceTest extends TestCase
         self::assertSame($job->targetPaths, $captured['target_paths']);
         self::assertSame(['dry_run' => false, 'update_version_tag' => 0], $captured['options']);
         self::assertFalse($captured['run_all']);
-        self::assertSame($job->plan, $captured['plan']);
+        self::assertSame($job->plan(), $captured['plan']);
     }
 
     /** A Run for Real folded into a queued job names its dry run there, as a folded retry names its origin. */

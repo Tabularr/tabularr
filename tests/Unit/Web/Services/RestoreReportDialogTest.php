@@ -10,6 +10,7 @@ use App\Core\Utils\ByteFormatter;
 use App\Web\Services\RestoreReportDialog;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The Restore Complete dialog as the Backups page draws it. */
 final class RestoreReportDialogTest extends TestCase
@@ -50,5 +51,26 @@ final class RestoreReportDialogTest extends TestCase
             'outcome' => $outcome, 'counts' => ['Media files' => 23], 'databasePath' => 'temporary/live.db',
             'databaseSize' => '2.00 KB', 'schemaVersion' => 89,
         ]], '<dialog>restored</dialog>'], [$seen, $html]);
+    }
+
+    /**
+     * The libraries and the connections are restored with the database, and a backup's config.json
+     * holds neither since the database is their one store, so the dialog names only what that file
+     * replaces and what the saved copy of it holds.
+     */
+    public function testTheSavedConfigurationFileIsSaidToHoldWhatItHolds(): void
+    {
+        $reports = self::createStub(RestoreReportService::class);
+        $reports->method('pendingReport')->willReturn([
+            'outcome' => RestoreOutcome::fromArray(['backup_id' => 7, 'config_recovered_path' => '/data/config.restored-from-backup.json']),
+            'counts' => [], 'databasePath' => '/data/live.db', 'databaseBytes' => 2048, 'schemaVersion' => 366,
+        ]);
+
+        $html = (new RestoreReportDialog($reports, new ByteFormatter(), new CheckedViewRenderer(\dirname(__DIR__, 4) . '/src/Web/Views')))->html();
+        $text = preg_replace('/\s+/', ' ', strip_tags($html)) ?? '';
+
+        self::assertStringContainsString("The backup's path mappings and preferences replace the ones in this machine's config.json", $text);
+        self::assertStringContainsString('It holds secret keys, so delete it once you no longer need it.', $text);
+        self::assertStringNotContainsString('API key', $text);
     }
 }

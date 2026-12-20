@@ -28,6 +28,7 @@ use App\MediaProcessing\Subtitles\SubtitlesWorkflow;
 use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
 use App\Tasks\Batch\Models\SearchMode;
+use App\Tasks\Batch\Results\BlockedReasons;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
@@ -546,11 +547,48 @@ final class FixEmbeddedSubtitlesTest extends TestCase
     {
         yield 'no tracks' => ['empty', 'No subtitle track', false, false, false, []];
         yield 'no srt' => ['miss', 'No SRT subtitle track to fix', false, false, false, []];
-        yield 'unchanged' => ['unchanged', '1 subtitle needs no fix', false, false, false, [['No fix needed', FileReportTagTone::Kept]]];
-        yield 'changed' => ['changed', 'Fixed 1 subtitle', true, false, false, [['Fixed', FileReportTagTone::Changed], ['No fix needed', FileReportTagTone::Kept]]];
-        yield 'dry' => ['dry', 'Would fix 1 subtitle', false, true, false, [['Would fix', FileReportTagTone::Changed], ['No fix needed', FileReportTagTone::Kept]]];
+        yield 'unchanged' => ['unchanged', '1 subtitle would lose too many cues', false, false, false, [['Would lose too many cues', FileReportTagTone::Kept]]];
+        yield 'changed' => ['changed', 'Fixed 1 subtitle', true, false, false, [['Fixed', FileReportTagTone::Changed], ['Would lose too many cues', FileReportTagTone::Kept]]];
+        yield 'dry' => ['dry', 'Would fix 1 subtitle', false, true, false, [['Would fix', FileReportTagTone::Changed], ['Would lose too many cues', FileReportTagTone::Kept]]];
         yield 'read failure' => ['read', 'Could not read the subtitle tracks', false, false, true, []];
         yield 'workflow failure' => ['workflow', 'Could not fix the subtitles', false, false, true, []];
+    }
+
+    /** @return iterable<string, array{list<string>, string, bool, list<string>}> */
+    public static function leftTracks(): iterable
+    {
+        yield 'one that needs no fix' => [['Nothing to fix.'], '1 subtitle needs no fix', false, ['No fix needed']];
+        yield 'two that need no fix' => [['Nothing to fix.', SubtitlesWorkflow::SAME_AS_VIDEO], '2 subtitles need no fix', false, ['No fix needed']];
+        yield 'two empty' => [[SubtitlesWorkflow::TRACK_IS_EMPTY, SubtitlesWorkflow::TRACK_IS_EMPTY], '2 subtitles are empty', false, ['Empty']];
+        yield 'two whose fix was refused' => [[FixPreview::REFUSED_EMPTY, 'The fix would keep 5 of 20 cues.'], '2 subtitles would lose too many cues', true, ['Would lose too many cues']];
+        yield 'one that needs no fix and one empty' => [['Nothing to fix.', SubtitlesWorkflow::TRACK_IS_EMPTY], '2 subtitles were left as they were, for 2 different reasons', false, ['No fix needed', 'Empty']];
+        yield 'one of each' => [['Nothing to fix.', SubtitlesWorkflow::TRACK_IS_EMPTY, 'The fix would keep 5 of 20 cues.'], '3 subtitles were left as they were, for 3 different reasons, and some need a look', true, ['No fix needed', 'Would lose too many cues', 'Empty']];
+    }
+
+    /**
+     * A video whose every track was left for one cause gives that cause, and one whose tracks were
+     * left for different causes counts the tracks and the causes. A track whose fix was refused is
+     * never called one that needs no fix, and its video is blocked.
+     *
+     * @param list<string> $reasons
+     * @param list<string> $labels
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('leftTracks')]
+    public function testAVideoWhoseTracksWereLeftNamesEveryCause(array $reasons, string $summary, bool $blocked, array $labels): void
+    {
+        $this->primeMkvTracks([$this->extractedTrack(2, 'eng')]);
+        $left = [];
+        foreach ($reasons as $index => $reason) {
+            $left[] = ['track' => new SubtitleTrackSummary($index + 2, 'eng', 'srt'), 'reason' => $reason];
+        }
+        $this->workflow->method('extractFixEmbed')->willReturn(Result::successWithObject(EmbeddedFixOutcome::unchanged($left)));
+
+        $report = $this->task()->processItem(new TaskRunFile('/private/Movie.mkv'))->getValue()?->report;
+
+        self::assertNotNull($report);
+        self::assertSame($summary, $report->summary);
+        self::assertSame($labels, array_map(static fn(FileReportDetail $detail): string => $detail->label, array_values(array_filter($report->details, static fn(FileReportDetail $detail): bool => $detail->label !== ''))));
+        self::assertSame($blocked, BlockedReasons::contain(FixEmbeddedSubtitles::class, $report->summary));
     }
 
     /** @param list<array{string, FileReportTagTone}> $tags */
@@ -561,7 +599,7 @@ final class FixEmbeddedSubtitlesTest extends TestCase
         $this->mkvMerge->method('getMetadataResult')->willReturn(\App\Core\Models\Result::successWithArray(['tracks' => []]));
         $this->trackProvider->method('getTrackCollection')->willReturn($path === 'read' ? Result::commandFailure('tool detail')
             : Result::successWithObject(new SubtitleTrackCollection($path === 'empty' ? [] : [$this->extractedTrack(2, 'eng')])));
-        $left = [['track' => new SubtitleTrackSummary(3, 'fra', 'srt'), 'reason' => 'The fix would leave an empty subtitle']];
+        $left = [['track' => new SubtitleTrackSummary(3, 'fra', 'srt'), 'reason' => FixPreview::REFUSED_EMPTY]];
         $fixed = [new SubtitleTrackSummary(2, 'eng', 'srt')];
         $fix = match ($path) {
             'changed' => EmbeddedFixOutcome::embedded($fixed, $left, '/private/output.mkv'),
@@ -604,7 +642,7 @@ final class FixEmbeddedSubtitlesTest extends TestCase
             $lastKey = array_key_last($existing);
             self::assertNotNull($lastKey);
             $last = $existing[$lastKey];
-            self::assertSame('The fix would leave an empty subtitle', $last->items[0]['title']);
+            self::assertSame(FixPreview::REFUSED_EMPTY, $last->items[0]['title']);
         }
     }
 

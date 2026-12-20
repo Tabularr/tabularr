@@ -5,7 +5,8 @@
    neutral line reads in the secondary color, and a modifier gives it a tone. A place whose
    ground is not the page's, such as the dark artwork of a header, hands the line its own text
    and tones through `--inline-status-text` and the `--inline-status-<tone>-text` and
-   `--inline-status-<tone>-icon` properties, and a spinner takes the text's color. */
+   `--inline-status-<tone>-icon` properties, and a spinner takes the text's color. A place where the
+   line can cover other words hands it a ground through `--inline-status-ground`. */
 
 .inline-status {
     display: flex;
@@ -13,6 +14,7 @@
     gap: var(--space-3);
     min-width: 0;
     margin: 0;
+    background: var(--inline-status-ground, transparent);
     color: var(--inline-status-text, var(--text));
     font-size: var(--text-sm);
     line-height: 1.45;

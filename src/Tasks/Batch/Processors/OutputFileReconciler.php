@@ -609,13 +609,17 @@ class OutputFileReconciler
                 'inputId'  => $ids['old_media_file_id'],
                 'outputId' => $ids['new_media_file_id'],
             ];
+            // The move changed no byte, so the MediaInfo of the old row follows before the purge removes it.
+            $followed = $this->mediainfoService->followMovedFile($ids['old_media_file_id'], $ids['new_media_file_id'], $fateOutput->path);
             $this->carryOverMediaManagerMetadata(
                 $ids['old_media_file_id'],
                 $ids['new_media_file_id'],
                 $originalPath,
                 $fateOutput->path,
             );
-            $mediaFileIdsToRepopulate[] = $ids['new_media_file_id'];
+            if (!$followed) {
+                $mediaFileIdsToRepopulate[] = $ids['new_media_file_id'];
+            }
             $this->reattachResolver($taskRunFile, $fateOutput->path);
             $this->logger->verbose(sprintf(
                 'File moved: %s to %s (old=%d new=%d)',
@@ -776,8 +780,11 @@ class OutputFileReconciler
         }
         /** @var array{old_media_file_id: int, new_media_file_id: int} $ids */
         $ids = $moved->getValue();
+        $followed = $this->mediainfoService->followMovedFile($ids['old_media_file_id'], $ids['new_media_file_id'], $output->path);
         $this->carryOverMediaManagerMetadata($ids['old_media_file_id'], $ids['new_media_file_id'], $fromPath, $output->path);
-        $mediaFileIdsToRepopulate[] = $ids['new_media_file_id'];
+        if (!$followed) {
+            $mediaFileIdsToRepopulate[] = $ids['new_media_file_id'];
+        }
         $this->logger->verbose(sprintf(
             'Auxiliary file moved: %s to %s (old=%d new=%d)',
             LogText::name(basename($fromPath)),

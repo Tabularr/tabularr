@@ -129,52 +129,59 @@ for (const {slug, route, label} of pages) {
         const status = page.locator('.settings-action-bar-actions > .settings-save-status');
         test.skip(await status.count() === 0, 'This page has no save feedback.');
 
-        // The status has a line of its own in the header, under the buttons, so it covers neither
-        // the page's description nor the first section below the header. The buttons and the
-        // title stay where they are, and the header grows only for a message too long for one line.
+        // The status stands at the right end of the description's second line, which the header keeps
+        // for it, beside a second line of buttons where there is one. So the title, the description,
+        // the buttons, and the first section stay where they are for any message, and one longer than
+        // the room is cut with an ellipsis. The title's wrapper has no box of its own, so the title
+        // and the description are measured.
         const save = page.locator('#settings-save-btn, #desktop-settings-save');
         test.skip(!(await save.isVisible()), 'This page has no Save button.');
-        const button = await save.boundingBox();
-        // A page whose Show Advanced, Reset Defaults, and Save take two lines beside its title, as
-        // several do at 960 pixels, has no room for a third line under them, so the status stands on
-        // Save's line, before Save, cut with an ellipsis where it is longer than the room, and the
-        // header neither grows nor moves the title for any message.
-        const firstAction = await page.locator('.settings-action-bar-actions > :not(.settings-save-status)').first().boundingBox();
-        const besideSave = firstAction !== null && button !== null && button.y > firstAction.y + firstAction.height;
-        const text = page.locator('.settings-action-bar .settings-header-text');
-        const title = await text.boundingBox();
         const header = page.locator('.settings-action-bar');
-        const resting = await header.boundingBox();
-        expect(await status.isVisible()).toBe(false);
+        const places = async () => await header.evaluate((bar) => {
+            const box = (element) => {
+                const at = element.getBoundingClientRect();
+                return [at.x, at.y, at.width, at.height];
+            };
+            const text = document.createRange();
+            text.selectNodeContents(bar.querySelector('.settings-header-sub'));
+            return {
+                header: box(bar),
+                title: box(bar.querySelector('.settings-action-bar-title')),
+                description: box(bar.querySelector('.settings-header-sub')),
+                words: [...text.getClientRects()].map((at) => [at.x, at.y, at.width, at.height]),
+                buttons: [...bar.querySelectorAll('.settings-action-bar-actions > :not(.settings-save-status)')].map(box),
+                firstSection: box(document.querySelector('.settings-page-main > *, .settings-page .settings-section')),
+            };
+        });
+        const resting = await places();
+        expect(await header.evaluate((bar) => {
+            const sub = bar.querySelector('.settings-header-sub');
+            return sub.scrollHeight <= sub.clientHeight + 1;
+        }), 'The description is read whole.').toBe(true);
+        expect(await status.locator('.inline-status:visible').count()).toBe(0);
 
+        const button = await save.boundingBox();
         for (const message of ['Settings saved.', 'The settings could not be saved. Check the value and try again.']) {
             await status.evaluate((host, line) => {
                 host.innerHTML = '<div class="inline-status"><span class="inline-status__text"></span></div>';
                 host.querySelector('.inline-status__text').textContent = line;
             }, message);
-            expect(await save.boundingBox()).toEqual(button);
-            expect(await text.boundingBox()).toEqual(title);
-            const feedback = await status.boundingBox();
-            const bar = await header.boundingBox();
-            if (besideSave) {
-                expect(feedback.x + feedback.width, message).toBeLessThanOrEqual(button.x);
-                expect(feedback.y + feedback.height / 2, message).toBeCloseTo(button.y + button.height / 2, 0);
-                expect(bar, message).toEqual(resting);
-            } else {
-                expect(feedback.y - (button.y + button.height)).toBeCloseTo(4, 1);
-                expect(feedback.x + feedback.width).toBeCloseTo(button.x + button.width, 1);
-                if (message === 'Settings saved.') {
-                    expect(bar).toEqual(resting);
-                }
+            expect(await places(), message).toEqual(resting);
+            const feedback = await status.locator('.inline-status').boundingBox();
+            const overlaps = ([x, y, width, height]) => Math.min(feedback.x + feedback.width, x + width) - Math.max(feedback.x, x) > 1
+                && Math.min(feedback.y + feedback.height, y + height) - Math.max(feedback.y, y) > 3;
+            for (const other of [resting.title, resting.firstSection, ...resting.words, ...resting.buttons]) {
+                expect(overlaps(other), `${message} covers ${other}`).toBe(false);
             }
-            expect(feedback.y + feedback.height, message).toBeLessThanOrEqual(bar.y + bar.height);
-            expect(feedback.x >= title.x + title.width || feedback.y >= title.y + title.height, message).toBe(true);
+            if (message === 'Settings saved.') {
+                expect(await status.locator('.inline-status__text').evaluate((text) => text.scrollWidth <= text.clientWidth + 1)).toBe(true);
+            }
             await expectNoPageOverflow(page);
         }
         await status.evaluate((host) => { host.innerHTML = ''; });
         expect(await save.boundingBox()).toEqual(button);
-        expect(await header.boundingBox()).toEqual(resting);
-        expect(await status.isVisible()).toBe(false);
+        expect(await places()).toEqual(resting);
+        expect(await status.locator('.inline-status:visible').count()).toBe(0);
     });
 }
 

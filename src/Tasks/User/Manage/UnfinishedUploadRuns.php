@@ -38,7 +38,7 @@ final class UnfinishedUploadRuns implements UnfinishedUploads
 
         $ids = [];
         foreach ($runs->getValue() as $run) {
-            $plan = UploadPlan::fromArray($run->plan);
+            $plan = UploadPlan::fromArray($run->plan());
             $upload = $plan->isSuccess() ? $plan->getValue() : null;
             if (!$upload instanceof UploadPlan) {
                 return Result::invalidArgumentFailure(sprintf('Upload #%d carries a plan that does not validate.', $run->id))

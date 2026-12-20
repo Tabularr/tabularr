@@ -48,6 +48,7 @@ use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Plans\FileOpEntry;
 use App\Tasks\Plans\FileOperationNamePlanner;
+use App\Tasks\Plans\FoldersHoldingPath;
 use App\Tasks\Plans\MovePlan;
 use App\Tasks\Plans\PlanDestinationsOfRun;
 use App\Tasks\Plans\PlanInterface;
@@ -138,6 +139,15 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
 
     /** @var array<string, list<string>> The folders made for each one that was put in its new folder, by the old folder. */
     private array $plexmatchBegun = [];
+
+    /** The title folders of {@see $plexmatchMoves}. */
+    private ?FoldersHoldingPath $plexmatchFolders = null;
+
+    /** The plan {@see $entriesBelow} was read from. */
+    private ?MovePlan $entriesBelowPlan = null;
+
+    /** @var array<string, list<FileOpEntry>> The entries below each source folder of the plan, by the folder's on-disk key. */
+    private array $entriesBelow = [];
 
     /** The plan's files that move with each file, which the read-only check asks about too. */
     private readonly MoveGroupPartners $moveGroupPartners;
@@ -471,11 +481,13 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
                 'newPath' => $entry->newPath ?? PathNormalizer::join($plan->destinationDir, basename($entry->path)),
             ], $plan->entries());
             $this->plexmatchMoves = $this->plexmatchCarry->plan($moves, array_map(strval(...), array_keys($this->linkRenamesOf($plan))));
+            $this->plexmatchFolders = FoldersHoldingPath::of(array_map(strval(...), array_keys($this->plexmatchMoves)));
         }
-        foreach ($this->plexmatchMoves as $from => $move) {
-            if (isset($this->plexmatchBegun[$from]) || !PathNormalizer::isAncestorOrEqualOnDisk($move->from, PathNormalizer::normalize($realPath))) {
+        foreach ($this->plexmatchFolders?->holding($realPath) ?? [] as $from) {
+            if (isset($this->plexmatchBegun[$from])) {
                 continue;
             }
+            $move = $this->plexmatchMoves[$from];
             $begun = $this->plexmatchCarry->begin($move)->log($this->resultHandler, __METHOD__);
             if ($begun->isFailure()) {
                 return Result::fileSystemFailure('The .plexmatch of the series could not be put in its new folder')->withCause($begun)->withCategory(LogCategory::forClass(self::class));
@@ -530,7 +542,8 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             if ($linkTargets->isConfiguredRoot($root)) {
                 continue;
             }
-            $newRoot = self::renamedSiblingOf($root, $plan);
+            $entries = $this->entriesBelow($root, $plan);
+            $newRoot = self::renamedSiblingOf($root, $entries);
             if ($newRoot === null) {
                 continue;
             }
@@ -538,7 +551,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
                 $renames[$root] = $newRoot;
                 continue;
             }
-            foreach (self::topmostLinksBelow($root, $plan) as $link) {
+            foreach (self::topmostLinksBelow($root, $entries) as $link) {
                 $newLink = $newRoot . substr($link, strlen($root));
                 if (self::linkReachesTheSameFolderFrom($link, $newLink, $root)) {
                     $renames[$link] = $newLink;
@@ -553,18 +566,43 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
     }
 
     /**
+     * The plan's entries whose file is at or below one of its source folders, in the plan's order,
+     * from one reading of the plan. A plan that moves a library has thousands of folders, and
+     * reading all of its entries for each of them held the run up for minutes.
+     *
+     * @return list<FileOpEntry>
+     */
+    private function entriesBelow(string $root, MovePlan $plan): array
+    {
+        if ($this->entriesBelowPlan !== $plan) {
+            $folders = FoldersHoldingPath::of($plan->pruneRoots);
+            $below = [];
+            foreach ($plan->entries() as $entry) {
+                foreach ($folders->holding($entry->path) as $folder) {
+                    $below[PathNormalizer::onDiskKey($folder)][] = $entry;
+                }
+            }
+            $this->entriesBelowPlan = $plan;
+            $this->entriesBelow = $below;
+        }
+
+        return $this->entriesBelow[PathNormalizer::onDiskKey($root)] ?? [];
+    }
+
+    /**
      * The topmost linked folders strictly below `$root` that hold one of the plan's files.
      *
+     * @param list<FileOpEntry> $entries The plan's entries below `$root`.
      * @return list<string>
      */
-    private static function topmostLinksBelow(string $root, MovePlan $plan): array
+    private static function topmostLinksBelow(string $root, array $entries): array
     {
         /** @var array<string, bool> $isLink */
         $isLink = [];
         $links = [];
-        foreach ($plan->entries() as $entry) {
+        foreach ($entries as $entry) {
             $path = PathNormalizer::normalize($entry->path);
-            if (PathNormalizer::equalsOnDisk($path, $root) || !PathNormalizer::isAncestorOrEqualOnDisk($root, $path)) {
+            if (PathNormalizer::equalsOnDisk($path, $root)) {
                 continue;
             }
             $folders = explode('/', substr($path, strlen($root) + 1));
@@ -624,15 +662,14 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
      * The sibling folder every entry below `$root` keeps its place under, or null when the plan
      * moves any of them elsewhere. A rename that changes only the case is moved file by file,
      * because the new path already exists on a case-folding filesystem.
+     *
+     * @param list<FileOpEntry> $entries The plan's entries below `$root`.
      */
-    private static function renamedSiblingOf(string $root, MovePlan $plan): ?string
+    private static function renamedSiblingOf(string $root, array $entries): ?string
     {
         $newRoot = null;
-        foreach ($plan->entries() as $entry) {
+        foreach ($entries as $entry) {
             $oldPath = PathNormalizer::normalize($entry->path);
-            if (!PathNormalizer::isAncestorOrEqualOnDisk($root, $oldPath)) {
-                continue;
-            }
             $suffix = substr($oldPath, strlen($root));
             if ($entry->newPath === null || $suffix === '' || !str_ends_with(PathNormalizer::normalize($entry->newPath), $suffix)) {
                 return null;
@@ -783,6 +820,8 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             $this->plexmatchCarry->finish($this->plexmatchMoves[$from], $moved, $made);
         }
         $this->plexmatchPlan = null;
+        $this->entriesBelowPlan = null;
+        $this->entriesBelow = [];
         $this->pruneSourceFolders($plan);
 
         $watch = $this->watchedPlan === $plan ? $this->titleMoveWatch : null;
@@ -907,15 +946,9 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         $normalizedRoot = PathNormalizer::normalize($root);
         $destinationRoot = null;
         $coveredKeys = [];
-        $entryCount = 0;
 
-        foreach ($plan->entries() as $entry) {
+        foreach ($this->entriesBelow($root, $plan) as $entry) {
             $oldPath = PathNormalizer::normalize($entry->path);
-            if (!PathNormalizer::isAncestorOrEqualOnDisk($normalizedRoot, $oldPath)) {
-                continue;
-            }
-
-            $entryCount++;
             $key = PathNormalizer::onDiskKey($oldPath);
             if (!isset($completed[$key])) {
                 return null;
@@ -937,7 +970,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             $coveredKeys[] = $key;
         }
 
-        if ($entryCount === 0 || $destinationRoot === null) {
+        if ($destinationRoot === null) {
             return null;
         }
 

@@ -27,6 +27,9 @@ final readonly class SpeechSyncedTrack
     /** The reason of a track the audio found already in sync, which needed nothing. */
     public const string IN_SYNC = 'Already in sync with the audio';
 
+    /** How the reason of a track the audio could not line up starts, followed by why. */
+    public const string NOT_SYNCED = 'Not synced to the audio, because ';
+
     public function __construct(
         private SpeechSync $speechSync,
         private CueListLoader $cueLoader,
@@ -49,7 +52,7 @@ final readonly class SpeechSyncedTrack
     public function change(?int $videoId, string $language, string $text, ?int $audioStream, ?array $speeds = null, bool $keepEveryLine = false, array $choices = []): array|Result
     {
         if ($videoId === null) {
-            return Result::noOp('Not synced to the audio, because Tabularr holds no row for the video', LogLevel::Verbose);
+            return Result::noOp(self::NOT_SYNCED . 'Tabularr holds no row for the video', LogLevel::Verbose);
         }
         $cues = $this->cueLoader->fromText($text, 'srt', 'track.srt')->log($this->resultHandler, __METHOD__);
         if ($cues->isFailure()) {
@@ -58,7 +61,7 @@ final readonly class SpeechSyncedTrack
         $checked = $this->speechSync->check($videoId, $cues->getValue(), $language === '' ? null : $language, $audioStream, fn(): bool => $this->deadline->stopAsked(), $speeds)
             ->log($this->resultHandler, __METHOD__);
         if ($checked->isNoOp()) {
-            return Result::noOp('Not synced to the audio, because the read of the audio was stopped', LogLevel::Verbose);
+            return Result::noOp(self::NOT_SYNCED . 'the read of the audio was stopped', LogLevel::Verbose);
         }
         if ($checked->isFailure()) {
             return Result::dependencyFailure('Could not listen to the audio of the video')->withCause($checked);
@@ -70,10 +73,16 @@ final readonly class SpeechSyncedTrack
 
         $change = $check->change();
         if ($change === null) {
-            return Result::noOp('Not synced to the audio, because ' . SpeechCheckWords::reason($check), LogLevel::Verbose);
+            return Result::noOp(self::NOT_SYNCED . SpeechCheckWords::reason($check), LogLevel::Verbose);
         }
         $chosen = SpeechKeptLines::chosen($change, $cues->getValue()->cues, $keepEveryLine, $choices);
 
         return [$chosen, SpeechCheckWords::weakMatch($check)];
+    }
+
+    /** Why the audio could not line a track up, from the reason {@see change()} gave for leaving it. */
+    public static function whyNotSynced(string $reason): string
+    {
+        return str_starts_with($reason, self::NOT_SYNCED) ? substr($reason, \strlen(self::NOT_SYNCED)) : $reason;
     }
 }

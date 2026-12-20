@@ -33,16 +33,20 @@
 
 /* Page header. The action bar, its title, actions and status are settings.css's. */
 
-/* The title and the subtitle sit in areas of their own, and the wrapper the views render
-   around them carries no box. */
+/* The title and the description are the header grid's own items, so the wrapper the views render
+   around them carries no box. With a box it would be a cell of the title's column, and the
+   description would be as narrow as the title. */
 .settings-page .settings-header-text {
-    /*display: contents;*/
+    display: contents;
 }
 
-/* Two lines, whether the description fills them or not, and then an ellipsis. The
-   reserved second line is what keeps every page's header the same height, and the clamp
-   holds a description that outgrows the reservation to what was reserved. Every page's
-   own description fits in two lines at every width. */
+/* The description has the header's whole width, under the title and the buttons, and two lines
+   whether it fills them or not, and then an ellipsis. The reserved second line is what keeps every
+   page's header the same height, and it is where Save's status stands. The clamp holds a
+   description that outgrows the reservation to what was reserved. Where the buttons take two lines,
+   the description stands to the left of the second one, in the room app/settings-header-lines
+   measures, so the header needs no line more. Its size containment keeps its words out of the
+   columns' widths, because a longer description would otherwise take room from the buttons. */
 .settings-header-sub {
     --settings-header-sub-leading: 1.45;
 
@@ -53,6 +57,8 @@
     margin: 0;
     min-height: calc(2 * var(--settings-header-sub-leading) * var(--text-sm));
     max-width: 90ch;
+    padding-inline-end: var(--settings-header-sub-beside, 0);
+    contain: inline-size;
     overflow: hidden;
     color: var(--text);
     font-size: var(--text-sm);

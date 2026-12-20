@@ -257,6 +257,7 @@ final class LibraryStatsLaunchAcceptedTest extends TestCase
         $queueRepository->method('countRunningByTaskKey')->willReturn(Result::successWithInt(0));
         $queueRepository->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
         $queueRepository->method('hasActiveJobForPath')->willReturn(Result::successWithBool(false));
+        $queueRepository->method('hasActiveJobForAnyPath')->willReturn(Result::successWithBool(false));
         $queueRepository->method('findQueuedDuplicateJob')->willReturn(Result::successWithInt(0));
 
         $gate = self::createStub(QueuedJobGate::class);

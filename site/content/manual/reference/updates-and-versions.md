@@ -138,7 +138,7 @@ $ podman exec tabularr sh -c 'cp "$(ls -t /data/backups/pre_update_*.config.json
 
 After an update that changed the middle or the first number, the newer version changed the database or the settings file, `config.json`, and the older version cannot read them. It changes nothing by itself, and shows *This Data Comes from a Newer Version* in place of its pages. The page names the backup Tabularr made just before the update changed the database, and says when it was made and by which update. It offers to restore that backup:
 
-- Everything Tabularr recorded since the backup is lost, such as what library scans found, what tasks did, and settings you changed.
+- Everything Tabularr recorded since the backup is lost, such as what library scans found, what tasks did, and your changes to libraries, connections, and settings.
 - Your media files stay as they are now, so a file that a task changed since then stays changed.
 - The newer database is moved aside in the same folder, not deleted, with a name that starts with `tabularr.db.set-aside-`. So is the settings file when the newer version changed it.
 
