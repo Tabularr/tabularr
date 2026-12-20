@@ -865,7 +865,7 @@ class TaskQueueRepository
 
     /**
      * Whether `$holds` is true of a path an active job targets. Only the paths are read, never the jobs'
-     * plans, because the plan of a move of tens of thousands of files takes over 100 MB once decoded.
+     * plans, because the plan of a move of tens of thousands of files takes tens of megabytes once decoded.
      *
      * @param string[]|null $taskKeys
      * @param int[]|null $excludeJobIds
