@@ -179,10 +179,29 @@ final class MovedFileMediaInfoTest extends LibraryMutationDatabaseTest
         self::assertSame([$newId], $this->toRead);
     }
 
-    private function store(int $id, MediaInfoParseSpeed $speed): void
+    /** Two files of one size and time that trade names each keep their own read, and neither is read again. */
+    public function testTwoFilesThatTradeNamesKeepTheirOwnReads(): void
+    {
+        $first = $this->seedFile($this->folder . '/A.mkv');
+        $second = $this->seedFile($this->folder . '/B.mkv');
+        $this->store($first, MediaInfoParseSpeed::Fast, 'Format of A');
+        $this->store($second, MediaInfoParseSpeed::Standard, 'Format of B');
+
+        $this->reconcile([[$this->folder . '/A.mkv', $this->folder . '/B.mkv', $first], [$this->folder . '/B.mkv', $this->folder . '/A.mkv', $second]]);
+
+        self::assertSame([], $this->problems);
+        self::assertSame([], $this->toRead);
+        self::assertSame(
+            [['filename' => 'A.mkv', 'format' => 'Format of B'], ['filename' => 'B.mkv', 'format' => 'Format of A']],
+            $this->rows('SELECT f.filename, g.format FROM media_files f JOIN mediainfo_general_tracks g ON g.media_file_id = f.id WHERE f.deleted_at IS NULL ORDER BY f.filename'),
+        );
+        self::assertSame(4, $this->db->querySingle('SELECT COUNT(*) FROM mediainfo_audio_tracks'));
+    }
+
+    private function store(int $id, MediaInfoParseSpeed $speed, string $format = 'Matroska'): void
     {
         self::assertTrue($this->mediaInfoRows()->replaceRecord(new MediaInfoRecord(
-            general: new MediaInfoGeneral(mediaFileId: $id, sourceMtime: self::MTIME, sourceSize: 5, format: 'Matroska', videoCount: 1, audioCount: 2, parseSpeed: $speed),
+            general: new MediaInfoGeneral(mediaFileId: $id, sourceMtime: self::MTIME, sourceSize: 5, format: $format, videoCount: 1, audioCount: 2, parseSpeed: $speed),
             videoTracks: [new MediaInfoVideo(mediaFileId: $id, format: 'AVC')],
             audioTracks: [new MediaInfoAudio(mediaFileId: $id, format: 'AAC'), new MediaInfoAudio(mediaFileId: $id, format: 'FLAC')],
         ))->isSuccess());
@@ -197,19 +216,32 @@ final class MovedFileMediaInfoTest extends LibraryMutationDatabaseTest
     private function move(string $from, string $to, int $id): int
     {
         self::assertTrue(rename($from, $to));
-        $item = new TaskRunFile($from);
-        $item->setItemDataValue('__originalPath', $from);
-        $item->setDbIdentityResolver(static fn(): array => ['media_file_id' => $id, 'media_item_id' => 10]);
-        $context = new BatchContext([$item]);
-        $context->setOutcome($item, (new ProcessOutcomeBuilder())->markChanged()->withOutput(new OutputFile($to, OutputKind::Move))->build());
-        $history = [spl_object_id($item) => ['inputId' => $id, 'outputId' => null]];
-
-        $this->toRead = array_values($this->reconciler()->reconcile([$item], $context, $history));
+        $this->reconcile([[$from, $to, $id]]);
 
         $live = $this->rows('SELECT id FROM media_files WHERE deleted_at IS NULL');
         self::assertCount(1, $live);
 
         return RowCast::int($live[0]['id']);
+    }
+
+    /** @param non-empty-list<array{string, string, int}> $moves The old path, the new path, and the row of each file of the batch. */
+    private function reconcile(array $moves): void
+    {
+        $items = array_map(static function (array $move): TaskRunFile {
+            $item = new TaskRunFile($move[0]);
+            $item->setItemDataValue('__originalPath', $move[0]);
+            $item->setDbIdentityResolver(static fn(): array => ['media_file_id' => $move[2], 'media_item_id' => 10]);
+
+            return $item;
+        }, $moves);
+        $context = new BatchContext($items);
+        $history = [];
+        foreach ($items as $place => $item) {
+            $context->setOutcome($item, (new ProcessOutcomeBuilder())->markChanged()->withOutput(new OutputFile($moves[$place][1], OutputKind::Move))->build());
+            $history[spl_object_id($item)] = ['inputId' => $moves[$place][2], 'outputId' => null];
+        }
+
+        $this->toRead = array_values($this->reconciler()->reconcile($items, $context, $history));
     }
 
     private function reconciler(): OutputFileReconciler
