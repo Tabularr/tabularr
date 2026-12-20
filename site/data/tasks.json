@@ -2894,8 +2894,16 @@
                     "when": "The text of each subtitle the check could judge is in the language of its tag, and the lines below the result name the subtitles it could not judge and why. Nobody knows whether those match their tags. A blank subtitle is not one the check could not judge, and is named in a line of its own."
                 },
                 {
-                    "reason": "The check could not judge the language of any subtitle",
-                    "when": "The check could judge no subtitle of the file that has visible text, because each is too short or mixed to tell its language, or is tagged with a language the check cannot read. The lines below the result say which, and name a blank subtitle beside them."
+                    "reason": "The language of the text could not be told",
+                    "when": "Every subtitle of the file that has visible text is too short or too mixed to tell its language. The lines below the result name each subtitle, a blank one included."
+                },
+                {
+                    "reason": "The tag names a language the check cannot read",
+                    "when": "Every subtitle of the file that has visible text is tagged with a language the check cannot read. The lines below the result name each subtitle and its tag, a blank one included."
+                },
+                {
+                    "reason": "{count} subtitles could not be judged, for {reasons} different reasons",
+                    "when": "The check could judge no subtitle of the file that has visible text, and for different reasons: the text of at least one is too short or too mixed to tell its language, and at least one is tagged with a language the check cannot read. The lines below the result say which, and name a blank subtitle beside them. Where every one gives the same reason, that reason is the result instead."
                 },
                 {
                     "reason": "The subtitle is blank, so it has no language to check",
@@ -4044,6 +4052,10 @@
                 {
                     "reason": "The video already carries every subtitle this run would embed",
                     "when": "An MKV already carries every subtitle the run would embed: a track of the same format, language, and forced flag with as many cues, or with as many pictures for a VobSub file. The details name the files. The run looks for them when *Keep Embedded Subtitle Files* and *Keep Existing Subtitle Tracks* are on, and for a VobSub file with several languages also when *Keep Embedded Subtitle Files* is off, because such a file stays beside the video while a language of it is left out."
+                },
+                {
+                    "reason": "{count} subtitle files beside the video were not embedded, for {reasons} different reasons",
+                    "when": "An MKV already carries some of the subtitle files beside it, *Subtitle Languages to Embed* is blank, and the others cannot be embedded, such as a VobSub index whose .sub is missing. A line for each reason names its files. Where every file gives the same reason, that reason is the result instead."
                 },
                 {
                     "reason": "No subtitle file beside the video is named for {languages}. The language goes in the name, such as {example}",
@@ -5695,6 +5707,30 @@
                 {
                     "reason": "{count} subtitles need no fix",
                     "when": "Every selected track would come out of the fix with every cue as it was. The details name each track."
+                },
+                {
+                    "reason": "1 subtitle is empty",
+                    "when": "No track changes, and the one selected track extracts as an empty file."
+                },
+                {
+                    "reason": "{count} subtitles are empty",
+                    "when": "No track changes, and this many selected tracks extract as empty files."
+                },
+                {
+                    "reason": "1 subtitle would lose too many cues",
+                    "when": "No track changes, and the fix would take every cue out of the one selected track, or more than half the cues of a track of more than 10. The track stays as it is. Its tag says in its tooltip how many cues the fix would keep."
+                },
+                {
+                    "reason": "{count} subtitles would lose too many cues",
+                    "when": "No track changes, and the fix would take every cue out of this many selected tracks, or more than half the cues of a track of more than 10. The tracks stay as they are. Each tag says in its tooltip how many cues the fix would keep."
+                },
+                {
+                    "reason": "{count} subtitles were left as they were, for {reasons} different reasons",
+                    "when": "No track changes, and the tracks were left for different reasons, such as one that needs no fix and one that is empty. A row of tags for each reason names its tracks. Where every track gives the same reason, that reason is the result instead."
+                },
+                {
+                    "reason": "{count} subtitles were left as they were, for {reasons} different reasons, and some need a look",
+                    "when": "No track changes, the tracks were left for different reasons, and the fix would take too many cues out of one of them, which a person looks at. A row of tags for each reason names its tracks. Where every track gives the same reason, that reason is the result instead."
                 },
                 {
                     "reason": "Not named by the plan",
@@ -17019,12 +17055,28 @@
                     "when": "No selected SRT track holds a cue time, as an empty track does."
                 },
                 {
+                    "reason": "The new cue times are the same as in the video",
+                    "when": "No selected track changed, because each came out with the cue times the video already holds."
+                },
+                {
+                    "reason": "Not synced to the audio, because {reason}",
+                    "when": "The *Sync Method* is *Against the Audio*, and the audio could line up none of the selected tracks, for the one reason named, such as that it does not line the subtitle up clearly, or that the read of the audio was stopped. Nobody knows whether the tracks are in sync."
+                },
+                {
                     "reason": "No track synced to the audio",
-                    "when": "The *Sync Method* is Against the Audio, no selected track changed, and the audio could not line up at least one of them, because it does not line the track up clearly, the track has too few spoken lines, or the read of the audio was stopped. Nobody knows whether that track is in sync. The details list each track with its reason."
+                    "when": "The *Sync Method* is *Against the Audio*, and the audio could line up none of the selected tracks for one reason whose figures differ, such as two tracks with too few spoken lines each. Nobody knows whether the tracks are in sync. The details list each track with its figure."
                 },
                 {
                     "reason": "Every track is already in sync with the audio",
                     "when": "The *Sync Method* is *Against the Audio*, and the audio found every selected track that holds cues already in sync. The details list each track."
+                },
+                {
+                    "reason": "{count} subtitles were left as they were, for {reasons} different reasons",
+                    "when": "No selected track changed, and the tracks were left for different reasons that need nothing from a person, such as one the audio found in sync and one that holds no cue time. A row of tags for each reason names its tracks. Where every track gives the same reason, that reason is the result instead."
+                },
+                {
+                    "reason": "{count} subtitles were left as they were, for {reasons} different reasons, and some need a look",
+                    "when": "The *Sync Method* is *Against the Audio*, no selected track changed, the tracks were left for different reasons, and the audio could not line up at least one of them, so nobody knows whether that track is in sync. A row of tags for each reason names its tracks. Where every track gives the same reason, that reason is the result instead."
                 },
                 {
                     "reason": "Not named by the plan",

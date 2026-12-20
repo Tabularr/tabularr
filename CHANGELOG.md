@@ -1301,6 +1301,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Retime Embedded Subtitles, Fix Embedded Subtitles, Check Actual Subtitle Language, and
+  Embed Subtitles name every reason they left a subtitle.** When none of a video's subtitles
+  changed and they were left for different reasons, the row in the Task Monitor gave one of the
+  reasons, or a general one such as "No track synced to the audio". It now gives the reason when
+  every subtitle was left for the same one, such as "The language of the text could not be told",
+  and counts the subtitles and the reasons when they differ, with a line for each reason that names
+  its subtitles. Fix Embedded Subtitles also listed a track the fix would take more than half the
+  cues from under No fix needed. It lists such a track under Would lose too many cues, and a video
+  with no other change is Blocked, so you find it. Embed Subtitles told an MP4 whose only text
+  subtitle file is in another language that an MP4 takes text subtitles only, and now names the
+  language it looked for.
 - **Deploy — On Windows, an update offered to someone who leaves the computer moves to the next
   person.** When Tabularr runs as a service and several people are signed in, its tray icon offers
   Install Update to one of them. When that person switched to another account or disconnected without

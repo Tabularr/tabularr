@@ -33,7 +33,7 @@ final class SkipHeadlinesNameTheCauseTest extends TestCase
         'src/Tasks/TrackSelection/SubtitleTrackSelection.php::skip' => 'The task\'s reason names its cause, and the lines say how the run chose the source tracks.',
         'src/Tasks/User/Check/CheckBrowserStreamSkips.php::processItem' => 'The file is within the limit, which the reason says, and the lines are what the check measured.',
         'src/Tasks/User/Check/CheckKeyframeGaps.php::processItem' => 'The file is within the limit, which the reason says, and the lines are what the check measured.',
-        'src/Tasks/User/Check/CheckSubtitleLanguages.php::unflagged' => 'The reason says every subtitle is blank, and each line names one of them.',
+        'src/Tasks/User/Check/CheckSubtitleLanguages.php::unflagged' => 'The reason answers for every subtitle together, and each line answers for one of them.',
         'src/Tasks/User/Find/AbstractDuplicateVideoFinder.php::processItem' => 'The reason says whether the other copies are versions or could not be compared, and the lines name the copies.',
         'src/Tasks/User/Find/FindMixedAudioLanguage.php::withTags' => 'The lines are the values the finder read, as tags.',
         'src/Tasks/User/Find/FindMixedReleaseGroups.php::withTags' => 'The lines are the values the finder read, as tags.',
