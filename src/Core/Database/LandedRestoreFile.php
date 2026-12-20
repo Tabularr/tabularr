@@ -39,7 +39,7 @@ final class LandedRestoreFile
         if ($turn === null) {
             return null;
         }
-        if (!$turn->removed) {
+        if (!$turn['removed']) {
             return Result::successWithBool(
                 false,
                 'Could not remove ' . LogText::path($path) . ', so it is not applied on every start.',
@@ -47,9 +47,9 @@ final class LandedRestoreFile
             )->withCategory(LogCategory::forClass(self::class));
         }
 
-        return $turn->applied ?? Result::successWithBool(
+        return $turn['applied'] ?? Result::successWithBool(
             false,
-            'Removed ' . LogText::path($path) . ', because ' . $turn->stops . ' starts stopped while applying it.',
+            'Removed ' . LogText::path($path) . ', because ' . $turn['stops'] . ' starts stopped while applying it.',
             LogLevel::Warning,
         )->withCategory(LogCategory::forClass(self::class));
     }

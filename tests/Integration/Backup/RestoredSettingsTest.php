@@ -162,6 +162,7 @@ final class RestoredSettingsTest extends TestCase
         $applied = $this->restored($section)->applyIfWaiting();
 
         self::assertSame('{"notes":["The other start."]}', file_get_contents($report), 'It went on before the other start was done.');
+        self::assertTrue($applied->isSuccess(), $applied->getMessage());
         self::assertSame([], $applied->getValue());
         proc_close($other);
     }

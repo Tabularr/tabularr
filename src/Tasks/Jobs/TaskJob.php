@@ -107,7 +107,10 @@ final readonly class TaskJob
     /** The plan, shared by every copy of the job, so one read decodes it for all of them. */
     private StoredPlan $storedPlan;
 
-    /** @param list<string> $targetPaths decoded from target_paths_json */
+    /**
+     * @param list<string> $targetPaths decoded from target_paths_json
+     * @param array<string, mixed>|string $plan the structured per-file plan, or the text of plan_json, which {@see plan()} decodes
+     */
     public function __construct(
         public int     $id,
         public string  $taskKey,
@@ -125,7 +128,6 @@ final readonly class TaskJob
         public int     $resultChanged,
         /** @var array<string, mixed> per-run option overrides decoded from options_json */
         public array   $options,
-        /** @var array<string, mixed>|string the structured per-file plan, or the text of plan_json, which {@see plan()} decodes */
         array|string   $plan,
         public ?int    $workerPid,
         public ?string $cancelRequestedAt,

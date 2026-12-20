@@ -43,11 +43,10 @@ final class FoldersHoldingPathTest extends TestCase
         mt_srand(833);
         $roots = ['/media', '/', '', 'D:/', 'D:\\Media', '//server/share', '\\\\server\\share', '/Volumes/É', "/Volumes/E\u{0301}"];
         $names = ['Show', 'show', 'SHOW', 'Show 2', 'Show.', '0', 'Élan', "E\u{0301}lan", 'élan', 'Season 01', 'a', 'b%', '..b', 'Back\\Slash'];
-        $pick = static fn(array $from): string => $from[mt_rand(0, count($from) - 1)];
-        $make = static function (int $deepest) use ($roots, $names, $pick): string {
-            $path = $pick($roots);
+        $make = static function (int $deepest) use ($roots, $names): string {
+            $path = $roots[mt_rand(0, count($roots) - 1)];
             for ($depth = mt_rand(0, $deepest); $depth > 0; $depth--) {
-                $path .= (mt_rand(0, 9) === 0 ? '\\' : '/') . $pick($names);
+                $path .= (mt_rand(0, 9) === 0 ? '\\' : '/') . $names[mt_rand(0, count($names) - 1)];
             }
 
             return $path . (mt_rand(0, 5) === 0 ? '/' : '');

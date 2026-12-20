@@ -34,8 +34,8 @@ use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoVideo;
-use App\MediaInfo\Services\FfprobeFallbackProber;
 use App\MediaInfo\Parsing\MediaInfoJsonParser;
+use App\MediaInfo\Services\FfprobeFallbackProber;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -51,9 +51,9 @@ use Tests\Support\LibraryMutationDatabaseTest;
 use Tests\Support\MediaInfo\MediaInfoReadPoolFactory;
 use Tests\Support\MediaInfo\RecordingMediaInfoHistory;
 use Tests\Support\MediaInfo\StatisticsWriterReaders;
-use Tests\Support\ToolPaths;
 use Tests\Support\Realtime\RecordingMercurePublisher;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\ToolPaths;
 
 /**
  * A file a task moves or renames ends with one read that describes it, whatever the new row held

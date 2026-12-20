@@ -1216,7 +1216,7 @@ services:
                 - App\MediaProcessing\Subtitles\Waveform\WaveformReadLock
                 - App\MediaProcessing\Subtitles\Waveform\WaveformReadRequests
                 - App\Library\Libraries\LibraryEditLock
-                - App\Core\Database\LandedRestoreFile
+                - App\Core\Database\LandedRestoreTurn
                 - App\Auth\RecoveryAccount
                 - App\Web\Services\DatabaseRecoveryCodes
                 # Backups, support bundles and the restore report, in folders the user chose

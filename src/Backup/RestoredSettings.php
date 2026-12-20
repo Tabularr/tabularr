@@ -116,14 +116,14 @@ class RestoredSettings
         if ($turn === null) {
             return Result::successWithArray([], 'No restored settings wait.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
-        if ($turn->applied === null) {
+        if ($turn['applied'] === null) {
             $this->addToReport(['The settings of the backup were not applied, because Tabularr stopped each time it began to apply them.']);
 
-            return Result::successWithArray([], 'The restored settings were given up, because ' . $turn->stops . ' starts stopped while applying them.', LogLevel::Warning)
+            return Result::successWithArray([], 'The restored settings were given up, because ' . $turn['stops'] . ' starts stopped while applying them.', LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
-        return $turn->applied;
+        return $turn['applied'];
     }
 
     /** @return Result<array{notes: list<string>, summary: array{libraries: int, connections: int, global: int, keys: int}}> */

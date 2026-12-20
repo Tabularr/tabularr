@@ -22,32 +22,28 @@ use App\Core\Utils\Json;
  * that stops {@see MAX_ATTEMPTS} starts is removed instead, so it cannot stop every one. The
  * lock file counts the attempts, against the contents they were made with. Boots of one launch
  * that each end in an exception count once, because its threads follow one another here.
- *
- * @template T
  */
-final readonly class LandedRestoreTurn
+final class LandedRestoreTurn
 {
     /** How many starts may begin to apply one thing. */
     private const int MAX_ATTEMPTS = 2;
 
-    /**
-     * @param Result<T>|null $applied Null when the thing was given up.
-     * @param int $stops How many starts stopped while applying a thing that was given up.
-     * @param bool $removed Whether the thing is gone, so no later start finds it.
-     */
-    private function __construct(public ?Result $applied, public int $stops, public bool $removed) {}
+    private function __construct() {}
 
     /**
      * Hands what `$read` answers to `$apply` and has `$remove` take it away, when there is something.
      *
-     * @template TApplied
+     * `applied` is null when the thing was given up, `stops` is then how many starts stopped while
+     * applying it, and `removed` says whether the thing is gone, so that no later start finds it.
+     *
+     * @template T
      * @param string $name What the lock file counts the attempts under.
      * @param \Closure(): ?string $read Null when nothing waits, which is asked again once the turn came.
      * @param \Closure(): bool $remove
-     * @param \Closure(string): Result<TApplied> $apply
-     * @return self<TApplied>|null Null when there is nothing to apply, which is the normal boot.
+     * @param \Closure(string): Result<T> $apply
+     * @return array{applied: Result<T>|null, stops: int, removed: bool}|null Null when there is nothing to apply, which is the normal boot.
      */
-    public static function take(string $dbPath, string $name, \Closure $read, \Closure $remove, \Closure $apply): ?self
+    public static function take(string $dbPath, string $name, \Closure $read, \Closure $remove, \Closure $apply): ?array
     {
         // The ordinary boot costs this one look and takes no lock.
         $contents = $read();
@@ -58,7 +54,7 @@ final readonly class LandedRestoreTurn
         $lock = @fopen(SqliteFileSwap::landedLockPath($dbPath), 'c+e');
         if ($lock === false) {
             // With nowhere to record an attempt, it is consumed first, so it is applied once.
-            return $remove() ? new self($apply($contents), 0, true) : new self(null, 0, false);
+            return $remove() ? ['applied' => $apply($contents), 'stops' => 0, 'removed' => true] : ['applied' => null, 'stops' => 0, 'removed' => false];
         }
 
         try {
@@ -80,13 +76,13 @@ final readonly class LandedRestoreTurn
     }
 
     /**
-     * @template TApplied
+     * @template T
      * @param resource $lock
      * @param \Closure(): bool $remove
-     * @param \Closure(string): Result<TApplied> $apply
-     * @return self<TApplied>
+     * @param \Closure(string): Result<T> $apply
+     * @return array{applied: Result<T>|null, stops: int, removed: bool}
      */
-    private static function holdingTheLock($lock, string $name, string $contents, \Closure $remove, \Closure $apply): self
+    private static function holdingTheLock($lock, string $name, string $contents, \Closure $remove, \Closure $apply): array
     {
         $identity = sha1($contents);
         $attempts = Json::decodeArrayOrEmpty((string) stream_get_contents($lock, -1, 0));
@@ -101,7 +97,7 @@ final readonly class LandedRestoreTurn
                 self::record($lock, $attempts, $name, null);
             }
 
-            return new self(null, $count, $removed);
+            return ['applied' => null, 'stops' => $count, 'removed' => $removed];
         }
 
         // A process that dies here leaves no note of a throw, so its next start counts as another.
@@ -119,7 +115,7 @@ final readonly class LandedRestoreTurn
         $removed = $remove();
         self::record($lock, $attempts, $name, $removed ? null : ['sha1' => $identity, 'count' => self::MAX_ATTEMPTS]);
 
-        return new self($applied, 0, $removed);
+        return ['applied' => $applied, 'stops' => 0, 'removed' => $removed];
     }
 
     /**
