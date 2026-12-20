@@ -123,7 +123,7 @@ The buttons are beside the video, so the cues and the waveform keep the height o
 | *Merge with Next* | Joins the cue with the cue after it, each text on its own line |
 | *Delete* | Deletes the checked cues, or the cue you are in when none is checked |
 | *Shift Checked Cues* | Moves the checked cues later by the seconds you type, or earlier with a minus sign |
-| *Find Next* and *Replace All* | Find the next cue that holds the text, and replace it in every cue |
+| *Find Next* and *Replace All* | Find the next cue that holds the text, and replace it in every cue. Your browser's own search finds only the cues near the ones on the screen |
 | *Download* | Downloads the file as it was last saved, under the name the list shows, a file that waits in [Staged Files](/manual/tasks/staged-files) included. Edits you have not saved are not in it |
 | *Show Waveform* and *Hide Waveform* | Show or hide the waveform of the video above the table, described below |
 | *Auto Scroll* | Scrolls the waveform and the cues to the cue you click, and along with the video while it plays, described below. It is on until you turn it off, and Tabularr remembers it |
@@ -174,6 +174,8 @@ An SRT file that {task:38fe7369} read from pictures waits in [Staged Files](/man
 When fewer than four cues would fit, the video starts *Hidden* until you choose a size, and the counts fit on one scrolling line. *Cover Burned-in Subtitles* always keeps its video. The size is remembered, and *Cover Burned-in Subtitles* remembers its own, because you drag its box on the video. *Convert* shows a sample cue until you press its play button.
 
 A video with more than one audio track has an *Audio* menu under the player, here and in the preview panel beside the list, which names each track by its language, format, and channels, as the player of the {page:MediaTable} does. It starts on the audio in the subtitle's language, because you check the timing of a subtitle against the speech it writes down, and on the video's default audio when no track has that language. In the *Sync to Audio* step it starts on the track the check listened to instead, so you hear the speech the lines were compared with. Choosing another track keeps playing from the same moment. The track you choose stays chosen for that video while the dialog is open, in every step and for every subtitle of the video, and a new dialog starts over.
+
+When you choose another subtitle of the same video in the list on the left, the video stays where it is and shows that subtitle, and it plays on if it was playing, so you can compare two subtitles at the same moment. When the video is playing and *Auto Scroll* is on, the cues in *Edit* go to that moment too. Otherwise each subtitle's cues stay where you left them.
 
 Double-clicking a cue plays the video from the start of that cue. Some files, such as a TS or an FLV, hold no list of the points their picture can start at. The video then usually plays from the cue as well. When it cannot, it goes on from a later or an earlier moment, and the player names both times for a few seconds. [File Preview](the-detail-panel.md) says which files those are.
 
