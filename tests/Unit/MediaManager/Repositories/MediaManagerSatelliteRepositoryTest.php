@@ -598,6 +598,7 @@ final class MediaManagerSatelliteRepositoryTest extends TestCase
     public function testOneAlbumWhoseNewFolderIsTakenDoesNotKeepTheOthers(): void
     {
         $db = $this->createInMemoryDb();
+        $db->exec('CREATE UNIQUE INDEX idx_media_titles_title_path ON media_titles(title_path)');
         $db->exec(
             "INSERT INTO media_titles (id, title_path, title, kind, updated_at) VALUES
                 (501, '/Music/Artist/Album One', 'Album One', 'album', 'old'),
