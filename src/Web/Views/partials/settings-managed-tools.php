@@ -153,7 +153,7 @@ $ocrRows = is_array($ocrRows ?? null) ? $ocrRows : [];
                         <span class="settings-row-desc">Optional. Downloads the build Tabularr pins and uses that instead of the copy already on this machine. A custom executable path still comes first.</span>
                     <?php endif; ?>
                     <?php if ($actionable && $downloaded !== ''): ?>
-                        <span class="settings-row-desc" data-tool-downloaded><?= ViewEscape::escape($downloaded) ?> of <?= ViewEscape::escape(Cast::toString($row['size'] ?? '')) ?> are downloaded already, and <?= OptionName::html($actionLabel) ?> goes on from there.</span>
+                        <span class="settings-row-desc" data-tool-downloaded><?= $downloaded === Cast::toString($row['size'] ?? '') ? 'All ' : ViewEscape::escape($downloaded) . ' of ' ?><?= ViewEscape::escape(Cast::toString($row['size'] ?? '')) ?> is downloaded already, and <?= OptionName::html($actionLabel) ?> goes on from there.</span>
                     <?php endif; ?>
                 </div>
                 <div class="settings-row-value settings-row-value--stack managed-tool-actions">
@@ -253,7 +253,7 @@ $ocrRows = is_array($ocrRows ?? null) ? $ocrRows : [];
                         </span>
                     <?php endif; ?>
                     <?php if ($ocrActionable && $ocrDownloaded !== ''): ?>
-                        <span class="settings-row-desc" data-tool-downloaded><?= ViewEscape::escape($ocrDownloaded) ?> of <?= ViewEscape::escape(Cast::toString($ocrRow['size'] ?? '')) ?> are downloaded already, and <?= OptionName::html('Install') ?> goes on from there.</span>
+                        <span class="settings-row-desc" data-tool-downloaded><?= $ocrDownloaded === Cast::toString($ocrRow['size'] ?? '') ? 'All ' : ViewEscape::escape($ocrDownloaded) . ' of ' ?><?= ViewEscape::escape(Cast::toString($ocrRow['size'] ?? '')) ?> is downloaded already, and <?= OptionName::html('Install') ?> goes on from there.</span>
                     <?php endif; ?>
                 </div>
                 <div class="settings-row-value settings-row-value--stack managed-tool-actions">

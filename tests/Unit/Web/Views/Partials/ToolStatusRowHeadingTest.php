@@ -95,12 +95,17 @@ final class ToolStatusRowHeadingTest extends TestCase
     public function testARowSaysWhereTheNextInstallGoesOn(): void
     {
         self::assertSame(
-            ['120 MB of 206 MB are downloaded already, and Install goes on from there.'],
+            ['120 MB of 206 MB is downloaded already, and Install goes on from there.'],
             $this->rowLines(['runnable' => false, 'resolvedPath' => '', 'actionable' => true, 'downloaded' => '120 MB', 'size' => '206 MB']),
         );
         self::assertSame(
-            ['30 MB of 90 MB are downloaded already, and Update goes on from there.'],
+            ['30 MB of 90 MB is downloaded already, and Update goes on from there.'],
             $this->rowLines(['state' => 'update-available', 'actionable' => true, 'actionLabel' => 'Update', 'downloaded' => '30 MB', 'size' => '90 MB']),
+        );
+        self::assertSame(
+            ['All 90 MB is downloaded already, and Install goes on from there.'],
+            $this->rowLines(['actionable' => true, 'downloaded' => '90 MB', 'size' => '90 MB']),
+            'An install that could not unpack has nothing left to download.',
         );
         self::assertSame([], $this->rowLines(['state' => 'up-to-date', 'downloaded' => '30 MB', 'size' => '90 MB']), 'A tool that is up to date goes on with nothing.');
     }
