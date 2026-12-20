@@ -29,6 +29,7 @@ use App\Tasks\User\Manage\ImportLauncher;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\FileTransferFactory;
+use Tests\Support\MediaManager\RecordingFileRecords;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 final class ImportFilesTest extends TestCase
@@ -928,6 +929,7 @@ final class ImportFilesTest extends TestCase
             processState: $processState ?? new ProcessState(),
             importLauncher: $this->launcher($config, $taskHandler),
             deadline: $deadline ?? new TaskDeadline(new SettableMonotonicClock()),
+            fileRecords: new RecordingFileRecords(),
         );
     }
 
@@ -1020,6 +1022,7 @@ final class ImportFilesTest extends TestCase
             processState: new ProcessState(),
             importLauncher: $this->launcher($config),
             deadline: new TaskDeadline(new SettableMonotonicClock()),
+            fileRecords: new RecordingFileRecords(),
         );
     }
 

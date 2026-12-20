@@ -85,12 +85,6 @@ final readonly class OwedFileRecord
         ] + $this->note->stored();
     }
 
-    /** The row for the same file once it has the path `$newPath`, in the title `$titlePath`. */
-    public function to(string $titlePath, string $newPath): self
-    {
-        return $this->with(['titlePath' => $titlePath, 'newPath' => $newPath]);
-    }
-
     /** @param array<string, mixed> $changed The properties that differ, by their names. */
     public function with(array $changed): self
     {

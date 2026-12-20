@@ -42,6 +42,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\Files\FormerNamesShowingFileTransfer;
 use Tests\Support\FileTransferFactory;
+use Tests\Support\MediaManager\RecordingFileRecords;
 use Tests\Support\Tasks\CreatesMigratedJobDatabase;
 
 /**
@@ -187,6 +188,7 @@ final class UndoAfterAStoppedRenameTest extends TestCase
             \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none(),
             self::shortenedNames(),
             (new \Tests\Support\Library\OwedNameTradesFactory())->recorded(),
+            new RecordingFileRecords(),
         );
     }
 

@@ -37,6 +37,7 @@ use Tests\Support\FileTransferFactory;
 use Tests\Support\Library\OwedSidecarMovesFactory;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\MediaInfo\SizedMediaInfoRecords;
+use Tests\Support\MediaManager\RecordingFileRecords;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -692,6 +693,7 @@ final class RenameFromMediaInfoTest extends TestCase
             FileTransferFactory::renamedNameFitter(),
             new AudioLanguageTag(new LanguageUtils()),
             $this->fileQualities ?? self::createStub(RenamedFileQualities::class),
+            new RecordingFileRecords(),
         );
 
         $file = new TaskRunFile($path);

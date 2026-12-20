@@ -42,6 +42,7 @@ use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\Library\OwedSidecarMovesFactory;
+use Tests\Support\MediaManager\RecordingFileRecords;
 use Tests\Support\Tasks\GuardsTemporaryTransfers;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -321,6 +322,7 @@ final class MoveEpisodesIntoSeasonFoldersTest extends TestCase
             new NamingFormats($config),
             self::createStub(TemplateContextSource::class),
             $policy,
+            new RecordingFileRecords(),
         );
     }
 

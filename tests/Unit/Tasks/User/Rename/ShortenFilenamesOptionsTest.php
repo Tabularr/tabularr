@@ -23,6 +23,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\LibraryPathGuardFactory;
+use Tests\Support\MediaManager\RecordingFileRecords;
 
 /**
  * The options of Shorten Long Paths for Windows decide which files are shortened and how far.
@@ -90,6 +91,7 @@ final class ShortenFilenamesOptionsTest extends TestCase
             $this->temporaryTransfer(FileTransferFactory::sameDevice()),
             LibraryPathGuardFactory::withRoots(['/library', '/tv']),
             self::inertTitleFolders(),
+            new RecordingFileRecords(),
         );
 
         return $task->processItem(new TaskRunFile($path));

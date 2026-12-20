@@ -14,6 +14,8 @@ use App\Library\Rename\NameTradeMember;
 use App\Library\Rename\SidecarMove;
 use App\Library\Rename\StoppedRename;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\Tasks\Batch\Processors\StoppedFileRecord;
+use App\Tasks\Batch\Processors\StoppedFileRecords;
 use App\Tasks\Batch\Processors\StoppedSidecarMoves;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
@@ -30,6 +32,7 @@ use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Library\OwedNameTradesFactory;
 use Tests\Support\Library\OwedSidecarMovesFactory;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\MediaManager\OwedFileRecordsFactory;
 use Tests\Support\Tasks\TaskKeys;
 
 /** A run that ended in the middle of a rename is finished with nobody starting anything. */
@@ -48,6 +51,7 @@ final class FinishStoppedRenamesTest extends TestCase
         $clock = new SettableMonotonicClock();
         $trades = new OwedNameTradesFactory();
         $sidecars = new OwedSidecarMovesFactory();
+        $records = new OwedFileRecordsFactory();
         $active = 0;
         $launches = [];
         $handler = self::createStub(TaskHandler::class);
@@ -60,7 +64,7 @@ final class FinishStoppedRenamesTest extends TestCase
         $jobs->method('countActiveByTaskKey')->willReturnCallback(static function () use (&$active): Result {
             return Result::successWithInt($active);
         });
-        $duty = new StoppedRenamesDuty($trades->repository, $sidecars->repository, $handler, new TaskRegistry(), $jobs, $clock, new ResultHandler(new SpyLogger()), static fn(ProcessIdentity $writer): ProcessPresence => $writer->pid === self::GONE ? ProcessPresence::Gone : ProcessPresence::Running);
+        $duty = new StoppedRenamesDuty($trades->repository, $sidecars->repository, $records->repository, $handler, new TaskRegistry(), $jobs, $clock, new ResultHandler(new SpyLogger()), static fn(ProcessIdentity $writer): ProcessPresence => $writer->pid === self::GONE ? ProcessPresence::Gone : ProcessPresence::Running);
         $look = static function () use ($duty, $clock, &$launches): int {
             $launches = [];
             $duty->tick()->log(new ResultHandler(new SpyLogger()), __METHOD__);
@@ -92,9 +96,10 @@ final class FinishStoppedRenamesTest extends TestCase
      * once, so a disk that is away for days does not report an error each time.
      *
      * @param list<StoppedRename> $renames
+     * @param list<StoppedFileRecord> $records
      */
     #[DataProvider('passes')]
-    public function testTheClosingLineSaysWhatBecameOfEachStoppedRun(array $renames, string $message, bool $notable, bool $withErrors): void
+    public function testTheClosingLineSaysWhatBecameOfEachStoppedRun(array $renames, string $message, bool $notable, bool $withErrors, array $records = []): void
     {
         $moves = $this->createMock(StoppedSidecarMoves::class);
         $moves->expects(self::once())->method('finish')->with(31, true)->willReturn($renames);
@@ -104,7 +109,10 @@ final class FinishStoppedRenamesTest extends TestCase
         $jobs = self::createStub(TaskJobRepository::class);
         $jobs->method('getById')->willReturn(Result::fileNotFoundFailure('pruned'));
 
-        $ran = (new FinishStoppedRenamesSystemTask($moves, $broadcaster, $jobs, new TaskRegistry()))
+        $fileRecords = self::createStub(StoppedFileRecords::class);
+        $fileRecords->method('finish')->willReturn($records);
+
+        $ran = (new FinishStoppedRenamesSystemTask($moves, $broadcaster, $jobs, new TaskRegistry(), $fileRecords))
             ->execute(new TaskExecutionContext(31, TaskKeys::of(FinishStoppedRenamesSystemTask::class), [], [], null), self::createStub(TaskProgressReporter::class));
 
         self::assertTrue($ran->isSuccess());
@@ -113,7 +121,7 @@ final class FinishStoppedRenamesTest extends TestCase
         self::assertSame([$message, $notable, $withErrors], [$outcome->message, $outcome->notable, $outcome->withErrors]);
     }
 
-    /** @return iterable<string, array{list<StoppedRename>, string, bool, bool}> */
+    /** @return iterable<string, array{0: list<StoppedRename>, 1: string, 2: bool, 3: bool, 4?: list<StoppedFileRecord>}> */
     public static function passes(): iterable
     {
         yield 'nothing was left' => [[], 'No stopped run left a file without its file name.', false, false];

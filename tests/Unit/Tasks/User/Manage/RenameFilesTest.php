@@ -63,6 +63,7 @@ use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\MediaManager\RecordingFileRecords;
 use Tests\Support\SeriesWritersFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\Temp\ReachesLongSharePaths;
@@ -1540,6 +1541,7 @@ final class RenameFilesTest extends TestCase
             $this->searchMatchHolds ?? \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none(),
             $this->shortenedNames ?? self::shortenedNamesThatPutBack(),
             ($this->trades = new \Tests\Support\Library\OwedNameTradesFactory())->recorded($guarded),
+            new RecordingFileRecords(),
         );
     }
 

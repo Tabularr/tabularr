@@ -16,6 +16,7 @@ use App\Library\Rename\OwedSidecarMoveRepository;
 use App\Library\Rename\ShortenedFileNameRepository;
 use App\Library\Rename\SidecarFiles;
 use App\Library\Rename\StoppedRename;
+use App\MediaManager\FileRecords\KeptFileRecords;
 use App\MediaManager\UnfinishedManagerRenames;
 use App\Tasks\Batch\Processors\StoppedMoveLibraryRows;
 use App\Tasks\Batch\Processors\StoppedMoveUpdates;
@@ -43,6 +44,7 @@ trait FinishesStoppedRenames
         ?ShortenedFileNameRepository $shortenedNames = null,
         ?SpyLogger $logger = null,
         ?int $now = null,
+        ?KeptFileRecords $fileRecords = null,
     ): StoppedSidecarMoves {
         $logger ??= new SpyLogger();
         $libraryRows ??= self::createStub(StoppedMoveLibraryRows::class);
@@ -66,7 +68,7 @@ trait FinishesStoppedRenames
             new ResultHandler($logger),
             $logger,
             $updates ?? self::createStub(StoppedMoveUpdates::class),
-            ($trades ?? new OwedNameTradesFactory())->stopped($libraryRows, $logger, $presenceOf, $runRecord, $managerRenames, self::stoppedFolders(), $shortenedNames ?? self::createStub(ShortenedFileNameRepository::class), $transfer),
+            ($trades ?? new OwedNameTradesFactory())->stopped($libraryRows, $logger, $presenceOf, $runRecord, $managerRenames, self::stoppedFolders(), $shortenedNames ?? self::createStub(ShortenedFileNameRepository::class), $transfer, $fileRecords),
             $presenceOf,
             $now === null ? null : static fn(): int => $now,
         );

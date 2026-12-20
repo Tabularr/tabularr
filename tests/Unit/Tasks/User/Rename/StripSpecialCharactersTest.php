@@ -32,6 +32,7 @@ use App\Tasks\User\Rename\StripSpecialCharacters;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\FileTransferFactory;
+use Tests\Support\MediaManager\RecordingFileRecords;
 use Tests\Support\RunOptionsFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -420,6 +421,7 @@ final class StripSpecialCharactersTest extends TestCase
             $this->temporaryTransfer(FileTransferFactory::sameDevice()),
             $taskOptions,
             FileTransferFactory::renamedNameFitter(),
+            new RecordingFileRecords(),
         );
     }
 
@@ -488,6 +490,7 @@ final class StripSpecialCharactersTest extends TestCase
             $this->temporaryTransfer(FileTransferFactory::sameDevice()),
             $runOptions,
             FileTransferFactory::renamedNameFitter(),
+            new RecordingFileRecords(),
         );
         self::assertTrue(($result = $task->processItem(new TaskRunFile('/library/Show/Show.mkv')))->isSuccess() && $result->getValue() instanceof ProcessOutcome && !$result->getValue()->hasEffect(), 'the stub returns the name unchanged');
         self::assertIsArray($captured, 'the stripper was called');

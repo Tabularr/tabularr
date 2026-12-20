@@ -40,6 +40,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\FileRowLookup;
 use Tests\Support\FileTransferFactory;
+use Tests\Support\MediaManager\RecordingFileRecords;
 use Tests\Support\Tasks\HoldsFolderClaims;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -737,6 +738,7 @@ final class RenameFromTemplateTest extends TestCase
             \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none(),
             self::shortenedNamesThatPutBack(),
             (new \Tests\Support\Library\OwedNameTradesFactory())->recorded(),
+            new RecordingFileRecords(),
         );
 
         if ($presets === null) {

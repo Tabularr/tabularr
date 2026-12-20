@@ -49,6 +49,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Connections\Servarr\NoOwedPathSender;
 use Tests\Support\Files\FileLookup;
 use Tests\Support\Files\UnreadableMediaFiles;
+use Tests\Support\MediaManager\RecordingFileRecords;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -160,7 +161,7 @@ final class FinishRestoresSystemTaskTest extends TestCase
             new ResultHandler($logger),
             self::createConfiguredStub(\App\MediaServer\Notify\ServerKeyReader::class, ['current' => \App\MediaServer\Notify\ServerKeys::byAddress()]),
         );
-        $broadcaster = new LibraryChangeBroadcaster(new ServarrSyncCoordinator($processor, $logger, self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class)), $notifier, self::createStub(\App\MediaServer\Sync\MediaServerAppChangeReads::class));
+        $broadcaster = new LibraryChangeBroadcaster(new ServarrSyncCoordinator($processor, $logger, self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class), new RecordingFileRecords()), $notifier, self::createStub(\App\MediaServer\Sync\MediaServerAppChangeReads::class));
         $unmonitor = $this->createMock(TrashUnmonitorCoordinator::class);
         $unmonitor->expects(self::once())->method('afterRestore')->with(5)->willReturnCallback(
             static function () use (&$sent): Result {

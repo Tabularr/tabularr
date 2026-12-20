@@ -34,6 +34,7 @@ use Tests\Support\FileTransferFactory;
 use Tests\Support\Library\OwedSidecarMovesFactory;
 use Tests\Support\LibraryPathGuardFactory;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\MediaManager\RecordingFileRecords;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -450,6 +451,7 @@ final class ShortenFilenamesTest extends TestCase
             $transfer,
             LibraryPathGuardFactory::withRoots($roots),
             self::inertTitleFolders(),
+            new RecordingFileRecords(),
         );
         $this->task = $task;
         if ($batch !== null) {

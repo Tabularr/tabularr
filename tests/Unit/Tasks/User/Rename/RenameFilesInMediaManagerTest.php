@@ -44,6 +44,7 @@ use Tests\Support\Files\RemoteRenameWaitFactory;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\MediaManager\MediaManagerPorts;
+use Tests\Support\MediaManager\RecordingFileRecords;
 use Tests\Support\RunOptionsFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -1206,6 +1207,7 @@ final class RenameFilesInMediaManagerTest extends TestCase
             $this->keptOrders(),
             $this->scanSyncs ?? new \App\MediaManager\MediaManagerScanSyncs([]),
             $this->items ?? $this->items(),
+            new RecordingFileRecords(),
         );
     }
 

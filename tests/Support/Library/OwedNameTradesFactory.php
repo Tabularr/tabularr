@@ -19,6 +19,7 @@ use App\Library\Rename\OwedNameTradeRepository;
 use App\Library\Rename\OwedRenameRows;
 use App\Library\Rename\ShortenedFileNameRepository;
 use App\Library\Rename\UnfinishedTradeFiles;
+use App\MediaManager\FileRecords\KeptFileRecords;
 use App\MediaManager\UnfinishedManagerRenames;
 use App\Tasks\Batch\Processors\StoppedMoveLibraryRows;
 use App\Tasks\Batch\Processors\StoppedNameTrades;
@@ -28,6 +29,7 @@ use App\Tasks\User\Rename\RecordedTrades;
 use PHPUnit\Framework\Assert;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\MediaManager\RecordingFileRecords;
 use Tests\Support\RuntimeOwedWorkViews;
 
 /** The trades of names tasks wrote down, kept in the owed work ledger of an in-memory database. */
@@ -100,8 +102,9 @@ final class OwedNameTradesFactory
         StoppedRenameFolders $folders,
         ShortenedFileNameRepository $shortenedNames,
         ?FileTransfer $fileTransfer = null,
+        ?KeptFileRecords $fileRecords = null,
     ): StoppedNameTrades {
-        return new StoppedNameTrades($this->repository, $this->trades($fileTransfer, $logger), $libraryRows, $folders, $managerRenames, $runRecord, $shortenedNames, new ResultHandler($logger), $logger, $presenceOf);
+        return new StoppedNameTrades($this->repository, $this->trades($fileTransfer, $logger), $libraryRows, $folders, $managerRenames, $runRecord, $shortenedNames, $fileRecords ?? new RecordingFileRecords(), new ResultHandler($logger), $logger, $presenceOf);
     }
 
     public function count(): int

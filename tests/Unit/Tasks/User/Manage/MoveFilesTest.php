@@ -30,6 +30,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\WindowsReadDeny;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\MediaManager\RecordingFileRecords;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 final class MoveFilesTest extends TestCase
@@ -1746,6 +1747,7 @@ final class MoveFilesTest extends TestCase
                     self::createStub(LoggerInterface::class),
                     self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class),
                     self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class),
+                    new RecordingFileRecords(),
                 ),
                 self::createStub(MediaServerNotifier::class),
                 self::createStub(\App\MediaServer\Sync\MediaServerAppChangeReads::class),
@@ -1757,6 +1759,7 @@ final class MoveFilesTest extends TestCase
             followedLinkRecord: $followedLinkRecord,
             followingSidecars: new \App\Tasks\User\Manage\FollowingSidecars(new \App\Library\Rename\SidecarFiles($fileTransfer, self::createStub(ResultHandler::class), \Tests\Support\Config\FixedLongNameConfig::policy(), \Tests\Support\Library\OwedSidecarMovesFactory::repository()), $fileTransfer, self::createStub(ResultHandler::class), \Tests\Support\Config\FixedLongNameConfig::policy()),
             plexmatchCarry: $carry ?? self::createStub(PlexmatchCarry::class),
+            fileRecords: new RecordingFileRecords(),
         );
     }
 
