@@ -50,16 +50,16 @@ final class FittedFileName
         return $unit->measure($length);
     }
 
-    /** `$prefix` + `$stem` + `$suffix`, within {@see MAX_LENGTH} bytes. */
-    public static function fit(string $prefix, string $stem, string $suffix): string
+    /** `$prefix` + `$stem` + `$suffix`, within {@see MAX_LENGTH} bytes less the `$spare` ones that something adds to the name later. */
+    public static function fit(string $prefix, string $stem, string $suffix, int $spare = 0): string
     {
         $name = $prefix . $stem . $suffix;
-        if (self::fits($name, NameLengthUnit::Bytes)) {
+        if (strlen($name) <= self::MAX_LENGTH - $spare) {
             return $name;
         }
 
         $hash = '~' . substr(hash('sha256', $stem), 0, 8);
-        $room = self::MAX_LENGTH - strlen($prefix) - strlen($suffix) - strlen($hash);
+        $room = self::MAX_LENGTH - $spare - strlen($prefix) - strlen($suffix) - strlen($hash);
 
         return $prefix . self::cut($stem, max(0, $room), NameLengthUnit::Bytes) . $hash . $suffix;
     }
