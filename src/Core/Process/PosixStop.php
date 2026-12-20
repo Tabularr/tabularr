@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Process;
 
+use App\Config\SettingsRegistry;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\SystemMonotonicClock;
 
@@ -12,13 +13,10 @@ use App\Core\Utils\SystemMonotonicClock;
  *
  * Every wait asks whether the process still runs after one millisecond, then after two, and so on
  * up to ten, so a process that ends at once costs about a millisecond. No wait passes
- * {@see self::GRACE_SECONDS}, because a request waits for it.
+ * {@see SettingsRegistry::PROCESS_END_GRACE_SECONDS}, because a request waits for it.
  */
 final class PosixStop
 {
-    /** How long a process may take to end after a signal. */
-    public const float GRACE_SECONDS = 0.2;
-
     private const int SIGTERM = 15;
     private const int SIGKILL = 9;
 
@@ -58,7 +56,7 @@ final class PosixStop
     /** @param \Closure(): bool $isRunning */
     private static function endsInTime(\Closure $isRunning, MonotonicClock $clock): bool
     {
-        $deadline = $clock->now() + self::GRACE_SECONDS;
+        $deadline = $clock->now() + SettingsRegistry::PROCESS_END_GRACE_SECONDS;
         $pause = self::FIRST_PAUSE_MICROSECONDS;
         while ($isRunning()) {
             if ($clock->now() >= $deadline) {
