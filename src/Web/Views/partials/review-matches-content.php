@@ -199,10 +199,10 @@ $halfTips = [];
         ? [EpisodeOrderGroup::Switch->value => 'Each series here is shown by a media server in an order that does not match every file, and the server offers another order that matches every file.', EpisodeOrderGroup::Needs->value => 'Each series here is shown in an order that matches every file already, no other order the server offers matches every file, or only specials are shown wrong.']
         : [EpisodeOrderGroup::Switch->value => EpisodeOrderGroup::Switch->description(), EpisodeOrderGroup::Needs->value => EpisodeOrderGroup::Needs->description()];
     ?>
-    <?php // The heading fetches the page again when a decision or a scan changes the counts, as the Matches list does, and takes only the heading, the switch of the halves with their counts, and the pager from it, never the cards.?>
+    <?php // The heading fetches the page again when a decision or a scan changes the counts, and when the page's live updates open, as the Matches list does, and takes only the heading, the switch of the halves with their counts, and the pager from it, never the cards.?>
     <div class="pm-view-head" id="review-matches-head"
          hx-get="<?= ViewEscape::escape($query->refreshUrl()) ?>"
-         hx-trigger="<?= ViewEscape::escape(AppDestination::ReviewMatches->countEvents() . ', ' . TopbarPagesNotifier::TRIGGER) ?>"
+         hx-trigger="<?= ViewEscape::escape(AppDestination::ReviewMatches->countEvents() . ', ' . TopbarPagesNotifier::TRIGGER . ', live-updates-opened from:body') ?>"
          hx-select="#review-matches-head" hx-select-oob="#review-matches-found,#review-matches-groups,#review-matches-kinds,#review-matches-pager"
          hx-target="this" hx-swap="outerHTML" hx-sync="this:replace" hx-disinherit="*" data-live-morph>
         <div>
@@ -237,7 +237,7 @@ $halfTips = [];
 <?php else: ?>
     <div class="pm-view-head" id="review-matches-head"
          hx-get="<?= ViewEscape::escape($query->refreshUrl()) ?>"
-         hx-trigger="<?= ViewEscape::escape(AppDestination::ReviewMatches->countEvents() . ', ' . TopbarPagesNotifier::TRIGGER) ?>"
+         hx-trigger="<?= ViewEscape::escape(AppDestination::ReviewMatches->countEvents() . ', ' . TopbarPagesNotifier::TRIGGER . ', live-updates-opened from:body') ?>"
          hx-select="#review-matches-head" hx-select-oob="#review-matches-found,#review-matches-groups,#review-matches-kinds,#review-matches-pager"
          hx-target="this" hx-swap="outerHTML" hx-sync="this:replace" hx-disinherit="*" data-live-morph>
         <div>
