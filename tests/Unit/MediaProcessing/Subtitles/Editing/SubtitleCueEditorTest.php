@@ -24,6 +24,21 @@ final class SubtitleCueEditorTest extends TestCase
         . "Dialogue: 0,0:00:01.00,0:00:02.00,Sign,,0,0,0,,First line\\NSecond line\n"
         . "Dialogue: 0,0:00:03.00,0:00:04.00,Sign,,0,0,0,,Later\n";
 
+    private const string VTT = "WEBVTT - lab file\r\nKind: captions\r\n\r\nSTYLE\r\n::cue(.y) { color: yellow }\r\n\r\nREGION\r\nid:r1\r\n\r\nNOTE first note\r\n\r\n"
+        . "intro\r\n00:00:01.000 --> 00:00:03.000 line:85% align:start\r\n<v Ann>The kettle &amp; the <i>cat</i></v>\r\n\r\n"
+        . "NOTE\r\nbetween two\r\n\r\n"
+        . "00:00:02.500 --> 00:00:05.000\r\nOne <00:00:03.500>two\r\n\r\n"
+        . "3\r\n00:07.000 --> 00:09.000 region:r1\r\nTea,\r\n&nbsp;\r\nthen.\r\n\r\n"
+        . 'NOTE last';
+
+    private const string SSA = "[Script Info]\n; a note\nScriptType: v4.00\n\n[V4 Styles]\n"
+        . "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, TertiaryColour, BackColour, Bold, Italic, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, AlphaLevel, Encoding\n"
+        . "Style: Default,Arial,18,16777215,65535,65535,-2147483640,-1,0,1,3,0,2,30,30,10,0,0\n\n"
+        . "[Events]\nFormat: Marked, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+        . "Dialogue: Marked=0,0:00:01.00,0:00:03.00,Default,Ann,0000,0000,0000,, The kettle, it sings.\n"
+        . "Dialogue: Marked=0,0:00:02.00,0:00:05.00,Sign,,0000,0000,0000,!Effect,{\\i1}Harbor{\\i0}\\NGate 4\n"
+        . 'Comment: Marked=0,0:00:06.00,0:00:07.00,Default,,0000,0000,0000,,a comment';
+
     public function testTheCuesComeWithTheirKeysTimesAndText(): void
     {
         $cues = $this->editor()->cues(self::SRT, 'Show.en.srt')->getValue();
@@ -96,10 +111,131 @@ final class SubtitleCueEditorTest extends TestCase
         self::assertStringContainsString('no longer match', $result->getMessage());
     }
 
-    public function testAWebVttFileCannotBeEdited(): void
+    public function testEveryTextFormatCanBeEditedAndNoPictureFormat(): void
     {
-        self::assertFalse(SubtitleCueEditor::canEdit('vtt'));
-        self::assertTrue(SubtitleCueEditor::canEdit('ASS'));
+        foreach (['srt', 'ASS', 'ssa', 'vtt'] as $extension) {
+            self::assertTrue(SubtitleCueEditor::canEdit($extension), $extension);
+        }
+        foreach (['sup', 'idx', 'sub', 'smi'] as $extension) {
+            self::assertFalse(SubtitleCueEditor::canEdit($extension), $extension);
+        }
+    }
+
+    public function testAWebVttFileShowsItsTagsAndItsSignsAndNotItsSettings(): void
+    {
+        $cues = $this->editor()->cues(self::VTT, 'Show.en.vtt')->getValue();
+
+        self::assertSame([
+            [1000, 3000, '<v Ann>The kettle & the <i>cat</i></v>'],
+            [2500, 5000, 'One <00:00:03.500>two'],
+            [7000, 9000, "Tea,\n\nthen."],
+        ], array_map(static fn(array $cue): array => [$cue['start'], $cue['end'], $cue['text']], $cues));
+    }
+
+    public function testAWebVttFileNobodyChangedIsTheSameByteForByte(): void
+    {
+        self::assertSame(
+            ['bytes' => self::VTT, 'changed' => false],
+            $this->editor()->write(self::VTT, 'Show.en.vtt', $this->asRead(self::VTT, 'Show.en.vtt'))->getValue(),
+        );
+    }
+
+    public function testAChangedWebVttFileKeepsEverythingThePersonDidNotChange(): void
+    {
+        $cues = $this->asRead(self::VTT, 'Show.en.vtt');
+        self::assertCount(3, $cues);
+        $edited = [$cues[0], new EditedCue(2500, 5500, 'One <00:00:03.500>two & <three>', $cues[1]->from), $cues[2]];
+
+        self::assertSame(
+            str_replace(
+                "00:00:02.500 --> 00:00:05.000\r\nOne <00:00:03.500>two\r\n",
+                "00:00:02.500 --> 00:00:05.500\r\nOne <00:00:03.500>two &amp; &lt;three>\r\n",
+                self::VTT,
+            ),
+            $this->bytes(self::VTT, 'Show.en.vtt', $edited),
+        );
+    }
+
+    public function testASplitAnInsertedAndAMovedWebVttCueTakeTheSettingsAndOnlyTheFirstHalfTheIdentifier(): void
+    {
+        $cues = $this->asRead(self::VTT, 'Show.en.vtt');
+        $edited = [
+            new EditedCue(1000, 2000, '<v Ann>The kettle', $cues[0]->from),
+            new EditedCue(2000, 3000, 'the cat</v>', $cues[0]->from),
+            $cues[2],
+            new EditedCue(3500, 4000, "00:00:01.000 --> 00:00:02.000\n\nnew"),
+            // The second cue moves past the last one.
+            new EditedCue(10000, 12500, $cues[1]->text, $cues[1]->from),
+        ];
+
+        self::assertSame(
+            "WEBVTT - lab file\r\nKind: captions\r\n\r\nSTYLE\r\n::cue(.y) { color: yellow }\r\n\r\nREGION\r\nid:r1\r\n\r\nNOTE first note\r\n\r\n"
+            . "intro\r\n00:00:01.000 --> 00:00:02.000 line:85% align:start\r\n<v Ann>The kettle\r\n\r\n"
+            . "00:00:02.000 --> 00:00:03.000 line:85% align:start\r\nthe cat</v>\r\n\r\n"
+            . "00:00:03.500 --> 00:00:04.000 line:85% align:start\r\n00:00:01.000 --&gt; 00:00:02.000\r\n&nbsp;\r\nnew\r\n\r\n"
+            . "NOTE\r\nbetween two\r\n\r\n"
+            . "3\r\n00:07.000 --> 00:09.000 region:r1\r\nTea,\r\n&nbsp;\r\nthen.\r\n\r\n"
+            . "00:00:10.000 --> 00:00:12.500\r\nOne <00:00:03.500>two\r\n\r\n"
+            . 'NOTE last',
+            $this->bytes(self::VTT, 'Show.en.vtt', $edited),
+        );
+    }
+
+    public function testAMergedWebVttCueKeepsTheIdentifierAndTheSettingsOfTheFirst(): void
+    {
+        $cues = $this->asRead(self::VTT, 'Show.en.vtt');
+
+        $bytes = $this->bytes(self::VTT, 'Show.en.vtt', [new EditedCue(1000, 5000, "Both\nlines", $cues[0]->from), $cues[2]]);
+
+        self::assertStringContainsString("intro\r\n00:00:01.000 --> 00:00:05.000 line:85% align:start\r\nBoth\r\nlines\r\n\r\nNOTE\r\nbetween two\r\n\r\n3\r\n", $bytes);
+    }
+
+    public function testAWebVttFileWithCuesAndNoBlankLinesOrNoHeaderStaysReadable(): void
+    {
+        $text = "00:01.000 --> 00:02.000\nOne\n00:03.000 --> 00:04.000\nTwo";
+        $cues = $this->asRead($text, 'a.vtt');
+        self::assertCount(2, $cues);
+
+        self::assertSame(
+            "WEBVTT\n\n00:01.000 --> 00:02.000\nOne\n\n00:02.100 --> 00:02.500\nNew\n\n00:03.000 --> 00:04.000\nTwo\n\n00:05.000 --> 00:06.000\nEnd",
+            $this->bytes($text, 'a.vtt', [...$cues, new EditedCue(2100, 2500, 'New'), new EditedCue(5000, 6000, 'End')]),
+        );
+    }
+
+    public function testAWebVttFileInUtf16KeepsItsEncoding(): void
+    {
+        $text = "\xFF\xFE" . mb_convert_encoding("WEBVTT\n\n00:01.000 --> 00:02.000\nOne\n", 'UTF-16LE', 'UTF-8');
+        $cues = $this->asRead($text, 'a.vtt');
+
+        self::assertSame(
+            "\xFF\xFE" . mb_convert_encoding("WEBVTT\n\n00:01.000 --> 00:02.000\nשלום\n", 'UTF-16LE', 'UTF-8'),
+            $this->bytes($text, 'a.vtt', [new EditedCue(1000, 2000, 'שלום', $cues[0]->from)]),
+        );
+    }
+
+    public function testAnSsaFileStaysSsaWithItsOwnFieldsAndStyles(): void
+    {
+        $cues = $this->asRead(self::SSA, 'Show.en.ssa');
+        self::assertSame("{\\i1}Harbor{\\i0}\nGate 4", $cues[1]->text);
+        self::assertSame(self::SSA, $this->bytes(self::SSA, 'Show.en.ssa', $cues));
+
+        $edited = [
+            $cues[0],
+            new EditedCue(2000, 3000, "{\\i1}Harbor{\\i0}\nGate 5", $cues[1]->from),
+            new EditedCue(3000, 5000, 'Second half', $cues[1]->from),
+            $cues[2],
+            new EditedCue(6500, 6900, 'After the comment'),
+        ];
+        self::assertSame(
+            str_replace(
+                "Dialogue: Marked=0,0:00:02.00,0:00:05.00,Sign,,0000,0000,0000,!Effect,{\\i1}Harbor{\\i0}\\NGate 4\n",
+                "Dialogue: Marked=0,0:00:02.00,0:00:03.00,Sign,,0000,0000,0000,!Effect,{\\i1}Harbor{\\i0}\\NGate 5\n"
+                . "Dialogue: Marked=0,0:00:03.00,0:00:05.00,Sign,,0000,0000,0000,!Effect,Second half\n",
+                self::SSA,
+            ) . "\nDialogue: Marked=0,0:00:06.50,0:00:06.90,Sign,,0000,0000,0000,!Effect,After the comment",
+            $this->bytes(self::SSA, 'Show.en.ssa', $edited),
+            'The new cue takes the style of the last cue a player shows, not of the comment before it.',
+        );
     }
 
     /**
@@ -132,6 +268,32 @@ final class SubtitleCueEditorTest extends TestCase
             $this->editor()->write($file, 'track.ass', $this->editor()->onFileClock($shown, $file, 'track.ass', $this->asRead($shown, 'track.ass'), 599_979)->getValue())->getValue(),
             'The cues as they were shown write the track as it was.',
         );
+    }
+
+    /**
+     * A cue that ends before the video starts is on no clock the player shows, so the step never
+     * listed it, and a save keeps it. A time inside a WebVTT cue's text goes back on the file's
+     * clock with the cue.
+     */
+    public function testAWebVttTrackOnAnotherClockKeepsTheCuesBeforeItsStartAndTheTimesInsideItsText(): void
+    {
+        $file = "WEBVTT\n\n00:09:00.000 --> 00:09:01.000\nBefore\n\n00:10:01.000 --> 00:10:04.000\nOne <00:10:02.500>two\n\n00:10:05.000 --> 00:10:06.000\nLast <00:10:05.500>one\n";
+        $shown = "WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nOne <00:00:02.500>two\n\n00:00:05.000 --> 00:00:06.000\nLast <00:00:05.500>one\n";
+        $cues = $this->asRead($shown, 'track.vtt');
+        $edited = [new EditedCue(1000, 4000, 'A <00:00:02.700>two', $cues[0]->from), $cues[1]];
+
+        $onFileClock = $this->editor()->onFileClock($shown, $file, 'track.vtt', $edited, 600_000)->getValue();
+
+        self::assertSame(str_replace('One <00:10:02.500>', 'A <00:10:02.700>', $file), $this->bytes($file, 'track.vtt', $onFileClock));
+    }
+
+    /** @param list<EditedCue> $edited */
+    private function bytes(string $text, string $name, array $edited): string
+    {
+        $written = $this->editor()->write($text, $name, $edited);
+        self::assertTrue($written->isSuccess(), $written->getMessage());
+
+        return $written->getValue()['bytes'];
     }
 
     /** @return list<EditedCue> */

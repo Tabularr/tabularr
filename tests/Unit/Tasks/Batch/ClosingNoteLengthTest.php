@@ -63,6 +63,7 @@ final class ClosingNoteLengthTest extends TestCase
         'WriteNfoFiles'          => 'testWriteNfoFiles',
         'AskConnectionsToRescan' => 'testAskConnectionsToRescan',
         'CleanSubtitleFiles'     => 'testTheSubtitleTasksOfEditSubtitles',
+        'EditEmbeddedSubtitles'  => 'testTheSubtitleTasksOfEditSubtitles',
         'EditSubtitleFiles'      => 'testTheSubtitleTasksOfEditSubtitles',
         'EditSubtitleTracksInStagedFiles' => 'testTheSubtitleTasksOfEditSubtitles',
         'FixSubtitleFiles'       => 'testTheSubtitleTasksOfEditSubtitles',

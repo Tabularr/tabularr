@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\FixingPlugins;
 
+use App\MediaProcessing\Subtitles\Cues\JoinedCueText;
 use App\MediaProcessing\Subtitles\Fixing\ConsoleReportPrinter;
 use App\MediaProcessing\Subtitles\Fixing\FixReportCollector;
 use App\MediaProcessing\Subtitles\Fixing\PluginInterface;
@@ -25,8 +26,6 @@ use App\MediaProcessing\Subtitles\Fixing\SubFixerTextTools;
  */
 class RemoveOverlaps implements PluginInterface
 {
-    private const string TOP = '{\an8}';
-
     private SrtFile $srtFile;
 
     public function __construct(
@@ -72,31 +71,12 @@ class RemoveOverlaps implements PluginInterface
             $this->printer->write($this->printer->warningHeader($line, 'brown', 'black', 'Overlap removal', false, '', '', 'Merged'));
             $end = max($line->getEnd(), $next->getEnd());
             $line->absorb($next);
-            $line->setText(self::mergedText($line, $next));
+            $line->setText(JoinedCueText::of($line->getText(), $next->getText()));
             $line->setEnd($end);
             $line->setMerged(true);
             array_splice($lines, $key + 1, 1);
         }
 
         $this->srtFile->setLines($lines);
-    }
-
-    /** The two texts on one cue: the top-positioned one first, and a top tag only when both had one. */
-    private static function mergedText(SrtLine $line, SrtLine $next): string
-    {
-        $first = $line;
-        $second = $next;
-        if ($next->isAn8() && !$line->isAn8()) {
-            [$first, $second] = [$next, $line];
-        }
-        $both = $line->isAn8() && $next->isAn8();
-        $text = self::withoutTop($first->getText()) . "\n" . self::withoutTop($second->getText());
-
-        return $both ? self::TOP . $text : $text;
-    }
-
-    private static function withoutTop(string $text): string
-    {
-        return trim(str_replace(self::TOP, '', $text));
     }
 }

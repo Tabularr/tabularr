@@ -15,6 +15,7 @@ use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextExtractor;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextTrack;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextTrackKind;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\PgsTimingReader;
+use App\MediaProcessing\Subtitles\Timing\SubtitleRetimer;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
@@ -83,7 +84,7 @@ final class EmbeddedTextExtractorTest extends TestCase
         self::assertSame([
             ['mkvmerge', '-J', '/lib/Movie.mkv'],
             ['mkvextract', 'tracks', '/lib/Movie.mkv', '1:' . $out . 't1.srt', '3:' . $out . 't3.ass', '4:' . $out . 't4.sup'],
-            ['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', '/lib/Movie.mkv', '-map', '0:6', '-c:s', 'copy', $out . 't6.vtt'],
+            ['ffmpeg', '-nostdin', '-v', 'error', '-y', '-copyts', '-i', '/lib/Movie.mkv', '-map', '0:6', '-c:s', 'copy', $out . 't6.vtt'],
         ], $this->commands);
 
         self::assertEquals([
@@ -98,16 +99,19 @@ final class EmbeddedTextExtractorTest extends TestCase
     }
 
     /**
-     * 694: mkvextract writes the times an MKV holds, and the player counts from the first of them,
-     * so every track of an MKV whose clock starts far from 0, as one cut at ten minutes out of a
-     * longer recording does, is written by ffmpeg, which counts from there as the player does.
+     * mkvextract writes the times an MKV holds, and the player counts from the first of them, so for
+     * an MKV whose clock starts far from 0, as one cut at ten minutes out of a longer recording
+     * does, that start is taken off every time of its text, the times inside a WebVTT cue among
+     * them. ffmpeg takes it off a picture track.
      */
-    public function testEveryTrackOfAMatroskaVideoWhoseClockStartsFarFromZeroIsReadByFfmpeg(): void
+    public function testTheTracksOfAMatroskaVideoWhoseClockStartsFarFromZeroAreOnThePlayersClock(): void
     {
+        $this->contents['.vtt'] = "WEBVTT\n\nNOTE kept\n\n00:10:01.000 --> 00:10:03.000 line:85%\nOne <00:10:02.000>two\n";
+        $this->contents['.srt'] = "1\n00:10:01,000 --> 00:10:02,000\nHi\n";
         $this->mkvmergeJson = $this->mkvmergeTracks([
             ['id' => 0, 'type' => 'video', 'codec_id' => 'V_MPEG4/ISO/AVC', 'uid' => '1'],
             ['id' => 1, 'type' => 'subtitles', 'codec_id' => 'S_TEXT/UTF8', 'uid' => '2'],
-            ['id' => 2, 'type' => 'subtitles', 'codec_id' => 'S_TEXT/ASS', 'uid' => '3'],
+            ['id' => 2, 'type' => 'subtitles', 'codec_id' => 'S_TEXT/WEBVTT', 'uid' => '3'],
             ['id' => 3, 'type' => 'subtitles', 'codec_id' => 'S_HDMV/PGS', 'uid' => '4'],
         ]);
 
@@ -117,8 +121,11 @@ final class EmbeddedTextExtractorTest extends TestCase
         $out = $this->output . DIRECTORY_SEPARATOR;
         self::assertSame([
             ['mkvmerge', '-J', '/lib/Cut.mkv'],
-            ['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', '/lib/Cut.mkv', '-map', '0:1', '-c:s', 'copy', $out . 't1.srt', '-map', '0:2', '-c:s', 'copy', $out . 't2.ass', '-map', '0:3', '-c:s', 'copy', $out . 't3.sup'],
+            ['mkvextract', 'tracks', '/lib/Cut.mkv', '1:' . $out . 't1.srt', '2:' . $out . 't2.vtt'],
+            ['ffmpeg', '-nostdin', '-v', 'error', '-y', '-copyts', '-start_at_zero', '-i', '/lib/Cut.mkv', '-map', '0:3', '-c:s', 'copy', $out . 't3.sup'],
         ], $this->commands);
+        self::assertSame("1\n00:00:01,021 --> 00:00:02,021\nHi\n", file_get_contents($out . 't1.srt'));
+        self::assertSame("WEBVTT\n\nNOTE kept\n\n00:00:01.021 --> 00:00:03.021 line:85%\nOne <00:00:02.021>two\n", file_get_contents($out . 't2.vtt'));
     }
 
     public function testAMatroskaCopyInTheTrashKeepsTheIdsOfItsTracks(): void
@@ -316,6 +323,7 @@ final class EmbeddedTextExtractorTest extends TestCase
             new ResultHandler($logger),
             $logger,
             self::sourceProbe('{"format":{"start_time":"' . $start . '"},"streams":[{"codec_type":"video","codec_name":"h264"}]}'),
+            new SubtitleRetimer(),
             $maxImageBytes,
             $maxBytes,
         );

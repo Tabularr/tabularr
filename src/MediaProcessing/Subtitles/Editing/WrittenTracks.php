@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaProcessing\Subtitles\Editing;
+
+use App\MediaProcessing\Subtitles\Embedding\Rewrite\TrackRewrite;
+
+/**
+ * The tracks of a video whose text a person changed, each with the file the mux reads its new text
+ * from, and how many cues they hold.
+ */
+final readonly class WrittenTracks
+{
+    /**
+     * @param list<TrackRewrite> $rewrites
+     * @param list<string> $paths The files written for the mux, which the task removes after it.
+     * @param int $cues How many cues the changed tracks hold.
+     * @param int $shortened How many of them end where the next cue starts, because the video shows one cue at a time.
+     * @param int $joined How many became a part of the cue they start with, for the same reason.
+     */
+    public function __construct(
+        public array $rewrites = [],
+        public array $paths = [],
+        public int   $cues = 0,
+        public int   $shortened = 0,
+        public int   $joined = 0,
+    ) {}
+
+    public function withTrack(TrackRewrite $rewrite, ?string $path, OneCueAtATime|int $cues): self
+    {
+        return new self(
+            [...$this->rewrites, $rewrite],
+            $path === null ? $this->paths : [...$this->paths, $path],
+            $this->cues + ($cues instanceof OneCueAtATime ? count($cues->cues) : $cues),
+            $this->shortened + ($cues instanceof OneCueAtATime ? $cues->shortened : 0),
+            $this->joined + ($cues instanceof OneCueAtATime ? $cues->joined : 0),
+        );
+    }
+}

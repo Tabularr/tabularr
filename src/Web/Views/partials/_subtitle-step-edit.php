@@ -8,11 +8,12 @@ use App\Web\Config\Icon;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\FileIcon;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\Spinner;
 use App\Web\Presenters\ToggleSwitch;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
-/** @var array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, language?: string, mercureUrl?: string, cues: list<array{key: string, start: int, end: int, text: string}>} $panel */
+/** @var array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, format?: string, oneCueAtATime?: bool, language?: string, mercureUrl?: string, cues: list<array{key: string, start: int, end: int, text: string}>} $panel */
 /** @var string|null $cspNonce */
 // The editor in app/subtitle-step-edit draws the cue table from the cues below, and draws the
 // person's own list over them when the page holds one.
@@ -40,7 +41,7 @@ $ready = $panel['state'] === 'ready';
                 <?php endif; ?>
             </div>
             <?php if ($ready): ?>
-                <script nonce="<?= ViewEscape::escape(Cast::toString($cspNonce ?? '')) ?>" type="application/json" data-edit-cues data-key="<?= ViewEscape::escape($panel['focus']) ?>"><?= ViewEscape::jsonElement($panel['cues']) ?></script>
+                <script nonce="<?= ViewEscape::escape(Cast::toString($cspNonce ?? '')) ?>" type="application/json" data-edit-cues<?= ($panel['oneCueAtATime'] ?? false) ? ' data-one-cue-at-a-time' : '' ?> data-format="<?= ViewEscape::escape($panel['format'] ?? '') ?>" data-key="<?= ViewEscape::escape($panel['focus']) ?>"><?= ViewEscape::jsonElement($panel['cues']) ?></script>
                 <div class="sm-vl-notes" data-edit-warnings aria-live="polite"></div>
                 <?php
                 // The buttons act on the cues, so they are the step's controls, as those of Basic Sync
@@ -110,7 +111,13 @@ $ready = $panel['state'] === 'ready';
                 <div class="sm-vl-side"></div>
             <?php endif; ?>
             <div class="sm-step-scroll sm-vl-cues sm-edit-cues" data-edit-table>
-                <?php if (!$ready): ?>
+                <?php if ($panel['state'] === 'pending'): ?>
+                    <?= EmptyState::open(small: true, attributes: ['role' => 'status', 'data-step-pending' => true, 'data-video-id' => (string) (int) $panel['videoId'], 'data-mercure-url' => $panel['mercureUrl'] ?? '']) ?>
+                        <?= Spinner::html() ?>
+                        <span>The video's subtitles are being read. The cues appear when they are ready.</span>
+                        <button type="button" class="btn btn--sm" data-recheck="subtitle-step" data-action="subtitles.step-refresh"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Check Again</button>
+                    <?= EmptyState::close() ?>
+                <?php elseif (!$ready): ?>
                     <?= EmptyState::open(small: true, error: $panel['reason'] !== '', tag: 'p') ?><?= OptionName::marked($panel['reason'] !== '' ? $panel['reason'] : 'The subtitle could not be read.') ?><?= EmptyState::close('p') ?>
                 <?php endif; ?>
             </div>

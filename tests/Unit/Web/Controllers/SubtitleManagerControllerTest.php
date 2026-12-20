@@ -94,7 +94,7 @@ final class SubtitleManagerControllerTest extends TestCase
         self::assertStringContainsString('<span class="sm-lg" data-col="language" title="English" data-title-value>English</span>', $html);
         self::assertStringNotContainsString('sm-lc sm-lc--plain', $html);
         self::assertStringContainsString('data-subtitle-action="clean"', $html);
-        self::assertStringContainsString('data-refuse="edit:0 convert:1 cover:2 embed:3"', $html, 'The embedded SRT track cannot be edited in the Edit step, converted, covered, or embedded again.');
+        self::assertStringContainsString('data-refuse="convert:0 cover:1 embed:2"', $html, 'The embedded SRT track cannot be converted, covered, or embedded again, and the Edit step edits it.');
         self::assertStringContainsString('data-refuse="extract:0"', $html, 'The external file cannot be extracted.');
         self::assertStringContainsString('data-subtitle-action="convert"', $html);
         self::assertStringContainsString('data-subtitle-action="extract"', $html);

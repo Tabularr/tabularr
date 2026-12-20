@@ -18,6 +18,7 @@ use App\MediaProcessing\Metadata\VersionTagStyleFactory;
 use App\MediaProcessing\Metadata\VersionTagWrap;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
+use App\Streaming\HlsSessionStopper;
 use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Staging\JoinedInstallUndo;
 use App\Tasks\Staging\StagedFile;
@@ -206,6 +207,7 @@ final class JoinInstallStoppedTest extends TestCase
             $transfer,
             new LedgeredOutputTempPaths('unused'),
             $policy,
+            self::createStub(HlsSessionStopper::class),
         );
 
         return new StagedOutputInstaller($transfer, OutputTempPaths::alwaysReturning('/unused'), $resultHandler, $logger, $fileInstaller, $policy, $this->undo($transfer));

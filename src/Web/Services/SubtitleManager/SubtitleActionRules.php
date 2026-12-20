@@ -44,9 +44,12 @@ final class SubtitleActionRules
 
     public const string FIX_FORMAT = 'Fix reads SRT subtitles only.';
 
-    public const string EDIT_EMBEDDED = 'An embedded track can\'t be edited here yet. Extract it to a file to edit it.';
+    /** The same sentence step 2 gives, from the gates the Apply asks. */
+    public const string EDIT_FORMAT = SubtitleApplyGates::EDIT_FORMAT;
 
-    public const string EDIT_FORMAT = 'Edit reads SRT and ASS files only.';
+    public const string EDIT_CONTAINER = 'Edit writes a track only into an MKV, MP4, M4V, or MOV video. Run ' . NameMark::OPEN . 'Convert to MKV' . NameMark::CLOSE . ' on this video, and then edit the track.';
+
+    public const string EDIT_CONTAINER_NOT_CONVERTIBLE = 'Edit writes a track only into an MKV, MP4, M4V, or MOV video, and this video cannot be converted to MKV. Edit a subtitle file beside it instead.';
 
     public const string SYNC_FORMAT = NameMark::OPEN . 'Basic Sync' . NameMark::CLOSE . ' reads SRT, WebVTT, ASS, and SSA files and SRT tracks only.';
 
@@ -159,15 +162,17 @@ final class SubtitleActionRules
     }
 
     /**
-     * Edit rewrites an external SRT or ASS file, and of the tracks inside a video only a track a run
-     * wrote into a copy that waits in Staged Files.
+     * Edit writes a text subtitle in its own format, beside a video or inside one whose container the
+     * rewrite service supports. The refusal of another container says how to edit the track after all.
      */
     private function edit(SubtitleSource $source): string
     {
         return match (true) {
             $source->isImageBased() => self::IMAGE_BASED,
-            !$source->isExternal() && !$source->isWaitingTrack() => self::EDIT_EMBEDDED,
-            !$source->format->canClean() => self::EDIT_FORMAT,
+            !$source->format->canEdit() => self::EDIT_FORMAT,
+            !$source->isExternal() && ContainerFormat::fromExtension(self::videoExtension($source)) === null => TrackEditConversion::isConvertible($source->path)
+                ? self::EDIT_CONTAINER
+                : self::EDIT_CONTAINER_NOT_CONVERTIBLE,
             default => '',
         };
     }

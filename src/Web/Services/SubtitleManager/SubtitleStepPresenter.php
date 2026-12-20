@@ -429,7 +429,14 @@ final readonly class SubtitleStepPresenter
                 : 'Nothing can be ' . $action->pastParticiple() . '. Check a subtitle on the left.';
         }
 
-        return count($parts) === 1 ? 'Runs ' . $parts[0] . '.' : 'Runs two tasks: ' . implode(' and ', $parts) . '.';
+        $many = match (count($parts)) {
+            1       => '',
+            2       => 'two tasks: ',
+            3       => 'three tasks: ',
+            default => CountFormatter::format(count($parts)) . ' tasks: ',
+        };
+
+        return 'Runs ' . $many . ListWords::joined($parts) . '.';
     }
 
     /**
