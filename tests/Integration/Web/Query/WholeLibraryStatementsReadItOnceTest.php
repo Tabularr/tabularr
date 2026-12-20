@@ -32,7 +32,7 @@ use Tests\Support\DeclaredCatalogs;
  * many times the rows. One that searches the other rows of a title, a folder, or an identity for each
  * row visits more. The count is a count of rows, so it does not move with the machine's load. Every
  * rollup and every calculated field is read from the catalog, so a new one is covered without being
- * named here.
+ * named here. A page's read of a rollup is held to more: it visits no more rows in a larger library.
  */
 final class WholeLibraryStatementsReadItOnceTest extends TestCase
 {
@@ -84,6 +84,19 @@ final class WholeLibraryStatementsReadItOnceTest extends TestCase
         self::assertNotNull($statements);
 
         $this->assertReadsTheLibraryOnce('The rollup ' . $key, new BuiltQuery($statements['select'], []));
+    }
+
+    /** A page reads a rollup for its own files, so a library of more titles adds no row to the read. */
+    #[DataProvider('rollups')]
+    public function testAPageReadsARollupOfItsOwnFilesAlone(string $key): void
+    {
+        $page = CalculatedFieldCatalog::pageJoins([$key], 'SELECT id FROM main.media_files WHERE id < 10');
+        $sql = 'WITH ' . implode(', ', $page['with']) . ' SELECT * FROM calc_page_' . $key;
+        $small = self::library([])->visits($sql);
+        $grown = self::library(['titles' => GrowingLibrary::AXES['titles'] * self::GROWTH])->visits($sql);
+
+        self::assertGreaterThan(0, $small);
+        self::assertLessThanOrEqual($small * self::SLACK, $grown, 'A page reads ' . $key . ' for files it does not show: ' . $sql);
     }
 
     /** The field with its rollup written into the statement, which a request reads when the rollup could not be stored. */

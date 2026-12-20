@@ -267,7 +267,7 @@ final class GrowingLibrary
         $id = ++$this->id;
         $name ??= (string) $id;
         $deleted = $gone ? "'2026-01-02 00:00:00', 'missing'" : 'NULL, NULL';
-        $hash = $id % 2;
+        $hash = $folder . ' ' . $id % 2;
         $this->exec('INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, edge_hash, created_at, deleted_at, deleted_reason) VALUES ('
             . "{$id}, {$line}, '{$folder}/{$name}.{$extension}', '{$name}.{$extension}', '{$extension}', 1000, 1, 'h{$hash}', " . self::NOW . ", {$deleted})");
         $this->exec('INSERT INTO mediainfo_general_tracks (media_file_id, source_mtime, source_size, duration, overall_bit_rate, video_count, audio_count, text_count, created_at, updated_at) VALUES ('

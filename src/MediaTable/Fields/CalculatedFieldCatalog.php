@@ -286,6 +286,13 @@ final class CalculatedFieldCatalog
     /** Every item with its title, kind, and identity key, {@see SameIdentitySql::keyedItems()}. */
     private const string KEYED_ITEMS = '{{KEYED_ITEMS}}';
 
+    /**
+     * Where a rollup of two groupings takes its `scope`, in the inner one, because SQLite carries a
+     * condition that names a page's files with a subquery through no grouping and would build every
+     * group of the library for each page. A rollup without it takes its scope before its last grouping.
+     */
+    private const string SCOPE = '{{SCOPE}}';
+
     /** The placeholder for the test that a file sits in a disc folder below its title path, which {@see FilmFileRoleParser} spells. */
     private const string IN_DISC_FOLDER = '{{IN_DISC_FOLDER}}';
 
@@ -472,8 +479,9 @@ final class CalculatedFieldCatalog
         // A title's running time is the sum over its identities of each one's longest video, so
         // two versions or two copies of a film count once and the parts of one add up. Each copy
         // has an item of its own, so the longest video is taken over the items of one identity
-        // key. An extra is not the title's running time and is left out. The scope names the
-        // title, which SQLite pushes down through both groupings to the items it reads.
+        // key. An extra is not the title's running time and is left out.
+        // The plus keeps SQLite from seeking the lines of no extra, which are nearly all of them,
+        // where a page asks for its own titles.
         'title_runtime'       => [
             'alias' => 'ctr',
             'sql'   => "(SELECT mi_c.title_id AS title_id, SUM(mi_c.duration) AS total_duration
@@ -481,12 +489,12 @@ final class CalculatedFieldCatalog
                                  FROM ({{KEYED_ITEMS}}) ki_c
                                  JOIN media_files mf_c ON mf_c.media_item_id = ki_c.id AND mf_c.deleted_at IS NULL
                                  JOIN mediainfo_general_tracks mg_c ON mg_c.media_file_id = mf_c.id
-                                WHERE ki_c.extra_id IS NULL
+                                WHERE +ki_c.extra_id IS NULL AND {{SCOPE}}
                                 GROUP BY ki_c.title_id, ki_c.identity_key) mi_c
                          GROUP BY mi_c.title_id)",
             'on'    => 'ctr.title_id = mi.media_title_id',
             'needs' => 'media_items',
-            'scope' => 'mi_c.title_id = mi.media_title_id',
+            'scope' => 'ki_c.title_id = mi.media_title_id',
         ],
         // A title's items are its identities, so two copies of an episode count once.
         'title_items'         => [
@@ -1612,9 +1620,13 @@ final class CalculatedFieldCatalog
      */
     private static function scopedDerivedSelect(array $table): string
     {
-        $sql = self::collapse($table['page'] ?? $table['sql']);
+        $declared = $table['page'] ?? $table['sql'];
+        $sql = self::collapse(str_replace(self::SCOPE, $table['scope'], $declared));
         if (str_starts_with($sql, '(') && str_ends_with($sql, ')')) {
             $sql = substr($sql, 1, -1);
+        }
+        if (str_contains($declared, self::SCOPE)) {
+            return $sql;
         }
 
         $groupByPosition = strrpos($sql, ' GROUP BY ');
@@ -1671,6 +1683,7 @@ final class CalculatedFieldCatalog
         }
 
         return strtr($collapsed, [
+            ' AND ' . self::SCOPE => '',
             self::CARRIES_NO_MEDIA => self::carriesNoMediaSql(),
             self::COUNTED_FILE_CARRIES_MEDIA => self::carriesMediaSql('mf_c'),
             self::MOVIE_TITLE_KIND => "'" . MediaKind::Movie->titleKind() . "'",
