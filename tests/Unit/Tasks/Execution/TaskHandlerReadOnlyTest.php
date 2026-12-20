@@ -110,6 +110,7 @@ final class TaskHandlerReadOnlyTest extends TestCase
         $this->queueRepo->method('countRunningByTaskKey')->willReturn(Result::successWithInt(0));
         $this->queueRepo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
         $this->queueRepo->method('hasActiveJobForPath')->willReturn(Result::successWithBool(false));
+        $this->queueRepo->method('hasActiveJobForAnyPath')->willReturn(Result::successWithBool(false));
         $this->queueRepo->method('findQueuedDuplicateJob')->willReturn(Result::successWithInt(0));
         $this->gate->method('allTaskKeys')->willReturn([TaskKeys::of(ConvertToMkv::class)]);
         $this->gate->method('claimNextEligible')->willReturn(null);

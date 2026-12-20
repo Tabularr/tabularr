@@ -7,6 +7,7 @@ namespace Tests\Unit\Tasks\Execution;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Config\Loading\ConfigSettingsHydrator;
+use App\Config\SettingsRegistry;
 use App\Core\Cache\VersionedCache;
 use App\Core\Database\ReplaceableDatabase;
 use App\Core\Diagnostics\HostResources;
@@ -66,6 +67,9 @@ final class TaskWorkerServiceTest extends TestCase
 
     /** The failure cause the captured markFinished call carried. */
     private ?FailureCause $markFinishedCause = null;
+
+    /** PHP's memory limit at the first read of a job. */
+    private ?string $memoryLimitAtRead = null;
 
     /** @var string Captured terminal emit message. */
     private string $emittedMessage = '';
@@ -292,7 +296,8 @@ final class TaskWorkerServiceTest extends TestCase
             new \App\Core\Progress\Stage('read', 'Read files', \App\Core\Progress\StageState::Done, 30, 30),
             new \App\Core\Progress\Stage('process', 'Process files', \App\Core\Progress\StageState::Pending),
         ]), '', LogLevel::Debug));
-        $repo->method('getById')->willReturnCallback(static function (int $id) use ($row, &$endedStatus): Result {
+        $repo->method('getById')->willReturnCallback(function (int $id) use ($row, &$endedStatus): Result {
+            $this->memoryLimitAtRead ??= (string) ini_get('memory_limit');
             $read = self::assertSucceeded(TaskJob::fromRow(['id' => $id, 'status' => $endedStatus[$id] ?? 'running'] + $row));
 
             return Result::successWithObject($read, '', LogLevel::Debug);
@@ -605,6 +610,23 @@ final class TaskWorkerServiceTest extends TestCase
         self::assertSucceeded($this->runWithExecuteResult(Result::success('', LogLevel::Debug), queuedJobGate: $gate, taskHandler: $handler));
 
         self::assertSame(2, count(array_keys($this->callOrder, 'execute', true)));
+    }
+
+    /**
+     * The read of a job decodes its whole plan, and the plan of a move of 50,273 files does not fit
+     * in PHP's own limit of 128 MB, so the worker takes its own limit before it reads the job.
+     */
+    public function testTheWorkerRaisesItsMemoryLimitBeforeItReadsTheJob(): void
+    {
+        $before = (string) ini_get('memory_limit');
+        ini_set('memory_limit', '512M');
+        try {
+            self::assertSucceeded($this->runWithExecuteResult(Result::success('', LogLevel::Debug)));
+        } finally {
+            ini_set('memory_limit', $before);
+        }
+
+        self::assertSame(SettingsRegistry::TASK_WORKER_MEMORY_LIMIT_DEFAULT_MB . 'M', $this->memoryLimitAtRead);
     }
 
     /**

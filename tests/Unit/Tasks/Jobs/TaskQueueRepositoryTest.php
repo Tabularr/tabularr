@@ -616,6 +616,34 @@ final class TaskQueueRepositoryTest extends TestCase
         $this->assertTrue($runningBlocks->getValue());
     }
 
+    /** A launch of many files asks once for all of them, in place of one read of the runs per file. */
+    public function testManyPathsAreAskedAboutInOneRead(): void
+    {
+        $key = TaskKeys::of(CleanSubtitleFiles::class);
+        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json) VALUES
+            (87, '" . $key . "', 'running', '" . json_encode(['/media/show/ep1.mkv', '/media/show/Season 02']) . "'),
+            (88, '" . $key . "', 'queued', '" . json_encode(['/media/show/ep2.mkv']) . "'),
+            (89, '" . $key . "', 'completed', '" . json_encode(['/media/show/ep3.mkv']) . "'),
+            (90, 'read-only-task', 'running', '" . json_encode(['/media/show/ep4.mkv']) . "')");
+
+        $active = fn(array $paths): bool => self::assertSucceeded($this->repo->hasActiveJobForAnyPath($paths, [$key]));
+
+        self::assertTrue($active(['/media/show/ep9.mkv', '/media/SHOW/ep1.mkv/']), 'a running job names one of the files, under another spelling');
+        self::assertTrue($active(['/media/show/ep9.mkv', '/media/show/ep2.mkv']), 'a queued job names one of them');
+        self::assertFalse($active(['/media/show/ep3.mkv', '/media/show/ep4.mkv', '', '/media/show/Season 02/ep1.mkv']), 'a finished job, a task not asked about, a blank path, and a folder above a file hold none');
+        self::assertFalse($active([]));
+        self::assertFalse(self::assertSucceeded($this->repo->hasActiveJobForAnyPath(['/media/show/ep1.mkv'], [])), 'no task is asked about');
+    }
+
+    /** A waiting scan names its folders in their own table, and it holds them as any job holds its targets. */
+    public function testManyPathsAreAskedAboutTheFoldersAWaitingScanHolds(): void
+    {
+        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json) VALUES (91, 'scan-key', 'queued', '[]')");
+        $this->db->exec("INSERT INTO scan_owed_folders (job_id, folder, source, written_seq, written_at) VALUES (91, '/media/show', 'manual', 1, '2026-12-19 00:00:00')");
+
+        self::assertTrue(self::assertSucceeded($this->repo->hasActiveJobForAnyPath(['/media/other', '/media/show'], ['scan-key'])));
+    }
+
     public function testExclusivityExcludesTheJobsOwnId(): void
     {
         $file = '/media/c.mkv';

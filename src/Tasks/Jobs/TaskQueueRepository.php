@@ -819,8 +819,63 @@ class TaskQueueRepository
      */
     public function hasActiveJobForPath(string $path, ?array $taskKeys = null, ?array $excludeJobIds = null, bool $runningOnly = false, bool $exactPathMatch = false, bool $onDisk = false): Result
     {
-        $statuses = '(' . JobLifecycle::activeSqlList(includeQueued: !$runningOnly) . ')';
-        $sql = 'SELECT ' . TaskJobRepository::JOB_COLUMNS . " FROM jobs WHERE status IN $statuses";
+        // A check for the same file reads only the paths that may name it, so a queue of thousands
+        // costs little. A check for a folder and what is inside it reads them all.
+        $naming = match (true) {
+            !$exactPathMatch || PathNormalizer::isBlank($path) => null,
+            $onDisk                                            => $this->namingMatch($this->sameFile->key($path), ':naming_key'),
+            default                                            => $this->namingMatch(PathHolds::waitKey($path), ':naming_key', waitKey: true),
+        };
+        $wanted = PathHolds::waitKey($path);
+
+        return $this->anyActiveTarget($taskKeys, $excludeJobIds, $runningOnly, $naming, function (string $candidatePath) use ($path, $wanted, $onDisk, $exactPathMatch): bool {
+            $held = PathHolds::waitKey($candidatePath);
+
+            // Exact-path mode asks about the one file, as a launch does of the queued
+            // jobs that may already cover it. Overlap mode, the default, also treats a
+            // folder and a file under it as a conflict.
+            return $wanted !== '' && $held !== '' && match (true) {
+                $onDisk && $exactPathMatch => $this->sameFile->isOne($path, $candidatePath),
+                $onDisk                    => $this->sameFile->holds($candidatePath, $path) || $this->sameFile->holds($path, $candidatePath),
+                $exactPathMatch            => $wanted === $held,
+                default                    => $wanted === $held || str_starts_with($wanted, $held . '/') || str_starts_with($held, $wanted . '/'),
+            };
+        });
+    }
+
+    /**
+     * Whether a queued or running job targets any of the paths, compared as {@see hasActiveJobForPath()}
+     * compares one path with exact matching. The jobs are read once for all of the paths, because a launch
+     * can name tens of thousands of files, and a read for each of them takes minutes.
+     *
+     * @param list<string> $paths
+     * @param list<string> $taskKeys
+     * @return Result<bool>
+     */
+    public function hasActiveJobForAnyPath(array $paths, array $taskKeys): Result
+    {
+        $wanted = [];
+        foreach ($paths as $path) {
+            $wanted[PathHolds::waitKey($path)] = true;
+        }
+        unset($wanted['']);
+
+        return $this->anyActiveTarget($taskKeys, null, false, null, static fn(string $candidatePath): bool => isset($wanted[PathHolds::waitKey($candidatePath)]));
+    }
+
+    /**
+     * Whether `$holds` is true of a path an active job targets. Only the paths are read, never the jobs'
+     * plans, because the plan of a move of tens of thousands of files takes over 100 MB once decoded.
+     *
+     * @param string[]|null $taskKeys
+     * @param int[]|null $excludeJobIds
+     * @param array{string, array<string, array{string, int}>}|null $naming A condition on `t.value` with its bindings, as {@see namingMatch()} gives it.
+     * @param callable(string): bool $holds
+     * @return Result<bool>
+     */
+    private function anyActiveTarget(?array $taskKeys, ?array $excludeJobIds, bool $runningOnly, ?array $naming, callable $holds): Result
+    {
+        $where = 'jobs.status IN (' . JobLifecycle::activeSqlList(includeQueued: !$runningOnly) . ')';
         $params = [];
         if (is_array($taskKeys)) {
             $normalizedIds = array_values(array_filter(array_map(static fn($id): string => trim((string) $id), $taskKeys), static fn(string $id): bool => $id !== ''));
@@ -833,7 +888,7 @@ class TaskQueueRepository
                 $placeholders[] = $key;
                 $params[$key] = [$id, SQLITE3_TEXT];
             }
-            $sql .= ' AND task_key IN (' . implode(', ', $placeholders) . ')';
+            $where .= ' AND jobs.task_key IN (' . implode(', ', $placeholders) . ')';
         }
 
         if (is_array($excludeJobIds)) {
@@ -841,55 +896,29 @@ class TaskQueueRepository
             if ($normalizedExcludeIds !== []) {
                 $in = SqlFragment::placeholders($normalizedExcludeIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
                 $params += $in->bindings;
-                $sql .= ' AND id NOT IN (' . $in->sql . ')';
+                $where .= ' AND jobs.id NOT IN (' . $in->sql . ')';
             }
         }
-        // A check for the same file reads only the jobs that may name it, so a queue of thousands
-        // keeps no job out of the window. A check for a folder and what is inside it reads them all.
-        if ($exactPathMatch && !PathNormalizer::isBlank($path)) {
-            [$naming, $namingParams] = $onDisk
-                ? $this->namingCondition($this->sameFile->key($path), ':naming_key')
-                : $this->namingCondition(PathHolds::waitKey($path), ':naming_key', waitKey: true);
-            $sql .= ' AND ' . $naming;
-            $params += $namingParams;
+        // A queued scan whose folders wait in scan_owed_folders names them there.
+        $sql = 'SELECT value FROM (SELECT j.value AS value FROM jobs, json_each(jobs.target_paths_json) j WHERE ' . $where
+            . ' UNION ALL SELECT o.folder AS value FROM jobs JOIN scan_owed_folders o ON o.job_id = jobs.id WHERE ' . $where . ') t';
+        if ($naming !== null) {
+            $sql .= ' WHERE ' . $naming[0];
+            $params += $naming[1];
         }
-        $sql .= ' ORDER BY id DESC LIMIT 500';
 
+        $held = false;
         /* sql-identifier: the WHERE is a literal predicate list built above, with every value bound */
-        $fetchResult = $this->sqliteStatementRunner->fetchAll($sql, $params, 'hasActiveJobForPath', LogCategory::forClass(self::class));
+        $read = $this->sqliteStatementRunner->fetchUntil($sql, $params, 'anyActiveTarget', static function (array $row) use ($holds, &$held): bool {
+            $held = $holds(RowCast::string($row['value'] ?? ''));
 
-        if ($fetchResult->isFailure()) {
-            return $fetchResult;
+            return !$held;
+        }, LogCategory::forClass(self::class));
+        if ($read->isFailure()) {
+            return $read;
         }
 
-        $wanted = PathHolds::waitKey($path);
-        foreach ($fetchResult->getValue() as $row) {
-            $decoded = $this->readJob($row, __METHOD__);
-            if ($decoded->isFailure()) {
-                return $decoded;
-            }
-            $job = $decoded->getValue();
-            foreach ($job->targetPaths as $candidatePath) {
-                $held = PathHolds::waitKey($candidatePath);
-                if ($wanted === '' || $held === '') {
-                    continue;
-                }
-                // Exact-path mode asks about the one file, as a launch does of the queued
-                // jobs that may already cover it. Overlap mode, the default, also treats a
-                // folder and a file under it as a conflict.
-                $conflicts = match (true) {
-                    $onDisk && $exactPathMatch => $this->sameFile->isOne($path, $candidatePath),
-                    $onDisk                    => $this->sameFile->holds($candidatePath, $path) || $this->sameFile->holds($path, $candidatePath),
-                    $exactPathMatch            => $wanted === $held,
-                    default                    => $wanted === $held || str_starts_with($wanted, $held . '/') || str_starts_with($held, $wanted . '/'),
-                };
-                if ($conflicts) {
-                    return Result::successWithBool(true, 'Active path check completed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-                }
-            }
-        }
-
-        return Result::successWithBool(false, 'Active path check completed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithBool($held, 'Active path check completed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -1895,6 +1924,23 @@ class TaskQueueRepository
      */
     private function namingCondition(string $key, string $param, bool $waitKey = false): array
     {
+        [$match, $bindings] = $this->namingMatch($key, $param, $waitKey);
+
+        return [
+            // A queued scan whose folders wait in scan_owed_folders names them there.
+            'EXISTS (SELECT 1 FROM (SELECT value FROM json_each(jobs.target_paths_json)'
+                . ' UNION ALL SELECT folder AS value FROM scan_owed_folders WHERE job_id = jobs.id) t WHERE ' . $match . ')',
+            $bindings,
+        ];
+    }
+
+    /**
+     * The same condition on one target path, read as `t.value`.
+     *
+     * @return array{string, array<string, array{string, int}>}
+     */
+    private function namingMatch(string $key, string $param, bool $waitKey = false): array
+    {
         $stored = $waitKey
             ? "lower(rtrim(trim(replace(t.value, char(92), '/')), '/'))"
             : "rtrim(replace(t.value, char(92), '/'), '/')";
@@ -1902,12 +1948,7 @@ class TaskQueueRepository
             ? '(' . ($waitKey ? $stored : 'lower(' . $stored . ')') . ' = ' . $param . " OR t.value GLOB '*[^ -~]*')"
             : $stored . ' = ' . $param;
 
-        return [
-            // A queued scan whose folders wait in scan_owed_folders names them there.
-            'EXISTS (SELECT 1 FROM (SELECT value FROM json_each(jobs.target_paths_json)'
-                . ' UNION ALL SELECT folder AS value FROM scan_owed_folders WHERE job_id = jobs.id) t WHERE ' . $match . ')',
-            [$param => [$key, SQLITE3_TEXT]],
-        ];
+        return [$match, [$param => [$key, SQLITE3_TEXT]]];
     }
 
     /**

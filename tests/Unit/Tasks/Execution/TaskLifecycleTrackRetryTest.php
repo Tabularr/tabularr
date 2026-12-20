@@ -214,6 +214,7 @@ final class TaskLifecycleTrackRetryTest extends TestCase
         $lifecycle->method('createJob')->willReturnCallback($this->recordQueuedJob(...));
         $queue = self::createStub(TaskQueueRepository::class);
         $queue->method('hasActiveJobForPath')->willReturn(Result::successWithBool(false));
+        $queue->method('hasActiveJobForAnyPath')->willReturn(Result::successWithBool(false));
         $queue->method('countRunningByTaskKey')->willReturn(Result::successWithInt(0));
         $queue->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
         $gate = self::createStub(QueuedJobGate::class);
