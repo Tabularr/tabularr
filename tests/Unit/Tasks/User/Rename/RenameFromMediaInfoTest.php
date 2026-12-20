@@ -15,6 +15,7 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Rename\SidecarFiles;
 use App\MediaInfo\Services\MediaInfoService;
+use App\MediaManager\FileRecords\RenamedFilePlace;
 use App\MediaManager\Models\MediaManagerReleaseSelection;
 use App\MediaManager\Models\RenamedFileQuality;
 use App\MediaManager\RenamedFileQualities;
@@ -25,12 +26,10 @@ use App\MediaProcessing\Metadata\VersionTagStyle;
 use App\MediaProcessing\Metadata\VersionTagStyleFactory;
 use App\MediaProcessing\Metadata\VersionTagWrap;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
-use App\Tasks\Batch\Processors\StoppedSidecarMoves;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\TaskRunOptions;
-use App\Tasks\Results\TaskResultRepository;
 use App\Tasks\User\Rename\AudioLanguageTag;
 use App\Tasks\User\Rename\RenameFromMediaInfo;
 use PHPUnit\Framework\TestCase;
@@ -39,6 +38,7 @@ use Tests\Support\FileTransferFactory;
 use Tests\Support\Library\OwedSidecarMovesFactory;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\MediaInfo\SizedMediaInfoRecords;
+use Tests\Support\MediaManager\ChecksKeptFileRecords;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -51,7 +51,9 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  */
 final class RenameFromMediaInfoTest extends TestCase
 {
+    use \Tests\Support\Library\FinishesStoppedRenames;
     use \Tests\Support\Tasks\GuardsTemporaryTransfers;
+    use ChecksKeptFileRecords;
 
     use CreatesTemporaryDirectories;
     use \Tests\Support\Tasks\ProvidesDeniedMutationClaim;
@@ -523,10 +525,7 @@ final class RenameFromMediaInfoTest extends TestCase
 
         // The worker that wrote the row is gone, as one a person ends is.
         self::assertTrue($owed->db->exec('UPDATE owed_sidecar_moves SET worker_pid = 0'));
-        $results = self::createStub(TaskResultRepository::class);
-        $results->method('groupListItemsStartingWith')->willReturn(Result::successWithArray([]));
-        $logger = new SpyLogger();
-        $moved = (new StoppedSidecarMoves($owed->repository, FileTransferFactory::sidecarFiles(), FileTransferFactory::sameDevice(), $results, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class), new ResultHandler($logger), $logger, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveUpdates::class), (new \Tests\Support\Library\OwedNameTradesFactory())->stopped(self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class))))->finish();
+        $moved = self::followed(self::stoppedRenames($owed->repository)->finish());
 
         self::assertSame(3, $moved);
         foreach (['-thumb.jpg', '.en.srt', '.nfo'] as $suffix) {
@@ -696,6 +695,7 @@ final class RenameFromMediaInfoTest extends TestCase
             FileTransferFactory::renamedNameFitter(),
             new AudioLanguageTag(new LanguageUtils()),
             $this->fileQualities ?? self::createStub(RenamedFileQualities::class),
+            $this->fileRecords(),
         );
 
         $file = new TaskRunFile($path);
@@ -730,5 +730,14 @@ final class RenameFromMediaInfoTest extends TestCase
         ));
 
         return $factory;
+    }
+
+    public function testWhatTheMediaManagerRecordsForAFileIsKeptBeforeItsRename(): void
+    {
+        $dir = $this->createTemporaryDirectory('rename-mediainfo-records');
+        $source = $dir . '/Movie [x264][1080p].mkv';
+        file_put_contents($source, 'video');
+
+        $this->assertRecordsAreKeptBeforeTheRename([$source => $dir . '/Movie [x265][1080p].mkv'], RenamedFilePlace::Named, fn() => $this->rename($source, 'hevc', '1080p', false));
     }
 }

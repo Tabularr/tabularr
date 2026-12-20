@@ -18,16 +18,15 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Rename\OwedSidecarMoveRepository;
 use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\SidecarFiles;
+use App\MediaManager\FileRecords\RenamedFilePlace;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
 use App\Tasks\Batch\Models\BatchContext;
-use App\Tasks\Batch\Processors\StoppedSidecarMoves;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportTagTone;
 use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\TaskRunOptions;
-use App\Tasks\Results\TaskResultRepository;
 use App\Tasks\User\Rename\ShortenFilenames;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -36,6 +35,8 @@ use Tests\Support\FileTransferFactory;
 use Tests\Support\Library\OwedSidecarMovesFactory;
 use Tests\Support\LibraryPathGuardFactory;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\MediaManager\ChecksKeptFileRecords;
+use Tests\Support\MediaManager\RecordingFileRecords;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -48,7 +49,9 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  */
 final class ShortenFilenamesTest extends TestCase
 {
+    use \Tests\Support\Library\FinishesStoppedRenames;
     use \Tests\Support\Tasks\StubsTitleFolderShortening;
+    use ChecksKeptFileRecords;
 
     use \Tests\Support\Tasks\GuardsTemporaryTransfers;
 
@@ -213,10 +216,7 @@ final class ShortenFilenamesTest extends TestCase
 
         // The worker that wrote the row is gone, as one a person ends is.
         self::assertTrue($owed->db->exec('UPDATE owed_sidecar_moves SET worker_pid = 0'));
-        $results = self::createStub(TaskResultRepository::class);
-        $results->method('groupListItemsStartingWith')->willReturn(Result::successWithArray([]));
-        $logger = new SpyLogger();
-        $moved = (new StoppedSidecarMoves($owed->repository, FileTransferFactory::sidecarFiles(), FileTransferFactory::sameDevice(), $results, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class), new ResultHandler($logger), $logger, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveUpdates::class), (new \Tests\Support\Library\OwedNameTradesFactory())->stopped(self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class))))->finish();
+        $moved = self::followed(self::stoppedRenames($owed->repository)->finish());
 
         $newStem = $dir . '/' . substr($video[0], 0, -4);
         self::assertSame(4, $moved);
@@ -248,12 +248,9 @@ final class ShortenFilenamesTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertFileExists($stem . '.en.srt', 'the held subtitle kept its name');
         self::assertSame(1, $owed->count(), 'its move waits for the next run');
-        $results = self::createStub(TaskResultRepository::class);
-        $results->method('groupListItemsStartingWith')->willReturn(Result::successWithArray([]));
-        $logger = new SpyLogger();
-        $moved = (new StoppedSidecarMoves($owed->repository, FileTransferFactory::sidecarFiles(), FileTransferFactory::sameDevice(), $results, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class), new ResultHandler($logger), $logger, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveUpdates::class), (new \Tests\Support\Library\OwedNameTradesFactory())->stopped(self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class))))->finish();
+        $moved = self::followed(self::stoppedRenames($owed->repository)->finish());
 
-        self::assertSame(1, $moved);
+        self::assertSame(2, $moved);
         self::assertFileDoesNotExist($stem . '.en.srt');
         self::assertSame(0, $owed->count());
     }
@@ -457,6 +454,7 @@ final class ShortenFilenamesTest extends TestCase
             $transfer,
             LibraryPathGuardFactory::withRoots($roots),
             self::inertTitleFolders(),
+            $this->fileRecords(),
         );
         $this->task = $task;
         if ($batch !== null) {
@@ -782,5 +780,24 @@ final class ShortenFilenamesTest extends TestCase
         self::assertSame(substr($newVideo, 0, -4) . '.en.srt', $details[1]['items'][0]['text'] ?? '');
         self::assertFileExists($subtitle->getRealPath());
         self::assertFileExists($video->getRealPath());
+    }
+
+    public function testWhatTheMediaManagerRecordsForAFileIsKeptBeforeItsRename(): void
+    {
+        ['video' => $video, 'target' => $target] = $this->videoWithSubtitleListedFirst();
+        $old = $video->getRealPath();
+        $new = '';
+        $this->fileRecords = new RecordingFileRecords(fails: true);
+        self::assertTrue($this->runTask($old, false, ['target_path_length' => $target])->isFailure());
+        self::assertFileExists($old);
+
+        $this->fileRecords = new RecordingFileRecords(onKeep: static function (array $moves) use ($old, &$new): void {
+            self::assertFileExists($old);
+            $new = $moves[$old] ?? '';
+        });
+        self::assertTrue($this->runTask($old, false, ['target_path_length' => $target])->isSuccess());
+        self::assertFileExists((string) $new);
+        self::assertFileDoesNotExist($old);
+        self::assertSame(RenamedFilePlace::Named, $this->fileRecords->kept[0]['place']);
     }
 }

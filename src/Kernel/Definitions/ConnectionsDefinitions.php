@@ -147,6 +147,8 @@ final class ConnectionsDefinitions
                 ->constructorParameter('keptTitles', get(\App\Connections\Servarr\Updates\TitlesKeptFromTheirFolder::class)),
             \App\Connections\Servarr\Updates\LidarrUpdateProcessor::class => autowire()
                 ->constructorParameter('keptTitles', get(\App\Connections\Servarr\Updates\TitlesKeptFromTheirFolder::class)),
+            \App\Connections\Servarr\Services\ServarrFileRecords::class => autowire()
+                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
             \App\Connections\Servarr\Services\LidarrFolderRescan::class => autowire()
                 ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
             \App\Connections\Servarr\Services\ServarrSyncService::class => autowire()

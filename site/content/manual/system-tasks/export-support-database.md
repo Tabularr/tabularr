@@ -1,7 +1,7 @@
 ---
 title: Export Support Database
 description: Export Support Database writes a copy of the database with every credential removed, for sending with a support request.
-order: 53
+order: 54
 covers:
   - task:a7825133
   - src/Tasks/System/CreateSupportExportSystemTask.php

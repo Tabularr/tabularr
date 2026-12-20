@@ -74,6 +74,12 @@ final readonly class EpisodeRenameFile
         return $this->partsOf !== '' ? $this->partsOf : implode(',', $this->entryIds);
     }
 
+    /** Whether it keeps its name only because another file of the series, whose path is {@see $detail}, keeps the number or the name it would take. */
+    public function waits(): bool
+    {
+        return $this->detail !== '' && in_array($this->state, [EpisodeRenameState::Conflict, EpisodeRenameState::NameTaken], true);
+    }
+
     /**
      * Whether it is a version of the episode `$file` still holds and took the number of the order before
      * it, as after a run that stopped between the two.

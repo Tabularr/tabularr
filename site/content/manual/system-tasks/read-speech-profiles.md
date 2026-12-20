@@ -1,7 +1,7 @@
 ---
 title: Read Audio for Subtitle Checks
 description: Read Audio for Subtitle Checks reads the audio of each video that a subtitle check asks for, in the background, and keeps where people speak in it, so the check can line a subtitle up with the people speaking in the video.
-order: 63
+order: 64
 covers:
   - task:55d2172f
   - src/Tasks/System/ReadSpeechProfilesSystemTask.php

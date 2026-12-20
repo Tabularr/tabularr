@@ -1,7 +1,7 @@
 ---
 title: Prune History and Logs
 description: Prune History and Logs deletes old task history, events, MediaInfo History, and expired TMDB data, and compresses and deletes old logs, so the database and the logs stay small.
-order: 47
+order: 48
 covers:
   - task:748b6b6d
   - src/Tasks/System/PruneHistoryAndLogsSystemTask.php

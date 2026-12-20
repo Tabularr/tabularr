@@ -45,6 +45,12 @@ final readonly class FileClassification
         return new self(FileClass::Unanswered, reason: $reason);
     }
 
+    /** A file of a trade of names that is not finished, whose row the run or the finisher moves. */
+    public static function inTrade(): self
+    {
+        return new self(FileClass::InTrade);
+    }
+
     /** A file in a folder a running run takes files from or puts files into, which the scan leaves as it is. */
     public static function held(LeftFolder $folder): self
     {

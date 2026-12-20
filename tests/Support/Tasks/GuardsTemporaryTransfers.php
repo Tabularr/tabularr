@@ -50,6 +50,9 @@ trait GuardsTemporaryTransfers
                 return self::withNativeFileStreams(static fn(): Result => $engine->rewriteInPlace($path, $contents, $options));
             },
         );
+        $transfer->method('forgetFormerName')->willReturnCallback(static function (string $one, string $other) use ($engine): void {
+            $engine->forgetFormerName($one, $other);
+        });
         $transfer->method('isStoppedMove')->willReturnCallback(
             static function (string $source, string $destination) use ($root, $engine): bool {
                 self::assertTrue(PathNormalizer::isAncestorOrEqualOnDisk($root, $source), $source);

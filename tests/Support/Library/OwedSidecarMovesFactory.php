@@ -7,7 +7,10 @@ namespace Tests\Support\Library;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Files\VolumeIdentity;
+use App\Core\Process\RuntimeProcessContext;
 use App\Library\Owed\OwedWorkLedger;
+use App\Library\Rename\OwedRenameRows;
 use App\Library\Rename\OwedSidecarMoveRepository;
 use PHPUnit\Framework\Assert;
 use Tests\Support\Logging\SpyLogger;
@@ -19,9 +22,13 @@ final class OwedSidecarMovesFactory
     public readonly SqliteConnection $db;
     public readonly OwedSidecarMoveRepository $repository;
 
+    /** The run a row written here is of. */
+    public readonly RuntimeProcessContext $process;
+
     public function __construct()
     {
         $this->db = new SqliteConnection(':memory:');
+        $this->process = new RuntimeProcessContext();
         Assert::assertTrue($this->db->exec("ATTACH DATABASE ':memory:' AS runtime"));
         RuntimeOwedWorkViews::createWithLedger($this->db);
         $database = new class ($this->db) extends MainDatabase {
@@ -34,7 +41,7 @@ final class OwedSidecarMovesFactory
                 return $this->connection;
             }
         };
-        $this->repository = new OwedSidecarMoveRepository($database, new SpyLogger(), new SqliteRunnerFactory(), new OwedWorkLedger($database, new SpyLogger(), new SqliteRunnerFactory()));
+        $this->repository = new OwedSidecarMoveRepository($database, new SpyLogger(), new SqliteRunnerFactory(), new OwedWorkLedger($database, new SpyLogger(), new SqliteRunnerFactory()), new OwedRenameRows($database, new SpyLogger(), new SqliteRunnerFactory(), $this->process, new VolumeIdentity()));
     }
 
     /** A repository of its own, for a test that does not read what was written down. */

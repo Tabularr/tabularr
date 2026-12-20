@@ -98,6 +98,30 @@ final class ServarrCommandClientTest extends TestCase
         self::assertTrue($result->isUnexpectedValueFailure());
     }
 
+    /**
+     * The queue can hold commands for other titles, finished ones, and ones that change no file name.
+     * A manual import names the title beside each file.
+     */
+    public function testAnUnfinishedRenameOfOneTitleIsFoundInTheQueue(): void
+    {
+        $rename = static fn(string $name, string $status, array $body): array => ['id' => 5, 'name' => $name, 'status' => $status, 'body' => $body];
+        foreach ([
+            [true, $rename('RenameFiles', 'queued', ['seriesId' => 77])],
+            [true, $rename('RenameFiles', 'started', ['seriesId' => 77])],
+            [true, $rename('ManualImport', 'queued', ['files' => [['seriesId' => 12], ['seriesId' => 77]]])],
+            [false, $rename('RenameFiles', 'completed', ['seriesId' => 77])],
+            [false, $rename('RenameFiles', 'queued', ['seriesId' => 12])],
+            [false, $rename('RescanSeries', 'queued', ['seriesId' => 77])],
+            [false, $rename('ManualImport', 'queued', [])],
+        ] as [$left, $command]) {
+            $answer = $this->client(200, json_encode([$command], JSON_THROW_ON_ERROR))->hasUnfinishedRename(self::context(), 77);
+
+            self::assertTrue($answer->isSuccess(), $answer->getMessage());
+            self::assertSame($left, $answer->getValue(), json_encode($command, JSON_THROW_ON_ERROR));
+        }
+        self::assertTrue($this->client(503, '')->hasUnfinishedRename(self::context(), 77)->isFailure(), 'A queue that gives no answer may hold one.');
+    }
+
     public function testGetReadsTheCommandById(): void
     {
         $client = $this->client(200, '{"id":5,"name":"RescanMovie","status":"Completed"}');

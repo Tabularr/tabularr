@@ -21,6 +21,7 @@ use App\Library\Rename\NameTrades;
 use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\ShortenedFileNameRepository;
 use App\Library\Rename\SidecarFiles;
+use App\MediaManager\FileRecords\KeptFileRecords;
 use App\MediaManager\MediaManagerFileRenamer;
 use App\MediaManager\MediaManagerFileRenamers;
 use App\MediaManager\MediaManagerScanSync;
@@ -163,6 +164,7 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename implements Re
         private readonly KeptOrderRepository $keptOrders,
         private readonly MediaManagerScanSyncs $scanSyncs,
         private readonly RenumberedItems $items,
+        KeptFileRecords                 $fileRecords,
     ) {
         parent::__construct(
             $config,
@@ -177,6 +179,7 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename implements Re
             $renamedNameFitter,
             $libraryRows,
             $nameTrades,
+            $fileRecords,
         );
     }
 

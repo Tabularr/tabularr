@@ -62,6 +62,9 @@ class SplitInstallUndo
         if (!array_any($row->files, static fn(StagedFile $file): bool => $file->role === StagedFileRole::Part)) {
             return [];
         }
+        foreach ($row->files as $file) {
+            $this->fileTransfer->forgetFormerName($file->tempPath, $this->placedPath($file) ?? $file->finalPath);
+        }
 
         $placed = [];
         foreach ($row->files as $file) {

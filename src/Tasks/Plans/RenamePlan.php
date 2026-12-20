@@ -18,6 +18,7 @@ use App\Library\Rename\RenameEditList;
 use App\Library\Rename\RenameRules;
 use App\Library\Rename\SidecarFiles;
 use App\Library\Rename\TemplateContext;
+use App\MediaManager\FileRecords\RenamedFilePlace;
 
 /**
  * Plan for the Rename Files task, in four modes:
@@ -44,7 +45,8 @@ use App\Library\Rename\TemplateContext;
  * else is skipped. An undo entry's `sidecars` list names the sidecars that go back with it, and
  * its `new_folder` the folder the file goes back to. An undo's `made_folders` names the folders the
  * undone run made, and the undo removes a folder a file leaves empty only when it is one of them, or
- * any such folder when the plan names none. An undo with `renumbers` set gives files
+ * any such folder when the plan names none. An undo with `keeps_episodes` set undoes names that were
+ * made from the episode Sonarr has each file on. An undo with `renumbers` set gives files
  * other episode numbers, and `put_watch_history_back` has their watch history follow them.
  *
  * With `rename_sidecars` set, the worker renames each video's sidecars with it, except the
@@ -77,7 +79,17 @@ final readonly class RenamePlan implements PlanInterface
         public array        $namingFormats = [],
         /** @var list<string>|null The folders the undone run made, which alone the undo removes when it leaves them empty, or null when the run did not say, whose undo removes any folder it leaves empty. */
         public ?array       $madeFolders = null,
+        public bool         $keepsEpisodes = false,
     ) {}
+
+    /**
+     * Which episode Sonarr has a file on once it has its new name: the one it had, for a name that a template
+     * made from it and for the undo of such a name, and the one the name numbers for any other.
+     */
+    public function placeOfRenamedFiles(): RenamedFilePlace
+    {
+        return $this->mode === self::MODE_TEMPLATE || $this->keepsEpisodes ? RenamedFilePlace::Held : RenamedFilePlace::Named;
+    }
 
     /**
      * The template the entry's file is named with and the name of the Naming Format it came from,
@@ -248,6 +260,7 @@ final readonly class RenamePlan implements PlanInterface
                 $undoes && is_array($raw['made_folders'] ?? null)
                     ? array_values(array_filter(array_map(static fn(mixed $folder): string => Cast::toString($folder), $raw['made_folders']), static fn(string $folder): bool => $folder !== ''))
                     : null,
+                $undoes && Cast::toBool($raw['keeps_episodes'] ?? false),
             ),
             'Plan validated.',
             LogLevel::Debug,

@@ -256,15 +256,24 @@ describe('findSidecarConflicts()', () => {
         expect([...found.rows]).toEqual([0]);
     });
 
-    it('flags files that trade names in a circle, because no order of renames frees the first name', () => {
+    it('lets files trade names, with the sidecars that go along', () => {
         const found = findSidecarConflicts(
             ['/a', '/a', '/a', '/a'], ['E01.mkv', 'E02.mkv', 'E03.mkv', 'E04.mkv'], ['E02.mkv', 'E03.mkv', 'E01.mkv', 'E05.mkv'],
-            [[], [], [], []],
-            {},
+            [[{name: 'E01.en.srt', target: 'E02.en.srt'}], [{name: 'E02.en.srt', target: 'E03.en.srt'}], [{name: 'E03.en.srt', target: 'E01.en.srt'}], []],
+            {'/a': ['E01.mkv', 'E01.en.srt', 'E02.mkv', 'E02.en.srt', 'E03.mkv', 'E03.en.srt', 'E04.mkv']},
         );
-        expect([...found.trades].sort()).toEqual([0, 1, 2]);
-        expect([...found.rows].sort()).toEqual([0, 1, 2]);
-        expect(found.keys.size).toBe(3);
+        expect(found).toEqual({rows: new Set(), sidecars: new Set(), keys: new Set()});
+    });
+
+    it('flags only the real collision beside files that trade names', () => {
+        const found = findSidecarConflicts(
+            ['/a', '/a', '/a', '/a'], ['E01.mkv', 'E02.mkv', 'E03.mkv', 'E04.mkv'], ['E02.mkv', 'E01.mkv', 'E05.mkv', 'E05.mkv'],
+            [[], [{name: 'E02.nfo', target: 'E01.nfo'}], [], []],
+            {'/a': ['E01.nfo', 'E02.nfo']},
+        );
+        expect([...found.rows].sort()).toEqual([1, 2, 3]);
+        expect([...found.sidecars]).toEqual(['1:0']);
+        expect(found.keys.size).toBe(2);
     });
 
     it('lets files shift along to names the next file gives up', () => {
@@ -273,7 +282,6 @@ describe('findSidecarConflicts()', () => {
             [[], [], []],
             {},
         );
-        expect(found.trades.size).toBe(0);
         expect(found.rows.size).toBe(0);
     });
 

@@ -1,7 +1,7 @@
 ---
 title: Matcher Calibration
 description: Matcher Calibration measures how well matching by name finds the right TMDB title, by hiding your library's IDs from the matcher and grading its answers by them. It changes nothing in the library.
-order: 58
+order: 59
 covers:
   - task:afd4e3e8
   - src/Tasks/System/MatcherCalibrationSystemTask.php

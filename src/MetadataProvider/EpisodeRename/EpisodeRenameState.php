@@ -25,7 +25,7 @@ enum EpisodeRenameState
     /** Its episodes are not next to each other in the order. */
     case Apart;
 
-    /** Another file would have the same number. */
+    /** Another file would have the same number. The detail is the path of that file where it keeps its number for a reason of its own. */
     case Conflict;
 
     /** Its name holds no number that can be written over. */
@@ -37,11 +37,8 @@ enum EpisodeRenameState
     /** The new name is longer than its folder allows. */
     case TooLong;
 
-    /** Another file has the new name. */
+    /** Another file has the new name. The detail is the path of that file where it is one of the series that keeps its name for a reason of its own. */
     case NameTaken;
-
-    /** It would trade names with another file. */
-    case TradesNames;
 
     /** It needs a new number and the run does not hold it. */
     case NotInRun;

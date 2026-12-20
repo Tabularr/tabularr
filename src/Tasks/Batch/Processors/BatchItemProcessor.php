@@ -362,6 +362,8 @@ class BatchItemProcessor
         $skipOutcomes = [];
         /** @var array<int, SettledFile> $settledFiles keyed by spl_object_id */
         $settledFiles = [];
+        /** @var array<string, string> $leftOut Why a file of the batch is left out, for a task whose files need each other. */
+        $leftOut = [];
         /** @var list<string> $moved */
         $moved = [];
 
@@ -451,6 +453,7 @@ class BatchItemProcessor
             }
             $protection = $protectedFiles->getValue()->protectionOf((string) $file, $titlePath);
             if ($protection !== null) {
+                $leftOut[(string) $file] = FileReport::protectedBy($protection->policyName)->summary;
                 $this->skipProtected((string) $file, $protection->policyName, $protectedFiles->getValue()->mediaFileIdOf((string) $file), isset($this->followed[(string) $file]));
                 continue;
             }
@@ -533,6 +536,7 @@ class BatchItemProcessor
                     // below.
                     $skipOutcomes[spl_object_id($taskRunFile)] = $skipOutcome;
                     $skippedItems[] = $taskRunFile;
+                    $leftOut[(string) $file] = $skipOutcome->report->summary ?? '';
                     continue;
                 }
 
@@ -599,6 +603,7 @@ class BatchItemProcessor
         }
 
         $batchContext = new BatchContext($taskRunFiles, $meta);
+        $batchContext->setLeftOut(array_filter($leftOut, static fn(string $why): bool => $why !== ''));
         $batchContext->setDeadline($this->deadline);
         $batchContext->setPacing($this->pacing);
         // Hand the run's live-update sink to the context so AbstractBatchProcessor emits
@@ -658,11 +663,12 @@ class BatchItemProcessor
 
             return true;
         });
-        // A task that cannot wait for the end of its batch has one item's outputs written at once.
-        $batchContext->setItemReconciler(function (TaskRunFile $taskRunFile) use ($batchContext, &$mutationFacts, &$mediaFileIdsToRepopulate, &$reconciled): void {
-            if (!isset($reconciled[spl_object_id($taskRunFile)])) {
-                $reconciled[spl_object_id($taskRunFile)] = true;
-                $ids = $this->outputFileReconciler->reconcile([$taskRunFile], $batchContext, $this->runHistoryIds, $mutationFacts);
+        // A task that cannot wait for the end of its batch has the outputs of some items written at once.
+        $batchContext->setItemReconciler(function (array $items) use ($batchContext, &$mutationFacts, &$mediaFileIdsToRepopulate, &$reconciled): void {
+            $items = array_values(array_filter($items, static fn(TaskRunFile $item): bool => !isset($reconciled[spl_object_id($item)])));
+            if ($items !== []) {
+                $reconciled += array_fill_keys(array_map(spl_object_id(...), $items), true);
+                $ids = $this->outputFileReconciler->reconcile($items, $batchContext, $this->runHistoryIds, $mutationFacts);
                 $mediaFileIdsToRepopulate = [...$mediaFileIdsToRepopulate, ...$ids];
             }
         });

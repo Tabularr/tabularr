@@ -740,8 +740,8 @@ row end the wait the same way.
   dry run lists every sidecar `SidecarFiles::wouldRenameWith()` finds for the old and the new
   name, those the manager renames itself too, because each ends under the new name either way.
   A rename the manager did not answer about, or reported complete before this host sees the new
-  name, hands its written-down sidecar moves to the next run of a task that writes files, which
-  waits while the video has its old name and moves the sidecars once it has the new one, see
+  name, hands its written-down sidecar moves to Finish Stopped Renames, which waits while the manager
+  has a rename of the title in its queue and moves the sidecars once the video has its new name, see
   [TASK_ENGINE.md](TASK_ENGINE.md).
 - Files that trade names are renamed by `NameTrades`, because Sonarr gives no file a name another
   file has and answers the `RenameFiles` command as if it had. `RenameTurns` first puts the renames
@@ -753,7 +753,8 @@ row end the wait the same way.
   of the owed work ledger before it is made, see [TASK_ENGINE.md](TASK_ENGINE.md). A name that a file
   outside the run's renames has is not asked for: the file is skipped with `NAME_TAKEN`. The order,
   the rings, and the refusal are in `AbstractMediaManagerRename`, so Radarr's renames and Rename
-  Temporary Episode Titles have them too.
+  Temporary Episode Titles have them too. The files of a ring are settled together, and a trade that
+  could not be finished lists every one of them with `RENAME_UNFINISHED` and the cause.
 - Lidarr has no rename suggestion here.
 
 Rename in Media Managers, `rename_in_media_manager`, is a run option that depends on Ask
@@ -770,6 +771,68 @@ Release Info offers Rename in Sonarr or Radarr after a save. It queues the renam
 Titles First off, because the release fields are the manager's own data and its suggestion already
 reflects them. When only some files update there, those are renamed, and Retry Update takes the
 files that failed.
+
+### Files Tabularr renames keep their records
+
+Sonarr, Radarr, and Lidarr record a file by its path. Their library scan leaves the record of a path as it
+is, whatever file is there, drops the record of a path that is gone, and gives a file at a new path a new
+record, read from the name and the audio tracks. A rename on the disk would therefore leave the record of
+each file of a trade with the other file, and give a file with an unused name a record without its release
+group, its revision, its quality, and its languages. `KeptFileRecords` in `App\MediaManager\FileRecords`
+gives each file its record back, for every task that renames a managed file through `FileTransfer`:
+
+- Rename Files with each mode of Bulk Rename and its undo, Rename from Template, Rename from MediaInfo,
+  Replace Special Characters in Filenames, and Shorten Long Paths for Windows
+- Move Files, Move Episodes into Season Folders, and Import Files when it moves
+- Rename Files in Media Manager and Rename Temporary Episode Titles, for the files Tabularr names itself.
+  A file Sonarr or Radarr renames keeps its record there already
+
+`RenamedFilesKeepTheirRecordsTest` finds each task that renames a video and names the ones that need
+none of this, with the reason.
+
+`keep()` runs right before the rename. It reads the records of the title once for each run and writes what
+each file has, and what its new path has, into a `file-record` row of the owed work ledger, synced to the
+disk. A row that cannot be written stops the rename of that file. `settle()` runs once for each title, after
+the library scan that the task asked for and before Tabularr reads the title again, and it writes back
+only what differs. A run with Ask Connections to Rescan off sends no library scan, and `settle()` then
+gives each path its record at once, so the next library scan that the manager makes of its own finds every
+path with the right record.
+
+| Detail | What the file has after the rename |
+|---|---|
+| The episodes in Sonarr | For a template, and for a move, the episodes the file was on. For a name a person typed or a rule made, the episodes the new name numbers, and the ones the file was on where it numbers none. Two files never end on one episode because of it |
+| The movie in Radarr | The movie. Where a movie has more files than one, Radarr shows the one it showed before |
+| The tracks in Lidarr | The tracks the file was on, because Lidarr reads them from the tags |
+| The quality, the revision, the languages, the release group, the edition | The file's own, and what the new name states in place of it |
+
+Sonarr and Radarr fill in a quality and a language of their own where a name states none, so
+`ServarrNameReader` asks them to read the name with the extension `.webm`, which stands for no quality,
+and without the titles in it. What is not Unknown in that answer is stated. A name of nothing but titles
+and numbers is asked about by nobody. A word of a title is nothing that the name states: Sonarr reads
+the release group "Man" from an episode titled "Spider-Man" and a second release from "A Proper Burial",
+and Radarr reads an edition from "The Final Cut". A name that states a resolution alone leaves the source
+to the file, and the other way around.
+
+Details alone go through `PUT /episodefile/bulk` or `/moviefile/bulk`, one request for the title. Sonarr
+ignores the episodes in it, so a file that is to be on another episode goes through one `ManualImport`
+command with the import mode `auto`, which leaves the file where it is. That command deletes the subtitles, NFO
+files, and images the manager recorded beside each file, so `NameTrades::hold()` puts them aside for it. In
+Lidarr, the details go through `PUT /trackfile/editor`, one request for each group of equal details. A
+library scan of Lidarr that finds one new file reads every file of the album as new, and one that finds a file that is
+no better than the one it had there reads the quality of the record again and leaves the rest. Radarr
+shows the file it read last. `TitleFileRecords::$changesTogether` therefore writes down every file of such
+a title. None of this depends on Allow Changing File Qualities, because it changes nothing that a person
+sees in the manager, and it asks for no metadata refresh.
+
+A record that a person or the manager changed in the meantime is not written over. A library scan assumes a
+quality by the file's extension and by the size of its picture, so a quality that is neither is one that a
+person set. A manager that does not answer before the rename is asked again afterwards, and the row keeps
+the record ID and the details Tabularr last read of the file. The record is then the one the manager still
+has under that ID, or the one its library scan dropped since, which the history of Sonarr and Radarr holds
+with its episodes, quality, revision, languages, and release group. Lidarr writes none of this into its
+history, so a track file gets back what Tabularr last read. What still waits at the end of a run is finished by `StoppedFileRecords` in
+Finish Stopped Renames, on the same schedule as a stopped trade, and `RenamedFileRecordsHealthCheck` names the
+titles on Settings, Status until then. See [TASK_ENGINE.md](TASK_ENGINE.md).
 
 ### A part ending, and files moved to other episodes
 

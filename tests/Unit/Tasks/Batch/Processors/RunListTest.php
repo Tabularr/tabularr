@@ -55,6 +55,20 @@ final class RunListTest extends TestCase
         self::assertSame(1_500, $this->db->querySingle('SELECT count(*) FROM temp.run_found'));
     }
 
+    /** The files of a group are read by their paths, in the list's order, and a path it does not list gives none. */
+    public function testTheRowsOfSomePathsAreReadInTheListsOrder(): void
+    {
+        foreach (range(1, 700) as $index) {
+            self::assertTrue($this->list->add(sprintf('/tv/%03d.mkv', $index), '/tv')->isSuccess());
+        }
+        self::assertTrue($this->list->seal()->isSuccess());
+
+        $rows = $this->list->rowsOf(['/tv/690.mkv', '/tv/002.mkv', '/tv/none.mkv']);
+
+        self::assertTrue($rows->isSuccess(), $rows->getMessage());
+        self::assertSame(['/tv/002.mkv', '/tv/690.mkv'], array_column($rows->getValue(), 'path'));
+    }
+
     public function testEveryPathIsListedAsItIsOnTheDiskInItsOrder(): void
     {
         $paths = [];

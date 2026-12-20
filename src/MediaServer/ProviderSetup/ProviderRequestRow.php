@@ -25,6 +25,8 @@ final readonly class ProviderRequestRow
         public int $leftOutOwnKey = 0,
         /** The ID Plex asked by, or null, which {@see nameOrId()} shows where Plex gave no name. */
         public ?string $askedId = null,
+        /** @var list<array{int, int}> Every episode of a file of more than one, each as its season and number, or none. */
+        public array $episodes = [],
     ) {}
 
     /**
@@ -95,10 +97,11 @@ final readonly class ProviderRequestRow
         };
     }
 
-    /** The title Tabularr has and the numbers, such as "Firefly S01E02", or '' when it has none. */
+    /** The title Tabularr has and the numbers, such as "Firefly S01E02" or "Firefly S01E02-E03", or '' when it has none. */
     public function item(): string
     {
         $numbers = match (true) {
+            count($this->episodes) > 1                        => EpisodeCode::ofFile($this->episodes),
             $this->season !== null && $this->episode !== null => EpisodeCode::episode($this->season, $this->episode),
             $this->season !== null                            => 'Season ' . $this->season,
             default                                           => '',

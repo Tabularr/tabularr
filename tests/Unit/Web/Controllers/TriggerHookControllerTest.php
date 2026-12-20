@@ -46,6 +46,7 @@ use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Connections\FakeConnectionModule;
 use Tests\Support\Json\JsonPointer;
+use Tests\Support\MediaManager\RecordingFileRecords;
 use Tests\Support\RunOptionsFactory;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -726,7 +727,7 @@ final class TriggerHookControllerTest extends TestCase
             self::createStub(\App\Connections\Servarr\Clients\ServarrLanguageClient::class),
         );
         $broadcaster = new \App\MediaServer\Notify\LibraryChangeBroadcaster(
-            new \App\Connections\Servarr\Updates\ServarrSyncCoordinator($processor, $logger, self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class)),
+            new \App\Connections\Servarr\Updates\ServarrSyncCoordinator($processor, $logger, self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class), self::createStub(\App\Connections\Servarr\Services\ServarrSyncService::class), new RecordingFileRecords()),
             self::createStub(\App\MediaServer\Notify\MediaServerNotifier::class),
             self::createStub(\App\MediaServer\Sync\MediaServerAppChangeReads::class),
         );

@@ -132,7 +132,7 @@ Plex asks when it adds a series or a movie and when it refreshes one. A scan on 
 - *Recent Requests* starts closed, and *Show Recent Requests* opens it. It lists each request of the last seven days, newest first, with:
 
   - the server
-  - what Plex asked for, which is the show, the movie, or the episode, by its title in Tabularr
+  - what Plex asked for, which is the show, the movie, or the episode, by its title in Tabularr, and each episode of a file that holds several
   - *Name or ID*, the name Plex asked for, or the ID it asked by when it gave no name, so a request for something Tabularr does not have still says what it was
   - what Tabularr answered, or why it answered nothing
 

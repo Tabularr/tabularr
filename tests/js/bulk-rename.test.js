@@ -8,6 +8,7 @@
  * meta / apply state, tab switching, dirty-dots, and preset load/save/delete.
  */
 
+import {readFileSync} from 'node:fs';
 import {installActionDelegation} from 'app/actions';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {initBulkRenameDialog, readEditList, readRules, refreshPreview, switchTab, switchMode, writeEditList} from 'app/bulk-rename';
@@ -86,6 +87,7 @@ function buildDialog(rows, inputValues = {}, opts = {}) {
                 contexts: opts.contexts || {},
                 loadedFields: opts.loadedFields || [],
                 subtitleNaming: {extensions: ["srt", "ass", "ssa", "vtt", "sup", "idx", "sub"], words: ["en", "eng", "forced", "sdh", "pt", "default", "commentary"], flags: ["forced", "sdh", "default", "commentary"]},
+                extensions: ['mkv', 'mp4', 'srt', 'custom'],
                 caseVocabulary: {spellings: {bluray: 'BluRay', hdr: 'HDR', ddp: 'DDP'}, audioCodecs: ['ddp'], smallWords: ['of', 'the']},
                 fieldGroups: opts.fieldGroups || [],
                 tokenScopes: opts.tokenScopes || {},
@@ -946,6 +948,47 @@ describe('name list mode', () => {
         expect(root.querySelector('#br-apply').disabled).toBe(false);
     });
 
+    it.each([
+        ['a pair', ['E01.mkv', 'E02.mkv'], ['E02.mkv', 'E01.mkv']],
+        ['a ring of three', ['E01.mkv', 'E02.mkv', 'E03.mkv'], ['E02.mkv', 'E03.mkv', 'E01.mkv']],
+        ['files that follow each other', ['E01.mkv', 'E02.mkv'], ['E02.mkv', 'E03.mkv']],
+    ])('gives %s the typed names with no number and no mark', (_, originals, typed) => {
+        const root = buildDialog(originals.map((original) => ({original, dir: '/d'})));
+        switchMode(root, 'name_list');
+        root.querySelector('#br-name-list').value = typed.join('\n');
+        for (const numbers of [false, true]) {
+            root.querySelector('#br-number-conflicts').checked = numbers;
+            refreshPreview(root);
+
+            expect([...root.querySelectorAll('.br-new-name')].map((el) => el.textContent)).toEqual(typed);
+            expect(root.querySelectorAll('.br-row--conflict')).toHaveLength(0);
+            expect(root.querySelector('#br-apply').disabled).toBe(false);
+            expect(root.querySelector('#br-status').textContent).toBe(originals.length + ' of ' + originals.length + ' selected will be renamed.');
+        }
+    });
+
+    it('marks a real collision beside files that trade names and keeps Rename off', () => {
+        const root = buildDialog(['E01.mkv', 'E02.mkv', 'E03.mkv', 'E04.mkv'].map((original) => ({original, dir: '/d'})));
+        switchMode(root, 'name_list');
+        root.querySelector('#br-name-list').value = 'E02.mkv\nE01.mkv\nE05.mkv\nE05.mkv';
+        refreshPreview(root);
+
+        expect([...root.querySelectorAll('.br-row')].map((row) => row.classList.contains('br-row--conflict'))).toEqual([false, false, true, true]);
+        expect(root.querySelector('#br-status').textContent).toBe('1 name collision. Nothing is renamed.');
+        expect(root.querySelector('#br-apply').disabled).toBe(true);
+    });
+
+    it('marks a file whose new name belongs to a file that is not selected', () => {
+        const root = buildDialog(['E01.mkv', 'E02.mkv'].map((original) => ({original, dir: '/d'})));
+        switchMode(root, 'name_list');
+        root.querySelector('#br-name-list').value = 'E02.mkv\nE01.mkv';
+        root.querySelectorAll('.br-row-check')[1].checked = false;
+        refreshPreview(root);
+
+        expect([...root.querySelectorAll('.br-row')].map((row) => row.classList.contains('br-row--conflict'))).toEqual([true, false]);
+        expect(root.querySelector('#br-apply').disabled).toBe(true);
+    });
+
     it('skips occupied numbers before the original extension', () => {
         const root = buildDialog([
             {original: 'alpha.mkv', dir: '/d'},
@@ -970,6 +1013,7 @@ describe('name list mode', () => {
             {original: 'alpha.mkv', dir: '/d'},
             {original: 'beta.mkv', dir: '/d'},
         ], {'br-prefix': 'ignored-'});
+        initBulkRenameDialog(root);
         switchMode(root, 'name_list');
         root.querySelectorAll('.br-row-check')[0].checked = false;
         root.querySelector('#br-name-list').value = 'first.mkv\r\nsecond.mp4\r\n';
@@ -1037,6 +1081,16 @@ describe('name list mode', () => {
         refreshPreview(root);
 
         expect(root.querySelector('.br-new-name').textContent).toBe('new.mkv');
+    });
+
+    it.each(JSON.parse(readFileSync('tests/Fixtures/typed-file-names.json', 'utf8')))('keeps the original extension for %s', (_what, typed, original, name) => {
+        const root = buildDialog([{original, dir: '/d'}]);
+        initBulkRenameDialog(root);
+        switchMode(root, 'name_list');
+        root.querySelector('#br-name-list').value = typed;
+        refreshPreview(root);
+
+        expect(root.querySelector('.br-new-name').textContent).toBe(name);
     });
 
     it('restores rule presets when switching back', () => {

@@ -203,6 +203,10 @@ class BackupCopyRestorer
         }
         $destination = $check->destination;
         $source = $this->locations->resolveEntry($copy->trashPath);
+        if ($source !== null && !$this->runOptions->isDryRun()) {
+            $this->fileTransfer->forgetFormerName($source, $destination);
+            $source = $this->locations->resolveEntry($copy->trashPath);
+        }
         if ($source === null) {
             return Result::fileNotFoundFailure('The copy is no longer in the trash.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }

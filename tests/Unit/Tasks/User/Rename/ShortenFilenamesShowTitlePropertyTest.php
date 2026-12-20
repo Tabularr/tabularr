@@ -21,6 +21,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\LibraryPathGuardFactory;
+use Tests\Support\MediaManager\RecordingFileRecords;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -175,6 +176,7 @@ final class ShortenFilenamesShowTitlePropertyTest extends TestCase
             $transfer,
             LibraryPathGuardFactory::withRoots([$root]),
             self::inertTitleFolders(),
+            new RecordingFileRecords(),
         );
         $paths = array_map(static fn(string $name): string => $folder . '/' . $name, $names);
         self::assertTrue($task->prepareDiscovery()->isSuccess());

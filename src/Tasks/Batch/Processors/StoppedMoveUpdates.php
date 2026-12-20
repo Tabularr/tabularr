@@ -28,12 +28,12 @@ class StoppedMoveUpdates
     /**
      * @param list<array{kind: string, oldPath: string, newPath: string}> $pathChanges The video, each sidecar, and each folder that reached the video.
      * @param list<MediaMutationFact> $facts The library rows that followed their files.
-     * @param int $jobId The run that made the moves, whose task monitor hears of them too.
+     * @param int $jobId The run that made the moves now, whose task monitor hears of them too.
      */
-    public function send(array $pathChanges, array $facts, bool $askMediaServers, int $jobId): void
+    public function send(array $pathChanges, array $facts, int $jobId): void
     {
         if ($pathChanges !== []) {
-            $this->broadcaster->afterStoppedMoves($pathChanges, $askMediaServers);
+            $this->broadcaster->afterStoppedMoves($pathChanges);
         }
         $this->rowMutations->dispatch($jobId, $facts);
     }
