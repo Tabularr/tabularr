@@ -172,6 +172,9 @@ final class MediaServerNotifierTest extends TestCase
             $this->askToScan([$jellyfin], ['C:/media/Show', 'C:/media/Alone'], ['/srv/media/Alone']),
         );
         self::assertSame(['C:/media/Show' => LibraryScanAnswer::NoLibrary], $this->askToScan([$this->connection('plex', 'plex')], $show, id: 'plex'));
+        // Plex is asked for the library whose own folder the series is, and not for the one that holds
+        // every series, which goes on showing the old file names (818, guest 1572).
+        self::assertSame(['C:/media/Show' => LibraryScanAnswer::WholeLibrary], $this->askToScan([$this->connection('plex', 'plex')], $show, id: 'plex', sections: ['/srv/media', '/srv/media/Show']));
         self::assertSame(['C:/media/Show' => LibraryScanAnswer::Refused], $this->askToScan([$jellyfin], $show, answer: Result::runtimeFailure('HTTP 500')->withFailureReason(ConnectionFailure::ServiceError)));
         self::assertSame(['C:/media/Show' => LibraryScanAnswer::ServerAway], $this->askToScan([$jellyfin], $show, answer: Result::runtimeFailure('refused')->withFailureReason(ConnectionFailure::Refused)));
         // A title that is new to the server is reached by the one library scan at the end of the run.
@@ -185,9 +188,10 @@ final class MediaServerNotifierTest extends TestCase
      * @param list<string> $titles
      * @param list<string> $folders the library folders of the Jellyfin server
      * @param Result<mixed>|null $answer what the Jellyfin server answers
+     * @param list<string> $sections the own folder of each Plex library
      * @return array<string, \App\MediaServer\Notify\LibraryScanAnswer>
      */
-    private function askToScan(array $connections, array $titles, array $folders = ['/srv/media'], ?Result $answer = null, ?LibraryPath $path = null, string $id = 'jellyfin'): array
+    private function askToScan(array $connections, array $titles, array $folders = ['/srv/media'], ?Result $answer = null, ?LibraryPath $path = null, string $id = 'jellyfin', array $sections = ['/srv/other']): array
     {
         [$notifier, $plex, $server] = $this->notifier(
             $connections,
@@ -195,7 +199,12 @@ final class MediaServerNotifierTest extends TestCase
             jellyfinFolders: $folders,
             held: ['C:/media/Show' => 'series', 'C:/media/Alone' => 'series'],
         );
-        $plex->method('getSections')->willReturn(Result::successWithArray([['key' => '7', 'Location' => [['path' => '/srv/other']]]]));
+        $plex->method('getSections')->willReturn(Result::successWithArray(array_map(
+            static fn(int $number, string $folder): array => ['key' => (string) ($number + 7), 'Location' => [['path' => $folder]]],
+            array_keys($sections),
+            $sections,
+        )));
+        $plex->method('refreshSectionPath')->willReturn(Result::success());
         $server->method('notifyLibraryUpdates')->willReturn($answer ?? Result::success());
 
         return $notifier->askToScanTitles($id, $titles);

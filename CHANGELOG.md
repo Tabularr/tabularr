@@ -1270,6 +1270,32 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — Jellyfin and Emby hear of a change in a title whose folder is a library of its
+  own.** Where one library holds every series and another holds the folder of a single one of
+  them, Tabularr sent Jellyfin and Emby no library scan of that series' folder, so after a rename
+  they went on showing the old file names, and Restore Watch History After Renames waited 30
+  minutes for them. Tabularr now sends the library scan of such a folder, for a series and for a
+  movie. Emby can read that folder in the smaller library alone, so Emby is also sent one library
+  scan of the library that holds the series or movie among others, at the end of the run.
+- **Tasks — Restore Watch History After Renames no longer waits 30 minutes for a media server
+  that Tabularr did not ask for a library scan.** A media server whose connection has Scan
+  Requests set to Off, whose library is the series' folder itself, or that refused the library
+  scan does not read a rename by itself, and the task waited for it three times. It now puts back
+  the marks on the other servers, and its closing line names the server it left out, the reason,
+  and what to do. The watch history stays saved, and Tabularr puts it back by itself after you
+  scan the library in that server.
+- **Connections — Plex stops listing a title at the folder it left.** When Tabularr renamed or
+  moved a title folder and one of its videos had an identical copy elsewhere in the library, Plex
+  listed that video at its new path and went on listing it at the old one, and Restore Watch
+  History After Renames waited 30 minutes for it. Tabularr now sends Plex one library scan of the
+  old folder, only after Plex lists every file of the title at its new path and only while the
+  old folder is gone from the disk, which keeps the title's watched marks, added dates, and
+  collections. After a rename without Keep Watch History, the next Scan & Update finds such a
+  path.
+- **UI — Every page loads without counting the albums with no match again.** The Unplaced Albums
+  warning counted the albums of every library path on each page, 60 reads a page with 60 library
+  paths, which made each page slower on a large music library. Each page now reads one stored
+  answer, and a change in the library still brings the warning up to date.
 - **Connections — Jellyfin and Emby hear of a renamed file in a series whose season folder is a
   library of its own.** A Jellyfin or Emby library whose own folder lies inside a series' folder,
   such as a library over one season folder, kept Tabularr from sending either server the library

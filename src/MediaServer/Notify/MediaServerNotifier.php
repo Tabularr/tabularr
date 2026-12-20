@@ -1564,9 +1564,11 @@ class MediaServerNotifier
         $built = $client->requests($connection, $baseUrl, $updates, $sender);
         $this->asked = [
             'answer' => match (true) {
+                // Plex reads a library scan only in the library it is sent to, so one that was left
+                // out goes on showing the old names, whatever the others were asked.
+                $built->leftOut                               => LibraryScanAnswer::WholeLibrary,
                 $built->now !== [] || $built->atRunEnd !== [] => LibraryScanAnswer::Sent,
                 !$built->serverAnswered                       => LibraryScanAnswer::ServerAway,
-                $built->leftOut                               => LibraryScanAnswer::WholeLibrary,
                 default                                       => LibraryScanAnswer::NoLibrary,
             },
             'held' => array_map(static fn(int|string $key): string => $pacingKey . "\0" . $key, array_keys($built->atRunEnd)),

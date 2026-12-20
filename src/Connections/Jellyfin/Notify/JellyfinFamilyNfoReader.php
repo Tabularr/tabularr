@@ -28,8 +28,8 @@ use Override;
  * the server reaches only through its whole library, so the reader holds one library scan of each
  * library such a title lies in and sends it once, after the last title of the run, from
  * {@see afterLedger()}, as {@see JellyfinFamilyNotifyClient} does at the end of a run of changes. A
- * title Emby holds whose folder is another library's own folder is sent both, because Emby reads that
- * folder in the inner library alone ({@see JellyfinFamilyMediaUpdates::librariesMissing()}).
+ * title Emby holds whose folder is another library's own folder is sent both, because Emby can read
+ * that folder in the inner library alone ({@see JellyfinFamilyMediaUpdates::librariesMissing()}).
  */
 final class JellyfinFamilyNfoReader implements MediaServerNfoReader
 {

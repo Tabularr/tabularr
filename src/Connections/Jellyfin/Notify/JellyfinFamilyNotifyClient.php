@@ -37,10 +37,9 @@ use App\MediaServer\Notify\MediaServerUpdateType;
  * Where the title's folder is another library's own folder, as a library over one series' folder
  * beside the library over every series, Jellyfin reads the title in the library that holds it, and
  * Emby can read every path at or below that folder in the inner library alone, as it does where that
- * library was added after the other, so the library that holds
- * the title is reached on Emby only through its whole library. Emby is sent the title's folder, and
- * the one library scan of each library that holds it at the end of the run (Jellyfin 10.11.11 and
- * Emby 4.9.5, 2026-12-20).
+ * library was added after the other, so the library that holds the title is sure to be reached on
+ * Emby only through its whole library. Emby is sent the title's folder, and the one library scan of
+ * each library that holds it at the end of the run (Jellyfin 10.11.11 and Emby 4.9.5, 2026-12-20).
  *
  * A move needs nothing more. Jellyfin reads the paths of one request as a set and ignores the
  * change kind, and an item's id is the hash of its path, so a moved title is a new item whose
