@@ -1332,6 +1332,25 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A library scan leaves a file on the episode Sonarr has it on.** A file whose file name
+  gives two episodes, such as `S01E05E06`, and that Sonarr has on one of them, went back to both at
+  the next library scan of its folder. It now stays where Sonarr has it through every scan, Scan &
+  Update, the folder watcher, and a restart, until Sonarr moves it.
+- **Processing — Reorder Files renames files that trade names.** When two files each took the name
+  the other one had, Sonarr renamed neither, and Rename Files in Media Manager waited a minute for
+  each and left both with their old names. Files that trade names, two or more, are now each renamed
+  once through Sonarr or Radarr, and their subtitles and other sidecars stay with their videos. The
+  subtitles, NFO files, and images that Sonarr deletes when it moves a file to another episode are
+  kept. When a file outside the run has the name, the task says so and waits for nothing, and when a
+  run is stopped in the middle, the next run of a task that changes files gives each file its name.
+  Rename Files in Media Manager has Undo Rename now.
+- **Connections — A run names a connection that answered only with errors.** A run in which Sonarr,
+  Radarr, Lidarr, Plex, Jellyfin, or Emby answered every request with an error of its own, or with
+  an answer that Tabularr cannot read, ended as Completed. It now names that connection first, with
+  the reason, and ends Completed with errors, as it does for one that did not answer at all.
+- **Deployment — An update on Windows no longer says that you answered No when nobody did.** Windows
+  closes its prompt by itself after about two minutes, and Settings > Status then said that you had
+  answered No. It now says that the installer was not allowed.
 - **Connections — Plex, Jellyfin, and Emby hear of a change in a title whose folder is a library of
   its own.** Where one library holds every series and another holds the folder of a single one of
   them, Tabularr sent Jellyfin and Emby no library scan of that series' folder, and Plex one for
