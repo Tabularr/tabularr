@@ -402,6 +402,66 @@ class MediaFileRepository
     }
 
     /**
+     * The id of the newest row a move closed at `$path`, or null when none did. A read the database did
+     * not answer is a failure.
+     *
+     * @return Result<int|null>
+     */
+    public function findIdOfMovedFile(string $path): Result
+    {
+        $fetchResult = $this->sqliteStatementRunner->fetchOne(
+            'SELECT id FROM media_files
+             WHERE file_path = :file_path AND deleted_at IS NOT NULL AND deleted_reason = :moved
+             ORDER BY id DESC',
+            [':file_path' => [$path, SQLITE3_TEXT], ':moved' => [DeleteReason::MOVED, SQLITE3_TEXT]],
+            'findIdOfMovedFile',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetchResult->isFailure()) {
+            return $fetchResult;
+        }
+        $row = $fetchResult->getValue();
+
+        return $row === null
+            ? Result::success('No move closed a row at the path.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
+            : Result::successWithInt(RowCast::int($row['id'] ?? 0));
+    }
+
+    /**
+     * The modified time of the newest row that a move out of every library, or to another folder, closed
+     * at `$path` for a file of this size and edge hash, or null when none did. A read the database did
+     * not answer is a failure.
+     *
+     * @return Result<int|null>
+     */
+    public function findMtimeOfMovedFile(string $path, int $fileSize, string $edgeHash): Result
+    {
+        $fetchResult = $this->sqliteStatementRunner->fetchOne(
+            'SELECT file_mtime
+             FROM media_files
+             WHERE file_path = :file_path AND deleted_at IS NOT NULL AND deleted_reason = :moved
+               AND file_size = :file_size AND edge_hash = :edge_hash
+             ORDER BY id DESC',
+            [
+                ':file_path' => [$path, SQLITE3_TEXT],
+                ':moved'     => [DeleteReason::MOVED, SQLITE3_TEXT],
+                ':file_size' => [$fileSize, SQLITE3_INTEGER],
+                ':edge_hash' => [$edgeHash, SQLITE3_BLOB],
+            ],
+            'findMtimeOfMovedFile',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetchResult->isFailure()) {
+            return $fetchResult;
+        }
+        $row = $fetchResult->getValue();
+
+        return $row === null
+            ? Result::success('No move closed a row of this file.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
+            : Result::successWithInt(RowCast::int($row['file_mtime'] ?? 0));
+    }
+
+    /**
      * The path of every row of one line by its id, live or deleted, and, for a side file's line, of
      * the line of the video it names, newest first, so the versions of a side file's video are read
      * from the side file's own line. A read the database did not answer is a failure, so no caller

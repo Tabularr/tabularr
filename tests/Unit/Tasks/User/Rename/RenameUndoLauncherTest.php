@@ -373,6 +373,73 @@ final class RenameUndoLauncherTest extends TestCase
     }
 
     /**
+     * A file the run moved out of every library has no row at its new place, so the undo names the
+     * record the library closed and marks the file as returning, beside the files still listed.
+     */
+    public function testTheUndoOfMoveFilesTakesAlongFilesThatLeftEveryLibrary(): void
+    {
+        $moves = [RenameMoveList::LIST_KEY => [
+            ['old_path' => '/tv/Show/E01.mkv', 'new_path' => '/archive/Show/E01.mkv'],
+            ['old_path' => '/tv/Show/E02.mkv', 'new_path' => '/tv2/Show/E02.mkv'],
+            ['old_path' => '/tv/Show/E03.mkv', 'new_path' => '/archive/Show/E03.mkv'],
+        ]];
+        $files = self::createStub(MediaFileRepository::class);
+        $files->method('findMediaFileIdentityByPath')->willReturnMap(FileRowLookup::map([
+            ['/archive/Show/E01.mkv', null],
+            ['/tv2/Show/E02.mkv', ['id' => 42, 'media_item_id' => 8, 'deleted_at' => null]],
+            ['/archive/Show/E03.mkv', null],
+        ]));
+        // The library no longer has a record of the third file, as after a purge.
+        $files->method('findIdOfMovedFile')->willReturnCallback(static fn(string $path): Result => $path === '/tv/Show/E01.mkv' ? Result::successWithInt(41) : Result::success());
+        $launched = [];
+        $handler = self::createStub(TaskHandler::class);
+        $handler->method('launch')->willReturnCallback(static function (array $launch) use (&$launched): Result {
+            $launched = $launch;
+
+            return Result::successWithArray(['job_id' => 10]);
+        });
+        $job = $this->job(['task_key' => TaskKeys::of(MoveFiles::class)]);
+
+        $result = $this->launcher($job, $moves, $files, $handler)->launch(9);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(2, Cast::toStringKeyedArray($result->getValue())['undone_files'] ?? null);
+        self::assertSame([
+            ['media_file_id' => 42, 'path' => '/tv2/Show/E02.mkv', 'new_path' => '/tv/Show/E02.mkv'],
+            ['media_file_id' => 41, 'returning' => true, 'path' => '/archive/Show/E01.mkv', 'new_path' => '/tv/Show/E01.mkv'],
+        ], Cast::toStringKeyedArray($launched['plan'] ?? null)['entries'] ?? null);
+    }
+
+    /** A scan that could not read the folder for a while closed the row at the new place, and the file is tracked there still. */
+    public function testAFileWhoseRowAtItsNewPlaceIsClosedIsUndoneByThatRow(): void
+    {
+        $files = self::createStub(MediaFileRepository::class);
+        $files->method('findMediaFileIdentityByPath')->willReturn(FileRowLookup::found(['id' => 42, 'media_item_id' => 8, 'deleted_at' => '2026-12-01 00:00:00']));
+        $files->method('findIdOfMovedFile')->willReturn(Result::success());
+        $handler = $this->createMock(TaskHandler::class);
+        $handler->expects(self::once())->method('launch')->with(self::callback(static fn(array $launch): bool => Cast::toStringKeyedArray($launch['plan'] ?? null)['entries'] === [['media_file_id' => 42, 'path' => '/b/a.mkv', 'new_path' => '/a/a.mkv']]))
+            ->willReturn(Result::successWithArray([]));
+
+        $job = $this->job(['task_key' => TaskKeys::of(MoveFiles::class)]);
+        self::assertTrue($this->launcher($job, [RenameMoveList::LIST_KEY => [['old_path' => '/a/a.mkv', 'new_path' => '/b/a.mkv']]], $files, $handler)->launch(9)->isSuccess());
+    }
+
+    public function testAnUndoOfMoveFilesWithoutAnyRecordSaysWhyItCannot(): void
+    {
+        $files = self::createStub(MediaFileRepository::class);
+        $files->method('findMediaFileIdentityByPath')->willReturn(FileRowLookup::found(null));
+        $files->method('findIdOfMovedFile')->willReturn(Result::success());
+        $handler = $this->createMock(TaskHandler::class);
+        $handler->expects(self::never())->method('launch');
+        $job = $this->job(['task_key' => TaskKeys::of(MoveFiles::class)]);
+
+        $result = $this->launcher($job, [RenameMoveList::LIST_KEY => [['old_path' => '/a/a.mkv', 'new_path' => '/b/a.mkv']]], $files, $handler)->launch(9);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame('Tabularr no longer has a record of the files that task #9 moved, so it cannot move them back.', $result->getMessage());
+    }
+
+    /**
      * The undo of an import that moved files takes each one back to the folder it was dropped from,
      * outside the library, as Move Files, with its choice of rescans from the run's options.
      */

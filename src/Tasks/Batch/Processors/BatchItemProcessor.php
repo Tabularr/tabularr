@@ -42,6 +42,7 @@ use App\Tasks\Batch\Contracts\ProvidesOwnFilesInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Contracts\SettlesFoundPathsInterface;
 use App\Tasks\Batch\Contracts\SettlesLibraryFilesInterface;
+use App\Tasks\Batch\Contracts\TakesFilesBackInterface;
 use App\Tasks\Batch\Contracts\TakesFilesOutsideLibrariesInterface;
 use App\Tasks\Batch\DetailedMediaInfoCheck;
 use App\Tasks\Batch\Locking\FileMutationClaim;
@@ -506,8 +507,9 @@ class BatchItemProcessor
                 // media_items when it is untracked.
                 $taskRunFile->setDbIdentityResolver(
                     function () use ($file, $titlePath): ?array {
-                        // An accepted outside file is never registered, so it has no identity.
-                        if ($titlePath === '') {
+                        // An accepted outside file is never registered, so it has no identity, and
+                        // neither is a file that goes back to the place its own record names.
+                        if ($titlePath === '' || ($this->processorInterface instanceof TakesFilesBackInterface && $this->processorInterface->takesFileOutsideLibraries((string) $file))) {
                             return null;
                         }
                         $row = $this->identityRowOf((string) $file, $titlePath);

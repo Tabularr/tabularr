@@ -1257,6 +1257,39 @@ final class BatchItemProcessorTest extends TestCase
     }
 
     /**
+     * A library made of the outside folder after the undo was launched has read no file of it yet. The
+     * file goes back under the record it had, so nothing looks it up or registers it where it is first. The
+     * path is not on disk, which ends its item at the not-found check.
+     */
+    public function testAFileThatIsTakenBackIsNotRegisteredWhereItIs(): void
+    {
+        $returning = '/elsewhere/Show/Show.S01E01.mkv';
+        $item = new TaskRunFile($returning);
+        $factory = self::createStub(TaskRunFileFactory::class);
+        $factory->method('createTaskRunFile')->willReturn($item);
+        $registrar = $this->createMock(LiveFileRegistrar::class);
+        $registrar->expects($this->never())->method('register');
+        $registrar->expects($this->never())->method('lastKnown');
+        $processor = self::createStubForIntersectionOfInterfaces([ProcessorInterface::class, \App\Tasks\Batch\Contracts\TakesFilesBackInterface::class]);
+        $processor->method('takesFileOutsideLibraries')->willReturn(true);
+        self::assertInstanceOf(ProcessorInterface::class, $processor);
+        $instance = $this->fastLaneInstance(
+            self::createStub(RunOptions::class),
+            self::createStub(TaskRunHistory::class),
+            $factory,
+            self::createStub(GroupCompletionTracker::class),
+            new ProcessState(),
+            $this->titlePaths([$returning => dirname($returning)]),
+            processor: $processor,
+        );
+        $this->setProp($instance, 'liveFileRegistrar', $registrar);
+
+        (new ReflectionMethod(BatchItemProcessor::class, 'processBatchPaths'))->invoke($instance, [$returning], BatchMode::SINGLE, 'move');
+
+        self::assertNull($item->getMediaFileId());
+    }
+
+    /**
      * An imported file has no media_files id, and the run listed it by its path, so its result
      * lands on the row for that path. Keyed on the id alone, the row kept its seed state.
      */

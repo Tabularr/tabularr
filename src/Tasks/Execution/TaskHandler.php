@@ -44,6 +44,7 @@ use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\Jobs\TaskRunScope;
+use App\Tasks\Plans\MovePlan;
 use App\Tasks\Plans\PlanInterface;
 use App\Tasks\Plans\TrackEditPlan;
 use App\Tasks\Plans\WritesIntoFolder;
@@ -51,6 +52,7 @@ use App\Tasks\TrackEdit\TrackEditLaunchPlanner;
 use App\Tasks\TrackEdit\TrackEditPlanAtStart;
 use App\Tasks\TrackEdit\TrackPresetChain;
 use App\Tasks\User\Convert\EditTracks;
+use App\Tasks\User\Manage\MoveFiles;
 use App\Tasks\User\Subtitles\EditSubtitleFiles;
 use App\Tasks\User\Subtitles\EditSubtitleTracksInStagedFiles;
 
@@ -147,6 +149,36 @@ class TaskHandler
         }
 
         return $outside;
+    }
+
+    /**
+     * The paths outside every library left once the files that the Undo of Move Files brings back are
+     * taken out: each entry its plan marks as returning whose new place is in a library. The run moves
+     * such a file only when its bytes are those the library held at that place, so the mark opens no
+     * other file of the computer.
+     *
+     * @param array<string, mixed> $plan
+     * @param list<string> $outside
+     * @return list<string>
+     */
+    private function withoutReturningFiles(TaskDefinition $definition, array $plan, array $outside): array
+    {
+        if ($outside === [] || $definition->getClassName() !== MoveFiles::class) {
+            return $outside;
+        }
+        /** @var array<string, string> $returning The new place of each, by its path. */
+        $returning = [];
+        $parsed = MovePlan::fromArray($plan);
+        $undo = $parsed->isSuccess() ? $parsed->getValue() : null;
+        foreach ($undo instanceof MovePlan && $undo->undoOf > 0 ? $undo->entries() : [] as $entry) {
+            if ($entry->returning && $entry->newPath !== null) {
+                $returning[$entry->path] = $entry->newPath;
+            }
+        }
+        $returning = array_intersect_key($returning, array_flip($outside));
+        $refused = array_flip($this->libraryPathGuard->pathsOutsideLibrary(array_values($returning)));
+
+        return array_values(array_filter($outside, static fn(string $path): bool => !isset($returning[$path]) || isset($refused[$returning[$path]])));
     }
 
     /**
@@ -500,6 +532,7 @@ class TaskHandler
         $workFoldersToCreate = [];
         if ($targetPaths !== [] && !$definition->acceptsOutsideLibraryPaths()) {
             $outside = $this->withoutWaitingSubtitleFiles($definition, $this->libraryPathGuard->pathsOutsideLibrary($targetPaths, includeWorkFolders: true));
+            $outside = $this->withoutReturningFiles($definition, $validatedPlan, $outside);
             if ($outside !== [] && $this->config->fileSettingBool('tasks_outside_libraries')) {
                 $foldersResult = $this->workFolderService->foldersToCreate($outside);
                 if ($foldersResult->isFailure()) {

@@ -1386,6 +1386,11 @@ All notable changes to this project are documented here. The format follows
   has ended, in Folder View, Tree View, and Posters View, and so does one that Move to Trash, a
   rename, an undo, or a library scan finds empty. The table stays where it was, and the keyboard goes
   on from the next row.
+- **Tasks — Undo Move brings back files that were moved out of your libraries.** Undo Move on such a
+  run of Move Files, or on the undo of an import, answered that no file of the task is in the library
+  and moved nothing. Each file now goes back to its folder with its subtitles, as the same file, with
+  its File Added date, its MediaInfo, and its history. A file that was changed or replaced meanwhile
+  stays where it is, and its row in the task monitor says why.
 - **Library — A title whose files left every library and came back opens the right folder again.**
   After a title's folder was moved outside your libraries and back by hand, its poster still led to
   the folder outside, which holds no file.

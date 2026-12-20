@@ -688,6 +688,26 @@ scan of production's copy of 2026-11-20 spends 0.6 s on its 47,000 series and mo
 manager's rule reads by ID the same way, and reads the folders of new albums and of new folders
 with no ID in one query per slice, about 70 ms. Only a candidate's folder is checked on disk.
 
+### A file that a task moved out of every library comes back as itself
+
+Move Files closes the row of a file it moves out of every library, with the reason `moved`, and keeps the
+row, its line, and its MediaInfo. `RenameUndoLauncher` finds that row by the file's old path and marks the
+file's entry in the plan as `returning`, so an undo takes the files that left every library and the files
+that are still listed in one run. The mark lets the launch name a file outside every library only for an
+undo whose new place for the file is in a library.
+
+The plan's word is not enough to take a file in. At the file's turn, `ReturningFiles::heldMtime()` compares
+its size and its edge hash with the closed row, and a file that differs is left where it is with the reason
+"This is not the file that was moved, or it was changed since". After the move,
+`ReturningFiles::takeBack()` opens the row again with
+`MediaFileLifecycleRepository::tryRestoreDeletedFile()`, the method a library scan uses for a file that
+is back, so one rule decides what a returning file keeps. A subtitle the library lists leaves and comes back
+with its video the same way.
+
+The restore compares the modified time too, and a disk that keeps times to two seconds, such as one
+formatted as exFAT, hands a file back with another time. The bytes are known to be the same, so
+`takeBack()` sets the time the row holds first.
+
 ### A title that left every library comes back with its files
 
 Move Files points the title of a folder moved out of every library at the folder outside, because a

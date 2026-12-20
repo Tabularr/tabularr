@@ -12,6 +12,7 @@ use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Cleanup\RegenerableFileDataCleaner;
@@ -23,6 +24,7 @@ use App\Library\Paths\TitlePathResolver;
 use App\Library\Release\MediaFileReleaseRepository;
 use App\Library\Services\LiveFileRegistrar;
 use App\Library\Services\ProcessedFileLineageService;
+use App\Library\Services\ReturningFiles;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -76,6 +78,12 @@ class OutputFileReconciler
     public const string TRASHED_WITH_ITEM = '__trashedWith';
 
     /**
+     * The item value of a file that a move brings back into the library it left: the modified time the
+     * library held for it, see {@see ReturningFiles}.
+     */
+    public const string TAKEN_BACK_ITEM = '__takenBack';
+
+    /**
      * The new rows of this batch whose old rows held a detailed MediaInfo read, which
      * {@see repopulateMediaInfo()} reads in detail and then forgets.
      *
@@ -97,6 +105,7 @@ class OutputFileReconciler
         private readonly PlexmatchUpkeep              $plexmatchUpkeep,
         private readonly ?MediaFileReleaseRepository $mediaFileReleaseRepository = null,
         private readonly ?RenumberedFilesFollowUp   $renumberedFiles = null,
+        private readonly ?ReturningFiles            $returningFiles = null,
     ) {}
 
     /**
@@ -259,7 +268,10 @@ class OutputFileReconciler
                     $renames[] = ['oldPath' => $originalPath, 'newPath' => $fateOutputs[0]->path, 'places' => $fateOutputs[0]->plexPlaces];
                     $moveOld = $ids['inputId'] ?? null;
                     $moveNew = $ids['outputId'] ?? null;
-                    if ($moveOld !== null && $moveOld > 0 && $moveNew !== null && $moveNew > 0) {
+                    if ($moveNew !== null && $moveNew > 0 && $taskRunFile->getItemDataValue(self::TAKEN_BACK_ITEM) !== null) {
+                        // An open table held no row of the file, so it gets one, with its folder.
+                        $primaryFact = MediaMutationFact::independentAdded($moveNew);
+                    } elseif ($moveOld !== null && $moveOld > 0 && $moveNew !== null && $moveNew > 0) {
                         $primaryFact = MediaMutationFact::relocated($moveOld, $moveNew, $originalPath, $fateOutputs[0]->path);
                         $relocated[$moveOld] = $moveNew;
                     } elseif ($moveOld !== null && $moveOld > 0 && $moveNew === null) {
@@ -469,6 +481,36 @@ class OutputFileReconciler
     }
 
     /**
+     * Records a file that came back to the library from outside, under the record it had there, see
+     * {@see ReturningFiles::takeBack()}. A library made of the folder it was in can hold a row there,
+     * which a scan wrote since the run was launched, and that row closes as moved.
+     *
+     * @param array<int, array{inputId: int|null, outputId: int|null}> $runHistoryIds
+     * @param int[] $mediaFileIdsToRepopulate
+     */
+    private function recordTakenBack(TaskRunFile $taskRunFile, BatchContext $batchContext, int $heldMtime, string $originalPath, string $newPath, array &$runHistoryIds, array &$mediaFileIdsToRepopulate): bool
+    {
+        $outside = $this->mediaFileRepository->findLiveFileByPath(PathNormalizer::normalize($originalPath))->log($this->resultHandler, __METHOD__);
+        $outsideId = $outside->isSuccess() ? RowCast::int($outside->getValue()['media_file_id'] ?? 0) : 0;
+        if ($outsideId > 0) {
+            $this->mediaFileLifecycleRepository->softDeleteFile($outsideId, DbClock::now(), DeleteReason::MOVED)->log($this->resultHandler, __METHOD__);
+            $this->regenerableCleaner->purgeByMediaFileIds([$outsideId])->log($this->resultHandler, __METHOD__);
+        }
+        $mediaFileId = $this->returningFiles?->takeBack($newPath, $heldMtime) ?? 0;
+        if ($mediaFileId < 1) {
+            $this->markDatabaseSilent($taskRunFile, $batchContext, $newPath, $originalPath);
+
+            return false;
+        }
+        $runHistoryIds[spl_object_id($taskRunFile)] = ['inputId' => $mediaFileId, 'outputId' => $mediaFileId];
+        // MediaInfo that still describes the file is kept, and a file that has none is read.
+        $mediaFileIdsToRepopulate[] = $mediaFileId;
+        $this->reattachResolver($taskRunFile, $newPath);
+
+        return true;
+    }
+
+    /**
      * Register an OutputKind::AddIndependent file, a new file that resolves its own durable
      * identity rather than the source's. It is used when a task produces distinct media,
      * such as the per-episode files split out of a multi-episode file, where each episode is
@@ -580,6 +622,10 @@ class OutputFileReconciler
                     $fateOutput->path,
                 ), $originalPath);
                 return false;
+            }
+            $heldMtime = $taskRunFile->getItemDataValue(self::TAKEN_BACK_ITEM);
+            if (is_int($heldMtime) && $this->returningFiles !== null) {
+                return $this->recordTakenBack($taskRunFile, $batchContext, $heldMtime, $originalPath, $fateOutput->path, $runHistoryIds, $mediaFileIdsToRepopulate);
             }
             $oldId = $taskRunFile->getMediaFileId();
             $atMovedPath = $oldId === null ? $this->mediaFileRepository->findLiveFileByPath($fateOutput->path)->log($this->resultHandler, __METHOD__) : null;
@@ -757,7 +803,9 @@ class OutputFileReconciler
      * {@see OutputKind::MoveAuxiliary}, from its `fromPath` to its declared path. An
      * untracked file, or one no longer at the declared path, is logged and moves no row. A read
      * of the row the database did not answer is a failure, because taking it for an untracked
-     * file would leave the row at the path the file left with no word of it.
+     * file would leave the row at the path the file left with no word of it. A file that went to a
+     * folder no library holds leaves the library, as its video does, and one that comes back from
+     * there takes the record it had, see {@see ReturningFiles}.
      *
      * @param array<string, Result<array<string, mixed>|null>> $takenOver The rows {@see rowsOfNamesTakenOver()} read.
      * @param int[] $mediaFileIdsToRepopulate
@@ -771,6 +819,15 @@ class OutputFileReconciler
             return $row;
         }
         $oldId = RowCast::int($row?->getValue()['media_file_id'] ?? 0);
+        if ($oldId <= 0 && $this->returningFiles !== null && $fromPath !== '' && $this->titlePathResolver->getTitlePath($fromPath) === '') {
+            $held = $this->returningFiles->heldMtime($output->path, $output->path)->log($this->resultHandler, __METHOD__);
+            $backId = $held->isSuccess() && $held->getValue() !== null ? $this->returningFiles->takeBack($output->path, $held->getValue()) : 0;
+            if ($backId > 0) {
+                $mediaFileIdsToRepopulate[] = $backId;
+
+                return self::fact(MediaMutationFact::independentAdded($backId));
+            }
+        }
         if ($oldId <= 0) {
             $this->logger->verbose('Auxiliary file not tracked (no row to move): ' . LogText::name(basename($fromPath)), LogCategory::forClass(self::class));
             return self::fact(null);
@@ -778,6 +835,12 @@ class OutputFileReconciler
         if (!is_file(WindowsLongPath::forPhp($output->path))) {
             $this->logger->warning('An auxiliary file is no longer at the path its move gave it: ' . LogText::path($output->path), LogCategory::forClass(self::class));
             return self::fact(null);
+        }
+
+        if ($this->titlePathResolver->getTitlePath($output->path) === '') {
+            $left = $this->mediaFileLifecycleRepository->softDeleteFile($oldId, DbClock::now(), DeleteReason::MOVED)->log($this->resultHandler, __METHOD__);
+
+            return self::fact($left->isFailure() ? null : MediaMutationFact::movedOutOfEveryLibrary($oldId, $fromPath));
         }
 
         $moved = $this->processedFileLineageService->recordFileMoved($oldId, $output->path, false)->log($this->resultHandler, __METHOD__);

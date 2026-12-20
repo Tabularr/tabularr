@@ -24,6 +24,7 @@ use App\Library\Access\LibraryPathGuard;
 use App\Library\Paths\LinkedFolderTargets;
 use App\Library\Rename\SidecarMove;
 use App\Library\Scanner\FollowedLinkRecord;
+use App\Library\Services\ReturningFiles;
 use App\MediaManager\TitleMoveWatch;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
@@ -33,8 +34,10 @@ use App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Contracts\RestoresPlannedSourcesInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
+use App\Tasks\Batch\Contracts\TakesFilesBackInterface;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Processors\OutputFileReconciler;
 use App\Tasks\Batch\Results\FileReportTagTone;
 use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\OutputFile;
@@ -70,7 +73,9 @@ use App\Tasks\User\Rename\RenameMoveList;
  * Each move is written down for Undo with the folders the run made and the folders it moved whole,
  * and the Undo is a Move Files run of its own whose plan names the run it undoes, see
  * {@see \App\Tasks\User\Rename\RenameUndoLauncher}. It says each file moved back, and removes
- * only the folders the undone run made once they are empty.
+ * only the folders the undone run made once they are empty. A file the undone run moved out of every
+ * library comes back under the record it had there, once its bytes are found to be the same, see
+ * {@see ReturningFiles}.
  *
  * @return Result<ProcessOutcome>
  */
@@ -105,7 +110,7 @@ use App\Tasks\User\Rename\RenameMoveList;
     acceptedSharedOptions: ['check_file_use'],
     movesFiles: true,
 )]
-class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessorInterface, RelocatesSourcesInterface, RestoresPlannedSourcesInterface, RecordsMovesForUndoInterface
+class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessorInterface, RelocatesSourcesInterface, RestoresPlannedSourcesInterface, RecordsMovesForUndoInterface, TakesFilesBackInterface
 {
     #[SkipReason(when: 'The run\'s move list has no entry for the file, as when it was moved or renamed after the run was queued.', blocked: true)]
     private const string NO_PLAN_ENTRY = 'No plan entry for this file';
@@ -118,6 +123,9 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
 
     #[SkipReason(when: 'The destination folder already holds a file or link of the name the move would take. Nothing is overwritten.', blocked: true)]
     private const string NAME_TAKEN = 'A file with the same name already exists at the destination';
+
+    #[SkipReason(when: 'Undo finds another file under the name the run gave the file, or the file was changed since, so it stays where it is.', blocked: true)]
+    private const string NOT_THE_MOVED_FILE = 'This is not the file that was moved, or it was changed since';
 
     /** The plan {@see $titleMoveWatch} was taken for, so a reused instance never carries one over. */
     private ?MovePlan $watchedPlan = null;
@@ -179,10 +187,20 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         private readonly FollowedLinkRecord $followedLinkRecord,
         private readonly FollowingSidecars $followingSidecars,
         private readonly PlexmatchCarry $plexmatchCarry,
+        private readonly ReturningFiles $returningFiles,
     ) {
         parent::__construct($config, $logger, $resultHandler);
         $this->titleMoveWatch = TitleMoveWatch::none();
         $this->moveGroupPartners = new MoveGroupPartners();
+    }
+
+    /** Whether the file is one the undone run moved out of every library, which this run brings back. */
+    #[\Override]
+    public function takesFileOutsideLibraries(string $path): bool
+    {
+        $entry = $this->taskPlanRegistry->entryForPath($path);
+
+        return $entry instanceof FileOpEntry && $entry->returning;
     }
 
     /**
@@ -266,6 +284,17 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             if ($putBack->isFailure()) {
                 return Result::fileSystemFailure('Could not move the file')->withCause($putBack);
             }
+        }
+
+        if ($entry->returning && (is_file(WindowsLongPath::forPhp($realPath)) || is_link(WindowsLongPath::forPhp($realPath)))) {
+            $held = $this->returningFiles->heldMtime($realPath, $newPath)->log($this->resultHandler, __METHOD__);
+            if ($held->isFailure()) {
+                return Result::databaseFailure('Could not move the file')->withCause($held);
+            }
+            if ($held->getValue() === null) {
+                return ItemResult::skippedReason(TaskSkip::of(self::NOT_THE_MOVED_FILE))->withCategory(LogCategory::forClass(self::class));
+            }
+            $taskRunFile->setItemDataValue(OutputFileReconciler::TAKEN_BACK_ITEM, $held->getValue());
         }
 
         if (is_link(WindowsLongPath::forPhp($realPath))) {
