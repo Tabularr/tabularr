@@ -100,8 +100,8 @@ function pullResponse(extra) {
     return {ok: true, status: 200,
         json: () => Promise.resolve({
             ok: true,
-            message: 'Pulled from Sonarr HD.',
-            calloutHtml: '<div class="callout callout--success">Pulled from Sonarr HD.</div>',
+            message: 'Copied from Sonarr HD.',
+            calloutHtml: '<div class="callout callout--success">Copied from Sonarr HD.</div>',
             connectionName: 'Sonarr HD',
             warning: '',
             formats,
@@ -133,102 +133,115 @@ afterEach(() => {
 
 // wrapOptionsForPrefix
 
+/** The wrap menu's options as the version-tag section renders them, with the built-in prefix in their examples. */
+const wrapOptions = () => [
+    {value: 'automatic', label: 'Automatic', description: 'Follows the Custom Formats token.'},
+    {value: 'brackets', label: 'Brackets', description: 'Writes [TBv1].'},
+    {value: 'parens', label: 'Parentheses', description: 'Writes (TBv1).'},
+    {value: 'dotted', label: 'Dotted', description: 'Writes TBv1 between two dots.'},
+];
+
 describe('wrapOptionsForPrefix()', () => {
-    it('uses wrap names without samples', () => {
-        const labels = wrapOptionsForPrefix('CM').map((o) => o.label);
-        expect(labels).toEqual(['Automatic', 'Brackets', 'Parentheses', 'Dotted', 'Space']);
+    it('writes the prefix into every example and keeps each value, name, and sentence', () => {
+        expect(wrapOptionsForPrefix(wrapOptions(), 'TB', 'CM')).toEqual([
+            {value: 'automatic', label: 'Automatic', description: 'Follows the Custom Formats token.'},
+            {value: 'brackets', label: 'Brackets', description: 'Writes [CMv1].'},
+            {value: 'parens', label: 'Parentheses', description: 'Writes (CMv1).'},
+            {value: 'dotted', label: 'Dotted', description: 'Writes CMv1 between two dots.'},
+        ]);
     });
 
-    it('keeps the same names when the prefix is empty', () => {
-        const labels = wrapOptionsForPrefix('').map((o) => o.label);
-        expect(labels).toContain('Brackets');
-    });
-
-    // The values are what gets persisted; the labels are cosmetic. A label
-    // rewrite must not quietly renumber the option values under it.
-    it('keeps the option values stable regardless of prefix', () => {
-        const values = wrapOptionsForPrefix('ZZ').map((o) => o.value);
-        expect(values).toEqual(['automatic', 'brackets', 'parens', 'dotted', 'space']);
+    it('leaves an option without a description as it is', () => {
+        expect(wrapOptionsForPrefix([{value: 'space', label: 'Space'}], 'TB', 'CM')).toEqual([{value: 'space', label: 'Space'}]);
     });
 });
 
 // the prefix input re-labeling the wrap combobox
 
-describe('wrap labels follow the prefix input', () => {
-    /** A stand-in for the real combobox; only setOptions/getValue are used. */
+describe('the wrap menu follows the prefix input', () => {
+    /** A stand-in for the real combobox, holding the options the page rendered. */
     function fakeCombo(value = 'brackets') {
-        return {setOptions: vi.fn(), getValue: vi.fn(() => value)};
+        return {getOptions: vi.fn(() => wrapOptions()), setOptions: vi.fn(), getValue: vi.fn(() => value)};
     }
 
-    it('re-renders the wrap options with the typed prefix, keeping the current value selected', () => {
+    /** The example of Brackets in the menu's last redraw. */
+    const bracketsExample = (combo) => combo.setOptions.mock.lastCall[0].find((o) => o.value === 'brackets').description;
+
+    /** Types a prefix into the field. */
+    function typePrefix(value) {
+        const input = document.getElementById('version-tag-prefix');
+        input.value = value;
+        input.dispatchEvent(new Event('input', {bubbles: true}));
+    }
+
+    it('keeps every option\'s description and writes the typed prefix into it, with the choice unchanged', () => {
         const combo = fakeCombo('parens');
         vi.mocked(getCombobox).mockReturnValue(combo);
-        renderPage(renderPrefixField({value: 'MB'}));
+        renderPage(renderPrefixField({value: 'TB', defaultPrefix: 'TB'}));
 
         initVersionTagSettings();
-        const input = document.getElementById('version-tag-prefix');
-        input.value = 'XY';
-        input.dispatchEvent(new Event('input', {bubbles: true}));
+        typePrefix('XY');
+        typePrefix('QZ');
 
         expect(getCombobox).toHaveBeenCalledWith('version-tag-wrap');
-        const [options, selected] = combo.setOptions.mock.calls[0];
-        expect(options.map((o) => o.label)).toContain('Brackets');
+        const [options, selected] = combo.setOptions.mock.lastCall;
+        expect(options.map((o) => o.description)).toEqual(['Follows the Custom Formats token.', 'Writes [QZv1].', 'Writes (QZv1).', 'Writes QZv1 between two dots.']);
         expect(selected).toBe('parens');
     });
 
-    // The field is `maxlength=8`, letters/digits only, but a half-typed or
-    // pasted value passes through this handler on its way to being valid.
-    // Sampling a rejected value would advertise a token the server will not
-    // mint, so the samples fall back to the field's own default instead.
-    it('falls back to data-default-prefix while the typed value is not yet valid', () => {
+    it('shows the saved prefix in the examples when the page opens', () => {
         const combo = fakeCombo();
         vi.mocked(getCombobox).mockReturnValue(combo);
-        renderPage(renderPrefixField({defaultPrefix: 'ML'}));
+        renderPage(renderPrefixField({value: 'CM', defaultPrefix: 'TB'}));
 
         initVersionTagSettings();
-        const input = document.getElementById('version-tag-prefix');
-        input.value = 'has spaces';
-        input.dispatchEvent(new Event('input', {bubbles: true}));
 
-        expect(combo.setOptions.mock.calls[0][0].map((o) => o.label)).toContain('Brackets');
+        expect(bracketsExample(combo)).toBe('Writes [CMv1].');
     });
 
-    it('falls back to MB when the field carries no default prefix at all', () => {
+    it('leaves the menu alone when the saved prefix is the built-in one', () => {
         const combo = fakeCombo();
         vi.mocked(getCombobox).mockReturnValue(combo);
-        renderPage(renderPrefixField({defaultPrefix: null}));
+        renderPage(renderPrefixField({value: 'TB', defaultPrefix: 'TB'}));
 
         initVersionTagSettings();
-        const input = document.getElementById('version-tag-prefix');
-        input.value = '!!!';
-        input.dispatchEvent(new Event('input', {bubbles: true}));
 
-        expect(combo.setOptions.mock.calls[0][0].map((o) => o.label)).toContain('Brackets');
+        expect(combo.setOptions).not.toHaveBeenCalled();
     });
 
-    it('trims the typed prefix before sampling it', () => {
+    // The field takes letters only, and a half-typed or pasted value passes through on its way
+    // to being valid, so the examples show the built-in prefix rather than one no tag can have.
+    it.each(['has spaces', '!!!', ''])('shows the built-in prefix while "%s" is typed', (typed) => {
         const combo = fakeCombo();
         vi.mocked(getCombobox).mockReturnValue(combo);
-        renderPage(renderPrefixField());
+        renderPage(renderPrefixField({value: 'CM', defaultPrefix: 'TB'}));
 
         initVersionTagSettings();
-        const input = document.getElementById('version-tag-prefix');
-        input.value = '  CM  ';
-        input.dispatchEvent(new Event('input', {bubbles: true}));
+        typePrefix(typed);
 
-        expect(combo.setOptions.mock.calls[0][0].map((o) => o.label)).toContain('Brackets');
+        expect(bracketsExample(combo)).toBe('Writes [TBv1].');
     });
 
-    it('does nothing when the wrap combobox is not on the page', () => {
+    it('trims the typed prefix', () => {
+        const combo = fakeCombo();
+        vi.mocked(getCombobox).mockReturnValue(combo);
+        renderPage(renderPrefixField({value: 'TB', defaultPrefix: 'TB'}));
+
+        initVersionTagSettings();
+        typePrefix('  CM  ');
+
+        expect(bracketsExample(combo)).toBe('Writes [CMv1].');
+    });
+
+    it('does nothing when the wrap menu is not on the page', () => {
         vi.mocked(getCombobox).mockReturnValue(null);
         renderPage(renderPrefixField());
 
         initVersionTagSettings();
-        const input = document.getElementById('version-tag-prefix');
-        expect(() => input.dispatchEvent(new Event('input', {bubbles: true}))).not.toThrow();
+        expect(() => typePrefix('CM')).not.toThrow();
     });
 
-    it('is a no-op on a page with no prefix field (the other settings pages)', () => {
+    it('does nothing on a page with no prefix field, as the other settings pages are', () => {
         renderPage('<input type="text" name="something.else">');
         expect(() => initVersionTagSettings()).not.toThrow();
         expect(getCombobox).not.toHaveBeenCalled();
@@ -416,10 +429,31 @@ describe('Pull from <service>', () => {
         expect(hidden().value).toBe('manual');
     });
 
+    // A service that does not answer keeps the request open for up to half a minute.
+    it('is off, says it is busy, and shows no earlier result while the service has not answered', async () => {
+        let answer;
+        vi.mocked(postForm).mockReturnValue(new Promise((resolve) => {
+            answer = resolve;
+        }));
+        renderPage(renderLayoutField());
+        status().innerHTML = '<div class="callout callout--success">Copied from Sonarr HD.</div>';
+        initVersionTagSettings();
+
+        pullBtn().click();
+        await flush();
+
+        expect([pullBtn().disabled, pullBtn().getAttribute('aria-busy'), status().textContent]).toEqual([true, 'true', '']);
+
+        answer(pullResponse({layout: '{Series Title}'}));
+        await flush();
+
+        expect([pullBtn().disabled, pullBtn().getAttribute('aria-busy'), status().textContent]).toEqual([false, null, 'Copied from Sonarr HD.']);
+    });
+
     it('renders the server-built callout into the status region', async () => {
         vi.mocked(postForm).mockResolvedValue(pullResponse({
             layout: '{Series Title}',
-            calloutHtml: '<div class="callout callout--warning">Pulled from Sonarr HD. No Custom Formats token.</div>',
+            calloutHtml: '<div class="callout callout--warning">Copied from Sonarr HD. No Custom Formats token.</div>',
         }));
         renderPage(renderLayoutField());
         initVersionTagSettings();

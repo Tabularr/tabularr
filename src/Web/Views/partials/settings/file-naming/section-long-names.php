@@ -49,7 +49,7 @@ $pathLimitShown = $resolvedLongNames === LongNameMode::FitWindowsPaths->value;
                         ["value" => SettingsRegistry::AUTO, "label" => "Automatic", "description" => 'Picks ' . NameMark::plain($longNamesAutomatic->derivation) . '.'],
                         ["value" => LongNameMode::Refuse->value, "label" => "Refuse", "description" => 'Stops a task before it writes a file name past the limit.'],
                         ["value" => LongNameMode::FitFileNames->value, "label" => "Fit File Names", "description" => 'Cuts the episode title or the movie title, or the end of a file name with no title, until the file name is within the limit, and marks the cut with three dots.'],
-                        ["value" => LongNameMode::FitWindowsPaths->value, "label" => "Fit Windows Paths", "description" => 'Cuts that title further, until the whole path, folders included, is within the Windows Path Limit.'],
+                        ["value" => LongNameMode::FitWindowsPaths->value, "label" => "Fit Windows Paths", "description" => 'Cuts the file name as Fit File Names does, and then further, until the whole path, folders included, is within the Windows Path Limit.'],
                     ],
                     "value" => $storedLongNames,
                 ]) ?>"></div>

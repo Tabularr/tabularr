@@ -91,7 +91,7 @@ Come here when the {page:MediaTable} opens somewhere you didn't want, when it fe
 | {setting:ui.default_header_visibility} | Whether the media panel above the table is shown, hidden, or as you left it. |
 | {setting:ui.default_view_mode} | *Flat View* lists every file, *Folder View* groups files under their folders, *Tree View* shows the folder tree, and *Posters View* shows each title's poster. |
 | {setting:ui.default_style_presets} | The style presets that are on: *All Styles*, *None*, *Last Used*, or the presets you check. *All Styles* leaves out [hidden presets](../media-table/styles.md#hide-a-preset), and the list offers them under *Hidden*. |
-| {setting:ui.default_column_preset} | The column preset. *Default* is the built-in set of columns. *Posters View* remembers its own preset, which starts as *Default*, and shows its columns after the view's five fixed ones. |
+| {setting:ui.default_column_preset} | The column preset. *Built-In Columns* is the set of columns Tabularr comes with. *Posters View* remembers its own preset, which starts as *Built-In Columns*, and shows its columns after the view's five fixed ones. |
 | {setting:ui.default_filter_preset} | The filter preset. *No Preset* applies no filter preset. |
 | {setting:ui.default_library} | The libraries the table shows: *All Libraries*, *Last Used*, or one library. |
 

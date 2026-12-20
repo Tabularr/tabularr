@@ -192,7 +192,7 @@ final class MemWidgetPanelDevelopmentModeTest extends TestCase
         // explanation that the app also does this unprompted.
         self::assertStringContainsString('hx-post="/ui/system/memory/release"', $html);
         self::assertStringContainsString('name="memory.auto_release_enabled"', $html);
-        self::assertStringContainsString('Auto-release', $html);
+        self::assertStringContainsString('Auto-Release', $html);
         self::assertStringNotContainsString('Excludes external tools', $html);
         self::assertStringNotContainsString('this button is the immediate version', $html);
     }

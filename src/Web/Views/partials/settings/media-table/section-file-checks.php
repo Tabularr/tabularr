@@ -40,7 +40,7 @@ $autoScanEnabled = $isBool($val('ui.check_file_auto_scan') ?? $def('ui.check_fil
 
         <div class="settings-row">
             <div class="settings-row-key">
-                <strong id="setting-title-ui-check-file-auto-scan">Auto-scan Folders with Changed Files</strong>
+                <strong id="setting-title-ui-check-file-auto-scan">Auto-Scan Folders with Changed Files</strong>
                 <span class="settings-row-desc">When the check above finds a missing or changed file, a scan of its folder is queued.</span>
             </div>
             <div class="settings-row-value">

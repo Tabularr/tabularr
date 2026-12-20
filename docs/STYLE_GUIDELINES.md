@@ -3962,10 +3962,10 @@ parts it from the description, and no space parts it from its caveat.
 
 Stylesheet `option-lines.css`, and one markup source, `App\Web\Presenters\OptionLines`. A
 description that explains two or more options of a choice that is no dropdown, such as a
-segmented control or a choice in a dialog, gives each option a bullet, under an optional lead
-sentence that says what the field does. A dropdown on a Settings page says what each option does
-in its open menu instead, under the option's name, because a person then reads it at the moment of
-choosing. A bullet opens with the
+segmented control or a group of radio buttons, gives each option a bullet, under an optional lead
+sentence that says what the field does. A dropdown on a Settings page or in the connection dialog
+says what each option does in its open menu instead, under the option's name, because a person then
+reads it at the moment of choosing. A bullet opens with the
 option's name, an `option-name`, and the bullet sets the name to the right of the row's bold
 title, so the two are told apart. It sits inside a `settings-row-desc`, a `modal-form-desc`, an
 `option-row-desc`, or a hint, takes that text's size and color, and writes only phrasing
@@ -3986,10 +3986,11 @@ elements, so a `<p>` can hold it.
   `option-lines__after` span of the view's own when it holds markup.
 
 ```php
-<span class="settings-row-desc"><?= OptionLines::html('The Media Table opens in this view.', [
-    'Flat View' => 'shows every file in one list.',
-    'Tree View' => 'shows the folder hierarchy.',
-]) ?></span>
+<p class="modal-form-desc"><?= OptionLines::html('', [
+    'Off' => 'imports no new tag, and linked tags keep syncing.',
+    'Review' => 'waits for you to accept each new tag.',
+    'Automatic' => 'imports each new tag.',
+]) ?></p>
 ```
 
 ### Condition rows

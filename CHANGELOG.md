@@ -648,6 +648,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Connections — The connection dialog says what each choice of Scan Requests and Details to Keep
+  does in their open menus.** Each option is described under its name, for the connection's own type,
+  and Off says what the app misses. The setting Preset Descriptions in Menus describes its options
+  the same way.
+- **UI — The built-in column preset is called Built-In Columns.** It was Default, which is
+  also the badge of the option a setting starts with. The Columns menu, Default Column Preset, and
+  the messages about it use the new name, and a preset of your own with that name stays beside it.
+- **Settings — Four settings have clearer names.** Parallel Enrichment is Read Connections While
+  Reading MediaInfo, and Parallel Enrichment Processes is Connections Read at Once. Auto-Scan Folders
+  with Changed Files and the Auto-Trim Limit of Repair Duration Mismatch take a capital letter after
+  the hyphen. The settings search still finds each by its earlier name, and no saved value changes.
 - **Diagnostics — An Events row about something slow says what was slow.** "A page took longer than
   expected to respond." is now the name of the page, such as "The Staged Files page took longer than
   expected to respond.", or what a page was doing for you, such as "Starting the video player took
@@ -1331,6 +1342,23 @@ All notable changes to this project are documented here. The format follows
   warning counted the albums of every library path on each page, 60 reads a page with 60 library
   paths, which made each page slower on a large music library. Each page now reads one stored
   answer, and a change in the library still brings the warning up to date.
+- **Settings — Copy Formats from Sonarr and Copy Formats from Radarr say why a copy failed, and show
+  that they are working.** The message says whether the service did not answer or refused its API
+  key, and the button is busy until the service answers, which can take half a minute.
+- **Settings — The examples of the Wrap menu show your own version tag prefix.** They showed the
+  built-in prefix whatever Prefix held, and typing a prefix removed every option's description.
+- **Settings — A default whose preset or library was deleted shows what the Media Table opens with.**
+  Default Column Preset and Default Filter Preset showed an empty box, and Default Library counted
+  libraries that are gone. While the presets or the libraries cannot be read, each default stays as
+  you saved it, and saving the page no longer turns the Default Style Presets off.
+- **Settings — An open help in the Health section of Status says what the row under it says.** When the
+  section was drawn again, such as after the live connection came back, an open help went on naming
+  the connections it was opened with, or closed when an item above it came or went. It now takes the
+  new words and stays open.
+- **UI — A screen reader reads the name, the badge, and the description of a menu's option as separate
+  words.** It read them as one word, such as "AutomaticDefaultFollows".
+- **Settings — The settings search finds the Scanning, Naming Formats, and Media Table rows by their
+  earlier words again**, such as metadata enrichment and side panel.
 - **Deploy — On Windows, an update offered to someone who leaves the computer moves to the next
   person.** When Tabularr runs as a service and several people are signed in, its tray icon offers
   Install Update to one of them. When that person switched to another account or disconnected without

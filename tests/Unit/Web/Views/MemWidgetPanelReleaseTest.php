@@ -95,7 +95,7 @@ final class MemWidgetPanelReleaseTest extends TestCase
         // paragraph about it, and no link the user has to follow to discover the knob.
         self::assertStringContainsString('name="memory.auto_release_enabled"', $html);
         self::assertStringContainsString('hx-post="/settings/general/save"', $html);
-        self::assertStringContainsString('Auto-release', $html);
+        self::assertStringContainsString('Auto-Release', $html);
         self::assertMatchesRegularExpression('/name="memory\.auto_release_enabled" value="1"/', $html);
         self::assertMatchesRegularExpression('/<input type="checkbox" role="switch"[^>]* checked>/', $html);
         // Minutes live in the title tooltip, not a memo sentence.

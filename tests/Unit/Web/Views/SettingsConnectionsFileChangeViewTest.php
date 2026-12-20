@@ -58,7 +58,29 @@ final class SettingsConnectionsFileChangeViewTest extends TestCase
         self::assertStringContainsString('reads each changed title again until', $html);
         self::assertStringNotContainsString('Follow-Up Reads', $html);
         self::assertStringNotContainsString('connection-follow-up-reads', $html);
-        self::assertStringContainsString('when the scan changes videos, audio, or subtitles in 25 of its folders or fewer.', $html);
+        self::assertStringNotContainsString('when the scan changes videos, audio, or subtitles in 25 of its folders or fewer.</span>', $html);
+    }
+
+    /**
+     * Each choice of Scan Requests says what it does in the open menu, in the words of the
+     * chosen service: a media server is asked to scan a folder and a media manager to rescan a title.
+     */
+    public function testScanRequestsDescribeEveryChoiceForEachService(): void
+    {
+        $data = $this->dialogData($this->renderPage())['scanRequestOptions'] ?? null;
+        self::assertIsArray($data);
+
+        self::assertSame([
+            ['value' => 'off', 'label' => 'Off', 'description' => 'Asks for no scan, so Plex shows a change only after a scan of its own.'],
+            ['value' => 'app', 'label' => "Tabularr's Changes", 'description' => 'Covers moves, renames, deletes, and task output.'],
+            ['value' => 'all', 'label' => 'All Changes', 'description' => 'Also covers the changes from outside Tabularr that a library scan finds, when the scan changes videos, audio, or subtitles in 25 of its folders or fewer.'],
+        ], $data['plex'] ?? null);
+        self::assertSame([
+            ['value' => 'off', 'label' => 'Off', 'description' => 'Asks for no rescan, so Sonarr finds a change only when it rescans the title itself.'],
+            ['value' => 'app', 'label' => "Tabularr's Changes", 'description' => 'Covers moves, renames, deletes, task output, folder path updates, and trashed files.'],
+            ['value' => 'all', 'label' => 'All Changes', 'description' => 'Also covers changed files a library scan finds that Sonarr has not listed.'],
+        ], $data['sonarr'] ?? null);
+        self::assertSame(array_keys(ConnectionTypeCatalog::scanRequestDefaults()), array_keys($data));
     }
 
     /** Base URL Path's help names the service and an example the script fills per type. */

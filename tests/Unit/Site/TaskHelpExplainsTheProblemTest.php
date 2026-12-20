@@ -50,9 +50,9 @@ final class TaskHelpExplainsTheProblemTest extends TestCase
         $options = self::task(self::REPAIR_DURATION)['options'];
         self::assertIsArray($options);
         $descriptions = array_column($options, 'description', 'label');
-        self::assertArrayHasKey('Auto-trim Limit', $descriptions);
-        self::assertIsString($descriptions['Auto-trim Limit']);
-        self::assertStringContainsString('a subtitle much longer than the video is the wrong subtitle', $descriptions['Auto-trim Limit']);
+        self::assertArrayHasKey('Auto-Trim Limit', $descriptions);
+        self::assertIsString($descriptions['Auto-Trim Limit']);
+        self::assertStringContainsString('a subtitle much longer than the video is the wrong subtitle', $descriptions['Auto-Trim Limit']);
 
         $page = self::section('fix-tasks/repair-duration-mismatch.md', 'Options');
         self::assertStringContainsString('may be the wrong subtitle', $page);

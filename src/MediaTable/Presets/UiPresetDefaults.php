@@ -13,7 +13,7 @@ use App\MediaTable\Fields\MediaColumnReferenceCatalog;
  *
  * Column, filter, and style have no entry here. A built-in is not a saved preset. It is what
  * the browser shows when the user has saved nothing, and the `__none__` sentinel already
- * expresses that: "Default" for columns, from
+ * expresses that: "Built-In Columns" for columns, from
  * {@see MediaColumnReferenceCatalog::defaultColumnConfigs()} and resolved in
  * MediaTableContextResolver, "Show All" for filters, and "None" for styles. Seeding a row for
  * one of them gives a fresh install an undeletable entry the user never created, and a second

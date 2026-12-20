@@ -74,7 +74,7 @@ $processField = [
 
         <div class="settings-row"<?= $adv('scan.parallel_enrichment') ?>>
             <div class="settings-row-key">
-                <strong id="setting-title-scan-parallel-enrichment">Parallel Enrichment</strong>
+                <strong id="setting-title-scan-parallel-enrichment">Read Connections While Reading MediaInfo</strong>
                 <span class="settings-row-desc">A scan with enough work contacts media managers and media servers while it reads MediaInfo. When this is off, it contacts them one after another once it has read the MediaInfo.</span>
             </div>
             <div class="settings-row-value">
@@ -84,7 +84,7 @@ $processField = [
 
         <div class="settings-row"<?= $adv('scan.parallel_enrichment_processes') ?>>
             <div class="settings-row-key">
-                <strong>Parallel Enrichment Processes</strong>
+                <strong>Connections Read at Once</strong>
                 <span class="settings-row-desc">Each media manager and media server is contacted in its own process, which holds several hundred MB on a large library until it finishes. At most this many run at once, and the rest start as those finish. TMDB and TVDB each have a process of their own too, which starts at once and is not counted here. Automatic fits as many as the memory available when a scan starts them, after it sets aside memory for the scan and for the TMDB and TVDB processes.</span>
             </div>
             <div class="settings-row-value settings-row-value--stack">
