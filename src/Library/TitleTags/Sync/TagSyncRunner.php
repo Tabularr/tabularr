@@ -98,6 +98,21 @@ final class TagSyncRunner
         return Result::successWithArray($targets, sprintf('%s connection(s) to sync.', CountFormatter::format(count($targets))), LogLevel::Debug);
     }
 
+    /**
+     * Whether the connection monitor holds every one of these connections unavailable, by their
+     * row ids, so what waits to be sent to them waits for nothing else.
+     *
+     * @param list<int> $connectionIds
+     */
+    public function areUnavailable(array $connectionIds): bool
+    {
+        return $this->reach !== null && array_all($connectionIds, function (int $id): bool {
+            $connection = $this->refresher->registryConnection($id);
+
+            return $connection !== null && $this->reach->outages([$connection]) !== [];
+        });
+    }
+
     private function syncOne(TagSyncConnection $connection, bool $dryRun, ?ConnectionsNotRead $notRead): TagSyncConnectionOutcome
     {
         $id = $connection->connectionId;

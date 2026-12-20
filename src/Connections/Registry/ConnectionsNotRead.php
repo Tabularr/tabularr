@@ -28,7 +28,7 @@ use App\Core\Utils\ListWords;
  */
 final class ConnectionsNotRead
 {
-    /** @var array<string, array{address: string, failure: ConnectionFailure|null, credential: string}> by name */
+    /** @var array<string, array{address: string, failure: ConnectionFailure|null, credential: string, connection: Connection|null}> by name */
     private array $failed = [];
 
     /** @var array<string, ConnectionOutage> by name */
@@ -50,16 +50,17 @@ final class ConnectionsNotRead
             ConnectionFailure::addressOf($connection),
             $failure,
             ConnectionFailure::credentialOf($connection->type),
+            $connection,
         );
     }
 
     /** {@see failed()} for a caller that knows the connection by its name and address alone. */
-    public function failedAt(string $name, string $address, ?ConnectionFailure $failure, string $credential = 'API key'): void
+    public function failedAt(string $name, string $address, ?ConnectionFailure $failure, string $credential = 'API key', ?Connection $connection = null): void
     {
         if (isset($this->failed[$name]) || isset($this->leftOut[$name])) {
             return;
         }
-        $this->failed[$name] = ['address' => $address, 'failure' => $failure, 'credential' => $credential];
+        $this->failed[$name] = ['address' => $address, 'failure' => $failure, 'credential' => $credential, 'connection' => $connection];
     }
 
     /**
@@ -129,6 +130,25 @@ final class ConnectionsNotRead
     public function accountsNotRead(): int
     {
         return count($this->accounts);
+    }
+
+    /**
+     * The connections a request of the run failed to reach or to read, or null when one of them is
+     * known by its name alone.
+     *
+     * @return list<Connection>|null
+     */
+    public function failedConnections(): ?array
+    {
+        $connections = [];
+        foreach ($this->failed as $entry) {
+            if ($entry['connection'] === null) {
+                return null;
+            }
+            $connections[] = $entry['connection'];
+        }
+
+        return $connections;
     }
 
     /**
@@ -298,13 +318,13 @@ final class ConnectionsNotRead
      * summary, which {@see absorb()} reads in the scan's own process. The accounts are left out,
      * because no lane reads them.
      *
-     * @return array{failed: array<string, array{address: string, failure: ?string, credential: string}>, leftOut: array<string, array{since: string, failure: string}>}
+     * @return array{failed: array<string, array{address: string, failure: ?string, credential: string, id: string}>, leftOut: array<string, array{since: string, failure: string}>}
      */
     public function toArray(): array
     {
         $failed = [];
         foreach ($this->failed as $name => $entry) {
-            $failed[(string) $name] = ['address' => $entry['address'], 'failure' => $entry['failure']?->value, 'credential' => $entry['credential']];
+            $failed[(string) $name] = ['address' => $entry['address'], 'failure' => $entry['failure']?->value, 'credential' => $entry['credential'], 'id' => $entry['connection']->id ?? ''];
         }
         $leftOut = [];
         foreach ($this->leftOut as $name => $outage) {
@@ -317,9 +337,12 @@ final class ConnectionsNotRead
     /**
      * Adds the connections another run could not read, from {@see toArray()}'s values, keeping
      * each connection this run already added as it is. Anything that is not such a value is passed
-     * over, because it comes from a file another process wrote.
+     * over, because it comes from a file another process wrote. `$connectionOf` answers the
+     * connection a saved id names, which {@see failedConnections()} gives back.
+     *
+     * @param (\Closure(string): ?Connection)|null $connectionOf
      */
-    public function absorb(mixed $saved): void
+    public function absorb(mixed $saved, ?\Closure $connectionOf = null): void
     {
         if (!is_array($saved)) {
             return;
@@ -331,6 +354,7 @@ final class ConnectionsNotRead
                     Cast::toString($entry['address'] ?? ''),
                     ConnectionFailure::tryFrom(Cast::toString($entry['failure'] ?? '')),
                     Cast::toString($entry['credential'] ?? 'API key'),
+                    $connectionOf === null ? null : $connectionOf(Cast::toString($entry['id'] ?? '')),
                 );
             }
         }

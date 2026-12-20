@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution\Models;
 
+use App\Core\Models\FailureCause;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\NameMark;
@@ -113,6 +114,10 @@ final readonly class TaskRunSummary implements TaskOutcome
          * fails with this sentence, as a run whose list could not be written does.
          */
         public string $stoppedAtStart = '',
+        /** Whether {@see $closingLead} names only connections the connection monitor holds unavailable. */
+        public bool $leadNamesOnlyUnavailable = false,
+        /** The failed files that failed only because the run could not read a connection. */
+        public int $failedForConnections = 0,
     ) {}
 
     /**
@@ -158,11 +163,15 @@ final readonly class TaskRunSummary implements TaskOutcome
 
     /**
      * The same run, led by the sentence that names the connections it could not read, after any
-     * lead it has already.
+     * lead it has already. `$onlyUnavailable` says whether the connection monitor holds every
+     * connection it names unavailable.
      */
-    public function withClosingLead(string $lead): self
+    public function withClosingLead(string $lead, bool $onlyUnavailable = false): self
     {
-        return $lead === '' ? $this : clone($this, ['closingLead' => trim($this->closingLead . ' ' . $lead)]);
+        return $lead === '' ? $this : clone($this, [
+            'closingLead' => trim($this->closingLead . ' ' . $lead),
+            'leadNamesOnlyUnavailable' => $onlyUnavailable && ($this->closingLead === '' || $this->leadNamesOnlyUnavailable),
+        ]);
     }
 
     /** The same counts under a sentence the task worked out for itself. */
@@ -255,6 +264,8 @@ final readonly class TaskRunSummary implements TaskOutcome
             listNotWritten: $state->getListNotWritten(),
             staged: $state->getTotalStaged(),
             stoppedAtStart: $state->getStoppedAtStart(),
+            leadNamesOnlyUnavailable: $state->leadNamesOnlyUnavailable(),
+            failedForConnections: $state->getTotalFailedForConnections(),
         );
     }
 
@@ -368,6 +379,22 @@ final readonly class TaskRunSummary implements TaskOutcome
             return JobLifecycle::Failed;
         }
         return $this->failed > 0 || $this->closingLead !== '' ? JobLifecycle::CompletedWithErrors : JobLifecycle::Completed;
+    }
+
+    /**
+     * A file that failed only because an unavailable connection could not be asked is part of that
+     * one problem. Any other failed file, and a folder the run could not read, is a problem of its
+     * own.
+     */
+    #[Override]
+    public function failureCause(): ?FailureCause
+    {
+        return $this->terminalLifecycle() === JobLifecycle::CompletedWithErrors
+            && $this->leadNamesOnlyUnavailable
+            && !$this->scopeIncomplete
+            && $this->failed === $this->failedForConnections
+            ? FailureCause::UnavailableConnection
+            : null;
     }
 
     /** The terminal lifecycle's persisted string value. */

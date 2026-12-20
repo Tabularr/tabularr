@@ -262,6 +262,7 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         self::assertSame(['reject'], $this->asked);
         self::assertSame(['Bazarr'], $ran->getValue()['notRead']->names());
         self::assertSame(2, $ran->getValue()['failed']);
+        self::assertFalse($ran->getValue()['onlyUnavailable'], 'The monitor holds Bazarr available, so no row of Settings → Status names it.');
     }
 
     /**
@@ -280,6 +281,7 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
         self::assertTrue($ran->isSuccess(), $ran->getMessage());
         self::assertSame([], $this->asked);
         self::assertSame(['Bazarr'], $ran->getValue()['notRead']->names());
+        self::assertTrue($ran->getValue()['onlyUnavailable']);
         self::assertSame(UnbrokenTimes::in(NameMark::fromStars('The request was not sent, because Bazarr has been unavailable since 2026-12-09 15:14:00. Check Bazarr on the *Connections* page of *Settings*, and try again once it is available.')), $this->request()->message);
         self::assertSame([UnbrokenTimes::in(NameMark::fromStars('The request about the English subtitle file ending in .en.srt of Show, Season 1, Episode 2 was not sent, because Bazarr has been unavailable since 2026-12-09 15:14:00. Check Bazarr on the *Connections* page of *Settings*, and try again once it is available.'))], $this->toasts);
     }
@@ -573,12 +575,12 @@ final class SubtitleManagerRequestRunnerTest extends TestCase
     /**
      * The counts a run answered, without the connections it could not read.
      *
-     * @param Result<array{done: int, failed: int, declined: int, stopped: bool, notRead: mixed}> $ran
+     * @param Result<array{done: int, failed: int, declined: int, stopped: bool, notRead: mixed, onlyUnavailable: bool}> $ran
      * @return array<string, mixed>
      */
     private static function counts(Result $ran): array
     {
-        return $ran->isSuccess() ? array_diff_key($ran->getValue(), ['notRead' => true]) : [];
+        return $ran->isSuccess() ? array_diff_key($ran->getValue(), ['notRead' => true, 'onlyUnavailable' => true]) : [];
     }
 
     private static function noWait(int $seconds): bool

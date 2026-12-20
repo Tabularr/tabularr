@@ -109,6 +109,10 @@ final class DetachedProcessTest extends TestCase
     /**
      * A detached process outlives the run that started it, so it learns nothing of that run. One that
      * learned that the run writes no log file would keep its own errors out of every log file.
+     *
+     * The child writes to the null device, because a child that has written its marker still runs
+     * for a moment and holds its log file open until it ends, and Windows deletes no open file, so
+     * a log in this test's folder made the folder's removal fail whenever the child ended later.
      */
     public function testAProcessARunStartsLearnsNothingOfTheRun(): void
     {
@@ -118,7 +122,7 @@ final class DetachedProcessTest extends TestCase
         putenv('TASK_JOB_ID=77');
         putenv(RunEnvironment::WRITES_LOG_FILE . '=0');
         try {
-            self::assertSucceeded(DetachedProcess::spawnWindows('"' . PHP_BINARY . '" -f "' . $script . '"', $this->tempDir . '/run.log'));
+            self::assertSucceeded(DetachedProcess::spawnWindows('"' . PHP_BINARY . '" -f "' . $script . '"', 'NUL'));
         } finally {
             putenv('TASK_JOB_ID');
             putenv(RunEnvironment::WRITES_LOG_FILE);

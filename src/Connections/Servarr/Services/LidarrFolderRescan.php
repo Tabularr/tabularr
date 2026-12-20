@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Connections\Servarr\Services;
 
 use App\Config\Model\PathMapper;
+use App\Connections\Registry\ConnectionNotAsked;
 use App\Connections\Registry\ConnectionRunWatch;
 use App\Connections\Servarr\Models\ServarrFolderRef;
 use App\Connections\Servarr\Updates\ServarrCommandProcessor;
@@ -51,7 +52,7 @@ final readonly class LidarrFolderRescan implements MediaManagerTitleRescan
         if ($this->runWatch?->mayAsk($context->getConnectionKey()) === false) {
             $sentence = $this->runWatch->briefly($context->getConnectionKey());
 
-            return Result::commandFailure($sentence !== '' ? $sentence : LogText::name($context->label()) . ' could not be asked.', LogLevel::Debug);
+            return Result::commandFailure($sentence !== '' ? $sentence : LogText::name($context->label()) . ' could not be asked.', LogLevel::Debug)->withFailureReason(ConnectionNotAsked::NotAsked);
         }
 
         return Result::successWithObject(new ServarrFolderRef($context, $titlePath));

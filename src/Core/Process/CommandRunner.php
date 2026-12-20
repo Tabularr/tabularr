@@ -72,6 +72,10 @@ class CommandRunner
     private int $returnCode = 1;
     private string $output = '';
     private string $stdout = '';
+    private string $stderr = '';
+
+    /** How many bytes the last command wrote to stdout, kept or not. */
+    private int $stdoutBytes = 0;
     private string $command = '';
     private ?ExternalTool $tool = null;
     private string $program = '';
@@ -127,8 +131,7 @@ class CommandRunner
      */
     public function clearOutput(): void
     {
-        $this->output = '';
-        $this->stdout = '';
+        $this->forgetOutput();
         $this->command = '';
         $this->tool = null;
         $this->program = '';
@@ -136,6 +139,14 @@ class CommandRunner
         $this->outputLimitReached = false;
         $this->signal = null;
         $this->neverSpawned = false;
+    }
+
+    private function forgetOutput(): void
+    {
+        $this->output = '';
+        $this->stdout = '';
+        $this->stderr = '';
+        $this->stdoutBytes = 0;
     }
 
     /**
@@ -167,8 +178,7 @@ class CommandRunner
         }
 
         // Release any output retained from a previous run before starting a new one.
-        $this->output = '';
-        $this->stdout = '';
+        $this->forgetOutput();
         $this->timedOut = false;
         $this->outputLimitReached = false;
         $this->signal = null;
@@ -198,17 +208,15 @@ class CommandRunner
 
         [$returnCode, $output, $stdout] = $this->executeCommand($command, $environment);
 
-        if ($logDebug) {
-            $this->logger->debug('');
-            $this->logger->debug('INFO OUTPUT:');
-            $this->logOutput($output);
-        }
-
         $this->returnCode = $returnCode;
         $this->output = $output;
         $this->stdout = $stdout;
 
-        return $this->outputLimitFailure() ?? $this->unstartedByTheShell($command) ?? $this->completedCommandResult();
+        if ($logDebug) {
+            $this->logOutput($command, $this->ending(false, false));
+        }
+
+        return $this->outputLimitFailure() ?? $this->unstartedByTheShell($command) ?? $this->completedCommandResult($command);
     }
 
     /**
@@ -248,6 +256,7 @@ class CommandRunner
         $this->returnCode = 1;
         $this->output = $this->spawnFailureMessage($command, $reason);
         $this->stdout = '';
+        $this->stderr = '';
 
         return Result::commandFailure($this->output);
     }
@@ -262,7 +271,7 @@ class CommandRunner
      *
      * @return Result<null>
      */
-    private function completedCommandResult(): Result
+    private function completedCommandResult(CommandLine $command): Result
     {
         $invalidUtf8 = 'This text subtitle track contains invalid 8-bit characters outside valid multi-byte UTF-8 sequences.';
         if ($this->invokedTool() === ExternalTool::MkvMerge && str_contains($this->output, $invalidUtf8)) {
@@ -270,7 +279,7 @@ class CommandRunner
         }
 
         if ($this->returnCode === self::MKVTOOLNIX_WARNINGS && $this->invokedTool()?->isMkvToolNix() === true) {
-            $warnings = ToolOutputExcerpt::lines($this->output);
+            $warnings = ToolOutputExcerpt::lines($this->quotableOutput($command));
             $this->logger->notice(
                 LogText::name($this->toolLabel()) . ' finished with warnings' . ($warnings === [] ? '.' : ': ' . implode("\n", $warnings)),
                 LogCategory::forClass(self::class),
@@ -280,7 +289,7 @@ class CommandRunner
         }
 
         if ($this->returnCode !== 0) {
-            return Result::commandFailure(ToolOutputExcerpt::failureMessage($this->toolLabel(), $this->returnCode, $this->output));
+            return Result::commandFailure(ToolOutputExcerpt::failureMessage($this->toolLabel(), $this->returnCode, $this->quotableOutput($command)));
         }
 
         return Result::success();
@@ -416,8 +425,7 @@ class CommandRunner
             $timeoutSeconds = $timeoutSeconds === null ? $deadlineSeconds : min($timeoutSeconds, $deadlineSeconds);
         }
 
-        $this->output = '';
-        $this->stdout = '';
+        $this->forgetOutput();
         $this->timedOut = false;
         $this->outputLimitReached = false;
         $this->signal = null;
@@ -465,13 +473,11 @@ class CommandRunner
         $this->timedOut = $timedOut;
 
         if ($logDebug) {
-            $this->logger->debug('');
-            $this->logger->debug('INFO OUTPUT:');
-            $this->logOutput($output);
+            $this->logOutput($command, $this->ending($timedOut, $stopped));
         }
 
         if ($timedOut) {
-            $lines = ToolOutputExcerpt::lines($output);
+            $lines = ToolOutputExcerpt::lines($this->quotableOutput($command));
 
             return Result::commandFailure(
                 'Command timed out after ' . $timeoutSeconds . 's: ' . CommandRedactor::redact($this->command)
@@ -484,7 +490,7 @@ class CommandRunner
             return Result::noOp('The command was stopped by its caller.', LogLevel::Info);
         }
 
-        return $this->outputLimitFailure() ?? $this->unstartedByTheShell($command) ?? $this->completedCommandResult();
+        return $this->outputLimitFailure() ?? $this->unstartedByTheShell($command) ?? $this->completedCommandResult($command);
     }
 
     /**
@@ -582,20 +588,51 @@ class CommandRunner
     }
 
     /**
-     * Logs a command's output, except mediainfo's and ffprobe's. Each is a document per file
-     * that its caller parses, and it would swamp the debug log for no diagnostic gain. A
-     * failure still carries an excerpt of the output in its Result.
+     * Logs what a command wrote, at debug level. Output that {@see ToolDataOutput} calls data is
+     * left out, because it helps nobody find a fault and pushes the lines that do out of the log.
+     * The log says how many bytes there were and how the command ended, and keeps its stderr.
      */
-    private function logOutput(string $output): void
+    private function logOutput(CommandLine $command, string $ending): void
     {
-        $tool = $this->invokedTool();
-        if ($tool === ExternalTool::MediaInfo || $tool === ExternalTool::Ffprobe) {
-            $this->logger->debug(LogText::name($tool->label()) . ' output is not included in logging.');
-        } else {
-            $this->logger->debug($output);
+        $isData = !$this->neverSpawned && (ToolDataOutput::isDescription($command) || $this->wroteContent($command));
+        if ($isData) {
+            $this->logger->debug(
+                LogText::name($this->tool?->label() ?? $this->toolLabel()) . ' ' . $ending . ' after it wrote '
+                . $this->stdoutBytes . ' bytes of data to its output, which the log leaves out.',
+            );
+        }
+        $text = $isData ? $this->stderr : $this->output;
+        if (!$isData || $text !== '') {
+            $this->logger->debug('');
+            $this->logger->debug('INFO OUTPUT:');
+            $this->logger->debug($text);
         }
 
         $this->logger->debug('');
+    }
+
+    /** How the last command that could be ended early ended, for {@see logOutput()}. */
+    private function ending(bool $timedOut, bool $stopped): string
+    {
+        return match (true) {
+            $timedOut => 'was ended at its time limit',
+            $stopped => 'was stopped by its caller',
+            $this->outputLimitReached => 'was ended for writing too much',
+            $this->signal !== null => 'was ended by signal ' . $this->signal,
+            default => 'ended with exit code ' . $this->returnCode,
+        };
+    }
+
+    /** What a message may quote of the last command's output, which is never a file's own content. */
+    private function quotableOutput(CommandLine $command): string
+    {
+        return !$this->neverSpawned && $this->wroteContent($command) ? $this->stderr : $this->output;
+    }
+
+    /** A command ended for writing too much keeps the start of its stdout in {@see output()} alone. */
+    private function wroteContent(CommandLine $command): bool
+    {
+        return ToolDataOutput::isContent($command, $this->outputLimitReached ? $this->output : $this->stdout);
     }
 
     /**
@@ -743,11 +780,13 @@ class CommandRunner
             }
 
             $buffers[2] = self::lastBytes($buffers[2]);
+            $this->stdoutBytes = strlen($buffers[1]);
             if (strlen($buffers[1]) > SettingsRegistry::TOOL_OUTPUT_MAX_BYTES) {
                 $this->outputLimitReached = true;
                 $this->terminate($process);
                 fclose($pipes[1]);
                 fclose($pipes[2]);
+                $this->stderr = trim($buffers[2]);
 
                 return [-1, self::excerptPastTheLimit($buffers[1], $buffers[2]), ''];
             }
@@ -757,6 +796,7 @@ class CommandRunner
         fclose($pipes[2]);
 
         $returnCode = proc_close($process);
+        $this->stderr = trim($buffers[2]);
 
         return [$returnCode, trim($buffers[1] . $buffers[2]), trim($buffers[1])];
     }
@@ -843,6 +883,7 @@ class CommandRunner
         while (true) {
             $stdoutChunk = self::readAvailable($pipes[1]);
             $stderrChunk = self::readAvailable($pipes[2]);
+            $this->stdoutBytes += strlen($stdoutChunk);
             $stdout = $maxOutputBytes === null ? self::lastBytes($stdout . $stdoutChunk) : $stdout . $stdoutChunk;
             $stderr = self::lastBytes($stderr . $stderrChunk);
             $this->deliverOutput($onOutput, $stdoutChunk, $stderrChunk);
@@ -852,6 +893,7 @@ class CommandRunner
                 $this->terminate($process);
                 fclose($pipes[1]);
                 fclose($pipes[2]);
+                $this->stderr = trim($stderr);
 
                 return [-1, self::excerptPastTheLimit($stdout, $stderr), false, false, ''];
             }
@@ -882,8 +924,10 @@ class CommandRunner
         // Drain any trailing output, which the pipe's own buffer bounds once its writer is gone.
         $stdoutChunk = self::readAvailable($pipes[1]);
         $stderrChunk = self::readAvailable($pipes[2]);
+        $this->stdoutBytes += strlen($stdoutChunk);
         $stdout .= $stdoutChunk;
         $stderr .= $stderrChunk;
+        $this->stderr = trim($stderr);
         $this->deliverOutput($onOutput, $stdoutChunk, $stderrChunk);
 
         fclose($pipes[1]);
@@ -1052,6 +1096,7 @@ class CommandRunner
             $terminated = true;
         }
         $this->deliverAppended($onOutput, $readers, $delivered);
+        $this->stdoutBytes = self::openSize($readers[1]);
 
         // Closed before the drain, because on Windows an unlink loses to an open handle.
         $opened = [];
@@ -1065,6 +1110,8 @@ class CommandRunner
         $keepStdout = $maxOutputBytes !== null && !$this->outputLimitReached ? null : SettingsRegistry::TOOL_STDERR_KEEP_BYTES;
         $stdout = $this->drainRedirectFile($outPath, $keepStdout);
         $stderr = $this->drainRedirectFile($errPath, SettingsRegistry::TOOL_STDERR_KEEP_BYTES);
+        $this->stdoutBytes = max($this->stdoutBytes, strlen($stdout));
+        $this->stderr = trim($stderr);
         $this->deliverOutput($onOutput, $opened[1] ? '' : $stdout, $opened[2] ? '' : $stderr);
         if ($this->outputLimitReached) {
             $this->awaitRedirectRelease($outPath, $errPath);
@@ -1484,6 +1531,12 @@ class CommandRunner
     public function stdout(): string
     {
         return $this->stdout;
+    }
+
+    /** The last run's stderr alone, for a message about a command whose stdout is a file's content. */
+    public function stderr(): string
+    {
+        return $this->stderr;
     }
 
     public function command(): string

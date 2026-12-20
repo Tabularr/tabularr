@@ -201,6 +201,10 @@ final class TasksDefinitions
             // skips the optional parameter the tests leave out.
             \App\Tasks\User\Manage\AskConnectionsToRescan::class => autowire()
                 ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
+            \App\Tasks\User\Manage\UpdateMediaManagerFileLanguages::class => autowire()
+                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
+            \App\Tasks\Facts\MediaManagerFiles::class => autowire()
+                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
             \App\Tasks\System\LibraryScanSystemTask::class => autowire()
                 ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class))
                 ->constructorParameter('stillWrittenScans', get(\App\Tasks\System\StillWrittenScanLauncher::class)),

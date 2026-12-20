@@ -1026,6 +1026,23 @@ final class TaskJobRepositoryTest extends TestCase
         self::assertSame([1, 60, TaskKeys::of(InstallExternalToolsSystemTask::class)], [$internet['count'], $internet['max_id'], $internet['latest']['task_key'] ?? null]);
     }
 
+    /**
+     * Settings → Status names an unavailable connection in its own row, so a run whose only problem
+     * was that connection is in neither snapshot, while the connection is down or after it answers.
+     */
+    public function testAlertableFailureSnapshotLeavesOutARunOnlyAnUnavailableConnectionHeldUp(): void
+    {
+        $this->db->exec("INSERT INTO jobs (id, task_key, status, error_message, failure_cause) VALUES
+            (60, 'sync', 'completed_with_errors', 'Lab Sonarr was left out.', 'unavailable_connection'),
+            (61, 'sync', 'failed', 'Lab Sonarr was left out.', 'unavailable_connection')");
+
+        self::assertSame(0, $this->repo->alertableFailureSnapshot(0)->getValue()['count']);
+        self::assertSame(0, $this->repo->alertableFailureSnapshot(0, FailureCause::Internet)->getValue()['count']);
+
+        $this->db->exec("INSERT INTO jobs (id, task_key, status, error_message) VALUES (62, 'sync', 'completed_with_errors', '1 file failed.')");
+        self::assertSame([1, 62], [$this->repo->alertableFailureSnapshot(0)->getValue()['count'], $this->repo->alertableFailureSnapshot(0)->getValue()['max_id']]);
+    }
+
     /** A reviewed run is off the user's list, so the Health count and its latest run skip it. */
     public function testAlertableFailureSnapshotLeavesReviewedRunsOut(): void
     {

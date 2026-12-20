@@ -123,7 +123,7 @@ final readonly class SetEpisodeOrderSystemTask implements ExecutableTask
         [$connection, $request] = $asked->getValue();
         $notRead = $this->reach->notRead();
         if ($this->reach->heldUnavailable($connection, $notRead)) {
-            return self::notRead($notRead, $request->dryRun);
+            return $this->notRead($notRead, $request->dryRun);
         }
         $withdrawn = '';
         $ran = $this->runner->run(
@@ -141,7 +141,7 @@ final readonly class SetEpisodeOrderSystemTask implements ExecutableTask
             if ($failure !== null) {
                 $notRead->failed($connection, $failure);
 
-                return self::notRead($notRead, $request->dryRun);
+                return $this->notRead($notRead, $request->dryRun);
             }
 
             return Result::runtimeFailure(ReaderMessage::of($ran))->withCategory(LogCategory::forClass(self::class));
@@ -214,12 +214,12 @@ final readonly class SetEpisodeOrderSystemTask implements ExecutableTask
      *
      * @return Result<TaskOutcome|null>
      */
-    private static function notRead(ConnectionsNotRead $notRead, bool $dryRun): Result
+    private function notRead(ConnectionsNotRead $notRead, bool $dryRun): Result
     {
         $what = $dryRun ? self::NOT_READ_DRY_RUN : self::NOT_READ;
         $message = $notRead->sentences($what, $what);
 
-        return Result::successWithObject(new SystemTaskOutcome($message, false, true), $message)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithObject(new SystemTaskOutcome($message, false, true, onlyUnavailableConnections: $this->reach->namesOnlyUnavailable($notRead)), $message)->withCategory(LogCategory::forClass(self::class));
     }
 
     /** Why the run may not go on: its connection was changed or turned off, or its permission is gone. Read from the settings as they are now. */

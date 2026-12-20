@@ -7,6 +7,7 @@ namespace App\Tasks\System;
 use App\Config\Cli\RunOptions;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
+use App\Core\Models\FailureCause;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -110,7 +111,7 @@ final readonly class AskSubtitleManagerSystemTask implements ExecutableTask
         if ($ran->isFailure()) {
             return $ran;
         }
-        ['done' => $done, 'failed' => $failed, 'declined' => $declined, 'stopped' => $stopped, 'notRead' => $notRead] = $ran->getValue();
+        ['done' => $done, 'failed' => $failed, 'declined' => $declined, 'stopped' => $stopped, 'notRead' => $notRead, 'onlyUnavailable' => $onlyUnavailable] = $ran->getValue();
         $message = trim($notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY) . ' ' . self::outcomeSentence($done, $failed, $declined));
         if ($stopped) {
             $limit = $this->deadline->runLimitFailure();
@@ -121,7 +122,7 @@ final readonly class AskSubtitleManagerSystemTask implements ExecutableTask
             return Result::noOp($message . ' The run was canceled.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
         if ($done === 0 && $failed > 0) {
-            return Result::dependencyFailure($message, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            return self::failedRun($message, $onlyUnavailable);
         }
 
         // A run whose every request was declined counts nothing, and its line says so whole.
@@ -130,6 +131,19 @@ final readonly class AskSubtitleManagerSystemTask implements ExecutableTask
             : new SystemTaskOutcome(trim($notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY) . ' ' . self::lineSentence($failed, $declined)), count: new SystemTaskCount($done, $done + $failed, 'request', 'requests', 'done', $failed));
 
         return Result::successWithObject($outcome, $outcome->terminalMessage(), $declined > 0 ? LogLevel::Warning : LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The failure of a run with no request done, which says when a connection the monitor holds
+     * unavailable is the only reason, so Settings → Status does not count the run beside it.
+     *
+     * @return Result<never>
+     */
+    private static function failedRun(string $message, bool $onlyUnavailable): Result
+    {
+        $failure = Result::dependencyFailure($message, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+
+        return $onlyUnavailable ? $failure->withFailureReason(FailureCause::UnavailableConnection) : $failure;
     }
 
     /**
