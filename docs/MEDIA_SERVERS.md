@@ -1145,10 +1145,20 @@ Jellyfin and Emby notify client and NFO reader, which hold it for the end of a r
   such as `{tmdb-60572}` does neither. That explains the seven on-the-fly analysis runs the refresh loop of
   2026-12-16 left unexplained.
 - Plex empties its trash after every scan by default. A scan of the folder files left, or of a
-  folder above it, before the one they went to, removes the title and adds it again: new rating
-  keys and added dates, and its collections gone. When Plex listed the files at both places, as
-  while a move between two disks runs, a scan of the old folder alone removes the title even after
-  the new one was scanned, and the new files are missing until they are scanned again.
+  folder above it, before the one they went to, removes the title and adds it again: new rating keys
+  and added dates, and its collections gone, while its watched marks and resume points come back on
+  the new items. A scan of the folder files left after the one they went to, whether sent once that
+  scan ended or right after it without a wait, changes nothing of the title, in one location of the
+  section or between two, because Plex already moved each file. When Plex listed the files at both
+  places under two locations of the section, as while a move between two disks runs, a scan of the
+  old folder removes the title even after the new one was scanned, and the new files are missing
+  until they are scanned again, but under one location it drops only the old paths (Plex
+  1.43.6.11212, libraries of 79 and 12 series, 2026-12-19).
+- Plex finds a moved video by its contents, so when a title folder is renamed inside one location
+  and another file of that location holds the same bytes as one of its videos, a library scan of
+  the new folder lists that episode at its new path and keeps the old one as well, until a library
+  scan of the old folder drops the old path and changes nothing else. A move of such a title to
+  another location of the section moved the file all the same.
 - So a changed title folder that is gone while its library folder answers is marked `gone`, and Plex
   is asked for neither it nor the folder above it. A follow-up read asks no server about one. The
   scan that finds where the files went tells them.
