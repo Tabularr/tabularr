@@ -849,7 +849,7 @@ class TaskQueueRepository
      * can name tens of thousands of files, and a read for each of them takes minutes.
      *
      * @param list<string> $paths
-     * @param list<string> $taskKeys
+     * @param array<string> $taskKeys
      * @return Result<bool>
      */
     public function hasActiveJobForAnyPath(array $paths, array $taskKeys): Result
