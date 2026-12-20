@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\Batch\Processors;
 
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Files\FileTransfer;
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\ProcessIdentity;
@@ -722,7 +723,8 @@ final class StoppedSidecarMovesTest extends TestCase
         $this->stoppedTrade([1 => 2, 2 => 1], 2);
         $hidden = (glob($this->folder . '/.*trading-names', GLOB_ONLYDIR) ?: [])[0] ?? '';
         self::assertNotSame('', $hidden);
-        $name === null ? unlink($hidden . '/Show - S01E01.mkv') : rename($hidden . '/Show - S01E01.mkv', $this->folder . '/' . $name);
+        $waiting = $hidden . '/' . TempDirectoryNames::waitingNameOf('Show - S01E01.mkv');
+        $name === null ? unlink($waiting) : rename($waiting, $this->folder . '/' . $name);
         rmdir($hidden);
         $before = $this->names();
 
