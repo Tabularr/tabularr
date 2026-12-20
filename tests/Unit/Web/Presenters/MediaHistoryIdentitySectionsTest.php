@@ -58,7 +58,7 @@ final class MediaHistoryIdentitySectionsTest extends TestCase
      * A file that was renamed and changed, and then put back, has four rows and two versions: the
      * rename kept the bytes, and the restore brought the first version back under its own number.
      */
-    public function testRowsOfTheSameBytesShareAVersionNumberAndAreNotCompared(): void
+    public function testRowsOfTheSameBytesShareAVersionNumberAndAreNotComparedWithEachOther(): void
     {
         $payload = self::payload();
         $row = static fn(int $id, ?string $deletedAt, ?string $reason, string $content): array => [
@@ -78,7 +78,8 @@ final class MediaHistoryIdentitySectionsTest extends TestCase
         $historyRows = $view['history_rows'];
         $rows = array_column($historyRows, null, 'id');
         self::assertSame([30 => 1, 20 => 2, 19 => 1, 18 => 1], array_column($rows, 'version_number', 'id'));
-        self::assertSame([30 => 0, 20 => 30, 19 => 20, 18 => 0], array_column($rows, 'compare_after', 'id'));
+        // Both rows of version 1 open against version 2, and neither against the other.
+        self::assertSame([30 => 0, 20 => 30, 19 => 20, 18 => 20], array_column($rows, 'compare_after', 'id'));
     }
 
     public function testTheDialogDrawsAHeadingOverEachOtherFileAndNoVersionBadgeOnIt(): void
