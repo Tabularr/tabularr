@@ -146,6 +146,7 @@ App\Core\Files\UnfinishedUploads
 App\Core\Files\UnreachableRootGuard
 App\Core\Files\WritePolicy
 App\Core\Health\SystemHealthService
+App\Core\Http\HttpClient
 App\Core\Lifecycle\PowerIntentFile
 App\Core\Logging\Logger
 App\Core\Logging\LoggerFactory

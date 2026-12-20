@@ -178,13 +178,14 @@ final class LaneProgressWriter implements WorkProgressListener, ChangeCountListe
      * settle needs, see {@see LaneServerReads}.
      *
      * A wave 2 lane also sends what each of its passes wrote, see {@see WaveTwoPassResult}, and
-     * every lane sends the connections it could not read or left out, which the scan's closing
-     * line names, see {@see \App\Connections\Registry\ConnectionsNotRead::toArray()}.
+     * every lane sends which connections it could not read, which it left out, which answered it
+     * with an error, and which answered it well, from which the scan's closing line names some, see
+     * {@see \App\Connections\Registry\ConnectionRunWatch::toArray()}.
      *
      * @param array<string, int> $counts
      * @param list<int> $mergeTitleIds
      * @param list<WaveTwoPassResult> $waveTwo
-     * @param array{failed?: array<string, mixed>, leftOut?: array<string, mixed>} $notRead
+     * @param array<string, mixed> $notRead
      */
     public function summary(
         array            $counts,
@@ -205,8 +206,9 @@ final class LaneProgressWriter implements WorkProgressListener, ChangeCountListe
             'changed' => ($changedRows ?? new ChangedRows())->toArray(),
             'servers' => ($serverReads ?? new LaneServerReads())->toArray(),
         ];
-        // The connections the lane could not read or left out, which the scan's closing line names.
-        if (($notRead['failed'] ?? []) !== [] || ($notRead['leftOut'] ?? []) !== []) {
+        // What the lane found of its connections, from which the scan's closing line names some.
+        $notRead = array_filter($notRead, static fn(mixed $found): bool => $found !== []);
+        if ($notRead !== []) {
             $summary['notRead'] = $notRead;
         }
         // Only a wave 2 lane makes passes of its own to report.

@@ -166,6 +166,12 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
     }
 
     #[\Override]
+    public function connectionsNotReadKeys(): array
+    {
+        return $this->run?->notRead()?->keys() ?? [];
+    }
+
+    #[\Override]
     public function leadOnlyOutages(): ?OnlyConnectionOutages
     {
         return $this->run?->onlyOutages();

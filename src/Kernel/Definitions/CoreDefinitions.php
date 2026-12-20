@@ -216,6 +216,10 @@ final class CoreDefinitions
                 }
                 return $logger;
             },
+            // The one HTTP client tells the open run of a task how each request to a connection ended.
+            // PHP-DI skips optional parameters, so the listener is named here.
+            \App\Core\Http\HttpClient::class => autowire()
+                ->constructorParameter('answers', get(\App\Connections\Registry\ConnectionRunAnswers::class)),
             LoggerFactory::class => autowire(),
             // Every log line and event names connections through this port, which reads
             // config.json and never the database, so the logger cannot call back into it.

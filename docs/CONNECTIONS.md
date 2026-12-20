@@ -234,12 +234,36 @@ such connection, so a run of many hours that met a short outage tells the servic
 after it. A caller passes the title folder it asks about, and the closing line names the titles the
 run did not ask a connection that answered again about, as "Lab Sonarr did not answer for part of
 the run, so the run did not ask it about Alpha (2020), and asked it about the rest once it answered
-again." Get Recent
-Changes from Managers and Servers opens the watch over its own `ConnectionsNotRead`, so its reads of
+again."
+
+A connection that answers with an error of its own, such as HTTP 500, or with something Tabularr
+cannot read, is asked on, because the error can be about one title, and the file's own line says what
+failed. A run in which a connection answered no request without such an error names it at the end
+as well, with why, and ends Completed with errors. One good answer is enough for the run to end as if
+there were none. `ConnectionRunAnswers` tells the watch of each answer. It hears every request from the
+app's one `HttpClient`, through `HttpAnswerListener`, so a new request to a media manager or a media
+server needs nothing for it. What each answer means:
+
+| Answer | What the watch learns |
+|---|---|
+| A success whose body is JSON, an image, or Plex's XML, or that is empty where the request changes or starts something | The connection answered well |
+| A success with any other body, such as a sign-in page | An error: the answer could not be read |
+| HTTP 500 and above, 408, 425, and 429, and a redirect that was not followed | An error of the service |
+| HTTP 404 to a request that names no title, file, library, or account, such as the list of all series | An error, because nothing at the address knows the request, which a wrong address or URL base gives |
+| HTTP 404 to a request that names one, and any other refusal of a request | Nothing, because a service that works answers so about one title |
+| HTTP 401 and 403, and no answer | Nothing here, because the watch has those from the client |
+| Any answer of a status check: `/system/status`, `/identity`, `/System/Info`, `/System/Info/Public`, or a ping | Nothing, because a service can answer it while it answers nothing else |
+
+Such a run is no outage the connection monitor finds, so it waits for none and Settings → Status counts
+it as a failed task. A task that names connections in a sentence of its own, as Lock Metadata does,
+hands their config keys over in `connectionsNotReadKeys()`, and the watch leaves them out.
+
+Get Recent Changes from Managers and Servers opens the watch over its own `ConnectionsNotRead`, so its reads of
 the changed and owed titles skip a media manager the run left out or could not read. A library scan's
 lanes run in processes of their own, so each lane opens a watch of its own and writes
-`ConnectionsNotRead::toArray()` in its closing summary, and the scan's `LaneSupervisor` takes it into
-the scan's watch with `absorb()`. The run then leads its message with `sentences()`, and the marker's
+`ConnectionRunWatch::toArray()` in its closing summary, and the scan's `LaneSupervisor` takes it into
+the scan's watch with `absorb()`. A connection that gave one lane only errors and answered another
+well is one that answered, so the scan decides it at its end from all of them. The run then leads its message with `sentences()`, and the marker's
 `one:` and `many:` say what the run did about the connections it names, such as "nothing was read
 from it".
 
