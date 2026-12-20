@@ -180,7 +180,8 @@ final class TaskSubtitleCheckFollowerTest extends TestCase
         });
 
         $checks->method('holdsAnyOf')->willReturnCallback(function (array $files): Result {
-            $this->asked[] = array_map(intval(...), array_values($files));
+            /** @var list<int> $files */
+            $this->asked[] = $files;
 
             return $this->held === null ? Result::databaseFailure('no answer') : Result::successWithBool($this->held);
         });
