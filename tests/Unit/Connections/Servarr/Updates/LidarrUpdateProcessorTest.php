@@ -16,6 +16,7 @@ use App\Connections\Servarr\Services\ServarrContextProcessor;
 use App\Connections\Servarr\Updates\LidarrUpdateProcessor;
 use App\Connections\Servarr\Updates\ServarrCommandProcessor;
 use App\Connections\Servarr\Updates\ServarrFolderRenameProcessor;
+use App\Connections\Servarr\Updates\TitlesKeptFromTheirFolder;
 use App\Core\Http\HttpClient;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -63,6 +64,8 @@ final class LidarrUpdateProcessorTest extends TestCase
         );
     }
 
+    private ?TitlesKeptFromTheirFolder $keptTitles = null;
+
     private function processor(?ConnectionHttpFixture $fixture = null): LidarrUpdateProcessor
     {
         return new LidarrUpdateProcessor(
@@ -82,6 +85,7 @@ final class LidarrUpdateProcessorTest extends TestCase
             $this->items,
             $this->media,
             $this->folders,
+            $this->keptTitles,
         );
     }
 
@@ -110,6 +114,30 @@ final class LidarrUpdateProcessorTest extends TestCase
             '/music/Artist/New Album',
             true,
         ));
+    }
+
+    /** The tracks are in the new folder, so Lidarr is told of it although another title holds it here. */
+    public function testAnAlbumThatCannotTakeItsNewFolderHereIsStillMovedInLidarr(): void
+    {
+        $this->media->method('findTitleByPath')->willReturn(Result::successWithArray(['id' => 10, 'servarr_title_id' => 88, 'servarr_artist_id' => 42, 'foreign_album_id' => 'album-mbid', 'connection_id' => 7]));
+        $this->media->method('updateTitlePathById')->willReturn(Result::databaseFailure('UNIQUE constraint failed: media_titles.title_path'));
+        $this->commands->expects(self::once())->method('sendFolderRescanCommand')->with($this->context, ['/music/Artist', '/music/Artist/New Album'])->willReturn(true);
+        $this->keptTitles = $this->createMock(TitlesKeptFromTheirFolder::class);
+        $this->keptTitles->expects(self::once())->method('note')->with('/music/Artist/Old Album', '/music/Artist/New Album', self::stringContains('UNIQUE'));
+
+        self::assertTrue($this->processor()->syncFolderPath($this->context, '/music/Artist/Old Album', '/music/Artist/New Album', true));
+    }
+
+    /** One album of the artist whose new folder another title holds keeps neither the others nor Lidarr from the move. */
+    public function testOneAlbumThatStaysIsNotedAndTheArtistStillMoves(): void
+    {
+        $this->prepareArtistFolderMove([42], '/music/Artist');
+        $this->folderRename->method('updateItemPath')->willReturn(true);
+        $this->commands->expects(self::once())->method('sendFolderRescanCommand')->willReturn(true);
+        $this->keptTitles = $this->createMock(TitlesKeptFromTheirFolder::class);
+        $this->keptTitles->expects(self::once())->method('note')->with('/music/Artist/Album', '/music/New Artist/Album', self::anything());
+
+        self::assertTrue($this->processor()->syncFolderPath($this->context, '/music/Artist', '/music/New Artist', true));
     }
 
     public function testCleanArtistFolderMoveUsesPathPutWithMoveFilesFalse(): void
@@ -219,25 +247,21 @@ final class LidarrUpdateProcessorTest extends TestCase
         $this->items->method('getItem')->willReturn(['id' => 42, 'path' => $artistPath]);
     }
 
-    /** Local write failures stop remote reconciliation. */
+    /** A library that could not be read has nothing to send. */
     #[DataProvider('localFailureStages')]
     public function testLocalFailureStopsRemoteWrites(string $stage): void
     {
-        $failure = Result::databaseFailure('Local read or write failed.');
-        $title = Result::successWithArray(['id' => 10, 'servarr_title_id' => 88, 'servarr_artist_id' => 42, 'foreign_album_id' => 'mbid', 'connection_id' => 7]);
-        $title->log(self::createStub(ResultHandler::class), __METHOD__);
+        $failure = Result::databaseFailure('The read failed.');
         $none = Result::success('No title.');
         $none->log(self::createStub(ResultHandler::class), __METHOD__);
         $this->media->method('findTitleByPath')->willReturnOnConsecutiveCalls(
-            $stage === 'old title' ? $failure : ($stage === 'album write' ? $title : $none),
+            $stage === 'old title' ? $failure : $none,
             $stage === 'new title' ? $failure : $none,
         );
         $this->media->method('findAlbumTitlePathsUnderFolder')->willReturnOnConsecutiveCalls(
-            $stage === 'old children' ? $failure : ($stage === 'children write' ? Result::successWithArray(['/music/Artist/Album']) : Result::successWithArray([])),
+            $stage === 'old children' ? $failure : Result::successWithArray([]),
             $stage === 'new children' ? $failure : Result::successWithArray([]),
         );
-        $this->media->method('updateTitlePathById')->willReturn($failure);
-        $this->media->method('updateAlbumTitlePathsUnderFolder')->willReturn($failure);
         $fixture = new ConnectionHttpFixture(self::createStub(HttpClient::class), [ConnectionHttpFixture::response()]);
 
         self::assertSame([false, []], [$this->processor($fixture)->syncFolderPath($this->context, '/music/Artist', '/music/New Artist', true), $fixture->requests]);
@@ -247,8 +271,8 @@ final class LidarrUpdateProcessorTest extends TestCase
     public static function localFailureStages(): array
     {
         return array_combine(
-            ['old title', 'new title', 'old children', 'new children', 'album write', 'children write'],
-            [['old title'], ['new title'], ['old children'], ['new children'], ['album write'], ['children write']],
+            ['old title', 'new title', 'old children', 'new children'],
+            [['old title'], ['new title'], ['old children'], ['new children']],
         );
     }
 

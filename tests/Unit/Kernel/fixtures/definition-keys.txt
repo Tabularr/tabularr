@@ -65,6 +65,7 @@ App\Connections\Servarr\Clients\ServarrFetchFailureTracker
 App\Connections\Servarr\Cover\ServarrCoverClient
 App\Connections\Servarr\Services\LidarrFolderRescan
 App\Connections\Servarr\Services\ServarrSyncService
+App\Connections\Servarr\Updates\LidarrUpdateProcessor
 App\Connections\Servarr\Updates\ServarrProcessor
 App\Connections\Tdarr\TdarrQueueProbe
 App\Connections\Tmdb\TmdbAddress
