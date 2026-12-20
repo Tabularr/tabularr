@@ -736,7 +736,13 @@ row end the wait the same way.
   nor Radarr renames a folder. The library rows of the sidecars the manager renamed itself
   follow them through `StoppedMoveLibraryRows::follow()`, read from the written-down moves by
   `SidecarFiles::madeElsewhere()` before Tabularr moves any, so the next library scan counts
-  none of them as missing. A
+  none of them as missing. Sonarr and Radarr give a subtitle a file name of their own format, such
+  as `.2.en.srt` for the second English subtitle that Tabularr names `.en.2.srt`, so
+  `SidecarFiles::filesBefore()` reads each sidecar's size, modified time, and number in the file
+  system before the rename, and `madeElsewhere()` finds a sidecar that is neither at its old file
+  name nor at the one Tabularr wrote down by those in the folder's listing afterwards. Its library row
+  then has the file name the manager gave it when the run ends, with no library scan of the title and
+  no request to the manager. A
   dry run lists every sidecar `SidecarFiles::wouldRenameWith()` finds for the old and the new
   name, those the manager renames itself too, because each ends under the new name either way.
   A rename the manager did not answer about, or reported complete before this host sees the new
@@ -823,6 +829,16 @@ no better than the one it had there reads the quality of the record again and le
 shows the file it read last. `TitleFileRecords::$changesTogether` therefore writes down every file of such
 a title. None of this depends on Allow Changing File Qualities, because it changes nothing that a person
 sees in the manager, and it asks for no metadata refresh.
+
+Undo Rename gives each file the record it had before the rename it undoes. `putBack()` answers with what each
+file's record was before its rename and what it is once the rename gave it back, `RecordBeforeRename`, and
+`KeptFileRecords` keeps both with the run through `RenamedFileRecordJournal`, which `RenamedFileRecordsOfRuns`
+writes into the run's `renamed-file-records` group, so the run's task history holds them as long as its Undo
+lasts. `keep()` of the undo, which `RenameFiles` passes the run it undoes, puts them into each file's row, and
+`FileRecordPlanner` gives the file the earlier record whole, a detail the rename's file name stated included,
+while the file's record is still the one the rename gave it. A record a person or the manager changed after
+the rename is planned as any other is, so it stays. A run whose records were kept before this existed has
+nothing in that group, and its undo plans each record as a rename does.
 
 A record that a person or the manager changed in the meantime is not written over. A library scan assumes a
 quality by the file's extension and by the size of its picture, so a quality that is neither is one that a

@@ -1399,6 +1399,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — Undo Rename gives a file its earlier details in Sonarr, Radarr, and Lidarr.** When the new
+  file name of a rename stated a release group, a quality, or an edition, the file took it, and Undo
+  Rename gave the old file name back while the file kept the detail the new name had stated. Undo
+  Rename now gives each file the quality, revision, languages, release group, and edition it had
+  before the rename, unless you or Sonarr changed them after the rename, which then stay.
+- **Library — The library shows the subtitles that Sonarr or Radarr renamed at once.** Rename Files in
+  Media Manager left the rows of subtitles such as `.en.2.srt` under their old file names until the
+  next library scan of the title, because Sonarr and Radarr give such a file a file name of their own
+  format. The run now finds each one in the title's folder, so the library lists it under its new file
+  name when the run ends.
+- **Library — The Status page says what to check for files that wait for Sonarr or Radarr.** Files beside
+  a video whose rename Sonarr or Radarr had not finished when a task stopped were listed as if the
+  task had renamed the video, with an instruction about disks and folders. The row now says that the
+  task waited for that app to rename the video, and to check that the app is running and reachable.
 - **Tasks — Plex no longer lists a file that still waits in Staged Files.** Where a program such as
   Autoscan asks Plex to scan the folder of every file that appears, Plex listed the parts of a split
   that waited in the hidden `.tmp` folder, as versions of the episode or as episodes of their own.

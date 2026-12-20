@@ -19408,7 +19408,7 @@
         },
         "c5a94e17": {
             "label": "Finish Stopped Renames",
-            "description": "Files that a stopped task left in the middle of a rename get their file names, and so do the subtitles and other files beside them. Tabularr starts it by itself.",
+            "description": "Files that a stopped task left in the middle of a rename get their file names, and so do the subtitles and other files beside them. Sonarr, Radarr, and Lidarr get the details of renamed files back where they could not take them at the time. Tabularr starts it by itself.",
             "notice": "",
             "category": "system",
             "labels": [],
