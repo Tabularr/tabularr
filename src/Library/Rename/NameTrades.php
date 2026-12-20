@@ -286,16 +286,16 @@ class NameTrades
     private function bringAllBesideBack(OwedNameTrade &$trade, array &$sidecars): ?Result
     {
         foreach ($trade->members as $place => $member) {
-            if (!array_any($this->waiting($trade), static fn(NameTradeAside $aside): bool => $aside->member === $place)) {
+            $waits = array_any($trade->asides, static fn(NameTradeAside $aside): bool => $aside->member === $place && !$aside->isVideo());
+            // What renameMember() put aside for one member is beside it again already.
+            if (!$waits || isset($sidecars[$place])) {
                 continue;
             }
             $back = $this->bringBesideBack($trade, $place, $member->newPath);
             if ($back->isFailure()) {
                 return $back;
             }
-            // The library follows each old name once, the file that waited first, when Sonarr wrote a file of
-            // its own at that name meanwhile.
-            $sidecars[$place] = [...$back->getValue(), ...$sidecars[$place] ?? []];
+            $sidecars[$place] = $back->getValue();
         }
 
         return null;

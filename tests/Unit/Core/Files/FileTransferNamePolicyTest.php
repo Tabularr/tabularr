@@ -44,6 +44,7 @@ final class FileTransferNamePolicyTest extends TestCase
         'App\Tasks\User\Manage\RenameFiles::landTrade' => 'NameTrades moves the files under the names processPlanItem fitted, and this asks where each one is.',
         'App\Tasks\User\Manage\RenameFiles::renamed' => 'processPlanItem supplies the fitted name or the exact name from an undo plan, and an undo\'s season folder is the one the file came from.',
         'App\Tasks\User\Manage\UploadFiles::moveIntoPlace' => 'FileOperationNamePlanner fits the upload destination before the conflict check.',
+        'App\Tasks\User\Rename\AbstractMediaManagerRename::giveNamesBack' => 'Gives a sidecar the name the trade or the rename gave it before, which was fitted then.',
         'App\Tasks\User\Rename\AbstractMediaManagerRename::renameInApp' => 'processItem fits the suggestion through RenamedNameFitter.',
         'App\Tasks\User\Rename\RenameFromMediaInfo::processItem' => 'RenamedNameFitter fits the resolved template name.',
         'App\Tasks\User\Rename\RenameToEpisodeOrder::move' => 'EpisodeRenamePlanner fits the name through RenamedNameFitter. Folder names only receive the 255-byte check.',
