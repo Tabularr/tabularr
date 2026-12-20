@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\User\Convert;
 
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\User\Convert\ConversionReport;
 use PHPUnit\Framework\TestCase;
 
@@ -30,11 +32,12 @@ final class ConversionReportTest extends TestCase
         $report = ConversionReport::of('/tv/Show/ep.mp4', '/tv/Show/.tmp/ep.1a2b3c4d.mkv', 4_000_000_000, 3_600_000_000);
 
         self::assertTrue($report->details[0]->sizes);
-        $stored = \App\Tasks\Batch\Results\FileReport::fromJson($report->toJson(), $problem);
+        $stored = FileReport::fromJson($report->toJson(), $problem);
         self::assertNull($problem);
-        self::assertTrue($stored?->details[0]->sizes);
-        self::assertFalse(\App\Tasks\Batch\Results\FileReportDetail::text('Another sentence.')->sizes);
-        self::assertTrue($stored?->details[0]->withFormats([['kind' => 'video', 'format' => 'AVC']])->withWordsMapped(static fn(string $text): string => $text)->sizes);
+        self::assertInstanceOf(FileReport::class, $stored);
+        self::assertTrue($stored->details[0]->sizes);
+        self::assertFalse(FileReportDetail::text('Another sentence.')->sizes);
+        self::assertTrue($stored->details[0]->withFormats([['kind' => 'video', 'format' => 'AVC']])->withWordsMapped(static fn(string $text): string => $text)->sizes);
     }
 
     public function testARemuxKeepsItsContainer(): void
