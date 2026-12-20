@@ -1379,9 +1379,9 @@ All notable changes to this project are documented here. The format follows
 - **Library — A file that moves while its MediaInfo values are worked out in the background gets them
   in the same pass.** After an update, the background runner works out the new values of every file.
   A file that a task moved or renamed meanwhile was passed over until its next look, up to 6 hours
-  later, so a filter or a sort by such a value left the file out until then.
-  Read Detailed MediaInfo also reads a file later when a task moved it during the read, where it gave a
-  warning that MediaInfo could not read the file.
+  later, so a filter or a sort by such a value left the file out until then. Read Detailed MediaInfo
+  also leaves a file that a task moves during its read for later. It gave a warning that MediaInfo
+  could not read the file, and left the file out from then on unless you ran the task on it.
 - **Library — A library scan leaves a file on the episode Sonarr has it on.** A file whose file name
   gives two episodes, such as `S01E05E06`, and that Sonarr has on one of them, went back to both at
   the next library scan of its folder. It now stays where Sonarr has it through every scan, Scan &
@@ -1640,9 +1640,10 @@ All notable changes to this project are documented here. The format follows
   titles now keep every character, and the sentences Tabularr wrote are still plain words.
 - **Tasks — A moved or renamed file keeps its MediaInfo in place of having it read again.** Move
   Files, Rename Files, and every other task that moves a file read the whole MediaInfo of each file
-  again at its new path, though the bytes are the same. In a move of short test videos on a test
-  server that read and what followed it took two thirds of the time of each file, so the run now
-  takes about a third of the time. A file whose size, time, or extension is not what Tabularr holds
+  again at its new path, though the bytes are the same. In a move of short test videos within one
+  disk of a test server, that read and what followed it took two thirds of the time of each file, so
+  the run now takes about a third of the time. A move to another disk saves the same read, but there
+  the copy takes most of the time when the videos are large. A file whose size, time, or extension is not what Tabularr holds
   is read as before, and so is a file whose last read timed out when it moves to another folder.
 - **Tasks — A move of a whole library starts in seconds, and runs on every install.** Before a run
   that changes files starts, Tabularr asks whether another run holds one of them. It asked once for
