@@ -1,6 +1,6 @@
 ---
 title: Edit Subtitle Files
-description: Edit Subtitle Files writes the cues you changed by hand in the Edit step of Edit Subtitles into each SRT or ASS file, and keeps the original in the trash.
+description: Edit Subtitle Files writes the cues you changed by hand in the Edit step of Edit Subtitles into each SRT, ASS, SSA, or WebVTT file, and keeps the original in the trash.
 order: 17
 covers:
   - task:364c2758
@@ -24,7 +24,7 @@ Some fixes no option makes, such as a cue that holds an advertisement and a line
 
 1. It takes the files the *Edit* step lists, each with every cue as you left it. A file that changed since the *Edit* step read it, by its size or modified time, is skipped, and the task monitor and the toast name it and tell you to open it in *Edit Subtitles* again, so your changes never land on text you did not see.
 2. A file whose cues are as the file holds them is counted as needing no change.
-3. It writes each cue in the file's own format. A cue you did not change keeps its time and text, an ASS cue keeps its style, a cue you inserted takes the style of the cue before it, and a cue with no text is left out.
+3. It writes each cue in the file's own format. A cue you did not change stays as it was. An ASS or SSA cue keeps its style, and a WebVTT cue keeps its position and its identifier, which the *Edit* step does not show. A cue you inserted takes the style or position of the cue before it, and a cue with no text is left out. The header, styles, and notes of a WebVTT, ASS, or SSA file stay where they were.
 4. The new text keeps the original's encoding, byte order mark, and line endings.
 5. It copies the original into the trash, then writes the new text over the file under its own name, so the file still pairs with its video.
 
@@ -64,9 +64,13 @@ The options every other task shares are hidden, because the *Edit* step names ea
 
 ## Pitfalls and quirks
 
-### A WebVTT file and an embedded track cannot be edited yet
+### Signs you type in a WebVTT cue
 
-The *Edit* step reads SRT and ASS files, and says so beside any other subtitle. To edit a track inside a video, save it as a file with *Extract*, edit the file, and embed it again with *Embed into the Video*.
+A WebVTT file gives `&`, `<`, and `-->` a meaning of their own, and an empty line ends a cue. Type them in a cue as you want to see them, and the task writes each so that a player shows what you typed. A tag such as `<i>` or `<v Name>` stays a tag.
+
+### A subtitle inside a video is edited by another task
+
+When you save the *Edit* step with a changed track inside a video, {task:b6201732} writes it into the video.
 
 ### The warnings do not stop a save
 

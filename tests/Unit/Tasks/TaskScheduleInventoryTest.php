@@ -105,6 +105,7 @@ final class TaskScheduleInventoryTest extends TestCase
         'Fix Embedded Subtitles'                       => Schedulable::Yes,
         'Fix IsStreamable'                             => Schedulable::Yes,
         'Fix Subtitle Files'                           => Schedulable::Yes,
+        'Edit Embedded Subtitles'                      => Schedulable::NeedsAPlan,
         'Edit Subtitle Files'                          => Schedulable::NeedsAPlan,
         'Edit Subtitle Tracks in Staged Files'         => Schedulable::NeedsAPlan,
         'Get Latest from All Emby Libraries'           => Schedulable::Yes,

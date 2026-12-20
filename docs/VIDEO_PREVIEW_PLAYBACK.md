@@ -466,11 +466,12 @@ session's `.source` file for the restarts.
   step can read, so each is read again on this clock the next time something asks for it. A check
   that still waits kept its ask.
 - ffmpeg writes the subtitles it reads out of a file from the file's first time, but mkvextract
-  writes the times an MKV holds. So the embedded text cache reads every track of an MKV whose clock
-  starts far from 0 with ffmpeg, and Retime Embedded Subtitles moves such a track to the player's
-  clock before it retimes it and back after, because mkvmerge writes the times it is given. The
-  cache's manifest version 3 marks extractions made under this rule, so one made before is made
-  again when asked for.
+  writes the times an MKV holds. So the embedded text cache takes the start off every time that
+  mkvextract wrote from an MKV whose clock starts far from 0, and Retime Embedded Subtitles moves
+  such a track to the player's clock before it retimes it and back after, because mkvmerge writes the
+  times it is given. Edit Embedded Subtitles puts the start back on the times a person edited, and a
+  cue they left keeps the time the video holds. The cache's manifest version 4 marks extractions made
+  under this rule, so one made before is made again when asked for.
 - An MKV cut from a longer recording keeps its layout, whose cues lose the start. Its Duration counts
   from 0 of its own clock, so it plays for its Duration less the start, unless its last cue lies past
   its Duration, which a muxer that wrote the length itself gives. A MediaInfo read keeps that length
@@ -584,6 +585,11 @@ and `st{id}o{index}` for a staged output, so two kinds never share a session.
   output, and when the Accept Staged Output run moves it, because `AcceptStagedOutput` stops
   them first through `HlsSessionStopper::stopSubjects()`. An encode therefore never reads a
   file that has gone, and no cache outlives the output.
+- A library video that a task replaces with a new version has its conversions ended on Windows
+  alone, because Windows refuses to move a file while ffmpeg reads it. `FileInstaller` asks
+  `HlsSessionStopper::freeForReplacement()` just before the old video moves, so a video that plays in
+  step 2 of Edit Subtitles, in its preview, or in another tab is replaced all the same, and that
+  player stops. On Linux and macOS the old video moves while it plays, and the player goes on.
 - A file's length comes from its MediaInfo record, the probe its staged row holds, or, for a
   trash copy and for a library file with no record, such as a trashed version, from MediaInfo
   run on the file itself, because a session with no length writes no playlist and its player

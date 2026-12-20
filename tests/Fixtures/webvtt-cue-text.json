@@ -1,0 +1,140 @@
+{
+    "shown": [
+        {
+            "name": "plain text",
+            "written": "Good evening.",
+            "shown": "Good evening."
+        },
+        {
+            "name": "tags stay as written",
+            "written": "<i>Hush</i>, <v Mary Ann>now</v>",
+            "shown": "<i>Hush</i>, <v Mary Ann>now</v>"
+        },
+        {
+            "name": "classes, rubies, languages, and times are tags",
+            "written": "<c.yellow.bg_blue>Go</c> <ruby>a<rt>b</rt></ruby> <lang en>x</lang> <00:00:01.500>y",
+            "shown": "<c.yellow.bg_blue>Go</c> <ruby>a<rt>b</rt></ruby> <lang en>x</lang> <00:00:01.500>y"
+        },
+        {
+            "name": "an ampersand and the signs show as themselves",
+            "written": "Salt &amp; pepper, 3 &lt; 4 &gt; 2",
+            "shown": "Salt & pepper, 3 < 4 > 2"
+        },
+        {
+            "name": "an arrow",
+            "written": "a --&gt; b",
+            "shown": "a --> b"
+        },
+        {
+            "name": "an escaped tag keeps its reference",
+            "written": "&lt;i&gt;",
+            "shown": "&lt;i>"
+        },
+        {
+            "name": "an escaped reference keeps its ampersand",
+            "written": "&amp;lt; and AT&amp;T;",
+            "shown": "&amp;lt; and AT&amp;T;"
+        },
+        {
+            "name": "a direction mark stays a reference",
+            "written": "&rlm;abc&nbsp;d",
+            "shown": "&rlm;abc&nbsp;d"
+        },
+        {
+            "name": "an empty line inside the cue",
+            "written": "one\n&nbsp;\ntwo",
+            "shown": "one\n\ntwo"
+        },
+        {
+            "name": "a tag WebVTT does not know, which the file holds",
+            "written": "<font color=\"red\">x</font>",
+            "shown": "<font color=\"red\">x</font>"
+        }
+    ],
+    "written": [
+        {
+            "name": "an ampersand",
+            "shown": "Salt & pepper",
+            "before": "",
+            "written": "Salt &amp; pepper"
+        },
+        {
+            "name": "a less-than sign",
+            "shown": "I <3 you, 3 < 4",
+            "before": "",
+            "written": "I &lt;3 you, 3 &lt; 4"
+        },
+        {
+            "name": "a word in angle signs is text",
+            "shown": "<laughs> Stop!",
+            "before": "",
+            "written": "&lt;laughs> Stop!"
+        },
+        {
+            "name": "a sign at the end",
+            "shown": "a <",
+            "before": "",
+            "written": "a &lt;"
+        },
+        {
+            "name": "an arrow",
+            "shown": "a --> b",
+            "before": "",
+            "written": "a --&gt; b"
+        },
+        {
+            "name": "a typed time line",
+            "shown": "00:00:01.000 --> 00:00:02.000",
+            "before": "",
+            "written": "00:00:01.000 --&gt; 00:00:02.000"
+        },
+        {
+            "name": "empty lines inside",
+            "shown": "one\n\n \ntwo",
+            "before": "",
+            "written": "one\n&nbsp;\n&nbsp;\ntwo"
+        },
+        {
+            "name": "empty lines around are left out",
+            "shown": "\none\n\n",
+            "before": "",
+            "written": "one"
+        },
+        {
+            "name": "a known tag is a tag",
+            "shown": "<i>x</i> <v Bob>y",
+            "before": "",
+            "written": "<i>x</i> <v Bob>y"
+        },
+        {
+            "name": "an unknown tag the cue held stays one",
+            "shown": "<font color=\"red\">new</font>",
+            "before": "<font color=\"red\">old</font>",
+            "written": "<font color=\"red\">new</font>"
+        },
+        {
+            "name": "a reference WebVTT knows is one",
+            "shown": "&lrm;x &#39;",
+            "before": "",
+            "written": "&lrm;x &#39;"
+        },
+        {
+            "name": "a reference nobody knows is text",
+            "shown": "AT&T; here",
+            "before": "",
+            "written": "AT&amp;T; here"
+        },
+        {
+            "name": "a reference the cue held stays one",
+            "shown": "caf&eacute; new",
+            "before": "caf&eacute; old",
+            "written": "caf&eacute; new"
+        },
+        {
+            "name": "an ampersand before a tag-like word",
+            "shown": "<R&B>",
+            "before": "",
+            "written": "&lt;R&amp;B>"
+        }
+    ]
+}

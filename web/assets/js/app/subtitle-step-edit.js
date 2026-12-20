@@ -12,7 +12,7 @@
  * document, so a file of thousands of cues draws no listener per row.
  *
  * The page keeps the person's list in `app/subtitle-step-table`, which the Apply sends as the
- * subtitle's `cues`, and Edit Subtitle Files writes it. A list that is the file's own again is
+ * subtitle's `cues`, and the task for the subtitle's place writes it. A list that is the file's own again is
  * forgotten, so the Apply saves only the files a person changed. The table, its warnings, and
  * the video's subtitles are drawn here in the page, and step 2 is drawn again by the server only
  * when a file turns edited or unedited, so the list on the left and the Apply button count it.
@@ -20,6 +20,9 @@
  * Each change goes on the subtitle's undo list, which lasts while step 2 is open. A change in a
  * text box is one change when the box loses the focus or Enter is pressed, so the box's own undo
  * works while a person types, and Ctrl+Z and Ctrl+Y outside a box undo and redo whole changes.
+ *
+ * An MP4, M4V, or MOV video shows one cue at a time, so the cues of a track inside one carry a
+ * warning where a save ends a cue sooner or joins two into one, and the video shows them so.
  *
  * Show Waveform draws the video's sound above the table with a box for each cue, in
  * `app/subtitle-step-waveform`, whose clicks select rows as the rows do and whose drags are
@@ -41,18 +44,20 @@ import {stepPlayer, useSubtitles} from "app/subtitle-step-player";
 import {autoScroll, VIDEO_SIZE_EVENT} from "app/subtitle-step-layout";
 import {glideList, glideToRow, showRow} from "app/subtitle-step-cue-list";
 import {followVideo, isFollowing, movedByPerson, onFollow, videoMs} from "app/subtitle-step-follow";
+import {withMovedTimes, writtenText} from "app/subtitle-cue-text";
 import {dragged, isDraggingBox, moveWave, onStrip, paintWave, paintWavePlaying, paintWaveSelection, showCue} from "app/subtitle-step-waveform";
 
 /**
- * A cue of the file as the server reads it, with the key Edit Subtitle Files finds it by.
+ * A cue of the file as the server reads it, with the key the task that writes it finds it by.
  *
  * `checked` is the selection, which the rows' checkboxes show, `anchor` the row a Shift-click
  * selects from, and `current` the cue a person is in, by a click on its row or the focus in one
- * of its boxes, which Split, Merge, and Insert act on. `shown` is the list the table draws.
+ * of its boxes, which Split, Merge, and Insert act on. `shown` is the list the table draws. `vtt`
+ * is whether the subtitle is a WebVTT one, and `single` whether its video shows one cue at a time.
  *
  * @typedef {{key: string, start: number, end: number, text: string}} FileCue
  * @typedef {import("app/subtitle-step-table").EditedCue} EditedCue
- * @typedef {{original: EditedCue[], undo: EditedCue[][], redo: EditedCue[][], checked: Set<number>, anchor: number, current: number, shown: EditedCue[]}} Model
+ * @typedef {{original: EditedCue[], undo: EditedCue[][], redo: EditedCue[][], checked: Set<number>, anchor: number, current: number, shown: EditedCue[], vtt: boolean, single: boolean}} Model
  * @typedef {{duration: string, gap: string, cps: string}} Tints the reason each measure is tinted, or ""
  * @typedef {{duration: number, gap: number | null, cps: number | null, tints: Tints}} Measures
  */
@@ -61,6 +66,8 @@ import {dragged, isDraggingBox, moveWave, onStrip, paintWave, paintWavePlaying, 
 export const INSERTED_LENGTH = 2000;
 
 export const WARN_OVERLAP = "This cue overlaps the next cue.";
+export const WARN_SHORTENED = "This cue overlaps the next cue, and the video shows one cue at a time, so saving ends this cue where the next one starts.";
+export const WARN_JOINED = "This cue starts at the same time as another cue, and the video shows one cue at a time, so saving joins them into one cue.";
 export const WARN_BACKWARDS = "This cue ends before it starts.";
 export const WARN_EMPTY = "This cue has no text, so saving leaves it out.";
 
@@ -149,16 +156,31 @@ export function parseShift(text) {
 
 /**
  * The warnings of each cue: one that overlaps the next, one that ends before it starts, and one
- * with no text.
+ * with no text. In a video that shows one cue at a time, the first says what a save does, and a cue
+ * that starts with another says that the two are joined. A cue with no text is left out of a save,
+ * so there it neither shortens nor joins another.
  *
  * @param {EditedCue[]} cues in the order of their starts
+ * @param {boolean} [single] whether the video shows one cue at a time
  * @returns {string[][]}
  */
-export function cueWarnings(cues) {
+export function cueWarnings(cues, single = false) {
+    const saved = single ? cues.filter((cue) => cue.text.trim() !== "") : [];
+    const starts = [...new Set(saved.map((cue) => cue.start))];
+    const following = new Map(starts.map((start, index) => [start, starts[index + 1] ?? Infinity]));
+    const together = new Map();
+    saved.forEach((cue) => together.set(cue.start, (together.get(cue.start) ?? 0) + 1));
     return cues.map((cue, index) => {
         const warnings = [];
         const next = cues[index + 1];
-        if (next && cue.end > next.start) {
+        if (single && cue.text.trim() !== "") {
+            if (together.get(cue.start) > 1) {
+                warnings.push(WARN_JOINED);
+            }
+            if (cue.end > Number(following.get(cue.start))) {
+                warnings.push(WARN_SHORTENED);
+            }
+        } else if (!single && next && cue.end > next.start) {
             warnings.push(WARN_OVERLAP);
         }
         if (cue.end < cue.start) {
@@ -171,15 +193,48 @@ export function cueWarnings(cues) {
     });
 }
 
+const AT_TOP = "{\\an8}";
+
+/**
+ * The cues as a save writes them into a video that shows one cue at a time: cues that start together
+ * become one cue with the text of each, and a cue still on screen when the next one starts ends
+ * there. `OneCueAtATime` on the server saves them by the same rules, and puts the text of a cue at
+ * the top of the picture first, because the joined cue shows at the bottom.
+ *
+ * @param {EditedCue[]} cues in the order of their starts
+ * @returns {EditedCue[]}
+ */
+export function oneCueAtATime(cues) {
+    /** @type {EditedCue[]} */
+    const saved = [];
+    for (const cue of cues.filter(({text}) => text.trim() !== "")) {
+        const last = saved.at(-1);
+        if (!last || last.start !== cue.start) {
+            if (last && last.end > cue.start) {
+                last.end = cue.start;
+            }
+            saved.push({...cue});
+            continue;
+        }
+        const [lastTop, top] = [last.text.startsWith(AT_TOP), cue.text.startsWith(AT_TOP)];
+        const texts = (top && !lastTop ? [cue.text, last.text] : [last.text, cue.text]).map((text) => text.replaceAll(AT_TOP, "").trim());
+        last.text = (lastTop && top ? AT_TOP : "") + texts.join("\n");
+        last.end = Math.max(last.end, cue.end);
+    }
+    return saved;
+}
+
 /**
  * How many characters a viewer reads in a cue's text: spaces and punctuation count, and the
- * line breaks and the tags of SubRip and ASS, which a viewer never sees, do not.
+ * line breaks and the tags of SubRip, WebVTT, and ASS, which a viewer never sees, do not. A
+ * character reference counts as the one character it shows, and a direction mark as none.
  *
  * @param {string} text
  * @returns {number}
  */
 export function readingLength(text) {
-    const shown = text.replace(/\{[^}]*\}/g, "").replace(/<[^>]*>/g, "").replace(/\\[Nn]/g, "").replace(/\\h/g, " ").replace(/\r?\n/g, "");
+    const shown = text.replace(/\{[^}]*\}/g, "").replace(/<[^>]*>/g, "").replace(/\\[Nn]/g, "").replace(/\\h/g, " ").replace(/\r?\n/g, "")
+        .replace(/&(?:lrm|rlm);/g, "").replace(/&(?:amp|lt|gt|nbsp|#\w+);/g, " ");
     return [...shown].length;
 }
 
@@ -365,21 +420,36 @@ export function mergeCues(first, second) {
 }
 
 /**
+ * Gives a cue new times. A time inside the text of a WebVTT cue moves with the cue when the whole cue
+ * moves, so its words still show one after the other when they are spoken.
+ *
+ * @param {EditedCue} cue
+ * @param {{start: number, end: number}} times
+ * @param {boolean} vtt whether the subtitle is a WebVTT one
+ * @returns {EditedCue}
+ */
+function cueAt(cue, {start, end}, vtt) {
+    const by = start - cue.start;
+    return {...cue, start, end, text: vtt && by !== 0 && end - cue.end === by ? withMovedTimes(cue.text, by) : cue.text};
+}
+
+/**
  * Moves the cues at these indexes by a time, never to before the start of the video.
  *
  * @param {EditedCue[]} cues
  * @param {Iterable<number>} indexes
  * @param {number} ms
+ * @param {boolean} [vtt] whether the subtitle is a WebVTT one
  * @returns {EditedCue[]}
  */
-export function shiftCues(cues, indexes, ms) {
+export function shiftCues(cues, indexes, ms, vtt = false) {
     const moved = new Set(indexes);
     return cues.map((cue, index) => {
         if (!moved.has(index)) {
             return {...cue};
         }
         const by = Math.max(ms, -cue.start, -cue.end);
-        return {...cue, start: cue.start + by, end: cue.end + by};
+        return cueAt(cue, {start: cue.start + by, end: cue.end + by}, vtt);
     });
 }
 
@@ -419,6 +489,22 @@ export function srtOf(cues) {
 }
 
 /**
+ * The cues as the video shows them while a person edits, which is what a save writes: a WebVTT cue's
+ * text as the file holds it, and one cue at a time in a video that shows no more.
+ *
+ * @param {EditedCue[]} cues
+ * @param {Model} model
+ * @returns {string}
+ */
+function shownOnVideo(cues, model) {
+    if (model.vtt) {
+        const own = new Map(model.original.map((cue) => [cue.from, cue.text]));
+        return srtOf(cues.map((cue) => ({...cue, text: writtenText(cue.text, own.get(cue.from) ?? "")})));
+    }
+    return srtOf(model.single ? oneCueAtATime(cues) : cues);
+}
+
+/**
  * Whether the list is the file's own, so nothing would be saved.
  *
  * @param {EditedCue[]} cues
@@ -455,7 +541,7 @@ export function paintEdit(root, scrolled = 0) {
     const original = fileCues.map((cue) => ({start: cue.start, end: cue.end, text: cue.text, from: cue.key}));
     const known = models.get(key);
     if (!known || !sameAsFile(known.original, original)) {
-        models.set(key, {original, undo: [], redo: [], checked: new Set(), anchor: -1, current: 0, shown: []});
+        models.set(key, {original, undo: [], redo: [], checked: new Set(), anchor: -1, current: 0, shown: [], vtt: script.dataset.format === "vtt", single: script.dataset.oneCueAtATime !== undefined});
     }
     paintTable(root, key, scrolled);
 }
@@ -518,7 +604,7 @@ function paintTable(root, key, scrolled = 0) {
     }
     const cues = listOf(key);
     model.shown = cues;
-    const warnings = cueWarnings(cues);
+    const warnings = cueWarnings(cues, model.single);
     const measures = cueMeasures(cues);
     const drawn = host.querySelector(":scope > table.sm-edit-table");
     if (drawn instanceof HTMLTableElement && drawn.dataset.editKey === key && drawn.tBodies[0]) {
@@ -533,7 +619,7 @@ function paintTable(root, key, scrolled = 0) {
     paintWarnings(root, warnings);
     paintHistory(root, model);
     paintDownload(root, key);
-    useSubtitles(root, [{kind: "text", text: srtOf(cues)}]);
+    useSubtitles(root, [{kind: "text", text: shownOnVideo(cues, model)}]);
     paintWave(root, key, cues, model.checked);
     paintPlaying(root, playingAt(cues, videoMs(root) ?? -1), true);
     if (focusAfterPaint !== null) {
@@ -939,6 +1025,8 @@ function paintWarnings(root, warnings) {
     const count = (/** @type {string} */ warning) => warnings.filter((list) => list.includes(warning)).length;
     const lines = [
         [count(WARN_OVERLAP), "cue overlaps the cue after it", "cues overlap the cue after each"],
+        [count(WARN_SHORTENED), "cue overlaps the next cue, and the video shows one cue at a time, so saving ends it where the next one starts", "cues overlap the next cue, and the video shows one cue at a time, so saving ends each where the next one starts"],
+        [count(WARN_JOINED), "cue starts at the same time as another cue, so saving joins them into one", "cues start at the same time as another cue, so saving joins them into one"],
         [count(WARN_BACKWARDS), "cue ends before it starts", "cues end before they start"],
         [count(WARN_EMPTY), "cue has no text, so saving leaves it out", "cues have no text, so saving leaves them out"],
     ].filter(([n]) => Number(n) > 0).map(([n, one, many]) => `${formatCount(Number(n))} ${countNoun(Number(n), String(one), String(many))}.`);
@@ -1274,7 +1362,7 @@ registerActions({
             toast.info("Check the cues to shift first.");
             return;
         }
-        commit(at.root, shiftCues(at.cues, at.model.checked, ms), null);
+        commit(at.root, shiftCues(at.cues, at.model.checked, ms, at.model.vtt), null);
     },
     "subtitles.edit-find": (element) => {
         const at = context(element);
@@ -1382,7 +1470,7 @@ onStrip({
         if (!at || !cue || (cue.start === start && cue.end === end)) {
             return;
         }
-        at.cues[index] = {...cue, start, end};
+        at.cues[index] = cueAt(cue, {start, end}, at.model.vtt);
         commit(root, at.cues, null);
     },
     nudge(root, edge, by, total) {
@@ -1399,7 +1487,7 @@ onStrip({
         if (cue.start === times.start && cue.end === times.end) {
             return;
         }
-        at.cues[index] = {...cue, ...times};
+        at.cues[index] = cueAt(cue, times, at.model.vtt);
         commit(root, at.cues, null);
     },
     seek(root, ms) {

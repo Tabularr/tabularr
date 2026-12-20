@@ -19,6 +19,7 @@ const TIME_MATH = /\/ ?60\b|\/ ?3600|% ?60\b|3_600_000|60_000|\b6000\b|360_000/;
 /** The files that write a time a file format or a clock of the day dictates, with what it is. */
 const FILE_FORMATS = {
     'date-field.js': 'A time of the day, 14:30, which is no span.',
+    'subtitle-cue-text.js': 'The time inside the text of a WebVTT cue, as the file holds it.',
     'subtitle-step-speech.js': 'The cue time each line of the step shows, as the subtitle file holds it.',
     'subtitle-step-sync.js': 'The SRT and ASS cue times the step writes into the file.',
 };

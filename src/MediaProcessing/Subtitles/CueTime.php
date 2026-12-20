@@ -53,6 +53,32 @@ final class CueTime
         return (int) $part[1] * 3_600_000 + (int) $part[2] * 60_000 + (int) $part[3] * 1000 + (int) str_pad($part[4], 3, '0');
     }
 
+    /**
+     * A time as SRT or WebVTT writes it, with the fraction separator `$was` used. The hours are
+     * written when `$was` had them, when the time needs them, and always for `$withHours`, which
+     * SRT asks for.
+     */
+    public static function like(string $was, int $ms, bool $withHours = false): string
+    {
+        $separator = str_contains($was, ',') ? ',' : '.';
+        $hours = intdiv($ms, 3_600_000);
+        $rest = sprintf('%02d:%02d%s%03d', intdiv($ms, 60_000) % 60, intdiv($ms, 1000) % 60, $separator, $ms % 1000);
+
+        return $withHours || $hours > 0 || substr_count($was, ':') === 2 ? sprintf('%02d:', $hours) . $rest : $rest;
+    }
+
+    /** A time as an ASS or SSA event writes it, `H:MM:SS.cc`, from hundredths of a second. */
+    public static function ofEvent(int $centiseconds): string
+    {
+        return sprintf(
+            '%d:%02d:%02d.%02d',
+            intdiv($centiseconds, 360_000),
+            intdiv($centiseconds, 6_000) % 60,
+            intdiv($centiseconds, 100) % 60,
+            $centiseconds % 100,
+        );
+    }
+
     /** The start of a line: the start of the text, or a place right after a line break. */
     private const string LINE_START = '(?<![^\r\n])';
 

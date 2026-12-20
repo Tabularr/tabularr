@@ -247,7 +247,7 @@ final readonly class RewriteCommandBuilder
 
     /**
      * The mkvmerge options that set a track's properties. With a base, only the properties
-     * that differ from it are set.
+     * that differ from it are set, and without one a flag the track never had is left out.
      *
      * @return list<string>
      */
@@ -264,7 +264,7 @@ final readonly class RewriteCommandBuilder
             $options[] = '--track-name';
             $options[] = $trackId . ':' . $properties->name;
         }
-        foreach ($properties->flags() as $flag => $value) {
+        foreach ($changed === null ? $properties->namedFlags() : $properties->flags() as $flag => $value) {
             if ($changed !== null && !in_array($flag, $changed, true)) {
                 continue;
             }

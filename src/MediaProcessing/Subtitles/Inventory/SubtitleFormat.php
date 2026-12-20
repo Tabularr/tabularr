@@ -53,6 +53,7 @@ enum SubtitleFormat: string
         'ssa' => self::Ssa,
         'webvtt' => self::WebVtt,
         's_text/webvtt' => self::WebVtt,
+        'd_webvtt/subtitles' => self::WebVtt,
         'timed text' => self::TimedText,
         'pgs' => self::Pgs,
         'vobsub' => self::VobSub,
@@ -229,6 +230,15 @@ enum SubtitleFormat: string
         return $this === self::Srt || $this === self::Ass;
     }
 
+    /**
+     * Whether the Edit step of Edit Subtitles opens a subtitle in this format and Save writes it back:
+     * every text format, with the text track of an MP4 read and written as SRT cues.
+     */
+    public function canEdit(): bool
+    {
+        return $this->isText();
+    }
+
     /** Allows duration trimming to process a sidecar in this format. */
     public function canTrim(): bool
     {
@@ -317,6 +327,12 @@ enum SubtitleFormat: string
     public static function trimmableExtensions(): array
     {
         return self::extensionsWhere(static fn(self $format): bool => $format->canTrim());
+    }
+
+    /** @return list<string> Lists the extensions of the subtitles the Edit step opens: SRT, ASS, SSA, and WebVTT. */
+    public static function editableExtensions(): array
+    {
+        return self::extensionsWhere(static fn(self $format): bool => $format->canEdit());
     }
 
     /** @return list<string> Lists the sidecar extensions SubFixer processes. */

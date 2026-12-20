@@ -2192,6 +2192,11 @@
             "description": "Episode files whose file names hold a placeholder episode title, such as TBA, are renamed to the file name Sonarr now suggests.",
             "icon": "fa-heading"
         },
+        "b6201732": {
+            "label": "Edit Embedded Subtitles",
+            "description": "Subtitle tracks inside videos are written with the cues edited in Edit Subtitles.",
+            "icon": "fa-pen-clip"
+        },
         "b7aeb8e3": {
             "label": "Find Abnormal Episode Duration",
             "description": "Lists episode files whose duration differs from the trimmed season average beyond the configured limit.",
