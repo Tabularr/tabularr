@@ -673,6 +673,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — People Count, Distinct Role Count, and Credited People count the cast a title's page shows.**
+  They added up the people of every source, so a title whose cast Plex, TMDB, and TheTVDB each gave
+  counted more people than its page shows, and they went on counting the cast of a media server that is
+  turned off. They now count the cast of the one source the page shows, and the people credited on the
+  file's own episodes or tracks as before. The column, its filter, its sort, and an export give the same
+  number, which changes when you turn a connection on or off, change Metadata Priority, or put another
+  source first for a title.
 - **UI — Edit Cues stays quick with a long subtitle, and a video keeps its place when you choose another
   of its subtitles.** The table of cues draws only the rows near the screen, so opening it, scrolling,
   typing, and the first edit no longer take longer the more cues a subtitle has. The buttons, the keys,
@@ -1373,6 +1380,39 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A file keeps its versions wherever it is renamed or moved.** A file's History, its
+  checked subtitles, and its File Versions belong to the file and go with it. A file that was renamed to
+  another episode, moved to another title's folder, or traded names with another file could lose its
+  earlier versions or be listed with another file's, depending on whether a task, Sonarr, or a person
+  had renamed it and which library scan found it. A file that comes back while another has taken its
+  place, as from a backup, has its own versions again, and the other file keeps the ones since. The
+  update joins the earlier versions of files that were renamed or moved before it.
+- **Library — A library scan leaves the folders of a running move alone.** A library scan that ran while
+  Move Files, Rename Files, or Rename Title Folders was working could make a second title of a folder
+  that the task was still filling, and then the task could not give the title its new folder. The scan
+  now leaves the folders the task is working on as they are and reads every other folder. Its closing
+  line says how many folders it left, and Tabularr scans them by itself once the task has ended, also
+  after the task was stopped.
+- **Tasks — One title that cannot take its new folder no longer keeps the others from being updated.**
+  When another title held the new folder, the task did not tell Sonarr, Radarr, Lidarr, or the media
+  servers about that title's files, and Lidarr's other albums kept their old folders in Tabularr. Every
+  app is told now, the task's log names the title, and the next library scan merges the two titles.
+- **Tasks — Restore Watch History After Renames no longer says that a media server did not take a mark
+  that it took.** A media server can answer with the marks from before for a moment after Tabularr wrote
+  the new ones. The task now reads the marks that differ once more, two seconds later, before it lists
+  them as marks the server did not take.
+- **Settings — Change Media Location no longer refuses a location for a library path you removed.** A
+  library path that was removed, and the files of it that are gone, no longer hold a file name at the
+  new location.
+- **Connections — Jellyfin and Emby get one library scan, not two, for a title folder that is gone.**
+  Where a gone title folder was also the own folder of a smaller library, Tabularr asked for that folder
+  and for the library that holds it, and Jellyfin then read the whole larger library twice. Tabularr now
+  asks for the larger library alone, which reaches the folder too.
+- **UI — Compare shows on a version whose next one was renamed or moved later.** In a file's History, a
+  version had no Compare once the version after it had been renamed, although Tabularr could still read
+  both, and Compare in the Task Monitor opened with a message that the file could not be read. Compare
+  now reads the version where it is now and names it by its new name, for a video, a song, and a subtitle
+  file, and for the parts of a split.
 - **Library — A file's History no longer lists a file that only had the same path once.** When a file
   was renamed and another file later arrived at the old path, the History of each listed the other as
   a version of its own, as two extras that traded names showed. A file replaced in place still lists

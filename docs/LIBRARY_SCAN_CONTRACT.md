@@ -1109,7 +1109,8 @@ sequence.
 | `file-added-dates` | The File Added dates of the files of a media server turned on or off, or deleted, with the last file ID dated as the detail | The trigger `connections_file_added_in_use` | Rebuild File Added Dates, through `FileAddedDatesOwed` |
 | `media-manager-path` | A title's new folder that Sonarr or Radarr has not taken yet, with the folder the service held it at | `ServarrProcessor::syncTitleFolderPath()` | `ServarrOwedPathSender`, the first time the service answers a check or a media manager sync |
 | `trash-record` | A move into the trash that the trash ledger does not record yet, written before the move | `OwedTrashRecords` | The trash ledger's own record of the copy, through three triggers, or `OwedTrashRecordSettler` |
-| `item-handover` | The hand-over of an emptied title's matches, for a pair of items a relink moved files between, with the start of the scan as the source, the second item's ID as the subject path, and the count of files as the detail | `OwedHandoverRepository::note()`, in the transaction of the relink | `EmptiedTitleHandover`, in the scan that wrote it or the next one |
+| `title-handover` | The hand-over of an emptied title's matches, for a title a relink took files from, with the start of the scan as the source, the line of the files as the subject path, and the count of files as the detail | `OwedHandoverRepository::note()`, in the transaction of the relink | `EmptiedTitleHandover`, in the scan that wrote it or the next one |
+| `title-left` | A title that a video or audio file left for another title, with the file's line as the subject path, which `TitleMerges` reads to find a title that moved whole | `LeftTitleRepository::note()`, in the transaction that moves the line | Nothing, and a row older than 7 days is deleted by the next scan's merges |
 | `media-manager-read` | A read of a title folder by its media manager after a scan changed a file of it, with the reads that did not answer as the attempts | `MediaManagerOwedReadRepository` | `syncOwedTitles()` in each media manager pass |
 | `media-server-read` | A read of a file's title folder by a media server connection that did not list the file, with the reads as the attempts and the library it waits on in the detail | `MediaServerOwedReads` | The media-server phases of a plain scan |
 | `sidecar-move` | The sidecar moves that follow a video a task moves, written before the video moves, with the number of the write as the subject | `SidecarFiles::writeDown()` | The run itself, or the next run of a task that writes files, through `StoppedSidecarMoves` |
@@ -1628,7 +1629,7 @@ plain scan's dispatch found about 1,080 titles there and walked it on Plex, Jell
 699 of its 824 s. By the title folders, the same dispatch fetches the 9 titles by ID.
 
 A relink that takes a file to another item writes the pair of items down as an
-`item-handover` row of the ledger in the transaction that moves the file, so a scan killed after its
+`title-handover` row of the ledger in the transaction that moves the file, so a scan killed after its
 relinks and before the hand-over of an emptied title's matches leaves the hand-over to the next
 scan, which works it before its connections read. A walk of the folders that changed during the
 scan writes its relinks down too, and the scan hands them over once the walk returns.
@@ -2631,6 +2632,41 @@ files finds the titles that emptied in the window, and each of their last files 
 nothing in the window reads nothing else. Only a title the files did not settle asks its media
 manager, outside every write transaction, and a service that does not answer merges nothing, so a
 later scan in the window asks again. A merge is one write transaction of a few milliseconds.
+
+## A scan leaves a running move alone
+
+A task that moves files writes each one's new path in the database right after the file moved, and a
+title's new folder at the end of its run. A library scan that walks the same folders in between finds
+files at paths no row has and rows whose files are gone, so it would make a second title of the new
+folder and mark moved files as missing. Before a run of such a task touches a file, it writes the title
+folders the file leaves and goes to in `job_held_folders`, through `RunFolderHold`, which every move of
+`FileTransfer` and every rename that Tabularr asks Sonarr or Radarr for goes through. A scan asks
+`RunHeldFolders::leave()` about a path it has no row for, about a row whose file it did not find, and
+about the folder of a title it would merge, split apart, or hand matches from.
+
+- The scan leaves what is in a held folder as the database has it: it adds no new file, marks no file
+  missing, and merges no title there. It reads every other folder as always, and the scan is no
+  failure. Its closing line says how many folders it left, why, and that they are scanned once the
+  task has ended.
+- The scan marks each folder it left as asked for. Once the run is done with a folder,
+  `HeldFolderScans` queues one plain library scan of the folders that scans asked for, so nothing a
+  scan left waits for the next schedule. A folder no scan met is owed no scan.
+- A folder is held for as long as its run is running. A title whose files stayed in its folder is
+  released when the run has finished the title, and a title whose folder changes at the run's end,
+  because its new folder is in the database only then. A run that failed, was stopped, or was killed
+  with its worker holds nothing, and `HeldFolderDuty` queues the scan it owes, within 30 seconds of
+  when Tabularr closed the run.
+- Copy Files leaves every file where it is, and an upload adds one, so neither holds a folder. A
+  conversion or another rewrite leaves its file at its path or beside it in one step and its run over a
+  library takes days, so it holds none either.
+- A folder that Sonarr, Radarr, or a person moves by themselves is held by no run, so a scan that meets
+  it halfway reads what is there, and the titles merge by themselves afterward, as
+  [A title whose folder moved merges before the connections read](#a-title-whose-folder-moved-merges-before-the-connections-read)
+  says.
+
+It passes [Am I allowed to add this?](#am-i-allowed-to-add-this). It asks no service, and it asks the
+database only about new, missing, and moved files, with one seek of the primary key for each folder
+above the path.
 
 ## A full scan takes in the folders that changed while it ran
 

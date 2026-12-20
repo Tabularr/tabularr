@@ -150,9 +150,15 @@ repeats, or undoes a run asks `readInputs()` first. It fails when the run's row 
 or a plan that cannot be read, because a run without its list would work on its task's whole scope. A
 worker that meets such a run ends it as failed before it changes a file.
 
+A run of a task that moves files, which `TaskDefinition::movesFiles()` says, also writes down each title
+folder it takes files from or puts files into before it touches it, in `job_held_folders`, so a library
+scan that runs beside it leaves those folders to it. LIBRARY_SCAN_CONTRACT.md
+[A scan leaves a running move alone](LIBRARY_SCAN_CONTRACT.md#a-scan-leaves-a-running-move-alone)
+describes both sides. A new task that moves or renames files answers `movesFiles()` with true.
+
 Data lands in two places, with different lifetimes:
 
-- The main database holds the `jobs` metadata, `job_inputs`, `job_path_locks`, `job_settings`, and the
+- The main database holds the `jobs` metadata, `job_inputs`, `job_held_folders`, `job_path_locks`, `job_settings`, and the
   durable `media_file_events` change log and `task_processed_files` memory. A job's
   inputs, settings, and locks go with it through their foreign keys, the change log and the memory
   keep their rows with the job cleared, and a job that still holds a staged output cannot
@@ -2109,6 +2115,7 @@ unchanged, so it queues nothing while its run waits, as it queues nothing while 
 | `SchedulingDuty` | A schedule's task | No, a schedule's time is a person's choice: a schedule missed while Tabularr was down waits `SCHEDULE_MISSED_CATCHUP_DELAY_SECONDS`, an hour, but one due after the runner started, or in the `SCHEDULE_MISSED_GRACE_SECONDS` before it, fifteen minutes, runs at once, so a restart just after a schedule's time starts its task in the first minutes |
 | `ScanFeedFollowUpDuty` | Get Recent Changes from Managers and Servers | No, it follows a scan within minutes and reads only the feeds |
 | `RefusedShareScanDuty` | A library scan of the folders a share kept from a scan | No, it follows a share that answers again |
+| `HeldFolderDuty` | A library scan of the folders that scans left to a run that moved files and was stopped | No, it reads only those folders |
 | `WatchDuty` | A watch scan of a changed folder | No, it follows a change on disk |
 | `ScriptTaskWatchDuty` | The check of a changed script | No, it switches off a script whose file changed |
 

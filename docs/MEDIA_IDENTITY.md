@@ -42,9 +42,9 @@ two vocabularies are unrelated.
 
 | Value | Created by | Holds |
 |---|---|---|
-| `media` | `lineForEntries()`, `newLineForEntries()`, `lineForTitle()`, `newLineForTitle()`, `lineWithoutLinks()`, and `createMediaItem()` | The versions of one video or audio file: a film's file of a part number, an episode's or a track's on its exact ordered entry set, or a file that nothing identified, which links nothing until tags, a media server, or Sonarr place it. Two copies of an episode or a film are two such lines. |
-| `companion` | `lineForSideFile()` | The versions of one side file, a subtitle, an NFO file, a poster, or a cue sheet. See [A side file has a line of its own](#a-side-file-has-a-line-of-its-own). |
-| `extra` | `lineForExtra()` and `newLineForExtra()` | The versions of one video of an extra of a film, a trailer or a featurette, which names the extra's row in `media_title_extras` and carries its key in `extra_key`. Two copies of an extra are two such lines. |
+| `media` | `lineOf()`, for a `FilePlace` of a film, of episodes or tracks, or of a file nothing identified | The versions of one video or audio file: a film's file of a part number, an episode's or a track's on its exact ordered entry set, or a file that nothing identified, which links nothing until tags, a media server, or Sonarr place it. Two copies of an episode or a film are two such lines. |
+| `companion` | `lineOf()`, for a `FilePlace` beside a video or of a side file | The versions of one side file, a subtitle, an NFO file, a poster, or a cue sheet. See [A side file has a line of its own](#a-side-file-has-a-line-of-its-own). |
+| `extra` | `lineOf()`, for a `FilePlace` of an extra | The versions of one video of an extra of a film, a trailer or a featurette, which names the extra's row in `media_title_extras` and carries its key in `extra_key`. Two copies of an extra are two such lines. |
 
 What a line holds is read from its links and its extra, never from its kind: a `media` line that
 links entries is an episode's or a track's, one that links none is a film's in a movie title and a
@@ -126,7 +126,7 @@ the title path, lowercased and without its extension, which a unique index holds
 extra's identity, and each physical file of the extra has a line of versions of its own, an item of
 kind `extra` that names the row in `media_title_extra_id` and carries the extra's key in
 `extra_key`, so two copies of one trailer, `Teaser.mkv` and `Teaser.mp4`, are two lines of the one
-extra. `MediaIdentityRepository::lineForExtra()` gives a new video of the extra the first line that
+extra. `MediaIdentityRepository::lineOf()` gives a new video of the extra the first line that
 holds no live media file, so a trailer deleted and downloaded again, in any container, continues the
 line it had, which is the rule that a returning file reconnects, and gives a second live copy a new
 line. The index `idx_media_items_extra_key` on a line's title and key is not unique, and it finds the
@@ -140,9 +140,9 @@ lookup is find-only, as an episode's side file's is. A scan walks a slice's vide
 files, so a side file finds its extra in the same walk, and `CompanionItemReclaimer` places one an
 earlier scan indexed once the extra's own scan has run. An
 extra renamed or moved inside its title keeps its line, whether a task renamed it or the scan found
-it renamed on disk, while its new path still reads as an extra. `FilmExtraKeyFollower` then points
-the line at the extra of the video's new path, through `followExtraKey()`, so the renamed video's
-sidecars find it and a new file at the old path is another extra:
+it renamed on disk, while its new path still reads as an extra. `lineOf()` then points the line at
+the extra of the video's new path, through `followExtraKey()`, so the renamed video's side files
+find it and a new file at the old path is another extra:
 
 - Where the title holds an extra of the new key, the line joins it, because its video is a copy of
   that extra now, and the extra it left keeps its key.
@@ -368,18 +368,21 @@ WHERE media_item_id = :media_item_id
 ORDER BY id ASC;
 ```
 
-A task's move into another title's folder links the new row to that title.
-`ProcessedFileLineageService::recordFileMoved()` asks `LiveFileRegistrar::itemForRelocation()`
-for the new row's item. When the library holds a title at the destination's title path and it
-is not the source item's title, the item resolves there by the scan's rules, so the file
-belongs to its new title without waiting for a scan. The old row keeps its item as history. A
-move or rename inside one title keeps the item, so its history stays one timeline, unless the new
+A task's move into another title's folder takes the file's line along to that title.
+`ProcessedFileLineageService::recordFileMoved()` asks `LiveFileRegistrar::lineOfMovedFile()`
+for the new row's line. When the library holds a title at the destination's title path and it
+is not the line's title, the line goes to that title by the scan's rules, so the file and every
+earlier version of it belong to the new title without waiting for a scan. A
+move or rename inside one title keeps the line where it is, unless the new
 name numbers another episode, as [A file renamed to another
 episode](#a-file-renamed-to-another-episode) says.
 
-A move into a folder no title owns keeps the item, and no title is created. A title folder
+A move into a folder no title owns keeps the line where it is, and no title is created. A title folder
 rename moves its files one by one and points the title at the new folder once the run ends, so
-a title created for its first file would split the title in two. A scan relinks a file a move
+a title created for its first file would split the title in two. A library scan leaves the folders of a
+running move alone for the same reason, as LIBRARY_SCAN_CONTRACT.md
+[A scan leaves a running move alone](LIBRARY_SCAN_CONTRACT.md#a-scan-leaves-a-running-move-alone)
+says. A scan relinks a file a move
 left on the wrong title through `ScannedFilePipeline::applyRelink()`.
 
 ### History by identity
@@ -470,47 +473,67 @@ for each row, and `FileIdentityFieldsTest` holds `key()` and `itemIds()` to the 
 
 ### A line per file
 
-A new video or audio file of an episode, a track, or a film goes on a line of its own, so two
-copies of an episode never share an item. `MediaIdentityRepository::lineForEntries()` finds the
-lines that link exactly the file's episodes, in their order, at its part, and continues the first
-of them that holds no live media file on the disk, because a line whose file is gone, as after an
-upgrade or a rename, takes the next file of its episodes as its next version. The line of the file the new one renamed or replaced is asked first, through the
-`$formerItemId` that `LiveFileRegistrar` passes, so a renamed file continues its own line where
-several lines of the episode hold no live file. Where every line of the episodes holds a live file,
-the new file is a copy and gets a new line linked to the same episodes. `lineForTitle()` does the
-same for a film's title lines.
+A line belongs to one physical file and goes with it. `MediaIdentityRepository::lineOf()` is the one
+rule, and every writer asks it: a library scan that finds a new, renamed, or moved file, a task that
+renames, moves, splits, joins, or adds one, Sonarr's placement, a file that comes back, and an undo.
+The writer says where the file is now through a `FilePlace`, which names its title and the episodes or
+tracks, the part, the film extra, or the video beside it, and which row the file had before, when it
+had one.
 
-A scan marks a file missing only at its end, after it wrote the new files, so a file that replaces
-another under a new name, as a Sonarr upgrade does, finds the old file's row still live. A live row
-whose path is gone from the disk counts as gone there, so the upgrade still continues the old
-file's line, and the run of a task that listed the old file finds its new version.
+| What is known of the file | Its line |
+|---|---|
+| It had a row before, also where it replaced the file of that row at the same path | That row's line, which goes along to the place the file is at now |
+| It starts a line, as a part that a split cuts does | A new line |
+| It is new, and a file of the same place is gone | The line of the file that is gone, because an upgrade is the next version of the file it replaced |
+| It is new otherwise, such as a second copy of an episode | A new line |
 
-Every writer keeps the file's own line:
+A line that goes along takes its title, its links, its part, and its extra from the new place, and
+`media_entry_item_spans` keeps the links it left. So a file renamed from episode 1 to episode 2 keeps
+its versions, and what belongs to the line, such as the checks of its subtitles, needs no carrying.
+Two files that swapped their names each keep their own line, because the rule asks what row the file
+had and never which line its new episode has.
 
-- A rename that keeps the file on its episodes continues its line. A task's rename that takes it to
-  other episodes points its own line at them, `RenumberedItems::follow()` and
-  `MediaItemIdentityResolver::renumberItem()`, with the episodes it left kept in
-  `media_entry_item_spans`. A rename a scan finds that takes the file to other episodes puts it on
-  a line of those episodes, as before, because the scan carries a person's choice of the file's
-  episode to its new row by that move, as "A file renamed to another episode" says.
-- Sonarr's placement, `RenumberedItems::putOn()`, points the file's own line at the episodes Sonarr
-  has it on, and a file on another line of those episodes stays a copy on its own line. A line that
-  another video still shares stays with that video, and the file moves to a new line of its own,
-  `newLineForEntries()`.
+- A file that goes to another title takes its line along with every earlier version. The title it left
+  keeps its seasons, episodes, and choices, and `LeftTitleRepository` writes the title and the line
+  down in the owed work ledger in the same transaction, because nothing on the title says any more
+  where its files went. `TitleMerges` reads the note to find a title that moved to another folder with
+  all of its files. When every file of a title was moved by hand into the folder of another title and
+  the two merged, the merge moves no row, so Split Apart gives the old title back without those files.
+  Title History then says that every file it still had moved to the other title.
+- A file that is gone can have its line continued by the next file of its episode, as after an upgrade.
+  When the first file comes back while the second is still there, as from a backup, the line belongs to
+  the first one again and the second gets a line of its own with the rows written since,
+  `giveBackLine()`. A file put back over its own upgrade is the next version of the same line.
+- A scan marks a file missing only at its end, after it wrote the new files, so a file that replaces
+  another under a new name, as a Sonarr upgrade does, finds the old file's row still live. A live row
+  whose path is gone from the disk counts as gone there, so the upgrade still continues the old
+  file's line, and the run of a task that listed the old file finds its new version.
+- A song keeps its line and its track through a rename until its tags say otherwise, because its place
+  names only its title.
 - A video or audio file a task adds beside its source, as the audio track Extract Audio writes
-  beside its video, gets a line of its own linked to the identities its source's line links, the
-  same episodes or track at the same part, the film, or the same extra, through
+  beside its video, gets a line of its own linked to the identities its source's line links, through
   `lineForAddedMediaFile()`, because the source stays on the disk as another copy. A file the task
   writes in place of its source continues the source's line, and a file at a path where a live file
   already was continues that file's line.
-- A part renumbered by a stack changes its own line's part in place, `renumberEntryItem()` and
-  `renumberTitleItem()`, because another line at that part is another file.
+- A file whose neighbors' names make it a part, or another part than before, takes its line to that
+  part, `lineTakesPart()`. Where the line holds rows of a file of another part that is gone, those
+  stay and the file's own rows go to the line of its part.
 - A merge of two titles gives each line of the merged title a new line on the kept title, linked to
-  the kept title's episodes, `newLineForEntries()` and `newLineForTitle()`, and Split Apart takes
-  those lines back with the other rows the merge made. A merged line that holds no live file joins
-  the kept title's line whose live file has the bytes of its newest file, the edge hash and the
-  size, because that is the same file moved there, as when a title folder renamed outside Tabularr
-  is scanned as a new title before the old title merges into it.
+  the kept title's episodes, through `lineForMergedVersions()`, and Split Apart takes those lines back
+  with the other rows the merge made. A merged line that holds no live file joins the kept title's line
+  whose live file has the bytes of its newest file, the edge hash and the size, because that is the
+  same file moved there, as when a title folder renamed outside Tabularr is scanned as a new title
+  before the old title merges into it.
+
+A file that one library scan finds gone and a later one finds under another name is a new file to the
+second scan. It continues the line of its episodes where that line holds no file, and otherwise starts
+a line.
+
+Schema step 368 puts the earlier versions of a file that was renamed or moved by an earlier version of
+Tabularr on the line the file is on now. It joins two rows where an event of a task names both, or where
+a scan closed the one and wrote the other in the same second with the same size and edge hash and no
+other file fits. It leaves the files of merged titles as they are, because Split Apart reads the rows
+its merge recorded.
 
 A side file has a line of its own that names the line of the video its name belongs to, the longest
 video name that starts its own, through `itemOfItsPlacedVideo()`, also where the numbers in its name
@@ -524,21 +547,21 @@ as [Film extras](#film-extras) says.
 A file whose new name numbers another episode moves to that episode, whoever renamed it: Rename in
 Sonarr, another task of Tabularr, Sonarr itself, or a person on disk. One rule decides it,
 `MediaItemIdentityResolver::takesOtherEpisodes()`, and a task that records a move
-(`LiveFileRegistrar::itemForRelocation()`), a scan that finds the new name, and `RenumberedItems`,
-which the order renames and their undo use, all ask it. A new name with the same numbers, with no
-number, or with the numbers the file already stands on keeps the item. A name with an absolute number
+(`LiveFileRegistrar::lineOfMovedFile()`), a scan that finds the new name, and `RenumberedItems`,
+which the order renames and their undo use, all ask it. The file's line goes along, as
+[A line per file](#a-line-per-file) says. A new name with the same numbers, with no
+number, or with the numbers the file already stands on keeps the episode. A name with an absolute number
 alone moves the file only to an episode Sonarr gave that number, because such a name says nothing
 else. A series that lacks the episode of the new name gets it, as it does for a new file.
 
-- The file leaves another file of its old episode where it is, so renaming one of two versions moves
-  that one alone. Rename Files to Episode Order is the exception, because it renames every version of
-  an episode together, so the versions keep one item.
+- The file leaves another file of its old episode where it is, so renaming one of two copies moves
+  that one alone.
 - A file of two episodes moves to both episodes of its new name.
 - Two files that swap their numbers each move to the other's episode in the one scan that finds them.
   Where they swapped their whole names, each path holds the other's bytes, so the scan tells the two
   apart by their content hashes: a file came from another path where the newest row with its bytes is at
   another path, so two names swapped back are told apart too.
-- File History goes with the file, because it follows the file's rows and paths. A subtitle renamed
+- File History goes with the file, because its line does. A subtitle renamed
   with the video goes along, and one that kept its name stays on the episode that name gives, because
   its name no longer belongs to the video.
 - The episode a person chose for the file in Choose Episodes goes with it
@@ -575,9 +598,9 @@ second scan move nothing. No file on disk changes, so the folder watcher sees no
   the database does not answer which files these are, the sync places none of the series.
 - A file Sonarr does not list, a series no Sonarr manages, and a Sonarr that is off, gone, or does not
   answer move nothing. The file stays where it is.
-- The file joins the item its episodes already have, as another version of it, and otherwise its own item
-  moves to them, `RenumberedItems::putOn()`, which Reorder Files and Rename Files in Media Manager use
-  too. Another video of the episode it leaves stays there, and the episode keeps its rows.
+- The file's own line moves to the episodes, `RenumberedItems::putOn()`, which Reorder Files and Rename
+  Files in Media Manager use too. Another file of those episodes stays a copy on its own line, another
+  video of the episode it leaves stays there, and the episode keeps its rows.
 - What belongs to the file goes along: its earlier versions, the subtitle checks a person made on it, the
   episode a person chose for it (`RenumberedFileAnswers::carryPlaced()`), what the NFO file beside it
   says, which is joined again to the episode of its number, and the media servers' rows of
@@ -1051,11 +1074,11 @@ for its files, so the artist's matches do not stay on a title nothing shows.
 A tag a connection's sync put on the emptied title is read again by that sync, as a fold leaves
 it.
 
-Each relink writes its pair of items down as an `item-handover` row of the owed work ledger
-`scan_owed_work_items` in the transaction that moves the file, with the start of the scan and the
+Each relink writes the title the file left and the line it is on down as a `title-handover` row of the
+owed work ledger `scan_owed_work_items` in the transaction that moves the file, with the start of the scan and the
 files it moved, and the hand-over works every such row, so the relinks of all the scans that left rows count together. A row
 whose first title is left with no file is settled and deleted at the hand-over, and so is a row
-whose items are gone. A row whose first title still holds a file waits, because a scan killed
+whose title or line is gone. A row whose first title still holds a file waits, because a scan killed
 partway may have relinked only some of its files, and a scan that walks the row's new title's
 folder to the end deletes it once it has handed over what it owes. So a scan killed between its
 relinks and its hand-over, or a hand-over that fails, leaves its rows, and the next scan hands
@@ -1585,12 +1608,9 @@ find-or-create at every layer through `MediaItemIdentityResolver`:
   season or disc, for that `(title, number)`.
 - `findOrCreateMediaEntry($titleId, $volumeId, $episode)` reuses the existing entry, meaning
   the episode or track, for that `(volume, number)`.
-- `lineForEntries($titleId, [$entryId], $partNumber)` continues a line of that complete
-  ordered entry set and part number that holds no live video or audio file, and otherwise makes a
-  new line linked to them, as [A line per file](#a-line-per-file) says. A film's file goes through
-  `lineForTitle()` the same way.
-- `lineForExtra($titleId, $extraKey)` finds or makes the film extra of that key and continues a
-  line of it that holds no live video, and otherwise makes a new line of it.
+- `lineOf($place, $now)` continues a line of the place's complete ordered entry set and part number, of
+  its film and part number, or of its extra, that holds no live video or audio file, and otherwise makes
+  a new line there, as [A line per file](#a-line-per-file) says.
 
 A file that replaces another of its episode, such as an upgrade whose old file a scan closed
 before, therefore continues that file's line and appears in its History, and a second copy of the
