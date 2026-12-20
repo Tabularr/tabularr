@@ -485,7 +485,7 @@ fn mac_settings_file(home: Option<std::ffi::OsString>) -> PathBuf {
 #[cfg(target_os = "macos")]
 pub fn point_sign_in_at_this_app() {
     if let Err(reason) = startup::point_at_this_app() {
-        eprintln!("[shell] the sign-in agent could not be pointed at this app: {reason}");
+        eprintln!("[shell] the sign-in agent could not be pointed at Tabularr: {reason}");
     }
 }
 

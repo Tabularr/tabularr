@@ -1357,10 +1357,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Desktop — On a Mac with a nearly full disk, the app no longer runs a server that is missing files.**
-  The first open of a new version copies its server, and macOS could leave out a file there was no
-  room for and still say the copy was made. The app then used that copy at every start. It now checks
-  the copy, says what did not fit, and copies the server again at the next open.
+- **Desktop — On a Mac with a nearly full disk, the app starts again once there is room.** The first
+  open of a new version copies its server, and macOS could leave out the files there was no room for
+  and still say the copy was made. The app then kept that copy, so it never started, even after you
+  freed space. It now checks the copy, says what did not fit, and copies the server again at the next
+  open.
 - **Desktop — On a Mac, the server follows an app you replaced while it was closed.** With Open in the
   Menu Bar When I Sign In on, an app replaced by hand and next started at sign-in showed its menu bar
   icon while the old version of the server went on running, until you opened a window. The app now
@@ -1377,6 +1378,19 @@ All notable changes to this project are documented here. The format follows
   with no other change is Blocked, so you find it. Embed Subtitles told an MP4 whose only text
   subtitle file is in another language that an MP4 takes text subtitles only, and now names the
   language it looked for.
+- **Files — A renamed video's subtitles and other sidecars keep their whole ending on a Mac.** An accented
+  letter can be stored in two ways, and where the video used one and its subtitle the other, a rename
+  with Rename Sidecars on cut the subtitle's name in the wrong place, so `Amélie.en.srt` could become
+  `New Name1).en.srt` or `New Namen.srt`. The ending is now kept as it is, and the same holds on a
+  drive that ignores letter case for a letter that is longer in capitals.
+- **Files — Renaming a folder in letter case alone works on Windows, on a Mac, and on a share that ignores
+  letter case.** Renaming `the office` to `The Office` ended with "File is already in the destination
+  folder" for every file, and the folder kept its name. The folder is now renamed, with everything in
+  it, and Undo Move puts the old letter case back.
+- **Settings — A tool you install with your system's package manager is found without a restart.**
+  Media Tools and the tasks kept saying that Tesseract, FFmpeg, or another tool was not installed after
+  you ran the command the page shows, until Tabularr restarted or a setting was saved. Reload the page a
+  few seconds after the command is done, and the tool is there.
 - **Settings — The sentence under a Settings page's title is shown whole.** It ended in three dots on
   Scanning, Tasks, General, Database, and Desktop in a window 1024 pixels wide, because it was held
   in the column of the title. It now has the whole width of the header, which is no taller, and
