@@ -11,6 +11,7 @@
  */
 
 import {getMediaGrid, onMediaGrid} from "app/media-grid";
+import {holdFocus, removeRows} from "app/grid-removal";
 
 /** How long a settling mark waits for a fresh copy of its row before it ends anyway. */
 const SETTLE_WAIT_MS = 60000;
@@ -22,9 +23,11 @@ const UNTRACKED_MS = 120000;
 
 /**
  * The rows each run marked, by run id, and the folders whose rows it removes, which a row
- * arriving under one is marked for too.
+ * arriving under one is marked for too. `left` holds the folders the run took files from or
+ * brought files to while their rows stayed, which the run's end lists again.
  *
- * @type {Map<string, {keys: Set<string>, folders: Set<string>}>}
+ * @typedef {{keys: Set<string>, folders: Set<string>, left: Set<string>}} PendingRun
+ * @type {Map<string, PendingRun>}
  */
 const runs = new Map();
 
@@ -62,6 +65,43 @@ export function bindGridPending(grid) {
     runs.clear();
     settling.clear();
     grid.onRows((rows) => onRowsArrive(grid, rows));
+}
+
+/**
+ * Takes the rows of files a run moved or trashed out of the grid, and keeps the rows of the
+ * folders they left until the run ends, because a folder's row shows how far the run is.
+ * {@link settleRun} then takes out each folder the run emptied, and shows what it brought.
+ *
+ * @param {number | string} runId
+ * @param {Iterable<number | string>} fileIds
+ * @param {Iterable<string>} folders the folders files left or came to
+ */
+export function holdUntilRunEnds(runId, fileIds, folders) {
+    const grid = getMediaGrid();
+    if (grid === null) {
+        return;
+    }
+    const run = runFor(runId);
+    for (const folder of folders) {
+        run.left.add(folder);
+    }
+    mark(grid, run, [...fileIds].map((id) => [String(id), {remove: true}]));
+}
+
+/**
+ * Whether a run's changes wait for its end on this page, as {@link holdUntilRunEnds} set up.
+ *
+ * @param {number | string} runId
+ */
+export function runIsHeld(runId) {
+    return (runs.get(String(runId))?.left.size ?? 0) > 0;
+}
+
+/** Ends the wait of every run whose changes wait, for a page that missed events. */
+export function settleHeldRuns() {
+    for (const runId of [...runs.keys()].filter(runIsHeld)) {
+        settleRun(runId);
+    }
 }
 
 /**
@@ -153,13 +193,9 @@ export function settleRun(runId) {
         return;
     }
     const keys = [...run.keys].filter((key) => grid.pending?.has(key));
-    if (keys.length > 0) {
+    if (keys.length > 0 || run.left.size > 0) {
         startSettling(keys);
-        if (grid.listMode) {
-            grid.refreshRows(keys);
-        } else {
-            grid.reload();
-        }
+        removeRows(grid, {files: keys, folders: new Set([...run.left, ...run.folders])});
     }
 }
 
@@ -170,7 +206,7 @@ function runFor(runId) {
     const key = String(runId || "") === "0" || String(runId || "") === "" ? "untracked:" + String(++untracked) : String(runId);
     let run = runs.get(key);
     if (!run) {
-        run = {keys: new Set(), folders: new Set()};
+        run = {keys: new Set(), folders: new Set(), left: new Set()};
         runs.set(key, run);
         if (key.startsWith("untracked:")) {
             // With no run to wait for, the marks settle on their own after a while.
@@ -186,11 +222,14 @@ function runFor(runId) {
  * @param {Array<[string, {remove?: boolean, name?: string}]>} changes
  */
 function mark(grid, run, changes) {
+    const going = new Set(changes.filter(([, change]) => change.remove).map(([key]) => key));
+    const handOn = holdFocus(grid, going);
     for (const [key] of changes) {
         run.keys.add(key);
         settling.delete(key);
     }
     grid.setPending(changes);
+    handOn((id) => !going.has(id));
 }
 
 /**

@@ -10,6 +10,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
+use App\MediaProcessing\Subtitles\Inventory\VideoSubtitles;
 
 /**
  * Finds the subtitle source a request names by its {@see SubtitleSource::key()}.
@@ -38,13 +39,11 @@ final readonly class SubtitleSourceLocator
             return $inventory;
         }
 
-        foreach ($inventory->getValue()->videos as $video) {
-            foreach ($video->sources as $source) {
-                if ($source->key() === $key) {
-                    return Result::successWithObject(new LocatedSubtitleSource($video, $source), 'Subtitle source found.', LogLevel::Debug)
-                        ->withCategory(LogChannel::SUBTITLE_PREVIEW);
-                }
-            }
+        $source = $inventory->getValue()->find($key);
+        $video = $source === null ? null : array_find($inventory->getValue()->videos, static fn(VideoSubtitles $video): bool => $video->videoId === $source->videoId);
+        if ($source !== null && $video !== null) {
+            return Result::successWithObject(new LocatedSubtitleSource($video, $source), 'Subtitle source found.', LogLevel::Debug)
+                ->withCategory(LogChannel::SUBTITLE_PREVIEW);
         }
 
         return Result::fileNotFoundFailure('The video has no subtitle source ' . $key . '.', LogLevel::Notice)->withCategory(LogChannel::SUBTITLE_PREVIEW);

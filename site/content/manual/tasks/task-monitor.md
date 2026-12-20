@@ -134,7 +134,7 @@ A run with failed files groups them by cause above the list, the most common fir
 | The file button of an NFO file that went to the trash with its video | A run of {task:cb0081ea} or {task:b03d51b3} | Does nothing when chosen. Its tooltip says which video the file went to the trash with, and that *Restore Original* on the video's row brings both back. |
 | The log button | A file with a log of its own | Opens that file's part of the task log |
 | *Retry* | A failed or blocked file | Runs the task again on that file. The row then reads "Retried in task #31", with a button such as "Open Task #31" in place of *Retry*, which opens the new run. |
-| *Allow Again* | A file skipped because you rejected its staged output | Lets the task process the file on its next run |
+| *Allow Again* | A file whose staged output you rejected with *Skip on Later Runs*: in the run that staged it, while the task still passes over the file, and in a later run that passed over it | Lets the task process the file on its next run |
 | *Choose Where to Cut* | A file {task:0dd0c39e} skipped because it found no break between the episodes | Opens a timeline of the file, where you set the cuts and split it, as [Choose where to cut a skipped file](../manage-tasks/split-multi-episode-files.md#choose-where-to-cut-a-skipped-file) describes |
 
 When *Restore Original* can't work, it stays in place, dimmed, and its tooltip says why, such as the original no longer being in the trash. For an in-place track edit it runs the same check as [File History](file-history.md), so a file changed since the edit reads the same reason in both places.
@@ -180,7 +180,7 @@ A run of {task:3b3ffe32} has a line above each series' files that says what the 
 
 A dry run of a rename highlights what changes in each name, as a real run does.
 
-A run that renamed files offers *Undo Rename* in its *Run Info* panel and on its row of the {page:Tasks}, also when the run was canceled or failed. It starts a {task:ee3206ea} run that gives each file its previous name back. A run of {task:1cd7fc9a}, {task:61183c70}, or {task:70f261a3} that moved its files offers *Undo Move* instead, which moves each file back to the folder it came from, and the undo of {task:61183c70} and {task:70f261a3} is a {task:61183c70} run, because it can take a file back to another title folder or another library. Either stays available as long as the run's file list is kept.
+A run that renamed files offers *Undo Rename* in its *Run Info* panel and on its row of the {page:Tasks}, also when the run was canceled or failed. It starts a {task:ee3206ea} run that gives each file its previous name back. A run of {task:1cd7fc9a}, {task:61183c70}, or {task:70f261a3} that moved its files offers *Undo Move* instead, which moves each file back to the folder it came from, and the undo of {task:61183c70} and {task:70f261a3} is a {task:61183c70} run, because it can take a file back to another title folder or another library, also from a folder outside every library. Either stays available as long as the run's file list is kept.
 
 A run that locked titles or summaries in Plex, Jellyfin, or Emby offers *Undo Lock* in the same places, which unlocks what that run locked. {task:20c92dd9} says what it leaves.
 

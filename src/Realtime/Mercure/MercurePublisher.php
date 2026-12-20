@@ -224,9 +224,9 @@ class MercurePublisher
      *
      * @return Result<null>
      */
-    public function publishFileRemoved(int $jobId, int $mediaFileId): Result
+    public function publishFileRemoved(int $jobId, int $mediaFileId, ?string $leftFolder = null): Result
     {
-        return $this->publishRowMutation(RowMutationEvent::remove($mediaFileId));
+        return $this->publishRowMutation(RowMutationEvent::remove($mediaFileId)->ofRun($jobId, $leftFolder));
     }
 
     /**
@@ -258,9 +258,9 @@ class MercurePublisher
      *
      * @return Result<null>
      */
-    public function publishAddRemove(int $jobId, int $newMediaFileId, int $oldMediaFileId): Result
+    public function publishAddRemove(int $jobId, int $newMediaFileId, int $oldMediaFileId, ?string $leftFolder = null, ?string $newFolder = null): Result
     {
-        return $this->publishRowMutation(RowMutationEvent::addRemove($newMediaFileId, $oldMediaFileId));
+        return $this->publishRowMutation(RowMutationEvent::addRemove($newMediaFileId, $oldMediaFileId)->ofRun($jobId, $leftFolder, $newFolder));
     }
 
     /**
@@ -381,6 +381,21 @@ class MercurePublisher
         return $this->gatedPublish(TaskFileUpdatedEvent::make($jobId, $status, $mediaFileId, $lane, $reason)->toArray(), [
             [MercureTopics::taskFiles($jobId), PresenceTopicClass::JobMonitor, PresencePolicy::FailOpen],
             [MercureTopics::mediaRows(), PresenceTopicClass::Browser, PresencePolicy::FailClosed],
+        ]);
+    }
+
+    /**
+     * Publish that a finished run's row of one file changed after the run, on the job's files
+     * topic alone, so an open task monitor reads the row again. A lifted skip sends it, because
+     * the row of the run that staged the file then no longer offers Allow Again. The run's status
+     * did not change, so no Media Table row hears it.
+     *
+     * @return Result<null>
+     */
+    public function publishMonitorRowChanged(int $jobId, int $mediaFileId): Result
+    {
+        return $this->gatedPublish(TaskFileUpdatedEvent::make($jobId, 'evaluated', $mediaFileId)->toArray(), [
+            [MercureTopics::taskFiles($jobId), PresenceTopicClass::JobMonitor, PresencePolicy::FailOpen],
         ]);
     }
 

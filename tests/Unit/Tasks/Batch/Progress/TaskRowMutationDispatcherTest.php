@@ -77,6 +77,36 @@ final class TaskRowMutationDispatcherTest extends TestCase
         $this->dispatcher->dispatch(1, [MediaMutationFact::moved(5, 6)]);
     }
 
+    /** An open table lists the folder a file left, and the one it came to, again. */
+    public function testAMoveNamesTheFolderTheFileLeftAndTheOneItCameTo(): void
+    {
+        $this->publisher->expects($this->once())
+            ->method('publishAddRemove')->with(1, 6, 5, '/media/tv/Show', '/media/tv2/Show')->willReturn(self::ok());
+
+        $this->dispatcher->dispatch(1, [MediaMutationFact::relocated(5, 6, '/media/tv/Show/a.mkv', '/media/tv2/Show/a.mkv')]);
+    }
+
+    /** No row takes the place of a file in a folder that no library holds, so its row goes. */
+    public function testAMoveOutOfEveryLibraryPublishesRemove(): void
+    {
+        $this->publisher->expects($this->once())
+            ->method('publishFileRemoved')->with(1, 5, '/media/tv/Show')->willReturn(self::ok());
+        $this->publisher->expects($this->never())->method('publishAddRemove');
+
+        $this->dispatcher->dispatch(1, [MediaMutationFact::movedOutOfEveryLibrary(5, '/media/tv/Show/a.mkv')]);
+    }
+
+    public function testARemovalNamesTheFolderTheFileLeft(): void
+    {
+        $this->publisher->expects($this->exactly(2))
+            ->method('publishFileRemoved')->with(9, 99, '/media/tv/Show')->willReturn(self::ok());
+
+        $this->dispatcher->dispatch(9, [
+            MediaMutationFact::trashed(99, '/media/tv/Show/a.mkv'),
+            MediaMutationFact::auxConsumed(99, '/media/tv/Show/a.srt'),
+        ]);
+    }
+
     public function testTrashedPublishesRemove(): void
     {
         $this->publisher->expects($this->once())
@@ -148,6 +178,7 @@ final class TaskRowMutationDispatcherTest extends TestCase
         yield 'sidecar zero' => [MediaMutationFact::sidecarAdded(0)];
         yield 'independent zero' => [MediaMutationFact::independentAdded(0)];
         yield 'replacement zero' => [MediaMutationFact::contentReplaced(2, 0)];
+        yield 'moved out of every library, zero' => [MediaMutationFact::movedOutOfEveryLibrary(0, '/media/a.mkv')];
         yield 'split zero source' => [MediaMutationFact::splitIntoIndependent(0, [2])];
         yield 'split negative source' => [MediaMutationFact::splitIntoIndependent(-1, [2])];
         yield 'split no outputs' => [MediaMutationFact::splitIntoIndependent(2, [])];

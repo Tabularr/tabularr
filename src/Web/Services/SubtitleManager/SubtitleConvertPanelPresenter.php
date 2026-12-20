@@ -29,7 +29,7 @@ use App\Web\Services\Subtitles\SubtitlePreviewState;
  * After text.
  *
  * @phpstan-import-type StepOptionsView from SubtitleStepOptions
- * @phpstan-type RowResult array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}
+ * @phpstan-type RowResult array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int, text?: string}|null}
  * @phpstan-type SampleCue array{lines: list<string>, italic: bool, top: bool}
  * @phpstan-type Sample array{before: SampleCue, after: SampleCue, style: array{font: string, size: int, color: string, outline: float, shadow: float, margin: int}|null}
  * @phpstan-type ConvertPanel array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, playerKind: string, target: string, targetLabel: string, summary: string, cleanNote: string, sample: Sample|null, after: array{kind: string, text: string}|null, diff: CueDiff|null, options: StepOptionsView, videoId: int, result: RowResult|null}
@@ -135,7 +135,7 @@ final readonly class SubtitleConvertPanelPresenter
     private static function sample(CueDiff $diff, ?array $style): ?array
     {
         $chosen = null;
-        foreach ($diff->rows as $row) {
+        foreach ($diff->each() as $row) {
             if ($row->after === [] || $row->before === []) {
                 continue;
             }
@@ -211,7 +211,7 @@ final readonly class SubtitleConvertPanelPresenter
         if ($preview->state !== SubtitlePreviewState::Ready || $diff === null) {
             return null;
         }
-        $fingerprint = $preview->fingerprint === null ? null : ['size' => $preview->fingerprint->size, 'mtime' => $preview->fingerprint->mtime];
+        $fingerprint = $preview->fingerprint?->toPage();
         $chips = [];
         $effects = $diff->count('effects_dropped');
         if ($effects > 0) {

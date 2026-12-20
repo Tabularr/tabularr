@@ -65,6 +65,9 @@ class SchedulingDuty implements BackgroundDuty
     /** How often a pass actually does anything. The host may call tick() more often. */
     private const int TICK_SECONDS = 30;
 
+    /** How long a schedule whose run has no memory to start in waits before it is asked about again. */
+    private const int ASK_FOR_MEMORY_SECONDS = 60;
+
     private ?float $lastTickAt = null;
     private bool $seeded = false;
 
@@ -482,6 +485,14 @@ class SchedulingDuty implements BackgroundDuty
                 $schedule->lastJobId ?? 0,
             ), LogCategory::forClass(self::class));
             $this->scheduleRepository->advanceNextDue($schedule->id, $nextDue, $derivedCadence)->log($this->resultHandler, __METHOD__);
+            return;
+        }
+
+        // Read Detailed MediaInfo starts as soon as the server has memory for it beside the runs at
+        // work, so it is asked about again in a minute rather than at its next time.
+        if ($this->detailedMediaInfoSkips->waitsForMemory($schedule)) {
+            $askAgain = min($nextDue, DbClock::fromTimestamp($now->getTimestamp() + self::ASK_FOR_MEMORY_SECONDS));
+            $this->scheduleRepository->advanceNextDue($schedule->id, $askAgain, $derivedCadence)->log($this->resultHandler, __METHOD__);
             return;
         }
 

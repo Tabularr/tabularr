@@ -91,6 +91,8 @@ final class TunableConstOwnershipTest extends TestCase
             => 'STAY: the file rows a schema step that runs once reads at a time, which holds its heap to a batch under the update process\'s memory_limit, with no run of its own for a person to tune it on.',
         'Core/Database/Migration/Steps/V357JobMessageIsFailureCount.php::BATCH'
             => 'STAY: the job rows a schema step that runs once reads at a time, which holds its heap to a batch under the update process\'s memory_limit, with no run of its own for a person to tune it on.',
+        'Web/Presenters/LongList.php::CHUNK_BYTES'
+            => 'STAY: how many bytes of a long list\'s rows the view packs at a time, which changes no answer, only how much of the list is in memory at once.',
         'Web/Controllers/PathNavController.php::FIRST_BATCH'
             => 'STAY: how many entries of a folder the path bar\'s first ask takes, which changes no answer, only how soon a folder that holds a subfolder answers.',
         'Web/Controllers/PathNavController.php::BATCH_GROWTH'

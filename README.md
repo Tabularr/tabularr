@@ -97,7 +97,7 @@ runs on the files you pick, with a dry run first.
   - Linux on a 64-bit Intel or AMD processor, for the Debian and Ubuntu, Fedora and Rocky,
     openSUSE, and Arch Linux packages.
   - Docker or Podman on any Linux host or NAS with a 64-bit Intel, AMD, or ARM processor.
-- At least 256 MB of memory for Tabularr itself. 512 MB or 1 GB is comfortable.
+- At least 1 GB of memory. 2 GB is comfortable.
 - A browser on any computer on your network, which is
   Chrome and Edge 123 or later, Firefox 128 or later, and Safari 17 or later.
   An older browser gets a message that says so.
@@ -211,7 +211,7 @@ A NAS app form writes only what its own fields cover, and Tabularr needs a few l
 out. [Install with Docker](https://tabularr.com/guides/getting-started/install-with-docker)
 covers each one: running the container as the account that owns your media,
 `stop_grace_period` and `TABULARR_STAY_DOWN`, keeping the data on the NAS's own disks, giving
-the container at least 256 MB, and what to do around a snapshot rollback or a remount.
+the container at least 1 GB, and what to do around a snapshot rollback or a remount.
 
 ## Help
 

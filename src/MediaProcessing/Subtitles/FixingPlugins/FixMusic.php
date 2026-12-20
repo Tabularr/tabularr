@@ -58,8 +58,11 @@ class FixMusic implements PluginInterface
 
         $offset = 0;
 
+        // Each new line goes in as the list is built again, because an insert moves every line after it.
+        $split = [];
         foreach ($lines as $key => $line) {
             $key = (int) $key + $offset;
+            $split[] = $line;
             $line->setKey($key);
 
             if (!$this->config->SPLIT_MUSIC_LINES_ENABLED) {
@@ -109,7 +112,7 @@ class FixMusic implements PluginInterface
             // Start creating the split line.
             $newLine = clone $line;
 
-            array_splice($lines, $key + 1, 0, [$newLine]);
+            $split[] = $newLine;
             $offset++; // IMPORTANT
 
             $newLine->setKey($line->getKey() + 1);
@@ -123,6 +126,8 @@ class FixMusic implements PluginInterface
             $echo .= $this->printer->formattedLine($line, $newLine, 'light red');
             $this->printer->write($echo);
         }
+
+        $lines = $split;
 
         // Count the lyric lines and the dialogue lines.
         /** @var SrtLine[] $lines */

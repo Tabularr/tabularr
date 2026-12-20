@@ -733,6 +733,33 @@ final class TaskMonitorRowViewTest extends TestCase
         self::assertStringContainsString('>Rejected: Converted MP4 to MKV</div>', $rejected);
     }
 
+    /**
+     * The run that staged a file a person rejected offers Allow Again on that row for as long as
+     * the task's skip of the file stands, which the row reads from the skip itself, and a later
+     * run that passed over the file keeps its own Allow Again as it was.
+     */
+    public function testTheStagingRunsRejectedRowOffersAllowAgainWhileTheSkipStands(): void
+    {
+        $row = [
+            'id' => 908, 'media_file_id' => 908, 'status' => 'evaluated', 'effect' => 'rejected',
+            'report_json' => FileReport::summary(\App\Tasks\Staging\StagedDecisionReport::REJECTED_AND_SKIPPED)->toJson(),
+            'file_path' => '/media/s.mkv', 'filename' => 's.mkv', 'file_extension' => 'mkv',
+        ];
+        $definition = ['category' => 'files', 'result_profile' => 'mutation'];
+
+        $standing = $this->render(['skip_stands' => 1] + $row, $definition);
+        self::assertStringContainsString('tmr-allow-again-btn', $standing);
+        self::assertStringContainsString('hx-post="/ui/tasks/1/allow-again"', $standing);
+        self::assertStringContainsString('&quot;media_file_id&quot;:&quot;908&quot;', $standing);
+
+        self::assertStringNotContainsString('tmr-allow-again-btn', $this->render(['skip_stands' => 0] + $row, $definition));
+        self::assertStringNotContainsString('tmr-allow-again-btn', $this->render($row, $definition));
+        self::assertStringNotContainsString('tmr-allow-again-btn', $this->render(['skip_stands' => 1, 'effect' => 'staged'] + $row, $definition));
+
+        $later = ['status' => 'skipped', 'effect' => '', 'report_json' => FileReport::summary('Rejected on Dec 20, so this task skips it')->withCode(FileReport::CODE_REJECTED)->toJson()] + $row;
+        self::assertStringContainsString('tmr-allow-again-btn', $this->render(['skip_stands' => 0] + $later, $definition));
+    }
+
     /** A file the task could not work on reads apart from one that needed nothing. */
     public function testASkipThatCouldNotBeDoneLooksDifferentFromOneThatNeededNothing(): void
     {

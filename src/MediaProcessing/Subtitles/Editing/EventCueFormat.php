@@ -22,13 +22,12 @@ final readonly class EventCueFormat implements CueFileFormat
     private const string TIME = '/\A(\s*)(\d+:\d{1,2}:\d{1,2}[.:,]\d{1,3})(\s*)\z/';
 
     #[\Override]
-    public function pieces(string $text, string $lineEnding): array
+    public function pieces(string $text, string $lineEnding): \Generator
     {
-        $pieces = [];
         $between = '';
         $inEvents = false;
         $fields = self::DEFAULT_FIELDS;
-        foreach (preg_split('/(?<=\n)|(?<=\r)(?!\n)/', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $line) {
+        foreach (self::lines($text) as $line) {
             $trimmed = trim($line);
             $cue = null;
             if (str_starts_with($trimmed, '[')) {
@@ -43,16 +42,14 @@ final readonly class EventCueFormat implements CueFileFormat
                 continue;
             }
             if ($between !== '') {
-                $pieces[] = new CueFilePiece($between);
+                yield new CueFilePiece($between);
                 $between = '';
             }
-            $pieces[] = new CueFilePiece($line, '', $cue);
+            yield new CueFilePiece($line, '', $cue);
         }
         if ($between !== '') {
-            $pieces[] = new CueFilePiece($between);
+            yield new CueFilePiece($between);
         }
-
-        return $pieces;
     }
 
     #[\Override]
@@ -116,6 +113,20 @@ final readonly class EventCueFormat implements CueFileFormat
     public function number(int $number, string $lineEnding): ?string
     {
         return null;
+    }
+
+    /**
+     * The lines of the text, each with its own ending.
+     *
+     * @return \Generator<int, string>
+     */
+    private static function lines(string $text): \Generator
+    {
+        for ($at = 0, $end = strlen($text); $at < $end; $at += strlen($line)) {
+            $line = substr($text, $at, strcspn($text, "\r\n", $at));
+            $line .= substr($text, $at + strlen($line), ($text[$at + strlen($line)] ?? '') === "\r" && ($text[$at + strlen($line) + 1] ?? '') === "\n" ? 2 : 1);
+            yield $line;
+        }
     }
 
     /** @param list<string> $fields */

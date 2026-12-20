@@ -28,6 +28,7 @@ use App\Library\Artwork\PosterSavesOwed;
 use App\Library\Artwork\TitleAgeRepository;
 use App\Library\Artwork\TitlePosterSaver;
 use App\Tasks\Contracts\ReadsConnections;
+use App\Tasks\Execution\BackgroundTaskRoom;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\SystemTaskCount;
@@ -57,7 +58,7 @@ use Override;
  * them. It leaves the posters of a connection that does not answer in the same way. A nearly full
  * disk ends the run whatever the title, and nothing is dropped for it.
  *
- * A run that a library scan, its time limit, or a restart ended keeps its titles owed, so the next
+ * A run that a library scan, another run that needs the memory, its time limit, or a restart ended keeps its titles owed, so the next
  * run goes on with the posters that are still not saved. A run a person stopped does not.
  */
 #[ReadsConnections]
@@ -100,6 +101,7 @@ final class SavePostersSystemTask implements ExecutableTask
         private readonly ConnectionRegistry $registry,
         private readonly ConnectionReach $reach,
         private readonly ActiveLibraryScans $scans,
+        private readonly BackgroundTaskRoom $room,
         private readonly TaskDeadline $deadline,
         private readonly RunOptions $runOptions,
         private readonly ResultHandler $resultHandler,
@@ -133,7 +135,7 @@ final class SavePostersSystemTask implements ExecutableTask
         $waiting = [];
         $stopped = '';
         foreach (array_chunk(PosterSavesOwed::titlesOf($owed, $ages->getValue()), SettingsRegistry::SAVE_POSTERS_LOOK_TITLES) as $titles) {
-            $stopped = $this->stopReason($reporter);
+            $stopped = $this->stopReason($context, $reporter);
             if ($stopped !== '') {
                 break;
             }
@@ -148,7 +150,7 @@ final class SavePostersSystemTask implements ExecutableTask
         $room = null;
         foreach ($waiting as $at => $titleId) {
             if ($at % SettingsRegistry::SAVE_POSTERS_SCAN_LOOK === 0) {
-                $stopped = $this->stopReason($reporter);
+                $stopped = $this->stopReason($context, $reporter);
                 $this->askedMonitor = [];
             }
             if ($stopped !== '') {
@@ -193,7 +195,7 @@ final class SavePostersSystemTask implements ExecutableTask
                 return $limit;
             }
         }
-        if ($stopped !== 'scan') {
+        if ($stopped !== 'scan' && $stopped !== 'memory') {
             $this->owed->settle(array_keys($owed));
         }
         if ($stopped === 'canceled') {
@@ -220,7 +222,7 @@ final class SavePostersSystemTask implements ExecutableTask
      * How many older pictures were dropped and how many titles no source has a poster for stay
      * here, because they count other things than the posters the bar counts.
      *
-     * @param string $stopped why the run ended early: 'canceled', 'scan', 'room', 'disk', 'kept', or '' for a run that reached every title
+     * @param string $stopped why the run ended early: 'canceled', 'scan', 'memory', 'room', 'disk', 'kept', or '' for a run that reached every title
      * @param array{saved: int, none: int, unanswered: int} $counts
      * @param int $total the titles whose poster was not saved when the run began
      * @param string $lead the sentences that name the connections that did not answer, or ''
@@ -232,6 +234,7 @@ final class SavePostersSystemTask implements ExecutableTask
             return match ($stopped) {
                 'canceled' => NameMark::fromStars('*Save Posters* was stopped before it saved a poster.'),
                 'scan'     => 'Paused for a library scan before it saved a poster. The next run starts after the scan.',
+                'memory'   => BackgroundTaskRoom::PAUSED,
                 default    => '',
             };
         }
@@ -248,6 +251,7 @@ final class SavePostersSystemTask implements ExecutableTask
             match ($stopped) {
                 'canceled' => NameMark::fromStars('*Save Posters* was stopped. ') . $rest,
                 'scan'     => 'Paused for a library scan. The next run goes on after the scan.',
+                'memory'   => BackgroundTaskRoom::PAUSED,
                 'room'     => NameMark::fromStars('*Save Posters* stopped because the space Tabularr keeps for artwork is full, which then keeps pictures only for the ')
                     . CountFormatter::format(SettingsRegistry::SAVE_POSTERS_ALWAYS_TITLES) . ' newest titles. ' . $rest,
                 'disk'     => NameMark::fromStars('*Save Posters* stopped because the disk that holds the data of Tabularr is nearly full. ') . $rest,
@@ -257,8 +261,8 @@ final class SavePostersSystemTask implements ExecutableTask
         ], static fn(string $sentence): bool => $sentence !== ''));
     }
 
-    /** Why the run ends before its next poster: 'canceled', 'limit', 'scan', or '' to go on. */
-    private function stopReason(TaskProgressReporter $reporter): string
+    /** Why the run ends before its next poster: 'canceled', 'limit', 'scan', 'memory', or '' to go on. */
+    private function stopReason(TaskExecutionContext $context, TaskProgressReporter $reporter): string
     {
         if ($reporter->isCancelRequested()) {
             return 'canceled';
@@ -268,7 +272,11 @@ final class SavePostersSystemTask implements ExecutableTask
         }
         $scan = $this->scans->any()->log($this->resultHandler, __METHOD__);
 
-        return $scan->isSuccess() && $scan->getValue() ? 'scan' : '';
+        return match (true) {
+            $scan->isSuccess() && $scan->getValue() => 'scan',
+            $this->room->mustEnd($context->getTaskKey(), $context->getJobId(), $context->getOrigin()) => 'memory',
+            default => '',
+        };
     }
 
     /**

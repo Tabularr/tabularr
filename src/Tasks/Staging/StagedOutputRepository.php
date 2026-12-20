@@ -24,6 +24,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\StoredJsonProblem;
 use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\JobFileEffect;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\User\Manage\AcceptStagedOutput;
@@ -1226,6 +1227,37 @@ class StagedOutputRepository implements HeldOutputTemps
             'allowAgain',
             LogCategory::forClass(self::CATEGORY),
         );
+    }
+
+    /**
+     * The runs of this task whose row of the file says its staged output was rejected, oldest
+     * first, which are the rows whose Allow Again a lifted skip takes away.
+     *
+     * @return Result<list<int>>
+     */
+    public function runsThatRejected(string $taskKey, int $mediaFileId): Result
+    {
+        $rowsResult = $this->sqliteStatementRunner->fetchAll(
+            'SELECT DISTINCT jf.job_id FROM "runtime"."job_files" jf
+               JOIN jobs j ON j.id = jf.job_id
+              WHERE jf.media_file_id = :file AND jf.effect = :effect AND j.task_key = :task
+              ORDER BY jf.job_id',
+            [
+                ':file'   => [$mediaFileId, SQLITE3_INTEGER],
+                ':effect' => [JobFileEffect::Rejected->value, SQLITE3_TEXT],
+                ':task'   => [$taskKey, SQLITE3_TEXT],
+            ],
+            'runsThatRejected',
+            LogCategory::forClass(self::CATEGORY),
+        );
+        if ($rowsResult->isFailure()) {
+            return $rowsResult;
+        }
+
+        $jobIds = array_map(static fn(array $row): int => RowCast::int($row['job_id'] ?? null), $rowsResult->getValue());
+
+        return Result::successWithArray($jobIds, count($jobIds) . ' run(s) rejected the file.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::CATEGORY));
     }
 
     /**

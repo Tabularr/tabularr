@@ -41,7 +41,7 @@ final class SubtitleStepTextReaderTest extends TestCase
 
         self::assertTrue($read->isRead());
         self::assertSame([self::SRT_TEXT, $path, 'srt'], [$read->text, $read->path, $read->extension]);
-        self::assertEquals(new SourceFingerprint((int) filesize($path), (int) filemtime($path)), $read->fingerprint);
+        self::assertEquals((new SourceFingerprint((int) filesize($path), (int) filemtime($path)))->ofText($read->text, 'srt'), $read->fingerprint);
     }
 
     /**
@@ -63,7 +63,7 @@ final class SubtitleStepTextReaderTest extends TestCase
 
         self::assertTrue($read->isRead(), $read->reason);
         self::assertSame(['[Script Info]', $copy, 'ass'], [$read->text, $read->path, $read->extension]);
-        self::assertEquals(new SourceFingerprint(4, (int) filemtime($copy)), $read->fingerprint);
+        self::assertEquals((new SourceFingerprint(4, (int) filemtime($copy)))->ofText('[Script Info]', 'ass'), $read->fingerprint);
     }
 
     public function testAFileGoneFromBesideItsVideoSaysSo(): void

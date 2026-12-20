@@ -110,6 +110,35 @@ final class FullScanCleanupTest extends ControllerDatabaseTest
         self::assertSame([20, 21, 22, 40, 50], $this->ids('SELECT media_file_id FROM media_file_releases'));
     }
 
+    /**
+     * Sonarr and Radarr put an upgrade beside the old file under another name and remove the old one.
+     * Its MediaInfo is kept as it is for an upgrade under the same name, so its tracks can be told
+     * apart from those of the new file. A file with no other video in its place keeps none.
+     */
+    public function testAFileAnUpgradeTookThePlaceOfKeepsItsMediaInfo(): void
+    {
+        $this->file(24, 2, 'Here', $this->libraryPath . '/Here/d 720p.mkv', onDisk: false);
+        $this->file(25, 2, 'Here', $this->libraryPath . '/Here/d 1080p.mkv');
+        $this->file(26, 2, 'Here', $this->libraryPath . '/Here/e.mkv', onDisk: false);
+        $this->file(27, 2, 'Here', $this->libraryPath . '/Here/e.en.srt');
+        $this->file(28, 2, 'Here', $this->libraryPath . '/Here/f 720p.mkv', onDisk: false);
+        $this->file(29, 2, 'Here', $this->libraryPath . '/Here/f 480p.mkv');
+        foreach ([24 => 70, 25 => 70, 26 => 71, 27 => 71, 28 => 72, 29 => 72] as $file => $item) {
+            if ($this->ids('SELECT id FROM media_items WHERE id = ' . $item) === []) {
+                $this->insert('media_items', ['id' => $item, 'media_title_id' => 2, 'created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-01-01 00:00:00']);
+            }
+            $this->db->exec('UPDATE media_files SET media_item_id = ' . $item . ' WHERE id = ' . $file);
+        }
+        $this->db->exec("UPDATE media_files SET created_at = datetime('now') WHERE id IN (25, 27)");
+        $this->db->exec("UPDATE media_files SET created_at = datetime('now', '-30 days') WHERE id = 29");
+        $this->db->exec('UPDATE mediainfo_general_tracks SET source_size = (SELECT file_size FROM media_files WHERE id = media_file_id), source_mtime = (SELECT file_mtime FROM media_files WHERE id = media_file_id)');
+
+        $this->scan([$this->libraryPath]);
+
+        self::assertSame([24], $this->ids('SELECT media_file_id FROM media_file_snapshots'));
+        self::assertSame([], $this->ids('SELECT media_file_id FROM mediainfo_general_tracks WHERE media_file_id IN (24, 26, 28)'));
+    }
+
     /** A library whose share dropped lists nothing, so its rows stay live and keep their data. */
     public function testALibraryWhoseMountDroppedIsLeftAlone(): void
     {

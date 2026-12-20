@@ -9,6 +9,7 @@ use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\FileIcon;
+use App\Web\Presenters\LongList;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\Spinner;
 use App\Web\Presenters\ValueTitle;
@@ -85,11 +86,11 @@ $strip = $panel['strip'];
         <?php if ($ready && $panel['after'] !== null): ?>
             <script nonce="<?= $nonce ?>" type="application/json" data-speech-after><?= ViewEscape::jsonElement($panel['after']) ?></script>
         <?php endif; ?>
-        <div class="sm-step-scroll sm-sync-scroll sm-vl-cues">
+        <div class="sm-step-scroll sm-sync-scroll sm-vl-cues" data-list-scroll>
             <?php if ($panel['state'] === 'waiting'): ?>
                 <?= EmptyState::open(small: true, attributes: ['role' => 'status', 'data-step-pending' => true, 'data-pending-event' => 'SPEECH_CHECKED', 'data-video-id' => (string) $panel['videoId'], 'data-mercure-url' => $panel['mercureUrl']]) ?>
                     <?= Spinner::html() ?>
-                    <span><span data-speech-wait-text data-speech-reading-text="Tabularr is reading the audio of the video, which can take a few minutes for a long video.">The check waits for its turn, because Tabularr reads the audio of one video at a time and never during a library scan.</span> <span class="sm-speech-read-progress" data-speech-read-progress></span></span>
+                    <span><span data-speech-wait-text data-speech-reading-text="Tabularr is reading the audio of the video, which can take a few minutes for a long video.">The check waits for its turn, because Tabularr reads the audio of one video at a time, never during a library scan, and only while there is enough memory for it.</span> <span class="sm-speech-read-progress" data-speech-read-progress></span></span>
                     <button type="button" class="btn btn--sm" data-recheck="subtitle-step" data-action="subtitles.step-refresh"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Check Again</button>
                 <?= EmptyState::close() ?>
             <?php elseif ($panel['state'] === 'pending'): ?>
@@ -131,7 +132,7 @@ $strip = $panel['strip'];
                 <?php endif; ?>
                 </div>
                 <?php if ($strip !== null): ?>
-                    <figure class="sm-speech-strip" data-speech-strip data-length-ms="<?= (int) $strip['lengthMs'] ?>" aria-label="Where people speak, where the lines are before the sync, and where they are after the sync. Click a point to play the video there and show its line.">
+                    <figure class="sm-speech-strip" data-speech-strip data-list-head data-length-ms="<?= (int) $strip['lengthMs'] ?>" aria-label="Where people speak, where the lines are before the sync, and where they are after the sync. Click a point to play the video there and show its line.">
                         <?php foreach (['speech' => ['Speech', 'sm-speech-span sm-speech-span--speech'], 'now' => ['Before the Sync', 'sm-speech-span sm-speech-span--now'], 'after' => ['After the Sync', 'sm-speech-span sm-speech-span--after']] as $key => [$label, $spanClass]): ?>
                             <?php if ($key === 'after' && $panel['after'] === null || $strip[$key] === null) {
                                 continue;
@@ -190,10 +191,11 @@ $strip = $panel['strip'];
                 <?php else: ?>
                     <?php
                     // An answer that moves no line, as a refused one, writes its new times as unchanged.
+                    $long = count($panel['rows']) > LongList::SYNC_ROWS;
                     $movesNothing = array_filter($panel['rows'], static fn(array $row): bool => $row['removed'] || $row['newStartMs'] !== $row['startMs'] || $row['newEndMs'] !== $row['endMs']) === [];
                     ?>
-                    <table class="data-table data-table--sm data-table--sticky data-table--top data-table--hover sm-sync-cues sm-speech-cues<?= $movesNothing ? ' is-unchanged' : '' ?>">
-                        <thead>
+                    <table class="data-table data-table--sm data-table--sticky data-table--top data-table--hover sm-sync-cues sm-speech-cues<?= $movesNothing ? ' is-unchanged' : '' ?>" data-speech-cues>
+                        <thead data-list-head>
                             <tr>
                                 <th scope="col" class="data-table__num">#</th>
                                 <th scope="col" class="data-table__num">Start</th>
@@ -203,7 +205,8 @@ $strip = $panel['strip'];
                                 <th scope="col">Text</th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody<?= $long ? ' data-long-body' : '' ?>>
+                            <?php if ($long): ?></tbody><script nonce="<?= ViewEscape::escape(Cast::toString($cspNonce ?? '')) ?>" type="text/plain" data-long-list="<?= (int) LongList::SYNC_ROWS ?>" data-text="<?= ViewEscape::escape('.sm-sync-text') ?>" data-wide="<?= ViewEscape::escape(implode(' ', LongList::widest(array_map(static fn(array $row): array => [(string) $row['n'], $row['start'], $row['end'], $row['removed'] ? 'Taken out' : $row['newStart'], in_array($row['keep'] ?? '', ['can_keep', 'can_place', 'can_hold'], true) ? 'Keep, a button' : $row['newEnd'], ...LongList::longestLine($row['lines'])], $panel['rows'])))) ?>"><?php LongList::begin(); ?><?php endif; ?>
                             <?php foreach ($panel['rows'] as $row): ?>
 <?php
 // A kept line is marked at its number. A line of a scene the video lacks is marked as placed, and
@@ -227,9 +230,9 @@ $rowTooltip = match (true) {
     default => '',
 };
 ?>
-<tr class="sm-sync-row<?= $row['removed'] ? ' is-removed' : '' ?><?= $row['join'] ? ' is-join' : '' ?><?= $keptLine ? ' is-kept' : '' ?><?= $placedLine ? ' is-placed' : '' ?>" data-action="subtitles.speech-seek" data-now-ms="<?= (int) $row['startMs'] ?>" data-after-ms="<?= (int) ($row['newStartMs'] ?? $row['startMs']) ?>"<?= $rowTooltip !== '' ? ' data-tooltip="' . ViewEscape::escape($rowTooltip) . '"' : '' ?>><td class="data-table__num"><?= (int) $row['n'] ?></td><td class="data-table__num"><span class="sm-sync-was"><?= ViewEscape::escape($row['start']) ?></span></td><td class="data-table__num"><span class="sm-sync-was"><?= ViewEscape::escape($row['end']) ?></span></td><td class="data-table__num"><span class="sm-sync-new"<?= $keep === 'can_place' ? ' data-tooltip="' . ViewEscape::escape($noPlace) . '"' : '' ?>><?= ViewEscape::escape($row['removed'] ? 'Taken out' : $row['newStart']) ?></span></td><td class="data-table__num"><?php if ($keep === 'can_keep' || $keep === 'can_place' || $keep === 'can_hold'): ?><button type="button" class="btn btn--xs sm-speech-keep" data-action="subtitles.speech-keep" data-line="<?= (int) $row['n'] ?>" data-choice="<?= $keepChoice ?>" data-tooltip="<?= ViewEscape::escape($keepTooltip) ?>">Keep</button><?php else: ?><span class="sm-sync-new"><?= ViewEscape::escape($row['removed'] ? '' : $row['newEnd']) ?></span><?php endif; ?></td><td class="sm-sync-text <?= ViewEscape::escape($row['class']) ?>"><?php if ($keep === 'kept' || $placedLine): ?><span class="sm-sync-take-out"><button type="button" class="btn btn--xs sm-speech-keep" data-action="subtitles.speech-keep" data-line="<?= (int) $row['n'] ?>" data-choice="<?= $placedLine ? $takeOutChoice : '' ?>" data-tooltip="<?= ViewEscape::escape($takeOutTooltip) ?>">Take Out</button></span><?php endif; ?><?php foreach ($row['lines'] as $line): ?><span class="sm-sync-line" dir="auto"><?= ViewEscape::escape($line) ?></span><?php endforeach; ?></td></tr>
+<tr class="sm-sync-row<?= $row['removed'] ? ' is-removed' : '' ?><?= $row['join'] ? ' is-join' : '' ?><?= $keptLine ? ' is-kept' : '' ?><?= $placedLine ? ' is-placed' : '' ?>" data-action="subtitles.speech-seek" data-now-ms="<?= (int) $row['startMs'] ?>" data-after-ms="<?= (int) ($row['newStartMs'] ?? $row['startMs']) ?>"<?= $rowTooltip !== '' ? ' data-tooltip="' . ViewEscape::escape($rowTooltip) . '"' : '' ?><?= $long ? ' data-size="' . ViewEscape::escape(LongList::size($row['lines'])) . '"' : '' ?>><td class="data-table__num"><?= (int) $row['n'] ?></td><td class="data-table__num"><span class="sm-sync-was"><?= ViewEscape::escape($row['start']) ?></span></td><td class="data-table__num"><span class="sm-sync-was"><?= ViewEscape::escape($row['end']) ?></span></td><td class="data-table__num"><span class="sm-sync-new"<?= $keep === 'can_place' ? ' data-tooltip="' . ViewEscape::escape($noPlace) . '"' : '' ?>><?= ViewEscape::escape($row['removed'] ? 'Taken out' : $row['newStart']) ?></span></td><td class="data-table__num"><?php if ($keep === 'can_keep' || $keep === 'can_place' || $keep === 'can_hold'): ?><button type="button" class="btn btn--xs sm-speech-keep" data-action="subtitles.speech-keep" data-line="<?= (int) $row['n'] ?>" data-choice="<?= $keepChoice ?>" data-tooltip="<?= ViewEscape::escape($keepTooltip) ?>">Keep</button><?php else: ?><span class="sm-sync-new"><?= ViewEscape::escape($row['removed'] ? '' : $row['newEnd']) ?></span><?php endif; ?></td><td class="sm-sync-text <?= ViewEscape::escape($row['class']) ?>"><?php if ($keep === 'kept' || $placedLine): ?><span class="sm-sync-take-out"><button type="button" class="btn btn--xs sm-speech-keep" data-action="subtitles.speech-keep" data-line="<?= (int) $row['n'] ?>" data-choice="<?= $placedLine ? $takeOutChoice : '' ?>" data-tooltip="<?= ViewEscape::escape($takeOutTooltip) ?>">Take Out</button></span><?php endif; ?><?php foreach ($row['lines'] as $line): ?><span class="sm-sync-line" dir="auto"><?= ViewEscape::escape($line) ?></span><?php endforeach; ?></td></tr><?= $long ? LongList::END : '' ?>
                             <?php endforeach; ?>
-                        </tbody>
+                        <?php if ($long): ?><?php LongList::end(); ?></script><?php else: ?></tbody><?php endif; ?>
                     </table>
                 <?php endif; ?>
             <?php endif; ?>

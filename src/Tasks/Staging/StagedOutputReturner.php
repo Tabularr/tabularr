@@ -148,6 +148,7 @@ class StagedOutputReturner
             }
         }
         $this->notifier->changed();
+        $this->notifier->rejectionLifted($output->taskKey, $output->mediaFileId, [$output->jobId]);
         $this->logger->info('Returned the rejected output of ' . LogText::path($output->sourcePath) . NameMark::fromStars(' to *Staged Files*.'), LogCategory::forClass(self::class));
 
         return Result::successWithString($output->sourcePath, 'Rejected output returned.', LogLevel::Debug)

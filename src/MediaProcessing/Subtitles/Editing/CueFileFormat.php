@@ -8,12 +8,13 @@ namespace App\MediaProcessing\Subtitles\Editing;
 interface CueFileFormat
 {
     /**
-     * The text cut into its cues and what stands between them, in the file's order, or null when it
-     * cannot be read to its end.
+     * The text cut into its cues and what stands between them, in the file's order, with a null as
+     * the last piece when the text cannot be read to its end. A caller that keeps no piece holds one
+     * at a time, because a long subtitle's pieces together take thirty times the memory of its text.
      *
-     * @return list<CueFilePiece>|null
+     * @return iterable<int, CueFilePiece|null>
      */
-    public function pieces(string $text, string $lineEnding): ?array;
+    public function pieces(string $text, string $lineEnding): iterable;
 
     /** A time as the format writes it, where `$was` is the time it takes the place of. */
     public function time(int $ms, string $was): string;

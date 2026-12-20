@@ -59,6 +59,11 @@ each, and the wording rule.
   them: the run's log line, through `ReportFormatNames::logLine()`, and a skip's sentence that
   names a track's format, such as "The main audio track is MP3", because one stored sentence
   serves every file it names.
+- A sentence that states a file's sizes before and after, as `ConversionReport` writes for Convert
+  to MKV, Convert to MP4, and Remux, is made with `FileReportDetail::sizes()`, and its stored
+  array carries `"sizes": true`. The Staged Files row shows the sizes beside the report, so it
+  leaves that sentence out. The task monitor and a file's task card show no sizes beside the
+  report, so they keep it, and the API and a task's results carry only the report's summary.
 - `subject` names what a row stands for when that is more than its file, such as the series a
   `tvshow.nfo` speaks for. Write NFO Files implements `NamesRowSubjectInterface` for its rows of a
   series' or an album's file, and `BatchItemProcessor::countAndPersistOutcome()` puts its

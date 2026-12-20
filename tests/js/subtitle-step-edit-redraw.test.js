@@ -10,7 +10,7 @@ vi.mock('app/subtitle-step-player', () => ({
 }));
 
 const {paintEdit, resetEdit} = await import('app/subtitle-step-edit');
-const {beginStep, setFocus} = await import('app/subtitle-step-table');
+const {beginStep, cuesOf, setFocus} = await import('app/subtitle-step-table');
 const {installActionDelegation} = await import('app/actions');
 
 installActionDelegation();
@@ -126,8 +126,9 @@ describe('a change in the Edit step', () => {
 
         const after = rows(root);
         expect(after.map((tr) => tr.querySelector('textarea').value)).toEqual(['Cue 1', 'Cue 3', 'Cue 4', 'Cue 5', 'Cue 6', 'Cue 7', 'Cue 2', 'Cue 8', 'Cue 9', 'Cue ten']);
-        // The row typed in moves with its cue, and the cue it now overlaps, whose warning is new, is drawn again.
-        expect(after.filter((tr) => !before.includes(tr)).map((tr) => tr.querySelector('textarea').value)).toEqual(['Cue 7']);
+        // The row typed in moves with its cue, and the cue it now overlaps only gets its warning.
+        expect(after.filter((tr) => !before.includes(tr))).toEqual([]);
+        expect(holding('Cue 7').classList.contains('is-warned')).toBe(true);
         const drawn = snapshot(root);
         expect(fullRedraw(root)).toEqual(drawn);
     });
@@ -182,12 +183,33 @@ describe('a change in the Edit step', () => {
         expect(fullRedraw(root)).toEqual(drawn);
     });
 
-    it('draws again a row whose box holds typing that was never taken, as a full redraw does', async () => {
+    it('keeps what a person is typing in one row when the table is drawn again for another', async () => {
         const root = await edited();
         const typed = row(root, 7).querySelector('textarea');
-        typed.value = 'Typed and left';
+        typed.focus();
+        typed.value = 'Typing here';
+        typed.dispatchEvent(new Event('input', {bubbles: true}));
+        const speed = row(root, 7).querySelector('[data-edit-measure="cps"]').textContent;
 
-        edit(row(root, 2).querySelector('textarea'), 'Cue three');
+        paintEdit(root);
+
+        expect(row(root, 7).querySelector('textarea')).toBe(typed);
+        expect(typed.value).toBe('Typing here');
+        expect(row(root, 7).querySelector('[data-edit-measure="cps"]').textContent, 'the measures of what was typed').toBe(speed);
+        edit(typed, 'Typing here');
+        await tick();
+        expect(cuesOf('external:1')[7].text).toBe('Typing here');
+        const drawn = snapshot(root);
+        expect(fullRedraw(root)).toEqual(drawn);
+    });
+
+    it('draws again the row of a cue that an undo changes, whatever its box holds', async () => {
+        const root = await edited();
+        edit(row(root, 7).querySelector('textarea'), 'Changed');
+        await tick();
+        row(root, 7).querySelector('[data-edit-field="start"]').value = 'soon';
+
+        root.querySelector('[data-action="subtitles.edit-undo"]').click();
         await tick();
 
         expect(row(root, 7).querySelector('textarea').value).toBe('Cue 8');

@@ -17,7 +17,7 @@ use App\Tasks\Plans\SubtitlePlanValidation;
  *
  * ```jsonc
  * { "sources": [ { "key": "external:12:D:/TV/Show/S01E04.en.srt",
- *                  "fingerprint": { "size": 41213, "mtime": 1790000000 },
+ *                  "fingerprint": { "size": 41213, "mtime": 1790000000, "text": "<what the person saw>" },
  *                  "line_overrides": { "<cue identity>": "remove" },
  *                  "cue_edits": { "<cue identity>": "The text a person wrote" },
  *                  "undone_changes": [ [ "<cue identity>" ] ],
@@ -106,6 +106,12 @@ final readonly class SubtitleApplyRequest
         )->withCategory(LogChannel::SUBTITLE_APPLY);
     }
 
+    /** @param list<SubtitleApplySelection> $selections */
+    public function withSelections(array $selections): self
+    {
+        return new self($selections, $this->options, $this->askConnections, $this->checkFileUse, $this->renameInMediaManager, $this->replacesStaged);
+    }
+
     /** @return list<int> the videos the selection names, each once */
     public function videoIds(): array
     {
@@ -135,8 +141,14 @@ final readonly class SubtitleApplyRequest
 
         $size = null;
         $mtime = null;
+        $readText = null;
         if (($raw['fingerprint'] ?? null) !== null) {
-            $fingerprint = SubtitlePlanValidation::fingerprint($raw['fingerprint'], $at);
+            $dated = $raw['fingerprint'];
+            if (is_array($dated) && array_key_exists('text', $dated)) {
+                $readText = is_string($dated['text']) && preg_match('/^[0-9a-f]{32}$/', $dated['text']) === 1 ? $dated['text'] : null;
+                unset($dated['text']);
+            }
+            $fingerprint = SubtitlePlanValidation::fingerprint($dated, $at);
             if ($fingerprint->isFailure()) {
                 return $fingerprint;
             }
@@ -174,7 +186,7 @@ final readonly class SubtitleApplyRequest
             $nameChange = $parsedName->getValue();
         }
 
-        return Result::successWithObject(new SubtitleApplySelection($key, $videoId, $size, $mtime, $overrides->getValue(), $nameChange, $edits->getValue(), $undone->getValue(), $editedCues));
+        return Result::successWithObject(new SubtitleApplySelection($key, $videoId, $size, $mtime, $overrides->getValue(), $nameChange, $edits->getValue(), $undone->getValue(), $editedCues, $readText));
     }
 
     /** @param array<array-key, mixed> $raw */

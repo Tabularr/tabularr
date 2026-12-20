@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {readCellText} from 'app/cell-text';
+import {readCellText} from 'app/context-menus';
 
 describe('readCellText()', () => {
     it('uses icon titles while preserving other visible tokens', () => {

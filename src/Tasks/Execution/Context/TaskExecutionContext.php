@@ -106,6 +106,12 @@ class TaskExecutionContext
         return $this->triggerSource;
     }
 
+    /** Where the run was started from, which decides how it behaves. */
+    public function getOrigin(): string
+    {
+        return $this->origin;
+    }
+
     /**
      * Whether a person, a schedule or the CLI started the run. A trigger, an API call or the
      * app itself did not, and File List Source's Automatic walks the disk for such a run. The

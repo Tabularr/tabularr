@@ -60,7 +60,7 @@ use App\Web\Services\Subtitles\SubtitlePreviewState;
  * @phpstan-type SpeechPart array{number: int, lines: string, at: string, moves: string, speed: string, sure: string, sureReason: string, seekMs: int}
  * @phpstan-type SpeechFact array{label: string, value: string, tooltip?: string}
  * @phpstan-type SpeechStrip array{lengthMs: int, speech: list<array{int, int}>|null, now: list<array{int, int}>, after: list<array{int, int}>, joins: list<int>}
- * @phpstan-type SpeechPanel array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, playerKind: string, videoId: int, kind: string, found: string, refusal: string, facts: list<SpeechFact>, coversOnlyPart: string, takenOut: string, strip: SpeechStrip|null, parts: list<SpeechPart>, rows: list<SpeechRow>, source: array{kind: string, text: string}|null, after: array{kind: string, text: string}|null, audioTracks: list<array{value: string, label: string}>, audioTrack: string, otherTrack: array{value: string, label: string}|null, speeds: string, speedOptions: list<array{value: string, label: string}>, speedChoice: string, options: StepOptionsView, noChange: bool, idleNote: string, result: array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}|null, audioStream: int|null}
+ * @phpstan-type SpeechPanel array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, playerKind: string, videoId: int, kind: string, found: string, refusal: string, facts: list<SpeechFact>, coversOnlyPart: string, takenOut: string, strip: SpeechStrip|null, parts: list<SpeechPart>, rows: list<SpeechRow>, source: array{kind: string, text: string}|null, after: array{kind: string, text: string}|null, audioTracks: list<array{value: string, label: string}>, audioTrack: string, otherTrack: array{value: string, label: string}|null, speeds: string, speedOptions: list<array{value: string, label: string}>, speedChoice: string, options: StepOptionsView, noChange: bool, idleNote: string, result: array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int, text?: string}|null}|null, audioStream: int|null}
  */
 final readonly class SubtitleSpeechSyncStep
 {
@@ -84,7 +84,7 @@ final readonly class SubtitleSpeechSyncStep
 
     /**
      * @param list<string> $excluded the subtitles unchecked on the left
-     * @return array{panel: SpeechPanel, results: array<string, array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}>, focus: string}
+     * @return array{panel: SpeechPanel, results: array<string, array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int, text?: string}|null}>, focus: string}
      */
     public function panel(
         SubtitleApplyRequest $request,
@@ -243,7 +243,7 @@ final readonly class SubtitleSpeechSyncStep
             if ($out > 0) {
                 $chips[] = ['text' => $out . ' taken out', 'kind' => 'danger'];
             }
-            $fingerprint = $preview->fingerprint === null ? null : ['size' => $preview->fingerprint->size, 'mtime' => $preview->fingerprint->mtime];
+            $fingerprint = $preview->fingerprint?->toPage();
             $panel['result'] = ['chips' => $chips, 'changed' => true, 'fingerprint' => $fingerprint];
         }
 

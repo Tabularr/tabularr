@@ -11,7 +11,8 @@ use App\Tasks\Batch\Results\FileReportDetail;
 
 /**
  * What a container conversion or remux did, for the task monitor: the container change and
- * the size before and after.
+ * the size before and after. The size sentence says that it states the sizes, so Staged Files,
+ * whose row shows them, leaves it out.
  *
  * The sizes are measured before the install replaces the source, so a task reads them with
  * {@see self::sizeOf()} first and hands them over.
@@ -36,7 +37,7 @@ final class ConversionReport
             default                    => $change . '% larger',
         };
 
-        return $report->withDetail(FileReportDetail::text(
+        return $report->withDetail(FileReportDetail::sizes(
             $bytes->format($sizeBefore) . ' to ' . $bytes->format($sizeAfter) . ', ' . $direction,
         ));
     }

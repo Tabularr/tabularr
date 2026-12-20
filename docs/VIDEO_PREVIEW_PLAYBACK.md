@@ -108,6 +108,10 @@ browser must also open the container. A decodable codec does not settle that. Sa
 the H.264 inside a Matroska file but does not open Matroska. It shows a black frame at 0:00
 that reports itself as playing, with no error for the player to catch.
 
+- A page names its file by the ID it opened with, and a task or a media manager can replace the file
+  since. `/ui/files/{id}/mediainfo` then answers for the file that took its place, with that file's ID in
+  `media_file_id`, through `CurrentFile`, and the player opens its streams with that ID. A stream that plays goes on with the
+  copy in the trash.
 - `/ui/files/{id}/mediainfo` and the trashed, staged, and trash-copy variants carry
   `container_mime`, the Content-Type the serve routes answer with. `App\Web\Http\MimeTypes`
   maps the extension for both, and the trash suffix is dropped first.

@@ -96,7 +96,10 @@ final class SubFixerRunnerTest extends TestCase
             self::assertTrue($fromFile->isSuccess(), $fromFile->getMessage());
             self::assertTrue($fromText->isSuccess(), $fromText->getMessage());
             self::assertSame($fromFile->getValue()->srtText, $fromText->getValue()->srtText, $fixture);
+            self::assertEquals($fromFile->getValue()->provenance, $fromText->getValue()->provenance, $fixture);
             self::assertSame($source, file_get_contents($path));
+            // Nobody reads the report of a preview, and that of a long subtitle takes more memory than its cues.
+            self::assertSame(['', []], [$fromText->getValue()->console, $fromText->getValue()->reportSections], $fixture);
         }
     }
 

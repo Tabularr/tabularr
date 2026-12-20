@@ -1762,6 +1762,7 @@ final class MoveFilesTest extends TestCase
             followedLinkRecord: $followedLinkRecord,
             followingSidecars: new \App\Tasks\User\Manage\FollowingSidecars(new \App\Library\Rename\SidecarFiles($fileTransfer, self::createStub(ResultHandler::class), \Tests\Support\Config\FixedLongNameConfig::policy(), \Tests\Support\Library\OwedSidecarMovesFactory::repository()), $fileTransfer, self::createStub(ResultHandler::class), \Tests\Support\Config\FixedLongNameConfig::policy()),
             plexmatchCarry: $carry ?? self::createStub(PlexmatchCarry::class),
+            returningFiles: (new \ReflectionClass(\App\Library\Services\ReturningFiles::class))->newInstanceWithoutConstructor(),
             fileRecords: $this->fileRecords(),
         );
     }

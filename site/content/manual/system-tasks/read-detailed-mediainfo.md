@@ -34,7 +34,7 @@ This task reads those files again in detail and stores what it reads. An open *M
 4. When a network share stops answering, the task waits for it for at most 2 minutes in the whole run. A share whose reads keep finishing is busy rather than silent, so a slow answer from it does not count toward the 2 minutes. After that it leaves every other file on that share as it is, goes on with the files on your other drives, and names the share in its closing line. The next run reads the files it left.
 5. A file whose detailed read fails keeps everything the fast read found. The task counts it as failed, and the background read leaves it alone until the file changes or you run the task on it. A read that runs out of time while other reads run beside it can be slowed by them, as on a slow network link, so the task first reads that file once more on its own, and counts it as failed only when that read runs out of time too.
 
-It runs beside every other task. It does not count toward {setting:tasks.max_parallel_workers}, so it never makes a task you start wait, and it never waits for one.
+It runs beside every other task. It does not count toward {setting:tasks.max_parallel_workers}, so it never makes a task you start wait. On a server with little memory, such as 1 GB, it waits while another task runs, and when another task starts it stops after the file it reads and goes on by itself later, so the two do not use up the memory together. A task that waited an hour gets a few minutes beside the others.
 
 ### Undo
 
@@ -60,7 +60,7 @@ A file that was already read in detail is left as it is, and so is a file that l
 
 <!-- task:overrides 344efb6d -->
 
-Its schedule asks every 15 minutes and starts nothing while {setting:scan.detailed_mediainfo} is *Fast Scan Only*, while no file waits, and while a library scan runs or waits. It also starts nothing while every file that waits is on a network share that stopped answering in an earlier run and has not answered since, such as a NAS that is switched off, so the share does not cost a run of 2 minutes and a warning every 15 minutes. Once the share answers again, the next run reads its files. A skipped run reads nothing and leaves no run behind.
+Its schedule asks every 15 minutes and starts nothing while {setting:scan.detailed_mediainfo} is *Fast Scan Only*, while no file waits, and while a library scan runs or waits. It also starts nothing while every file that waits is on a network share that stopped answering in an earlier run and has not answered since, such as a NAS that is switched off, so the share does not cost a run of 2 minutes and a warning every 15 minutes. Once the share answers again, the next run reads its files. While the server has too little memory to run it beside another task, its row on {page:Settings.SystemSchedules} says that it waits, and it starts within a minute of the other task's end. A skipped run reads nothing and leaves no run behind.
 
 A task you started that leaves files out because their *Detailed MediaInfo* was not read yet offers *Read Detailed MediaInfo and Run Again* on the {page:Tasks}, in the run's menu and in its task monitor. It runs the task again on those files and reads each one in detail right before the task works on it.
 
@@ -92,4 +92,8 @@ The others were left as they were. /media/share stopped answering for 2 minutes,
 
 ```text title="Closing line of a run a library scan interrupted"
 Paused for a library scan. The next run goes on after the scan. 412 files read.
+```
+
+```text title="Closing line of a run another task interrupted on a server with little memory"
+Paused to leave memory for another task. The next run goes on by itself once there is room. 412 files read.
 ```

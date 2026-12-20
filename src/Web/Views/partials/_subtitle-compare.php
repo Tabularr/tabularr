@@ -31,7 +31,7 @@ $inline = $subtitleCompare['inline'] ?? false;
         <?= ToggleSwitch::html(true, ['data-diff-view' => 'changesOnly', 'data-diff-scope' => $scope, 'data-action-change' => 'diff-view.view'], 'Changes only', small: true) ?>
         <?= ToggleSwitch::html(false, ['data-diff-view' => 'surrounding', 'data-diff-scope' => $scope, 'data-action-change' => 'diff-view.view'], 'Surrounding cues', small: true) ?>
     </div>
-    <div class="compare-scroll">
+    <div class="compare-scroll" data-list-scroll>
         <?php include __DIR__ . '/_cue-diff.php'; ?>
     </div>
 </div>

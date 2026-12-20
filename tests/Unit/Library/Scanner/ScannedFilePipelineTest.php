@@ -273,6 +273,8 @@ final class ScannedFilePipelineTest extends TestCase
         );
         $this->identityPurgeRepository->method('collectTitleIdsWithoutFileRowsAmong')->willReturn(Result::successWithArray([]));
         $this->snapshotRepository = $this->createMock(LiveFileSnapshotRepository::class);
+        // A missing file whose item holds another live file is none that another replaced, unless a test says so.
+        $this->snapshotRepository->method('missingButReplaced')->willReturn(Result::successWithArray([]));
         $this->writeTransaction = self::createStub(MediaWriteTransaction::class);
         $this->titlePathCache = self::createStub(ScanTitlePathCache::class);
         $this->titleMetadataParser = self::createStub(TitleMetadataParser::class);
@@ -1583,7 +1585,7 @@ final class ScannedFilePipelineTest extends TestCase
         $this->snapshotRepository->expects(self::once())->method('markMissingLivePathsDeleted')
             ->with(['/gone/file.mkv'], self::anything())->willReturn(\App\Core\Models\Result::successWithInt(1));
         // Removal is published for the deleted row only, never the surviving one.
-        $this->rowPublisher->expects(self::once())->method('publishFileRemoved')->with(200);
+        $this->rowPublisher->expects(self::once())->method('publishFileRemoved')->with(200, '/gone');
 
         [$state] = $this->reconcile([], $snapshot); // scan sees nothing
 

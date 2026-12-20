@@ -2,8 +2,9 @@
  * The view of every diff `partials/_cue-diff.php` draws: which rows show, the folds over the
  * unchanged runs and their reveal buttons, the kind chips, Changes only and Surrounding lines.
  *
- * The server draws every row, and this module decides which of them show, so a fold reveals
- * one more row without a request. A diff names its scope in `data-diff-scope`, and the chips
+ * The server writes every row, and this module decides which of them show, so a fold reveals
+ * one more row without a request. Every count and every choice here is made from all the rows of the
+ * diff, because a long one has only those near the screen in the page, through `app/subtitle-step-rows`. A diff names its scope in `data-diff-scope`, and the chips
  * and switches that drive it name the same scope, so two diffs on one page never share a
  * filter. Within a scope a reveal is remembered by the row's position under the diff's
  * `data-diff-key`, which holds across a redraw of the same subtitle. A block marked
@@ -21,6 +22,9 @@ import {countText} from "app/count-formatter";
 import {registerActions} from "app/actions";
 import {joinedList} from "app/list-words";
 import {hiddenSentence, offReason, paintHiddenLine, paintHiddenNote} from "app/hidden-line";
+import {isLongList, paintListRows, rowsOf} from "app/subtitle-step-rows";
+
+/** @typedef {import("app/subtitle-step-rows").ListRow} ListRow */
 
 /** The rows a fold names when the diff names none. */
 const DEFAULT_FOLD_NOUN = "unchanged cue|unchanged cues";
@@ -94,7 +98,7 @@ export function paintDiffScope(root, scope) {
 function paintHiddenKinds(line, root, scope, state) {
     const part = line.closest("[data-compare-part]") ?? root;
     const diff = part.querySelector(`[data-diff][data-diff-scope="${CSS.escape(scope)}"]`);
-    const changed = /** @type {HTMLElement[]} */ (Array.from(diff?.querySelectorAll(".diff-view__row:not([data-kind='same'])") ?? []));
+    const changed = diff instanceof HTMLElement ? diffRows(diff).filter((row) => row.data.kind !== "same") : [];
     const hidden = changed.filter((row) => row.hidden);
     const off = new Set(hidden.flatMap(kindsOf));
     const chips = /** @type {HTMLElement[]} */ (Array.from(part.querySelectorAll(`[data-action="diff-view.kind"][data-diff-scope="${CSS.escape(scope)}"]`)));
@@ -106,9 +110,19 @@ function paintHiddenKinds(line, root, scope, state) {
     paintHiddenNote(diff, hidden.length === changed.length ? sentence : "", {after: diff?.querySelector(".diff-view__head")});
 }
 
-/** The kinds of a row, of which a note line can have several. @param {HTMLElement} row */
+/** The kinds of a row, of which a note line can have several. @param {ListRow} row */
 function kindsOf(row) {
-    return String(row.dataset.kinds || row.dataset.kind).split(" ");
+    return String(row.data.kinds || row.data.kind).split(" ");
+}
+
+/**
+ * The rows of a diff without its folds, whether or not they are in the page.
+ *
+ * @param {HTMLElement} diff
+ * @returns {ListRow[]}
+ */
+export function diffRows(diff) {
+    return rowsOf(diff, ".diff-view__row").filter((row) => row.data.fold === undefined);
 }
 
 /**
@@ -119,20 +133,21 @@ function kindsOf(row) {
  * @param {DiffState} state
  */
 function paintDiff(diff, state) {
-    const rows = /** @type {HTMLElement[]} */ (Array.from(diff.querySelectorAll(".diff-view__row")));
+    const long = isLongList(diff);
+    const rows = diffRows(diff);
     const shown = state.revealed.get(String(diff.dataset.diffKey || "")) ?? new Set();
-    const changedShown = rows.map((row) => row.dataset.kind !== "same"
+    const changedShown = rows.map((row) => row.data.kind !== "same"
         && kindsOf(row).some((kind) => !state.hiddenKinds.has(kind)));
     /** @type {Map<string, FoldRun>} */
     const runs = new Map();
     rows.forEach((row, index) => {
-        if (row.dataset.kind !== "same") {
+        if (row.data.kind !== "same") {
             row.hidden = !changedShown[index];
             return;
         }
         const beside = state.surrounding && (changedShown[index - 1] === true || changedShown[index + 1] === true);
-        row.hidden = state.changesOnly && !beside && !shown.has(Number(row.dataset.pos));
-        const key = String(row.dataset.run || "");
+        row.hidden = state.changesOnly && !beside && !shown.has(Number(row.data.pos));
+        const key = String(row.data.run || "");
         const run = runs.get(key) ?? {rows: [], firstIndex: index, lastIndex: index};
         run.rows.push(row);
         run.lastIndex = index;
@@ -140,16 +155,26 @@ function paintDiff(diff, state) {
     });
     const noun = String(diff.getAttribute("data-fold-noun") || DEFAULT_FOLD_NOUN);
     const restNoun = String(diff.getAttribute("data-fold-rest") || noun);
-    diff.querySelectorAll(".diff-view__fold").forEach((node) => {
-        const fold = /** @type {HTMLElement} */ (node);
-        paintFold(fold, runs.get(String(fold.dataset.fold || "")), rows.length, {noun, restNoun}, state);
+    /** @type {Map<ListRow, ListRow>} the fold over each first hidden row of a run */
+    const folds = new Map();
+    const written = long ? rowsOf(diff, "").filter((row) => row.data.fold !== undefined) : rowsOf(diff, ".diff-view__fold");
+    written.forEach((fold) => {
+        const over = paintFold(fold, runs.get(String(fold.data.fold || "")), rows.length, {noun, restNoun}, state);
+        if (over) {
+            folds.set(over, fold);
+        }
     });
+    if (long) {
+        paintListRows(diff, rows.flatMap((row) => folds.has(row) ? [/** @type {ListRow} */ (folds.get(row)), row] : [row]));
+    } else {
+        folds.forEach((fold, row) => row.node?.before(/** @type {HTMLElement} */ (fold.node)));
+    }
 }
 
 /**
  * The unchanged rows of one run, in order, and where the run starts and ends among all rows.
  *
- * @typedef {{rows: HTMLElement[], firstIndex: number, lastIndex: number}} FoldRun
+ * @typedef {{rows: ListRow[], firstIndex: number, lastIndex: number}} FoldRun
  */
 
 /**
@@ -163,19 +188,33 @@ function paintDiff(diff, state) {
  * above it and the one next to the change below it. The fold sits where its hidden rows are.
  * The runs are gathered once per paint, so a diff of thousands of rows paints in one pass.
  *
- * @param {HTMLElement} fold
+ * @param {ListRow} fold
  * @param {FoldRun | undefined} run
  * @param {number} rowCount
  * @param {FoldNouns} nouns
  * @param {DiffState} state
+ * @returns {ListRow | null} the hidden row the fold stands at, or null for a fold that does not show
  */
 function paintFold(fold, run, rowCount, nouns, state) {
     const hidden = run ? run.rows.filter((row) => row.hidden) : [];
     fold.hidden = !state.changesOnly || hidden.length === 0;
     if (fold.hidden || !run) {
-        return;
+        return null;
     }
-    hidden[0].before(fold);
+    fold.paintWith((node) => writeFold(node, run, hidden, rowCount, nouns));
+    return hidden[0];
+}
+
+/**
+ * Writes a fold's count and its buttons.
+ *
+ * @param {HTMLElement} fold
+ * @param {FoldRun} run
+ * @param {ListRow[]} hidden its rows that are hidden
+ * @param {number} rowCount
+ * @param {FoldNouns} nouns
+ */
+function writeFold(fold, run, hidden, rowCount, nouns) {
     const count = fold.querySelector("[data-fold-count]");
     if (count) {
         count.textContent = foldText(hidden, nouns);
@@ -199,12 +238,12 @@ function paintFold(fold, run, rowCount, nouns, state) {
  * What a fold covers. A row with a name of its own, as the track map's General, is named, and the
  * rest are counted after it.
  *
- * @param {HTMLElement[]} hidden
+ * @param {ListRow[]} hidden
  * @param {FoldNouns} nouns
  * @returns {string}
  */
 function foldText(hidden, nouns) {
-    const names = hidden.map((row) => String(row.dataset.foldName || "")).filter((name) => name !== "");
+    const names = hidden.map((row) => String(row.data.foldName || "")).filter((name) => name !== "");
     const rest = hidden.length - names.length;
     const [one, many] = (names.length === 0 ? nouns.noun : nouns.restNoun).split("|");
     const counted = rest === 0 ? [] : [countText(rest, one, many ?? one)];
@@ -215,12 +254,12 @@ function foldText(hidden, nouns) {
  * What a reveal button shows: the row's own words when it names them, as a track does, else
  * the number of its first source cue.
  *
- * @param {HTMLElement} row
+ * @param {ListRow} row
  * @returns {string}
  */
 function revealLabel(row) {
-    const own = String(row.dataset.revealLabel || "");
-    return own !== "" ? own : `Show line ${row.querySelector(".cue-diff__n")?.textContent?.trim() ?? ""}`;
+    const own = String(row.data.revealLabel || "");
+    return own !== "" ? own : `Show line ${row.element().querySelector(".cue-diff__n")?.textContent?.trim() ?? ""}`;
 }
 
 /**
@@ -269,8 +308,7 @@ function reveal(button) {
         return;
     }
     const run = String(button.dataset.fold || "");
-    const hidden = /** @type {HTMLElement[]} */ (Array.from(diff.querySelectorAll(`.diff-view__row[data-run="${CSS.escape(run)}"]`)))
-        .filter((row) => row.hidden);
+    const hidden = diffRows(diff).filter((row) => row.data.run === run && row.hidden);
     const row = button.dataset.edge === "last" ? hidden[hidden.length - 1] : hidden[0];
     if (!row) {
         return;
@@ -278,7 +316,7 @@ function reveal(button) {
     const state = diffState(String(diff.dataset.diffScope || ""));
     const key = String(diff.dataset.diffKey || "");
     const shown = state.revealed.get(key) ?? new Set();
-    shown.add(Number(row.dataset.pos));
+    shown.add(Number(row.data.pos));
     state.revealed.set(key, shown);
     paintDiff(diff, state);
 }

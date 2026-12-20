@@ -181,6 +181,7 @@ final class TasksDefinitions
             OutputFileReconciler::class => autowire()
                 ->constructorParameter('mediaFileReleaseRepository', get(MediaFileReleaseRepository::class))
                 ->constructorParameter('renumberedFiles', get(\App\Tasks\Batch\Processors\RenumberedFilesFollowUp::class))
+                ->constructorParameter('returningFiles', get(\App\Library\Services\ReturningFiles::class))
                 ->constructorParameter('fileRecords', get(\App\MediaManager\FileRecords\KeptFileRecords::class)),
             DiscoveredFilesRecorder::class                    => autowire(),
             BatchProgressBridge::class                        => autowire(),

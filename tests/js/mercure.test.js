@@ -504,6 +504,85 @@ describe('an Accept run that ends → Staged files refresh', () => {
     });
 });
 
+describe('staged.outputs.changed → at most one read a second', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        resetMercureStreamForTests();
+        window.mediaUiBootstrap = {
+            mercure: {events: {STAGED_OUTPUTS_CHANGED: 'staged.outputs.changed'}, topics: {}},
+        };
+        installFakeSharedWorker();
+        appState.mercureUrl = 'https://hub.example/.well-known/mercure?match=x';
+        appState.debugDisableMercure = false;
+    });
+
+    afterEach(() => {
+        resetMercureStreamForTests();
+        vi.runOnlyPendingTimers();
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+        appState.mercureUrl = null;
+        delete window.mediaUiBootstrap;
+        Object.defineProperty(document, 'hidden', {configurable: true, get: () => false});
+    });
+
+    /** @param {number} count */
+    function pushStaged(count) {
+        lastPort().deliver('staged.outputs.changed', JSON.stringify({version: 1, event_type: 'staged.outputs.changed', count}));
+    }
+
+    /**
+     * A run that stages four files a second for three seconds tells the page each time, and the page
+     * hears it once at once, then at most once a second while the messages keep coming, and once
+     * more with the last count when they stop, so a long fast run never leaves the list as it was.
+     */
+    it('passes the first message on at once, then at most one a second, and the last one when they stop', () => {
+        initMercureHook();
+        /** @type {Array<[number, number]>} */
+        const heard = [];
+        const start = Date.now();
+        const record = (/** @type {Event} */ event) => heard.push([Date.now() - start, /** @type {CustomEvent} */ (event).detail?.count]);
+        document.body.addEventListener('staged-outputs-changed', record);
+        try {
+            for (let count = 1; count <= 12; count++) {
+                pushStaged(count);
+                vi.advanceTimersByTime(250);
+            }
+            vi.advanceTimersByTime(5000);
+        } finally {
+            document.body.removeEventListener('staged-outputs-changed', record);
+        }
+
+        expect(heard).toEqual([[0, 1], [1000, 4], [2000, 8], [3000, 12]]);
+    });
+
+    /** A message a hidden tab hears waits until the tab is shown, and then it is passed on at once. */
+    it('holds what a hidden tab hears until the tab is shown again', () => {
+        initMercureHook();
+        let hidden = true;
+        Object.defineProperty(document, 'hidden', {configurable: true, get: () => hidden});
+        const heard = vi.fn();
+        document.body.addEventListener('staged-outputs-changed', heard);
+        try {
+            for (let count = 1; count <= 8; count++) {
+                pushStaged(count);
+                vi.advanceTimersByTime(500);
+            }
+            expect(heard).not.toHaveBeenCalled();
+
+            hidden = false;
+            document.dispatchEvent(new Event('visibilitychange'));
+            expect(heard).toHaveBeenCalledOnce();
+            expect(heard.mock.calls[0][0].detail.count).toBe(8);
+
+            vi.advanceTimersByTime(5000);
+            expect(heard).toHaveBeenCalledOnce();
+        } finally {
+            document.body.removeEventListener('staged-outputs-changed', heard);
+        }
+    });
+});
+
 describe('task.jobs.mutated → dashboard refresh in a non-acting tab', () => {
     beforeEach(() => {
         vi.useFakeTimers();

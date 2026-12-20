@@ -13,6 +13,7 @@ use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertRepository;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\MediaProcessing\Subtitles\Facts\SubtitleFactsRules;
 use App\Tasks\Execution\AfterStartupLauncher;
+use App\Tasks\Execution\BackgroundTaskRoom;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\ActiveLibraryScans;
 use App\Tasks\Jobs\TaskJobRepository;
@@ -34,6 +35,7 @@ use Override;
  * waits, and asks again after them, so a run a scan paused goes on once the scan ends. When a run
  * left rows owed and nothing was listed since, it waits before the next, twice as long each time
  * up to {@see LONGEST_WAIT_SECONDS}, so a row that no read can settle starts no run after run.
+ * While {@see BackgroundTaskRoom} has no memory for a run it starts none and asks again.
  * A run it starts in the first minutes after Tabularr started waits until the startup wait ends,
  * through {@see AfterStartupLauncher}.
  */
@@ -71,6 +73,7 @@ final class ReadNewSubtitlesDuty implements BackgroundDuty
         private readonly SubtitleChecks $checks,
         private readonly SubtitleFactsRules $rules,
         private readonly ActiveLibraryScans $scans,
+        private readonly BackgroundTaskRoom $room,
         private readonly AfterStartupLauncher $launcher,
         private readonly TaskRegistry $taskRegistry,
         private readonly TaskJobRepository $jobs,
@@ -114,17 +117,25 @@ final class ReadNewSubtitlesDuty implements BackgroundDuty
         if ($state === $this->settled && $this->lastLook !== null && $now - $this->lastLook < self::LOOK_AGAIN_SECONDS) {
             return Result::noOp();
         }
+        $taskKey = $this->taskRegistry->keyFor(ReadNewSubtitlesSystemTask::class);
+        $waitsForMemory = $this->room->isWaiting($taskKey);
+        if ($waitsForMemory) {
+            // The last run ended for another one, so the next waits for nothing but the memory.
+            $this->launchedFor = null;
+        }
         if ($state === $this->launchedFor && $now - $this->launchedAt < $this->wait) {
             return Result::noOp();
         }
 
-        $taskKey = $this->taskRegistry->keyFor(ReadNewSubtitlesSystemTask::class);
         $active = $this->jobs->countActiveByTaskKey($taskKey)->log($this->handler, __METHOD__);
         if ($active->isFailure() || $active->getValue() > 0) {
             return Result::noOp();
         }
         $scanning = $this->scans->any()->log($this->handler, __METHOD__);
         if ($scanning->isFailure() || $scanning->getValue() === true) {
+            return Result::noOp();
+        }
+        if ($waitsForMemory && !$this->room->mayStart($taskKey)) {
             return Result::noOp();
         }
         $owed = $this->checks->owesLanguages()->log($this->handler, __METHOD__);
@@ -143,6 +154,9 @@ final class ReadNewSubtitlesDuty implements BackgroundDuty
             return Result::noOp();
         }
 
+        if (!$this->room->mayStart($taskKey)) {
+            return Result::noOp();
+        }
         if ($state === $this->launchedFor) {
             // The last run left rows owed and nothing was listed since, so the next waits longer.
             $this->wait = min(self::LONGEST_WAIT_SECONDS, $this->wait * 2);

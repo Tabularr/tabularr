@@ -365,7 +365,7 @@ A launch is refused, with no job, when any of these holds:
 | No usable connection serves a role the task declares in `requiredConnections`, refused as "Add Release Group Tags cannot run: no Radarr or Sonarr is connected. Add one under Settings → Connections." | `TaskConnectionPreflight`, which `bin/run.php` asks too |
 | The task implements `WritesNfoFiles` and Allow Tabularr to Write NFO Files is off, refused as "Write NFO Files cannot run, because Allow Tabularr to Write NFO Files is off in the NFO Files section of the Settings → Scanning page.", a dry run too. Run Task shows the sentence on the tile from `setting_refusal` | `TaskNfoPreflight`, which `bin/run.php` asks too |
 | The task writes files and Library Access is read only | `WritePolicy::isReadOnly()` |
-| A target lies outside every library and work folder, and Tasks Outside Libraries is off, except the exact temp path of an SRT file that waits in Staged Files from Convert Embedded Picture Subtitles to SRT Files, for a run of Edit Subtitle Files, and the exact temp path of a copy of a video that waits in Staged Files with subtitle tracks its run wrote, for a run of Edit Subtitle Tracks in Staged Files, because Save in the Edit step writes such a file where it waits, which a Custom Folder puts outside every library. The batch run asks the processor the same through `TakesFilesOutsideLibrariesInterface` | `LibraryPathGuard`, and `WaitingSubtitleFiles::at()` and `WaitingVideoTracks::at()` for the exceptions |
+| A target lies outside every library and work folder, and Tasks Outside Libraries is off, except the exact temp path of an SRT file that waits in Staged Files from Convert Embedded Picture Subtitles to SRT Files, for a run of Edit Subtitle Files, and the exact temp path of a copy of a video that waits in Staged Files with subtitle tracks its run wrote, for a run of Edit Subtitle Tracks in Staged Files, because Save in the Edit step writes such a file where it waits, which a Custom Folder puts outside every library, and except a file that the Undo of Move Files brings back into a library. The batch run asks the processor the same through `TakesFilesOutsideLibrariesInterface` | `LibraryPathGuard`, and `WaitingSubtitleFiles::at()`, `WaitingVideoTracks::at()`, and the plan's `returning` entries for the exceptions |
 | A task that takes the files it is given out of the library, Move to Trash or Delete Title, is given a folder that holds a library, or `run_all`. Remove Release Leftover Files, which declares `removesOnlyWhatItFinds` because it takes out only the leftovers it finds among its files, is made for such a run | `TaskDefinition::refusesWholeLibraries()`, `LibraryPathGuard::pathsHoldingARoot()`, and `everyLibraryRefusal()`, which `bin/run.php` asks for `--run-all` too |
 | A target sits in a library the app may not write | `WritePolicy::verdictFor()` |
 | The folder a Copy or Move plan writes into is one the app may not write, such as a read-only library or a folder that runs programs at sign-in | `WritesIntoFolder`, asked of `WritePolicy::verdictFor()` and `AppFileBoundary::diskRefusal()` |
@@ -652,7 +652,7 @@ different scan action behind a running one.
 | `task_conflict` | A task that conflicts with this one is running |
 | `active_count` | Another run of this task is active and `allowDuplicateWhileRunning` is off |
 | `parallel_limit` | The task's running count reached its `parallelLimit` |
-| `global_worker_cap` | `tasks.max_parallel_workers` workers are already running |
+| `global_worker_cap` | `tasks.max_parallel_workers` workers are already running, or the memory holds no more runs, see [Background tasks on a server with little memory](#background-tasks-on-a-server-with-little-memory) |
 | `not_before` | The launch is delayed through `launchDelayed()`, by at most `TASK_LAUNCH_DELAY_LIMIT_SECONDS`, a day. A wait farther ahead was set while the clock ran ahead, and the queue starts the job. Until its start the run shows nowhere that shows what runs now, see [A run that waits for its start time](#a-run-that-waits-for-its-start-time) |
 
 A system task's `TaskDefinition` declares its conflicts in `conflictsWith`, and the registry
@@ -1123,6 +1123,54 @@ job's live log, which the worker and its children wrote, into `runtime.job_logs`
 the live log. Only the call whose terminal write won keeps it, so a stop that lost the race
 to the worker's own finish keeps no second copy. The orphan reconciler keeps the log of a run
 whose worker died in the same way.
+
+## Background tasks on a server with little memory
+
+Five tasks run beside every other one, so that a task a person starts never waits for them: Read
+Detailed MediaInfo, Read New Subtitles, Read Audio for Subtitle Checks, Rebuild Episode Matches,
+and Save Posters, which `TaskRegistry::keysBesideEveryTask()` names. They take no place under
+`tasks.max_parallel_workers`. On a server whose memory holds one run, two runs side by side can use
+up the memory, and then Linux ends the web server or a worker, so there the five wait while another
+run works.
+
+`BackgroundTaskRoom` gives the one answer. `QueuedJobGate` asks it for every queued run,
+`TaskHandler::launch()` for every launch, the duties that start the tasks and the schedule of Read
+Detailed MediaInfo before they launch, and the tasks themselves between two files.
+
+| Question | Answer |
+|---|---|
+| How many runs does the memory hold? | `AutomaticSettings::tasksTheMemoryHolds()`: the memory, or the limit of the container or the service where one is set, less 512 MB, in shares of 384 MB, and at least one. The Automatic value of Max Parallel Workers is held to the same figure. 1 GB holds one run, 2 GB three, and 4 GB eight |
+| When does one of the five start beside other runs? | While fewer runs work than the memory holds and 384 MB are free now. The free memory counts too, because a large run can hold twice its share and other programs use the same memory. With no other run at work it always starts |
+| When does one that works end? | Between two files or batches: when the runs at work leave no place for it, when a run waits in the queue on a server that holds one, and when less than 128 MB are free beside another run. It keeps what it read and says that it paused. The read of a film's audio, which takes minutes, goes on to its end unless less than 128 MB are free |
+| What does Max Parallel Workers set by hand change? | Nothing for the five. It covers the tasks it always covered, and the memory goes on deciding the five |
+| What when the memory cannot be read? | The five start as on a server with room |
+
+A run a person started of one of the five is a run as any other a person starts. It waits for a
+place, it holds its place under Max Parallel Workers where the memory holds no more runs than that,
+and it ends for no other run. A server whose memory holds more runs starts it beside them.
+
+A run that Tabularr starts by itself and that has no room makes no job, so it has no card, no row in
+the history, and no skipped run. Its duty asks again at its next look, and the schedule of Read
+Detailed MediaInfo asks again after a minute while its row on the System Schedules page says
+"Waits until another task leaves enough memory for it." A run that already waits in the queue for
+the end of [the startup wait](#the-startup-wait) has its start moved, so it keeps no card either.
+
+`BackgroundTaskTurns` keeps which of the five waits and since when, in
+`background-task-turns.json` under the runtime directory, which the background runner and the
+workers both read. A server with room never writes it. No task waits for ever:
+
+- Where another of the five waits, the one at work ends after 5 minutes, and the one that waited
+  longest goes next.
+- A task that waited an hour has a turn of 5 minutes beside the runs at work, at once while 256 MB
+  are free. With less free, its turn comes when the runs at work end, and until then no run that
+  Tabularr, a schedule, or a trigger starts begins. A run a person starts always begins.
+- A check a person waits for, as in Sync to Audio, goes before the other four, and its run starts
+  beside the runs at work while 256 MB are free.
+
+No run waits for one of the five, so a wait never holds what it waits for. Sync Subtitle Files reads
+the audio it needs in its own run, and Read Detailed MediaInfo and Run Again reads each file itself.
+Only the Sync to Audio panel waits for a run of the five, and it is a page, which holds no memory of
+a run.
 
 ## Queue drain and recovery
 
@@ -1793,7 +1841,7 @@ through `ProcessOutcome::needingALook()`, and the reason shows on the Staged Fil
 | `StagedOutputHolder` | Holds the verified outputs and writes the row. |
 | `TempDirectorySweeper`, `EndedOutputTemps`, `OrphanedOutputTempSweeper` | Consult `staged_outputs` before deleting under `.tmp/`, because a staged output outlives its run and the sweep age. |
 | [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md) | A plan-driven user task hidden from the modal, launched by Accept. It checks the original still has its recorded size and modified time, ends every player conversion still reading an output, installs through `StagedOutputInstaller`, which leaves the output waiting when the install fails and refuses a file staged beside the original, such as a cover, when a file took its name, the file at its name is gone, or that file changed since staging, saying which: every refusal carries a `StagedInstallRefusal`, so the run's row leads with a sentence of that kind that names no file and the failures box groups by it, and the installer's sentence that names the file is the cause, in the file's details. It writes the original task's processed-file row for a replacement, and for the installed file too when that task declares `outputIsProcessed`, resolves the staging run's file to changed and deletes the row. It carries the staging run's push choices. |
-| Reject | Ends every player conversion still reading an output, writes the row to `staged_output_rejections`, keyed by run and file, then moves the outputs to the trash, recording each as a `rejected` copy in `task_trash_copies`. With no trash to move to, it deletes them and keeps no snapshot. With Skip on later runs checked, it writes a `task_processed_files` row with status `rejected`. |
+| Reject | Ends every player conversion still reading an output, writes the row to `staged_output_rejections`, keyed by run and file, then moves the outputs to the trash, recording each as a `rejected` copy in `task_trash_copies`. With no trash to move to, it deletes them and keeps no snapshot. With Skip on later runs checked, it writes a `task_processed_files` row with status `rejected`. The staging run's row of the file offers Allow Again while that row stands, which the monitor's `skip_stands` column reads, and a later run's row that passed over the file offers it too. Allow Again and Return to Staged Files tell the open monitors of the runs that rejected the file through `StagedOutputNotifier::rejectionLifted()`, so the button leaves those rows without a reload. |
 | `StagedOutputReturner` | Return to Staged Files on Settings, Trash, run by [Restore Backup Copy](../site/content/manual/system-tasks/restore-backup-copy.md). It moves every file of the output into a fresh output temp, writes the `staged_outputs` row back, deletes the snapshot and the copies, lifts a skip on later runs, and sets the run's file back to staged. It refuses while a file is gone from the trash, while another output of that task and file waits, and when the original's size or modified time no longer match. A purge does not refuse it, because a staged output finds its original by path. |
 | `staged_output_rejections` | The snapshot a return reads. Its foreign key to `jobs` refuses to lose the run, so `JobsPruner` and the bulk delete keep the run while the snapshot lasts. `TrashCopyRepository::delete()` deletes a snapshot once its last copy is gone, whichever of Delete, Empty, or retention removed it, which releases the run. It releases only the outputs of the copies it deletes, because Reject writes the snapshot before it moves the files, and a snapshot with no copy yet belongs to a Reject still moving them. |
 | `StagingSkipSet` | Skips a file whose output already waits, "Output is waiting in Staged Files", and a rejected file, "Rejected on <date>, so this task skips it". A task that declares `mutatesFiles` also skips a file whose output from another task waits, "The output of <task> is waiting in Staged Files, so accept or reject it first", with the code `FileReport::CODE_STAGED_BY_OTHER_TASK`, because the changed original is a new file with a new row, so the waiting output would have no original to replace and its own rerun would stage a second row beside it. Accept Staged Output is the one task that changes files and skips no waiting output. None of these skips depends on Skip Processed Files, because the user decided each file by name. |

@@ -15,8 +15,12 @@ use App\Core\Models\ResultSubtype;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
+use App\Library\Files\DeleteReason;
+use App\Library\Files\LiveFileFinder;
+use App\Library\Files\MediaFileEventRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Libraries\LibraryRepository;
+use App\Library\Models\MediaFile;
 use App\MediaProcessing\Subtitles\Received\ReceivedSubtitleStaging;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
@@ -25,6 +29,7 @@ use App\Tasks\User\Subtitles\UploadSubtitles;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
+use Tests\Support\Files\FileLookup;
 use Tests\Support\Files\FileRowLookup;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -50,6 +55,8 @@ final class UploadSubtitlesPreflightTest extends TestCase
     private ?array $video = null;
     /** @var Result<never>|null The answer of a read of the video's row that the database did not give. */
     private ?Result $videoRead = null;
+    /** The live video that took the place of the plan's video, where one did. */
+    private ?MediaFile $replacement = null;
     private bool $insideLibrary = true;
     private bool $writable = true;
     private bool $registered = true;
@@ -108,6 +115,32 @@ final class UploadSubtitlesPreflightTest extends TestCase
         $refused = [['key' => 'received:' . $this->receivedId, 'reason' => 'The database did not answer about its video, so the subtitle was not uploaded.']];
         self::assertTrue($check->isSuccess(), $check->getMessage());
         self::assertSame(['routes' => [], 'refused' => $refused, 'unchanged' => []], $check->getValue()->toArray());
+    }
+
+    /**
+     * A run or a media manager can replace the video while the review is open. The subtitle goes
+     * beside the new one while its name is the reviewed one, and is refused when the name is another,
+     * because the subtitle takes its name from its video.
+     */
+    public function testAnEntryGoesOnWithTheVideoThatTookThePlaceOfItsOwn(): void
+    {
+        $plan = $this->plan();
+        $folder = dirname($plan['entries'][0]['video_path']);
+        $this->video = ['deleted_at' => '2026-12-20 10:00:00', 'file_path' => $folder . '/Episode.avi'];
+        $preflight = $this->preflight(self::createStub(TaskHandler::class));
+        $plan['entries'][0]['video_path'] = $folder . '/Episode.avi';
+
+        $this->replacement = self::videoFile(21, $folder . '/Episode.mkv');
+        $same = $preflight->route($plan, self::SESSION)->getValue();
+        $this->replacement = self::videoFile(22, $folder . '/Episode 2160p.mkv');
+        $other = $preflight->route($plan, self::SESSION)->getValue();
+
+        self::assertSame([], $same->refused);
+        $entries = $same->routes[0]->plan['entries'] ?? null;
+        self::assertIsArray($entries);
+        self::assertEquals([['video_id' => 21, 'video_path' => $folder . '/Episode.mkv'] + $plan['entries'][0]], $entries);
+        self::assertSame([], $other->routes);
+        self::assertSame(['Its video was replaced by a file with another name. Check the new name of the subtitle, then upload it again.'], array_column($other->refused, 'reason'));
     }
 
     /** @return iterable<string, array{string, string, bool, string}> */
@@ -321,6 +354,24 @@ final class UploadSubtitlesPreflightTest extends TestCase
         ]]];
     }
 
+    private static function videoFile(int $id, string $path, ?string $deletedAt = null): MediaFile
+    {
+        return new MediaFile(
+            id: $id,
+            mediaItemId: 1,
+            libraryId: 1,
+            filePath: $path,
+            filename: basename($path),
+            fileExtension: 'mkv',
+            fileSize: 5,
+            edgeHash: null,
+            fileMtime: 0,
+            deletedAt: $deletedAt,
+            deletedReason: $deletedAt === null ? null : DeleteReason::PROCESSED,
+            createdAt: '',
+        );
+    }
+
     private function preflight(TaskHandler $handler): UploadSubtitlesPreflight
     {
         $logger = self::createStub(LoggerInterface::class);
@@ -337,6 +388,15 @@ final class UploadSubtitlesPreflightTest extends TestCase
             ? WriteVerdict::allowed()
             : WriteVerdict::refused(WriteRefusal::LibraryReadOnly, 'Read only.'));
 
+        // The plan's video is row 8, which is gone once another one took its place.
+        $mediaFiles->method('findFileById')->willReturnCallback(FileLookup::answering(fn(int $id): ?MediaFile => match (true) {
+            $this->replacement === null => null,
+            $id === 8 => self::videoFile(8, '/where/it/was.avi', '2026-12-20 10:00:00'),
+            default => $this->replacement,
+        }));
+        $events = self::createStub(MediaFileEventRepository::class);
+        $events->method('findForwardReplacement')->willReturnCallback(fn(): Result => Result::successWithNullableInt($this->replacement?->id));
+
         return new UploadSubtitlesPreflight(
             $this->staging,
             $mediaFiles,
@@ -348,6 +408,7 @@ final class UploadSubtitlesPreflightTest extends TestCase
             $logger,
             namePolicy: \Tests\Support\Config\FixedLongNameConfig::policy(),
             titleTagPolicies: $this->titleTagPolicies ?? TitleTagPolicyFixture::unprotected(),
+            liveFiles: new LiveFileFinder($mediaFiles, $events, $logger),
         );
     }
 }

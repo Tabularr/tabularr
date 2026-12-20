@@ -277,7 +277,8 @@ class StagedOutputDecisions
     }
 
     /**
-     * Lift the rejection of this run's file, so its task processes the file again.
+     * Lift the rejection of this run's file, so its task processes the file again, and tell the
+     * open monitors of the runs that rejected it, whose rows then no longer offer Allow Again.
      *
      * @return Result<int> The rejections lifted, 0 when there was none.
      */
@@ -288,7 +289,13 @@ class StagedOutputDecisions
             return $jobResult;
         }
 
-        return $this->stagedOutputs->allowAgain($jobResult->getValue()->taskKey, $mediaFileId);
+        $taskKey = $jobResult->getValue()->taskKey;
+        $lifted = $this->stagedOutputs->allowAgain($taskKey, $mediaFileId);
+        if ($lifted->isSuccess() && $lifted->getValue() > 0) {
+            $this->notifier->rejectionLifted($taskKey, $mediaFileId);
+        }
+
+        return $lifted;
     }
 
     /**

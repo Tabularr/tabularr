@@ -56,6 +56,7 @@ final class JobReportUnitRepositoryTest extends TestCase
         $this->db->exec('CREATE TABLE media_file_snapshots (media_file_id INTEGER PRIMARY KEY, captured_at TEXT NOT NULL, snapshot_json TEXT NOT NULL)');
         $this->db->exec('CREATE TABLE media_file_events (id INTEGER PRIMARY KEY AUTOINCREMENT, media_file_id INTEGER NOT NULL, new_media_file_id INTEGER, job_id INTEGER, task_key TEXT, kind TEXT NOT NULL, details_json TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)');
         $this->db->exec('CREATE TABLE staged_outputs (id INTEGER PRIMARY KEY AUTOINCREMENT, job_id INTEGER NOT NULL, media_file_id INTEGER NOT NULL, outputs_json TEXT NOT NULL)');
+        $this->db->exec('CREATE TABLE task_processed_files(task_key TEXT, media_file_id INTEGER, status TEXT, job_id INTEGER, updated_at TEXT, PRIMARY KEY(task_key, media_file_id))');
         $this->db->exec(\App\Core\Database\Schema\CurrentSchema::taskTrashCopiesDdl());
         $this->db->exec(\App\Core\Database\Schema\CurrentSchema::taskTrackRevertsDdl());
         $this->db->exec("CREATE TABLE jobs(id INTEGER PRIMARY KEY, task_key TEXT, target_count INTEGER NOT NULL DEFAULT 0, has_plan INTEGER NOT NULL DEFAULT 0, retry_of_job_id INTEGER, report_unit TEXT NOT NULL DEFAULT 'file', unit_counts_json TEXT, progress_stages_json TEXT)");

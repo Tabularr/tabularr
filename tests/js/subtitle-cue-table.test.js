@@ -110,10 +110,10 @@ describe('activeCueRow()', () => {
         const entries = cueEntries(cues);
 
         expect(entries.map((entry) => entry.start)).toEqual([1000, 5000, 6000]);
-        expect(activeCueRow(entries, 1500)?.cells[0].textContent).toBe('1');
+        expect(activeCueRow(entries, 1500)?.node.cells[0].textContent).toBe('1');
         expect(activeCueRow(entries, 2000)).toBeNull();
-        expect(activeCueRow(entries, 6500)?.cells[0].textContent).toBe('3');
-        expect(activeCueRow(entries, 8000)?.cells[0].textContent).toBe('2');
+        expect(activeCueRow(entries, 6500)?.node.cells[0].textContent).toBe('3');
+        expect(activeCueRow(entries, 8000)?.node.cells[0].textContent).toBe('2');
         expect(activeCueRow(entries, 500)).toBeNull();
         expect(activeCueRow([], 500)).toBeNull();
     });
@@ -124,21 +124,23 @@ describe('markPlayingRow()', () => {
         document.body.innerHTML = '';
         const cues = table([[1, 0, 1, 'a'], [2, 1, 2, 'b']]);
         const [first, second] = cues.tBodies[0].rows;
+        const [one, two] = cueEntries(cues).map((entry) => entry.row);
         const scroller = document.createElement('div');
+        scroller.append(cues);
         Object.defineProperty(scroller, 'clientHeight', {value: 90});
         Object.defineProperty(second, 'offsetTop', {value: 400});
         Object.defineProperty(second, 'offsetHeight', {value: 20});
 
-        markPlayingRow(scroller, null, first, true);
+        markPlayingRow(scroller, null, one, true);
         expect(first.classList.contains('is-playing')).toBe(true);
 
-        markPlayingRow(scroller, first, second, false);
+        markPlayingRow(scroller, one, two, false);
         expect(first.classList.contains('is-playing')).toBe(false);
         expect(second.classList.contains('is-playing')).toBe(true);
         expect(scroller.scrollTop).toBe(0);
 
-        markPlayingRow(scroller, second, null, true);
-        markPlayingRow(scroller, null, second, true);
+        markPlayingRow(scroller, two, null, true);
+        markPlayingRow(scroller, null, two, true);
         expect(scroller.scrollTop).toBe(370);
     });
 });
