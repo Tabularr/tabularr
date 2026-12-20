@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Splitting;
 
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
 use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
 
 /**
@@ -19,10 +22,11 @@ use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
  * expected cut is taken. Where the window holds none, the chapter mark nearest it is. Where it
  * holds neither, a second FFmpeg run over the window looks for a nearly black screen and then for
  * a scene change during a silence, and the one nearest the expected cut is taken and is unsure.
- * Where that finds nothing too, the cut falls at the exact share of the runtime, which nothing
- * confirms. The second run is skipped when the episodes' stored runtimes say the file holds fewer
- * episodes than its name gives, because there a weak sign is most often a scene inside one
- * episode. Each run reads one window alone, which is faster on a long file.
+ * Where that finds nothing too, the cut is missing, and it stands at the exact share of the
+ * runtime, where the caller cuts only when the run splits evenly. The second run is skipped when
+ * the episodes' stored runtimes say the file holds fewer episodes than its name gives, because
+ * there a weaker sign is most often a scene inside one episode. Each run reads one window alone,
+ * which is faster on a long file.
  *
  * Picking the black interval whose middle is nearest each expected break is ported from
  * ffmpeg-black-split, https://github.com/slhck/ffmpeg-black-split, MIT licensed,
@@ -50,10 +54,10 @@ final class SplitCutFinder
     /**
      * The cuts of the file, with what doubts each one and what the Adjust Cuts dialog draws.
      *
-     * A chapter mark, a nearly black screen, a scene change during a silence, and a candidate far
-     * from its target are doubts, which the file's row names while the parts follow Finished
-     * Output. A cut at the exact share of the runtime is unconfirmed, and Allow Unconfirmed Cuts
-     * decides whether it is made.
+     * A chapter mark, a nearly black screen, a scene change during a silence, a black screen far
+     * from where the cut was expected, and the exact share of the runtime are doubts, which the
+     * file's row names while the parts follow Finished Output. A cut at the exact share of the
+     * runtime is missing too, and Split Evenly When No Break Is Found decides whether it is made.
      */
     public function find(string $filePath, float $durationSeconds, int $episodeCount, SplitCutSearch $search, SplitOptions $options): SplitCutPlan
     {
@@ -73,38 +77,38 @@ final class SplitCutFinder
             $baseTarget = $search->expectedAt($k, $episodeCount, $durationSeconds);
             $fractions[] = max(0.0, min($durationSeconds, $baseTarget));
 
-            // The padding lets blackdetect find a candidate before the actual target, such as the
-            // intro credits. Allow Unconfirmed Cuts does not move it, because the option decides
-            // only a cut nothing confirms.
+            // The padding lets blackdetect find a candidate after the actual target, such as a
+            // black screen that follows the next episode's opening credits.
             $expectedCuts[] = max(0.0, min($durationSeconds, $baseTarget + $padding));
         }
 
         $selected = [];
         $doubts = [];
-        $unconfirmed = [];
-        $weakSigns = [];
+        $missing = [];
+        $unsure = [];
 
         // Read once, because the timeline the Adjust Cuts dialog opens on draws every chapter mark.
         $chapterStarts = $this->chapterStarts($filePath);
         $windows = [];
         $blacks = [];
-        $unsure = [];
         $faint = [];
         $scenes = [];
-        $notes = [];
         $runtimesBeyond = $search->runtimesBeyond($durationSeconds, $episodeCount);
-        $faintFailed = false;
+        $blackFailed = false;
+        $faintFailure = null;
 
         foreach ($expectedCuts as $index => $target) {
             $rangeStart = max(0.0, $target - $window);
             $rangeEnd = min($durationSeconds, $target + $window);
             $windows[] = [$rangeStart, $rangeEnd];
+            $near = DurationFormatter::position($fractions[$index]);
 
             // Run blackdetect over this small range alone, which is fast, and it returns
             // absolute timestamps. A failed sub-run falls back to no candidates.
             $detected = $this->blackScreenDetector
                 ->detectBlackScreens($filePath, $options, $rangeStart, $rangeEnd, $search->downscaleFactor)
                 ->log($this->resultHandler, __METHOD__);
+            $blackFailed = $blackFailed || $detected->isFailure();
             $candidates = $detected->isFailure() ? [] : $detected->getValue();
             foreach ($candidates as $c) {
                 $blacks[] = [(float) ($c['start'] ?? 0.0), (float) ($c['end'] ?? 0.0)];
@@ -123,7 +127,7 @@ final class SplitCutFinder
             }
 
             if ($best !== null) {
-                $selected[] = (float) $best;
+                $selected[$index] = (float) $best;
                 if ($bestDist > $window * self::UNSURE_CUT_WINDOW_SHARE) {
                     $doubts[$index] = sprintf(
                         'The black screen for the cut at %s is %s from where the cut was expected, at %s.',
@@ -141,73 +145,116 @@ final class SplitCutFinder
             // so the file's row says the cut was taken from one.
             $chapter = self::nearestInside($chapterStarts, $target, $rangeStart, $rangeEnd);
             if ($chapter !== null) {
-                $selected[] = $chapter;
+                $selected[$index] = $chapter;
                 $this->logger->verbose(sprintf(
                     'No black-screen candidate found near %.3f s, so the cut is at the chapter mark at %.3f s.',
                     $target,
                     $chapter,
                 ));
-                $doubts[$index] = sprintf(
-                    'No black screen near %s, so the cut is at the chapter mark at %s.',
-                    DurationFormatter::position($fractions[$index]),
-                    DurationFormatter::position($chapter),
-                );
+                $doubts[$index] = sprintf('No black screen was found near %s, so the cut is at the chapter mark at %s.', $near, DurationFormatter::position($chapter));
                 if (abs($chapter - $target) > $window * self::UNSURE_CUT_WINDOW_SHARE) {
                     $unsure[$index] = sprintf('the cut at %s lies %s from where it was expected', DurationFormatter::position($chapter), DurationFormatter::position(abs($chapter - $target)));
                 }
                 continue;
             }
 
-            // Neither was found, so the cut is unconfirmed. With Search for Weaker Signs on, the
-            // window is read again for a nearly black screen and a scene change during a silence,
-            // which places the cut, unless the runtimes say the file holds fewer episodes or an
-            // earlier window's read failed, as it does for each window of a file when FFmpeg lacks
-            // a filter. A weaker sign places the cut but does not confirm it, because as a cut of
-            // its own it split files that hold one episode and scenes inside one episode, so Allow
-            // Unconfirmed Cuts still decides whether it is made.
-            $fraction = $fractions[$index];
-            if ($search->weakSigns && $runtimesBeyond === null && !$faintFailed) {
+            // Neither was found, so the window is read again for a nearly black screen and a
+            // scene change during a silence, unless the runtimes say the file holds fewer
+            // episodes or an earlier window's read failed, as it does for each window of a file
+            // when FFmpeg lacks a filter. A cut at one of them is made and is unsure, because
+            // either can also lie inside an episode.
+            if ($runtimesBeyond === null && $faintFailure === null) {
                 $read = $this->faintCutDetector
                     ->detect($filePath, $rangeStart, $rangeEnd, $search->downscaleFactor, $options->debug)
                     ->log($this->resultHandler, __METHOD__);
                 if ($read->isFailure()) {
-                    $faintFailed = true;
+                    $faintFailure = $read;
                 } else {
                     $found = $read->getValue();
                     array_push($faint, ...$found->blacks);
                     array_push($scenes, ...$found->sceneChanges);
                     $faintBlack = self::nearestInside(array_map(static fn(array $black): float => ($black[0] + $black[1]) / 2.0, $found->blacks), $target, $rangeStart, $rangeEnd);
-                    $scene = $faintBlack === null ? self::nearestInside($found->sceneChanges, $target, $rangeStart, $rangeEnd) : null;
-                    $weak = $faintBlack ?? $scene;
-                    if ($weak !== null) {
-                        $kind = $faintBlack !== null ? 'nearly black screen' : 'scene change during a silence';
-                        $selected[] = $weak;
-                        $unconfirmed[$index] = $fraction;
-                        $weakSigns[$index] = sprintf('the %s at %s', $kind, DurationFormatter::position($weak));
-                        $unsure[$index] = sprintf('nothing confirms the cut at %s, at a %s', DurationFormatter::position($weak), $kind);
+                    $weaker = $faintBlack ?? self::nearestInside($found->sceneChanges, $target, $rangeStart, $rangeEnd);
+                    if ($weaker !== null) {
+                        $at = DurationFormatter::position($weaker);
+                        $selected[$index] = $weaker;
+                        $doubts[$index] = sprintf(
+                            'No black screen or chapter mark was found near %s, so the cut is at a %s at %s.',
+                            $near,
+                            $faintBlack !== null ? 'nearly black screen' : 'scene change during a silence',
+                            $at,
+                        );
+                        $unsure[$index] = $faintBlack !== null
+                            ? sprintf('the cut at %s is at a nearly black screen, which can also be a dark scene', $at)
+                            : sprintf('the cut at %s is at a scene change during a silence, which can also be inside an episode', $at);
                         continue;
                     }
                 }
             }
 
-            // No black-screen candidate or chapter mark was found for this expected cut, so it
-            // falls back to the exact share of the runtime, which nothing confirms. Whether the
-            // cut is made there is Allow Unconfirmed Cuts' decision, which the caller reads.
-            $selected[] = $fraction;
-            $unconfirmed[$index] = $fraction;
-            $unsure[$index] = sprintf('nothing confirms the cut at %s', DurationFormatter::position($fraction));
+            // Nothing was found, so the cut stands at the exact share of the runtime. Whether it
+            // is made there is the decision of Split Evenly When No Break Is Found, which the
+            // caller reads.
+            $selected[$index] = $fractions[$index];
+            $missing[$index] = $fractions[$index];
+            $doubts[$index] = sprintf(
+                'No break between the episodes was found near %s, so the cut is there, at %s of the file\'s length.',
+                $near,
+                $episodeCount === 2 ? 'half' : 'an equal share',
+            );
+            $unsure[$index] = sprintf('no break was found for the cut at %s', $near);
             $this->logger->verbose(sprintf(
-                'No black-screen candidate or chapter mark found near %.3f s, so the cut would be at the exact fraction, %.3f s.',
+                'No break found near %.3f s, so the cut would be at the exact share of the runtime, %.3f s.',
                 $target,
-                $fraction,
+                $fractions[$index],
             ));
         }
 
-        if ($faintFailed) {
-            $notes[] = 'The search for nearly black screens and scene changes during a silence failed, so the cuts were looked for without it.';
+        // Two windows that overlap can find the first cut after the second, so what is said of a
+        // cut moves with it to its place in the order.
+        asort($selected);
+        $order = array_flip(array_keys($selected));
+
+        return new SplitCutPlan(
+            array_values(array_map(
+                static fn(float $v): float => max(0.0, min($durationSeconds, $v)),
+                $selected,
+            )),
+            self::inOrder($doubts, $order),
+            self::inOrder($missing, $order),
+            self::inOrder($unsure, $order),
+            $expectedCuts,
+            $windows,
+            $blacks,
+            $chapterStarts,
+            $faint,
+            $scenes,
+            self::notes($search, $durationSeconds, $episodeCount, $missing !== [], $blackFailed, $faintFailure),
+        );
+    }
+
+    /**
+     * What the row says of the search as a whole: that a search failed, that the file may hold
+     * fewer episodes than its name gives, and, when a cut is missing, why the weaker signs were
+     * not looked for.
+     *
+     * @param Result<FaintCuts>|null $faintFailure
+     * @return list<string>
+     */
+    private static function notes(SplitCutSearch $search, float $durationSeconds, int $episodeCount, bool $cutMissing, bool $blackFailed, ?Result $faintFailure): array
+    {
+        $notes = [];
+        if ($blackFailed) {
+            $notes[] = 'The search for black screens failed, so a black screen between the episodes may have been missed. The log of this run says why.';
         }
+        if ($faintFailure !== null) {
+            $notes[] = $faintFailure->getFailureReason() === FaintSearchFailure::NoSceneFilter
+                ? 'Tabularr looked only for black screens and chapter marks, because the FFmpeg it runs cannot find scene changes. FFmpeg 4.3 and later can, and ' . NameMark::of(SettingsPath::Tools->value) . ' sets which FFmpeg Tabularr runs.'
+                : 'Tabularr looked only for black screens and chapter marks, because the search for nearly black screens and scene changes failed. The log of this run says why.';
+        }
+        $runtimesBeyond = $search->runtimesBeyond($durationSeconds, $episodeCount);
         $held = $search->episodesHeld($durationSeconds, $episodeCount);
-        if ($held !== null) {
+        if ($runtimesBeyond !== null && $held !== null) {
             $notes[] = sprintf(
                 'The file may hold %s, not the %s its name gives, because it runs %s, about as long as %s of the series usually %s, while the runtimes stored for the %s in its name add up to %s.',
                 CountFormatter::withNoun($held, 'episode', 'episodes'),
@@ -216,29 +263,40 @@ final class SplitCutFinder
                 CountFormatter::withNoun($held, 'episode', 'episodes'),
                 $held === 1 ? 'runs' : 'run',
                 CountFormatter::withNoun($episodeCount, 'episode', 'episodes'),
-                DurationFormatter::position((float) $search->runtimesBeyond($durationSeconds, $episodeCount)),
+                DurationFormatter::position($runtimesBeyond),
+            );
+            if ($cutMissing) {
+                $notes[] = 'For that reason, Tabularr looked only for black screens and chapter marks.';
+            }
+        } elseif ($runtimesBeyond !== null && $cutMissing) {
+            $notes[] = sprintf(
+                'Tabularr looked only for black screens and chapter marks, because the file may hold fewer episodes than its file name gives: it runs %s, while the runtimes stored for the %s add up to %s.',
+                DurationFormatter::position($durationSeconds),
+                CountFormatter::withNoun($episodeCount, 'episode', 'episodes'),
+                DurationFormatter::position($runtimesBeyond),
             );
         }
 
-        sort($selected);
+        return $notes;
+    }
 
-        return new SplitCutPlan(
-            array_values(array_map(
-                static fn(float $v): float => max(0.0, min($durationSeconds, $v)),
-                $selected,
-            )),
-            $doubts,
-            $unconfirmed,
-            $unsure,
-            $expectedCuts,
-            $windows,
-            $blacks,
-            $chapterStarts,
-            $faint,
-            $scenes,
-            $notes,
-            weakSigns: $weakSigns,
-        );
+    /**
+     * The values keyed by the position each cut has once the cuts are in order.
+     *
+     * @template T
+     * @param array<int, T> $values Keyed by the cut's position as it was looked for.
+     * @param array<int, int> $order Each cut's position in order, keyed the same way.
+     * @return array<int, T>
+     */
+    private static function inOrder(array $values, array $order): array
+    {
+        $ordered = [];
+        foreach ($values as $index => $value) {
+            $ordered[$order[$index] ?? $index] = $value;
+        }
+        ksort($ordered);
+
+        return $ordered;
     }
 
     /**
@@ -291,7 +349,7 @@ final class SplitCutFinder
         return new SplitCutPlan(
             $plan->cuts,
             $plan->doubts,
-            $plan->unconfirmed,
+            $plan->missing,
             $plan->unsure,
             $plan->expected,
             $plan->windows,
@@ -301,7 +359,6 @@ final class SplitCutFinder
             $plan->scenes,
             $notes,
             $sent,
-            $plan->weakSigns,
             $far,
         );
     }

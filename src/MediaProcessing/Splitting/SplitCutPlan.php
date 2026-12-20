@@ -8,18 +8,18 @@ use App\Core\Utils\DurationFormatter;
 
 /**
  * The cut points chosen for a split, a sentence for each cut the choice is unsure of, the cuts
- * that nothing confirms, and every candidate the detection found.
+ * that were found nowhere, and every candidate the detection found.
  *
  * A cut is noted when no black screen was found near it, so it sits at a chapter mark, a nearly
- * black screen, or a scene change during a silence, or when the nearest black screen is far from
- * where the cut was expected. The parts of such a split
- * follow Finished Output like any other, and the sentences say on the file's row why each cut
- * is where it is. A cut whose black screen or chapter mark lies more than half the search window
- * from where it was expected is unsure, which Finished Output's Wait When Unsure keeps in Staged
- * Files. A cut that neither a black screen nor a chapter mark confirms is unconfirmed, because
- * Allow Unconfirmed Cuts decides it: off, the file is not split, and on, the cut is made, and it
- * is unsure too. It sits at an even share of the runtime, or with Search for Weaker Signs on at a
- * nearly black screen or a scene change during a silence in its window when there is one.
+ * black screen, a scene change during a silence, or the exact share of the runtime, or when the
+ * nearest black screen is far from where the cut was expected. The parts of such a split follow
+ * Finished Output like any other, and the sentences say on the file's row why each cut is where it
+ * is. A cut is also unsure, which Finished Output's Wait When Unsure keeps in Staged Files, when it
+ * is at a nearly black screen, a scene change during a silence, or the exact share of the runtime,
+ * or when its black screen or chapter mark lies more than half the search window from where it was
+ * expected. A cut that was found nowhere is missing. It stands at the exact share of the runtime,
+ * and Split Evenly When No Break Is Found decides it: off, the file is not split, and on, the cut
+ * is made there.
  *
  * The candidates are each black stretch, nearly black stretch, and scene change during a silence
  * found in a cut's search window and each chapter mark of the file, which the Adjust Cuts dialog
@@ -35,9 +35,9 @@ final readonly class SplitCutPlan
      * @param list<float>        $cuts   Seconds into the original, ascending.
      * @param array<int, string> $doubts One sentence per noted cut, keyed by the cut's
      *                                   position, where 0 is the cut before episode 2.
-     * @param array<int, float> $unconfirmed The even share of the runtime, in seconds, of each
-     *                                   cut nothing confirms, which is where it was expected,
-     *                                   keyed the same way.
+     * @param array<int, float> $missing The exact share of the runtime, in seconds, of each cut
+     *                                   that was found nowhere, which is where it stands, keyed
+     *                                   the same way.
      * @param array<int, string> $unsure Why each unsure cut is unsure, as the end of a sentence
      *                                   such as "the cut at 22:31 lies 2:10 from where it was
      *                                   expected", keyed the same way.
@@ -51,10 +51,6 @@ final readonly class SplitCutPlan
      * @param list<float>|null $sent What each cut is sent to FFmpeg, in seconds to the thousandth,
      *                               which starts the part after it on the keyframe nearest the
      *                               cut, or null when the keyframes could not be read.
-     * @param array<int, string> $weakSigns Where each unconfirmed cut placed at a weaker sign
-     *                                   is, such as "the nearly black screen at 12:15", keyed
-     *                                   the same way. Every other unconfirmed cut is at its even
-     *                                   share.
      * @param list<int> $farCuts The position of each cut with no keyframe within
      *                           {@see SplitCutFinder::KEYFRAME_REACH_SECONDS} of it, whose part
      *                           starts on the first keyframe after it, however far.
@@ -62,7 +58,7 @@ final readonly class SplitCutPlan
     public function __construct(
         public array $cuts,
         public array $doubts = [],
-        public array $unconfirmed = [],
+        public array $missing = [],
         public array $unsure = [],
         public array $expected = [],
         public array $windows = [],
@@ -72,7 +68,6 @@ final readonly class SplitCutPlan
         public array $scenes = [],
         public array $notes = [],
         public ?array $sent = null,
-        public array $weakSigns = [],
         public array $farCuts = [],
     ) {}
 
@@ -113,13 +108,16 @@ final readonly class SplitCutPlan
      * cut follows the one before it by at least that much. Two equal cuts give one part too
      * few, so a part would hold two episodes under one name.
      *
+     * @param bool $foundOnly Compare only the cuts that were found, as for a file whose missing
+     *                        cuts are not made.
      * @return array{float, float}|null
      */
-    public function crowdedCuts(): ?array
+    public function crowdedCuts(bool $foundOnly = false): ?array
     {
-        for ($index = 1, $count = count($this->cuts); $index < $count; $index++) {
-            if ($this->cuts[$index] - $this->cuts[$index - 1] < self::MINIMUM_CUT_GAP) {
-                return [$this->cuts[$index - 1], $this->cuts[$index]];
+        $cuts = array_values($foundOnly ? array_diff_key($this->cuts, $this->missing) : $this->cuts);
+        for ($index = 1, $count = count($cuts); $index < $count; $index++) {
+            if ($cuts[$index] - $cuts[$index - 1] < self::MINIMUM_CUT_GAP) {
+                return [$cuts[$index - 1], $cuts[$index]];
             }
         }
 

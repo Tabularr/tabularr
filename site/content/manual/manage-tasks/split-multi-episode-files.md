@@ -1,6 +1,6 @@
 ---
 title: Split Multi-Episode Files
-description: Split Multi-Episode Files cuts a file that holds two or more episodes into one file per episode, at the black screen between them, and names each part for its episode.
+description: Split Multi-Episode Files cuts a file that holds two or more episodes into one file per episode, at the break between them, and names each part for its episode.
 order: 1
 covers:
   - task:0dd0c39e
@@ -38,36 +38,68 @@ The task cuts the file where one episode ends and the next begins, which is usua
 3. It reads the runtime from the file's media information, or reads the file itself when no scan has.
 4. It works out where each cut should be. With two episodes that is half the runtime, with three a third and two thirds, and so on, each moved later by *Expected Intro Length*, because the next episode often opens with credits.
 5. It looks for black screens with FFmpeg in a window around each expected cut, reaching *Cut Search Window* times the runtime on either side. To go faster it shrinks the picture by *Black Detection Downscale* first, and the three *Black Detection* options decide what counts as black.
-6. For each cut it takes the black screen whose middle is nearest the expected cut. When there is no black screen in the window, it reads the file's chapters with FFprobe and takes the chapter mark nearest the expected cut, within the same window. When there is no chapter mark there either, nothing confirms the cut. With *Allow Unconfirmed Cuts* off, this task's default, the file is then not split, and with it on, the cut falls at the exact share of the runtime, without the intro padding. With *Search for Weaker Signs* on, the task first reads the window once more with FFmpeg for a nearly black screen, such as a dark gray card or a black screen with a logo on it, and failing that a scene change during a moment of silence, which is how one cartoon often hands over to the next, and the cut falls at the one nearest the expected cut instead. Such a sign does not confirm the cut, so *Allow Unconfirmed Cuts* still decides whether it is made. The task skips this read when the runtimes Tabularr stores for the file's episodes add up to much more than the file runs, because such a file most often holds fewer episodes than its name gives, and a weaker sign there is a scene inside one episode.
-7. It cuts the file with FFmpeg's segment muxer. The cut is a stream copy, so every video, audio, and subtitle track is kept as it is and nothing is re-encoded. A stream copy can only start a part on a keyframe, the first one at or after the time FFmpeg is sent, so for a cut the task found it reads the keyframes within 15 seconds of the cut with FFprobe and sends the time just before the keyframe nearest the cut, before or after it, and the part starts on that keyframe. A cut you set with [Adjust Cuts](#adjust-the-cuts) is sent at the thousandth of a second you set, so its part starts on the first keyframe at or after it. The parts are written to the `.tmp` folder beside the original, and FFmpeg reports where each one starts and ends. A part of a file with chapters, or of an MP4 with a cover, is then copied once more, because the segment muxer writes no chapters and gives an MP4's cover only to the first part.
+6. For each cut it takes the first of these signs of a break that it finds in the window, and of several of one kind the one nearest the expected cut:
+   - A black screen, by its middle.
+   - A chapter mark, which it reads from the file's chapters with FFprobe.
+   - A nearly black screen, such as a dark gray card or a black screen with a logo on it.
+   - A scene change during a moment of silence, which is how one cartoon often hands over to the next.
+
+   The last two it looks for only when the window holds neither of the first two, because it reads the window once more with FFmpeg for them. A cut where it finds none of the four is missing, and the file is then not split, as [When no break is found](#when-no-break-is-found) describes.
+7. It cuts the file with FFmpeg's segment muxer. The cut is a stream copy, so every video, audio, and subtitle track is kept as it is and nothing is re-encoded. A stream copy can only start a part on a keyframe, the first one at or after the time FFmpeg is sent, so for each cut it makes, the task reads the keyframes within 15 seconds of the cut with FFprobe and sends the time just before the keyframe nearest the cut, before or after it, and the part starts on that keyframe. A cut you set with [Adjust Cuts](#adjust-the-cuts) is sent at the thousandth of a second you set, so its part starts on the first keyframe at or after it. The parts are written to the `.tmp` folder beside the original, and FFmpeg reports where each one starts and ends. A part of a file with chapters, or of an MP4 with a cover, is then copied once more, because the segment muxer writes no chapters and gives an MP4's cover only to the first part.
 8. It names each part after the source, with the part's episode number and title in place of the episode range and the titles. Each title is the episode's title Tabularr stores, which comes from Sonarr, an NFO file, Plex, Jellyfin, Emby, TMDB, or TVDB, cleaned the way Sonarr cleans a title for a file name. A part whose episode has no stored title takes its title from the file name, split at each " + ", or at each " and " when the name has no " + ". An absolute range right after the episode range, such as `013-014`, gives each part its own absolute number. A trailing part of the last title that names a version, such as ` - Extended`, belongs to the whole file, so every part gets it, as [A trailing part of the name goes on every part](#a-trailing-part-of-the-name-goes-on-every-part) describes.
 9. It cuts each subtitle file of the original at the same points, beside it or in its `Subs` folder, as [Subtitle files of the original](#subtitle-files-of-the-original) describes, and names each piece after its part, with the subtitle's own language and labels, such as `.en.forced.srt`.
 10. With *Finished Output* at *Always Wait*, this task's default, the parts wait in [Staged Files](../tasks/staged-files.md). *Accept* moves them and their subtitle files into the folder, and the original, the files named after it, and its Jellyfin `.trickplay` folder to the trash. At *Install*, that happens straight away, and at *Wait When Unsure* it happens straight away unless a cut is unsure, as [When a split is unsure](#when-a-split-is-unsure) describes. When a run that puts the parts in place straight away stops while it moves the parts into the folder, the split waits in *Staged Files*, where *Accept* puts the rest in place, as [A split that stopped partway](#a-split-that-stopped-partway) describes.
 
 Steps 5 and 6 follow [ffmpeg-black-split](https://github.com/slhck/ffmpeg-black-split) by Werner Robitza, which {page:Settings.About} credits.
 
-When neither a black screen nor a chapter mark confirms a cut, the task does what *Allow Unconfirmed Cuts* says. When the option is off, which is the default, the file is not split, and the task monitor lists it as skipped with the time and what would cut it, such as "No black screen or chapter mark near 11:47, so the file is not split" and "Turn on Allow Unconfirmed Cuts to cut it at the exact half, or set the cuts yourself with Choose Where to Cut." Nothing is cut and nothing waits in *Staged Files*, and *Choose Where to Cut* on the file's row opens the file's timeline, as [Choose where to cut a skipped file](#choose-where-to-cut-a-skipped-file) describes. When it is on, the cut falls at the exact share of the runtime, the cut is unsure, so the parts wait in *Staged Files* at *Wait When Unsure* and otherwise follow *Finished Output* like any other split, and the task monitor says where the cut is, such as "No black screen or chapter mark near 11:47, so the cut is at the exact half." With *Search for Weaker Signs* on, both sentences name the weaker sign when there is one, such as "Turn on Allow Unconfirmed Cuts to cut it at the nearly black screen at 12:15, or set the cuts yourself with Choose Where to Cut." and "No black screen or chapter mark near 11:40, so the cut is at the nearly black screen at 12:15."
+### When no break is found
 
-The file's row says why a cut is where it is when the cut came from a chapter mark or from a black screen farther from the expected cut than half the search window. A chapter mark is worth that sentence because some files mark a chapter every few minutes rather than at each episode. The task monitor gives the sentence, such as "No black screen near 12:17, so the cut is at the chapter mark at 12:20.", and so does the *Staged Files* row when the parts wait there, so you can play from that cut before you accept them. Only a subtitle file whose times cannot be moved holds the parts in *Staged Files* for a look whatever *Finished Output* says, as [Subtitle files of the original](#subtitle-files-of-the-original) describes.
+A file in which the task finds no break for a cut is not split. The task monitor lists it as skipped, says near which time it found nothing, and says what you can do: "No break between the episodes was found near 11:47, so the file is not split" and "Set the cut yourself with *Choose Where to Cut*, or run the task again with *Split Evenly When No Break Is Found* on to split the file in half." Nothing is cut, and nothing waits in *Staged Files*.
 
-With *Search for Weaker Signs* on, the row also says when the search for weaker signs failed: "The search for nearly black screens and scene changes during a silence failed, so the cuts were looked for without it." when FFmpeg could not run it, as a build of FFmpeg without its scene change filter, `scdet`, cannot. The cuts are then looked for as before, at black screens and chapter marks only.
+- *Choose Where to Cut* on the file's row opens the file's timeline, where you set the cuts, as [Choose where to cut a skipped file](#choose-where-to-cut-a-skipped-file) describes.
+- *Split Evenly When No Break Is Found*, under *Advanced* in the task's options, is off by default. With it on, the missing cut falls at its even share of the runtime, without the intro padding, which is half of the file for two episodes. The row then says "No break between the episodes was found near 11:47, so the cut is there, at half of the file's length."
 
-The row says when a file may hold fewer episodes than its name gives, which is when it runs much shorter than the runtimes Tabularr stores for its episodes, and also about as long as fewer of the series' other episodes do, such as "The file may hold 1 episode, not the 2 its name gives, because it runs 23:20, about as long as 1 episode of the series usually runs, while the runtimes stored for the 2 episodes in its name add up to 46:00." The series' other episodes are the files of the same series that hold one episode each, of the same season when it has at least three of them. The sentence changes no cut, so check the file before you accept its parts.
+In a file with three or more episodes, the task looks for each cut by itself. When it finds no break for one of them, the whole file stays as it is, and the row gives the time of the cut it did not find. With *Split Evenly When No Break Is Found* on, only the missing cut falls at its even share, and the others fall where the task found them.
 
-The row also says when the keyframes near a cut could not be read: "The keyframes near a cut could not be read, so its part starts on the first keyframe after the whole second before the cut." The split goes ahead, and that part can then start up to a keyframe interval into the next episode.
+The task looks for black screens and chapter marks only, and not for the two other signs, in a file that may hold fewer episodes than its name gives. That is a file that runs less than 0.6 of the runtimes Tabularr stores for its episodes added up. A nearly black screen or a scene change during a silence in such a file is most often inside one episode. When the task then finds no break, the row gives both times, such as "Tabularr looked only for black screens and chapter marks, because the file may hold fewer episodes than its file name gives: it runs 23:20, while the runtimes stored for the 2 episodes add up to 46:00."
+
+### What the row says about a cut
+
+The file's row in the task monitor says why a cut is where it is, unless a black screen close to the expected cut is the reason. The *Staged Files* row says the same when the parts wait there.
+
+| The cut is at | What the row says |
+|---|---|
+| A black screen more than half the search window from the expected cut | "The black screen for the cut at 19:21 is 3:39 from where the cut was expected, at 23:00." |
+| A chapter mark | "No black screen was found near 12:17, so the cut is at the chapter mark at 12:20." |
+| A nearly black screen | "No black screen or chapter mark was found near 30:00, so the cut is at a nearly black screen at 30:50." |
+| A scene change during a silence | "No black screen or chapter mark was found near 11:40, so the cut is at a scene change during a silence at 12:06." |
+| The even share of the runtime | "No break between the episodes was found near 22:30, so the cut is there, at half of the file's length." |
+
+The last line of the row says what to do about such a cut: "Play part 2 from its start to check the cut, and move it with *Adjust Cuts* if it is wrong." A chapter mark gets a sentence too, because some files mark a chapter every few minutes rather than at each episode.
+
+The row also says what can make a cut wrong or leave it out:
+
+- A file may hold fewer episodes than its name gives. It then runs much shorter than the runtimes Tabularr stores for its episodes, and also about as long as fewer of the series' other episodes do, such as "The file may hold 1 episode, not the 2 its name gives, because it runs 23:20, about as long as 1 episode of the series usually runs, while the runtimes stored for the 2 episodes in its name add up to 46:00." The series' other episodes are the files of the same series that hold one episode each, of the same season when it has at least three of them. The sentence changes no cut, so check the file before you accept its parts.
+- The search for black screens failed: "The search for black screens failed, so a black screen between the episodes may have been missed. The log of this run says why."
+- The search for the two other signs failed: "Tabularr looked only for black screens and chapter marks, because the search for nearly black screens and scene changes failed. The log of this run says why." When FFmpeg is older than version 4.3, which brought the filter that finds scene changes, the row says that instead and names the setting that chooses the FFmpeg.
+- The keyframes near a cut could not be read: "The keyframes near a cut could not be read, so its part starts on the first keyframe after the whole second before the cut." The split goes ahead, and that part can then start up to a keyframe interval into the next episode.
+
+Only a subtitle file whose times cannot be moved keeps the parts in *Staged Files* whatever *Finished Output* says, as [Subtitle files of the original](#subtitle-files-of-the-original) describes.
 
 ### When a split is unsure
 
-*Wait When Unsure*, one of the three values of *Finished Output*, keeps the parts in *Staged Files* when the split is unsure of a cut, and puts them in the library straight away otherwise. A cut is unsure in three cases:
+*Wait When Unsure*, one of the three values of *Finished Output*, keeps the parts in *Staged Files* when the split is unsure of a cut, and puts them in the library straight away otherwise. A cut is unsure in these cases:
 
 - Its black screen or chapter mark lies more than half the search window from where the cut was expected. The search window reaches *Cut Search Window* times the runtime on either side, so at the default of 0.1 a cut is unsure when it lies more than a twentieth of the runtime away, which is more than 2 minutes 15 seconds in a 45-minute file.
-- Nothing confirms it, and *Allow Unconfirmed Cuts* made it at the exact share of the runtime, or with *Search for Weaker Signs* on at a nearly black screen or a scene change during a silence.
+- It is at a nearly black screen, which can also be a dark scene.
+- It is at a scene change during a silence, which can also be inside an episode.
+- It is at the even share of the runtime, because the task found no break and *Split Evenly When No Break Is Found* is on.
 
-When the parts wait for this reason, the task monitor and the *Staged Files* row say so in a sentence, such as "Finished Output is Wait When Unsure, and nothing confirms the cut at 22:30, so the parts wait in Staged Files." At *Install* the parts of an unsure split go into the library straight away, and at *Always Wait* every split waits.
+When the parts wait for this reason, the task monitor and the *Staged Files* row say so in a sentence, such as "*Finished Output* is *Wait When Unsure*, and the cut at 12:06 is at a scene change during a silence, which can also be inside an episode, so the parts wait in *Staged Files*." At *Install* the parts of an unsure split go into the library straight away, and at *Always Wait*, this task's default, every split waits.
 
-The task monitor shows a held split as "Split into 2 parts, waiting in *Staged Files*", and the *Parts* row names each part with where it starts in the original and how long it runs, as FFmpeg reports them after the cut. The sentence that says why an unsure cut or a cut at the exact share is where it is follows the parts, and when the split waits for a look, so does the sentence that says why.
+The task monitor shows a held split as "Split into 2 parts, waiting in *Staged Files*", and the *Parts* row names each part with where it starts in the original and how long it runs, as FFmpeg reports them after the cut. The sentences that say why a cut is where it is follow the parts, and when the split waits because of them or of a subtitle, so does the sentence that says so.
 
-A dry run stops before the cut. It still searches for black screens, so it takes about as long as that search. It reports "Would split into 2 parts" with the sentence that says why an unsure cut or a cut at the exact share is where it is below it, or skips the file as a run would when nothing confirms a cut and *Allow Unconfirmed Cuts* is off. It lists the subtitle files it would cut under *Subtitles cut with the parts*, and says which go to the trash whole. The task monitor and the *Staged Files* row list the other files named after the original under *Files that go to the trash with the original*.
+A dry run stops before the cut. It still looks for the breaks, so it takes about as long as that search. It reports "Would split into 2 parts" with the sentences that say why a cut is where it is below it, or skips the file as a run would when it finds no break for a cut. It lists the subtitle files it would cut under *Subtitles cut with the parts*, and says which go to the trash whole. The task monitor and the *Staged Files* row list the other files named after the original under *Files that go to the trash with the original*.
 
 ### Multi-episode file names it reads
 
@@ -125,7 +157,7 @@ After *Accept*, the original is in the trash, and its [File History](../tasks/fi
 
 *Adjust Cuts*, in the *Outputs* of a split's row in [Staged Files](../tasks/staged-files.md#adjust-a-tasks-output), opens a timeline of the original, so you can move, add, or remove the cuts and split the file again with them. A file's right-click menu offers the same timeline under *Edit* as *Episode Cuts*, only on a file whose split waits in *Staged Files*, where it opens *Adjust Cuts*, or that the task skipped, where it opens *Choose Where to Cut*.
 
-The dialog opens on the cuts of the parts that wait, and picks no other place for you. The top strip shows the whole file, with each part, each cut's search window as a band along its bottom, the black screens and chapter marks found in it, and the cuts. With *Search for Weaker Signs* on, the nearly black screens and scene changes during a silence it found show as gray marks, lighter than a black screen or a chapter mark. Choose any of these to move the nearest cut to it. The strip below it shows half a minute around the selected cut, with the file's keyframes, and marks the keyframe the cut lands on. The split copies the streams without re-encoding, so a part starts on the first keyframe at or after its cut. The line above that strip names the keyframe the part after the selected cut starts on, and the table of parts below gives where each part starts and how long it runs. Choose a keyframe to move the cut onto it.
+The dialog opens on the cuts of the parts that wait, and picks no other place for you. The top strip shows the whole file, with each part, each cut's search window as a band along its bottom, the black screens and chapter marks found in it, and the cuts. Where a window held neither, the nearly black screens and scene changes during a silence found in it show as gray marks, lighter than a black screen or a chapter mark. Choose any of these to move the nearest cut to it. The strip below it shows half a minute around the selected cut, with the file's keyframes, and marks the keyframe the cut lands on. The split copies the streams without re-encoding, so a part starts on the first keyframe at or after its cut. The line above that strip names the keyframe the part after the selected cut starts on, and the table of parts below gives where each part starts and how long it runs. Choose a keyframe to move the cut onto it.
 
 | To | Do |
 |---|---|
@@ -141,7 +173,7 @@ When the split stopped while it put its parts in place and already sent the orig
 
 #### Choose where to cut a skipped file
 
-A file the task skipped because nothing confirms a cut shows *Choose Where to Cut* on its row in the task monitor, beside *Allow Again*. It opens the same timeline on the cuts the task expected, with the black screens and chapter marks it found, which for such a file are usually none. Set each cut where an episode starts, and *Apply* runs the split on the file with your cuts. When a later run has split the file and its parts wait in *Staged Files*, the button opens *Adjust Cuts* on those parts instead.
+A file the task did not split because it found no break shows *Choose Where to Cut* on its row in the task monitor, beside *Allow Again*. It opens the same timeline. A cut the task found stands where it found it, and a missing one stands at its even share of the runtime. Set each cut where an episode starts, and *Apply* runs the split on the file with your cuts. When a later run has split the file and its parts wait in *Staged Files*, the button opens *Adjust Cuts* on those parts instead.
 
 ## What it needs
 
@@ -163,15 +195,15 @@ It is on by default. A file is split only when its file name names two or more e
 
 ### Expected Intro Length
 
-Many episodes open with a minute of credits, so the black screen between two episodes sits a little after the exact half. This padding moves each expected cut later by that many seconds before the search, but never by more than half the *Cut Search Window*, so a black screen at the exact half is always searched and never counts as far from the cut. On a file shorter than about ten minutes the padding is therefore smaller than you set it. Set it to 0 for a show whose episodes start without credits. A cut that nothing confirms, which *Allow Unconfirmed Cuts* makes, falls at the exact share without it.
+Many episodes open with a minute of credits, so the black screen between two episodes sits a little after the exact half. This padding moves each expected cut later by that many seconds before the search, but never by more than half the *Cut Search Window*, so a black screen at the exact half is always searched and never counts as far from the cut. On a file shorter than about ten minutes the padding is therefore smaller than you set it. Set it to 0 for a show whose episodes start without credits. A cut that *Split Evenly When No Break Is Found* makes falls at the even share of the runtime without it.
 
 ### Cut Search Window
 
-The window is a share of the whole runtime on either side of each expected cut. At 0.1 on a 44-minute file it reaches about 4 minutes 25 seconds either way. The task looks for a black screen in it, then for a chapter mark, and a file with neither in the window is not split unless *Allow Unconfirmed Cuts* is on. A wider window finds a black screen in more files, but is also more likely to pick a fade inside a scene. A black screen more than half the window away from the expected cut is still used, and the file's row says how far it is from where the cut was expected.
+The window is a share of the whole runtime on either side of each expected cut. At 0.1 on a 44-minute file it reaches about 4 minutes 25 seconds either way. The task looks in it for a black screen, then for a chapter mark, then for a nearly black screen, and then for a scene change during a silence. A wider window finds a break in more files, but is also more likely to pick a fade inside a scene. A black screen more than half the window away from the expected cut is still used, and the file's row says how far it is from where the cut was expected.
 
-### Search for Weaker Signs
+### Split Evenly When No Break Is Found
 
-It is off by default. Where a cut's window holds no black screen and no chapter mark, the task reads the window once more for a nearly black screen and then for a scene change during a silence, and puts the cut nothing confirms there rather than at the exact share of the runtime. The cut stays unconfirmed, so it is made only with *Allow Unconfirmed Cuts* on, and it is unsure. With *Allow Unconfirmed Cuts* off, the file is not split, and *Choose Where to Cut* draws the places found as gray marks. The second read takes about as long as the search for black screens in the window, so a file that has such a cut takes about twice as long. A weaker sign is more often where the episodes meet than the exact share is, but it can also be a scene change inside an episode, so keep the parts waiting in *Staged Files* and check them.
+It is off by default. It decides only what happens to a file in which the task finds no break for a cut, after it looked for all four signs. With the option off, the file is not split. With it on, the missing cut falls at its even share of the runtime, which is half of the file for two episodes, a third and two thirds for three, and so on. The episodes of one file are seldom equally long to the second, so such a cut is most often some seconds or minutes from where the next episode starts. Check the parts in *Staged Files*, and move the cut with [Adjust Cuts](#adjust-the-cuts). A cut the task found falls at the same place with the option on or off.
 
 ### Black Detection
 
@@ -181,15 +213,13 @@ It is off by default. Where a cut's window holds no black screen and no chapter 
 
 <!-- task:skips 0dd0c39e -->
 
-A file the task leaves alone because of its name or its episodes was read and found unfit to split, so the task monitor lists it as unchanged. A file it leaves alone because of where its cuts would fall, two of them too close together or one that nothing confirms, is listed as skipped, so a later run tries it again. A file whose trash or runtime cannot be read fails instead, with the cause.
+A file the task leaves alone because of its name or its episodes was read and found unfit to split, so the task monitor lists it as unchanged. A file it leaves alone because of where its cuts would fall, two of them too close together or one it finds no break for, is listed as skipped, so a later run tries it again. A file whose trash or runtime cannot be read fails instead, with the cause.
 
 ## What overrides it
 
 <!-- task:overrides 0dd0c39e -->
 
-*Finished Output* starts at *Always Wait* for this task, whatever {setting:tasks.default_finished_output} says, because a cut placed by black screen detection is worth a look before the original leaves the library. *Skip Processed Files* starts off too.
-
-*Allow Unconfirmed Cuts*, under *Advanced* in the task's own options, decides what happens to a file whose cut neither a black screen nor a chapter mark confirms. When the option is off, which is the default, such a file is not split. When it is on, the cut falls at the exact share of the runtime, and the cut is unsure: the parts wait in *Staged Files* at *Always Wait* and *Wait When Unsure*, and go straight into the library at *Install*. The option does not change where the task looks for a black screen or a chapter mark, so a file whose cut one of them confirms is cut at the same place with the option on or off.
+*Finished Output* starts at *Always Wait* for this task, whatever {setting:tasks.default_finished_output} says, because a cut the task found is worth a look before the original leaves the library. *Skip Processed Files* starts off too.
 
 Some settings outside the options affect a split too:
 
@@ -208,13 +238,17 @@ A stream copy can only start a part on a keyframe, so a part starts on the keyfr
 
 ### Cuts less than a minute apart leave the file whole
 
-Each cut has to fall at least a minute after the one before it. Two black screens or chapter marks on the same spot, or within a minute of each other, would give a part too short to be an episode and shift every later name by one episode. So the file is skipped instead, with a reason such as "Two cuts fall 59.96 seconds apart, at 11:40.0 and 12:39.9, so a part would be shorter than a minute and the file is not split". The reason gives the gap in seconds and both times to the tenth of a second, so two cuts just under a minute apart never read as a whole minute apart. Split it by hand, or check its chapters.
+Each cut has to fall at least a minute after the one before it. Two breaks found on the same spot, or within a minute of each other, would give a part too short to be an episode and shift every later name by one episode. So the file is skipped instead, with a reason such as "Two cuts fall 59.96 seconds apart, at 11:40.0 and 12:39.9, so a part would be shorter than a minute and the file is not split". The reason gives the gap in seconds and both times to the tenth of a second, so two cuts just under a minute apart never read as a whole minute apart. Split it by hand, or check its chapters.
 
 ### Episodes with no black screen between them
 
-Some shows run one episode straight into the next. With no black screen in the window, each cut falls at a nearby chapter mark if there is one, the parts follow *Finished Output*, and the file's row says which chapter mark the cut took. In a file with a chapter every few minutes, a cut can land on a scene change, so keep *Finished Output* at *Always Wait* for such a show and play each part from its start to check where the episode begins before you accept, or move the cut with [Adjust Cuts](#adjust-the-cuts).
+Some shows run one episode straight into the next. With no black screen in the window, the cut falls at a nearby chapter mark if there is one, and otherwise at a nearly black screen or at a scene change during a silence. Each of these can also lie inside an episode. A file with a chapter every few minutes has a chapter mark at a scene change, and a cartoon can be silent for a moment between two of its scenes. So keep *Finished Output* at *Always Wait* for such a show, and play each part from its start to check where the episode begins before you accept, or move the cut with [Adjust Cuts](#adjust-the-cuts).
 
-With no chapter mark either, the file is not split, and the task monitor says "No black screen or chapter mark near 11:47, so the file is not split". To cut such a file at the exact share of the runtime, run the task on it again with *Allow Unconfirmed Cuts* on. Such a cut is unsure, so its parts wait in *Staged Files* unless *Finished Output* is *Install*. To cut it where the episodes really start, use [Choose Where to Cut](#choose-where-to-cut-a-skipped-file) instead.
+When the task finds none of these, the file is not split. To cut it where the episodes really start, use [Choose Where to Cut](#choose-where-to-cut-a-skipped-file). To split it into equal parts, run the task on it again with *Split Evenly When No Break Is Found* on. Such a cut is unsure, so its parts wait in *Staged Files* unless *Finished Output* is *Install*.
+
+### A file with no sound
+
+A file with no audio track has no silence the task can hear, so it finds only a black screen, a chapter mark, or a nearly black screen in it. When it finds none of these, the file is not split, and its row says that no break was found.
 
 ### Titles come from the file name when none is stored
 
@@ -257,7 +291,7 @@ FFmpeg keeps a Matroska track's language as three letters, so `pt-BR` becomes `p
 
 ## Examples
 
-Both are runs with the task's defaults. The first file has no black screen between its episodes but has chapter marks, so its row says the cut came from a chapter mark. The second has a black screen between its episodes. The Keyframes line lists the keyframes near each cut, and each later part starts on the one nearest its cut.
+Both are runs with the task's defaults. The first file has no black screen between its episodes but has chapter marks, so its row says the cut came from a chapter mark and asks you to check it. The second has a black screen between its episodes. The Keyframes line lists the keyframes near each cut, and each later part starts on the one nearest its cut.
 
 A two-episode anime file from a DVD. The cut is expected 30 seconds after the halfway point, at 12:47, and there is no black screen in the window. There are two chapter marks, at 12:10 and 12:20, and the cut takes 12:20, the nearer one. That is where episode 14's title card opens, and FFmpeg's part starts 0.07 seconds after it. The scan stored both titles, and each part gets its own absolute number.
 
@@ -273,7 +307,8 @@ Stored titles: Midorigawa no Asagohan da yo; Asagohan no Kayou Time da yo
 ```text title="After"
 Ho Ri Kazane Nyo! (2003) - S01E13 - 013 - [CMv2][SDTV][8bit][x265][AAC 2.0][JA] - Midorigawa no Asagohan da yo -TEAM.mkv    Starts at 00:00:00, 00:12:20 long
 Ho Ri Kazane Nyo! (2003) - S01E14 - 014 - [CMv2][SDTV][8bit][x265][AAC 2.0][JA] - Asagohan no Kayou Time da yo -TEAM.mkv    Starts at 00:12:20, 00:12:15 long
-Note: No black screen near 12:17, so the cut is at the chapter mark at 12:20.
+Note: No black screen was found near 12:17, so the cut is at the chapter mark at 12:20.
+Note: Play part 2 from its start to check the cut, and move it with Adjust Cuts if it is wrong.
 ```
 
 A two-episode, 21-minute WEB-DL with no chapters. The cut is expected at 11:12, and the window around it holds four black screens. The one at 11:46.75 to 11:47.58, where the first episode fades to black, has the middle nearest the expected cut, so the cut is at 11:47.16. The keyframe nearest it is at 11:46.748, 0.42 seconds before it inside the black screen, and the second part starts there. The next keyframe after the cut is at 11:57.175, ten seconds into the second episode. The parts wait in *Staged Files* because *Finished Output* is *Always Wait*, and they ask for no look.

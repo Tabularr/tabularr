@@ -64,7 +64,7 @@ Nothing. The new file waits as long as you leave it, and the original stays in u
 
 These tasks have a measure of their own:
 
-- {task:0dd0c39e}: a split waits when a cut has nothing to confirm it or lies far from where it was expected, as [its page](../manage-tasks/split-multi-episode-files.md#when-a-split-is-unsure) says.
+- {task:0dd0c39e}: a split waits when a cut is at a nearly black screen, at a scene change during a silence, or where no break was found, or lies far from where it was expected, as [its page](../manage-tasks/split-multi-episode-files.md#when-a-split-is-unsure) says.
 - {task:5819ec84}: a join waits when one part is a fifth of the longest part or shorter, because such a part may be a sample or an extra.
 - {task:0add3a7e}: a fixed file waits when only one of mkvmerge and MediaInfo reads the delay of an audio track.
 - {task:e40c0c9c}: a new MP4 waits when it leaves out a subtitle it cannot hold, or keeps the words of an ASS or SSA subtitle without its styling.

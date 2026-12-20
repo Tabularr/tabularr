@@ -72,6 +72,12 @@ All notable changes to this project are documented here. The format follows
   Tagging rule took off the tags it had given. Now the titles keep them, so remove the tag from
   the titles when you want it gone.
 
+- **Processing — Split Multi-Episode Files splits files it left whole before.** It now also cuts at
+  a nearly black screen and at a scene change during a silence, and such a cut can lie inside an
+  episode. At Finished Output's default for this task, Always Wait, the parts wait in Staged Files as
+  before. If a preset, a schedule, or a trigger of yours runs this task with Install, set it to Wait
+  When Unsure to check these parts before they replace the original.
+
 ### Added
 
 - **UI — Four columns say what a file holds, and find files by it.** They are in Calc: File,
@@ -235,13 +241,6 @@ All notable changes to this project are documented here. The format follows
   and Emby for library scans of the title folders it changed, never a metadata refresh, when the run
   asked them.
 
-- **Processing — Split Multi-Episode Files can put a cut nothing confirms at a nearly black screen
-  or a scene change during a silence.** With the new advanced option Search for Weaker Signs on, a
-  cut whose search window holds no black screen and no chapter mark is sought once more at a nearly
-  black screen, such as a dark gray card or a black screen with a logo, and then at a scene change
-  during a moment of silence, which is how one cartoon often hands over to the next. The cut stays
-  unconfirmed, so Allow Unconfirmed Cuts still decides whether it is made, and Choose Where to Cut
-  and Adjust Cuts draw these places as gray marks. The option is off by default.
 - **Processing — Split Multi-Episode Files says when a file may hold fewer episodes than its name
   gives.** When the file runs much shorter than the runtimes Tabularr stores for its episodes, and
   also about as long as fewer of the series' files that hold one episode each, the file's row says
@@ -673,6 +672,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Processing — Split Multi-Episode Files looks for every sign of a break by itself.** Where it finds
+  no black screen and no chapter mark near a cut, it now reads that stretch once more for a nearly
+  black screen, such as a dark gray card or a black screen with a logo, and then for a scene change
+  during a silence, and cuts there. The parts wait in Staged Files unless Finished Output is Install,
+  and the file's row says what was found, where, and which part to play to check it. A file in which
+  it finds none of these is not split, and its row names the time near which it found nothing and
+  says how to cut the file yourself.
+- **Processing — Allow Unconfirmed Cuts is now Split Evenly When No Break Is Found.** It decides only
+  whether a file in which the task finds no break is split into equal parts, such as in half for two
+  episodes. It is off by default, and every preset, schedule, trigger, and settings file that had it
+  on keeps it on. Scripts that call the API still name it `allow_unconfirmed_cuts`.
 - **UI — Edit Cues stays quick with a long subtitle, and a video keeps its place when you choose another
   of its subtitles.** The table of cues draws only the rows near the screen, so opening it, scrolling,
   typing, and the first edit no longer take longer the more cues a subtitle has. The buttons, the keys,

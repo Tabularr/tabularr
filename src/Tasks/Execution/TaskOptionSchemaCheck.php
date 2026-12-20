@@ -26,9 +26,11 @@ final class TaskOptionSchemaCheck
     /**
      * The checkbox labels of more than four words, which a fifth word keeps from saying something
      * else. Convert Videos to MKV would say that Edit Tracks converts every video it edits, where
-     * it converts only those whose container cannot hold the edit.
+     * it converts only those whose container cannot hold the edit. Split Evenly would say that Split
+     * Multi-Episode Files splits every file into equal parts, where it does so only for a file in
+     * which it finds no break between the episodes.
      */
-    private const array LONGER_LABELS = ['Convert Unsupported Videos to MKV'];
+    private const array LONGER_LABELS = ['Convert Unsupported Videos to MKV', 'Split Evenly When No Break Is Found'];
 
     /** The verbs a checkbox label may start with. */
     public const array CHECKBOX_VERBS = [

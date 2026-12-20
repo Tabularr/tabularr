@@ -1129,7 +1129,7 @@ class TaskFileHistoryRepository
 
     /**
      * Whether the last run that left a timeline for library file `$mediaFileId` skipped it, as a
-     * split skips a file whose cut nothing confirms, which the file menu's Episode Cuts asks.
+     * split skips a file in which it finds no break, which the file menu's Episode Cuts asks.
      *
      * @return Result<bool>
      */
