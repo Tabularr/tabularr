@@ -1028,7 +1028,7 @@ class WatchPutBackService
             if ($accounts->isFailure() || $accounts->getValue()->accounts === []) {
                 continue;
             }
-            $mapper = new PathMapper($connection->pathMappings);
+            $mapper = (new PathMapper($connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
             $seriesIds = array_values(array_unique([
                 ...array_diff($save->seriesIds, $part->without),
                 ...$this->seriesAtTitles($history, $connection, $baseUrl, $accounts->getValue()->accounts, $contents->titlePaths, $mapper),
