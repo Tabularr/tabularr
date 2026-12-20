@@ -120,6 +120,62 @@ final class MoveFilesTest extends TestCase
     }
 
     /**
+     * A disk that ignores letter case, as NTFS and APFS do, answers the new spelling of a folder
+     * from the old one, so the folder itself is renamed once. Every file in it goes along, an
+     * untracked cover too, nothing warns of a folder left behind, Servarr hears one title folder
+     * change, and the Undo puts the old spelling back.
+     */
+    public function testRenamingAFolderInLetterCaseAloneRenamesTheFolder(): void
+    {
+        $root = PathNormalizer::normalize($this->tmp);
+        $first = PathNormalizer::normalize($this->makeFile('Show Name/Season 01/e1.mkv'));
+        $second = PathNormalizer::normalize($this->makeFile('Show Name/Season 01/e2.mkv'));
+        $this->makeFile('Show Name/cover.jpg');
+        if (!is_dir($root . '/SHOW name')) {
+            self::markTestSkipped('The disk the tests run on tells letter case apart.');
+        }
+        $this->seedLinkRename($root . '/Show Name', $root . '/SHOW name', ['Season 01/e1.mkv', 'Season 01/e2.mkv'], update: true);
+        $servarrProcessor = $this->createMock(ServarrProcessor::class);
+        $servarrProcessor->expects(self::once())->method('syncTitleFolderPath')->with($root . '/Show Name', $root . '/SHOW name', true)->willReturn(true);
+        $logger = new SpyLogger();
+        $task = $this->task(logger: $logger, servarrProcessor: $servarrProcessor);
+
+        $outcomes = [$task->processItem($this->taskRunFile($first)), $task->processItem($this->taskRunFile($second))];
+        $task->afterRun();
+
+        foreach ($outcomes as $result) {
+            self::assertTrue($result->isSuccess(), $result->getMessage());
+            self::assertSame('Renamed the folder to SHOW name/Season 01', $result->getValue()->report?->summary);
+        }
+        self::assertContains('SHOW name', (array) scandir($root));
+        self::assertNotContains('Show Name', (array) scandir($root));
+        self::assertFileExists($root . '/SHOW name/cover.jpg');
+        self::assertSame($root . '/SHOW name/Season 01/e2.mkv', PathNormalizer::normalize($this->registry->destinationFor($second, '')));
+        self::assertSame([], $logger->messagesAt(LogLevel::Warning));
+
+        $this->seedLinkRename($root . '/SHOW name', $root . '/Show Name', ['Season 01/e1.mkv', 'Season 01/e2.mkv']);
+        $undo = $this->task();
+        self::assertTrue($undo->processItem($this->taskRunFile($root . '/SHOW name/Season 01/e1.mkv'))->isSuccess());
+        self::assertContains('Show Name', (array) scandir($root));
+    }
+
+    public function testADryRunOfACaseOnlyFolderRenameSaysItWouldRenameTheFolder(): void
+    {
+        $root = PathNormalizer::normalize($this->tmp);
+        $file = PathNormalizer::normalize($this->makeFile('Show Name/e1.mkv'));
+        if (!is_dir($root . '/SHOW name')) {
+            self::markTestSkipped('The disk the tests run on tells letter case apart.');
+        }
+        $this->seedLinkRename($root . '/Show Name', $root . '/SHOW name', ['e1.mkv']);
+
+        $result = $this->task(dryRun: true)->processItem($this->taskRunFile($file));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame('Would rename the folder to SHOW name', $result->getValue()->report?->summary);
+        self::assertContains('Show Name', (array) scandir($root));
+    }
+
+    /**
      * Renaming a real title folder carries a linked season with it, as a rename of the whole
      * folder would. The season's files stay in the target, the real file moves, the old folder
      * is pruned and Servarr hears one title folder change.

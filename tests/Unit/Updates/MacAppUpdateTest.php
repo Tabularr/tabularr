@@ -74,6 +74,16 @@ final class MacAppUpdateTest extends TestCase
         self::assertFalse($this->update()->isInstalled());
     }
 
+    /** The copy's record is written when the app opens, so an app moved since is found by its numbers. */
+    public function testAnAppThatWasMovedOrRenamedIsStillTheOneToReplace(): void
+    {
+        mkdir($this->root . '/vol/16777220/1234/Contents', 0o777, true);
+        rename($this->app, $this->root . '/Applications/Renamed.app');
+
+        self::assertSame($this->root . '/vol/16777220/1234', $this->update()->appFolder());
+        self::assertTrue($this->update()->isInstalled());
+    }
+
     public function testACopyWithoutTheScriptCannotUpdate(): void
     {
         unlink($this->program . '/deploy/macos/update-app.sh');
@@ -96,6 +106,6 @@ final class MacAppUpdateTest extends TestCase
 
     private function update(bool $macApp = true): MacAppUpdate
     {
-        return new MacAppUpdate($this->program, $macApp);
+        return new MacAppUpdate($this->program, $macApp, $this->root . '/vol');
     }
 }

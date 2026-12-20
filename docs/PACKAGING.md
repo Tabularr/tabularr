@@ -2347,8 +2347,10 @@ check someone pressed for ends red.
   whose app is not signed by the installed app's Developer ID team, fails
   `codesign --verify --deep --strict` against that team, is not accepted by `spctl` as notarized,
   or carries another version than the feed named. Then it copies the new app beside the old one,
-  quits the window, swaps the two folders, and opens the new app, whose first open copies its
-  server and registers the agent again. An app with no Developer ID signature, such as a local
+  checks the copy's signature too, because `ditto` can leave out the files a nearly full disk has no
+  room for and still answer 0, quits the window, swaps the two folders in one step, and opens the new app, whose first open copies
+  its server and registers the agent again. An app that was moved or renamed since it opened is found
+  by the inode `app-location` holds. An app with no Developer ID signature, such as a local
   build, is refused, because there is nothing to compare with.
 - The `updates.state.*` rows are on the settings bundle's non-portable list.
 

@@ -105,8 +105,6 @@ class RenamedNameFitter
             $listing?->remember($directory, $names);
         }
         $videoName = basename($videoPath);
-        $stemLength = strlen(SidecarFiles::stem($videoName));
-
-        return array_map(static fn(string $name): string => substr($name, $stemLength), SidecarFiles::sidecarNames($videoName, $names, SidecarFiles::ignoresCase($directory, $names)));
+        return array_map(static fn(string $name): string => SidecarFiles::remainder($name, $videoName), SidecarFiles::sidecarNames($videoName, $names, SidecarFiles::ignoresCase($directory, $names)));
     }
 }

@@ -312,7 +312,7 @@ final class HlsSessionManager
         $cues = $read?->isSuccess() === true ? $read->getValue()?->cueSeconds() ?? [] : [];
         $first = $cues[0] ?? ($isMatroska ? $this->firstVideoBlock($realFilePath) : null);
 
-        return new HlsInput($isMatroska, $first !== null ? $first - $source->shift() : 0.0, $source->shift(), $source->videoTrack);
+        return new HlsInput($isMatroska, $first !== null ? $first - $source->shift() : 0.0, $source->shift(), $source->videoTrack, $source->parametersApart);
     }
 
     /** The time in seconds of a Matroska file's first video block, or null when no video block can be read. */

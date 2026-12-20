@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Library\Watch;
 
 use App\Core\Platform\HostPlatform;
+use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\SystemMonotonicClock;
 use App\Tools\Provisioning\HostPackage;
 use App\Tools\Provisioning\HostPackageManager;
 
@@ -33,13 +35,21 @@ use App\Tools\Provisioning\HostPackageManager;
  * Windows still drives a Linux or Docker deployment. This class reports only whether the
  * running server can act on it.
  *
- * It has no dependency and no state beyond a memo of each host-immutable probe, so it is safe
- * as a shared singleton and simple to unit-test.
+ * It has no state beyond a memo of each probe, so it is safe as a shared singleton and simple to
+ * unit-test. A tool that was found is remembered for the process, and a missing one for
+ * {@see self::MISSING_TOOL_SECONDS} alone, because a person installs it, as the reason says,
+ * while the runner and the web server go on.
  */
 class WatcherCapability
 {
-    /** The lazy memo of the inotifywait lookup, which is host-immutable rather than config. */
-    private ?bool $inotifyWaitAvailable = null;
+    /** How long a missing tool is taken for missing before `PATH` is searched again. */
+    public const int MISSING_TOOL_SECONDS = 60;
+
+    /** Whether the watcher's tool of this host was found, or null when it was not looked for yet. */
+    private ?bool $toolAvailable = null;
+
+    /** The monotonic time of that look. */
+    private float $toolLookedForAt = 0.0;
 
     private readonly HostPlatform $platform;
 
@@ -52,11 +62,10 @@ class WatcherCapability
     /** @var (\Closure(): bool)|null Test seam: overrides the real Windows binding probe. */
     private readonly ?\Closure $windowsBindingProbe;
 
-    /** The lazy memo of the fswatch lookup on macOS. */
-    private ?bool $fswatchAvailable = null;
-
     /** @var (\Closure(): bool)|null Test seam: overrides the real fswatch PATH probe. */
     private readonly ?\Closure $fswatchProbe;
+
+    private readonly MonotonicClock $clock;
 
     /** Read only when a reason names the install commands, which on Windows never happens. */
     private ?HostPackageManager $packageManager;
@@ -76,7 +85,9 @@ class WatcherCapability
         ?HostPackageManager $packageManager = null,
         ?\Closure $windowsBindingProbe = null,
         ?\Closure $fswatchProbe = null,
+        ?MonotonicClock $clock = null,
     ) {
+        $this->clock = $clock ?? new SystemMonotonicClock();
         $this->platform = $platform ?? HostPlatform::current();
         $this->inotifyWaitProbe = $inotifyWaitProbe;
         $this->packageManager = $packageManager;
@@ -195,34 +206,31 @@ class WatcherCapability
 
     private function hasFswatch(): bool
     {
-        if ($this->fswatchAvailable !== null) {
-            return $this->fswatchAvailable;
-        }
-        if ($this->fswatchProbe !== null) {
-            return $this->fswatchAvailable = ($this->fswatchProbe)();
-        }
-        $found = shell_exec('command -v fswatch 2>/dev/null');
-
-        return $this->fswatchAvailable = is_string($found) && trim($found) !== '';
+        return $this->findTool($this->fswatchProbe ?? static fn(): bool => trim((string) shell_exec('command -v fswatch 2>/dev/null')) !== '');
     }
 
     private function hasInotifyWait(): bool
     {
-        if ($this->inotifyWaitAvailable !== null) {
-            return $this->inotifyWaitAvailable;
-        }
         // Only reached on Linux in practice, because isSupported() and unsupportedReason()
         // gate on isLinux() first, and the guard keeps a probe from shelling out on Windows.
-        if (!$this->isLinux()) {
-            $this->inotifyWaitAvailable = false;
-            return false;
+        return $this->isLinux()
+            && $this->findTool($this->inotifyWaitProbe ?? static fn(): bool => trim((string) shell_exec('command -v inotifywait 2>/dev/null')) !== '');
+    }
+
+    /**
+     * The remembered answer about this host's one watcher tool, or a new look.
+     *
+     * @param \Closure(): bool $look
+     */
+    private function findTool(\Closure $look): bool
+    {
+        if ($this->toolAvailable === true
+            || ($this->toolAvailable === false && $this->clock->now() - $this->toolLookedForAt < self::MISSING_TOOL_SECONDS)) {
+            return $this->toolAvailable;
         }
-        if ($this->inotifyWaitProbe !== null) {
-            $this->inotifyWaitAvailable = ($this->inotifyWaitProbe)();
-            return $this->inotifyWaitAvailable;
-        }
-        $found = shell_exec('command -v inotifywait 2>/dev/null');
-        $this->inotifyWaitAvailable = is_string($found) && trim($found) !== '';
-        return $this->inotifyWaitAvailable;
+        $this->toolAvailable = $look();
+        $this->toolLookedForAt = $this->clock->now();
+
+        return $this->toolAvailable;
     }
 }

@@ -18,11 +18,14 @@ final readonly class HlsInput
      * @param float $shift the seconds taken off every time of the file, {@see SourceFacts::shift()}
      * @param int|null $videoTrack which video track is played, counted among the file's video
      *     tracks, or null when none is and the file plays its sound alone
+     * @param bool $parametersApart whether the played track is H.264 whose decoding parameters the
+     *     file holds apart from the pictures, {@see SourceFacts::$parametersApart}
      */
     public function __construct(
         public bool $isMatroska = false,
         public float $firstKeyframe = 0.0,
         public float $shift = 0.0,
         public ?int $videoTrack = 0,
+        public bool $parametersApart = false,
     ) {}
 }
