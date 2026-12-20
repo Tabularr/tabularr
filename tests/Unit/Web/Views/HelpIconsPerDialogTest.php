@@ -40,6 +40,7 @@ final class HelpIconsPerDialogTest extends TestCase
         'partials/ctx-dialog-release-info.php' => 'The release states below.',
         'partials/ctx-dialog-trash.php' => 'The Delete states below.',
         'partials/media-table/column-builder-modal.php' => 'One icon in the head of the column of sort buttons.',
+        'partials/settings/status/health.php' => 'A list, with one icon after the message of an issue that carries help.',
         'partials/trash-table.php' => 'A table, with one icon on a row whose copy is missing.',
     ];
 

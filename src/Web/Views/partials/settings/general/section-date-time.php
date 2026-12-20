@@ -5,7 +5,8 @@ use App\Config\SettingsRegistry;
 use App\Core\Utils\Cast;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Callout;
-use App\Web\Presenters\OptionLines;
+use App\Web\Presenters\OptionName;
+use App\Web\Presenters\SettingsDropdown;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -27,19 +28,15 @@ use App\Web\Presenters\ViewEscape;
         <div class="settings-row">
             <div class="settings-row-key">
                 <strong>Time Display</strong>
-                <span class="settings-row-desc"><?= OptionLines::html('Times across Tabularr show in this form. Pointing at most times shows the other form in a tooltip: the absolute time under Relative, and the relative time under the other choices.', [
-                    'Relative' => 'shows 3 hours ago.',
-                    'Absolute' => 'shows 2026-05-31 14:22:00.',
-                    'Local Format' => 'shows May 31, 2026, 2:22 PM, written in the language of your browser.',
-                ]) ?></span>
+                <span class="settings-row-desc">Times across Tabularr show in this form. Pointing at most times shows the other form in a tooltip: the absolute time under <?= OptionName::html('Relative') ?>, and the relative time under the other choices.</span>
             </div>
             <div class="settings-row-value">
-                <div data-combo="<?= ViewEscape::jsonAttribute([
+                <div data-combo="<?= SettingsDropdown::attribute([
                     "name" => "general.date_format",
                     "options" => [
-                        ["value" => "relative", "label" => "Relative"],
-                        ["value" => "iso", "label" => "Absolute"],
-                        ["value" => "locale", "label" => "Local Format"],
+                        ["value" => "relative", "label" => "Relative", "description" => 'Shows 3 hours ago.'],
+                        ["value" => "iso", "label" => "Absolute", "description" => 'Shows 2026-05-31 14:22:00.'],
+                        ["value" => "locale", "label" => "Local Format", "description" => 'Shows May 31, 2026, 2:22 PM, written in the language of your browser.'],
                     ],
                     "value" => Cast::toString($val('general.date_format') ?? $def('general.date_format')),
                 ]) ?>"></div>
@@ -52,7 +49,7 @@ use App\Web\Presenters\ViewEscape;
                 <span class="settings-row-desc">Absolute timestamps and schedules use this timezone, and stored data stays in UTC. <span class="option-name">Automatic</span> uses this server's timezone, so every viewer sees the same times.</span>
             </div>
             <div class="settings-row-value settings-row-value--stack">
-                <div data-combo="<?= ViewEscape::jsonAttribute([
+                <div data-combo="<?= SettingsDropdown::attribute([
                     "name" => "general.timezone",
                     "options" => $timezoneOptions,
                     "value" => $storedTimezone,

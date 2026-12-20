@@ -24,7 +24,7 @@ lookup spent on: samples, extras, artwork folders. Those are two different decis
 there are two tiers. Each tier is settled the same way: an only-list of extensions narrows
 first, then the exclusions apply on top.
 
-|  | Tier A, Indexing Scope | Tier B, Metadata Enrichment |
+|  | Tier A, Indexing Scope | Tier B, MediaInfo and Matching |
 |---|---|---|
 | Only-list key | `library.index.only_extensions` | `library.enrich.only_extensions` |
 | Exclude keys | `library.exclude.ignore_extensions`, `library.exclude.ignore_patterns` | `library.exclude.no_enrich_extensions`, `library.exclude.no_enrich_patterns` |

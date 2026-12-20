@@ -93,7 +93,13 @@ installs the package again, because the command that installs it does nothing fo
 A `HealthIssue` is one fault phrased for the person who has to fix it: a stable `key` such
 as `tool.ffmpeg`, a `HealthSeverity`, a title, a message saying what
 breaks and how to fix it, and an optional link to where the fix is made. A link to another
-site, such as a release's notes, opens in a new tab, and the row's title and icon say so.
+site, such as a release's notes, opens in a new tab, and the row's title and icon say so. An
+issue may carry `help`, sentences that answer what a person may ask about it, such as what fails
+until a connection answers again, under a `helpTitle`, which Settings → Status opens from a help
+icon after the message, so the message holds only the fault. The unavailable connections row is
+one: its title names the connections, the first three and a count of the rest, its message is one
+sentence of when each stopped answering, and what each check found stays on Settings →
+Connections, which its link opens.
 
 A third severity, reminder, names a choice a person may keep on purpose, such as no password
 on a trusted network or an older release while a newer one is out. It is no problem, so the topbar badge counts the problems alone and names

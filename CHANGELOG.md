@@ -646,6 +646,25 @@ All notable changes to this project are documented here. The format follows
   expected to respond.", or what a page was doing for you, such as "Starting the video player took
   longer than expected." What nobody waits for, such as the request a closed player leaves behind,
   stays in the log and is no longer an event.
+- **Settings — A dropdown on a Settings page says what each option does in its open menu, and its
+  default option shows Default.** Time Display, Long Name Handling, Wrap, Default View Mode, Folder
+  Row Style, Working File Location, and Update Channel describe each option under its name, as
+  Detailed MediaInfo did, and the settings search still finds a row by those words. Long Name
+  Handling's Automatic says what it picks on this computer. The default option of every Settings
+  dropdown shows a Default badge, on the line of the option's name, so Detailed MediaInfo's
+  Automatic shows Default in place of Recommended.
+- **Settings — The Health row of Status names the connections that do not answer.** It reads
+  "Lidarr and Bazarr are unavailable" with one sentence of when each stopped answering, and a help
+  icon says what fails until they answer. What each check found stays on Settings → Connections.
+- **Settings — Copy Formats from Sonarr and Copy Formats from Radarr stand at the top of Naming
+  Formats.** They were Pull Sonarr and Pull Radarr on the first format of each, and the section now
+  says what a format with Automatic checked does.
+- **Settings — The Metadata Enrichment section of Scanning is MediaInfo and Matching**, because it
+  decides which files MediaInfo reads and which Tabularr matches. Auto-Expand Columns and Title
+  Folder Auto-Expand Depth take a capital E, the Media Panel section says the panel opens above the
+  table, and the Updates card puts the sentence about a build newer than the newest release on a
+  line of its own.
+
 - **UI — A message about a task, a setting, or a page draws the names it holds as names.** A
   reason on a run's row and in the Task Monitor, an Events message, a health issue, a callout, a
   task's description in Run Task and in File History, an option's description, the list of a
@@ -1296,6 +1315,19 @@ All notable changes to this project are documented here. The format follows
   macOS, Tabularr waited a fixed 200 ms after it asked FFmpeg to stop, and then deleted the converted
   parts of the video, 2 GB for a large film, before it answered. It now waits only until FFmpeg has
   ended and deletes the parts afterwards.
+- **Connections — Jellyfin and Emby hear of a renamed file in a series whose season folder is a
+  library of its own.** A Jellyfin or Emby library whose own folder lies inside a series' folder,
+  such as a library over one season folder, kept Tabularr from sending either server the library
+  scan of that series' folder, so a rename of the series' files reached neither server and Restore
+  Watch History After Renames waited 30 minutes for them. Tabularr now sends the library scan of a
+  series folder that holds another library's folder, which these servers read as that one series,
+  and leaves out only a library scan of a library's own folder.
+- **Connections — A change in a Jellyfin or Emby library's own folder no longer scans a library inside
+  it.** When a run renamed a series folder directly in a library's own folder, Tabularr sent a library
+  scan of the whole library to every library whose folder lies inside that folder too, such as a
+  library over another series' season folder, which the run did not touch. It now sends that scan
+  only to the libraries whose own folder it is, and a renamed series folder that holds another
+  library's folder goes to the library that holds the series.
 - **Deploy — On Windows, a start of Tabularr no longer waits up to 12 seconds on a network that
   drops requests.** Each start reads which root certificates Windows trusts, and when Windows' own
   lists of trusted and distrusted roots were out of date, that read waited for Windows to fetch new

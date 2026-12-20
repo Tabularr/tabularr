@@ -5,8 +5,8 @@ use App\Core\Utils\Cast;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
-use App\Web\Presenters\OptionLines;
 use App\Web\Presenters\SettingsDefaultHint;
+use App\Web\Presenters\SettingsDropdown;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -39,17 +39,14 @@ $tempDirHint = SettingsDefaultHint::of(
         <div class="settings-row">
             <div class="settings-row-key">
                 <strong>Working File Location</strong>
-                <span class="settings-row-desc"><?= OptionLines::html('A finished file is written here before it replaces the original.', [
-                    'Beside the File' => 'writes the output into a .tmp folder next to the file being processed, so the finished result is renamed into place.',
-                    'Custom Folder' => 'is as fast only when it is on the same drive as the library.',
-                ]) ?></span>
+                <span class="settings-row-desc">A finished file is written here before it replaces the original.</span>
             </div>
             <div class="settings-row-value settings-row-value--stack">
-                <div id="temp-placement" data-combo="<?= ViewEscape::jsonAttribute([
+                <div id="temp-placement" data-combo="<?= SettingsDropdown::attribute([
                         "name" => "temp_placement",
                         "options" => [
-                                ["value" => "beside", "label" => "Beside the File"],
-                                ["value" => "custom", "label" => "Custom Folder"],
+                                ["value" => "beside", "label" => "Beside the File", "description" => 'Writes the output into a .tmp folder next to the file being processed, so the finished result is renamed into place.'],
+                                ["value" => "custom", "label" => "Custom Folder", "description" => 'Writes the output into a folder you choose, which is as fast only when it is on the same drive as the library.'],
                         ],
                         "value" => $placement,
                 ]) ?>"></div>

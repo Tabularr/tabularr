@@ -146,17 +146,43 @@ final class JellyfinFamilyNotifyClientTest extends TestCase
     }
 
     /**
-     * A title folder that holds a library's own folder, as a series whose season folder is a library
-     * of its own, is left out by the library folder guard, so the client builds no request for it and
-     * the work that asked does not count it as sent, as on lab guest 1558, where Restore Watch History
-     * After Renames wrote that it asked Jellyfin for a library scan that was never sent (806).
+     * A title folder that holds another library's own folder, as a series whose season folder is a
+     * library of its own, is sent at once, because Jellyfin and Emby read such a folder as that one
+     * title (Jellyfin 10.11.11 and Emby 4.9.5 on lab guest 1558, 806), so a rename of the series'
+     * files reaches the server.
      */
-    public function testATitleFolderThatHoldsALibrarysFolderIsNoRequest(): void
+    public function testATitleFolderThatHoldsAnotherLibrarysFolderIsSent(): void
     {
         $api = $this->createMock(JellyfinFamilyApiClient::class);
         $api->method('getLibraries')->willReturn(Result::successWithArray([
             ['Name' => 'TV', 'Locations' => ['/srv/tv']],
             ['Name' => 'Season', 'Locations' => ['/srv/tv/Show/Season 01']],
+        ]));
+        $api->expects(self::once())->method('notifyLibraryUpdates')
+            ->with('http://emby', 'token', [['path' => '/srv/tv/Show', 'type' => MediaServerUpdateType::Modified]])
+            ->willReturn(Result::success());
+
+        $requests = $this->client($api)->requests($this->connection(), 'http://emby', [
+            ['path' => '/srv/tv/Show', 'type' => MediaServerUpdateType::Modified, 'held' => 'series'],
+        ], MediaServerSender::FollowUpRead);
+
+        self::assertCount(1, $requests->now);
+        self::assertSame([], $requests->atRunEnd);
+        $requests->now[0]();
+    }
+
+    /**
+     * A title folder that is a library's own folder too, as a library over one series' folder, is
+     * left out by the library folder guard, so the client builds no request for it and the work that
+     * asked does not count it as sent, as on lab guest 1558, where Restore Watch History After Renames
+     * wrote that it asked Jellyfin for a library scan that was never sent (806).
+     */
+    public function testATitleFolderThatIsALibrarysOwnFolderIsNoRequest(): void
+    {
+        $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getLibraries')->willReturn(Result::successWithArray([
+            ['Name' => 'TV', 'Locations' => ['/srv/tv']],
+            ['Name' => 'One Show', 'Locations' => ['/srv/tv/Show/']],
         ]));
         $api->expects(self::never())->method('notifyLibraryUpdates');
 
@@ -166,6 +192,70 @@ final class JellyfinFamilyNotifyClientTest extends TestCase
 
         self::assertSame([[], []], [$requests->now, $requests->atRunEnd]);
         self::assertCount(1, array_filter($this->logger->messagesAt(LogLevel::Info), static fn(string $message): bool => str_contains($message, 'was not asked to scan /srv/tv/Show')));
+    }
+
+    /**
+     * A folder above every library that holds a library's folder lies in no library, so the server
+     * holds no title there to read and the guard leaves it out.
+     */
+    public function testAFolderAboveEveryLibraryThatHoldsOneIsNoRequest(): void
+    {
+        $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getLibraries')->willReturn(Result::successWithArray([['Name' => 'TV', 'Locations' => ['/srv/tv']]]));
+        $api->expects(self::never())->method('notifyLibraryUpdates');
+
+        $requests = $this->client($api)->requests($this->connection(), 'http://emby', [
+            ['path' => '/srv', 'type' => MediaServerUpdateType::Modified, 'held' => 'series'],
+        ], MediaServerSender::FollowUpRead);
+
+        self::assertSame([[], []], [$requests->now, $requests->atRunEnd]);
+    }
+
+    /**
+     * A change in a library's own folder, such as a series folder renamed in it, is sent as one
+     * library scan of that whole library at the end of the run, and none of a library whose folder
+     * lies inside it, such as a library over another series' season folder, because the change lies
+     * in the outer library alone (806 on lab guest 1558 saw Jellyfin and Emby scan Firefly's
+     * "Season 1" for a rename of another series' folder).
+     */
+    public function testAChangeInALibrarysOwnFolderScansNoLibraryInsideIt(): void
+    {
+        $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getLibraries')->willReturn(Result::successWithArray([
+            ['Name' => 'TV', 'Locations' => ['/srv/tv']],
+            ['Name' => 'TV DVD', 'Locations' => ['/srv/tv/']],
+            ['Name' => 'Season', 'Locations' => ['/srv/tv/Firefly/Season 01']],
+        ]));
+        $api->expects(self::never())->method('notifyLibraryUpdates');
+
+        $requests = $this->client($api)->requests($this->connection(), 'http://emby', [
+            ['path' => '/srv/tv', 'type' => MediaServerUpdateType::Deleted, 'left' => [['from' => '/srv/tv/Old', 'to' => ['/srv/tv/New']]]],
+            ['path' => '/srv/tv/New', 'type' => MediaServerUpdateType::Created, 'arrived' => true],
+        ], MediaServerSender::MoveOrRename);
+
+        self::assertSame([], $requests->now);
+        self::assertSame(["library\0/srv/tv", "library\0/srv/tv/"], array_keys($requests->atRunEnd));
+    }
+
+    /**
+     * A renamed title folder that holds another library's folder is reached through the library that
+     * holds it, never through the library inside it.
+     */
+    public function testARenamedTitleFolderThatHoldsALibraryIsReachedThroughTheLibraryHoldingIt(): void
+    {
+        $api = $this->createMock(JellyfinFamilyApiClient::class);
+        $api->method('getLibraries')->willReturn(Result::successWithArray([
+            ['Name' => 'TV', 'Locations' => ['/srv/tv']],
+            ['Name' => 'Season', 'Locations' => ['/srv/tv/Firefly/Season 01']],
+        ]));
+        $api->expects(self::never())->method('notifyLibraryUpdates');
+
+        $requests = $this->client($api)->requests($this->connection(), 'http://emby', [
+            ['path' => '/srv/tv/Firefly', 'type' => MediaServerUpdateType::Created, 'arrived' => true],
+        ], MediaServerSender::MoveOrRename);
+
+        self::assertSame([], $requests->now);
+        self::assertSame(["library\0/srv/tv"], array_keys($requests->atRunEnd));
     }
 
     /** A rescan a person asked for is sent as it is, without a read of the libraries. */

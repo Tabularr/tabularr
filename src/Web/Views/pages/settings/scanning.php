@@ -58,7 +58,7 @@ $showAdvancedSettings = (bool) ($showAdvancedSettings ?? false);
 
 $shellSections = [
     'indexing'                  => ['title' => 'Indexing Scope', 'icon' => Icon::Search->glyph(), 'description' => 'Which files enter the library.'],
-    'enrichment'                => ['title' => 'Metadata Enrichment', 'icon' => Icon::AutomaticRule->glyph(), 'description' => 'Which indexed files MediaInfo reads and Tabularr matches to your media managers and media servers, and when a file gets its ' . OptionName::html('Detailed MediaInfo') . '.'],
+    'enrichment'                => ['title' => 'MediaInfo and Matching', 'icon' => Icon::AutomaticRule->glyph(), 'description' => 'Which indexed files MediaInfo reads and Tabularr matches to your media managers and media servers, and when a file gets its ' . OptionName::html('Detailed MediaInfo') . '.'],
     'extension-groups'          => ['title' => 'Extension Groups', 'icon' => Icon::Workspace->glyph(), 'description' => 'Named extension lists, written as @name in the fields above. A built-in group can be overridden.', 'help' => HelpSubject::ExtensionGroups->topic()],
     'new-paths'                 => ['title' => 'New Library Paths', 'icon' => Icon::NfoFiles, 'description' => 'What a scan reads in each library path you add from now on. A path keeps its own setting once it is added, and the ' . OptionName::html('Libraries') . ' page shows it.'],
     'nfo-writing'               => ['title' => 'NFO Files', 'icon' => Icon::NfoFiles, 'description' => 'Whether Tabularr may change NFO files, or only read them.'],

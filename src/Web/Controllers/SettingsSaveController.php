@@ -1195,7 +1195,7 @@ final class SettingsSaveController
     {
         $patternKeys = [
             'library.exclude.ignore_patterns'    => 'Indexing Scope',
-            'library.exclude.no_enrich_patterns' => 'Metadata Enrichment',
+            'library.exclude.no_enrich_patterns' => 'MediaInfo and Matching',
         ];
 
         foreach ($patternKeys as $key => $label) {
@@ -1235,8 +1235,8 @@ final class SettingsSaveController
         $extensionKeys = [
             'library.index.only_extensions'        => ['Indexing Scope', 'Only These Extensions'],
             'library.exclude.ignore_extensions'    => ['Indexing Scope', 'Exclude Extensions'],
-            'library.enrich.only_extensions'       => ['Metadata Enrichment', 'Only These Extensions'],
-            'library.exclude.no_enrich_extensions' => ['Metadata Enrichment', 'Exclude Extensions'],
+            'library.enrich.only_extensions'       => ['MediaInfo and Matching', 'Only These Extensions'],
+            'library.exclude.no_enrich_extensions' => ['MediaInfo and Matching', 'Exclude Extensions'],
         ];
 
         $groups = null;

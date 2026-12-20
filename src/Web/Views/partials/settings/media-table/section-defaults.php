@@ -3,10 +3,9 @@ declare(strict_types=1);
 
 use App\Core\Utils\Cast;
 use App\MediaTable\Fields\MediaTableMetadata;
-use App\MediaTable\Presets\MediaControlRegistry;
 use App\Web\Presenters\DefaultSortFields;
-use App\Web\Presenters\OptionLines;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\SettingsDropdown;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -33,7 +32,7 @@ use App\Web\Presenters\ViewEscape;
             </div>
             <div class="settings-row-value">
                 <?php $current = ViewEscape::escape($val('ui.default_sort_field') ?? $def('ui.default_sort_field')); ?>
-                <div data-combo="<?= ViewEscape::jsonAttribute(["name" => "ui.default_sort_field", "options" => DefaultSortFields::options(), "value" => $current]) ?>"></div>
+                <div data-combo="<?= SettingsDropdown::attribute(["name" => "ui.default_sort_field", "options" => DefaultSortFields::options(), "value" => $current]) ?>"></div>
             </div>
         </div>
 
@@ -44,35 +43,39 @@ use App\Web\Presenters\ViewEscape;
             </div>
             <div class="settings-row-value">
                 <?php $current = ViewEscape::escape($val('ui.default_sort_direction') ?? $def('ui.default_sort_direction')); ?>
-                <div data-combo="<?= ViewEscape::jsonAttribute(["name" => "ui.default_sort_direction", "options" => [["value" => "asc", "label" => "Ascending"], ["value" => "desc", "label" => "Descending"]], "value" => $current]) ?>"></div>
+                <div data-combo="<?= SettingsDropdown::attribute(["name" => "ui.default_sort_direction", "options" => [["value" => "asc", "label" => "Ascending"], ["value" => "desc", "label" => "Descending"]], "value" => $current]) ?>"></div>
             </div>
         </div>
 
         <div class="settings-row">
             <div class="settings-row-key">
                 <strong>Default Panel Visibility</strong>
-                <span class="settings-row-desc">The media panel is shown or hidden when the <?= OptionName::html('Media Table') ?> opens. <span class="option-name">Last Used</span> remembers your last choice across sessions.</span>
+                <span class="settings-row-desc">The media panel is shown or hidden when the <?= OptionName::html('Media Table') ?> opens. <?= OptionName::html('Last Used') ?> remembers your last choice across sessions.</span>
             </div>
             <div class="settings-row-value">
                 <?php $current = ViewEscape::escape($val('ui.default_header_visibility') ?? $def('ui.default_header_visibility')); ?>
-                <div data-combo="<?= ViewEscape::jsonAttribute(["name" => "ui.default_header_visibility", "options" => [["value" => "last_used", "label" => "Last Used", "optClass" => "combobox-option--sentinel"], ["value" => "show", "label" => "Show"], ["value" => "hide", "label" => "Hide"]], "value" => $current]) ?>"></div>
+                <div data-combo="<?= SettingsDropdown::attribute(["name" => "ui.default_header_visibility", "options" => [["value" => "last_used", "label" => "Last Used", "optClass" => "combobox-option--sentinel"], ["value" => "show", "label" => "Show"], ["value" => "hide", "label" => "Hide"]], "value" => $current]) ?>"></div>
             </div>
         </div>
 
         <div class="settings-row">
             <div class="settings-row-key">
                 <strong>Default View Mode</strong>
-                <span class="settings-row-desc"><?= OptionLines::html('The Media Table opens in this view.', [
-                    'Last Used' => 'remembers your last choice across sessions.',
-                    'Flat View' => 'shows every file in one list.',
-                    'Folder View' => 'groups the files under their folders.',
-                    'Tree View' => 'shows the folder hierarchy.',
-                    'Posters View' => 'shows each title as a poster.',
-                ]) ?></span>
+                <span class="settings-row-desc">The <?= OptionName::html('Media Table') ?> opens in this view.</span>
             </div>
             <div class="settings-row-value">
                 <?php $current = ViewEscape::escape($val('ui.default_view_mode') ?? $def('ui.default_view_mode')); ?>
-                <div data-combo="<?= ViewEscape::jsonAttribute(["name" => "ui.default_view_mode", "options" => [["value" => "last_used", "label" => "Last Used", "optClass" => "combobox-option--sentinel"], ...array_map(static fn(string $view, string $label): array => ["value" => $view, "label" => $label], array_keys(MediaControlRegistry::VIEWS), MediaControlRegistry::VIEWS)], "value" => $current]) ?>"></div>
+                <div data-combo="<?= SettingsDropdown::attribute([
+                    "name" => "ui.default_view_mode",
+                    "options" => [
+                        ["value" => "last_used", "label" => "Last Used", "description" => 'Remembers your last choice across sessions.', "optClass" => "combobox-option--sentinel"],
+                        ["value" => "flat", "label" => "Flat View", "description" => 'Shows every file in one list.'],
+                        ["value" => "folder", "label" => "Folder View", "description" => 'Groups the files under their folders.'],
+                        ["value" => "tree", "label" => "Tree View", "description" => 'Shows the folder hierarchy.'],
+                        ["value" => "posters", "label" => "Posters View", "description" => 'Shows each title as a poster.'],
+                    ],
+                    "value" => $current,
+                ]) ?>"></div>
             </div>
         </div>
 
@@ -114,14 +117,10 @@ use App\Web\Presenters\ViewEscape;
         <div class="settings-row">
             <div class="settings-row-key">
                 <strong>Default Style Presets</strong>
-                <span class="settings-row-desc"><?= OptionLines::html('These style presets are on when the Media Table opens.', [
-                    'All Styles' => 'turns on every preset that is not hidden.',
-                    'Last Used' => 'remembers your last selection.',
-                    'None' => 'starts with no styles applied.',
-                ]) ?></span>
+                <span class="settings-row-desc">These style presets are on when the <?= OptionName::html('Media Table') ?> opens. <?= OptionName::html('All Styles') ?> turns on every preset that is not hidden, and <?= OptionName::html('Last Used') ?> remembers your last selection.</span>
             </div>
             <div class="settings-row-value">
-                <div data-combo="<?= ViewEscape::jsonAttribute([
+                <div data-combo="<?= SettingsDropdown::attribute([
                     "name" => "ui.default_style_presets",
                     "options" => $styleOptions,
                     "value" => $currentStyleVal,
@@ -156,14 +155,11 @@ use App\Web\Presenters\ViewEscape;
         <div class="settings-row">
             <div class="settings-row-key">
                 <strong>Default Column Preset</strong>
-                <span class="settings-row-desc"><?= OptionLines::html('The Media Table opens with this column preset.', [
-                    'Default' => 'is the built-in column set.',
-                    'Last Used' => 'remembers your last choice across sessions.',
-                ]) ?></span>
+                <span class="settings-row-desc">The <?= OptionName::html('Media Table') ?> opens with this column preset. <?= OptionName::html('Default') ?> is the built-in column set, and <?= OptionName::html('Last Used') ?> remembers your last choice across sessions.</span>
             </div>
             <div class="settings-row-value">
                 <?php $current = ViewEscape::escape($val('ui.default_column_preset') ?? $def('ui.default_column_preset')); ?>
-                <div data-combo="<?= ViewEscape::jsonAttribute(["name" => "ui.default_column_preset", "options" => $colOptions, "value" => $current]) ?>"></div>
+                <div data-combo="<?= SettingsDropdown::attribute(["name" => "ui.default_column_preset", "options" => $colOptions, "value" => $current]) ?>"></div>
             </div>
         </div>
 
@@ -185,14 +181,11 @@ use App\Web\Presenters\ViewEscape;
         <div class="settings-row">
             <div class="settings-row-key">
                 <strong>Default Filter Preset</strong>
-                <span class="settings-row-desc"><?= OptionLines::html('The Media Table opens with this filter preset.', [
-                    'No Preset' => 'applies no filter preset.',
-                    'Last Used' => 'remembers your last choice across sessions.',
-                ]) ?></span>
+                <span class="settings-row-desc">The <?= OptionName::html('Media Table') ?> opens with this filter preset. <?= OptionName::html('Last Used') ?> remembers your last choice across sessions.</span>
             </div>
             <div class="settings-row-value">
                 <?php $current = ViewEscape::escape($val('ui.default_filter_preset') ?? $def('ui.default_filter_preset')); ?>
-                <div data-combo="<?= ViewEscape::jsonAttribute(["name" => "ui.default_filter_preset", "options" => $filtOptions, "value" => $current]) ?>"></div>
+                <div data-combo="<?= SettingsDropdown::attribute(["name" => "ui.default_filter_preset", "options" => $filtOptions, "value" => $current]) ?>"></div>
             </div>
         </div>
 
@@ -216,10 +209,7 @@ use App\Web\Presenters\ViewEscape;
         <div class="settings-row">
             <div class="settings-row-key">
                 <strong>Default Library</strong>
-                <span class="settings-row-desc"><?= OptionLines::html('The Media Table opens with these libraries selected.', [
-                    'All Libraries' => 'shows the files of every library.',
-                    'Last Used' => 'remembers your last selection across sessions.',
-                ]) ?></span>
+                <span class="settings-row-desc">The <?= OptionName::html('Media Table') ?> opens with these libraries selected. <?= OptionName::html('Last Used') ?> remembers your last selection across sessions.</span>
             </div>
             <div class="settings-row-value">
                 <?php
@@ -229,7 +219,7 @@ use App\Web\Presenters\ViewEscape;
                 // because the fallback would otherwise pick "last_used", the first other
                 // separator.
                 ?>
-                <div data-combo="<?= ViewEscape::jsonAttribute([
+                <div data-combo="<?= SettingsDropdown::attribute([
                     "name" => "ui.default_library",
                     "options" => $libOptions,
                     "value" => $currentLibVal,

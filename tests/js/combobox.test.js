@@ -1736,6 +1736,64 @@ describe('the mark and the search threshold', () => {
         expect(container.querySelector('.combobox-option__badge').classList.contains('badge--accent-highlight')).toBe(true);
     });
 
+    describe("a setting's default", () => {
+        it('shows Default on the option the setting defaults to, in place of its own badge', () => {
+            const cb = build({
+                options: [
+                    { value: 'auto', label: 'Automatic', badge: 'Recommended' },
+                    { value: 'never', label: 'Never', badge: 'Recommended' },
+                    { value: 'scan', label: 'Scan' },
+                ],
+                defaultValues: ['auto'],
+            });
+            cb.open();
+            const badges = [...container.querySelectorAll('.combobox-option')].map((option) => option.querySelector('.combobox-option__badge')?.textContent ?? '');
+            expect(badges).toEqual(['Default', 'Recommended', '']);
+        });
+
+        it('shows Default on every option of a multi-select default', () => {
+            const cb = build({ multiSelect: true, selectedValue: ['a'], defaultValues: ['a', 'c'] });
+            cb.open();
+            const badged = [...container.querySelectorAll('.combobox-option')].filter((option) => option.querySelector('.combobox-option__badge'));
+            expect(badged.map((option) => option.dataset.value)).toEqual(['a', 'c']);
+        });
+
+        it("draws a described option's badge on its name's line, so the description keeps the whole width", () => {
+            const cb = build({
+                options: [
+                    { value: 'a', label: 'A', description: 'Does a.' },
+                    { value: 'b', label: 'B', description: 'Does b.', badge: 'Recommended' },
+                ],
+                defaultValues: ['a'],
+            });
+            cb.open();
+            for (const value of ['a', 'b']) {
+                const option = container.querySelector(`.combobox-option[data-value="${value}"]`);
+                const badge = option.querySelector('.combobox-option__badge');
+                expect(badge.parentElement.classList.contains('combobox-option__name-line')).toBe(true);
+                expect(option.querySelector('.menu-item-label > .menu-item-description').textContent).toBe(`Does ${value}.`);
+                expect(option.querySelectorAll('.combobox-option__badge')).toHaveLength(1);
+            }
+        });
+
+        it("keeps a described option's badge at the end of the row in a menu that stands for no setting", () => {
+            const cb = build({ options: [{ value: 'a', label: 'A', description: 'Does a.', badge: 'Removes Tracks' }] });
+            cb.open();
+            const badge = container.querySelector('.combobox-option__badge');
+            expect(badge.parentElement.classList.contains('combobox-option')).toBe(true);
+            expect(container.querySelector('.combobox-option__name-line')).toBeNull();
+        });
+
+        it('reads the default from a data-combo config', () => {
+            container = document.createElement('div');
+            container.setAttribute('data-combo', JSON.stringify({ name: 'x', options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }], value: 'b', defaultValues: ['a'] }));
+            document.body.appendChild(container);
+            initComboboxAuto();
+            getComboboxFromElement(container.querySelector('.combobox')).open();
+            expect(container.querySelector('.combobox-option[data-value="a"] .combobox-option__badge').textContent).toBe('Default');
+        });
+    });
+
     it('shows the search box only while the list is longer than the threshold', () => {
         const cb = build({ searchable: true, searchAbove: 3 });
         const box = container.querySelector('.combobox-search');

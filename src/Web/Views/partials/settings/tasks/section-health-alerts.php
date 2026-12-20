@@ -5,6 +5,7 @@ use App\Core\Utils\Cast;
 use App\Web\Config\SettingsDestination;
 use App\Web\Presenters\AppLink;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\SettingsDropdown;
 use App\Web\Presenters\SettingsUnitChip;
 use App\Web\Presenters\ViewEscape;
 
@@ -43,7 +44,7 @@ use App\Web\Presenters\ViewEscape;
                 <span class="settings-row-desc">Dismissing a task warning marks the runs it counts as reviewed or leaves them unreviewed. <span class="option-name">Ask</span> offers both in a dialog each time.</span>
             </div>
             <div class="settings-row-value">
-                <div data-combo="<?= ViewEscape::jsonAttribute([
+                <div data-combo="<?= SettingsDropdown::attribute([
                         "name" => "tasks.health_dismiss_review",
                         "options" => [
                                 ["value" => "ask", "label" => "Ask"],

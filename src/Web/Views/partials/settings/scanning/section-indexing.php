@@ -30,7 +30,7 @@ use App\Web\Presenters\ViewEscape;
         <div class="settings-row">
             <div class="settings-row-key">
                 <strong id="setting-title-skip-hidden">Skip Hidden Paths</strong>
-                <span class="settings-row-desc">Files whose names start with a dot, which Linux and macOS hide, are left out of a scan, and so are such folders inside a title. Tasks skip those files too. A title whose name starts with a dot is still indexed, and Tabularr's own trash and temp folders are left out whatever this setting says. <i class="<?= Icon::StatusWarning->classes() ?> caveat-icon" aria-hidden="true"></i>Files that a task wrote as hidden files are left out too.</span>
+                <span class="settings-row-desc">Files whose names start with a dot, which Linux and macOS hide, are left out of a scan, and so are such folders inside a title. Tasks skip those files too. A title whose name starts with a dot is still indexed, and Tabularr's own trash and temp folders are left out whatever this setting says. <i class="<?= Icon::StatusWarning->classes() ?> caveat-icon" aria-hidden="true"></i>Files that Tabularr wrote as hidden files are left out too.</span>
             </div>
             <div class="settings-row-value">
                 <?= $toggle('skip_hidden', $isBool($val('skip_hidden') ?? $def('skip_hidden'))) ?>

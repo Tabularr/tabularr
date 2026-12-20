@@ -1043,8 +1043,14 @@ Jellyfin and Emby notify client and NFO reader, which hold it for the end of a r
 
 - A library scan of a path that is or holds the folder of any library on the server is sent only for
   a rescan a person asked for, `MediaServerNotifier::rescanOnRequest()`, or as the one library scan
-  of the whole library a run sends at its end. Jellyfin and Emby judge a path by the folders of every
-  library on the server, because a library scan there reads every library that holds the path. Plex
+  of the whole library a run sends at its end. Jellyfin and Emby read a path in whichever library
+  holds it, so they are judged by the folders of every library on the server, but there a path is
+  left out only where it is a library's own folder, or where it holds a library's folder and no
+  library holds the path. A title folder that holds another library's folder, as a series whose
+  season folder is a library of its own, is sent, because both servers read it as that one title: a
+  library scan of Firefly's folder, which holds a library over its Season 01 folder, refreshed only
+  Firefly, one series item with its four episodes, in Jellyfin 10.11.11 and Emby 4.9.5 (lab guest
+  1558, 2026-12-19). Plex
   reads a library scan only in the section it is sent to, so `PlexFolderRefresh` judges a path by the
   folders of that section, and another section's folder counts only where the path is that folder
   itself: a library scan of a title folder sent to section 21 scanned section 21 alone for about 2 s,
@@ -1097,8 +1103,12 @@ Jellyfin and Emby notify client and NFO reader, which hold it for the end of a r
   a library scan of its folder. So `JellyfinFamilyNotifyClient` sends such a folder as one library
   scan of its whole library at the end of the run, once per library however many folders asked for
   it, through `JellyfinFamilyMediaUpdates::sendWholeLibrary()`, which only the client and
-  `JellyfinFamilyNfoReader` call, and a folder of a title the server holds, which it reads alone, at
-  once. A title counts as held where `mediaserver_titles` links it to the connection, its folder is
+  `JellyfinFamilyNfoReader` call, and sends a folder of a title the server holds, which it reads
+  alone, at once. A change in a library's own folder, such as a series folder renamed there, goes to
+  the libraries whose own folder it is and to no library whose folder lies inside it, such as a
+  library over another series' season folder, because the change lies in the library that holds that
+  folder, and a renamed title folder that holds another library's folder goes to the library that
+  holds the title folder. A title counts as held where `mediaserver_titles` links it to the connection, its folder is
   not gone, and no moved title went to it. `JellyfinFamilyNfoReader` does the same for Write NFO
   Files: a title the server reaches only through its whole library answers `NfoReadAnswer::Held`,
   and `NfoReadDuty` asks the reader once more after the last title of the run, from
@@ -1135,10 +1145,20 @@ Jellyfin and Emby notify client and NFO reader, which hold it for the end of a r
   such as `{tmdb-60572}` does neither. That explains the seven on-the-fly analysis runs the refresh loop of
   2026-12-16 left unexplained.
 - Plex empties its trash after every scan by default. A scan of the folder files left, or of a
-  folder above it, before the one they went to, removes the title and adds it again: new rating
-  keys and added dates, and its collections gone. When Plex listed the files at both places, as
-  while a move between two disks runs, a scan of the old folder alone removes the title even after
-  the new one was scanned, and the new files are missing until they are scanned again.
+  folder above it, before the one they went to, removes the title and adds it again: new rating keys
+  and added dates, and its collections gone, while its watched marks and resume points come back on
+  the new items. A scan of the folder files left after the one they went to, whether sent once that
+  scan ended or right after it without a wait, changes nothing of the title, in one location of the
+  section or between two, because Plex already moved each file. When Plex listed the files at both
+  places under two locations of the section, as while a move between two disks runs, a scan of the
+  old folder removes the title even after the new one was scanned, and the new files are missing
+  until they are scanned again, but under one location it drops only the old paths (Plex
+  1.43.6.11212, libraries of 79 and 12 series, 2026-12-19).
+- Plex finds a moved video by its contents, so when a title folder is renamed inside one location
+  and another file of that location holds the same bytes as one of its videos, a library scan of
+  the new folder lists that episode at its new path and keeps the old one as well, until a library
+  scan of the old folder drops the old path and changes nothing else. A move of such a title to
+  another location of the section moved the file all the same.
 - So a changed title folder that is gone while its library folder answers is marked `gone`, and Plex
   is asked for neither it nor the folder above it. A follow-up read asks no server about one. The
   scan that finds where the files went tells them.

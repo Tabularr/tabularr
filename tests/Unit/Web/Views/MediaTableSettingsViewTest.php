@@ -141,11 +141,13 @@ final class MediaTableSettingsViewTest extends TestCase
             self::assertIsArray($combo, (string) $stored);
             self::assertSame('ui.folder_row_style', $combo['name']);
             self::assertIsArray($combo['options']);
-            self::assertSame(['normal', 'dim', 'shaded', 'accent'], array_column($combo['options'], 'value'));
+            self::assertSame(SettingsRegistry::FOLDER_ROW_STYLES, array_column($combo['options'], 'value'));
             self::assertSame(['Normal', 'Dim', 'Shaded', 'Accent'], array_column($combo['options'], 'label'));
             self::assertSame($chosen, $combo['value'], (string) $stored);
+            // Each style says in the open menu what it draws, and the setting's default shows Default.
+            self::assertCount(4, array_filter(array_column($combo['options'], 'description')));
+            self::assertSame([SettingsRegistry::defaultFor('ui.folder_row_style')], $combo['defaultValues']);
         }
-        self::assertStringContainsString('<span class="option-name">Accent</span>', $html);
         self::assertStringNotContainsString('Dim Folder Rows', $html);
     }
 

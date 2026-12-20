@@ -12,7 +12,7 @@ help:
 
 ## When to use it
 
-Tabularr starts it when a library header has no recent numbers, and after a first scan. When you turn a connection on or off or delete it on {page:Settings.Connections}, or change the enrichment rules on {page:Settings.Scanning}, the stored numbers are marked out of date, because they count a source only while its connection is in use, and the statistics panel starts this task the next time it shows them. You rarely need to start it yourself.
+Tabularr starts it when a library header has no recent numbers, and after a first scan. When you turn a connection on or off or delete it on {page:Settings.Connections}, or change what *MediaInfo and Matching* covers on {page:Settings.Scanning}, the stored numbers are marked out of date, because they count a source only while its connection is in use, and the statistics panel starts this task the next time it shows them. You rarely need to start it yourself.
 
 ## What it does
 

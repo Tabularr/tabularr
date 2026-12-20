@@ -3,6 +3,7 @@ declare(strict_types=1);
 use App\Core\Utils\Cast;
 use App\Core\Utils\ListWords;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\SettingsDropdown;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -79,7 +80,7 @@ use App\Web\Presenters\ViewEscape;
                 <span class="settings-row-desc"><?= $encoderQueueDescriptionHtml ?></span>
             </div>
             <div class="settings-row-value">
-                <div data-combo="<?= ViewEscape::jsonAttribute([
+                <div data-combo="<?= SettingsDropdown::attribute([
                         "name" => "tasks.file_use.processing_scope",
                         "options" => [
                                 ["value" => "off", "label" => "Off"],

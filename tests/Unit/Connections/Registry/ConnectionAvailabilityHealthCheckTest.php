@@ -66,6 +66,11 @@ final class ConnectionAvailabilityHealthCheckTest extends TestCase
         self::assertSame([], $this->check([$sonarr])->issues());
     }
 
+    /**
+     * One connection: the title names it, the message is one sentence of when it stopped
+     * answering, and what fails until it answers is the row's help, because what its check said
+     * stays on the Connections page that the row's button opens.
+     */
     public function testNamesOneLostConnectionAndSinceWhen(): void
     {
         $sonarr = self::connection('sonarr_main', 'Lab Sonarr', 'sonarr');
@@ -76,44 +81,56 @@ final class ConnectionAvailabilityHealthCheckTest extends TestCase
                 key: ConnectionAvailabilityHealthCheck::KEY,
                 severity: HealthSeverity::Warning,
                 title: 'Lab Sonarr is unavailable',
-                message: UnbrokenTimes::in('The connection "Lab Sonarr" has been unavailable since 2026-10-11 14:32:05. Sonarr ')
-                    . 'unreachable: HTTP 404. Syncs and updates that need it fail until the connection is '
-                    . 'available again, and this clears when it is.',
+                message: UnbrokenTimes::in('Lab Sonarr has not answered since 2026-10-11 14:32:05.'),
                 actionUrl: '/settings/connections',
                 actionLabel: 'Open Connections',
+                helpTitle: 'What Fails Until It Answers',
+                help: [
+                    'Syncs and updates that need Lab Sonarr fail until it answers again.',
+                    'This item clears when Lab Sonarr answers again.',
+                ],
             ),
         ], $this->check([$sonarr])->issues());
     }
 
-    /** A subtitle manager that does not answer costs New Subtitles its provider and score, which the row says. */
+    /** A subtitle manager that does not answer costs New Subtitles its provider and score, which the help says. */
     public function testALostSubtitleManagerSaysWhatNewSubtitlesGoesWithout(): void
     {
         $bazarr = self::connection('bazarr_main', 'Lab Bazarr', 'bazarr');
         $this->lose($bazarr, '2026-10-11 14:32:05');
 
-        self::assertSame(
-            UnbrokenTimes::in('The connection "Lab Bazarr" has been unavailable since 2026-10-11 14:32:05. Sonarr unreachable: HTTP 404. ')
-            . NameMark::fromStars('*New Subtitles* gets no provider or score for a subtitle Bazarr downloads, and *Delete and Blacklist* and ')
-            . NameMark::fromStars('*Ask* Bazarr to Sync fail, until Bazarr answers again, and this clears when it does.'),
-            $this->check([$bazarr])->issues()[0]->message,
-        );
+        $issue = $this->check([$bazarr])->issues()[0];
+
+        self::assertSame('Lab Bazarr is unavailable', $issue->title);
+        self::assertSame(UnbrokenTimes::in('Lab Bazarr has not answered since 2026-10-11 14:32:05.'), $issue->message);
+        self::assertSame([
+            NameMark::fromStars('*New Subtitles* gets no provider or score for a subtitle Bazarr downloads, and *Delete and Blacklist* and ')
+            . NameMark::fromStars('*Ask* Bazarr to Sync fail, until Bazarr answers again.'),
+            'This item clears when Lab Bazarr answers again.',
+        ], $issue->help);
     }
 
+    /** Two connections, a subtitle manager among them: both names in the title, both times in one sentence. */
     public function testALostSubtitleManagerBesideAnotherConnectionSaysWhatEachCosts(): void
     {
-        $connections = [self::connection('sonarr_main', 'Lab Sonarr', 'sonarr'), self::connection('bazarr_main', 'Lab Bazarr', 'bazarr')];
-        foreach ($connections as $connection) {
-            $this->lose($connection, '2026-10-11 14:30:00');
-        }
+        $connections = [self::connection('lidarr_main', 'Lidarr', 'lidarr'), self::connection('bazarr_main', 'Bazarr', 'bazarr')];
+        $this->lose($connections[0], '2026-12-19 14:55:00');
+        $this->lose($connections[1], '2026-12-19 14:57:16');
 
-        self::assertStringEndsWith(
-            NameMark::fromStars('Syncs and updates that need "Lab Sonarr" fail until it is available again. *New Subtitles* gets no provider ')
-            . NameMark::fromStars('or score for a subtitle Bazarr downloads, and *Delete and Blacklist* and *Ask* Bazarr to Sync fail, until ')
-            . 'Bazarr answers again. This clears when every connection answers.',
-            $this->check($connections)->issues()[0]->message,
-        );
+        $issue = $this->check($connections)->issues()[0];
+
+        self::assertSame('Lidarr and Bazarr are unavailable', $issue->title);
+        self::assertSame(UnbrokenTimes::in('Lidarr has not answered since 2026-12-19 14:55:00, and Bazarr since 2026-12-19 14:57:16.'), $issue->message);
+        self::assertSame('What Fails Until They Answer', $issue->helpTitle);
+        self::assertSame([
+            'Syncs and updates that need Lidarr fail until it answers again.',
+            NameMark::fromStars('*New Subtitles* gets no provider or score for a subtitle Bazarr downloads, and *Delete and Blacklist* and ')
+            . NameMark::fromStars('*Ask* Bazarr to Sync fail, until Bazarr answers again.'),
+            'This item clears when every connection answers again.',
+        ], $issue->help);
     }
 
+    /** Three connections: each named, in the title and in the one sentence of when each stopped answering. */
     public function testNamesEveryLostConnectionInOneRow(): void
     {
         $connections = [
@@ -128,19 +145,46 @@ final class ConnectionAvailabilityHealthCheckTest extends TestCase
         $issues = $this->check($connections)->issues();
 
         self::assertCount(1, $issues);
-        self::assertSame('3 connections are unavailable', $issues[0]->title);
+        self::assertSame('Lab Sonarr, Lab Plex, and emby_main are unavailable', $issues[0]->title);
         self::assertSame(
-            UnbrokenTimes::in('The connections "Lab Sonarr" since 2026-10-11 14:30:00, "Lab Plex" since 2026-10-11 14:31:00, and ')
-            . UnbrokenTimes::in('"emby_main" since 2026-10-11 14:32:00 have been unavailable. The check of "Lab Sonarr" says: ')
-            . 'Sonarr unreachable: HTTP 404. The check of "Lab Plex" says: Sonarr unreachable: HTTP 404. The '
-            . 'check of "emby_main" says: Sonarr unreachable: HTTP 404. Syncs and updates that need them fail '
-            . 'until the connection is available again, and this clears when it is.',
+            UnbrokenTimes::in('Lab Sonarr has not answered since 2026-10-11 14:30:00, Lab Plex since 2026-10-11 14:31:00, and ')
+            . UnbrokenTimes::in('emby_main since 2026-10-11 14:32:00.'),
             $issues[0]->message,
+        );
+        self::assertSame([
+            'Syncs and updates that need Lab Sonarr, Lab Plex, and emby_main fail until they answer again.',
+            'This item clears when every connection answers again.',
+        ], $issues[0]->help);
+    }
+
+    /**
+     * Many connections: the title names the first three and counts the rest, as a sentence of
+     * Tabularr does past three names, and the message still says when each one stopped answering.
+     */
+    public function testManyLostConnectionsAreCountedPastThreeNames(): void
+    {
+        $connections = [];
+        foreach (['Sonarr', 'Radarr', 'Lidarr', 'Plex', 'Jellyfin'] as $index => $name) {
+            $connection = self::connection(strtolower($name) . '_main', $name, strtolower($name));
+            $this->lose($connection, '2026-10-11 14:3' . $index . ':00');
+            $connections[] = $connection;
+        }
+
+        $issue = $this->check($connections)->issues()[0];
+
+        self::assertSame('Sonarr, Radarr, Lidarr, and 2 more are unavailable', $issue->title);
+        self::assertSame(
+            UnbrokenTimes::in('Sonarr has not answered since 2026-10-11 14:30:00, Radarr since 2026-10-11 14:31:00, Lidarr since ')
+            . UnbrokenTimes::in('2026-10-11 14:32:00, Plex since 2026-10-11 14:33:00, and Jellyfin since 2026-10-11 14:34:00.'),
+            $issue->message,
         );
     }
 
-    /** A Sonarr that dropped API v3 is named with the version it serves, which is what to act on. */
-    public function testARetiredApiVersionIsTheReasonGiven(): void
+    /**
+     * A Sonarr that dropped API v3 keeps the version it serves on the Connections page, which
+     * the row's button opens, so the row says only since when it has not answered.
+     */
+    public function testARetiredApiVersionStaysOnTheConnectionsPage(): void
     {
         $sonarr = self::connection('sonarr_main', 'Lab Sonarr', 'sonarr');
         $reason = 'Sonarr no longer serves API v3, the version Tabularr uses. It serves v6, so keep Sonarr '
@@ -152,7 +196,7 @@ final class ConnectionAvailabilityHealthCheckTest extends TestCase
         $issues = $this->check([$sonarr])->issues();
 
         self::assertCount(1, $issues);
-        self::assertStringContainsString(UnbrokenTimes::in('since 2026-10-11 13:10:00. ') . $reason . ' Syncs', $issues[0]->message);
+        self::assertSame(UnbrokenTimes::in('Lab Sonarr has not answered since 2026-10-11 13:10:00.'), $issues[0]->message);
     }
 
     /**
