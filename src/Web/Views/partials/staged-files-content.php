@@ -34,6 +34,7 @@ use App\Web\Presenters\ViewEscape;
  *
  * @param array{
  *     totals: array{count: int, originals: string, outputs: string, change: string, state: string, replaces: bool, added: string},
+ *     installing: int,
  *     pills: list<array{taskKey: string, label: string, icon: string, count: int}>,
  *     runs: list<array{jobId: int, label: string, icon: string, trigger: string, startedAt: string, count: int}>,
  *     filter: array{task: string, job: int, search: string, runLabel: string},
@@ -44,7 +45,7 @@ use App\Web\Presenters\ViewEscape;
  * @param DateFormatter|null $dateFormatter The per-request template global.
  */
 
-/** @var array{totals: array{count: int, originals: string, outputs: string, change: string, state: string, replaces: bool, added: string}, pills: list<array{taskKey: string, label: string, icon: string, count: int}>, needsLook: int, runs: list<array{jobId: int, label: string, icon: string, trigger: string, startedAt: string, count: int}>, filter: array{task: string, job: int, search: string, runLabel: string}, pagination: array{page: int, pageSize: int, total: int, totalPages: int, rangeStart: int, rangeEnd: int}, sort: array{column: string, direction: string, headers: array<string, array{next: string, arrow: string, aria: string}>}, rows: list<array<string, mixed>>} $staged */
+/** @var array{totals: array{count: int, originals: string, outputs: string, change: string, state: string, replaces: bool, added: string}, installing: int, pills: list<array{taskKey: string, label: string, icon: string, count: int}>, needsLook: int, runs: list<array{jobId: int, label: string, icon: string, trigger: string, startedAt: string, count: int}>, filter: array{task: string, job: int, search: string, runLabel: string}, pagination: array{page: int, pageSize: int, total: int, totalPages: int, rangeStart: int, rangeEnd: int}, sort: array{column: string, direction: string, headers: array<string, array{next: string, arrow: string, aria: string}>}, rows: list<array<string, mixed>>} $staged */
 $formatter = ($dateFormatter ?? null) instanceof DateFormatter ? $dateFormatter : null;
 $when = static fn(string $at): string => $formatter !== null ? $formatter->eventHtml($at) : ViewEscape::escape($at);
 $totals = $staged['totals'];
@@ -93,7 +94,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
     <?php endif; ?>
 </header>
 
-<?php if ($totals['count'] === 0): ?>
+<?php if ($totals['count'] === 0 && $staged['installing'] === 0): ?>
     <?= EmptyState::html('No files are waiting for approval.', icon: Icon::StagedFiles) ?>
     <?php return; ?>
 <?php endif; ?>
@@ -158,16 +159,16 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
 <div class="card card--flush sf-list" role="table" aria-label="Staged Files">
     <div class="list-head sf-list-head" role="row">
         <span role="columnheader" class="sf-list-head-check"><label class="checkbox-hit-area"><input type="checkbox" class="sf-check" data-action-change="staged.select-all" aria-label="Select every file shown"><span class="checkbox-hit-area__ring"></span></label></span>
-        <span role="columnheader"<?= $ariaSort('date') ?>>Task and <?= $sortButton('date', 'Date', 'Sort by the date the file was staged') ?></span>
         <span role="columnheader"<?= $ariaSort('file') ?>><?= $sortButton('file', 'File', 'Sort by file name') ?></span>
         <span role="columnheader" class="sf-size-head"<?= $ariaSort('size', 'percent') ?>>
-            <?= $sortButton('size', 'Size', "Sort by the original's size") ?>
             <?= $sortButton('percent', '%', "Sort by the output's size as a share of the original") ?>
+            <?= $sortButton('size', 'Size', "Sort by the original's size") ?>
         </span>
+        <span role="columnheader" class="sf-date-head"<?= $ariaSort('date') ?>><?= $sortButton('date', 'Date', 'Sort by the date the file was staged') ?></span>
         <span role="columnheader" class="sf-actions-head">Actions</span>
     </div>
     <?php foreach ($staged['rows'] as $row):
-        /** @var array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{added: bool, original: string, output: string, percent: string, diff: string, state: string, fill: float, tip: string}, acceptTip: string, outputs: list<array{index: int, name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, answered: bool, placed: bool, editCues: bool, subtitles: list<array{name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, size: string, missing: bool}>}>, subtitleOutputs: list<array{name: string, format: string, viewUrl: string, compareUrl: string, editFileId: int, editStagedId: int, editTrack: int}>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool} $row */
+        /** @var array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{added: bool, changed: bool, original: string, output: string, percent: string, diff: string, state: string, fill: float, tip: string}, acceptTip: string, outputs: list<array{index: int, name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, answered: bool, placed: bool, editCues: bool, subtitles: list<array{name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, size: string, missing: bool}>}>, subtitleOutputs: list<array{name: string, format: string, viewUrl: string, compareUrl: string, editFileId: int, editStagedId: int, editTrack: int}>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool} $row */
         $id = $row['id'];
         $size = $row['size'];
         $accepting = $row['accepting'] ? ' disabled' : '';
@@ -176,46 +177,52 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
         <div class="sf-item<?= $row['accepting'] ? ' is-accepting' : '' ?>" data-staged-row data-id="<?= ViewEscape::escape($id) ?>" id="staged-row-<?= ViewEscape::escape($id) ?>" data-task="<?= ViewEscape::escape($row['taskKey']) ?>" data-job="<?= ViewEscape::escape($row['jobId']) ?>"<?= $row['reviewReason'] !== null ? ' data-needs-look' : '' ?><?= $row['trashed'] ? ' data-trashed' : '' ?>
              data-original-bytes="<?= ViewEscape::escape($row['originalBytes']) ?>" data-output-bytes="<?= ViewEscape::escape($row['outputBytes']) ?>"<?= RowMenu::row('staged-file', $row['fileName']) ?><?= RowMenu::paths([['path' => $row['path'], 'folder' => false]]) ?>>
             <div class="sf-row" role="row">
-                <span role="cell"><label class="checkbox-hit-area"><input type="checkbox" class="sf-check" data-action-change="staged.select" aria-label="Select <?= ViewEscape::escape($row['fileName']) ?>"<?= $accepting ?>><span class="checkbox-hit-area__ring"></span></label></span>
-                <span role="cell" class="sf-task">
-                    <span class="sf-task-name"><i class="fa-solid <?= ViewEscape::escape($row['taskIcon']) ?>" aria-hidden="true"></i><?= ViewEscape::escape($row['taskLabel']) ?></span>
-                    <small class="parts"><a href="<?= ViewEscape::escape(AppLink::url(AppDestination::Staged, query: ['job' => $row['jobId']])) ?>" class="sf-run-link" data-action="staged.filter-run" data-job="<?= ViewEscape::escape($row['jobId']) ?>"
-                              data-tooltip="Show only this run">Task #<?= ViewEscape::escape($row['jobId']) ?></a>
-                        <span><?= $when($row['stagedAt']) ?></span></small>
-                </span>
+                <span role="cell" class="sf-check-cell"><label class="checkbox-hit-area"><input type="checkbox" class="sf-check" data-action-change="staged.select" aria-label="Select <?= ViewEscape::escape($row['fileName']) ?>"<?= $accepting ?>><span class="checkbox-hit-area__ring"></span></label></span>
                 <span role="cell" class="sf-file">
                     <span class="sf-name" data-tooltip="<?= ViewEscape::escape($row['path']) ?>"><?= ViewEscape::name($row['fileName']) ?></span>
-                    <?php if ($row['tags'] !== []): ?>
-                        <span class="sf-tags">
-                            <?php foreach ($row['tags'] as $tag): ?>
-                                <?= match ($tag['kind']) {
-                                    'split' => Badge::html($tag['text'], BadgeTone::Info, icon: Icon::StagedSplit),
-                                    'warn' => Badge::html($tag['text'], BadgeTone::Warning, icon: Icon::StagedNeedsLook),
-                                    'installing' => Badge::open(BadgeTone::Info, attributes: ['data-tooltip' => 'Its run is putting the output in place now']) . Icon::BusySpinner->html('fa-spin') . ViewEscape::escape($tag['text']) . Badge::close(),
-                                    default => Badge::html($tag['text']),
-                                } ?>
-                            <?php endforeach; ?>
-                        </span>
+                    <span class="sf-meta">
+                        <span class="sf-task-name"><?= ViewEscape::escape($row['taskLabel']) ?></span>
+                        <a href="<?= ViewEscape::escape(AppLink::url(AppDestination::Staged, query: ['job' => $row['jobId']])) ?>" class="sf-run-link" data-action="staged.filter-run" data-job="<?= ViewEscape::escape($row['jobId']) ?>"
+                           data-tooltip="Show only this run">Task #<?= ViewEscape::escape($row['jobId']) ?></a>
+                        <?php if ($row['tags'] !== []): ?>
+                            <span class="sf-tags">
+                                <?php foreach ($row['tags'] as $tag): ?>
+                                    <?= match ($tag['kind']) {
+                                        'split' => Badge::html($tag['text'], BadgeTone::Info, icon: Icon::StagedSplit),
+                                        'warn' => Badge::html($tag['text'], BadgeTone::Warning, icon: Icon::StagedNeedsLook),
+                                        'installing' => Badge::open(BadgeTone::Info, attributes: ['data-tooltip' => 'Its run is putting the output in place now']) . Icon::BusySpinner->html('fa-spin') . ViewEscape::escape($tag['text']) . Badge::close(),
+                                        default => Badge::html($tag['text']),
+                                    } ?>
+                                <?php endforeach; ?>
+                            </span>
+                        <?php endif; ?>
+                    </span>
+                    <?php if ($row['reviewReason'] !== null): ?>
+                        <span class="sf-warnline"><i class="<?= Icon::StagedNeedsLook->classes() ?>" aria-hidden="true"></i> <span><?= OptionName::marked($row['reviewReason']) ?></span></span>
                     <?php endif; ?>
                     <?php foreach ($row['notes'] as $note): ?>
-                        <span class="sf-noteline"><i class="<?= Icon::StatusInfo->classes() ?>" aria-hidden="true"></i> <?= OptionName::marked($note) ?></span>
+                        <span class="sf-noteline"><i class="<?= Icon::StatusInfo->classes() ?>" aria-hidden="true"></i> <span><?= OptionName::marked($note) ?></span></span>
                     <?php endforeach; ?>
                 </span>
                 <?php if ($size['added']): ?>
                 <div role="cell" class="sf-size sf-size--added" data-tooltip="<?= ViewEscape::escape($size['tip']) ?>">
                     <span class="sf-size-line"><b>+<?= ViewEscape::escape($size['output']) ?></b></span>
-                    <span class="sf-size-ratio"><strong>Added</strong></span>
+                    <span class="sf-size-diff">Added</span>
                 </div>
                 <?php else: ?>
                 <div role="cell" class="sf-size sf-size--<?= ViewEscape::escape($size['state']) ?>">
                     <span class="sf-size-line"><b><?= ViewEscape::escape($size['original']) ?></b><i class="<?= Icon::ChangedTo->classes() ?>" aria-label="to"></i><b><?= ViewEscape::escape($size['output']) ?></b></span>
-                    <span class="sf-size-ratio"><strong><?= ViewEscape::escape($size['percent']) ?></strong><span><?= ViewEscape::escape($size['diff']) ?></span></span>
-                    <div class="sf-size-bar" aria-hidden="true">
-                        <?= Progress::html(Cast::toFloat($size['fill']), small: true) ?>
-                        <?php if ($size['state'] === 'larger'): ?><span class="sf-size-over"></span><?php endif; ?>
-                    </div>
+                    <?php if ($size['changed']): ?>
+                        <strong class="sf-size-percent"><?= ViewEscape::escape($size['percent']) ?></strong>
+                        <div class="sf-size-bar" aria-hidden="true">
+                            <?= Progress::html(Cast::toFloat($size['fill']), small: true) ?>
+                            <?php if ($size['state'] === 'larger'): ?><span class="sf-size-over"></span><?php endif; ?>
+                        </div>
+                    <?php endif; ?>
+                    <span class="sf-size-diff"><?= ViewEscape::escape($size['diff']) ?></span>
                 </div>
                 <?php endif; ?>
+                <span role="cell" class="sf-date"><?= $when($row['stagedAt']) ?></span>
                 <span role="cell" class="sf-actions">
                     <?php // The labels drop below the Full tier, so each button carries its name in aria-label.?>
                     <button type="button" class="btn btn--sm sf-toggle" data-action="staged.toggle-panel" data-panel="outputs" data-row-action="outputs" aria-expanded="false"
@@ -273,9 +280,6 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                             </button>
                         <?php endif; ?>
                     </h4>
-                    <?php if ($row['reviewReason'] !== null): ?>
-                        <p class="sf-warnline"><i class="<?= Icon::StagedNeedsLook->classes() ?>" aria-hidden="true"></i> <?= OptionName::marked($row['reviewReason']) ?></p>
-                    <?php endif; ?>
                     <?php if ($row['cuts'] !== []): ?>
                         <div class="sf-timeline-wrap">
                             <div class="sf-timeline">

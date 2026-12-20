@@ -328,7 +328,8 @@ class StagedOutputRepository implements HeldOutputTemps
     /**
      * What every waiting row adds up to, for the Staged Files page's totals, task pills, and run
      * menu, read in SQL so the page never decodes a row it does not show. A row its own run is
-     * installing, one of `$installingIds`, does not count as needing a look.
+     * installing, one of `$installingIds`, waits for nobody, so no sum holds it, as
+     * {@see countWaiting()} leaves it out of the top bar's count.
      *
      * @param array<int, true> $installingIds
      * @return Result<WaitingRowsSummary>
@@ -339,7 +340,8 @@ class StagedOutputRepository implements HeldOutputTemps
         if ($registered->isFailure()) {
             return $registered;
         }
-        $installing = self::idsJson($installingIds);
+        $installing = [':installing' => [self::idsJson($installingIds), SQLITE3_TEXT]];
+        $waits = 's.id NOT IN (SELECT value FROM json_each(:installing))';
         $replaced = self::replacedBytesSql();
         // A row replaces a file when it takes the original away or sends a file at one of its
         // names to the trash, as StagedFilesPresenter decides, and every other row only adds files,
@@ -347,35 +349,35 @@ class StagedOutputRepository implements HeldOutputTemps
         $replaces = '(' . $replaced . ' > 0 OR ' . self::takesOriginalSql() . ')';
         // The order a task or a run first appears in when the rows are read newest first.
         $newest = "MAX(s.staged_at || '|' || printf('%020d', s.id))";
-        /* sql-identifier: replacedBytesSql(), takesOriginalSql() and $newest are fixed SQL text of this class */
+        /* sql-identifier: replacedBytesSql(), takesOriginalSql() and $waits are fixed SQL text of this class */
         $totals = $this->sqliteStatementRunner->fetchOne(
             "SELECT COUNT(*) AS waiting, COALESCE(SUM({$replaced}), 0) AS originals,
                     COALESCE(SUM(CASE WHEN {$replaces} THEN s.bytes ELSE 0 END), 0) AS outputs,
                     COALESCE(SUM(CASE WHEN {$replaces} THEN 0 ELSE s.bytes END), 0) AS added,
                     COALESCE(SUM(CASE WHEN {$replaces} THEN 1 ELSE 0 END), 0) AS replacing,
-                    COALESCE(SUM(s.review_reason IS NOT NULL AND s.id NOT IN (SELECT value FROM json_each(:installing))), 0) AS needs_look
-               FROM staged_outputs s",
-            [':installing' => [$installing, SQLITE3_TEXT]],
+                    COALESCE(SUM(s.review_reason IS NOT NULL), 0) AS needs_look
+               FROM staged_outputs s WHERE {$waits}",
+            $installing,
             'waitingSummary',
             LogCategory::forClass(self::CATEGORY),
         );
         if ($totals->isFailure()) {
             return $totals;
         }
-        /* sql-identifier: $newest is fixed SQL text of this method */
+        /* sql-identifier: $waits and $newest are fixed SQL text of this method */
         $tasks = $this->sqliteStatementRunner->fetchAll(
-            "SELECT s.task_key, COUNT(*) AS waiting FROM staged_outputs s GROUP BY s.task_key ORDER BY {$newest} DESC",
-            [],
+            "SELECT s.task_key, COUNT(*) AS waiting FROM staged_outputs s WHERE {$waits} GROUP BY s.task_key ORDER BY {$newest} DESC",
+            $installing,
             'waitingSummary tasks',
             LogCategory::forClass(self::CATEGORY),
         );
         if ($tasks->isFailure()) {
             return $tasks;
         }
-        /* sql-identifier: $newest is fixed SQL text of this method */
+        /* sql-identifier: $waits and $newest are fixed SQL text of this method */
         $runs = $this->sqliteStatementRunner->fetchAll(
-            "SELECT s.job_id, MAX(s.task_key) AS task_key, COUNT(*) AS waiting, MAX(s.staged_at) AS staged_at FROM staged_outputs s GROUP BY s.job_id ORDER BY {$newest} DESC",
-            [],
+            "SELECT s.job_id, MAX(s.task_key) AS task_key, COUNT(*) AS waiting, MAX(s.staged_at) AS staged_at FROM staged_outputs s WHERE {$waits} GROUP BY s.job_id ORDER BY {$newest} DESC",
+            $installing,
             'waitingSummary runs',
             LogCategory::forClass(self::CATEGORY),
         );
@@ -588,19 +590,28 @@ class StagedOutputRepository implements HeldOutputTemps
     }
 
     /**
-     * How many originals wait for a decision, for the top bar. A row whose own run is putting its
-     * output in place right now waits for nobody, so it is not counted, as
-     * {@see idsBeingInstalled()} tells it.
+     * The SQL condition that holds for a row `s` that waits for a decision, which is every row
+     * except one whose own run is putting its output in place right now, as
+     * {@see idsBeingInstalled()} tells it. `IS NOT` compares a row without a review reason as a
+     * value, where `=` inside a NOT would make the whole condition NULL and leave the row out.
+     */
+    private static function waitsSql(): string
+    {
+        /* sql-identifier: JobLifecycle::terminalSqlList() spells its own enum cases as literals */
+        return '(s.review_reason IS NOT :installing OR NOT EXISTS (
+                    SELECT 1 FROM jobs j WHERE j.id = s.job_id AND j.status NOT IN (' . JobLifecycle::terminalSqlList() . ')))';
+    }
+
+    /**
+     * How many originals wait for a decision, for the top bar.
      *
      * @return Result<int>
      */
     public function countWaiting(): Result
     {
-        /* sql-identifier: JobLifecycle::terminalSqlList() spells its own enum cases as literals */
+        /* sql-identifier: waitsSql() is fixed SQL text of this class */
         return $this->sqliteStatementRunner->fetchScalarInt(
-            "SELECT COUNT(*) FROM staged_outputs s
-              WHERE NOT (s.review_reason = :installing AND EXISTS (
-                    SELECT 1 FROM jobs j WHERE j.id = s.job_id AND j.status NOT IN (" . JobLifecycle::terminalSqlList() . ')))',
+            'SELECT COUNT(*) FROM staged_outputs s WHERE ' . self::waitsSql(),
             [':installing' => [self::INSTALL_UNFINISHED, SQLITE3_TEXT]],
             'countWaiting',
             LogCategory::forClass(self::CATEGORY),
@@ -640,8 +651,8 @@ class StagedOutputRepository implements HeldOutputTemps
     }
 
     /**
-     * How many files each of these runs still has waiting, keyed by job id. A run with none
-     * is left out.
+     * How many files each of these runs still has waiting for a decision, keyed by job id. A run
+     * with none is left out.
      *
      * @param list<int> $jobIds
      * @return Result<array<int, int>>
@@ -657,10 +668,11 @@ class StagedOutputRepository implements HeldOutputTemps
             return Result::invalidJsonFailure('Could not encode IDs as JSON: ' . json_last_error_msg());
         }
 
+        /* sql-identifier: waitsSql() is fixed SQL text of this class */
         $rowsResult = $this->sqliteStatementRunner->fetchAll(
-            'SELECT job_id, COUNT(*) AS waiting FROM staged_outputs
-             WHERE job_id IN (SELECT value FROM json_each(:ids)) GROUP BY job_id',
-            [':ids' => [$jobIdsJson, SQLITE3_TEXT]],
+            'SELECT s.job_id, COUNT(*) AS waiting FROM staged_outputs s
+             WHERE s.job_id IN (SELECT value FROM json_each(:ids)) AND ' . self::waitsSql() . ' GROUP BY s.job_id',
+            [':ids' => [$jobIdsJson, SQLITE3_TEXT], ':installing' => [self::INSTALL_UNFINISHED, SQLITE3_TEXT]],
             'countsByJob',
             LogCategory::forClass(self::CATEGORY),
         );
@@ -684,9 +696,10 @@ class StagedOutputRepository implements HeldOutputTemps
      */
     public function totalBytes(): Result
     {
+        /* sql-identifier: waitsSql() is fixed SQL text of this class */
         return $this->sqliteStatementRunner->fetchScalarInt(
-            'SELECT COALESCE(SUM(bytes), 0) FROM staged_outputs',
-            [],
+            'SELECT COALESCE(SUM(s.bytes), 0) FROM staged_outputs s WHERE ' . self::waitsSql(),
+            [':installing' => [self::INSTALL_UNFINISHED, SQLITE3_TEXT]],
             'totalBytes',
             LogCategory::forClass(self::CATEGORY),
         );
