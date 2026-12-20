@@ -202,6 +202,9 @@ body.preview-modal-open {
     z-index: 4; /* above video, below shaka controls (z ~5) */
     white-space: pre-line;
     overflow-wrap: anywhere;
+
+    /* Each line of a cue takes its own direction, as a player gives it. */
+    unicode-bidi: plaintext;
 }
 
 /* The player's second text track, drawn at the top of the frame. */

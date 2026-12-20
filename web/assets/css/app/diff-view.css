@@ -246,6 +246,8 @@
 
 .cue-diff__x {
     min-width: 0;
+    /* Each line of a cue takes its own direction, as a player gives it. */
+    unicode-bidi: plaintext;
     overflow-wrap: anywhere;
 }
 

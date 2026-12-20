@@ -69,3 +69,24 @@ export function withMovedTimes(text, by) {
         return `<${hours !== undefined || hour > 0 ? `${two(hour)}:` : ""}${two(Math.floor(ms / 60000) % 60)}:${two(Math.floor(ms / 1000) % 60)}.${String(ms % 1000).padStart(3, "0")}>`;
     });
 }
+
+/** A letter of a script written from right to left, and one of any other script. */
+const RIGHT_TO_LEFT = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/u;
+const LETTER = /\p{L}/u;
+
+/**
+ * The direction a box of a cue's text is laid out in. The browser finds it by itself, for each line,
+ * from the first letter. In a cue with tags that would be a letter of a tag, as the `i` of `<i>`, so
+ * there the words decide, and the box takes their direction as a whole.
+ *
+ * @param {string} text
+ * @returns {"auto" | "rtl" | "ltr"}
+ */
+export function cueDirection(text) {
+    const words = text.replace(/\{[^}]*\}|<[^<>\n]*>|&[A-Za-z]+;/g, "");
+    const first = words === text ? null : LETTER.exec(words)?.[0] ?? null;
+    if (first === null) {
+        return "auto";
+    }
+    return RIGHT_TO_LEFT.test(first) ? "rtl" : "ltr";
+}

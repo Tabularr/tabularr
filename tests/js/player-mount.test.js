@@ -1155,6 +1155,37 @@ describe("mountVideoPlayer()", () => {
         mounted.destroy();
     });
 
+    it("shows the words of an ASS script where its renderer is missing, throws, or cannot start", async () => {
+        const text = "[Events]\nDialogue: 0,0:00:00.00,0:00:09.00,Default,,0,0,0,,{\\i1}Hush{\\i0} now\n";
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        const renderers = [
+            undefined,
+            class {
+                constructor() {
+                    throw new Error("no canvas");
+                }
+            },
+            class {
+                ready = Promise.reject(new Error("no WebAssembly"));
+
+                destroy() {
+                    return Promise.resolve();
+                }
+            },
+        ];
+        for (const renderer of renderers) {
+            globalThis.JASSubModule = renderer && {default: renderer};
+            const host = newHost();
+            const mounted = mountVideoPlayer(host, {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: true, subtitles: [{kind: "ass", text}]});
+            await mounted.ready;
+            await new Promise((resolve) => setTimeout(resolve, 0));
+
+            expect(host.querySelector(".preview-subtitle-overlay")?.textContent).toBe("Hush now");
+            mounted.destroy();
+        }
+    });
+
     it("hands an ASS script given as text to JASSUB", async () => {
         const options = [];
         globalThis.JASSubModule = {

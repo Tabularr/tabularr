@@ -21,6 +21,7 @@ import {
     splitCue,
     srtOf,
     WARN_BACKWARDS,
+    WARN_BLANK,
     WARN_EMPTY,
     WARN_OVERLAP,
 } from 'app/subtitle-step-edit';
@@ -61,6 +62,13 @@ describe('warnings', () => {
         expect(warnings[0]).toEqual([WARN_OVERLAP]);
         expect(warnings[1]).toEqual([WARN_BACKWARDS]);
         expect(warnings[2]).toEqual([WARN_EMPTY]);
+    });
+
+    it('tells a cue that had no text in the file, which a save keeps, from one a person emptied', () => {
+        const cues = [cue(0, 900, '', 'a'), cue(1000, 1900, '', 'b'), cue(2000, 2900, '')];
+
+        expect(cueWarnings(cues, false, new Set(['a']))).toEqual([[WARN_BLANK], [WARN_EMPTY], [WARN_EMPTY]]);
+        expect(cueWarnings(cues, true, new Set(['a']))[0]).toEqual([WARN_EMPTY]);
     });
 });
 

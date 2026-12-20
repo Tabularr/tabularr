@@ -20,6 +20,7 @@ import {paintDiffScope, resetDiffState} from "app/diff-view";
 import {hiddenSentence, onReason, paintHiddenLine} from "app/hidden-line";
 import {pushLayer} from "app/escape-layers";
 import {clearChoices, clearPreviewRefusals, focusKey, requestStepRender, setChoice, setEdit, setFingerprint, setFocus, setPreviewRefused, setUndone, stepAction, stepRequest} from "app/subtitle-step-table";
+import {cueDirection} from "app/subtitle-cue-text";
 import {toast} from "app/toast";
 
 /** The Mercure subscription key of a pending preview. */
@@ -589,6 +590,7 @@ function openCueEditor(pencil) {
     text.className = "control control--sm control--fill cue-diff__editor-text";
     text.value = String(pencil.dataset.editText || "");
     text.rows = Math.max(2, text.value.split("\n").length);
+    text.dir = cueDirection(text.value);
     text.setAttribute("aria-label", "Text of the cue");
     const actions = document.createElement("div");
     actions.className = "cue-diff__editor-actions";
@@ -607,6 +609,9 @@ function openCueEditor(pencil) {
     };
     paintSave();
     text.addEventListener("input", paintSave);
+    text.addEventListener("input", () => {
+        text.dir = cueDirection(text.value);
+    });
     text.addEventListener("keydown", (event) => {
         if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
             event.preventDefault();

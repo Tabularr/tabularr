@@ -40,11 +40,12 @@ import {calloutHtml} from "app/callout";
 import {iconHtml} from "app/icons";
 import {countNoun, countText, formatCount} from "app/count-formatter";
 import {clickSelection, cuesOf, focusKey, requestStepRender, setCues} from "app/subtitle-step-table";
-import {stepPlayer, useSubtitles} from "app/subtitle-step-player";
+import {stepPlayer, useEditedAss, useSubtitles} from "app/subtitle-step-player";
 import {autoScroll, VIDEO_SIZE_EVENT} from "app/subtitle-step-layout";
 import {glideList, glideToRow, showRow} from "app/subtitle-step-cue-list";
 import {followVideo, isFollowing, movedByPerson, onFollow, videoMs} from "app/subtitle-step-follow";
-import {withMovedTimes, writtenText} from "app/subtitle-cue-text";
+import {cueDirection, withMovedTimes, writtenText} from "app/subtitle-cue-text";
+import {editedEventFile, plainText, readEventFile, withoutAttachments} from "app/subtitle-ass-file";
 import {dragged, isDraggingBox, keepDraggedCue, moveWave, onStrip, paintWave, paintWavePlaying, paintWaveSelection, showCue} from "app/subtitle-step-waveform";
 
 /**
@@ -52,12 +53,16 @@ import {dragged, isDraggingBox, keepDraggedCue, moveWave, onStrip, paintWave, pa
  *
  * `checked` is the selection, which the rows' checkboxes show, `anchor` the row a Shift-click
  * selects from, and `current` the cue a person is in, by a click on its row or the focus in one
- * of its boxes, which Split, Merge, and Insert act on. `shown` is the list the table draws. `vtt`
- * is whether the subtitle is a WebVTT one, and `single` whether its video shows one cue at a time.
+ * of its boxes, which Split, Merge, and Insert act on. `shown` is the list the table draws. `format`
+ * is the subtitle's format, as `vtt`, and `single` whether its video shows one cue at a time. `keys`
+ * holds the file's cues in the file's own order, which an ASS or SSA file need not keep by start,
+ * `file` the file's own text once the video read it, and `blank` the cues of the file that had no text.
  *
  * @typedef {{key: string, start: number, end: number, text: string}} FileCue
  * @typedef {import("app/subtitle-step-table").EditedCue} EditedCue
- * @typedef {{original: EditedCue[], undo: EditedCue[][], redo: EditedCue[][], checked: Set<number>, anchor: number, current: number, shown: EditedCue[], vtt: boolean, single: boolean}} Model
+ * @typedef {import("app/subtitle-ass-file").EventFile} EventFile
+ * @typedef {{original: EditedCue[], undo: EditedCue[][], redo: EditedCue[][], checked: Set<number>, anchor: number, current: number, shown: EditedCue[], format: string, single: boolean, keys: FileCue[], file: ReadFile | null, blank: Set<string>}} Model
+ * @typedef {{source: string, whole: EventFile, lean: EventFile, order: Map<string, number>} | {source: string, whole: null}} ReadFile
  * @typedef {{duration: string, gap: string, cps: string}} Tints the reason each measure is tinted, or ""
  * @typedef {{duration: number, gap: number | null, cps: number | null, tints: Tints}} Measures
  */
@@ -70,6 +75,7 @@ export const WARN_SHORTENED = "This cue overlaps the next cue, and the video sho
 export const WARN_JOINED = "This cue starts at the same time as another cue, and the video shows one cue at a time, so saving joins them into one cue.";
 export const WARN_BACKWARDS = "This cue ends before it starts.";
 export const WARN_EMPTY = "This cue has no text, so saving leaves it out.";
+export const WARN_BLANK = "This cue has no text, so it shows nothing.";
 
 // The limits each measure is tinted past. All four are Netflix's Timed Text Style Guide: the
 // shortest and the longest time a subtitle shows from its General Requirements, the shortest gap,
@@ -158,13 +164,15 @@ export function parseShift(text) {
  * The warnings of each cue: one that overlaps the next, one that ends before it starts, and one
  * with no text. In a video that shows one cue at a time, the first says what a save does, and a cue
  * that starts with another says that the two are joined. A cue with no text is left out of a save,
- * so there it neither shortens nor joins another.
+ * so there it neither shortens nor joins another. One that had no text in the file already stays in
+ * the file, unless its video shows one cue at a time.
  *
  * @param {EditedCue[]} cues in the order of their starts
  * @param {boolean} [single] whether the video shows one cue at a time
+ * @param {Set<string>} [blank] the cues of the file that had no text, as `from` names them
  * @returns {string[][]}
  */
-export function cueWarnings(cues, single = false) {
+export function cueWarnings(cues, single = false, blank = new Set()) {
     const saved = single ? cues.filter((cue) => cue.text.trim() !== "") : [];
     const starts = [...new Set(saved.map((cue) => cue.start))];
     const following = new Map(starts.map((start, index) => [start, starts[index + 1] ?? Infinity]));
@@ -187,7 +195,7 @@ export function cueWarnings(cues, single = false) {
             warnings.push(WARN_BACKWARDS);
         }
         if (cue.text.trim() === "") {
-            warnings.push(WARN_EMPTY);
+            warnings.push(!single && cue.from !== "" && blank.has(cue.from) ? WARN_BLANK : WARN_EMPTY);
         }
         return warnings;
     });
@@ -490,18 +498,58 @@ export function srtOf(cues) {
 
 /**
  * The cues as the video shows them while a person edits, which is what a save writes: a WebVTT cue's
- * text as the file holds it, and one cue at a time in a video that shows no more.
+ * text as the file holds it, and one cue at a time in a video that shows no more. An ASS or SSA file
+ * comes this way only where its own text could not be written, so its cues show without their tags.
  *
  * @param {EditedCue[]} cues
  * @param {Model} model
  * @returns {string}
  */
 function shownOnVideo(cues, model) {
-    if (model.vtt) {
+    if (model.format === "vtt") {
         const own = new Map(model.original.map((cue) => [cue.from, cue.text]));
         return srtOf(cues.map((cue) => ({...cue, text: writtenText(cue.text, own.get(cue.from) ?? "")})));
     }
+    if (isEventFormat(model)) {
+        return srtOf(cues.map((cue) => ({...cue, text: plainText(cue.text)})));
+    }
     return srtOf(model.single ? oneCueAtATime(cues) : cues);
+}
+
+/** @param {Model} model @returns {boolean} whether the subtitle is an ASS or SSA one, which the video draws with its styles */
+function isEventFormat(model) {
+    return model.format === "ass" || model.format === "ssa";
+}
+
+/**
+ * The text of an ASS or SSA file with the person's cues, as a save writes it, or null where the file's
+ * text does not hold the cues the table was drawn from, as one that changed on the disk since.
+ *
+ * @param {Model} model
+ * @param {EditedCue[]} cues
+ * @param {string} source the file's own text
+ * @returns {{text: string, drawn: string} | null} the whole text, and the text without the fonts inside the file
+ */
+function editedAss(model, cues, source) {
+    if (model.file?.source !== source) {
+        const whole = readEventFile(source);
+        const isSame = whole.places.length === model.keys.length && whole.places.every((place, index) => {
+            const event = whole.pieces[place].event;
+            const cue = model.keys[index];
+            return event !== null && event.start === cue.start && event.end === cue.end && event.text === cue.text;
+        });
+        model.file = isSame ? {
+            source,
+            whole,
+            lean: {...whole, pieces: whole.pieces.map((piece) => piece.event === null ? {...piece, text: withoutAttachments(piece.text)} : piece)},
+            order: new Map(model.keys.map((cue, index) => [cue.key, index])),
+        } : {source, whole: null};
+    }
+    const {file} = model;
+    if (file.whole === null) {
+        return null;
+    }
+    return {text: editedEventFile(file.whole, cues, file.order), drawn: editedEventFile(file.lean, cues, file.order)};
 }
 
 /**
@@ -538,10 +586,11 @@ export function paintEdit(root, scrolled = 0) {
     } catch {
         return;
     }
-    const original = fileCues.map((cue) => ({start: cue.start, end: cue.end, text: cue.text, from: cue.key}));
+    // The table keeps its cues in the order they start, which an ASS or SSA file need not do.
+    const {cues: original} = sortCues(fileCues.map((cue) => ({start: cue.start, end: cue.end, text: cue.text, from: cue.key})));
     const known = models.get(key);
     if (!known || !sameAsFile(known.original, original)) {
-        models.set(key, {original, undo: [], redo: [], checked: new Set(), anchor: -1, current: 0, shown: [], vtt: script.dataset.format === "vtt", single: script.dataset.oneCueAtATime !== undefined});
+        models.set(key, {original, undo: [], redo: [], checked: new Set(), anchor: -1, current: 0, shown: [], format: String(script.dataset.format || ""), single: script.dataset.oneCueAtATime !== undefined, keys: fileCues, file: null, blank: new Set(fileCues.filter((cue) => cue.text.trim() === "").map((cue) => cue.key))});
     }
     paintTable(root, key, scrolled);
 }
@@ -604,7 +653,7 @@ function paintTable(root, key, scrolled = 0) {
     }
     const cues = listOf(key);
     model.shown = cues;
-    const warnings = cueWarnings(cues, model.single);
+    const warnings = cueWarnings(cues, model.single, model.blank);
     const measures = cueMeasures(cues);
     const drawn = host.querySelector(":scope > table.sm-edit-table");
     if (drawn instanceof HTMLTableElement && drawn.dataset.editKey === key && drawn.tBodies[0]) {
@@ -619,7 +668,12 @@ function paintTable(root, key, scrolled = 0) {
     paintWarnings(root, warnings);
     paintHistory(root, model);
     paintDownload(root, key);
-    useSubtitles(root, [{kind: "text", text: shownOnVideo(cues, model)}]);
+    const words = () => [{kind: /** @type {"text"} */ ("text"), text: shownOnVideo(cues, model)}];
+    if (isEventFormat(model)) {
+        useEditedAss(root, (source) => editedAss(model, cues, source), words);
+    } else {
+        useSubtitles(root, words());
+    }
     paintWave(root, key, cues, model.checked);
     paintPlaying(root, playingAt(cues, videoMs(root) ?? -1), true);
     if (focusAfterPaint !== null) {
@@ -773,6 +827,7 @@ function cueRow(cue, index, warnings, measures) {
     text.value = cue.text;
     text.defaultValue = cue.text;
     text.rows = Math.max(1, cue.text.split("\n").length);
+    text.dir = cueDirection(cue.text);
     text.dataset.editField = "text";
     text.dataset.actionChange = "subtitles.edit-field";
     text.setAttribute("aria-label", `Text of cue ${number}`);
@@ -1126,6 +1181,7 @@ function paintWarnings(root, warnings) {
         [count(WARN_JOINED), "cue starts at the same time as another cue, so saving joins them into one", "cues start at the same time as another cue, so saving joins them into one"],
         [count(WARN_BACKWARDS), "cue ends before it starts", "cues end before they start"],
         [count(WARN_EMPTY), "cue has no text, so saving leaves it out", "cues have no text, so saving leaves them out"],
+        [count(WARN_BLANK), "cue has no text, so it shows nothing", "cues have no text, so they show nothing"],
     ].filter(([n]) => Number(n) > 0).map(([n, one, many]) => `${formatCount(Number(n))} ${countNoun(Number(n), String(one), String(many))}.`);
     host.replaceChildren();
     if (lines.length > 0) {
@@ -1482,7 +1538,7 @@ registerActions({
             toast.info("Check the cues to shift first.");
             return;
         }
-        commit(at.root, shiftCues(at.cues, at.model.checked, ms, at.model.vtt), null);
+        commit(at.root, shiftCues(at.cues, at.model.checked, ms, at.model.format === "vtt"), null);
     },
     "subtitles.edit-find": (element) => {
         const at = context(element);
@@ -1592,7 +1648,7 @@ onStrip({
         if (!at || !cue || (cue.start === start && cue.end === end)) {
             return;
         }
-        at.cues[index] = cueAt(cue, {start, end}, at.model.vtt);
+        at.cues[index] = cueAt(cue, {start, end}, at.model.format === "vtt");
         commit(root, at.cues, null);
     },
     nudge(root, edge, by, total) {
@@ -1609,7 +1665,7 @@ onStrip({
         if (cue.start === times.start && cue.end === times.end) {
             return;
         }
-        at.cues[index] = cueAt(cue, times, at.model.vtt);
+        at.cues[index] = cueAt(cue, times, at.model.format === "vtt");
         commit(root, at.cues, null);
     },
     seek(root, ms) {
@@ -1705,6 +1761,9 @@ document.addEventListener("input", (event) => {
     const found = rowEvent(event.target);
     if (found && /** @type {Element} */ (event.target).matches("[data-edit-field]")) {
         measureLive(found.row, found.at.cues);
+    }
+    if (found && event.target instanceof HTMLTextAreaElement) {
+        event.target.dir = cueDirection(event.target.value);
     }
 });
 

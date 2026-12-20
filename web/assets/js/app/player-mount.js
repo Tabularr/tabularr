@@ -5,6 +5,7 @@ import {iconHtml} from "app/icons";
 import {ensurePlayerRuntime} from "app/player-runtime";
 import {readStoredVolume, storeVolume} from "app/player-volume";
 import {spinnerHtml} from "app/spinner";
+import {plainCues} from "app/subtitle-ass-file";
 import {facesFor} from "app/subtitle-fonts";
 
 /**
@@ -664,6 +665,8 @@ export function mountVideoPlayer(host, options) {
     let shakaUi = null;
     /** @type {*} */
     let jassub = null;
+    /** The font files the ASS renderer was started with. */
+    let assFaces = "";
     /** @type {number|null} */
     let activeBurnTrack = null;
     /** @type {string|null} */
@@ -913,7 +916,18 @@ export function mountVideoPlayer(host, options) {
                     return;
                 }
             } else if (renderer === "ass") {
-                jassub = createJassub(videoEl, source);
+                assFaces = facesFor(typeof source.text === "string" ? source.text : null).join();
+                // A page that cannot draw the file's styles shows its words, rather than no subtitle.
+                const showWords = () => {
+                    if (isCurrent() && typeof source.text === "string") {
+                        destroyJassub();
+                        cueLayer.set("bottom", plainCues(source.text));
+                    }
+                };
+                jassub = createJassub(videoEl, source, showWords);
+                if (jassub === null) {
+                    showWords();
+                }
             }
         }
         if (!shakaSelected && player) {
@@ -1122,20 +1136,23 @@ export function mountVideoPlayer(host, options) {
          * such track is drawn, when the text names a face the renderer did not load, or when the
          * renderer refuses the text, and the caller sets the subtitles instead.
          * @param {string} text
+         * @param {string} [drawn] the text without the fonts inside it, which the renderer keeps from
+         *   the text it drew before, so it reads none of them again
          * @returns {Promise<boolean>}
          */
-        async replaceAssText(text) {
+        async replaceAssText(text, drawn = text) {
             const index = sources.findIndex((source) => source.kind === "ass" && typeof source.text === "string");
             if (destroyed || !jassub?.renderer || index < 0) {
                 return false;
             }
             // A script naming a face the renderer did not load needs a new renderer, which the
             // caller makes when this returns false.
-            if (facesFor(text).join() !== facesFor(String(sources[index].text)).join()) {
+            const faces = facesFor(drawn).join();
+            if (faces !== assFaces) {
                 return false;
             }
             try {
-                await jassub.renderer.setTrack(text);
+                await jassub.renderer.setTrack(drawn);
                 await jassub.resize(true);
             } catch (e) {
                 console.warn("[JASSUB] refused the new text:", e);
@@ -1576,9 +1593,10 @@ export async function loadWithRetries(player, srcUrl, startTime, signal, isWante
  *
  * @param {HTMLVideoElement} videoEl
  * @param {SubtitleSource} source
+ * @param {() => void} onFailure called when the renderer was made and then could not start
  * @returns {*}
  */
-function createJassub(videoEl, source) {
+function createJassub(videoEl, source, onFailure) {
     if (typeof JASSubModule === "undefined") {
         console.warn("[JASSUB] JASSubModule is not defined — jassub.js may not have loaded");
         return null;
@@ -1611,7 +1629,10 @@ function createJassub(videoEl, source) {
             if (videoEl.paused && videoEl.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
                 void instance.manualRender({mediaTime: videoEl.currentTime, width: videoEl.videoWidth, height: videoEl.videoHeight});
             }
-        }).catch((e) => console.error("[JASSUB] renderer ready FAILED:", e));
+        }).catch((e) => {
+            console.error("[JASSUB] renderer ready FAILED:", e);
+            onFailure();
+        });
 
         return instance;
     } catch (e) {
@@ -1675,6 +1696,7 @@ function createCueLayer(shakaHost, videoEl) {
             const region = regions[position];
             if (!region.element) {
                 region.element = document.createElement("div");
+                region.element.dir = "auto";
                 region.element.className = "preview-subtitle-overlay" + (position === "top" ? " preview-subtitle-overlay--top" : "");
                 region.element.hidden = true;
                 shakaHost.appendChild(region.element);

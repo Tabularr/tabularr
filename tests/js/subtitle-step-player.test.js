@@ -6,7 +6,7 @@ import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest
 import {installActionDelegation} from 'app/actions';
 import {mountVideoPlayer} from 'app/player-mount';
 import {decideVideoPlayback} from 'app/playback-consent';
-import {releaseDetached, showVideo, syncFixPlayer, useSubtitles} from 'app/subtitle-step-player';
+import {releaseDetached, showVideo, syncFixPlayer, useEditedAss, useSubtitles} from 'app/subtitle-step-player';
 import {forgetAudioPicks} from 'app/subtitle-audio';
 
 vi.mock('app/player-mount', () => ({mountVideoPlayer: vi.fn()}));
@@ -225,5 +225,60 @@ describe('the optional video of step 2', () => {
         await settle();
 
         expect(vi.mocked(mountVideoPlayer).mock.calls[0][1]).toMatchObject({subtitles: []});
+    });
+
+    describe('an ASS file with unsaved edits', () => {
+        const SOURCE = '[Events]\nDialogue: one\n';
+        /** @param {string} own */
+        const write = (own) => ({text: own.replace('one', 'two'), drawn: 'two'});
+
+        async function mounted() {
+            vi.stubGlobal('fetch', vi.fn((url) => Promise.resolve(String(url).includes('source-file') ? new Response(SOURCE) : new Response('{"data":{}}'))));
+            player.replaceAssText = vi.fn().mockResolvedValue(true);
+            const root = drawPanel();
+            /** @type {HTMLElement} */ (root.querySelector('[data-step-player]')).dataset.playerKind = 'ass';
+            return root;
+        }
+
+        it('is mounted with the edits, and each later edit is drawn in place', async () => {
+            const root = await mounted();
+            useEditedAss(root, write, () => []);
+            showVideo(root, true);
+            await settle();
+            await settle();
+            expect(vi.mocked(mountVideoPlayer).mock.calls[0][1].subtitles).toEqual([{kind: 'ass', text: write(SOURCE).text}]);
+
+            useEditedAss(root, write, () => []);
+            expect(player.replaceAssText).not.toHaveBeenCalled();
+            useEditedAss(root, () => ({text: 'three', drawn: 'lean'}), () => []);
+            await settle();
+
+            expect(player.replaceAssText.mock.calls).toEqual([['three', 'lean']]);
+            expect(player.setSubtitles).not.toHaveBeenCalled();
+        });
+
+        it('starts the renderer again where it cannot draw the edit in place', async () => {
+            const root = await mounted();
+            showVideo(root, true);
+            await settle();
+            await settle();
+            player.replaceAssText.mockResolvedValue(false);
+
+            useEditedAss(root, write, () => []);
+            await settle();
+
+            expect(player.setSubtitles.mock.calls).toEqual([[[{kind: 'ass', text: write(SOURCE).text}]]]);
+        });
+
+        it('shows the words alone where the edits do not fit the file', async () => {
+            const root = await mounted();
+            showVideo(root, true);
+            await settle();
+            await settle();
+
+            useEditedAss(root, () => null, () => [{kind: 'text', text: 'words'}]);
+
+            expect(player.setSubtitles).toHaveBeenCalledWith([{kind: 'text', text: 'words'}]);
+        });
     });
 });

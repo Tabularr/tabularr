@@ -261,13 +261,13 @@
 .sp-cue-line {
     display: block;
     position: relative;
-    padding-left: 1.2em;
+    padding-inline-start: 1.2em;
     overflow-wrap: anywhere;
 }
 
 .sp-cue-line + .sp-cue-line::before {
     position: absolute;
-    left: 0;
+    inset-inline-start: 0;
     color: var(--text-muted);
     content: "↵";
 }

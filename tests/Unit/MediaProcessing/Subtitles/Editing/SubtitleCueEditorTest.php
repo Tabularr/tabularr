@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Editing;
 
+use App\Core\Utils\Json;
 use App\MediaProcessing\Subtitles\Cues\EditedCue;
 use App\MediaProcessing\Subtitles\Editing\SubtitleCueEditor;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -378,6 +379,26 @@ final class SubtitleCueEditorTest extends TestCase
         self::assertTrue($written->isSuccess(), $written->getMessage());
 
         return $written->getValue()['bytes'];
+    }
+
+    /**
+     * What a save writes for an ASS or SSA file. The video of the Edit step shows an unsaved list through
+     * the same rules in the browser, which tests/js/subtitle-ass-file.test.js holds to these examples.
+     */
+    public function testAnEditedEventFileIsTheOneTheBrowserShows(): void
+    {
+        $examples = Json::decodeArrayOrEmpty((string) file_get_contents(dirname(__DIR__, 4) . '/Fixtures/edited-event-files.json'));
+        self::assertNotSame([], $examples);
+        foreach ($examples as $example) {
+            $name = 'a.' . $example['extension'];
+            $keys = array_column($this->editor()->cues($example['file'], $name)->getValue(), 'key');
+            $edited = array_map(
+                static fn(array $cue): EditedCue => new EditedCue($cue['start'], $cue['end'], $cue['text'], $cue['from'] === null ? '' : $keys[$cue['from']]),
+                $example['cues'],
+            );
+
+            self::assertSame($example['written'], $this->editor()->write($example['file'], $name, $edited)->getValue()['bytes'], $example['name']);
+        }
     }
 
     /** @return list<EditedCue> */

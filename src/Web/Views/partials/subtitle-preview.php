@@ -180,7 +180,7 @@ $state = $preview['state'] ?? 'missing';
                 </thead>
                 <tbody>
 <?php foreach ($preview['rows'] as $row): ?>
-<tr data-start="<?= (int) $row['startMs'] ?>" data-end="<?= (int) $row['endMs'] ?>"><td class="data-table__num"><?= (int) $row['index'] ?></td><td class="data-table__num"><?= ViewEscape::escape($row['start']) ?></td><td class="data-table__num"><?= ViewEscape::escape($row['end']) ?></td><td class="data-table__num"><?= ViewEscape::escape($row['length']) ?></td><td class="sp-text <?= ViewEscape::escape($row['class']) ?>"><?php if ($row['lines'] === []): ?><span class="sp-picture">Picture</span><?php endif; ?><?php foreach ($row['lines'] as $line): ?><span class="sp-cue-line"><?= ViewEscape::escape($line) ?></span><?php endforeach; ?></td></tr>
+<tr data-start="<?= (int) $row['startMs'] ?>" data-end="<?= (int) $row['endMs'] ?>"><td class="data-table__num"><?= (int) $row['index'] ?></td><td class="data-table__num"><?= ViewEscape::escape($row['start']) ?></td><td class="data-table__num"><?= ViewEscape::escape($row['end']) ?></td><td class="data-table__num"><?= ViewEscape::escape($row['length']) ?></td><td class="sp-text <?= ViewEscape::escape($row['class']) ?>"><?php if ($row['lines'] === []): ?><span class="sp-picture">Picture</span><?php endif; ?><?php foreach ($row['lines'] as $line): ?><span class="sp-cue-line" dir="auto"><?= ViewEscape::escape($line) ?></span><?php endforeach; ?></td></tr>
 <?php endforeach; ?>
                 </tbody>
             </table>

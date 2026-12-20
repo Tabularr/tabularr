@@ -213,7 +213,7 @@ $flagChoices = ['keep' => 'Keep', 'on' => 'On', 'off' => 'Off'];
                     </thead>
                     <tbody>
                         <?php foreach ($cues['rows'] as $cue): ?>
-                            <tr><td class="data-table__num"><?= (int) $cue['n'] ?></td><td class="data-table__num"><?= ViewEscape::escape($cue['start']) ?></td><td class="sm-sync-text <?= ViewEscape::escape($cue['class']) ?>"><?php foreach ($cue['lines'] as $line): ?><span class="sm-sync-line"><?= ViewEscape::escape($line) ?></span><?php endforeach; ?></td></tr>
+                            <tr><td class="data-table__num"><?= (int) $cue['n'] ?></td><td class="data-table__num"><?= ViewEscape::escape($cue['start']) ?></td><td class="sm-sync-text <?= ViewEscape::escape($cue['class']) ?>"><?php foreach ($cue['lines'] as $line): ?><span class="sm-sync-line" dir="auto"><?= ViewEscape::escape($line) ?></span><?php endforeach; ?></td></tr>
                         <?php endforeach; ?>
                     </tbody>
                 </table>

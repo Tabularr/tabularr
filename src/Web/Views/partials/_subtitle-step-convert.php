@@ -114,7 +114,7 @@ $styleAttr = $style === null ? '' : sprintf(
                         <?php if ($sample !== null): ?>
                             <?php foreach (['before' => $sample['before'], 'after' => $sample['after']] as $side => $cue): ?>
                                 <div class="sm-cv-cue<?= $cue['top'] ? ' is-top' : '' ?><?= $cue['italic'] ? ' is-italic' : '' ?><?= $side === 'after' && $style !== null ? ' is-styled' : '' ?>"
-                                     data-side-show="<?= ViewEscape::escape($side) ?>"<?= $side === 'after' && $styleAttr !== '' ? ' style="' . ViewEscape::escape($styleAttr) . '"' : '' ?>><?php foreach ($cue['lines'] as $lineNumber => $line): ?><?= $lineNumber > 0 ? '<br>' : '' ?><?= ViewEscape::escape($line) ?><?php endforeach; ?></div>
+                                     dir="auto" data-side-show="<?= ViewEscape::escape($side) ?>"<?= $side === 'after' && $styleAttr !== '' ? ' style="' . ViewEscape::escape($styleAttr) . '"' : '' ?>><?php foreach ($cue['lines'] as $lineNumber => $line): ?><?= $lineNumber > 0 ? '<br>' : '' ?><?= ViewEscape::escape($line) ?><?php endforeach; ?></div>
                             <?php endforeach; ?>
                         <?php endif; ?>
                         <button type="button" class="btn btn--xs btn--icon sm-cv-play" aria-label="Play the video" data-tooltip="Loads the video and plays it with this subtitle" data-action="subtitles.video-start"><?= Icon::TransportPlay->html() ?></button>
