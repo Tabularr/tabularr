@@ -580,6 +580,35 @@ final class StagedFilesPresenterTest extends TestCase
         self::assertSame(['2.00 KB', false, true], [$answered['size'], $answered['missing'], $answered['answered'] ?? null]);
     }
 
+    /**
+     * The page asks the disk about every output it shows in one list of questions, so a share is
+     * asked once a read, rather than once for each of 500 rows with the guard's work around each,
+     * and each row still shows its own output's size or that it is missing.
+     */
+    public function testThePageAsksAboutEveryOutputAtOnceAndEachRowKeepsItsAnswer(): void
+    {
+        $disk = new \Tests\Support\Files\InProcessDiskQuestions();
+        $guard = new \App\Core\Files\UnreachableRootGuard(new \Tests\Support\Logging\SpyLogger(), new \Tests\Support\Clock\SettableMonotonicClock(), $disk, new \App\Core\Files\MountTable(sys_get_temp_dir() . '/tabularr-no-such-mounts-file'));
+        $rows = [];
+        foreach ([1, 2, 3] as $id) {
+            $temp = '//nas/media/Show/.tmp/' . $id . '.mkv';
+            $disk->answers[\App\Core\Process\WindowsLongPath::forPhp($temp)] = $id === 2 ? false : ['type' => 'file', 'size' => 1024 * $id, 'mtime' => 1];
+            $rows[] = new StagedOutput($id, 12, 'convert', 40 + $id, '//nas/media/Show/' . $id . '.mkv', 4096, 1, [
+                new StagedFile($temp, '//nas/media/Show/' . $id . '.mkv', StagedFileRole::Replacement),
+            ], 1024, '2026-09-24 10:00:0' . $id);
+        }
+        $registry = self::createStub(TaskRegistry::class);
+        $registry->method('get')->willReturn(null);
+
+        $model = $this->present(new StagedFilesPresenter($registry, new ByteFormatter(), $guard, self::createStub(TrashPathProvider::class)), $rows, []);
+
+        self::assertSame(['//nas/media'], $disk->asked);
+        self::assertSame(
+            [[3, '3.00 KB'], [2, 'Missing'], [1, '1.00 KB']],
+            array_map(static fn(array $row): array => [$row['id'], $row['outputs'][0]['size']], $model['rows']),
+        );
+    }
+
     public function testCompleteRowsKeepMetadataSizeAndEveryTimelineSegment(): void
     {
         $bytes = new ByteFormatter();

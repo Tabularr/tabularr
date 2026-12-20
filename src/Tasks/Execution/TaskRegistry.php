@@ -82,6 +82,9 @@ class TaskRegistry implements TaskLabels
     /** @var list<TaskDefinition>|null The built-in definitions, built on first use. */
     private ?array $builtInDefinitions = null;
 
+    /** @var array<string, TaskDefinition>|null The built-in definitions by key, built on first use. */
+    private ?array $builtInByKey = null;
+
     /** @var list<TaskDefinition>|null The user tasks' definitions, read on first use. */
     private ?array $userTaskDefinitions = null;
 
@@ -107,10 +110,29 @@ class TaskRegistry implements TaskLabels
         return $registry;
     }
 
-    /** The task with this key, or null when no task has it. */
+    /**
+     * The task with this key, or null when no task has it. A built-in task is found in a map
+     * built once, because a page asks for the task of each of its rows, and building the map of
+     * every task for each ask cost 500 rows of Staged Files about a third of their presenter's
+     * time. A script's key is never a built-in task's, so the script half is read only for a key
+     * no built-in task holds.
+     */
     public function get(string $key): ?TaskDefinition
     {
-        return $this->all()[$key] ?? null;
+        $this->builtInByKey ??= array_column(array_map(static fn(TaskDefinition $definition): array => ['key' => $definition->getKey(), 'definition' => $definition], $this->builtInDefinitions()), 'definition', 'key');
+        if (isset($this->builtInByKey[$key])) {
+            return $this->builtInByKey[$key];
+        }
+        if ($this->scriptTasks === null) {
+            return null;
+        }
+        foreach ($this->scriptTasks->switchedOn($this->builtInDefinitions()) as $definition) {
+            if ($definition->getKey() === $key) {
+                return $definition;
+            }
+        }
+
+        return null;
     }
 
     /**

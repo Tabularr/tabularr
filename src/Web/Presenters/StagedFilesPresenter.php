@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Files\DiskOps;
 use App\Core\Files\FileTypeService;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Utils\ByteFormatter;
@@ -115,13 +116,14 @@ final class StagedFilesPresenter
         $offset = ($current - 1) * $query->pageSize;
         $presented = ['rows' => [], 'installing' => []];
         $trashAnswers = [];
+        $stats = $this->outputStats([...$page['rows'], ...$page['installing']]);
         foreach (['rows', 'installing'] as $list) {
             foreach ($page[$list] as $row) {
                 if ($row->report !== null) {
                     $row = self::shownAs($row, ReportFormatNames::shown($row->report, $friendlyLabels));
                 }
                 [$label] = $this->task($row->taskKey);
-                $presented[$list][] = $this->row($row, $label, isset($beingAccepted[$row->id]), $this->goesToTrash($row, $trashAnswers), isset($beingInstalled[$row->id]));
+                $presented[$list][] = $this->row($row, $label, isset($beingAccepted[$row->id]), $this->goesToTrash($row, $trashAnswers), isset($beingInstalled[$row->id]), $stats);
             }
         }
         $run = $query->job !== 0 ? ($runs[$query->job] ?? null) : null;
@@ -241,8 +243,41 @@ final class StagedFilesPresenter
         return $original > 0 && abs($output - $original) * self::SHOWN_CHANGE_DIVISOR > $original;
     }
 
-    /** @return StagedRowView */
-    private function row(StagedOutput $row, string $label, bool $accepting, bool $trashed, bool $installing = false): array
+    /**
+     * What the disk says of every output the page shows, by row id and file index, asked in one
+     * list of questions. A share is then asked once a read, as {@see UnreachableRootGuard::ask()}
+     * groups the questions by root, and the guard's work around a question, such as looking for a
+     * share that is away when a file is missing, is done once rather than for each of 500 rows.
+     *
+     * @param list<StagedOutput> $rows
+     * @return array<string, array{type: string, size: int, mtime: int}|false|null>
+     */
+    private function outputStats(array $rows): array
+    {
+        $questions = [];
+        $keys = [];
+        foreach ($rows as $row) {
+            foreach ($row->files as $index => $file) {
+                if ($file->role->holdsTemp()) {
+                    $questions[] = [DiskOps::STAT, $file->tempPath];
+                    $keys[] = $row->id . ':' . $index;
+                }
+            }
+        }
+        $answers = $questions === [] ? [] : $this->rootGuard->ask($questions);
+        $stats = [];
+        foreach ($keys as $position => $key) {
+            $stats[$key] = UnreachableRootGuard::statAnswer($answers, $position);
+        }
+
+        return $stats;
+    }
+
+    /**
+     * @param array<string, array{type: string, size: int, mtime: int}|false|null> $stats What {@see outputStats()} read.
+     * @return StagedRowView
+     */
+    private function row(StagedOutput $row, string $label, bool $accepting, bool $trashed, bool $installing, array $stats): array
     {
         $outputs = [];
         $partSubtitles = [];
@@ -258,11 +293,12 @@ final class StagedFilesPresenter
             if ($file->role === StagedFileRole::Part) {
                 $parts++;
             }
+            $stat = $stats[$row->id . ':' . $index] ?? null;
             if ($file->role === StagedFileRole::PartSidecar) {
-                $partSubtitles[] = $this->output($index, $file);
+                $partSubtitles[] = $this->output($index, $file, $stat);
                 continue;
             }
-            $outputs[] = $this->output($index, $file);
+            $outputs[] = $this->output($index, $file, $stat);
         }
         $outputs = self::withPartSubtitles($outputs, $partSubtitles);
         $videoIndex = -1;
@@ -466,13 +502,15 @@ final class StagedFilesPresenter
         return true;
     }
 
-    /** @return StagedOutputView */
-    private function output(int $index, StagedFile $file): array
+    /**
+     * @param array{type: string, size: int, mtime: int}|false|null $stat What the disk said of the file's temp path.
+     * @return StagedOutputView
+     */
+    private function output(int $index, StagedFile $file, array|false|null $stat): array
     {
         $name = basename(PathNormalizer::toUnix($file->finalPath));
         // Asked from a child on a share, so a silent share shows no size rather than holding the page.
         // No answer is not a missing file, so the row says the drive does not answer.
-        $stat = $this->rootGuard->stat($file->tempPath);
         $size = is_array($stat) ? $stat['size'] : false;
         $answered = $stat !== null;
         // A run that stopped while it installed a split leaves some parts at their final names,
