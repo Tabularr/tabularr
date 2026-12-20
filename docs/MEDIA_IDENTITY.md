@@ -1437,7 +1437,7 @@ row the replacement's reason, because the file did not leave the library.
 | A library or path is removed, `LibraryPathDeletionCleaner` | Soft-deleted | Purged, tier 1 | Kept | Kept |
 | A path moves to another library, Move to Library or one save of the libraries | Kept live, `library_id` set to the other library | Kept | Kept | Kept |
 | A task replaces the file, `processed`, `replaceProcessedFile` | Old soft-deleted, new row | Old snapshotted and purged, new repopulated | Kept | Inherited by the new row |
-| A task moves or renames the file, `recordFileMoved` | Old soft-deleted, new row | MediaInfo moved onto the new row while the file's size and modified time are the ones it was read at, otherwise as a replaced file | Kept | Inherited by the new row |
+| A task moves or renames the file, `recordFileMoved` | Old soft-deleted, new row | MediaInfo moved onto the new row while the file's size, modified time, and extension are the ones it was read at, except the mark of a read that timed out, which does not go along into another folder; otherwise as a replaced file. A read the new row holds already, as from a scan that met the file first, stays where it is the better one | Kept | Inherited by the new row |
 | Purge Orphaned Files, `LibraryDataPurger::purgeOrphanedFiles` | Hard-deleted | Purged | Kept, except titles with an empty `title_path` | Not applicable, the row is gone |
 | Purge Scanned Data, `LibraryDataPurger::purgeByPath` and `purgeByLibrary` | Hard-deleted | Purged | Deleted, ref-counted | Nulled first |
 | A merge of a title whose folder moved, `TitleMerge` | Kept, moved onto the kept title's items | Kept | Kept, the merged title marked | Moved to the kept title's item |

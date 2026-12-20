@@ -1356,6 +1356,22 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Backup — Restore Complete shows every note after a restore that the next start applies.** On
+  Windows, and after a restore of a backup from an earlier version, the next start of Tabularr applies
+  the settings of the backup. With two or more web workers, another worker could close the report
+  before its notes were in it, so Restore Complete looked as if nothing needed your attention. When
+  the process that applied the settings was stopped, every page went on with the settings from
+  before the restore until a later start. Every worker, and the background runner, now waits until
+  the settings are applied, and another takes over at once when the one that applies them stops.
+  Settings that could not be applied are named in the report.
+- **Tasks — The Task Dashboard opens quickly when the history holds very large runs.** To list one
+  page of the history, Tabularr read the whole list of files of every run in it. With 5,000 runs in
+  a test, 30 of them of 50,000 files, the list took 7 seconds to read and now takes a few
+  milliseconds.
+- **Library — A file that moves while its MediaInfo values are worked out in the background gets them
+  in the same pass.** After an update, the background runner works out the new values of every file.
+  A file that a task moved or renamed meanwhile was passed over until its next look, up to 6 hours
+  later, so a filter or a sort by such a value left the file out until then.
 - **Library — A library scan leaves a file on the episode Sonarr has it on.** A file whose file name
   gives two episodes, such as `S01E05E06`, and that Sonarr has on one of them, went back to both at
   the next library scan of its folder. It now stays where Sonarr has it through every scan, Scan &
@@ -1395,6 +1411,16 @@ All notable changes to this project are documented here. The format follows
 - **Deploy — An update on Windows no longer says that you answered No when nobody did.** Windows
   closes its prompt by itself after about two minutes, and Settings > Status then said that you had
   answered No. It now says that the installer was not allowed.
+- **Tasks — Lock and Unlock Titles and Summaries in Media Servers name the reason of every server.**
+  When a series or a movie is in several media servers and the run changed none of them, its row in
+  the Task Monitor gave the reason of one server alone. It now gives the reason when every server
+  has the same one, and otherwise counts the servers and the reasons, with a line for each reason
+  that names its servers. Such a row is Blocked, because at least one server has something left to
+  do, where a run that found everything locked already on one server said No Change.
+- **Tasks — Write .plexmatch Files counts the files whose episode Plex lists nowhere.** A file that
+  Plex shows as the wrong episode, and whose own episode Plex's list of the order has at no number or
+  at more than one, gets no line. The row of its series in the Task Monitor counted it among the
+  files that are right by their names, and now counts it in a line of its own.
 - **Tasks — Retime Embedded Subtitles, Fix Embedded Subtitles, Check Actual Subtitle Language, and
   Embed Subtitles name every reason they left a subtitle.** When none of a video's subtitles
   changed and they were left for different reasons, the row in the Task Monitor gave one of the
@@ -1606,8 +1632,8 @@ All notable changes to this project are documented here. The format follows
   Files, Rename Files, and every other task that moves a file read the whole MediaInfo of each file
   again at its new path, though the bytes are the same. In a move of short test videos on a test
   server that read and what followed it took two thirds of the time of each file, so the run now
-  takes about a third of the time. A file whose size or time is not what Tabularr holds is read as
-  before.
+  takes about a third of the time. A file whose size, time, or extension is not what Tabularr holds
+  is read as before, and so is a file whose last read timed out when it moves to another folder.
 - **Tasks — A move of a whole library starts in seconds, and runs on every install.** Before a run
   that changes files starts, Tabularr asks whether another run holds one of them. It asked once for
   each file, so a move of 50,273 files took over two minutes to start, and its worker then stopped
