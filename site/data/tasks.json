@@ -1718,7 +1718,7 @@
                 },
                 {
                     "reason": "No break between the episodes was found near {times}, so the file is not split",
-                    "when": "The file has no black screen, chapter mark, nearly black screen, or scene change during a silence near one of its cuts, and *Split Evenly When No Break Is Found* is off. The reason gives the time near which each missing cut was looked for."
+                    "when": "The file has no black screen or chapter mark near one of its cuts, and no nearly black screen or scene change there while the sound is silent, and *Split Evenly When No Break Is Found* is off. The reason gives the time near which each missing cut was looked for."
                 },
                 {
                     "reason": "Two cuts fall {gap} seconds apart, at {first} and {second}, so a part would be shorter than a minute and the file is not split",

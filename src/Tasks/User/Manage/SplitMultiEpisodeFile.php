@@ -254,7 +254,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
     #[SkipReason(when: '*Split Only Multi-Episode Filenames* is on, and the file name names one episode, such as `S01E01`, while Sonarr links the file to two or more.')]
     private const string NO_MULTI_EPISODE_FORMAT = 'The name has no multi-episode format, such as S01E01-E02';
 
-    #[SkipReason(when: 'The file has no black screen, chapter mark, nearly black screen, or scene change during a silence near one of its cuts, and *Split Evenly When No Break Is Found* is off. The reason gives the time near which each missing cut was looked for.', blocked: true)]
+    #[SkipReason(when: 'The file has no black screen or chapter mark near one of its cuts, and no nearly black screen or scene change there while the sound is silent, and *Split Evenly When No Break Is Found* is off. The reason gives the time near which each missing cut was looked for.', blocked: true)]
     private const string NO_BREAK_FOUND = 'No break between the episodes was found near {times}, so the file is not split';
 
     #[SkipReason(when: 'Two of the chosen cuts fall on the same moment or less than a minute apart, as when two expected cuts find the same chapter mark or black screen, so a part would hold two episodes under one name. The reason gives the gap in seconds and both times to the tenth of a second.', blocked: true)]
