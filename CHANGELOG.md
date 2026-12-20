@@ -1323,6 +1323,20 @@ All notable changes to this project are documented here. The format follows
   with no other change is Blocked, so you find it. Embed Subtitles told an MP4 whose only text
   subtitle file is in another language that an MP4 takes text subtitles only, and now names the
   language it looked for.
+- **Settings — The sentence under a Settings page's title is shown whole.** It ended in three dots on
+  Scanning, Tasks, General, Database, and Desktop in a window 1024 pixels wide, because it was held
+  in the column of the title. It now has the whole width of the header, which is no taller, and
+  nothing in the header moves when "Settings saved." appears and fades.
+- **Library — The last line of a library scan's progress says "MediaInfo and matching done".** It said
+  "Enrichment done", a word no setting uses any more. A library scan that reads no MediaInfo says
+  "Matching done".
+- **Backups — The pages that restore a backup say what happens to your libraries and connections.**
+  The page offered after a restart said that a restore leaves them as they are, and the page shown
+  when the database does not open and the message after a restore said that config.json holds them.
+  The database holds them, so a restore puts back the libraries and connections of the backup, and
+  a new database takes them from the copy in libraries-and-connections.json. A backup that cannot
+  be unpacked is now named with the reason, and the status lines of the Backups and Database pages
+  show the name of a page or a button as a name.
 - **Connections — Jellyfin and Emby hear of a change in a title whose folder is a library of its
   own.** Where one library holds every series and another holds the folder of a single one of
   them, Tabularr sent Jellyfin and Emby no library scan of that series' folder, so after a rename
@@ -1361,7 +1375,8 @@ All notable changes to this project are documented here. The format follows
 - **Settings — A default whose preset or library was deleted shows what the Media Table opens with.**
   Default Column Preset and Default Filter Preset showed an empty box, and Default Library counted
   libraries that are gone. While the presets or the libraries cannot be read, each default stays as
-  you saved it, and saving the page no longer turns the Default Style Presets off.
+  you saved it, its row says that they could not be read, and saving the page no longer turns the
+  Default Style Presets off.
 - **Settings — An open help in the Health section of Status says what the row under it says.** When the
   section was drawn again, such as after the live connection came back, an open help went on naming
   the connections it was opened with, or closed when an item above it came or went. It now takes the
