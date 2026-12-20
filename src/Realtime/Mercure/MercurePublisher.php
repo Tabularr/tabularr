@@ -385,6 +385,21 @@ class MercurePublisher
     }
 
     /**
+     * Publish that a finished run's row of one file changed after the run, on the job's files
+     * topic alone, so an open task monitor reads the row again. A lifted skip sends it, because
+     * the row of the run that staged the file then no longer offers Allow Again. The run's status
+     * did not change, so no Media Table row hears it.
+     *
+     * @return Result<null>
+     */
+    public function publishMonitorRowChanged(int $jobId, int $mediaFileId): Result
+    {
+        return $this->gatedPublish(TaskFileUpdatedEvent::make($jobId, 'evaluated', $mediaFileId)->toArray(), [
+            [MercureTopics::taskFiles($jobId), PresenceTopicClass::JobMonitor, PresencePolicy::FailOpen],
+        ]);
+    }
+
+    /**
      * Publish that one season or title of a run changed its state or its counts, on the job's
      * files topic alone, because only the task monitor lists units.
      *

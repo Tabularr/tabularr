@@ -99,6 +99,8 @@ final class StagedOutputReturnerTest extends TestCase
             ->willReturn(Result::successWithInt(1));
         $notifier = $this->createMock(StagedOutputNotifier::class);
         $notifier->expects(self::once())->method('changed');
+        // The staging run's row turns staged again and loses its Allow Again, so its open monitor hears.
+        $notifier->expects(self::once())->method('rejectionLifted')->with(self::TASK, 40);
         $this->db->exec("INSERT INTO task_processed_files VALUES ('" . self::TASK . "', 40, 'rejected', 12, '2026-11-01')");
 
         $result = $this->returner(lifecycle: $lifecycle, notifier: $notifier)->returnToStaged($copies[1]);

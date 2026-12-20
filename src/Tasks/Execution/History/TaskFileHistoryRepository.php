@@ -40,7 +40,10 @@ class TaskFileHistoryRepository
      * `later_media_file_id` names the live file now at the path of a row's file that is no
      * longer live and that the run replaced with no file of its own, as a later scan does when
      * it records a touched file as a new version, so the monitor offers that file rather than
-     * saying the file is gone. The read seeks the live files' path index.
+     * saying the file is gone. The read seeks the live files' path index. `skip_stands` is 1 on a
+     * row whose staged output a person rejected while the task still skips the file, which the
+     * rejection's `task_processed_files` row with the status `rejected` says, so the row offers
+     * Allow Again for as long as that skip lasts, whatever lifted it.
      */
     private const string MONITOR_COLUMNS = <<<'SQL'
         l.seq,
@@ -101,6 +104,11 @@ class TaskFileHistoryRepository
         )) FROM media_file_events we
           WHERE we.job_id = l.job_id AND we.media_file_id = l.media_file_id AND we.kind = 'sidecar_written' AND l.media_file_id > 0
             AND json_valid(we.details_json) AND json_type(we.details_json, '$.path') = 'text') AS written_files_json,
+        CASE WHEN tfh.effect = 'rejected' AND l.media_file_id > 0 THEN EXISTS (
+            SELECT 1 FROM jobs sj
+              JOIN task_processed_files tpf ON tpf.task_key = sj.task_key AND tpf.media_file_id = l.media_file_id
+             WHERE sj.id = l.job_id AND tpf.status = 'rejected'
+        ) ELSE 0 END AS skip_stands,
         (SELECT so.id FROM staged_outputs so WHERE so.job_id = l.job_id AND so.media_file_id = l.media_file_id AND l.media_file_id > 0) AS staged_output_id,
         (SELECT so.outputs_json FROM staged_outputs so WHERE so.job_id = l.job_id AND so.media_file_id = l.media_file_id AND l.media_file_id > 0) AS staged_outputs_json
         SQL;
