@@ -50,6 +50,7 @@ use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Batch\Results\SkipNote;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
@@ -188,8 +189,14 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
     #[SkipReason(when: 'The text of each subtitle the check could judge is in the language of its tag, and the lines below the result name the subtitles it could not judge and why. Nobody knows whether those match their tags. A blank subtitle is not one the check could not judge, and is named in a line of its own.', blocked: true)]
     private const string EVERY_JUDGED_MATCHES = 'The text matches its language tag in every subtitle the check could judge';
 
-    #[SkipReason(when: 'The check could judge no subtitle of the file that has visible text, because each is too short or mixed to tell its language, or is tagged with a language the check cannot read. The lines below the result say which, and name a blank subtitle beside them.', blocked: true)]
-    private const string NONE_JUDGED = 'The check could not judge the language of any subtitle';
+    #[SkipReason(when: 'Every subtitle of the file that has visible text is too short or too mixed to tell its language. The lines below the result name each subtitle, a blank one included.', blocked: true)]
+    private const string LANGUAGE_NOT_TOLD = 'The language of the text could not be told';
+
+    #[SkipReason(when: 'Every subtitle of the file that has visible text is tagged with a language the check cannot read. The lines below the result name each subtitle and its tag, a blank one included.', blocked: true)]
+    private const string TAG_NOT_READ = 'The tag names a language the check cannot read';
+
+    #[SkipReason(when: 'The check could judge no subtitle of the file that has visible text, and for different reasons: the text of at least one is too short or too mixed to tell its language, and at least one is tagged with a language the check cannot read. The lines below the result say which, and name a blank subtitle beside them. Where every one gives the same reason, that reason is the result instead.', blocked: true)]
+    private const string NONE_JUDGED = '{count} subtitles could not be judged, for {reasons} different reasons';
 
     #[SkipReason(when: 'The run reads one subtitle of the file, and it is blank: it has no cues, or every cue holds only spaces, zero-width spaces, or markup, such as the blank track *Add Blank Forced Subtitle Tracks* adds. Nothing in it can disagree with its tag.')]
     private const string ONE_BLANK = 'The subtitle is blank, so it has no language to check';
@@ -416,14 +423,15 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
         }
         $matched = array_values(array_filter($judged, static fn(array $verdict): bool => $verdict['verdict'] === LanguageTagVerdict::Matches));
         $skip = match (true) {
-            $matched === [] => TaskSkip::of(self::NONE_JUDGED),
+            $matched === [] => self::noneJudged($judged),
             count($judged) === 1 => TaskSkip::of(self::ONE_MATCHES, language: $this->tagName($matched[0]['tag'] ?? '')),
             count($matched) === count($judged) => TaskSkip::of(self::EVERY_ONE_MATCHES),
             default => TaskSkip::of(self::EVERY_JUDGED_MATCHES),
         };
-        // One subtitle that matches needs no line, because the answer names it, but a blank one
-        // beside it still gets its own.
-        $onlyBlankLines = count($judged) === 1 && $matched !== [];
+        // One subtitle that matches needs no line, because the answer names it, and the reason of a
+        // file the check could judge nothing in holds its lines, but a blank subtitle beside either
+        // still gets its own.
+        $onlyBlankLines = count($judged) === 1 || $matched === [];
         foreach ($this->verdicts as $verdict) {
             if (!$onlyBlankLines || $verdict['verdict'] === LanguageTagVerdict::Blank) {
                 $skip = $skip->withDetail(FileReportDetail::text(self::verdictText($verdict)));
@@ -431,6 +439,23 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
         }
 
         return $skip;
+    }
+
+    /**
+     * The reason of a file none of whose subtitles the check could judge: the cause every one of
+     * them gives, or how many there are and for how many causes, with the line of each below it.
+     *
+     * @param list<array{subject: string, line: string, verdict: LanguageTagVerdict, tag: string}> $judged
+     */
+    private static function noneJudged(array $judged): TaskSkip
+    {
+        return TaskSkip::fromNotes(self::NONE_JUDGED, array_map(static function (array $verdict): SkipNote {
+            $line = FileReportDetail::text(self::verdictText($verdict));
+
+            $cause = $verdict['verdict'] === LanguageTagVerdict::Unchecked ? TaskSkip::of(self::TAG_NOT_READ) : TaskSkip::of(self::LANGUAGE_NOT_TOLD);
+
+            return new SkipNote($cause->withDetail($line), $line);
+        }, $judged));
     }
 
     /**

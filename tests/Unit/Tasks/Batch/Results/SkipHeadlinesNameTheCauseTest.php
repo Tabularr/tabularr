@@ -44,8 +44,6 @@ final class SkipHeadlinesNameTheCauseTest extends TestCase
         'src/Tasks/User/Metadata/AbstractMetadataLockTask.php::refused' => 'Each refusal names its own cause, and the lines are what the server answered.',
         'src/Tasks/User/Metadata/AbstractPlexmatchTask.php::refused' => 'Each refusal names its own cause, and the lines are what the server answered.',
         'src/Tasks/User/Subtitles/EmbedSubtitles.php::processItem' => 'The reason says the video carries every subtitle already, and the lines name the files left out and why they stay.',
-        'src/Tasks/User/Subtitles/FixEmbeddedSubtitles.php::nothingFixed' => 'The reason says the tracks need no fix, and the lines name what each kept.',
-        'src/Tasks/User/Subtitles/SyncEmbeddedSubtitles.php::processItem' => 'The reason names the cause of the tracks left, the first in the report\'s order where they differ, and each line names a track under its own cause.',
     ];
 
     /**
