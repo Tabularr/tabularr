@@ -224,9 +224,9 @@ class MercurePublisher
      *
      * @return Result<null>
      */
-    public function publishFileRemoved(int $jobId, int $mediaFileId): Result
+    public function publishFileRemoved(int $jobId, int $mediaFileId, ?string $leftFolder = null): Result
     {
-        return $this->publishRowMutation(RowMutationEvent::remove($mediaFileId));
+        return $this->publishRowMutation(RowMutationEvent::remove($mediaFileId)->ofRun($jobId, $leftFolder));
     }
 
     /**
@@ -258,9 +258,9 @@ class MercurePublisher
      *
      * @return Result<null>
      */
-    public function publishAddRemove(int $jobId, int $newMediaFileId, int $oldMediaFileId): Result
+    public function publishAddRemove(int $jobId, int $newMediaFileId, int $oldMediaFileId, ?string $leftFolder = null, ?string $newFolder = null): Result
     {
-        return $this->publishRowMutation(RowMutationEvent::addRemove($newMediaFileId, $oldMediaFileId));
+        return $this->publishRowMutation(RowMutationEvent::addRemove($newMediaFileId, $oldMediaFileId)->ofRun($jobId, $leftFolder, $newFolder));
     }
 
     /**

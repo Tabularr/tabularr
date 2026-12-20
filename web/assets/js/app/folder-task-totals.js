@@ -119,6 +119,17 @@ function noteFolderTaskJobProgress(jobId, state = {}) {
     }
 }
 
+/**
+ * Whether the folder rows of the table show, or are about to show, how far a run is. A run too
+ * large to total shows nothing, and so does one that ended.
+ *
+ * @param {number | string} jobId
+ */
+function runShowsFolderTotals(jobId) {
+    const job = trackedJobs.get(String(jobId));
+    return job !== undefined && job.active && !job.tooLarge;
+}
+
 /** @param {string} id */
 function forgetJob(id) {
     const job = trackedJobs.get(id);
@@ -343,6 +354,7 @@ export {
     initFolderTaskTotals,
     noteFolderTaskJobProgress,
     renderFolderTaskTotals,
+    runShowsFolderTotals,
     runsWithoutFiles,
     trackFolderTaskJob,
     trackedJobs,

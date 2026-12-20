@@ -95,7 +95,8 @@ use App\Tasks\User\Rename\RenameMoveList;
     // Accept every extension. A dropped folder carries sidecars, artwork and subtitles that
     // belong with the media, and dropping a season folder must not leave the .srt files
     // behind on the user's desktop without a word.
-    defaults             : ['include_extensions' => []],
+    // A file imported before is imported again after it left the library, whatever Skip Processed Files says.
+    defaults             : ['include_extensions' => [], 'skip_processed' => false],
     offersUndo         : true,
     mutatesFiles         : true,
     planClass            : ImportPlan::class,

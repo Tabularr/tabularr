@@ -86,7 +86,9 @@ use App\Tasks\User\Rename\RenameMoveList;
     category           : 'manage',
     // An empty include_extensions accepts every extension. A plan may target a .srt or .nfo
     // sidecar rather than only video, and nothing in a plan may be filtered out.
-    defaults           : ['include_extensions' => []],
+    // A file moved before is moved again when a person asks, also one that left every library and
+    // came back, which keeps its record, so Skip Processed Files has no say here.
+    defaults           : ['include_extensions' => [], 'skip_processed' => false],
     offersUndo       : true,
     mutatesFiles       : true,
     planClass          : MovePlan::class,

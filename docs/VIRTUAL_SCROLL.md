@@ -708,6 +708,13 @@ visible row. A reader's scroll before the blocks arrive gives the anchor up.
 [LIVE_ROW_UPDATES.md](LIVE_ROW_UPDATES.md) covers the events that cause a reload, and the
 anchor a live update names.
 
+`grid.reloadAfterRemoval()` serves rows that left, because two thousand of them above the screen put
+every row on it blocks further up, where a plain reload would not find its anchor. It first finds the
+block that holds the row to keep, the top visible row or the next one that stayed, and draws nothing
+until that block is there, so the page shows no other place in between. Folder view reads the row's
+place from the list of its folders. The other views look in the blocks before the old one, at most
+`ANCHOR_PAGES_MAX`, 10. When no row of the screen is found, a plain reload takes over.
+
 A reload's total is the server's fresh count, which a removed row shrinks. Between reloads the
 grid keeps the larger of its own total and a block's, because a scroll never changes which rows
 match.

@@ -452,6 +452,111 @@ describe("MediaGrid reload", () => {
     });
 });
 
+describe("MediaGrid reload after rows left", () => {
+    /** Answers each block with the rows `ids` holds now, 10 a block, and records the pages asked for. */
+    function serve(/** @type {number[]} */ ids) {
+        /** @type {string[]} */
+        const asked = [];
+        vi.mocked(requestJson).mockImplementation((url) => {
+            const params = new URL(String(url), "http://x").searchParams;
+            const page = Number(params.get("page"));
+            asked.push(page + (params.has("known_total_rows") ? " counted before" : ""));
+            const held = ids.slice((page - 1) * 10, page * 10);
+            const fresh = {...block(page, 10, ids.length), rows: held.map((id) => ({id, kind: "file", attrs: {}, cells: [""]}))};
+            return Promise.resolve({ok: true, data: {data: fresh}, message: "", status: 200});
+        });
+        return asked;
+    }
+    const ids = (/** @type {number} */ from, /** @type {number} */ to) => Array.from({length: to - from}, (_, index) => 1000 + from + index);
+
+    /** A table of 200 rows scrolled to row 100, with the blocks on screen held. */
+    async function scrolled() {
+        serve(ids(0, 200));
+        const {shell, grid} = mount(block(1, 10, 200));
+        shell.scrollTop = ROW * 100;
+        grid.onScroll();
+        runFrames();
+        await flush();
+        runFrames();
+        expect(grid.rowAt(100)?.id).toBe(1100);
+        return {shell, grid};
+    }
+
+    it("keeps the top row in place where the caller says that its block is, whatever went above", async () => {
+        const {shell, grid} = await scrolled();
+        // Ninety rows above the screen went, so the top row is the eleventh.
+        const asked = serve([...ids(0, 10), ...ids(100, 200)]);
+        const locate = vi.fn(() => Promise.resolve(10));
+
+        const arrived = await grid.reloadAfterRemoval({locate});
+        runFrames();
+
+        expect(locate.mock.calls[0][0][0]).toMatchObject({server: 100, row: {id: 1100}});
+        expect(arrived?.rows[0].id).toBe(1100);
+        expect(asked.slice(0, 2)).toEqual(["11", "2"]);
+        expect(grid.totalRows).toBe(110);
+        expect(shell.scrollTop).toBe(ROW * 10);
+        expect(grid.rowAt(grid.visibleRange().first)?.id).toBe(1100);
+    });
+
+    it("looks in the blocks before when nothing says where the top row is, as far back as the rows that went reach", async () => {
+        const {shell, grid} = await scrolled();
+        const asked = serve([...ids(0, 70), ...ids(100, 200)]);
+
+        await grid.reloadAfterRemoval();
+
+        expect(asked.slice(0, 4)).toEqual(["11", "10", "9", "8"]);
+        expect(shell.scrollTop).toBe(ROW * 70);
+    });
+
+    it("gives the place of a whole screen of rows that went to the next row that stayed", async () => {
+        const {shell, grid} = await scrolled();
+        const {count} = grid.visibleRange();
+        const last = 100 + count + 2;
+        expect(grid.rowAt(last)).not.toBeNull();
+        serve([...ids(0, 95), ...ids(last, 200)]);
+
+        await grid.reloadAfterRemoval();
+        runFrames();
+
+        expect(shell.scrollTop).toBe(ROW * 95);
+        expect(grid.rowAt(grid.visibleRange().first)?.id).toBe(1000 + last);
+    });
+
+    it("keeps the row that the reader scrolled to while the block was on its way", async () => {
+        const {shell, grid} = await scrolled();
+        serve([...ids(0, 98), ...ids(100, 200)]);
+        const reload = grid.reloadAfterRemoval();
+        shell.scrollTop = ROW * 102;
+        grid.onScroll();
+        runFrames();
+        await reload;
+        expect(shell.scrollTop).toBe(ROW * 100);
+        expect(grid.rowAt(100)?.id).toBe(1102);
+    });
+
+    it("leaves the work to a plain reload when no row of the screen is found, or the request fails", async () => {
+        const {grid} = await scrolled();
+        const reload = vi.spyOn(grid, "reload");
+        serve(ids(500, 520));
+        expect(await grid.reloadAfterRemoval()).toBeNull();
+        expect(reload).toHaveBeenCalledTimes(1);
+
+        vi.mocked(requestJson).mockResolvedValue({ok: false, data: null, message: "", status: 500});
+        expect(await grid.reloadAfterRemoval()).toBeNull();
+        expect(reload).toHaveBeenCalledTimes(2);
+    });
+
+    it("gives way to a newer change", async () => {
+        const {grid} = await scrolled();
+        serve([...ids(0, 98), ...ids(100, 200)]);
+        const first = grid.reloadAfterRemoval();
+        const second = grid.reloadAfterRemoval();
+        expect(await first).toBeNull();
+        expect((await second)?.total_rows).toBe(198);
+    });
+});
+
 describe("MediaGrid lifetime", () => {
     it("draws and fetches nothing after destroy", () => {
         const {shell, grid} = mount(block(1, 10, 200));
@@ -1747,7 +1852,7 @@ describe("MediaGrid list refreshes", () => {
         grid.reload();
         stop();
         grid.reload();
-        expect(asked.mock.calls).toEqual([[["3001", "/lib/Show"]], [null]]);
+        expect(asked.mock.calls).toEqual([[["3001", "/lib/Show"], []], [null, []]]);
     });
 
     it("hands a paged grid's refreshes to no holder", () => {

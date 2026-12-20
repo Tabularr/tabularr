@@ -1550,7 +1550,7 @@ final class ScannedFilePipelineTest extends TestCase
         $this->snapshotRepository->expects(self::once())->method('markMissingLivePathsDeleted')
             ->with(['/gone/file.mkv'], self::anything())->willReturn(\App\Core\Models\Result::successWithInt(1));
         // Removal is published for the deleted row only, never the surviving one.
-        $this->rowPublisher->expects(self::once())->method('publishFileRemoved')->with(200);
+        $this->rowPublisher->expects(self::once())->method('publishFileRemoved')->with(200, '/gone');
 
         [$state] = $this->reconcile([], $snapshot); // scan sees nothing
 

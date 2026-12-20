@@ -673,6 +673,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — On a server with little memory, the tasks that run in the background wait while another
+  task runs.** Read Detailed MediaInfo, Read New Subtitles, Read Audio for Subtitle Checks, Rebuild
+  Episode Matches, and Save Posters run beside every other task. On a server with 1 GB of memory,
+  Linux could end Tabularr or a large move that ran beside one of them. There they now wait until the
+  other task has ended, and one that works stops after the file it reads, keeps what it read, and goes
+  on by itself later. A task you start never waits for one of them, and one that has waited an hour
+  gets a few minutes beside the others. On a server with more memory, nothing changes.
 - **UI — Edit Cues stays quick with a long subtitle, and a video keeps its place when you choose another
   of its subtitles.** The table of cues draws only the rows near the screen, so opening it, scrolling,
   typing, and the first edit no longer take longer the more cues a subtitle has. The buttons, the keys,
@@ -1373,6 +1380,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Media Table — A folder that a task emptied leaves the table when the task ends.** After Move Files
+  took every file of a folder to a place outside your libraries, the open Media Table kept listing the
+  folder with "Move Files 10 of 10" until the page was read again. The folder now goes once the task
+  has ended, in Folder View, Tree View, and Posters View, and so does one that Move to Trash, a
+  rename, an undo, or a library scan finds empty. The table stays where it was, and the keyboard goes
+  on from the next row.
+- **Library — A title whose files left every library and came back opens the right folder again.**
+  After a title's folder was moved outside your libraries and back by hand, its poster still led to
+  the folder outside, which holds no file.
+- **Tasks — Copy Files, Move Files, Import Files, and Rename Files no longer skip a file they already
+  processed.** A file you copied once was skipped when you copied it to a second folder, with the
+  reason "Already processed by this task", and a file you moved out of your libraries and back was
+  skipped by its next move.
 - **Library — A file's History no longer lists a file that only had the same path once.** When a file
   was renamed and another file later arrived at the old path, the History of each listed the other as
   a version of its own, as two extras that traded names showed. A file replaced in place still lists

@@ -120,6 +120,14 @@ final class MercureRowUpdatePublisherTest extends TestCase
         );
     }
 
+    /** An open table lets the row of a folder go with the last of its files. */
+    public function testARemovalNamesTheFolderTheFileIsGoneFromAndNoTaskRun(): void
+    {
+        $this->publisherService()->publishFileRemoved(9, '/m/Show');
+
+        self::assertSame(['/m/Show', null], [$this->published[0]['event']['left_folder'], $this->published[0]['event']['task_job_id']]);
+    }
+
     public function testARefusedRowMutationIsLogged(): void
     {
         $this->publisher = $this->recordingPublisher(static fn(): Result => Result::runtimeFailure('Hub rejected event with HTTP 403', LogLevel::Warning));

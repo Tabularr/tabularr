@@ -688,6 +688,16 @@ scan of production's copy of 2026-11-20 spends 0.6 s on its 47,000 series and mo
 manager's rule reads by ID the same way, and reads the folders of new albums and of new folders
 with no ID in one query per slice, about 70 ms. Only a candidate's folder is checked on disk.
 
+### A title that left every library comes back with its files
+
+Move Files points the title of a folder moved out of every library at the folder outside, because a
+library may be made of that folder later, and its scan then finds the title there. When the files come
+back to a library instead, by a person's hand or an undo, the scan finds the row of each file again,
+and `ReturnedTitle::follow()` points the title at the title folder they are in now. Without it the
+title would name a folder that holds no file. It asks once per title folder in a scan, only for files
+whose rows came back, and it leaves a title whose own folder is in a library, because that folder may
+hold files, and a folder another title holds, because a title's path is unique.
+
 ### A film kept loose keeps its title when a task renames it
 
 A film kept loose in a movie path has its file as its title path, because a file at title depth

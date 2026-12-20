@@ -254,7 +254,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
             $this->room->endsAfter = 0;
             $this->clock->advance(10);
 
-            return $shouldStop();
+            return $shouldStop() === true;
         };
 
         $this->room->endsMidFile = true;

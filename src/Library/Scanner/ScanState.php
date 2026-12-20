@@ -101,6 +101,9 @@ final class ScanState
     /** @var array<string, true> title_path => true, title folders this scan owed a media manager read of */
     private array $owedTitlePaths = [];
 
+    /** @var array<string, true> */
+    private array $returnedTitlePaths = [];
+
     /**
      * The media servers whose fill record of each library the walk opened, each before its
      * first write there, as connection ids by library id.
@@ -841,6 +844,20 @@ final class ScanState
             return false;
         }
         $this->owedTitlePaths[$titlePath] = true;
+
+        return true;
+    }
+
+    /**
+     * Claims a title folder that restored files are in, and returns whether it was not claimed
+     * before, so its title is asked about once and not for each file.
+     */
+    public function claimReturnedTitlePath(string $titlePath): bool
+    {
+        if ($titlePath === '' || isset($this->returnedTitlePaths[$titlePath])) {
+            return false;
+        }
+        $this->returnedTitlePaths[$titlePath] = true;
 
         return true;
     }

@@ -29,7 +29,7 @@ enum MediaMutationKind: string
     /** The file renamed within its folder, with or without its content rewritten. */
     case Renamed = 'renamed';
 
-    /** File moved to a different directory within the library. */
+    /** File moved to a different directory, in a library or, with no new row, outside every library. */
     case Moved = 'moved';
 
     /** File removed to trash, soft-deleted with no successor. */

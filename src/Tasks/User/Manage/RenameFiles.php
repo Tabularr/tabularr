@@ -114,7 +114,8 @@ use App\Tasks\User\Rename\RenameReport;
     category           : 'manage',
     // Accept every extension. A plan may target a .srt or .nfo sidecar rather than only
     // video.
-    defaults           : ['include_extensions' => [], LongNamesTaskOption::KEY => LongNamesTaskOption::APP_SETTING],
+    // A plan names each file and its new name, so a file renamed before is renamed again.
+    defaults           : ['include_extensions' => [], 'skip_processed' => false, LongNamesTaskOption::KEY => LongNamesTaskOption::APP_SETTING],
     offersUndo       : true,
     mutatesFiles       : true,
     leavesDiscTreesWhole: true,

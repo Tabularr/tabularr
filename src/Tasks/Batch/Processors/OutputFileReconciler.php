@@ -184,6 +184,8 @@ class OutputFileReconciler
             $cutNewIds = [];
             /** @var int[] $consumedRemovedIds */
             $consumedRemovedIds = [];
+            /** @var array<int, string> $consumedPaths The path each of them had. */
+            $consumedPaths = [];
             /** @var list<MediaMutationFact> $auxiliaryFacts */
             $auxiliaryFacts = [];
 
@@ -260,6 +262,9 @@ class OutputFileReconciler
                     if ($moveOld !== null && $moveOld > 0 && $moveNew !== null && $moveNew > 0) {
                         $primaryFact = MediaMutationFact::relocated($moveOld, $moveNew, $originalPath, $fateOutputs[0]->path);
                         $relocated[$moveOld] = $moveNew;
+                    } elseif ($moveOld !== null && $moveOld > 0 && $moveNew === null) {
+                        // The library holds no row of the file any more, so an open table lets it go.
+                        $primaryFact = MediaMutationFact::movedOutOfEveryLibrary($moveOld, $originalPath);
                     }
                 } else {
                     // Trash: resolved below to a plain trash or a one-to-many split, once
@@ -317,6 +322,7 @@ class OutputFileReconciler
                 $removedId = $removed->getValue();
                 if ($removedId !== null) {
                     $consumedRemovedIds[] = $removedId;
+                    $consumedPaths[$removedId] = $consumed->path;
                 }
             }
 
@@ -379,7 +385,7 @@ class OutputFileReconciler
                     );
                     $independentNewIds = [];
                 } else {
-                    $primaryFact = MediaMutationFact::trashed($trashedSourceId);
+                    $primaryFact = MediaMutationFact::trashed($trashedSourceId, $originalPath);
                 }
             }
             if ($primaryFact !== null) {
@@ -397,7 +403,7 @@ class OutputFileReconciler
                 $mutationFacts[] = MediaMutationFact::sidecarAdded($addedId)->madeFrom($madeFrom);
             }
             foreach ($consumedRemovedIds as $removedId) {
-                $mutationFacts[] = MediaMutationFact::auxConsumed($removedId);
+                $mutationFacts[] = MediaMutationFact::auxConsumed($removedId, $consumedPaths[$removedId] ?? null);
             }
             array_push($mutationFacts, ...$auxiliaryFacts);
         }

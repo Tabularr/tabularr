@@ -8,7 +8,9 @@ import {selectFile} from "app/selection-model";
 import {fetchTableIfRowsArrivedUnderEmptyOverlay, fetchTableIfScanningOverlayShown} from "app/table-layout";
 import {appState} from "app/state";
 import {getMediaGrid, onMediaGrid} from "app/media-grid";
-import {settleRows} from "app/grid-pending";
+import {holdUntilRunEnds, runIsHeld, settleRows} from "app/grid-pending";
+import {foldersAndAbove, removeRows} from "app/grid-removal";
+import {runShowsFolderTotals} from "app/folder-task-totals";
 import {requestJson} from "app/json-request";
 
 // Selection carried through a change.
@@ -97,6 +99,13 @@ const gridPending = {
     named: new Set(),
     /** The file that replaced each file, by the file it replaced. @type {Map<number, number>} */
     replacedBy: new Map(),
+    /**
+     * The files that left their folder, with the run that took each, the folder it left, and the
+     * folder it came to.
+     *
+     * @type {{id: number, run: number, left: string, arrived: string}[]}
+     */
+    moves: [],
     reload: false,
     /** @type {Map<number, number>} */
     flash: new Map(),
@@ -145,7 +154,7 @@ export function initGridRowMutations() {
 /**
  * Gathers a change for the grid's next pass, which runs once a burst goes quiet.
  *
- * @param {{replace?: number[], gone?: number[], inserted?: boolean, reload?: boolean, flash?: number[]}} change
+ * @param {{replace?: number[], gone?: number[], move?: {id: number, run: number, left: string, arrived: string}, inserted?: boolean, reload?: boolean, flash?: number[]}} change
  */
 function scheduleGridMutation(change) {
     const now = performance.now();
@@ -161,6 +170,9 @@ function scheduleGridMutation(change) {
         gridPending.named.add(id);
     }
     gridPending.inserted = gridPending.inserted || Boolean(change.inserted);
+    if (change.move) {
+        gridPending.moves.push(change.move);
+    }
     for (const id of change.flash ?? []) {
         gridPending.flash.set(id, now);
     }
@@ -193,12 +205,15 @@ function runGridMutations() {
     const gone = [...gridPending.gone];
     const inserted = gridPending.inserted;
     let reload = gridPending.reload;
-    const redrawn = {ids: new Set(gridPending.named), replacedBy: new Map(gridPending.replacedBy)};
+    const moves = gridPending.moves;
+    const leftFolders = foldersAndAbove(moves.map((move) => move.left).filter((folder) => folder !== ""));
+    const redrawn = {ids: new Set(gridPending.named), replacedBy: new Map(gridPending.replacedBy), leftFolders};
     gridPending.replace.clear();
     gridPending.gone.clear();
     gridPending.named.clear();
     gridPending.replacedBy.clear();
     gridPending.inserted = false;
+    gridPending.moves = [];
     gridPending.reload = false;
     if (!grid) {
         gridPending.flash.clear();
@@ -207,11 +222,16 @@ function runGridMutations() {
     // The media panel shows a row's file or title, so it reads which rows the burst draws
     // again, once for the burst however many rows it names.
     document.dispatchEvent(new CustomEvent("media-rows-redrawn", {detail: redrawn}));
+    const {visible, held} = gridRowIds(grid);
+    const taken = holdMovesOfRuns(moves, held);
+    const left = moves.filter((move) => !taken.has(move));
+    const heldIds = new Set([...taken].map((move) => move.id));
+    const went = gone.filter((id) => !heldIds.has(id));
     if (grid.listMode) {
-        runListGridMutations(grid, replace, gone, inserted);
+        runListGridMutations(grid, held, replace, went, left, inserted);
         return;
     }
-    const {visible, held} = gridRowIds(grid);
+    reload = reload || went.length > 0 || left.length > 0;
     const shown = replace.filter((id) => visible.has(String(id)));
     const offScreen = replace.filter((id) => !visible.has(String(id)) && held.has(String(id)));
     if (shown.length > GRID_ROW_FETCHES_MAX) {
@@ -221,8 +241,12 @@ function runGridMutations() {
         }
     }
     if (reload) {
-        grid.reload(gridReloadAnchor(grid));
-        liveUpdateLog("row-mutation.grid.reload", {replaced: replace.length, shown: shown.length});
+        if (left.length > 0) {
+            removeRows(grid, {files: went, folders: foldersOfMoves(left)});
+        } else {
+            grid.reload(gridReloadAnchor(grid));
+        }
+        liveUpdateLog("row-mutation.grid.reload", {replaced: replace.length, shown: shown.length, left: left.length, held: taken.size});
         return;
     }
     if (offScreen.length > 0) {
@@ -234,22 +258,68 @@ function runGridMutations() {
 }
 
 /**
+ * Holds the changes of files that a run took out of a folder the table shows, until the run ends,
+ * because the folder's row shows how far that run is. A file's row goes at once, and the folder's
+ * own row goes with the run's end. Once one change of a run waits, its later ones wait too, so a
+ * reload for one folder takes no other emptied folder away early. A run that shows no total on the
+ * folders, such as one too large to total, waits for nothing.
+ *
+ * @param {{id: number, run: number, left: string, arrived: string}[]} moves
+ * @param {Set<string>} held the IDs of the rows the grid holds, folders by their path
+ * @returns {Set<{id: number, run: number, left: string, arrived: string}>} the changes that wait
+ */
+function holdMovesOfRuns(moves, held) {
+    /** @type {Map<number, {id: number, run: number, left: string, arrived: string}[]>} */
+    const byRun = new Map();
+    for (const move of moves) {
+        if (move.run > 0 && runShowsFolderTotals(move.run)) {
+            byRun.set(move.run, [...byRun.get(move.run) ?? [], move]);
+        }
+    }
+    /** @type {Set<{id: number, run: number, left: string, arrived: string}>} */
+    const taken = new Set();
+    for (const [run, ofRun] of byRun) {
+        if (!runIsHeld(run) && ![...foldersAndAbove(ofRun.map((move) => move.left))].some((folder) => held.has(folder))) {
+            continue;
+        }
+        holdUntilRunEnds(run, ofRun.map((move) => move.id), foldersOfMoves(ofRun));
+        ofRun.forEach((move) => taken.add(move));
+    }
+    return taken;
+}
+
+/**
+ * The folders files left and came to.
+ *
+ * @param {{left: string, arrived: string}[]} moves
+ */
+function foldersOfMoves(moves) {
+    return new Set(moves.flatMap((move) => [move.left, move.arrived]).filter((folder) => folder !== ""));
+}
+
+/**
  * Runs a burst on a list grid, such as the tree view's. The rows route does not serve its
  * rows, so its holder lists again the folders of the rows that changed, went or were replaced,
  * and the fresh copies flash as they arrive. A row that came is found by a reload, which lists
- * the folders on screen again.
+ * the folders on screen again. A file that left its folder can take the folder's own row with it,
+ * so the folders above are listed again too.
  *
  * @param {import("app/media-grid").MediaGrid} grid
+ * @param {Set<string>} held the IDs of the rows the grid holds
  * @param {number[]} replace
  * @param {number[]} gone
+ * @param {{id: number, left: string, arrived: string}[]} moves
  * @param {boolean} inserted
  */
-function runListGridMutations(grid, replace, gone, inserted) {
-    const {held} = gridRowIds(grid);
+function runListGridMutations(grid, held, replace, gone, moves, inserted) {
     const changed = replace.filter((id) => held.has(String(id)));
     const now = performance.now();
     changed.forEach((id) => gridPending.flash.set(id, now));
-    const named = [...changed, ...gone.filter((id) => held.has(String(id)))];
+    const moved = new Set(moves.map((move) => move.id));
+    const named = [...changed, ...gone.filter((id) => held.has(String(id)) && !moved.has(id))];
+    if (moves.length > 0) {
+        removeRows(grid, {files: moved, folders: foldersOfMoves(moves)});
+    }
     if (named.length > 0) {
         grid.refreshRows(named);
     }
@@ -394,12 +464,17 @@ export function carryGridFilterMatch(held, fresh) {
  * @param {number} id
  * @param {number[]} ids
  * @param {number|null} oldId
+ * @param {{run: number, left: string, arrived: string}} from the run, and the folders the file
+ *   left and came to, each "" when the change names none
  */
-function executeGridMutation(action, id, ids, oldId) {
+function executeGridMutation(action, id, ids, oldId, from) {
     let selectionChanged = false;
+    /** @param {number | null} file */
+    const moveOf = (file) => file !== null && from.left !== "" ? {move: {id: file, ...from}} : {reload: true};
     // The rows a rename, a move or a trash marked at its launch are what this update is
-    // about, so their marks settle on the fresh copies it brings.
-    settleRows([id, ...ids, oldId]);
+    // about, so their marks settle on the fresh copies it brings. A file that left its folder
+    // has no fresh copy there, so its mark stays until its run ends.
+    settleRows(from.left !== "" ? [id, ...ids].filter((file) => file !== (oldId ?? id)) : [id, ...ids, oldId]);
     switch (action) {
         case "replace":
             scheduleGridMutation({replace: [id]});
@@ -409,7 +484,7 @@ function executeGridMutation(action, id, ids, oldId) {
             break;
         case "remove":
             selectionChanged = dropFromSelection(id);
-            scheduleGridMutation({reload: true, gone: [id]});
+            scheduleGridMutation({...moveOf(id), gone: [id]});
             break;
         case "add_remove":
         case "add_remove_many": {
@@ -423,7 +498,7 @@ function executeGridMutation(action, id, ids, oldId) {
                 selectionChanged = appState.selectedRowIds.has(oldId);
                 carrySelectionToReplacement(oldId, newIds);
             }
-            scheduleGridMutation({reload: true, flash: newIds, gone: oldId ? [oldId] : []});
+            scheduleGridMutation({...moveOf(oldId), flash: newIds, gone: oldId ? [oldId] : []});
             break;
         }
         case "insert":
@@ -454,6 +529,9 @@ function executeGridMutation(action, id, ids, oldId) {
  * @param {number} data.media_file_id - Primary single target (0 for batch-only).
  * @param {number[]} data.media_file_ids - Batch IDs (empty for single-row).
  * @param {number|null} data.old_media_file_id - Old row ID (add_remove variants).
+ * @param {number|null} [data.task_job_id] - The run that changed the file, when a run did.
+ * @param {string|null} [data.left_folder] - The folder the file left, when it left one.
+ * @param {string|null} [data.new_folder] - The folder the file is in now, when that is another one.
  */
 export function handleRowMutation(data) {
     const action = String(data.action || "").trim();
@@ -475,7 +553,11 @@ export function handleRowMutation(data) {
     }
 
     if (getMediaGrid()) {
-        executeGridMutation(action, id, ids, oldId);
+        executeGridMutation(action, id, ids, oldId, {
+            run: Number(data.task_job_id) || 0,
+            left: String(data.left_folder || ""),
+            arrived: String(data.new_folder || ""),
+        });
     }
 }
 

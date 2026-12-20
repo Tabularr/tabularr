@@ -47,6 +47,7 @@ use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MediaItemIdentityResolver;
 use App\Library\Identity\MovedTitleClaims;
 use App\Library\Identity\OwedHandoverRepository;
+use App\Library\Identity\ReturnedTitle;
 use App\Library\Identity\TitleMakingFileRule;
 use App\Library\Identity\UntitledFileAdopter;
 use App\Library\Libraries\LibraryFirstScans;
@@ -207,6 +208,7 @@ class ScannedFilePipeline
         private readonly ?FileNameIndexPause $fileNameIndexPause = null,
         private readonly ?RenumberedFileAnswers $renumberedAnswers = null,
         private readonly ?FileStillWritten $stillWritten = null,
+        private readonly ?ReturnedTitle $returnedTitle = null,
     ) {
         $this->volumeSettleWait = $volumeSettleWait ?? VolumeSettleWait::system();
         $this->rowUpdatePublisher = new NullRowUpdatePublisher();
@@ -1879,7 +1881,7 @@ class ScannedFilePipeline
         }
 
         $state->queueLiveInsert($writeResult['newMediaFileId']);
-        $this->rowUpdatePublisher->publishFileRemoved($oldFileId);
+        $this->rowUpdatePublisher->publishFileRemoved($oldFileId, dirname($matchedLive['file_path']));
         $this->publishAdoptedFiles($writeResult['adoptedFileIds']);
         $state->unseePath($matchedLive['file_path']);
 
@@ -2875,7 +2877,7 @@ class ScannedFilePipeline
             $missingMediaFileId = $state->getMissingMediaFileId($missingPath);
             if ($missingMediaFileId > 0) {
                 $state->noteMarkedMissing($missingMediaFileId, $missingPath);
-                $this->rowUpdatePublisher->publishFileRemoved($missingMediaFileId);
+                $this->rowUpdatePublisher->publishFileRemoved($missingMediaFileId, dirname($missingPath));
             }
         }
 
@@ -3113,7 +3115,8 @@ class ScannedFilePipeline
     /**
      * Re-resolves the identity of a file revived from a soft-deleted state and relinks it, when
      * its media_item_id is NULL after an earlier Tier-2 library or path-deletion purge. A link
-     * that is already non-null, as a plain 'missing' revive leaves it, is left alone.
+     * that is already non-null, as a plain 'missing' revive leaves it, is left alone, and its title
+     * follows to the file's title folder by {@see ReturnedTitle}.
      *
      * It answers false only for a row left without a title, which a file that makes no title
      * keeps while no title holds its folder.
@@ -3131,6 +3134,11 @@ class ScannedFilePipeline
         }
 
         if ($fileRow->mediaItemId > 0) {
+            $titlePath = $this->scanTitlePathCache->resolve($filePath);
+            if ($state->claimReturnedTitlePath($titlePath)) {
+                $this->returnedTitle?->follow($fileRow->mediaItemId, $titlePath);
+            }
+
             return true; // Already linked.
         }
 
