@@ -1224,7 +1224,7 @@ class MediaServerNotifier
                 $directory = $asksForTitleFolders ? $titleFolder : $reached['directory'];
                 $isGone = $asksForTitleFolders && $titleIsAFile ? $this->isGone($titleFolder) : ($reached['gone'] ?? false);
                 $titleOf = $readsHeld ? $this->heldTitleFolderOf($reached) : false;
-                $holdingTitle = $readsHeld ? $this->titleFolderHolding($directory) : null;
+                $holdingTitle = $this->titleFolderHolding($directory);
                 $remoteTitles = $holdingTitle === null ? [] : $mapper->toRemoteCandidates($holdingTitle);
                 foreach ($mapper->toRemoteCandidates($directory) as $remoteDirectory) {
                     $key = $event['type']->value . "\0" . PathNormalizer::normalize($remoteDirectory);
@@ -1564,9 +1564,9 @@ class MediaServerNotifier
         $built = $client->requests($connection, $baseUrl, $updates, $sender);
         $this->asked = [
             'answer' => match (true) {
-                // Plex reads a library scan only in the library it is sent to, so one that was left
-                // out goes on showing the old names, whatever the others were asked.
-                $built->leftOut                               => LibraryScanAnswer::WholeLibrary,
+                // Plex reads a library scan only in the library it is sent to, so the library whose
+                // request was left out goes on showing the old names, whatever the others were asked.
+                $built->leftOut                               => LibraryScanAnswer::HoldsLibraryFolder,
                 $built->now !== [] || $built->atRunEnd !== [] => LibraryScanAnswer::Sent,
                 !$built->serverAnswered                       => LibraryScanAnswer::ServerAway,
                 default                                       => LibraryScanAnswer::NoLibrary,

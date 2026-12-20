@@ -91,6 +91,12 @@ class MediaLocationMoveRepository
     private const int WINDOWS_MAX_PATH = 260;
 
     /**
+     * What a merged title's path starts with, before its id, while {@see withMergedTitlesAside()}
+     * moves another title to its folder. No folder is called so, because every stored path is absolute.
+     */
+    private const string ASIDE = 'merged title ';
+
+    /**
      * The index a live-file read under one folder names, the live path index, which holds the
      * range in path order without the deleted rows.
      */
@@ -156,12 +162,16 @@ class MediaLocationMoveRepository
     }
 
     /**
-     * The rows already standing at or under `$prefix` that would collide with a move into
-     * it: live files, titles, which are unique by path, and library paths.
+     * The rows already standing at or under `$prefix` that would collide with a move of
+     * `$movingFrom` into it: live files, titles, which are unique by path, and library paths.
+     *
+     * A title merged into a title that moves with the folder is no collision, because both are the
+     * same title and the merged one only still has the folder the title came from. {@see rewrite()}
+     * gives it the folder the move leaves. An empty `$movingFrom` counts every title.
      *
      * @return Result<array{live_files: int, titles: int, library_paths: int}>
      */
-    public function conflictsUnder(string $prefix): Result
+    public function conflictsUnder(string $prefix, string $movingFrom = ''): Result
     {
         $liveFiles = $this->countRows('media_files', 'file_path', $prefix, true);
         if ($liveFiles->isFailure()) {
@@ -171,6 +181,10 @@ class MediaLocationMoveRepository
         if ($titles->isFailure()) {
             return $titles;
         }
+        $merged = $titles->getValue() === 0 ? Result::successWithArray([]) : $this->mergedTitlesOfTheMove($prefix, $movingFrom);
+        if ($merged->isFailure()) {
+            return $merged;
+        }
         $libraryPaths = $this->countRows('library_paths', 'path', $prefix, false);
         if ($libraryPaths->isFailure()) {
             return $libraryPaths;
@@ -178,19 +192,24 @@ class MediaLocationMoveRepository
 
         return Result::successWithArray([
             'live_files'    => $liveFiles->getValue(),
-            'titles'        => $titles->getValue(),
+            'titles'        => $titles->getValue() - count($merged->getValue()),
             'library_paths' => $libraryPaths->getValue(),
         ], 'Conflicts under the prefix counted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
-     * Up to `$limit` of the rows {@see conflictsUnder()} counts, library paths first, then
-     * titles, then live files, so a refusal can name what stands in the way.
+     * Up to `$limit` of the rows {@see conflictsUnder()} counts for the same move, library paths
+     * first, then titles, then live files, so a refusal can name what stands in the way.
      *
      * @return Result<list<string>>
      */
-    public function conflictExamples(string $prefix, int $limit): Result
+    public function conflictExamples(string $prefix, int $limit, string $movingFrom = ''): Result
     {
+        $merged = $this->mergedTitlesOfTheMove($prefix, $movingFrom);
+        if ($merged->isFailure()) {
+            return $merged;
+        }
+        $leftOut = array_fill_keys($merged->getValue(), true);
         [$lo, $hi] = PathNormalizer::prefixRange($prefix);
         $examples = [];
         foreach ([['library_paths', 'path', false], ['media_titles', 'title_path', false], ['media_files', 'file_path', true]] as [$table, $column, $liveOnly]) {
@@ -200,7 +219,7 @@ class MediaLocationMoveRepository
                 . ' WHERE (' . $name . ' = :prefix OR (' . $name . ' >= :lo AND ' . $name . ' < :hi))'
                 . ($liveOnly ? ' AND deleted_at IS NULL' : '')
                 . ' ORDER BY ' . $name . ' LIMIT :limit',
-                [':prefix' => [$prefix, SQLITE3_TEXT], ':lo' => [$lo, SQLITE3_TEXT], ':hi' => [$hi, SQLITE3_TEXT], ':limit' => [$limit - count($examples), SQLITE3_INTEGER]],
+                [':prefix' => [$prefix, SQLITE3_TEXT], ':lo' => [$lo, SQLITE3_TEXT], ':hi' => [$hi, SQLITE3_TEXT], ':limit' => [$limit + count($leftOut), SQLITE3_INTEGER]],
                 'conflictExamples ' . $table,
                 LogCategory::forClass(self::class),
             );
@@ -208,14 +227,168 @@ class MediaLocationMoveRepository
                 return $rows;
             }
             foreach ($rows->getValue() as $row) {
-                $examples[] = RowCast::string($row['path'] ?? '');
+                $path = RowCast::string($row['path'] ?? '');
+                if ($table !== 'media_titles' || !isset($leftOut[$path])) {
+                    $examples[] = $path;
+                }
             }
             if (count($examples) >= $limit) {
                 break;
             }
         }
 
-        return Result::successWithArray($examples, 'Conflicting paths listed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray(array_slice($examples, 0, $limit), 'Conflicting paths listed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The folder of each title at or under `$prefix` that is merged into a title which moves with
+     * the folder `$movingFrom`, by the merged title's id. The title it is merged into is followed
+     * through every later merge to the one kept in the end, whose folder is `$movingFrom`, lies in
+     * it, as an album in its artist's folder does, or holds it, as a title folder holds its season
+     * folder.
+     *
+     * @return Result<array<int, string>>
+     */
+    private function mergedTitlesOfTheMove(string $prefix, string $movingFrom): Result
+    {
+        if ($movingFrom === '') {
+            return Result::successWithArray([], 'No folder moves.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        [$lo, $hi] = PathNormalizer::prefixRange($prefix);
+        $rows = $this->runner->fetchAll(
+            'WITH RECURSIVE standing(id, path, into_id) AS (
+                 SELECT id, title_path, merged_into_id FROM media_titles
+                  WHERE title_path = :prefix AND merged_into_id IS NOT NULL
+                 UNION
+                 SELECT id, title_path, merged_into_id FROM media_titles
+                  WHERE title_path >= :lo AND title_path < :hi AND merged_into_id IS NOT NULL
+                 UNION
+                 SELECT s.id, s.path, t.merged_into_id FROM standing s JOIN media_titles t ON t.id = s.into_id
+                  WHERE t.merged_into_id IS NOT NULL
+             )
+             SELECT s.id, s.path, kept.title_path AS kept_path
+               FROM standing s JOIN media_titles kept ON kept.id = s.into_id
+              WHERE kept.merged_into_id IS NULL
+              ORDER BY s.id',
+            [':prefix' => [$prefix, SQLITE3_TEXT], ':lo' => [$lo, SQLITE3_TEXT], ':hi' => [$hi, SQLITE3_TEXT]],
+            'mergedTitlesOfTheMove',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $merged = [];
+        foreach ($rows->getValue() as $row) {
+            $keptPath = RowCast::string($row['kept_path'] ?? '');
+            if (PathNormalizer::isDescendantOrSelf($keptPath, $movingFrom) || PathNormalizer::isDescendantOrSelf($movingFrom, $keptPath)) {
+                $merged[RowCast::int($row['id'] ?? 0)] = RowCast::string($row['path'] ?? '');
+            }
+        }
+
+        return Result::successWithArray($merged, 'Merged titles at the new folder read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Runs `$write`, which moves titles from `$oldFolder` to `$newFolder`, with the merged titles
+     * that stand at the new folder out of its way, and gives each of them the folder the title it
+     * is merged into leaves.
+     *
+     * A folder can belong to one title, so the two trade folders. The folder left is free, because
+     * everything in it moves, and it held the same files, so a file that comes back there splits
+     * the merge as it does for any merged title, while a library scan of the new folder does not.
+     * The Title History gets one row for each merged title, which names the folder it had, and
+     * `$cause` when one is given. The caller holds the write transaction.
+     *
+     * @template T
+     * @param callable(): Result<T> $write
+     * @return Result<T>
+     */
+    public function withMergedTitlesAside(string $oldFolder, string $newFolder, callable $write, ?TitleChangeCause $cause = null): Result
+    {
+        if ($cause !== null) {
+            return TitleHistory::recordOn($this->runner, $cause, fn(): Result => $this->withMergedTitlesAside($oldFolder, $newFolder, $write));
+        }
+        $merged = $this->mergedTitlesOfTheMove($newFolder, $oldFolder);
+        if ($merged->isFailure()) {
+            return $merged;
+        }
+        foreach (array_keys($merged->getValue()) as $titleId) {
+            $aside = $this->setTitlePath($titleId, self::ASIDE . $titleId);
+            if ($aside->isFailure()) {
+                return $aside;
+            }
+        }
+        $written = $write();
+        if ($written->isFailure()) {
+            return $written;
+        }
+        foreach ($merged->getValue() as $titleId => $path) {
+            $placed = $this->setTitlePath($titleId, $oldFolder . substr($path, strlen($newFolder)));
+            if ($placed->isFailure()) {
+                return $placed;
+            }
+            // The trigger wrote a row for each of the two writes, and the second names no folder.
+            $named = $this->runner->execute(
+                'DELETE FROM media_title_events WHERE media_title_id = :id AND action = 1 AND value = :aside',
+                [':id' => [$titleId, SQLITE3_INTEGER], ':aside' => [self::ASIDE . $titleId, SQLITE3_TEXT]],
+                'withMergedTitlesAside event',
+                LogCategory::forClass(self::class),
+            );
+            if ($named->isFailure()) {
+                return $named;
+            }
+        }
+
+        return $written;
+    }
+
+    /** @return Result<int> */
+    private function setTitlePath(int $titleId, string $path): Result
+    {
+        return $this->runner->execute(
+            'UPDATE media_titles SET title_path = :path WHERE id = :id',
+            [':path' => [$path, SQLITE3_TEXT], ':id' => [$titleId, SQLITE3_INTEGER]],
+            'setTitlePath',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * The id of the title kept in the end for each of these folders that a merged title has, by
+     * the folder.
+     *
+     * @param list<string> $folders
+     * @return Result<array<string, int>>
+     */
+    public function keptTitlesOfMergedAt(array $folders): Result
+    {
+        $json = Json::encodeStored($folders);
+        if ($folders === [] || $json === null) {
+            return Result::successWithArray([], 'No folder was asked about.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $rows = $this->runner->fetchAll(
+            'WITH RECURSIVE standing(path, into_id) AS (
+                 SELECT title_path, merged_into_id FROM media_titles
+                  WHERE title_path IN (SELECT value FROM json_each(:folders)) AND merged_into_id IS NOT NULL
+                 UNION
+                 SELECT s.path, t.merged_into_id FROM standing s JOIN media_titles t ON t.id = s.into_id
+                  WHERE t.merged_into_id IS NOT NULL
+             )
+             SELECT s.path, kept.id FROM standing s JOIN media_titles kept ON kept.id = s.into_id
+              WHERE kept.merged_into_id IS NULL',
+            [':folders' => [$json, SQLITE3_TEXT]],
+            'keptTitlesOfMergedAt',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $kept = [];
+        foreach ($rows->getValue() as $row) {
+            $kept[RowCast::string($row['path'] ?? '')] = RowCast::int($row['id'] ?? 0);
+        }
+
+        return Result::successWithArray($kept, 'Titles kept in the end read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -409,7 +582,8 @@ class MediaLocationMoveRepository
     /**
      * Rewrites every stored path the move covers and returns the rows changed per store,
      * keyed `table.column`. It runs inside the caller's transaction and assumes the caller
-     * refused a move whose new prefix already holds files, titles or library paths.
+     * refused a move whose new prefix already holds files, titles or library paths, as
+     * {@see conflictsUnder()} counts them.
      *
      * A job still queued has not run, so its targets, options and plan move too. Queued jobs
      * of `$runningJobId`'s own task keep theirs, because a second move queued behind this one
@@ -426,7 +600,11 @@ class MediaLocationMoveRepository
     {
         $cause = $runningJobId !== null && $runningJobId > 0 ? TitleChangeCause::task($runningJobId) : TitleChangeCause::tabularr();
 
-        return TitleHistory::recordOn($this->runner, $cause, fn(): Result => $this->rewriteAll($move, $runningJobId));
+        return TitleHistory::recordOn(
+            $this->runner,
+            $cause,
+            fn(): Result => $this->withMergedTitlesAside($move->oldPrefix, $move->newPrefix, fn(): Result => $this->rewriteAll($move, $runningJobId)),
+        );
     }
 
     /**

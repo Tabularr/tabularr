@@ -73,7 +73,7 @@ Sometimes Tabularr does not ask a server to scan the renamed files. That is so w
 
 - *Scan Requests* is set to *Off* in the server's connection, or the connection is turned off.
 - The library path in Tabularr that holds the files does not use that server.
-- The series' folder is a whole library on the server. Tabularr never starts the scan of a whole library there by itself.
+- A Plex library has one of its folders inside the series folder and another above it. Tabularr does not ask that library for a library scan of the series folder.
 - No library on the server holds the folder, or the server refused the library scan.
 
 The task does not wait for such a server. If the server lists the renamed files already, its marks are put back as on any other server. If it does not, the task puts back the marks on the other servers, and the closing line names the server it left out, says why, and says that the watch history is saved.
@@ -111,7 +111,7 @@ Plex: Restored 34 marks for 2 accounts. 12 marks are already so. Jellyfin: Resto
 When Tabularr could not ask a server to scan the files, the line says what to do.
 
 ```text title="Closing line with a server left out"
-Plex: Restored 5 marks for 1 account. Jellyfin does not list the renamed files of Bluey, because the folder is a whole library there, which Tabularr does not scan on its own. The watch history is saved. Scan the library in Jellyfin, and Tabularr puts the watch history back once the files are listed.
+Plex: Restored 5 marks for 1 account. Jellyfin does not list the renamed files of Bluey, because Scan Requests is set to Off in its connection. The watch history is saved. Scan the library in Jellyfin, and Tabularr puts the watch history back once the files are listed.
 ```
 
 When two libraries show a series in two episode orders, the line says so after the counts.

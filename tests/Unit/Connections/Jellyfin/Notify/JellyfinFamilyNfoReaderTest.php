@@ -92,11 +92,35 @@ final class JellyfinFamilyNfoReaderTest extends TestCase
         }
     }
 
+    /**
+     * A title whose folder is a library's own folder that no other library holds is one library scan of
+     * that folder after the run, also where its library has other folders, and the duty counts it as
+     * asked only then. A series and a movie are one case, and so is a title the server does not hold.
+     */
+    public function testATitleThatOnlyItsOwnLibraryHoldsIsOneLibraryScanOfItsFolderAfterTheRun(): void
+    {
+        $modified = MediaServerUpdateType::Modified->value;
+        $held = [['library' => '4', 'id' => 'b1']];
+        foreach (['jellyfin', 'emby'] as $type) {
+            foreach ([[MediaKind::Series, $held], [MediaKind::Movie, $held], [MediaKind::Series, []]] as [$kind, $items]) {
+                $sent = [];
+                $reader = $this->reader($sent);
+                $connection = new Connection($type, $type, $type, true, $type, 8096, false, '', 'key', '');
+                $title = new NfoReadTitle(6, $kind, '/data/one/Bluey', ['/data/one/Bluey/tvshow.nfo', '/data/one/Bluey/Season 01/S01E01.nfo'], $items);
+
+                self::assertSame(NfoReadAnswer::Held, $reader->read($connection, 'http://server', $title)->getValue());
+                self::assertSame([], $sent);
+                self::assertTrue($reader->afterLedger($connection, 'http://server')->isSuccess());
+                self::assertSame([[$modified . ' /data/one/Bluey']], $sent);
+            }
+        }
+    }
+
     /** @param list<list<string>> $sent */
     private function reader(array &$sent): JellyfinFamilyNfoReader
     {
         $api = self::createStub(JellyfinFamilyApiClient::class);
-        $api->method('getLibraries')->willReturn(Result::successWithArray([['Name' => 'TV', 'Locations' => ['/data/tv']], ['Name' => 'Films', 'Locations' => ['/data/films']], ['Name' => 'Alone', 'Locations' => ['/data/tv/Alone']]]));
+        $api->method('getLibraries')->willReturn(Result::successWithArray([['Name' => 'TV', 'Locations' => ['/data/tv']], ['Name' => 'Films', 'Locations' => ['/data/films']], ['Name' => 'Alone', 'Locations' => ['/data/tv/Alone']], ['Name' => 'Pair', 'Locations' => ['/data/other', '/data/one/Bluey']]]));
         $api->method('notifyLibraryUpdates')->willReturnCallback(function (string $baseUrl, string $token, array $updates) use (&$sent): Result {
             /** @var list<array{path: string, type: MediaServerUpdateType}> $updates */
             $sent[] = array_map(static fn(array $update): string => $update['type']->value . ' ' . $update['path'], $updates);

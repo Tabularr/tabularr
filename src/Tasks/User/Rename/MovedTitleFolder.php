@@ -120,7 +120,8 @@ class MovedTitleFolder
      * a scan left there is marked as gone by the scan of that folder. A scan that has only added a
      * title at the new folder merges the two when it ends, because each file of the old one is at
      * the new one, so the rows stay where they are until then, as they do when another title already
-     * had that folder: two titles cannot share one.
+     * had that folder: two titles cannot share one. A title merged into this one that still has the
+     * new folder is no other title, and it gets the old folder.
      */
     public function follow(string $oldPath, string $newPath): void
     {
@@ -132,7 +133,7 @@ class MovedTitleFolder
 
         $location = $move->getValue();
         $rewritten = $this->writeTransaction->run(function () use ($location, $newPath): Result {
-            $conflicts = $this->storedPaths->conflictsUnder($newPath);
+            $conflicts = $this->storedPaths->conflictsUnder($newPath, $location->oldPrefix);
             if ($conflicts->isFailure()) {
                 return $conflicts;
             }
@@ -152,7 +153,7 @@ class MovedTitleFolder
             return;
         }
 
-        $left = $this->storedPaths->conflictsUnder($oldPath)->log($this->resultHandler, __METHOD__);
+        $left = $this->storedPaths->conflictsUnder($oldPath, $newPath)->log($this->resultHandler, __METHOD__);
         if ($left->isSuccess() && $left->getValue()['titles'] === 0) {
             $this->logger->verbose('The title was moved to ' . LogText::path($newPath) . ' already.', $category);
             return;

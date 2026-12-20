@@ -12,6 +12,7 @@ use App\Library\Identity\MediaIdentityPurgeRepository;
 use App\Library\TitleHistory\TitleChangeCause;
 use App\Library\TitleHistory\TitleEventAction;
 use App\Library\TitleHistory\TitleHistory;
+use App\Library\TitleHistory\TitleHistoryRepository;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoiceRepository;
 use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
@@ -50,6 +51,29 @@ final class TitleHistoryTriggersTest extends LibraryMutationDatabaseTest
         $this->exec("UPDATE media_titles SET title_path = '/m/B' WHERE id = 1");
 
         self::assertSame(['1:1:0:/m/A'], $this->column("SELECT media_title_id || ':' || action || ':' || actor || ':' || value FROM media_title_events"));
+    }
+
+    /**
+     * A path whose title folder was renamed leads to where the title's files are now: the folder of
+     * the title it was merged into in the end, and nowhere when the folder is that title's again or
+     * two titles had it.
+     */
+    public function testAnOldFolderLeadsToTheTitleThatHoldsItsFilesNow(): void
+    {
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES
+            (1, 'A', '/m/A 1', 'movie', 'now', 'now'), (2, 'A', '/m/A', 'movie', 'now', 'now'), (3, 'B', '/m/B 1', 'movie', 'now', 'now'), (4, 'C', '/m/C', 'movie', 'now', 'now')");
+        $this->exec('UPDATE media_titles SET merged_into_id = 2 WHERE id = 1');
+        $this->exec("UPDATE media_titles SET title_path = '/m/A 2' WHERE id = 1");
+        $this->exec("UPDATE media_titles SET title_path = '/m/B 2' WHERE id = 3");
+        $this->exec("UPDATE media_titles SET title_path = '/m/B 1' WHERE id = 4");
+        $this->exec("UPDATE media_titles SET title_path = '/m/C 1' WHERE id = 4");
+        $repository = new TitleHistoryRepository($this->main, $this->logger, new SqliteRunnerFactory());
+
+        self::assertSame(['/m/A 1' => '/m/A', '/m/C' => '/m/C 1'], $repository->foldersNow(['/m/A 1', '/m/B 1', '/m/C', '/m/none'])->getValue());
+
+        $this->exec("UPDATE media_titles SET title_path = '/m/A 3' WHERE id = 2");
+        $this->exec("UPDATE media_titles SET title_path = '/m/A 1' WHERE id = 2");
+        self::assertSame(['/m/A' => '/m/A 1'], $repository->foldersNow(['/m/A 1', '/m/A'])->getValue(), 'A title that has the folder again is named by it already.');
     }
 
     /** A tag a connection's sync turns on is read again by that sync, and the history records only a person's and Tabularr's. */

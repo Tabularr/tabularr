@@ -306,6 +306,42 @@ final class MediaLocationMoverTest extends TestCase
         self::assertSame([$new . ' already holds 1 file, 2 titles, and 1 library path in the index, such as ' . $new . '/Old, ' . $new . '/Music/A, ' . $new . '/Music/B, so the move would leave two rows for one file.'], $preview->refusals);
     }
 
+    /**
+     * A library moved to a location that held it before finds the titles that were merged into its own
+     * titles still named there. They are the same titles, so they refuse nothing, and each gets the
+     * folder its own title leaves. A title merged into a title of another location still refuses.
+     */
+    public function testALibraryMovesBackToALocationThatOnlyItsMergedTitlesName(): void
+    {
+        $new = $this->newRoot;
+        $this->db->exec("INSERT INTO media_titles (id, title_path, created_at, updated_at, merged_into_id) VALUES (11, '{$new}/Music/Artist', '2026-10-27', '2026-10-27', 1), (12, '{$new}/Other', '2026-10-27', '2026-10-27', 2)");
+
+        $refused = self::assertSucceeded($this->mover()->preview($this->move(self::OLD, $new)));
+        self::assertSame([$new . ' already holds 0 files, 1 title, and 0 library paths in the index, such as ' . $new . '/Other, so the move would leave two rows for one file.'], $refused->refusals);
+
+        $this->db->exec('DELETE FROM media_titles WHERE id = 12');
+        self::assertSame([], self::assertSucceeded($this->mover()->preview($this->move(self::OLD, $new)))->refusals);
+        self::assertSucceeded($this->repository()->rewrite($this->move(self::OLD, $new), 72));
+
+        self::assertSame([[1, $new . '/Music/Artist', null], [11, self::OLD . '/Music/Artist', 1]], $this->rows('SELECT id, title_path, merged_into_id FROM media_titles WHERE id IN (1, 11) ORDER BY id'));
+        self::assertSame(
+            [[1, self::OLD . '/Music/Artist', 0, 72], [11, $new . '/Music/Artist', 0, 72]],
+            $this->rows('SELECT media_title_id, value, actor, job_id FROM media_title_events WHERE action = 1 ORDER BY media_title_id'),
+        );
+    }
+
+    /** A season folder renamed inside its title folder is held up by no title merged into that title that still names the new season folder. */
+    public function testASeasonFolderTakesTheNameAMergedTitleStillHas(): void
+    {
+        $title = self::OLD . '/Music/Artist';
+        $this->db->exec("INSERT INTO media_titles (id, title_path, created_at, updated_at, merged_into_id) VALUES (11, '{$title}/Season 01', '2026-10-27', '2026-10-27', 1)");
+
+        self::assertSame(1, $this->repository()->conflictsUnder($title . '/Season 01')->getValue()['titles']);
+        self::assertSame(0, $this->repository()->conflictsUnder($title . '/Season 01', $title . '/Season 1')->getValue()['titles']);
+        self::assertSucceeded($this->repository()->rewrite($this->move($title . '/Season 1', $title . '/Season 01')));
+        self::assertSame([$title, $title . '/Season 1'], $this->column('SELECT title_path FROM media_titles WHERE id IN (1, 11) ORDER BY id'));
+    }
+
     /** A queued job moves with the location, and a job that ran or a queued second move keeps it. */
     public function testQueuedJobsMoveAndASecondQueuedMoveKeepsItsLocation(): void
     {

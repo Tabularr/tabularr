@@ -96,7 +96,8 @@ class TitleHistoryRepository
     /**
      * Where the title that had each of these folders has its folder now, by the old folder, for a
      * path whose title folder was renamed. A folder that two titles had is left out, because it
-     * names neither.
+     * names neither. A title merged into another counts as the title it was merged into, through
+     * every later merge, because that one holds its files.
      *
      * @param list<string> $folders
      * @return Result<array<string, string>>
@@ -108,10 +109,17 @@ class TitleHistoryRepository
             return Result::invalidJsonFailure('The folders could not be written as JSON: ' . json_last_error_msg())->withCategory(LogCategory::forClass(self::class));
         }
         $read = $this->runner->fetchAll(
-            "/* plan-audit-allow */ SELECT e.value AS old_folder, MIN(t.title_path) AS folder
-               FROM media_title_events e JOIN media_titles t ON t.id = e.media_title_id
-              WHERE e.action = :folder AND e.value IN (SELECT value FROM json_each(:folders)) AND t.title_path <> ''
-              GROUP BY e.value HAVING COUNT(DISTINCT e.media_title_id) = 1",
+            "/* plan-audit-allow */ WITH RECURSIVE had(old_folder, title_id) AS (
+                 SELECT value, media_title_id FROM media_title_events
+                  WHERE action = :folder AND value IN (SELECT value FROM json_each(:folders))
+                 UNION
+                 SELECT h.old_folder, t.merged_into_id FROM had h JOIN media_titles t ON t.id = h.title_id
+                  WHERE t.merged_into_id IS NOT NULL
+             )
+             SELECT h.old_folder, MIN(t.title_path) AS folder
+               FROM had h JOIN media_titles t ON t.id = h.title_id
+              WHERE t.merged_into_id IS NULL AND t.title_path <> ''
+              GROUP BY h.old_folder HAVING COUNT(*) = 1",
             [':folder' => [TitleEventAction::Folder->value, SQLITE3_INTEGER], ':folders' => [$json, SQLITE3_TEXT]],
             'titleFoldersNow',
             LogCategory::forClass(self::class),
@@ -120,10 +128,37 @@ class TitleHistoryRepository
             return $read;
         }
 
-        return Result::successWithArray(array_column(array_map(static fn(array $row): array => [
-            'old' => RowCast::string($row['old_folder'] ?? null),
-            'now' => RowCast::string($row['folder'] ?? null),
-        ], $read->getValue()), 'now', 'old'));
+        $now = [];
+        foreach ($read->getValue() as $row) {
+            $old = RowCast::string($row['old_folder'] ?? null);
+            $folder = RowCast::string($row['folder'] ?? null);
+            if ($folder !== $old) {
+                $now[$old] = $folder;
+            }
+        }
+
+        return Result::successWithArray($now);
+    }
+
+    /**
+     * The folder rows of these titles, oldest first, by title: each row's id and the folder the
+     * title had until then, so the folder a title had at any row of the history can be told.
+     *
+     * @param list<int> $titleIds
+     * @return Result<array<int, list<array{id: int, folder: string}>>>
+     */
+    public function folderRows(array $titleIds): Result
+    {
+        $read = $this->read('SELECT media_title_id, id, value FROM media_title_events WHERE media_title_id IN (SELECT value FROM json_each(:ids)) AND action = 1 ORDER BY id', $titleIds, 'historyFolderRows');
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $rows = [];
+        foreach ($read->getValue() as $row) {
+            $rows[RowCast::int($row['media_title_id'] ?? null)][] = ['id' => RowCast::int($row['id'] ?? null), 'folder' => RowCast::string($row['value'] ?? null)];
+        }
+
+        return Result::successWithArray($rows);
     }
 
     /**
