@@ -139,9 +139,9 @@ final class V150AddedDatesTest extends TestCase
             $names[] = RowCast::string($row['name'] ?? null);
         }
         // Nine keep the dates from the sources, three keep a title's date from its files, one
-        // dates a connection's titles again when it is turned off or on, and one owes its files a
-        // new date then.
-        self::assertCount(14, $names);
+        // dates a connection's titles again when it is turned off or on, one owes its files a new
+        // date then, and one dates both titles of a line that went to another title.
+        self::assertCount(15, $names);
         foreach ($names as $name) {
             $this->exec("DROP TRIGGER {$name}");
         }
