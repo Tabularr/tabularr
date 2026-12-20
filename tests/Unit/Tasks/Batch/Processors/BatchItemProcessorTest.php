@@ -803,6 +803,20 @@ final class BatchItemProcessorTest extends TestCase
         }
     }
 
+    /**
+     * Edit Subtitles writes into the copy that waits in Staged Files, whose name starts with a dot so
+     * that no media server lists it. Only a plan names such a file, so the run is meant for it.
+     */
+    public function testAFileThatWaitsInStagedFilesIsNoHiddenFile(): void
+    {
+        $dir = $this->createTemporaryDirectory('bip-waiting') . DIRECTORY_SEPARATOR . \App\Core\Files\TempDirectoryNames::OUTPUT;
+        mkdir($dir);
+        $waiting = $dir . DIRECTORY_SEPARATOR . \App\Core\Files\TempDirectoryNames::waitingName('Film', '.7be41a0c.mkv');
+        touch($waiting);
+
+        self::assertNotInstanceOf(ProcessOutcome::class, $this->runCheckItem($this->checkUseConfig(checkUse: false, skipHidden: true), [], $waiting));
+    }
+
     public function testHiddenFilesPassWhenSkipHiddenIsOff(): void
     {
         $dir = $this->createTemporaryDirectory('bip-hidden');
