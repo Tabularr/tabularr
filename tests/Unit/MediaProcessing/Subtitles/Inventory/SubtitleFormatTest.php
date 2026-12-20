@@ -23,6 +23,7 @@ final class SubtitleFormatTest extends TestCase
         yield 'dvb' => ['DVB Subtitle', null, SubtitleFormat::Dvb];
         yield 'mp4 text' => ['Timed Text', 'tx3g', SubtitleFormat::TimedText];
         yield 'webvtt by format' => ['WebVTT', null, SubtitleFormat::WebVtt];
+        yield 'webvtt as ffmpeg writes it into a Matroska file' => ['D_WEBVTT/SUBTITLES', 'D_WEBVTT/SUBTITLES', SubtitleFormat::WebVtt];
         yield 'webvtt by codec' => ['S_TEXT/WEBVTT', null, SubtitleFormat::WebVtt];
         yield 'rle bitmap' => ['RLE', null, SubtitleFormat::Bitmap];
         yield 'closed captions' => ['EIA-608', null, SubtitleFormat::Other];

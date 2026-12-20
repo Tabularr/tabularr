@@ -11,6 +11,7 @@ use App\MediaProcessing\Metadata\VersionTagEditor;
 use App\MediaProcessing\Metadata\VersionTagStyleFactory;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
+use App\Streaming\HlsSessionStopper;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\FileTransferFactory;
@@ -98,6 +99,7 @@ final class FileInstallerBesideTest extends TestCase
             FileTransferFactory::sameDevice(),
             OutputTempPaths::alwaysReturning('unused'),
             FixedLongNameConfig::policy(),
+            self::createStub(HlsSessionStopper::class),
         );
     }
 }

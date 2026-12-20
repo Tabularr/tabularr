@@ -786,6 +786,23 @@ Hello.
         self::assertSame([[], [['key' => $key, 'reason' => 'The target subtitle already exists.']]], [$routing->routes, $routing->refused]);
     }
 
+    /** An Edit of a file and of two tracks inside one video runs one task for each, and each video is written once. */
+    public function testAnEditOfAFileAndOfTwoTracksOfAVideoRunsTheTaskOfEach(): void
+    {
+        $file = $this->key($this->pilot, '.en.srt');
+        $tracks = ['embedded:' . $this->tideTable . ':uid:333', 'embedded:' . $this->tideTable . ':uid:444'];
+        $cues = [['start' => 1000, 'end' => 2500, 'text' => 'The lamp is lit, friend.', 'from' => 'c1']];
+
+        $routing = $this->apply(SubtitleApplyAction::Edit, array_map(static fn(string $key): array => ['key' => $key, 'cues' => $cues], [$file, ...$tracks]));
+
+        self::assertSame([], $routing->refused);
+        self::assertSame([TaskKeys::of(\App\Tasks\User\Subtitles\EditSubtitleFiles::class), TaskKeys::of(\App\Tasks\User\Subtitles\EditEmbeddedSubtitles::class)], array_column($this->launches, 'task_key'));
+        $plan = \App\Tasks\Plans\VideoSubtitlePlan::fromArray($this->launched(1, 'plan'));
+        self::assertTrue($plan->isSuccess(), $plan->getMessage());
+        self::assertCount(1, $plan->getValue()->entries());
+        self::assertSame([1, 1], array_map(static fn($track): int => count($track->editedCues), $plan->getValue()->entries()[0]->tracks));
+    }
+
     /**
      * An Edit of a track a run wrote into a copy that waits in Staged Files goes to Edit Subtitle
      * Tracks in Staged Files, with the copy dated as the Edit step read it and the track named by its

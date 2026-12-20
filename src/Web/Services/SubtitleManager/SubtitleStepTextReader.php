@@ -55,15 +55,6 @@ final readonly class SubtitleStepTextReader
     }
 
     /**
-     * The text of a subtitle the Edit step changes: an external file, or a track of a copy that
-     * waits in Staged Files.
-     */
-    public function readEditable(SubtitleSource $source): SubtitleStepText
-    {
-        return $source->isWaitingTrack() ? $this->readWaitingTrack($source) : $this->readExternal($source);
-    }
-
-    /**
      * The text of a track of a copy that waits in Staged Files, read out of the copy in the format
      * the track was written in, dated by the copy as it is now.
      */

@@ -400,7 +400,9 @@ needs anyway.
   segments and their list, writes names no `forSource()` handed out. `recordWritten()` records each
   of them against the source before the tool starts, so a stop or the next run on the file removes
   what the tool left, and the caller releases each one once it is renamed or deleted.
-- `.tmp/` is created on demand and removed when it empties. A `.tmp/` that is already there and
+- `.tmp/` is created on demand and removed when it empties. Several runs write into one folder at
+  once, so the run that empties it can remove it just before another opens its staging file there,
+  and `FileTransfer` then makes the folder again and opens the file. A `.tmp/` that is already there and
   leads into a Read Only library or out of every library takes no staging copy, and the write fails
   with the sentence.
 

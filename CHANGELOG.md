@@ -74,6 +74,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Processing — Edit Subtitles edits the subtitle tracks inside a video.** The Edit step opens an
+  SRT, ASS, SSA, or WebVTT track of an MKV, MP4, M4V, or MOV video, and saving writes your cues into
+  the track with the new Edit Embedded Subtitles. The track keeps its name, language, flags, and
+  place, every other track, attachment, and chapter stays as it was, and the original video goes to
+  the trash or stays in place while the new one waits in Staged Files, as Finished Output says. One
+  save writes every track you edited in one pass, and files, tracks, and waiting copies can be saved
+  together.
+- **Processing — Edit Subtitles edits WebVTT and SSA subtitles.** The Edit step opens them as files
+  beside a video, as tracks inside one, and where they wait in Staged Files. A subtitle keeps its
+  format, and everything you did not change stays as it was, such as the styles, the notes, and each
+  cue's position. An ampersand, a less-than sign, an arrow, or an empty line you type into a WebVTT
+  cue shows in the player as you typed it.
 - **Processing — A subtitle track in a copy that waits in Staged Files is edited before you accept
   it.** Edit on the track's row in Staged Files, or in the Files menu of its run in the task
   monitor, opens Edit Subtitles at the Edit step with the track's cues as the run left them. Saving
@@ -1329,6 +1341,31 @@ All notable changes to this project are documented here. The format follows
   title stays one title after the next library scan, Split Apart still gives both titles back, and
   the Title History says what happened to each folder. Change Media Location likewise moves a
   library back to a location whose names only its own titles had before.
+- **Processing — A cue you edit in a waiting MP4 no longer disappears when it overlaps another.** An
+  MP4, M4V, or MOV video shows one cue at a time, and when two cues started together, Edit Subtitle
+  Tracks in Staged Files wrote one of them with no time on screen. A cue that overlaps the next one
+  now ends where the next one starts, and cues that start together become one cue with both texts.
+  The Edit step says so on each such cue before you save, and the run says how many cues it
+  shortened and joined.
+- **Processing — A subtitle track that a task rewrites in an MKV no longer reads as a dubbed track.**
+  A rewrite wrote every flag the track never had as off, and a player takes an Original flag that is
+  off to mean a dub. A rewritten track now names only the flags it had.
+- **Processing — On Windows, a task replaces a video that plays in Tabularr's own player.** Windows
+  does not move a file that is being read, so fixing, retiming, or editing the subtitles of a video
+  could fail with "being used by another process" while its preview was converting. The preview now
+  stops just before the video is replaced.
+- **Processing — Two tasks that write into one folder at the same moment no longer fail each other.**
+  The task that finished first could remove the temporary folder that both use just before the other
+  wrote its file there, and the other then failed with "Failed to open stream".
+- **Library — A WebVTT track that FFmpeg wrote into an MKV or a WebM is listed as WebVTT.** Edit
+  Subtitles called its format Other and offered nothing for it.
+- **Connections — Jellyfin and Emby hear of a change in a title whose folder is a library of its
+  own.** Where one library holds every series and another holds the folder of a single one of
+  them, Tabularr sent Jellyfin and Emby no library scan of that series' folder, so after a rename
+  they went on showing the old file names, and Restore Watch History After Renames waited 30
+  minutes for them. Tabularr now sends the library scan of such a folder, for a series and for a
+  movie. Emby can read that folder in the smaller library alone, so Emby is also sent one library
+  scan of the library that holds the series or movie among others, at the end of the run.
 - **Tasks — Restore Watch History After Renames no longer waits 30 minutes for a media server
   that Tabularr did not ask for a library scan.** A media server whose connection has Scan
   Requests set to Off, or that refused the library scan, does not read a rename by itself, and the task waited for it three times. It now puts back

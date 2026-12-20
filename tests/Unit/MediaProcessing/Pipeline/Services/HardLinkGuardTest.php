@@ -23,6 +23,7 @@ use App\MediaProcessing\Pipeline\Models\HardLinkPolicy;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
+use App\Streaming\HlsSessionStopper;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\Files\FixedWritePolicy;
@@ -177,6 +178,7 @@ final class HardLinkGuardTest extends TestCase
             FileTransferFactory::sameDevice(),
             OutputTempPaths::under($this->dir . '/.tmp'),
             FixedLongNameConfig::policy(),
+            self::createStub(HlsSessionStopper::class),
         );
 
         return new HardLinkGuard($config, $installer, $writePolicy ?? FixedWritePolicy::readAndWrite(), $logger, $handler);

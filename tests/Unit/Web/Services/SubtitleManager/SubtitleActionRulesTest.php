@@ -29,18 +29,18 @@ final class SubtitleActionRulesTest extends TestCase
         $mkvOnly = SubtitleActionRules::EXTRACT_CONTAINER;
         $cover = SubtitleActionRules::COVER_FORMAT;
         $sync = SubtitleActionRules::SYNC_FORMAT;
-        $editEmbedded = SubtitleActionRules::EDIT_EMBEDDED;
 
         // The container and format, then the Name, Clean, Fix, Edit, Basic Sync, Convert, Cover,
         // Extract, Embed and Move to Trash refusals.
-        yield 'SRT in MKV' => ['mkv', SubtitleFormat::Srt, ['', '', '', $editEmbedded, '', $noConvert, $cover, '', $embedded, '']];
-        yield 'ASS in MKV' => ['mkv', SubtitleFormat::Ass, ['', '', SubtitleActionRules::FIX_FORMAT, $editEmbedded, $sync, '', $cover, '', $embedded, '']];
-        yield 'WebVTT in MKV' => ['mkv', SubtitleFormat::WebVtt, ['', SubtitleActionRules::CLEAN_FORMAT, SubtitleActionRules::FIX_FORMAT, $editEmbedded, $sync, '', $cover, '', $embedded, '']];
-        yield 'Timed Text in MP4' => ['mp4', SubtitleFormat::TimedText, ['', '', '', $editEmbedded, '', $noConvert, $cover, $mkvOnly, $embedded, '']];
+        yield 'SRT in MKV' => ['mkv', SubtitleFormat::Srt, ['', '', '', '', '', $noConvert, $cover, '', $embedded, '']];
+        yield 'ASS in MKV' => ['mkv', SubtitleFormat::Ass, ['', '', SubtitleActionRules::FIX_FORMAT, '', $sync, '', $cover, '', $embedded, '']];
+        yield 'WebVTT in MKV' => ['mkv', SubtitleFormat::WebVtt, ['', SubtitleActionRules::CLEAN_FORMAT, SubtitleActionRules::FIX_FORMAT, '', $sync, '', $cover, '', $embedded, '']];
+        yield 'Timed Text in MP4' => ['mp4', SubtitleFormat::TimedText, ['', '', '', '', '', $noConvert, $cover, $mkvOnly, $embedded, '']];
         yield 'PGS in MKV' => ['mkv', SubtitleFormat::Pgs, ['', $image, $image, $image, $image, $image, $image, '', $embedded, '']];
         yield 'DVB in MKV' => ['mkv', SubtitleFormat::Dvb, ['', $image, $image, $image, $image, $image, $image, SubtitleActionRules::EXTRACT_FORMAT, $embedded, '']];
-        yield 'SRT in AVI' => ['avi', SubtitleFormat::Srt, ['', $notRewritable, $notRewritable, $editEmbedded, $notRewritable, $noConvert, $cover, $mkvOnly, $embedded, '']];
-        yield 'ASS in MOV' => ['mov', SubtitleFormat::Ass, ['', '', SubtitleActionRules::FIX_FORMAT, $editEmbedded, $sync, '', $cover, $mkvOnly, $embedded, '']];
+        yield 'SSA in MKV' => ['mkv', SubtitleFormat::Ssa, ['', '', SubtitleActionRules::FIX_FORMAT, '', $sync, '', $cover, '', $embedded, '']];
+        yield 'SRT in AVI' => ['avi', SubtitleFormat::Srt, ['', $notRewritable, $notRewritable, SubtitleActionRules::EDIT_CONTAINER, $notRewritable, $noConvert, $cover, $mkvOnly, $embedded, '']];
+        yield 'ASS in MOV' => ['mov', SubtitleFormat::Ass, ['', '', SubtitleActionRules::FIX_FORMAT, '', $sync, '', $cover, $mkvOnly, $embedded, '']];
     }
 
     /** @param list<string> $refusals */
@@ -66,8 +66,8 @@ final class SubtitleActionRulesTest extends TestCase
         // The file's extension and its video's, then the refusals in the order above.
         yield 'SRT' => ['srt', 'mkv', ['', '', '', '', '', '', '', $external, '', '']];
         yield 'ASS' => ['ass', 'mkv', ['', '', $fix, '', '', '', $cover, $external, '', '']];
-        yield 'SSA' => ['ssa', 'mkv', ['', SubtitleActionRules::CLEAN_FORMAT, $fix, $editFormat, '', SubtitleActionRules::CONVERT_FORMAT, $cover, $external, '', '']];
-        yield 'WebVTT' => ['vtt', 'mp4', ['', SubtitleActionRules::CLEAN_FORMAT, $fix, $editFormat, '', '', $cover, $external, '', '']];
+        yield 'SSA' => ['ssa', 'mkv', ['', SubtitleActionRules::CLEAN_FORMAT, $fix, '', '', SubtitleActionRules::CONVERT_FORMAT, $cover, $external, '', '']];
+        yield 'WebVTT' => ['vtt', 'mp4', ['', SubtitleActionRules::CLEAN_FORMAT, $fix, '', '', '', $cover, $external, '', '']];
         yield 'PGS' => ['sup', 'mkv', ['', $image, $image, $image, $image, $image, $image, $external, '', '']];
         yield 'SAMI' => ['smi', 'mkv', ['', SubtitleActionRules::CLEAN_FORMAT, $fix, $editFormat, $sync, SubtitleActionRules::CONVERT_FORMAT, $cover, $external, SubtitleActionRules::EMBED_FORMAT, '']];
         yield 'SRT beside an AVI' => ['srt', 'avi', ['', '', '', '', '', '', '', $external, '', '']];
@@ -109,6 +109,15 @@ final class SubtitleActionRulesTest extends TestCase
         self::assertSame($expected, (new SubtitleActionRules())->conversions($source, $videoPath));
     }
 
+    /** A track of a video no task can convert to MKV is edited as a file, which the refusal says. */
+    public function testEditSaysWhatToDoForATrackOfAVideoItCannotWrite(): void
+    {
+        $rules = new SubtitleActionRules();
+
+        self::assertSame(SubtitleActionRules::EDIT_CONTAINER, $rules->refusal(SubtitleAction::Edit, SubtitleSourceBuilder::embedded(1, '/tv/Show/Show - S01E01.webm', SubtitleFormat::WebVtt), ''));
+        self::assertSame(SubtitleActionRules::EDIT_CONTAINER_NOT_CONVERTIBLE, $rules->refusal(SubtitleAction::Edit, SubtitleSourceBuilder::embedded(1, '/tv/Show/Show - S01E01.wmv', SubtitleFormat::Srt), ''));
+    }
+
     public function testALabelAndARemovedTrackConvertAVideoEditTracksCannotWrite(): void
     {
         $path = '/tv/Show/Show - S01E01.webm';
@@ -133,20 +142,20 @@ final class SubtitleActionRulesTest extends TestCase
     /**
      * A text track a run wrote into a copy that waits in Staged Files is changed by Edit alone, and
      * every other step says it works on the track once the output is accepted. A track of a copy that
-     * Edit reads no text of says so as Edit does for a file.
+     * Edit reads no cues of says so as Edit does for a file.
      */
     public function testATrackOfAWaitingCopyIsChangedByEditAloneAndTheOtherStepsSayWhy(): void
     {
         $copy = '/tv/Show/.tmp/Show - S01E01.mkv';
         $factory = new SubtitleInventoryFactory();
         $ass = $factory->waitingTrack(new WaitingVideoTrack(41, 12, '/tv/Show/Show - S01E01.mkv', $copy, 1, 'Signs', 'eng', 'en', 'ass', false, false, new SourceFingerprint(10, 1)));
-        $vtt = $factory->waitingTrack(new WaitingVideoTrack(41, 12, '/tv/Show/Show - S01E01.mkv', $copy, 2, '', '', '', 'vtt', false, false, new SourceFingerprint(10, 1)));
+        $sami = $factory->waitingTrack(new WaitingVideoTrack(41, 12, '/tv/Show/Show - S01E01.mkv', $copy, 2, '', '', '', 'smi', false, false, new SourceFingerprint(10, 1)));
         $rules = new SubtitleActionRules();
 
         foreach (SubtitleAction::cases() as $action) {
             self::assertSame($action === SubtitleAction::Edit ? '' : NameMark::fromStars(WaitingVideoTrack::ONLY_EDIT), $rules->refusal($action, $ass, '', '/tv/Show/Show - S01E01.mkv'), $action->value);
         }
-        self::assertSame(SubtitleActionRules::EDIT_FORMAT, $rules->refusal(SubtitleAction::Edit, $vtt, ''));
+        self::assertSame(SubtitleActionRules::EDIT_FORMAT, $rules->refusal(SubtitleAction::Edit, $sami, ''));
     }
 
     /**

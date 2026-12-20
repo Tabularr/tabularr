@@ -24,6 +24,9 @@ use App\Core\Utils\PathNormalizer;
  *   ] }
  * ```
  *
+ * A track of a run of Edit Embedded Subtitles carries `cues`, the whole cue list the person left in
+ * the Edit step, as {@see SubtitleFilePlan} carries one for a file.
+ *
  * The fingerprint is the video's stored size and modification time, and a task compares it
  * with the file before it writes. See docs/SUBTITLE_MANAGER.md "Plans and the apply router".
  */
@@ -31,7 +34,7 @@ final readonly class VideoSubtitlePlan implements PlanInterface
 {
     private const array ENTRY_KEYS = ['video_id', 'path', 'fingerprint', 'tracks'];
 
-    private const array TRACK_KEYS = ['stream_order', 'unique_id', 'line_overrides', 'cue_edits', 'undone_changes'];
+    private const array TRACK_KEYS = ['stream_order', 'unique_id', 'line_overrides', 'cue_edits', 'undone_changes', 'cues'];
 
     /** @param list<VideoSubtitleEntry> $entries */
     private function __construct(private array $entries) {}
@@ -155,8 +158,13 @@ final readonly class VideoSubtitlePlan implements PlanInterface
             return $undone;
         }
 
+        $cues = SubtitlePlanValidation::editedCues($raw['cues'] ?? null, $at);
+        if ($cues->isFailure()) {
+            return $cues;
+        }
+
         return Result::successWithObject(
-            new VideoSubtitleTrack($streamOrder, $uniqueId === '' ? null : $uniqueId, $overrides->getValue(), $edits->getValue(), $undone->getValue()),
+            new VideoSubtitleTrack($streamOrder, $uniqueId === '' ? null : $uniqueId, $overrides->getValue(), $edits->getValue(), $undone->getValue(), $cues->getValue()),
         );
     }
 

@@ -59,6 +59,25 @@ final class SubtitleStepPresenterTest extends TestCase
         self::assertSame($after, implode('', $expected));
     }
 
+    /** A Save of the Edit step can write files, tracks of library videos, and tracks of waiting copies at once. */
+    public function testTheFooterNamesEachOfThreeTasks(): void
+    {
+        $file = SubtitleSourceBuilder::external(4, self::STEM . '.en.srt');
+        $inventory = self::inventory([$file]);
+        $route = static fn(SubtitleOrigin $origin, string $label): SubtitleApplyRoute => new SubtitleApplyRoute($origin, 'aaaaaaaa', $label, [$file->key()], 1, []);
+        $routing = new SubtitleApplyRouting(
+            [$route(SubtitleOrigin::External, 'Edit Subtitle Files'), $route(SubtitleOrigin::Embedded, 'Edit Subtitle Tracks in Staged Files'), $route(SubtitleOrigin::Embedded, 'Edit Embedded Subtitles')],
+            [],
+            [],
+            self::preview([], $inventory),
+            $inventory,
+        );
+
+        $view = $this->presenter()->present(SubtitleApplyAction::Edit, $routing, $inventory, [$file->key()], [], [], []);
+
+        self::assertStringStartsWith('Runs three tasks: Edit Subtitle Files on 1 file, Edit Subtitle Tracks in Staged Files on 1 video, and Edit Embedded Subtitles on 1 video.', $view['footerNote']);
+    }
+
     public function testTheFrameGroupsBySubtitleFileListsRefusalsAndNamesTheTasks(): void
     {
         $file = SubtitleSourceBuilder::external(4, self::STEM . '.en.srt');

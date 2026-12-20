@@ -103,6 +103,7 @@ final class TaskTriggerInventoryTest extends TestCase
         'Fix Embedded Subtitles'                        => Triggerable::Yes,
         'Fix IsStreamable'                              => Triggerable::Yes,
         'Fix Subtitle Files'                            => Triggerable::Yes,
+        'Edit Embedded Subtitles'                       => null,
         'Edit Subtitle Files'                           => null,
         'Edit Subtitle Tracks in Staged Files'          => null,
         'Get Latest from All Emby Libraries'            => null,
