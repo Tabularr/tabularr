@@ -1368,6 +1368,26 @@ All notable changes to this project are documented here. The format follows
   kept. When a file outside the run has the name, the task says so and waits for nothing, and when a
   run is stopped in the middle, the next run of a task that changes files gives each file its name.
   Rename Files in Media Manager has Undo Rename now.
+- **Library — An episode counts as removed only while no file holds it.** When a file of two episodes
+  was replaced by a file of one of them, List Library File History and the exported library list
+  no longer listed the other episode, and when both came back in a file each, they still listed the
+  old file. A removed file is now listed until every episode it held has a file, and the list says
+  which episode is still missing. Find Untracked Episode Files names the files Sonarr tracks only
+  when they hold each episode of the file, and the check that stops a library scan or a cleanup when
+  many files are missing counts a file as replaced only when each of its episodes has one.
+- **UI — The totals of a season and of a title count each file and each episode once.** The total
+  size and the averages of a season or a disc added a file of two episodes twice. Title Total
+  Duration added an episode again for each file that held it together with others, Items in Title
+  counted episodes whose files are gone, and the three counts of Calc: Episode / Track read only the
+  first episode of a file that holds several. Folder View's total duration of a folder counted two
+  copies of an episode twice, and the total runtime of a title's panel added every copy and extra.
+- **UI — Every text names each episode of a file that holds several.** New Subtitles, Edit
+  Subtitles, the messages of subtitle downloads, the chat notifications, the sentence of a title that
+  waits for a file, the logs of the Find Mixed tasks, and the sentence about an episode's NFO file
+  named only the first episode, or wrote S01E04-E06 for a file of episodes 4 and 6. Set File Titles
+  from Media Titles writes the number of each episode too. When only the second episode in an NFO file
+  has a wrong number, the sentence compares it with the second episode of the video.
+- **UI — The options button of the library band is as high as Explore Library beside it.**
 - **Connections — A run names a connection that answered only with errors.** A run in which Sonarr,
   Radarr, Lidarr, Plex, Jellyfin, or Emby answered every request with an error of its own, or with
   an answer that Tabularr cannot read, ended as Completed. It now names that connection first, with

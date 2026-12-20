@@ -17,6 +17,8 @@ use App\Core\Logging\TaskLogCapture;
 use App\Core\Models\Result;
 use App\Core\Utils\DisplayUtils;
 use App\Core\Utils\NameMark;
+use App\Core\Utils\Cast;
+use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
 use App\Library\Extensions\ExtensionGroupDefaults;
 use App\Library\Extensions\ExtensionGroupService;
@@ -149,10 +151,15 @@ final class FindUntrackedEpisodeFilesTest extends TestCase
             ? ['media_file_id' => $index[$p]['id'], 'media_item_id' => $index[$p]['item'], 'media_entry_ids' => $index[$p]['entries']]
             : null));
         $files->method('findLiveFilesOfIdentity')->willReturnCallback(static function (int $item) use ($index): Result {
+            $own = [];
+            foreach ($index as $row) {
+                $own = $row['item'] === $item ? self::ids($row['entries']) : $own;
+            }
             $rows = [];
             foreach ($index as $path => $row) {
-                if ($row['item'] === $item) {
-                    $rows[] = ['id' => $row['id'], 'file_path' => $path];
+                $shared = array_values(array_intersect($own, self::ids($row['entries'])));
+                if ($shared !== []) {
+                    $rows[] = ['id' => $row['id'], 'file_path' => $path, 'entry_ids' => $shared];
                 }
             }
             return Result::successWithArray($rows);
@@ -189,6 +196,12 @@ final class FindUntrackedEpisodeFilesTest extends TestCase
         $batch->setResultRecorder(new TaskResultRecorder($results, $jobs, self::createStub(LoggerInterface::class), 82));
         $task->processBatch($batch);
         return $batch;
+    }
+
+    /** @return list<int> */
+    private static function ids(string $json): array
+    {
+        return array_values(array_map(Cast::toInt(...), Json::decodeArrayOrEmpty($json)));
     }
 
     /**
@@ -395,6 +408,37 @@ final class FindUntrackedEpisodeFilesTest extends TestCase
 
         self::assertSame('Main tracks another file for this episode', $batch->getOutcome($this->itemAt($batch, self::LEFTOVER))?->report?->summary);
         self::assertCount(1, $this->recorded);
+    }
+
+    /**
+     * A file of several episodes names tracked files only where Sonarr tracks one for each of them,
+     * because a person who deletes it would lose the other episode.
+     *
+     * @param array<string, string> $tracked The episodes of each tracked file, by its name.
+     */
+    #[DataProvider('filesOfSeveralEpisodes')]
+    public function testAnUntrackedFileOfSeveralEpisodesNamesTheTrackedFilesOfAllOfThem(string $entries, array $tracked, string $summary, ?string $column): void
+    {
+        $leftover = '/library/Show/Season 01/leftover.mkv';
+        $relative = [$leftover => 'Season 01/leftover.mkv'];
+        $index = [$leftover => ['id' => 7, 'item' => 50, 'entries' => $entries]];
+        foreach (array_keys($tracked) as $number => $name) {
+            $relative['/library/Show/Season 01/' . $name] = 'Season 01/' . $name;
+            $index['/library/Show/Season 01/' . $name] = ['id' => 20 + $number, 'item' => 60 + $number, 'entries' => $tracked[$name]];
+        }
+        $batch = $this->runBatch([$leftover], $relative, array_map(static fn(string $name): string => 'Season 01/' . $name, array_keys($tracked)), index: $index);
+
+        self::assertSame($summary, $batch->getOutcome($this->itemAt($batch, $leftover))?->report?->summary);
+        self::assertSame($column === null ? [] : [[7, null, [FindUntrackedEpisodeFiles::RESULT_TRACKED_FILE => $column]]], $this->recorded);
+    }
+
+    /** @return iterable<string, array{string, array<string, string>, string, ?string}> */
+    public static function filesOfSeveralEpisodes(): iterable
+    {
+        yield 'a double, and Sonarr tracks one of its episodes' => ['[5,6]', ['E5.mkv' => '[5]'], 'Main does not track this file', null];
+        yield 'a double, and Sonarr tracks a file of each' => ['[5,6]', ['E5.mkv' => '[5]', 'E6.mkv' => '[6]'], 'Main tracks other files for these episodes', 'E5.mkv, E6.mkv'];
+        yield 'one episode, and Sonarr tracks a double that holds it' => ['[5]', ['E5-E6.mkv' => '[5,6]'], 'Main tracks another file for this episode', 'E5-E6.mkv'];
+        yield 'a double, and Sonarr tracks a double and a single' => ['[5,6]', ['E5.mkv' => '[5]', 'E5-E6.mkv' => '[5,6]'], 'Main tracks another file for this episode', 'E5-E6.mkv'];
     }
 
     /** @return iterable<string, array{string, list<string>}> */

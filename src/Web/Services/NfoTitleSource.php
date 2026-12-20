@@ -71,7 +71,9 @@ class NfoTitleSource
         if ($mediaFileId !== null) {
             $episode = $this->details->episodeFile($mediaFileId)->log($this->resultHandler, __METHOD__);
             $row = $episode->isSuccess() ? $episode->getValue() : null;
-            $lines = [...$lines, ...($row === null ? [] : NfoSourceText::file($row, $tags['entries'][Cast::toInt($row['media_entry_id'] ?? 0)] ?? []))];
+            // A file of several episodes names the tags that any of them takes from it.
+            $taken = $row === null ? [] : array_map(static fn(array $held): array => $tags['entries'][$held[2]] ?? [], NfoSourceText::episodes($row));
+            $lines = [...$lines, ...($row === null ? [] : NfoSourceText::file($row, array_values(array_unique(array_merge(...$taken)))))];
         }
         if ($counts->isSuccess()) {
             $lines = [...$lines, ...NfoSourceText::series($counts->getValue(), $titleId, count($tags['entries']))];

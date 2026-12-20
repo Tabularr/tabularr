@@ -8,10 +8,10 @@ use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlFragment;
+use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
-use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -22,6 +22,7 @@ use App\Library\Identity\MediaItemKind;
 use App\Library\Statistics\LibraryAddedDates;
 use App\MediaManager\MediaManagerUnlistedFileReason;
 use App\MediaManager\MediaManagerWinningRow;
+use App\MediaTable\Fields\CalculatedFieldCatalog;
 use App\MetadataProvider\Support\ShownTitleIdentity;
 use App\Web\Presenters\MediaTrackLabels;
 
@@ -83,12 +84,13 @@ class TitleDetailsRepository
             return Result::fileNotFoundFailure('No media title with id=' . $titleId . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::CATEGORY));
         }
 
+        // The running time is the number of the table's Title Total Duration, so two copies count once.
+        /* sql-identifier: ofTitleSql() is literal SQL over a placeholder */
         $totalsResult = $this->runner->fetchOne(
             'SELECT COUNT(*) AS file_count,
                     COALESCE(SUM(mf.file_size), 0) AS total_size,
-                    COALESCE(SUM(mg.duration), 0) AS total_duration
+                    COALESCE((SELECT total_duration FROM (' . CalculatedFieldCatalog::ofTitleSql('title_runtime', ':title_id') . ')), 0) AS total_duration
              ' . self::LIVE_FILES . '
-               LEFT JOIN mediainfo_general_tracks mg ON mg.media_file_id = mf.id
               WHERE mi.media_title_id = :title_id',
             $bind,
             'fetchSummary.totals',

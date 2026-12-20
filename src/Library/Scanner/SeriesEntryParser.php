@@ -7,6 +7,7 @@ namespace App\Library\Scanner;
 use App\Config\Registry\LibraryRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\EpisodeCode;
 use App\Library\Factories\EpisodeParserFactory;
 use App\Library\Factories\LibraryOptionsFactory;
 use App\Library\Paths\TitlePathResolver;
@@ -42,11 +43,8 @@ class SeriesEntryParser implements MediaKindEntryParser
         );
         $season = $episodeInfo->getSeason();
         $episodes = $episodeInfo->getEpisodes();
-        $this->logger->debug(sprintf(
-            'Show episode → S%s E%s',
-            $season !== null ? sprintf('%02d', $season) : '??',
-            $episodes[0] ?? '??',
-        ), LogCategory::forClass(self::class));
+        $code = EpisodeCode::ofFile(array_map(static fn(int $episode): array => [$season, $episode], $episodes));
+        $this->logger->debug('Show episode → ' . ($code === '' ? 'none' : $code), LogCategory::forClass(self::class));
 
         return new EntryNumbers($season, $episodes, $episodeInfo->getAbsoluteNumbers());
     }

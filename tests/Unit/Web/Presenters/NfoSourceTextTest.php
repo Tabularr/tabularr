@@ -31,8 +31,28 @@ final class NfoSourceTextTest extends TestCase
         yield 'written' => [['status_json' => '["written"]'], ['Tabularr wrote tvshow.nfo, and other sources have all its values.']];
         yield 'locked' => [['status_json' => '["read","locked"]'], ['tvshow.nfo is marked locked, which asks tools to leave it as it is.']];
         yield 'numbers' => [
-            ['status_json' => '["numbers_differ"]', 'volume_number' => 1, 'entry_number' => 13, 'video_volume' => 2, 'video_entry' => 1],
+            self::blocks([[1, 13, null, 0, null]], [[2, 1, 7]]),
             ['The NFO file says S01E13 and its video\'s name says S02E01, so it gives no values.'],
+        ];
+        yield 'no block of a video of two episodes is right' => [
+            self::blocks([[1, 8, null, 0, null], [1, 9, null, 0, null]], [[1, 2, 7], [1, 3, 8]]),
+            ['The NFO file says S01E08-E09 and its video\'s name says S01E02-E03, so it gives no values.'],
+        ];
+        yield 'the second block alone is wrong' => [
+            self::blocks([[1, 2, null, 1, 7], [1, 9, null, 0, null]], [[1, 2, 7], [1, 3, 8]]),
+            ['The NFO file says S01E09 where its video\'s name says S01E03, so it gives no values for that episode.'],
+        ];
+        yield 'the first block alone is wrong, with a season more' => [
+            self::blocks([[2, 24, null, 0, null], [2, 1, null, 1, 8]], [[1, 24, 7], [2, 1, 8]]),
+            ['The NFO file says S02E24 where its video\'s name says S01E24, so it gives no values for that episode.'],
+        ];
+        yield 'a block more than the video has episodes' => [
+            self::blocks([[1, 2, null, 1, 7], [1, 3, null, 0, null]], [[1, 2, 7]]),
+            ['The NFO file also says S01E03, which its video\'s name does not, so it gives no values for that episode.'],
+        ];
+        yield 'one right block that speaks of two episodes, and a wrong one' => [
+            self::blocks([[1, 2, 3, 1, 7], [1, 9, null, 0, null]], [[1, 2, 7], [1, 3, 8], [1, 4, 9]]),
+            ['The NFO file says S01E09 where its video\'s name says S01E04, so it gives no values for that episode.'],
         ];
         yield 'numbers of a video with none' => [['status_json' => '["numbers_differ"]'], ['tvshow.nfo holds another episode number than its video\'s name, so it gives no values.']];
         yield 'unreadable' => [
@@ -41,6 +61,16 @@ final class NfoSourceTextTest extends TestCase
         ];
         yield 'too large' => [['status_json' => '["unreadable"]', 'state_kind' => 'too_large'], ['tvshow.nfo could not be read. The file is too large.']];
         yield 'wrong root' => [['status_json' => '["unreadable"]', 'state_kind' => 'wrong_root'], ['tvshow.nfo could not be read. The file speaks of something else than its place and name say.']];
+    }
+
+    /**
+     * @param list<array{int, int, int|null, int, int|null}> $blocks The season, the episode, the last episode, whether it fits, and the entry of each.
+     * @param list<array{int, int, int}> $episodes The season, the number, and the entry of each of the video's.
+     * @return array<string, mixed>
+     */
+    private static function blocks(array $blocks, array $episodes): array
+    {
+        return ['status_json' => '["numbers_differ"]', 'blocks' => json_encode($blocks), 'episodes' => json_encode($episodes)];
     }
 
     /**

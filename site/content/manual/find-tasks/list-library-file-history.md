@@ -88,6 +88,12 @@ When a scan finds a removed file again at its path, Tabularr marks it Current on
 
 Removing a library from Tabularr marks its files removed, with the *Why* *The library was removed from Tabularr*, while the files may still be on disk. Removing a folder from a library does the same, with the *Why* *The library path was removed from Tabularr*. *Run Task* offers only the libraries you have, so check *Include Removed Libraries* to list these files.
 
+### A file whose episodes are in another file now
+
+A file counts as removed only while something it held has no file. When two files of one episode each replace a file that held both, no episode is lost, so the old file is not in the removed list. When only one of them is back, the old file stays in the list, and the *Why* column names the episode you still miss, as in `Gone from disk. Still missing: S01E02`. An episode you had in two copies is removed once both copies are gone, and *Removed Files* then lists the copy that left last.
+
+A subtitle, an NFO file, or a poster does not count as its video. When the video goes and its subtitle stays, the video is in the removed list.
+
 ### One row per path
 
 Two removed files at the same path list as one row, the one removed last.

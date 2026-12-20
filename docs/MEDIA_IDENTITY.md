@@ -431,9 +431,29 @@ Every reader that asks about an identity rather than a line goes through
 `App\Library\Identity\SameIdentitySql`, which finds the items of the same title, kind, part, and
 key that link the same entries at the same positions, and a side file's line with its video. A line
 of a video that links nothing and is no film's is only itself, with its side files. A media
-server's count of the files on an episode, the media table's running time of a title and its item
-and file counts, the Library History's removal of an episode, and the stand-in a missing file has in
-a new file all count an identity once however many lines hold it.
+server's count of the files on an episode and the media table's count of the files on an item count
+an identity once however many lines hold it.
+
+Some readers ask about an episode and not about the set of them a file holds, because a file of two
+episodes and a file of one of them both hold that one. `SameIdentitySql::itemIdsOfItsEntries()`
+finds the lines that hold any entry of a line, and a film, an extra, or a video nothing identified
+goes by its identity there. These readers ask that way:
+
+- What was removed. `LibraryHistoryRepository`, which List Library File History, the exported library
+  list, and Add Titles Back to Media Manager read, lists a file that left only while one of its
+  episodes, tracks, or parts, or its film or extra, has no video or audio file now. A file of two
+  episodes that two files of one episode replaced is no removal, and one of which a single episode is
+  back stays listed and says which episode is still missing. Each loss is listed once, on the file
+  that held it last. A list of a past date marks every file of that date whose episode is gone now,
+  a copy that left earlier included, so it agrees with the list of removed files. A side file holds
+  nothing for itself there, so a subtitle or a poster that stays never hides that its video went.
+- What a scan finds missing. `RecentlyMissingFileRepository` lets a new file stand in once for each
+  episode it holds, and counts a missing file as replaced only when every episode of it has a
+  stand-in, so a scan after which one episode of a double is gone still counts for the guard.
+- What else holds a file's episodes. `MediaFileRepository::findLiveFilesOfIdentity()` gives the other
+  files with the episodes each shares. Find Untracked Episode Files names the tracked files of an
+  untracked one only where the media manager tracks a file for each of its episodes, because a
+  person who deletes the file would lose the others.
 
 A statement about one file or one page asks `SameIdentitySql::itemIds()`, which seeks the lines of
 the identity. A statement about the whole library never asks that for each row, because a title with

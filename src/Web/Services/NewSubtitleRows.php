@@ -46,9 +46,9 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckKind;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckRow;
-use App\MediaProcessing\Subtitles\Speech\SpeechChecks;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckSubject;
+use App\MediaProcessing\Subtitles\Speech\SpeechChecks;
 use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;
 use App\Web\Presenters\NewSubtitleAlerts;
@@ -611,7 +611,7 @@ readonly class NewSubtitleRows implements NewSubtitleReads
     {
         $detail = $context['rows'][$listing->id] ?? ['hash' => '', 'videoId' => null];
         $video = $detail['videoId'] === null ? null : ($context['videos'][$detail['videoId']] ?? null);
-        $episode = $context['episodes'][$listing->mediaFileId][0]['name'] ?? '';
+        $episode = SubtitleInventoryRepository::titleOf($context['episodes'][$listing->mediaFileId] ?? []);
 
         [$languageCode, $language, $forced, $default, $hearingImpaired, $commentary, $trackTitle, $trackKey] = $this->languageOf($listing, $context);
 

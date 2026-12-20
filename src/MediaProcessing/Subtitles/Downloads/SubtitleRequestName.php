@@ -24,13 +24,7 @@ final class SubtitleRequestName
     {
         $file = ($languageName === '' ? 'the subtitle file ' : 'the ' . $languageName . ' subtitle file ')
             . ($shownName !== $listing->fileName ? 'ending in ' : '') . $shownName;
-        $where = TitleYear::name($listing->title, $listing->year);
-        if ($listing->season !== null) {
-            $where .= ', Season ' . $listing->season;
-            if ($listing->episode !== null) {
-                $where .= ', Episode ' . $listing->episode;
-            }
-        }
+        $where = TitleYear::name($listing->title, $listing->year) . $listing->placeInTitle();
 
         return $file . ' of ' . $where;
     }

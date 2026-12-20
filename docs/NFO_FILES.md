@@ -153,7 +153,9 @@ refreshes it for each title it merges, which a sync, a read, a moved folder, and
 | Locked | It says its tool may not change it |
 
 The Sources tab shows the values of the title's file, and one sentence per thing worth knowing from
-`NfoSourceText`. No scan warns of any of it.
+`NfoSourceText`. A block of another episode number than the video's is compared with the episodes no
+other block of the file speaks for, because the blocks that fit still give their values. No scan warns
+of any of it.
 
 ## Albums
 

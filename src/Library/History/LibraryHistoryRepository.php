@@ -17,6 +17,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
+use App\Library\Identity\MediaItemKind;
 use App\Library\Identity\SameIdentitySql;
 
 /**
@@ -24,33 +25,39 @@ use App\Library\Identity\SameIdentitySql;
  * `media_files` versions and the durable identity chain.
  *
  * A version is present at an instant D when `created_at <= D` and it was not yet deleted at D.
- * Removal is judged per identity, the episodes, film part, or extra a file holds: an identity is
- * removed when no version of any of its lines of versions is live, and the last version's deletion
- * says when and why. Each copy of an episode has a line of its own, so a copy that left while
- * another stays, or an upgrade a scan found beside the file it replaced, is no removal. A file
- * without a title has no item, so its logical file is its path, removed when no version at the
+ * Removal is judged per episode, per track, per part, and per film or extra: a file that left is
+ * removed while one of those it held has no file now, whichever files hold the others. So a copy
+ * that left while another stays, an upgrade a scan found beside the file it replaced, and a file of
+ * two episodes that two files of one episode replaced are no removal. The file that held it last
+ * says when and why it went. A side file holds nothing for itself, so a subtitle that stays does not
+ * hide that its video went. A file without a title has no item, so its path stands for it, and it is
+ * removed when no version at the
  * path is live. A file that came back has a live version again, so its absence leaves no trace
  * here. See docs/MEDIA_IDENTITY.md.
  */
 class LibraryHistoryRepository
 {
     /**
-     * Every identity with no live version, with its last version's removal, on the line of
-     * versions that version belongs to. {@see SameIdentitySql} tells the lines of one identity.
+     * Every line of versions whose file is gone and that held an episode, a track, a part, a film, or
+     * an extra no file holds now, with the removal. `is_last` is 1 for the line that held one of them
+     * last, whose removal is its own, so each loss is listed once. Any other line, as a copy that left
+     * before the last one did, has the removal of the line that held it last. `missing_entries` holds the
+     * IDs of the entries without a file, each between commas, where other files hold the rest, else null.
      *
-     * Only items with at least one deleted version can qualify, so the read starts from the
-     * deleted-row index rather than grouping the whole table. `removed_lines` holds the last version
-     * of each line none of whose versions is live. The lines of the titles that hold one are then
-     * grouped by identity once, so a removed library costs one pass and not a search for each of its
-     * files, and an identity stays out when one of its lines has a live version. Ties on `deleted_at`
-     * go to the later version.
+     * Only a line with a deleted version can qualify, so the read starts from the deleted-row index
+     * rather than grouping the whole table. `removed_lines` holds the last version of each line none of
+     * whose versions is live. `holdings` then has one row for each entry a line of their titles links, or
+     * one for a line that links none, by the key {@see SameIdentitySql} gives it, and each held thing is
+     * judged once over its rows, so a removed library costs one pass and not a search for each of its
+     * files. A side file's line answers only where no video or audio file ever held the thing, because
+     * it goes with its video. Ties on `deleted_at` go to the later version.
      */
     private static function removedItemsCte(): SqlFragment
     {
         return SqlFragment::raw("removed_lines AS MATERIALIZED (
-        SELECT v.media_item_id, v.id, v.deleted_at, v.deleted_reason
+        SELECT v.media_item_id, v.id, v.deleted_at
         FROM (
-            SELECT f.media_item_id, f.id, f.deleted_at, f.deleted_reason,
+            SELECT f.media_item_id, f.id, f.deleted_at,
                    ROW_NUMBER() OVER (PARTITION BY f.media_item_id ORDER BY f.deleted_at DESC, f.id DESC) AS version_rank,
                    COUNT(*) OVER (PARTITION BY f.media_item_id) AS versions,
                    COUNT(f.deleted_at) OVER (PARTITION BY f.media_item_id) AS deleted_versions
@@ -59,9 +66,31 @@ class LibraryHistoryRepository
         ) v
         WHERE v.version_rank = 1 AND v.versions = v.deleted_versions
     ),
+    holdings AS (
+        SELECT hi.id AS item_id, hi.media_title_id AS title_id, hi.kind = '" . MediaItemKind::COMPANION . "' AS is_side,
+               hl.media_entry_id AS entry_id, rl.id AS last_id, rl.deleted_at AS left_at,
+               CASE WHEN hl.media_entry_id IS NULL THEN " . SameIdentitySql::key('hi')->sql . " ELSE hi.part_number || ':' || hl.media_entry_id END AS held
+        FROM media_items hi
+        LEFT JOIN removed_lines rl ON rl.media_item_id = hi.id
+        LEFT JOIN media_entry_items hl ON hl.media_item_id = hi.id
+        WHERE hi.media_title_id IN (SELECT ri.media_title_id FROM removed_lines rm JOIN media_items ri ON ri.id = rm.media_item_id)
+          AND (rl.id IS NOT NULL OR EXISTS (SELECT 1 FROM media_files lf WHERE lf.media_item_id = hi.id AND lf.deleted_at IS NULL))
+    ),
+    judged AS (
+        SELECT h.*,
+               CASE WHEN MIN(h.is_side) OVER held_by = 0 THEN MAX(h.last_id IS NULL AND h.is_side = 0) OVER held_by
+                    ELSE MAX(h.last_id IS NULL) OVER held_by END AS is_held,
+               ROW_NUMBER() OVER last_first AS holder_rank,
+               FIRST_VALUE(h.last_id) OVER last_first AS holder_id,
+               FIRST_VALUE(h.left_at) OVER last_first AS holder_left_at
+        FROM holdings h
+        WINDOW held_by AS (PARTITION BY h.title_id, h.held),
+               last_first AS (PARTITION BY h.title_id, h.held ORDER BY h.is_side, h.left_at DESC, h.last_id DESC)
+    ),
     removed_items AS MATERIALIZED (
-        SELECT v.media_item_id, v.id AS last_media_file_id, v.deleted_at AS removed_at,
-               v.deleted_reason AS removed_reason,
+        SELECT w.item_id AS media_item_id, w.holder_id AS last_media_file_id, v.deleted_at AS removed_at,
+               v.deleted_reason AS removed_reason, w.holder_rank = 1 AS is_last,
+               CASE WHEN w.lost < w.holds THEN w.lost_entries END AS missing_entries,
                COALESCE(tr.task_key, (
                    SELECT e.task_key FROM media_file_events e
                    WHERE e.media_file_id = v.id AND e.kind = 'evaluated'
@@ -69,16 +98,17 @@ class LibraryHistoryRepository
                )) AS removed_task_key,
                CASE WHEN tr.media_file_id IS NULL THEN NULL WHEN tr.deleted_at IS NULL THEN 1 ELSE 0 END AS removed_in_trash
         FROM (
-            SELECT rl.media_item_id, rl.id, rl.deleted_at, rl.deleted_reason,
-                   ROW_NUMBER() OVER (PARTITION BY k.title_id, k.identity_key ORDER BY rl.deleted_at DESC, rl.id DESC) AS version_rank,
-                   MAX(EXISTS (SELECT 1 FROM media_files lf WHERE lf.media_item_id = k.id AND lf.deleted_at IS NULL))
-                       OVER (PARTITION BY k.title_id, k.identity_key) AS is_live
-            FROM (" . SameIdentitySql::keyedItems()->sql . ") k
-            LEFT JOIN removed_lines rl ON rl.media_item_id = k.id
-            WHERE k.title_id IN (SELECT ri.media_title_id FROM removed_lines rm JOIN media_items ri ON ri.id = rm.media_item_id)
-        ) v
+            SELECT j.*,
+                   COUNT(*) OVER line AS holds, SUM(j.is_held = 0) OVER line AS lost,
+                   ',' || GROUP_CONCAT(CASE WHEN j.is_held = 0 THEN j.entry_id END, ',') OVER line || ',' AS lost_entries,
+                   ROW_NUMBER() OVER (PARTITION BY j.item_id ORDER BY j.is_held, j.holder_rank = 1 DESC, j.holder_left_at DESC, j.holder_id DESC) AS pick
+            FROM judged j
+            WHERE j.last_id IS NOT NULL
+            WINDOW line AS (PARTITION BY j.item_id)
+        ) w
+        JOIN media_files v ON v.id = w.holder_id
         LEFT JOIN media_file_trash_entries tr ON tr.media_file_id = v.id
-        WHERE v.id IS NOT NULL AND v.version_rank = 1 AND v.is_live = 0
+        WHERE w.is_held = 0 AND w.pick = 1
     )");
     }
 
@@ -122,7 +152,8 @@ class LibraryHistoryRepository
         mt.musicbrainz_release_group_id AS title_musicbrainz_release_group_id';
 
     /**
-     * The last entry number is read only for a file holding more than one entry. The live file
+     * The entries of the file, and the ones without a file where others of it are back, are read as
+     * season and number pairs, the first only for a file holding more than one entry. The live file
      * id is the version itself while it is live, else a live version of the same item at the
      * same path, which a file replaced in place has.
      */
@@ -133,9 +164,14 @@ class LibraryHistoryRepository
         ) END AS live_media_file_id,
         mf.filename, mf.file_size, mf.file_mtime, mf.created_at AS indexed_at, mi.kind AS item_kind,
         mi.part_number, mv.number AS volume_number, me.number AS entry_number,
-        (SELECT MAX(me2.number) FROM media_entry_items mei2
-         JOIN media_entries me2 ON me2.id = mei2.media_entry_id
-         WHERE mei2.media_item_id = mf.media_item_id AND mei2.position > 1) AS last_entry_number,
+        CASE WHEN EXISTS (SELECT 1 FROM media_entry_items mein WHERE mein.media_item_id = mf.media_item_id AND mein.position > 1)
+             THEN (SELECT GROUP_CONCAT(mvh.number || \':\' || meh.number, \',\' ORDER BY mvh.number, meh.number)
+                     FROM media_entry_items meih JOIN media_entries meh ON meh.id = meih.media_entry_id JOIN media_volumes mvh ON mvh.id = meh.media_volume_id
+                    WHERE meih.media_item_id = mf.media_item_id) END AS held_episodes,
+        CASE WHEN ri.missing_entries IS NOT NULL
+             THEN (SELECT GROUP_CONCAT(mvg.number || \':\' || meg.number, \',\' ORDER BY mvg.number, meg.number)
+                     FROM media_entry_items meig JOIN media_entries meg ON meg.id = meig.media_entry_id JOIN media_volumes mvg ON mvg.id = meg.media_volume_id
+                    WHERE meig.media_item_id = mf.media_item_id AND INSTR(ri.missing_entries, \',\' || meg.id || \',\') > 0) END AS missing_episodes,
         ' . self::REMOVED_COLUMNS . ', ' . self::TITLE_COLUMNS;
 
     /** A file without a title is listed with empty title columns. */
@@ -266,7 +302,7 @@ class LibraryHistoryRepository
         return $this->streamFiles(
             static fn(SqlFragment $paths): string => 'WITH ' . self::removedItemsCte()->sql . ', ' . self::REMOVED_UNTITLED_CTE . ' SELECT ' . self::FILE_COLUMNS . '
              FROM (
-                SELECT last_media_file_id, removed_at FROM removed_items
+                SELECT last_media_file_id, removed_at FROM removed_items WHERE is_last = 1
                 UNION ALL
                 SELECT last_media_file_id, removed_at FROM removed_untitled
              ) removed

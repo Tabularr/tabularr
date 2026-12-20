@@ -43,6 +43,29 @@ final class NewSubtitlesSortDatabaseTest extends ControllerDatabaseTest
         self::assertSame([10201, 10101, 10102, 10301, 10401], $this->listed(['sort' => 'newest']), 'Alpha and Charlie hold a subtitle of one time, so their names decide.');
     }
 
+    /** A subtitle of a video of two episodes names both and their titles, and stays at its first episode's place. */
+    public function testASubtitleOfTwoEpisodesNamesBothAtItsFirstOnesPlace(): void
+    {
+        $this->film(105, 'Echo', 'E', ['2026-12-03 10:00:00']);
+        $this->film(106, 'Echo', 'F', ['2026-12-04 10:00:00']);
+        $now = '2026-11-01 00:00:00';
+        $this->db->exec("UPDATE media_titles SET kind = 'series' WHERE id IN (105, 106)");
+        $this->db->exec('UPDATE media_items SET media_title_id = 105 WHERE id = 106');
+        $this->insert('media_volumes', ['id' => 1050, 'media_title_id' => 105, 'number' => 1, 'created_at' => $now, 'updated_at' => $now]);
+        foreach ([2 => 'Two', 3 => 'Three', 4 => 'Four', 6 => 'Six'] as $number => $name) {
+            $this->insert('media_entries', ['id' => 1050 + $number, 'media_volume_id' => 1050, 'media_title_id' => 105, 'number' => $number, 'name' => $name, 'created_at' => $now, 'updated_at' => $now]);
+        }
+        foreach ([[105, 1054, 1], [105, 1056, 2], [106, 1052, 1], [106, 1053, 2]] as [$item, $entry, $position]) {
+            $this->insert('media_entry_items', ['media_entry_id' => $entry, 'media_item_id' => $item, 'media_title_id' => 105, 'position' => $position, 'created_at' => $now]);
+        }
+
+        self::assertSame([10601, 10501], array_slice($this->listed(['sort' => 'title']), -2));
+        $html = html_entity_decode((string) $this->controller()->content(new Request('GET', '/partials/new-subtitles', ['sort' => 'title']))->getBody());
+        foreach (['S01E02-E03', 'Two + Three', 'S01E04, E06', 'Four + Six'] as $text) {
+            self::assertStringContainsString($text, $html);
+        }
+    }
+
     public function testThePagesFollowOneAnother(): void
     {
         for ($id = 1; $id <= 40; $id++) {

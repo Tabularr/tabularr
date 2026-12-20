@@ -398,7 +398,7 @@ final class ChatNotificationFacts
     }
 
     /**
-     * The title and its episode, such as "Mushi-Shi (2005) S01E26", or the title and year.
+     * The title and its episodes, such as "Mushi-Shi (2005) S01E26", or the title and year.
      *
      * @param array<mixed> $data
      */
@@ -417,13 +417,8 @@ final class ChatNotificationFacts
                 $codes[] = [$season, $episode];
             }
         }
-        if ($codes === []) {
-            return $name;
-        }
-        $last = $codes[count($codes) - 1];
-        $code = $last[0] === $codes[0][0] ? EpisodeCode::range($codes[0][0], $codes[0][1], $last[1]) : EpisodeCode::episode($codes[0][0], $codes[0][1]);
 
-        return $name . ' ' . $code;
+        return trim($name . ' ' . EpisodeCode::ofFile($codes));
     }
 
     /** @param array<mixed> $title */

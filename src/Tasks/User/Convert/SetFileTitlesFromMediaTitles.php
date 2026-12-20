@@ -274,7 +274,8 @@ class SetFileTitlesFromMediaTitles extends AbstractBatchProcessor
     /**
      * The episode title, with the titles of a file of two or more episodes joined as Sonarr joins
      * them, such as `Part One + Part Two`. The longer form adds the series title and the numbers,
-     * such as `Breaking Bad - S01E01 - Pilot`, or `S01E01-E02` for two episodes in a row.
+     * such as `Breaking Bad - S01E01 - Pilot`, `S01E01-E02` for two episodes in a row, or
+     * `S01E04, E06` for two that are not.
      */
     private function episodeTitle(TemplateContext $context): string
     {
@@ -285,7 +286,11 @@ class SetFileTitlesFromMediaTitles extends AbstractBatchProcessor
         $season = $context->intOrNull('season');
         $first = $context->intOrNull('episode');
         $last = $context->intOrNull('lastepisode');
-        $number = $season === null || $first === null ? '' : EpisodeCode::range($season, $first, $last ?? $first);
+        $number = match (true) {
+            $context->episodes !== []             => EpisodeCode::ofFile($context->episodes),
+            $season === null || $first === null => '',
+            default                              => EpisodeCode::range($season, $first, $last ?? $first),
+        };
 
         return implode(' - ', array_values(array_filter([$context->print('seriestitle'), $number, $episode], static fn(string $part): bool => $part !== '')));
     }

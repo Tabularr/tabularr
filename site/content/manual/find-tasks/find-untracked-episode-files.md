@@ -24,7 +24,7 @@ When Sonarr upgrades an episode, or someone copies a file in by hand, a video ca
 1. It groups the files a run selects by title, and skips a title that is not a series.
 2. It asks the library's media manager for the title's files.
 3. A file outside *Extensions to Compare* is skipped.
-4. A video Sonarr does not list is listed as *Untracked*. When Sonarr tracks another file for the same episode, the line says so and the *Tracked File* column names that file.
+4. A video Sonarr does not list is listed as *Untracked*. When Sonarr tracks another file for the same episode, the line says so and the *Tracked File* column names that file. For a file of several episodes, it does so only when Sonarr tracks a file for each of them, because you would lose the others with the file.
 5. A video Sonarr lists is listed as *Tracked*.
 
 The comparison ignores letter case, because Sonarr on another machine may spell a name differently. When a folder holds two files whose names differ only in case, the one spelled as Sonarr spells it is tracked and the other is untracked, even when the run selects only one of them.

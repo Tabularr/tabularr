@@ -284,6 +284,21 @@ final class CalculatedFieldCatalog
                 OR EXISTS (SELECT 1 FROM media_entry_items _cpe JOIN media_entry_items _cpo ON _cpo.media_entry_id = _cpe.media_entry_id
                             WHERE _cpe.media_item_id = _cpi.id AND _cpo.media_item_id = _cpg.id))";
 
+    /** The placeholder for what the line `mi_c` holds at its link `mei_c`, {@see SameIdentitySql::heldKey()}. */
+    private const string HELD_KEY = '{{HELD_KEY}}';
+
+    /** The placeholder for the share of the file's running time the link `mei_c` takes, {@see SameIdentitySql::shareOfEach()}. */
+    private const string DURATION_SHARE = '{{DURATION_SHARE}}';
+
+    /** The placeholder for the quoted `media_items.kind` of a side file's line, which {@see MediaItemKind} spells. */
+    private const string COMPANION_ITEM_KIND = '{{COMPANION_ITEM_KIND}}';
+
+    /** The placeholder for the test that the link `mei_c` is its line's first to the volume of `me_c`. */
+    private const string FIRST_LINK_IN_VOLUME = '{{FIRST_LINK_IN_VOLUME}}';
+
+    /** The placeholder for the test that the line of the link `mep_c` links several entries. */
+    private const string LINE_OF_SEVERAL = '{{LINE_OF_SEVERAL}}';
+
     /** Every item with its title, kind, and identity key, {@see SameIdentitySql::keyedItems()}. */
     private const string KEYED_ITEMS = '{{KEYED_ITEMS}}';
 
@@ -477,35 +492,43 @@ final class CalculatedFieldCatalog
             'needs' => 'media_items',
             'scope' => 'mi_c.media_title_id = mi.media_title_id',
         ],
-        // A title's running time is the sum over its identities of each one's longest video, so
-        // two versions or two copies of a film count once and the parts of one add up. Each copy
-        // has an item of its own, so the longest video is taken over the items of one identity
-        // key. An extra is not the title's running time and is left out.
+        // A title's running time is the sum of the time of each episode or track, each part of one, and
+        // the film, so two copies count once, by the longest, and the parts of one add up. A file of
+        // several episodes gives each an equal share of its time, because nothing says where one ends,
+        // so a double beside the files of its episodes is not added to them. An extra is not the
+        // title's running time and is left out.
         // The plus keeps SQLite from seeking the lines of no extra, which are nearly all of them,
         // where a page asks for its own titles.
         'title_runtime'       => [
             'alias' => 'ctr',
-            'sql'   => "(SELECT mi_c.title_id AS title_id, SUM(mi_c.duration) AS total_duration
-                         FROM (SELECT ki_c.title_id AS title_id, MAX(mg_c.duration) AS duration
-                                 FROM ({{KEYED_ITEMS}}) ki_c
-                                 JOIN media_files mf_c ON mf_c.media_item_id = ki_c.id AND mf_c.deleted_at IS NULL
+            'sql'   => "(SELECT ti_c.title_id AS title_id, ROUND(SUM(ti_c.duration), 3) AS total_duration
+                         FROM (SELECT mi_c.media_title_id AS title_id,
+                                      MAX({{DURATION_SHARE}}) AS duration
+                                 FROM media_items mi_c
+                                 JOIN media_files mf_c ON mf_c.media_item_id = mi_c.id AND mf_c.deleted_at IS NULL
                                  JOIN mediainfo_general_tracks mg_c ON mg_c.media_file_id = mf_c.id
-                                WHERE +ki_c.extra_id IS NULL AND {{SCOPE}}
-                                GROUP BY ki_c.title_id, ki_c.identity_key) mi_c
-                         GROUP BY mi_c.title_id)",
+                                 LEFT JOIN media_entry_items mei_c ON mei_c.media_item_id = mi_c.id
+                                WHERE +mi_c.media_title_extra_id IS NULL AND {{SCOPE}}
+                                GROUP BY mi_c.media_title_id, {{HELD_KEY}}) ti_c
+                         GROUP BY ti_c.title_id)",
             'on'    => 'ctr.title_id = mi.media_title_id',
             'needs' => 'media_items',
-            'scope' => 'ki_c.title_id = mi.media_title_id',
+            'scope' => 'mi_c.media_title_id = mi.media_title_id',
         ],
-        // A title's items are its identities, so two copies of an episode count once.
+        // A title's items are the episodes or tracks, the parts of one, the films, and the extras a
+        // video or audio file of the title holds now, and each video no name identified. Two copies
+        // count once, and a file of two episodes counts both. A side file is none of them.
         'title_items'         => [
             'alias' => 'cti',
-            'sql'   => '(SELECT mi_c.title_id AS title_id, COUNT(DISTINCT mi_c.identity_key) AS item_count
-                         FROM ({{KEYED_ITEMS}}) mi_c
-                         GROUP BY mi_c.title_id)',
+            'sql'   => '(SELECT mi_c.media_title_id AS title_id, COUNT(DISTINCT {{HELD_KEY}}) AS item_count
+                         FROM media_items mi_c
+                         LEFT JOIN media_entry_items mei_c ON mei_c.media_item_id = mi_c.id
+                         WHERE mi_c.kind <> {{COMPANION_ITEM_KIND}}
+                           AND EXISTS (SELECT 1 FROM media_files mf_c WHERE mf_c.media_item_id = mi_c.id AND mf_c.deleted_at IS NULL)
+                         GROUP BY mi_c.media_title_id)',
             'on'    => 'cti.title_id = mi.media_title_id',
             'needs' => 'media_items',
-            'scope' => 'mi_c.title_id = mi.media_title_id',
+            'scope' => 'mi_c.media_title_id = mi.media_title_id',
         ],
         'title_entries'       => [
             'alias' => 'cte',
@@ -553,20 +576,19 @@ final class CalculatedFieldCatalog
         ],
 
         // Volume-grain groupings
-        // A file linked to two entries of the same volume would be counted twice by the
-        // SUM/AVG columns; COUNT uses DISTINCT. That link is near-nonexistent in practice
-        // at 2 files library-wide, and pre-deduplicating in a nested subquery costs more
-        // than the distortion it prevents.
+        // A file holds several episodes of a season on several links, and it is read at the first of
+        // them, so a sum or an average takes each file once for each season.
         'volume_files'        => [
             'alias' => 'cvf',
             'sql'   => '(SELECT me_c.media_volume_id AS volume_id,
-                                COUNT(DISTINCT mf_c.id) AS file_count,
+                                COUNT(*) AS file_count,
                                 SUM(mf_c.file_size) AS total_file_size,
                                 AVG(CASE WHEN {{COUNTED_FILE_CARRIES_MEDIA}} THEN mf_c.file_size END) AS avg_file_size
                          FROM media_entry_items mei_c
                          JOIN media_entries me_c ON me_c.id = mei_c.media_entry_id
                          JOIN media_files mf_c ON mf_c.media_item_id = mei_c.media_item_id
                               AND mf_c.deleted_at IS NULL
+                         WHERE {{FIRST_LINK_IN_VOLUME}}
                          GROUP BY me_c.media_volume_id)',
             'on'    => 'cvf.volume_id = me.media_volume_id',
             'needs' => 'entries',
@@ -582,6 +604,7 @@ final class CalculatedFieldCatalog
                          JOIN media_files mf_c ON mf_c.media_item_id = mei_c.media_item_id
                               AND mf_c.deleted_at IS NULL
                          JOIN mediainfo_general_tracks mg_c ON mg_c.media_file_id = mf_c.id
+                         WHERE {{FIRST_LINK_IN_VOLUME}}
                          GROUP BY me_c.media_volume_id)',
             'on'    => 'cvm.volume_id = me.media_volume_id',
             'needs' => 'entries',
@@ -663,6 +686,23 @@ final class CalculatedFieldCatalog
             'needs' => 'media_items',
             'scope' => 'mei_c.media_entry_id = mei_primary.media_entry_id',
         ],
+        // The same counts for a line of several episodes or tracks, over the files of all of them.
+        // Only such a line has a row, so a library pays for the few it holds.
+        'several_files'       => [
+            'alias' => 'csf',
+            'sql'   => '(SELECT mep_c.media_item_id AS item_id,
+                                COUNT(DISTINCT mf_c.id) AS file_count,
+                                COUNT(DISTINCT CASE WHEN {{COUNTED_FILE_CARRIES_MEDIA}} THEN mf_c.id END) AS media_file_count
+                         FROM media_entry_items mep_c
+                         JOIN media_entry_items mei_c ON mei_c.media_entry_id = mep_c.media_entry_id
+                         JOIN media_files mf_c ON mf_c.media_item_id = mei_c.media_item_id
+                              AND mf_c.deleted_at IS NULL
+                         WHERE {{LINE_OF_SEVERAL}}
+                         GROUP BY mep_c.media_item_id)',
+            'on'    => 'csf.item_id = mf.media_item_id',
+            'needs' => '',
+            'scope' => 'mep_c.media_item_id = mf.media_item_id',
+        ],
         // `item_count` counts the sets of episodes or tracks that hold the entry, each copy of a set
         // once by its identity key, and a subtitle whose line names no video holds none. It is a
         // group of its own, so a count of an entry's files does not wait for the keys.
@@ -678,6 +718,22 @@ final class CalculatedFieldCatalog
             'on'    => 'cei.entry_id = mei_primary.media_entry_id',
             'needs' => 'media_items',
             'scope' => 'mei_c.media_entry_id = mei_primary.media_entry_id',
+        ],
+        // The same count for a line of several episodes or tracks, over all of them.
+        'several_items'       => [
+            'alias' => 'csi',
+            'sql'   => '(SELECT mep_c.media_item_id AS item_id,
+                                COUNT(DISTINCT CASE WHEN {{ITEM_HOLDS_ITS_ENTRIES}} THEN {{IDENTITY_KEY}} END) AS item_count
+                         FROM media_entry_items mep_c
+                         JOIN media_entry_items mei_c ON mei_c.media_entry_id = mep_c.media_entry_id
+                         JOIN media_items mi_c ON mi_c.id = mei_c.media_item_id
+                         WHERE {{LINE_OF_SEVERAL}}
+                           AND EXISTS (SELECT 1 FROM media_files mf_c
+                                        WHERE mf_c.media_item_id = mei_c.media_item_id AND mf_c.deleted_at IS NULL)
+                         GROUP BY mep_c.media_item_id)',
+            'on'    => 'csi.item_id = mf.media_item_id',
+            'needs' => '',
+            'scope' => 'mep_c.media_item_id = mf.media_item_id',
         ],
     ];
 
@@ -823,6 +879,7 @@ final class CalculatedFieldCatalog
         ],
         'calc_title.item_count'                     => [
             'label'   => 'Items in Title',
+            'help'    => 'Counts the episodes or tracks, the parts, and the extras of the title that have a file now. Two copies of an episode count as one, and a file of two episodes counts as two.',
             'type'    => 'integer',
             'derived' => 'title_items',
             'sql'     => 'COALESCE(cti.item_count, 0)',
@@ -873,6 +930,7 @@ final class CalculatedFieldCatalog
         ],
         'calc_title.total_duration'                 => [
             'label'   => 'Title Total Duration',
+            'help'    => 'Adds the running time of each episode or track once. Where an episode has two copies of different lengths, it counts the longer one, and a file of several episodes counts as an equal share for each of them.',
             'type'    => 'seconds',
             'derived' => 'title_runtime',
             'sql'     => 'ctr.total_duration',
@@ -1033,22 +1091,24 @@ final class CalculatedFieldCatalog
         // Episode / Track
         'calc_entry.file_count'                     => [
             'label'   => 'Files on This Episode / Track',
+            'help'    => 'Counts the files of one episode or track, its subtitles and NFO files included. For a file that holds several episodes, it counts the files of all of them.',
             'type'    => 'integer',
-            'derived' => 'entry_files',
-            'sql'     => 'COALESCE(cef.file_count, 0)',
+            'derived' => 'entry_files+several_files',
+            'sql'     => 'COALESCE(csf.file_count, cef.file_count, 0)',
         ],
         'calc_entry.media_file_count'               => [
             'label'   => 'Media Files on This Episode / Track',
-            'help'    => 'Counts the video or audio files of one episode or track, so 2 means two copies or two parts. To find a file that holds several episodes, use ' . NameMark::OPEN . 'Episodes in File' . NameMark::CLOSE . '.',
+            'help'    => 'Counts the video or audio files of one episode or track, so 2 means two copies or two parts. For a file that holds several episodes, it counts the files of all of them. To find such a file, use ' . NameMark::OPEN . 'Episodes in File' . NameMark::CLOSE . '.',
             'type'    => 'integer',
-            'derived' => 'entry_files',
-            'sql'     => 'COALESCE(cef.media_file_count, 0)',
+            'derived' => 'entry_files+several_files',
+            'sql'     => 'COALESCE(csf.media_file_count, cef.media_file_count, 0)',
         ],
         'calc_entry.item_count'                     => [
             'label'   => 'Items on This Episode / Track',
+            'help'    => 'Counts the different sets of episodes or tracks that hold this one, so 2 means that one file holds it alone and another holds it together with other episodes. For a file that holds several episodes, it counts the sets that hold any of them.',
             'type'    => 'integer',
-            'derived' => 'entry_items',
-            'sql'     => 'COALESCE(cei.item_count, 0)',
+            'derived' => 'entry_items+several_items',
+            'sql'     => 'COALESCE(csi.item_count, cei.item_count, 0)',
         ],
 
         // General
@@ -1614,6 +1674,19 @@ final class CalculatedFieldCatalog
     }
 
     /**
+     * A SELECT of one title's row of a rollup over titles, for a reader of one title outside the table.
+     *
+     * @param 'title_runtime'|'title_files'|'title_items' $derivedKey
+     * @param string $titleId the SQL of the title's ID, such as a placeholder
+     */
+    public static function ofTitleSql(string $derivedKey, string $titleId): string
+    {
+        $table = self::DERIVED_TABLES[$derivedKey];
+
+        return self::scopedDerivedSelect(['scope' => str_replace('mi.media_title_id', $titleId, $table['scope'])] + $table);
+    }
+
+    /**
      * Constrain one derived aggregate before its GROUP BY so SQLite seeks the keys its
      * `scope` names instead of building every group.
      *
@@ -1699,6 +1772,12 @@ final class CalculatedFieldCatalog
             self::IDENTITY_ITEMS => SameIdentitySql::itemIds('mi_c')->sql,
             self::IDENTITY_KEY => SameIdentitySql::key('mi_c')->sql,
             self::KEYED_ITEMS => SameIdentitySql::keyedItems()->sql,
+            self::HELD_KEY => SameIdentitySql::heldKey('mi_c', 'mei_c')->sql,
+            self::DURATION_SHARE => SameIdentitySql::shareOfEach('mg_c.duration', 'mi_c', 'mei_c')->sql,
+            self::COMPANION_ITEM_KIND => "'" . MediaItemKind::COMPANION . "'",
+            self::FIRST_LINK_IN_VOLUME => '(mei_c.position = 1 OR NOT EXISTS (SELECT 1 FROM media_entry_items meb_c JOIN media_entries mbe_c ON mbe_c.id = meb_c.media_entry_id'
+                . ' WHERE meb_c.media_item_id = mei_c.media_item_id AND meb_c.position < mei_c.position AND mbe_c.media_volume_id = me_c.media_volume_id))',
+            self::LINE_OF_SEVERAL => 'EXISTS (SELECT 1 FROM media_entry_items mes_c WHERE mes_c.media_item_id = mep_c.media_item_id AND mes_c.position > 1)',
             self::MAX_HEIGHT_TRACK_IS_VIDEO => MainVideoStream::sqlCondition('_cvm'),
             self::COUNTED_TRACK_IS_VIDEO => MainVideoStream::sqlCondition('mv_c'),
         ]);
