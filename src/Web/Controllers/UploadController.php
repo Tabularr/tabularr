@@ -266,7 +266,7 @@ final class UploadController
         // deleted.
         $this->taskLifecycleService->cancel($jobId)->asAnswer()->log($this->resultHandler, __METHOD__);
 
-        $plan = UploadPlan::fromArray($job->plan)->log($this->resultHandler, __METHOD__);
+        $plan = UploadPlan::fromArray($job->plan())->log($this->resultHandler, __METHOD__);
         $uploadPlan = $plan->isSuccess() ? $plan->getValue() : null;
         if ($uploadPlan instanceof UploadPlan) {
             $this->discardAll($uploadPlan);
@@ -291,7 +291,7 @@ final class UploadController
             return Response::json(['ok' => false, 'error' => 'There is no such upload.'], 404);
         }
 
-        $plan = UploadPlan::fromArray($job->plan);
+        $plan = UploadPlan::fromArray($job->plan());
         $uploadPlan = $plan->isSuccess() ? $plan->getValue() : null;
         if (!$uploadPlan instanceof UploadPlan) {
             // The plan was checked when the job was made, so one that fails now is a fault.

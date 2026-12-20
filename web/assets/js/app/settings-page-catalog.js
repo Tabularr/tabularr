@@ -2,7 +2,7 @@ import {registerPageInit} from "app/page-init";
 import {initSettingsForms} from "app/settings-form";
 import {initAdvancedSettingsToggle} from "app/settings-advanced";
 import {initSettingsRail} from "app/settings-rail";
-import {initSaveStatusPlace} from "app/settings-save-place";
+import {initHeaderLines} from "app/settings-header-lines";
 import {initSettingsSearch} from "app/settings-search";
 import {initAutomaticSettingFields} from "app/settings-automatic";
 
@@ -22,7 +22,7 @@ export function registerSettingsPageInitializers(settingsPageIds) {
         registerPageInit(p, initAdvancedSettingsToggle);
         registerPageInit(p, initSettingsRail);
         registerPageInit(p, initAutomaticSettingFields);
-        registerPageInit(p, initSaveStatusPlace);
+        registerPageInit(p, initHeaderLines);
     });
 
     // The not-found page also renders the settings search trigger.

@@ -68,6 +68,7 @@ final class BlockedReasons
         'Every undetermined subtitle track is a picture subtitle Tabularr cannot read',
         'A tool it needs cannot run',
         'No subtitle file beside the video can be embedded',
+        'The check could not judge the language of any subtitle',
     ];
 
     /** @var array<string, array{pattern: string, globs: list<string>, neutral: list<string>}> each task's blocked reasons and its other texts */

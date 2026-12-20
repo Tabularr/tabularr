@@ -19,6 +19,7 @@ use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SentenceEnd;
 use App\Tools\Provisioning\HostPackageManager;
 use App\Tools\Provisioning\RecoveryCodeCommand;
 use App\Web\Http\Request;
@@ -161,7 +162,7 @@ final readonly class RestoreOfferGate
         if ($error === '' && $failed !== null && $failed->failed() && $failed->kind === BackgroundRestoreKind::Offer) {
             // Why a restore failed can name folders, which only a browser on this computer reads.
             $error = $onThisComputer || !$failed->errorNamesFolders
-                ? $failed->error . NameMark::fromStars(' Choose *Restore Backup* to try again.')
+                ? SentenceEnd::of($failed->error) . NameMark::fromStars(' Choose *Restore Backup* to try again.')
                 : 'The restore did not finish. The reason can name folders on the computer Tabularr runs on, so this page shows it only in a browser on that computer. It is also in the log of Tabularr there.';
             $status = 422;
         }

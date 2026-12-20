@@ -83,7 +83,7 @@ final class TaskLifecycleTrackRetryTest extends TestCase
         $result = $retry ? $service->retry(29757) : $service->runForReal(29757);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        self::assertSame($job->plan, $this->queued['plan']);
+        self::assertSame($job->plan(), $this->queued['plan']);
         self::assertSame($job->targetPaths, $this->queued['target_paths']);
         self::assertIsArray($this->queued['options']);
         self::assertSame($retry, $this->queued['options']['dry_run']);
@@ -99,7 +99,7 @@ final class TaskLifecycleTrackRetryTest extends TestCase
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(['D:/Media/b.mkv'], $this->queued['target_paths']);
-        $entries = $job->plan['entries'];
+        $entries = $job->plan()['entries'];
         self::assertIsArray($entries);
         self::assertSame(['version' => 2, 'entries' => [$entries[1]]], $this->queued['plan']);
         $payload = $result->getValue();
@@ -115,7 +115,7 @@ final class TaskLifecycleTrackRetryTest extends TestCase
             ->retryFailedFiles(29757, [102, 101]);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        self::assertSame($job->plan, $this->queued['plan']);
+        self::assertSame($job->plan(), $this->queued['plan']);
         $payload = $result->getValue();
         self::assertIsArray($payload);
         self::assertSame(2, $payload['retried_files']);
@@ -214,6 +214,7 @@ final class TaskLifecycleTrackRetryTest extends TestCase
         $lifecycle->method('createJob')->willReturnCallback($this->recordQueuedJob(...));
         $queue = self::createStub(TaskQueueRepository::class);
         $queue->method('hasActiveJobForPath')->willReturn(Result::successWithBool(false));
+        $queue->method('hasActiveJobForAnyPath')->willReturn(Result::successWithBool(false));
         $queue->method('countRunningByTaskKey')->willReturn(Result::successWithInt(0));
         $queue->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
         $gate = self::createStub(QueuedJobGate::class);
@@ -276,7 +277,7 @@ final class TaskLifecycleTrackRetryTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(['D:/Media/b.mkv'], $this->queued['target_paths']);
         self::assertSame(29757, $this->queued['retry_of_job_id']);
-        $entries = $job->plan['entries'];
+        $entries = $job->plan()['entries'];
         self::assertIsArray($entries);
         self::assertSame(['version' => 2, 'entries' => [$entries[1]]], $this->queued['plan']);
         $payload = $result->getValue();
@@ -361,7 +362,7 @@ final class TaskLifecycleTrackRetryTest extends TestCase
     #[DataProvider('relaunchModes')]
     public function testAPlanWithoutItsSourceTracksIsNotRunAgain(bool $retry): void
     {
-        $plan = $this->job()->plan;
+        $plan = $this->job()->plan();
         $entries = [];
         foreach (is_array($plan['entries']) ? $plan['entries'] : [] as $entry) {
             self::assertIsArray($entry);

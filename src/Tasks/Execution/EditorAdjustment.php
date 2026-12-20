@@ -220,7 +220,7 @@ class EditorAdjustment
             return $presets;
         }
         $entry = [];
-        $entries = $job->plan['entries'] ?? [];
+        $entries = $job->plan()['entries'] ?? [];
         foreach (is_array($entries) ? $entries : [] as $candidate) {
             if (is_array($candidate) && Cast::toInt($candidate['media_file_id'] ?? 0) === $row->mediaFileId) {
                 $entry = Cast::toStringKeyedArray($candidate);

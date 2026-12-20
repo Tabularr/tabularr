@@ -257,6 +257,9 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
     #[SkipReason(when: 'An MKV already carries every subtitle the run would embed: a track of the same format, language, and forced flag with as many cues, or with as many pictures for a VobSub file. The details name the files. The run looks for them when *Keep Embedded Subtitle Files* and *Keep Existing Subtitle Tracks* are on, and for a VobSub file with several languages also when *Keep Embedded Subtitle Files* is off, because such a file stays beside the video while a language of it is left out.')]
     private const string ALREADY_EMBEDDED = 'The video already carries every subtitle this run would embed';
 
+    #[SkipReason(when: 'An MKV already carries some of the subtitle files beside it, *Subtitle Languages to Embed* is blank, and the others cannot be embedded, such as a VobSub index whose .sub is missing. A line for each reason names its files. Where every file gives the same reason, that reason is the result instead.', blocked: true)]
+    private const string LEFT_FOR_REASONS = '{count} subtitle files beside the video were not embedded, for {reasons} different reasons';
+
     #[SkipReason(when: 'No subtitle file beside the video has a language of *Subtitle Languages to Embed* in its name, with *Missing Subtitle Language* at *Undetermined*. The reason gives a name that would match.')]
     private const string NOT_NAMED_FOR = 'No subtitle file beside the video is named for {languages}. The language goes in the name, such as {example}';
 
@@ -385,10 +388,14 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         $leftOut = [];
         // Why each file that gives no track was left, which names the cause when every file is left.
         $leftNotes = [];
+        // Whether an image subtitle in a language the run asks for was left, because an MP4 cannot hold it.
+        $imageLeft = false;
         foreach ($this->sidecarScanner->orderSrtLast($found) as $sidecar) {
             if ($sourceExtension === 'mp4' && !$convertToMkv
                 && !in_array($sidecar['extension'], SubtitleFormat::textFileExtensions(), true)) {
                 $this->logger->info('Not embedded in MP4 because this subtitle format is not text: ' . LogText::name(basename($sidecar['path'])), LogCategory::forClass(self::class));
+                // A file that names no language counts too, because a VobSub index names its languages inside.
+                $imageLeft = $imageLeft || $sidecar['language'] === '' || $this->matchesLanguage($sidecar['language'], $languages);
                 continue;
             }
             $companion = $sidecar['extension'] === 'idx' ? $this->vobSubCompanion($sidecar['path']) : '';
@@ -417,7 +424,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         // A file none of whose languages is asked for is left alone as any other file is.
         $leftOut = array_intersect_key($leftOut, array_flip(array_column($sidecars, 'path')));
         if ($sidecars === []) {
-            if ($sourceExtension === 'mp4' && !$convertToMkv) {
+            if ($imageLeft) {
                 return $this->skippedItem(TaskSkip::of(self::MP4_TEXT_ONLY), LogCategory::forClass(self::class));
             }
             $skip = match (true) {
@@ -439,7 +446,13 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         if ($planned === null && $sourceExtension === 'mkv') {
             [$sidecars, $carried, $leftOut] = $this->withoutCarried($taskRunFile, $sidecars, $leftOut);
             if ($sidecars === []) {
-                $skip = TaskSkip::of(self::ALREADY_EMBEDDED)->withDetail($this->carriedDetail($carried));
+                $embedded = $this->carriedDetail($carried);
+                // With languages named, a file left for a cause of its own is one the run may not have asked for.
+                $skip = TaskSkip::fromNotes(
+                    self::LEFT_FOR_REASONS,
+                    [new SkipNote(TaskSkip::of(self::ALREADY_EMBEDDED)->withDetail($embedded), $embedded), ...($languages === [] ? $leftNotes : [])],
+                    count: count(array_unique(array_column($carried, 'path'))) + count($leftNotes),
+                );
                 foreach ($this->leftOutDetails($leftOut) as $detail) {
                     $skip = $skip->withDetail($detail);
                 }

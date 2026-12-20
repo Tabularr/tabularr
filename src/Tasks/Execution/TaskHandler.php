@@ -649,24 +649,23 @@ class TaskHandler
         // for one import and are meant to run concurrently. Do not remove this
         // mutatesFiles() guard to serialize same-file work, which would stall read-only
         // tasks for nothing. See TaskDefinition::mutatesFiles().
-        if ($definition->mutatesFiles()) {
+        if ($definition->mutatesFiles() && $targetPaths !== []) {
+            // Many files are asked about in one read, because a read for each of 50,000 takes minutes.
             $mutatingTaskKeys = $this->taskRegistry->mutatingTaskKeys();
-            foreach ($targetPaths as $pathCandidate) {
-                $activePathResult = $this->taskQueueRepository
-                    ->hasActiveJobForPath($pathCandidate, $mutatingTaskKeys, null, false, true)
-                    ->log($this->resultHandler, __METHOD__);
-                if ($activePathResult->isFailure()) {
-                    return $activePathResult;
-                }
-                if ($activePathResult->getValue()) {
-                    // Another mutating job holds this exact file, so this one queues behind
-                    // it rather than being dropped. The job is recorded in the database and
-                    // drained when the file frees.
-                    $activePathConflict = true;
-                    $shouldQueue = true;
-                    $queueReasons[] = 'active_path_conflict';
-                    break;
-                }
+            $activePathResult = (count($targetPaths) === 1
+                ? $this->taskQueueRepository->hasActiveJobForPath($targetPaths[0], $mutatingTaskKeys, null, false, true)
+                : $this->taskQueueRepository->hasActiveJobForAnyPath($targetPaths, $mutatingTaskKeys))
+                ->log($this->resultHandler, __METHOD__);
+            if ($activePathResult->isFailure()) {
+                return $activePathResult;
+            }
+            if ($activePathResult->getValue()) {
+                // Another mutating job holds one of these exact files, so this one queues behind
+                // it rather than being dropped. The job is recorded in the database and
+                // drained when the file frees.
+                $activePathConflict = true;
+                $shouldQueue = true;
+                $queueReasons[] = 'active_path_conflict';
             }
         }
 

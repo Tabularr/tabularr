@@ -171,7 +171,8 @@ final class BlockedReasonsTest extends TestCase
      */
     public function testASubtitleTheLanguageCheckCouldNotJudgeIsNotAFileThatNeededNothing(): void
     {
-        self::assertTrue(BlockedReasons::contain(CheckSubtitleLanguages::class, 'The check could not judge the language of any subtitle'));
+        self::assertTrue(BlockedReasons::contain(CheckSubtitleLanguages::class, 'The language of the text could not be told'));
+        self::assertTrue(BlockedReasons::contain(CheckSubtitleLanguages::class, 'The check could not judge the language of any subtitle'), 'A run of an earlier version keeps the words it stored.');
         self::assertTrue(BlockedReasons::contain(CheckSubtitleLanguages::class, 'The text matches its language tag in every subtitle the check could judge'));
         self::assertFalse(BlockedReasons::contain(CheckSubtitleLanguages::class, "Every subtitle's text matches its language tag"), 'The control: every subtitle judged and matching needed nothing.');
     }

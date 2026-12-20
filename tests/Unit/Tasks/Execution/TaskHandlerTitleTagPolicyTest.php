@@ -240,6 +240,7 @@ final class TaskHandlerTitleTagPolicyTest extends TestCase
         $queueRepo->method('countRunningByTaskKey')->willReturn(Result::successWithInt(0));
         $queueRepo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
         $queueRepo->method('hasActiveJobForPath')->willReturn(Result::successWithBool(false));
+        $queueRepo->method('hasActiveJobForAnyPath')->willReturn(Result::successWithBool(false));
         $queueRepo->method('findQueuedDuplicateJob')->willReturn(Result::successWithInt(0));
 
         $gate = self::createStub(QueuedJobGate::class);

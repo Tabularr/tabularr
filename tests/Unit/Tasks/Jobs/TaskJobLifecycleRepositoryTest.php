@@ -880,7 +880,7 @@ final class TaskJobLifecycleRepositoryTest extends TestCase
 
         $jobResult = $this->readRepo->getById($createResult->getValue());
         $this->assertTrue($jobResult->isSuccess());
-        $this->assertSame($plan, $jobResult->getValue()->plan);
+        $this->assertSame($plan, $jobResult->getValue()->plan());
     }
 
     public function testCreateJobDefaultsToEmptyPlan(): void
@@ -895,7 +895,7 @@ final class TaskJobLifecycleRepositoryTest extends TestCase
 
         $jobResult = $this->readRepo->getById($createResult->getValue());
         $this->assertTrue($jobResult->isSuccess());
-        $this->assertSame([], $jobResult->getValue()->plan);
+        $this->assertSame([], $jobResult->getValue()->plan());
     }
 
 
@@ -1297,7 +1297,7 @@ final class TaskJobLifecycleRepositoryTest extends TestCase
         $job = self::assertSucceeded($this->readRepo->getById($id));
         self::assertSame($paths, $job->targetPaths);
         self::assertSame(['folder' => "/media/\xFF"], $job->options);
-        self::assertSame($plan, $job->plan);
+        self::assertSame($plan, $job->plan());
         self::assertSame($paths[0], $this->db->querySingle('SELECT value FROM jobs, json_each(target_paths_json) WHERE jobs.id = ' . $id . ' LIMIT 1'), 'SQL reads the same bytes.');
     }
 

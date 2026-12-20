@@ -101,6 +101,10 @@ class TaskWorkerService
     /** @return Result<null> */
     public function runJob(int $jobId): Result
     {
+        // Reading a job decodes its whole plan, and the plan of a move of 50,000 files does not fit in
+        // PHP's own limit, so the worker takes its limit now and the run's own limit once it is read.
+        $this->workerMemoryLimit->apply([]);
+
         $firstResult = null;
         $currentJobId = $jobId;
         $visited = [];
@@ -605,7 +609,7 @@ class TaskWorkerService
             $options,
             $jobTargetPaths,
             null,  // jobs has no media_file_id column
-            $job->plan,
+            $job->plan(),
             $job->triggerSource,
             $job->origin,
             $job->retryOfJobId,

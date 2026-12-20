@@ -16,6 +16,7 @@ import {closeModal, openModal, setModalMessageEl, wireModalBackdropClose} from "
 import {getCombobox} from "app/combobox";
 import {gateFormCommit} from "app/dialog-commit";
 import {setCallout} from "app/callout";
+import {markedHtml} from "app/core";
 import {initSettingsBundle} from "app/settings-bundle";
 import {fillCadenceFields, syncCadenceFields, syncIntervalFloor} from "app/settings-schedules";
 import {showRestartOverlay} from "app/system-menu";
@@ -173,6 +174,8 @@ function setActionButtonsBusy(busy) {
 }
 
 /**
+ * Draws a status line, with each name a run's message carries in its mark drawn as a name.
+ *
  * @param {string} targetId
  * @param {string} action
  * @param {'queued'|'running'|'success'|'error'} state
@@ -190,7 +193,8 @@ function renderStatus(targetId, action, state, message) {
     target.setAttribute("role", "status");
     target.setAttribute("aria-live", "polite");
     target.setAttribute("aria-busy", active ? "true" : "false");
-    setCallout(target, message, {
+    setCallout(target, markedHtml(message), {
+        markup: true,
         tone: state === "error" ? "danger" : (state === "success" ? "success" : ""),
         icon: state === "error" ? "error-alert" : "status-success",
         busy: active,
@@ -255,8 +259,14 @@ function beginAction(element, requestId) {
     }, 75);
 }
 
-/** @param {boolean} success @param {string} message */
-function finishActiveAction(success, message = "") {
+/**
+ * Ends the running action and says how it went.
+ *
+ * @param {boolean} success
+ * @param {string} [message] The line to show, or "" for the action's own.
+ * @param {boolean} [drawn] Whether the status already shows the line the server drew for the outcome.
+ */
+function finishActiveAction(success, message = "", drawn = false) {
     if (!activeAction) {
         return;
     }
@@ -265,12 +275,14 @@ function finishActiveAction(success, message = "") {
     activeAction = null;
     pendingTerminalPayloads.clear();
 
-    renderStatus(
-        definition.target,
-        current.action,
-        success ? "success" : "error",
-        message || (success ? definition.complete : definition.failed),
-    );
+    if (!drawn) {
+        renderStatus(
+            definition.target,
+            current.action,
+            success ? "success" : "error",
+            message || (success ? definition.complete : definition.failed),
+        );
+    }
     setActionButtonsBusy(false);
 
     // A backup that was stopped or that failed is listed too, for a day with its reason.
@@ -477,12 +489,9 @@ function syncStatusFromServer() {
         }
     }
     const state = String(status.dataset.databaseActionState || "");
-    if (state === "error") {
-        finishActiveAction(false, status.textContent?.trim() || definition.failed);
-        return;
-    }
-    if (state === "success") {
-        finishActiveAction(true, status.textContent?.trim() || definition.complete);
+    if (state === "error" || state === "success") {
+        // The answer drew its own line, with each name in its mark, so the line stays as it is.
+        finishActiveAction(state === "success", "", status.textContent?.trim() !== "");
         return;
     }
     if (state === "running") {

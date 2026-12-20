@@ -94,7 +94,7 @@ Before an update converts the database, Tabularr backs it up here too, with a na
 
 A backup made by an older version of Tabularr is brought up to date first. The page shows *Updating the Database* while that runs, and *Restore Complete* appears when it finishes, with the backup's libraries and connections already put back.
 
-When the backup's `config.json` differs from this machine's, a copy of the backup's is saved next to it as `config.restored-from-backup.json`. The copy contains every API key, so delete it once you no longer need it.
+When the backup's `config.json` differs from this machine's, a copy of the backup's is saved next to it as `config.restored-from-backup.json`. The copy holds secret keys, so delete it once you no longer need it.
 
 A restore stops if the backup taken before it fails. Turning {setting:backups.auto_backup_before_restore} off lets it go ahead without one.
 

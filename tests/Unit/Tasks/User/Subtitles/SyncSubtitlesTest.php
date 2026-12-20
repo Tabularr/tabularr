@@ -42,6 +42,7 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleRetiming;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSyncPart;
 use App\Tasks\Batch\Results\BlockedReasons;
+use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
 use App\Tasks\Batch\Results\ItemResolution;
 use App\Tasks\Execution\TaskDeadline;
@@ -812,30 +813,74 @@ final class SyncSubtitlesTest extends TestCase
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(ItemResolution::Skipped, $result->getValue()->resolution);
-        self::assertSame('No track synced to the audio', $result->getValue()->report?->summary);
+        self::assertSame('Not synced to the audio, because it has too few lines', $result->getValue()->report?->summary);
     }
 
     /**
-     * Claims audit 2026-12-12, finding 8: a video whose every track the audio found in sync needed
-     * nothing, so it keeps a reason that is not blocked, while one track the audio could not line
-     * up makes it a file the run could not sync.
+     * A video whose every track was left for one cause gives that cause, and one whose tracks were
+     * left for different causes counts the tracks and the causes, with a row of tags for each. It is
+     * blocked exactly when the audio could not line up one of its tracks.
+     *
+     * @return iterable<string, array{bool, list<string>, string, bool, list<array{string, list<string>}>}>
      */
-    public function testAgainstTheSpeechAnEmbeddedRunWhoseTracksAreAllInSyncNeededNothing(): void
+    public static function leftTracks(): iterable
     {
-        $path = $this->createTemporaryFile('sync-embedded-speech-in-sync', 'Movie.mkv');
-        $workflow = $this->createMock(SubtitlesWorkflow::class);
-        $workflow->expects(self::once())->method('extractFixEmbed')->willReturn(Result::successWithObject(EmbeddedFixOutcome::unchanged([
-            ['track' => new SubtitleTrackSummary(2, 'eng', 'srt'), 'reason' => SpeechSyncedTrack::IN_SYNC],
-            ['track' => new SubtitleTrackSummary(3, 'eng', 'srt'), 'reason' => SubtitlesWorkflow::TRACK_IS_EMPTY],
-        ])));
+        $unclear = 'Not synced to the audio, because the audio does not line the subtitle up clearly';
+        $few = static fn(string $lines): string => 'Not synced to the audio, because the subtitle has ' . $lines . ', and a check needs 12';
+        yield 'every track in sync' => [true, [SpeechSyncedTrack::IN_SYNC, SpeechSyncedTrack::IN_SYNC], 'Every track is already in sync with the audio', false,
+            [['Already in sync with the audio', ['Track 1, eng, SRT', 'Track 2, eng, SRT']]]];
+        yield 'one in sync and one that came out the same' => [true, [SpeechSyncedTrack::IN_SYNC, SubtitlesWorkflow::SAME_AS_VIDEO], 'Every track is already in sync with the audio', false,
+            [['Already in sync with the audio', ['Track 1, eng, SRT', 'Track 2, eng, SRT']]]];
+        yield 'one in sync and one empty' => [true, [SpeechSyncedTrack::IN_SYNC, SubtitlesWorkflow::TRACK_IS_EMPTY], '2 subtitles were left as they were, for 2 different reasons', false,
+            [['Already in sync with the audio', ['Track 1, eng, SRT']], ['No cue timing', ['Track 2, eng, SRT']]]];
+        yield 'one in sync and one the audio could not line up' => [true, [SpeechSyncedTrack::IN_SYNC, $unclear, $unclear], '3 subtitles were left as they were, for 2 different reasons, and some need a look', true,
+            [['Already in sync with the audio', ['Track 1, eng, SRT']], [$unclear, ['Track 2, eng, SRT', 'Track 3, eng, SRT']]]];
+        yield 'one empty and one the audio could not line up' => [true, [SubtitleRetimer::NO_TIMING, $unclear], '2 subtitles were left as they were, for 2 different reasons, and some need a look', true,
+            [['No cue timing', ['Track 1, eng, SRT']], [$unclear, ['Track 2, eng, SRT']]]];
+        yield 'two the audio could not line up for different reasons' => [true, [$few('1 spoken line'), $unclear], '2 subtitles were left as they were, for 2 different reasons, and some need a look', true,
+            [[$few('1 spoken line'), ['Track 1, eng, SRT']], [$unclear, ['Track 2, eng, SRT']]]];
+        yield 'two the audio could not line up for one reason' => [true, [$unclear, $unclear], $unclear, true,
+            [['Not synced', ['Track 1, eng, SRT', 'Track 2, eng, SRT']]]];
+        yield 'two with one reason and other figures' => [true, [$few('1 spoken line'), $few('3 spoken lines')], 'No track synced to the audio', true,
+            [[$few('1 spoken line'), ['Track 1, eng, SRT']], [$few('3 spoken lines'), ['Track 2, eng, SRT']]]];
+        yield 'every track empty' => [true, [SubtitlesWorkflow::TRACK_IS_EMPTY, SubtitleRetimer::NO_TIMING], 'No cue timing', false,
+            [['No cue timing', ['Track 1, eng, SRT', 'Track 2, eng, SRT']]]];
+        yield 'an offset, with every track empty' => [false, [SubtitlesWorkflow::TRACK_IS_EMPTY], 'No cue timing', false,
+            [['No cue timing', ['Track 1, eng, SRT']]]];
+        yield 'an offset that changes nothing' => [false, [SubtitlesWorkflow::SAME_AS_VIDEO], 'The new cue times are the same as in the video', false,
+            [['The fixed track is the same as in the video', ['Track 1, eng, SRT']]]];
+        yield 'an offset, with one track empty and one the same' => [false, [SubtitlesWorkflow::TRACK_IS_EMPTY, SubtitlesWorkflow::SAME_AS_VIDEO], '2 subtitles were left as they were, for 2 different reasons', false,
+            [['No cue timing', ['Track 1, eng, SRT']], ['The fixed track is the same as in the video', ['Track 2, eng, SRT']]]];
+    }
 
-        $result = $this->embeddedTask($workflow, $this->tracks(), [SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH], false, self::createStub(SpeechSync::class))->processItem($this->tracked($path));
+    /**
+     * @param list<string> $reasons
+     * @param list<array{string, list<string>}> $rows
+     */
+    #[DataProvider('leftTracks')]
+    public function testAVideoWhoseTracksWereLeftNamesEveryCause(bool $speech, array $reasons, string $summary, bool $blocked, array $rows): void
+    {
+        $left = [];
+        foreach ($reasons as $index => $reason) {
+            $left[] = ['track' => new SubtitleTrackSummary($index + 1, 'eng', 'srt'), 'reason' => $reason];
+        }
+        $workflow = self::createStub(SubtitlesWorkflow::class);
+        $workflow->method('extractFixEmbed')->willReturn(Result::successWithObject(EmbeddedFixOutcome::unchanged($left)));
+        $options = $speech ? [SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH] : [SubtitleSyncTaskOption::OFFSET => 1_000];
+
+        $result = $this->embeddedTask($workflow, $this->tracks(), $options, false, $speech ? self::createStub(SpeechSync::class) : null)
+            ->processItem($this->tracked($this->createTemporaryFile('sync-embedded-left', 'Movie.mkv')));
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        $summary = (string) $result->getValue()->report?->summary;
-        self::assertSame('Every track is already in sync with the audio', $summary);
-        self::assertFalse(BlockedReasons::contain(SyncEmbeddedSubtitles::class, $summary));
-        self::assertTrue(BlockedReasons::contain(SyncEmbeddedSubtitles::class, 'No track synced to the audio'));
+        self::assertSame(ItemResolution::Skipped, $result->getValue()->resolution);
+        $report = $result->getValue()->report;
+        self::assertNotNull($report);
+        self::assertSame($summary, $report->summary);
+        self::assertSame($blocked, BlockedReasons::contain(SyncEmbeddedSubtitles::class, $report->summary));
+        self::assertSame($rows, array_map(
+            static fn(FileReportDetail $detail): array => [$detail->label, array_column($detail->items, 'text')],
+            array_values(array_filter($report->details, static fn(FileReportDetail $detail): bool => $detail->label !== '')),
+        ));
     }
 
     private static function check(SpeechAlignment $alignment): SpeechCheck

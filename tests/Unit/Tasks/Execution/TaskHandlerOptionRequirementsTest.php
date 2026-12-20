@@ -66,6 +66,7 @@ final class TaskHandlerOptionRequirementsTest extends TestCase
         $queue->method('countRunningByTaskKey')->willReturn(Result::successWithInt(0));
         $queue->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
         $queue->method('hasActiveJobForPath')->willReturn(Result::successWithBool(false));
+        $queue->method('hasActiveJobForAnyPath')->willReturn(Result::successWithBool(false));
         $queue->method('findQueuedDuplicateJob')->willReturn(Result::successWithInt(0));
         $gate = self::createStub(QueuedJobGate::class);
         $gate->method('allTaskKeys')->willReturn([$key]);
