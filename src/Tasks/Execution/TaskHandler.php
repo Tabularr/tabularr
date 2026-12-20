@@ -719,6 +719,16 @@ class TaskHandler
                 }
             }
         }
+        if (!$shouldQueue && $this->notBefore === null && $this->queuedJobGate->waitsForMemory($taskKey, $origin)) {
+            if ($this->queuedJobGate->startsByItself($taskKey, $origin)) {
+                // A run that Tabularr starts by itself and that has no memory makes no row, because
+                // what started it asks again, and a row would be a waiting run on every page.
+                return Result::noOp(LogText::name($definition->getLabel()) . ' waits until the runs at work leave enough memory for it.', LogLevel::Debug)
+                    ->withCategory(LogCategory::forClass(self::class));
+            }
+            $shouldQueue = true;
+            $queueReasons[] = 'global_worker_cap';
+        }
 
         // A delayed launch always queues. Its job carries an instant no drain may claim it
         // before, so there is nothing to start now whatever the capacity says.
@@ -1284,6 +1294,9 @@ class TaskHandler
 
         $this->taskJobLifecycleRepository->reconcileOrphanedActiveJobs(true)
             ->log($this->resultHandler, __METHOD__);
+        foreach ($this->queuedJobGate->postponeRunsWithoutMemory() as $jobId => $taskKey) {
+            $this->announceLaterStart($jobId, $taskKey);
+        }
         $this->drainQueuedJobs();
     }
 

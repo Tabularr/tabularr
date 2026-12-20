@@ -813,6 +813,106 @@ class TaskQueueRepository
     }
 
     /**
+     * How many runs of each task are at work, and how many wait in the queue although their start
+     * has come, in one query, without the run `$exceptJobId`.
+     *
+     * @return Result<array<string, array{running: int, queued: int}>> by task key
+     */
+    public function countUnfinishedByTask(int $exceptJobId = 0): Result
+    {
+        $queued = "status = '" . JobLifecycle::Queued->value . "'";
+
+        /* sql-identifier: lifecycle values come from JobLifecycle enum cases, and the wait condition from StartTimeWait */
+        $fetched = $this->sqliteStatementRunner->fetchAll(
+            'SELECT task_key, SUM(CASE WHEN ' . $queued . ' THEN 0 ELSE 1 END) AS running, SUM(CASE WHEN ' . $queued . ' THEN 1 ELSE 0 END) AS queued
+               FROM "jobs"
+              WHERE status IN (' . JobLifecycle::activeSqlList(includeQueued: true) . ') AND id <> :except AND ' . StartTimeWait::dueSql() . '
+              GROUP BY task_key',
+            [':except' => [$exceptJobId, SQLITE3_INTEGER]],
+            'countUnfinishedByTask',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetched->isFailure()) {
+            return $fetched;
+        }
+        $counts = [];
+        foreach ($fetched->getValue() as $row) {
+            $counts[RowCast::string($row['task_key'] ?? '')] = ['running' => RowCast::int($row['running'] ?? 0), 'queued' => RowCast::int($row['queued'] ?? 0)];
+        }
+
+        return Result::successWithArray($counts, 'Unfinished runs counted by task.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * How many runs of these tasks are at work that came from none of `$origins`.
+     *
+     * @param list<string> $taskKeys
+     * @param list<string> $origins
+     * @return Result<int>
+     */
+    public function countRunningFromOtherOrigins(array $taskKeys, array $origins): Result
+    {
+        $tasks = SqlFragment::inList('task_key', $taskKeys, new SqlPlaceholderAllocator('t'));
+        $from = SqlFragment::inList('origin', $origins, new SqlPlaceholderAllocator('o'));
+
+        /* sql-identifier: lifecycle values come from JobLifecycle enum cases */
+        return $this->sqliteStatementRunner->fetchScalarInt(
+            'SELECT COUNT(1) AS cnt FROM "jobs" WHERE status IN (' . JobLifecycle::activeSqlList() . ') AND ' . $tasks->sql . ' AND NOT (' . $from->sql . ')',
+            $tasks->bindings + $from->bindings,
+            'countRunningFromOtherOrigins',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * The queued runs of these tasks from these origins whose start has come, or comes by `$by`.
+     *
+     * @param list<string> $taskKeys
+     * @param list<string> $origins
+     * @param string $by An instant as canonical naive-UTC text.
+     * @return Result<list<array{id: int, task_key: string, due: bool}>>
+     */
+    public function queuedRunsStartingBy(array $taskKeys, array $origins, string $by): Result
+    {
+        $tasks = SqlFragment::inList('task_key', $taskKeys, new SqlPlaceholderAllocator('t'));
+        $from = SqlFragment::inList('origin', $origins, new SqlPlaceholderAllocator('o'));
+
+        /* sql-identifier: lifecycle values come from JobLifecycle enum cases, and the wait condition from StartTimeWait */
+        $fetched = $this->sqliteStatementRunner->fetchAll(
+            'SELECT id, task_key, ' . self::waitIsOver() . " AS due FROM \"jobs\"
+              WHERE status = '" . JobLifecycle::Queued->value . "' AND (" . self::waitIsOver() . ' OR not_before <= :by) AND ' . $tasks->sql . ' AND ' . $from->sql,
+            [':by' => [$by, SQLITE3_TEXT]] + $tasks->bindings + $from->bindings,
+            'queuedRunsStartingBy',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetched->isFailure()) {
+            return $fetched;
+        }
+
+        return Result::successWithArray(array_map(static fn(array $row): array => [
+            'id' => RowCast::int($row['id'] ?? 0),
+            'task_key' => RowCast::string($row['task_key'] ?? ''),
+            'due' => RowCast::int($row['due'] ?? 0) === 1,
+        ], $fetched->getValue()), 'Queued runs about to start read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Moves the start of a queued run to `$notBefore`, whether or not it waited for a start.
+     *
+     * @param string $notBefore The earliest start, as canonical naive-UTC text.
+     * @return Result<int> How many runs moved, none when the run left the queue.
+     */
+    public function postponeStart(int $jobId, string $notBefore): Result
+    {
+        return $this->sqliteStatementRunner->execute(
+            "UPDATE \"jobs\" SET not_before = :not_before, updated_at = CURRENT_TIMESTAMP WHERE id = :id AND status = 'queued'",
+            [':not_before' => [$notBefore, SQLITE3_TEXT], ':id' => [$jobId, SQLITE3_INTEGER]],
+            'postponeStart',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
      * Whether a queued or running job targets the path.
      *
      * The paths compare by {@see PathHolds::waitKey()} on every host, because a caller that waits on the

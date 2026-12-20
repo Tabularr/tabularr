@@ -1294,7 +1294,7 @@ alone. A key with no mark is older than the marks and counts as built by an earl
 Raising `VERSION` needs no migration. After the update, `RebuildEpisodeMatchesDuty` in the background
 runner finds the series whose map an earlier matcher built, through
 `EpisodeMapRepository::seriesMatchedBefore()`, and starts Rebuild Episode Matches, a system task that
-runs beside every other task. The task takes `REBUILD_EPISODE_MATCHES_SERIES_PER_STEP` series at a
+runs beside every other task where the memory has room for it. The task takes `REBUILD_EPISODE_MATCHES_SERIES_PER_STEP` series at a
 time, builds each one's map again, which counts the matches that changed, and merges them as a scan
 merges a series, so the guard, the next episode, the episodes' details, and open pages follow. It
 works from what Tabularr stores and sends no request, a series whose map the current matcher built

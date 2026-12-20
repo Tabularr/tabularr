@@ -323,6 +323,29 @@ final class TaskHandlerPathConflictTest extends TestCase
         $this->assertSame([self::PATH], $this->createdJob['target_paths'] ?? null);
     }
 
+    /** A run Tabularr starts by itself without memory for it makes no row, because what started it asks again. */
+    public function testALaunchThatWaitsForMemoryByItselfMakesNoRun(): void
+    {
+        $this->gate->method('waitsForMemory')->willReturn(true);
+        $this->gate->method('startsByItself')->willReturn(true);
+
+        $result = $this->handler()->launch(['task_key' => TaskKeys::of(ConvertToMkv::class), 'trigger_source' => 'auto']);
+
+        $this->assertNoOp($result);
+        $this->assertNull($this->createdJob);
+    }
+
+    /** A run a person starts waits in the queue as any run that finds no free place does. */
+    public function testALaunchOfAPersonWithoutAPlaceWaitsInTheQueue(): void
+    {
+        $this->gate->method('waitsForMemory')->willReturn(true);
+
+        $result = $this->handler()->launch(['task_key' => TaskKeys::of(ConvertToMkv::class)]);
+
+        $this->assertTrue($result->isSuccess());
+        $this->assertSame('queued', $this->createdJob['status'] ?? null);
+    }
+
     private function mutatingDefinition(): TaskDefinition
     {
         return $this->definition(mutatesFiles: true);

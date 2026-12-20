@@ -32,6 +32,7 @@ use App\Scheduling\ScheduleRepository;
 use App\Scheduling\ScheduleSeeder;
 use App\Scheduling\TitleTagSyncScheduleSkips;
 use App\Scheduling\UnschedulableTaskSchedules;
+use App\Tasks\Execution\BackgroundTaskRoom;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\TaskPresetRepository;
 use App\Tasks\Execution\TaskRegistry;
@@ -96,6 +97,7 @@ class ScheduleController
         private readonly AutomaticScheduleInterval $automaticInterval,
         private readonly ScheduleClock $scheduleClock,
         private readonly UnschedulableTaskSchedules $unschedulable,
+        private readonly BackgroundTaskRoom $backgroundRoom,
     ) {}
 
     /**
@@ -583,7 +585,8 @@ class ScheduleController
      * whose connection is disabled or deleted, and for a schedule whose preset or own options set
      * an option its task refuses on a schedule. A schedule whose task needs a connection that no
      * usable one serves says so from `needNotes`, whose menu offers no Run Now. A schedule of a
-     * retired task is off, and its row says so from the turned-off sentences instead. A failed
+     * retired task is off, and its row says so from the turned-off sentences instead. Read Detailed
+     * MediaInfo says when it waits for memory, on a server that holds too few runs. A failed
      * read shows no sentence, because the rows are still right without it.
      *
      * @param list<Schedule> $schedules
@@ -593,7 +596,14 @@ class ScheduleController
     {
         $reasons = $this->tagSyncSkips->reasons()->log($this->resultHandler, __METHOD__);
 
-        return ($reasons->isSuccess() ? $reasons->getValue() : []) + $this->unschedulable->optionReasons($schedules);
+        $waits = [];
+        foreach ($schedules as $schedule) {
+            if ($schedule->systemKey === ScheduleSeeder::READ_DETAILED_MEDIAINFO && $this->backgroundRoom->isWaiting($schedule->taskKey)) {
+                $waits[$schedule->id] = 'Waits until another task leaves enough memory for it.';
+            }
+        }
+
+        return ($reasons->isSuccess() ? $reasons->getValue() : []) + $this->unschedulable->optionReasons($schedules) + $waits;
     }
 
     /**

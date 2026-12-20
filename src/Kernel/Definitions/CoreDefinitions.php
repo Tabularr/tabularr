@@ -363,6 +363,9 @@ final class CoreDefinitions
                 ->constructorParameter('mountTable', factory(
                     static fn(MacMountListing $listing): MountTable => new MountTable(listing: $listing(...)),
                 )),
+            \App\Tasks\Execution\BackgroundTaskTurns::class => static fn(): \App\Tasks\Execution\BackgroundTaskTurns => new \App\Tasks\Execution\BackgroundTaskTurns(
+                AppDataRoot::runtimeDir() . '/' . \App\Tasks\Execution\BackgroundTaskTurns::FILE_NAME,
+            ),
             SilentShares::class => static fn(): SilentShares => new SilentShares(AppDataRoot::runtimeDir() . '/' . SilentShares::DIRECTORY),
             // The folders a scan refused while their share was marked, which the background
             // runner scans once the share answers, kept beside the marks they follow.

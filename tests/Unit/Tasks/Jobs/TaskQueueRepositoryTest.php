@@ -104,7 +104,7 @@ final class TaskQueueRepositoryTest extends TestCase
         $config = self::createStub(\App\Config\Config::class);
         $config->method('maxParallelTasks')->willReturn(4);
         $logger = self::createStub(LoggerInterface::class);
-        $gate = new \App\Tasks\Execution\QueuedJobGate($this->repo, $registry, $config, new ResultHandler($logger), $logger, self::createStub(\App\Library\Libraries\LibraryRepository::class));
+        $gate = new \App\Tasks\Execution\QueuedJobGate($this->repo, $registry, $config, new ResultHandler($logger), $logger, self::createStub(\App\Library\Libraries\LibraryRepository::class), new \Tests\Support\Tasks\FixedBackgroundRoom());
 
         $claimed = $gate->claimNextEligible(array_keys($registry->all()), 4321);
 
@@ -126,6 +126,53 @@ final class TaskQueueRepositoryTest extends TestCase
             static fn(mixed $job): int => $job instanceof TaskJob ? $job->id : 0,
             self::assertSucceeded($page),
         ));
+    }
+
+    /** A run whose start is ahead is not supposed to run yet, so it counts neither as working nor as waiting. */
+    public function testUnfinishedRunsAreCountedByTaskWithoutOneRunAndWithoutThoseThatWaitForTheirStart(): void
+    {
+        $this->db->exec("UPDATE jobs SET status = 'completed' WHERE id = 1");
+        $this->db->exec("INSERT INTO jobs (id, task_key, status) VALUES (40, 'scan', 'running'), (41, 'scan', 'starting'), (42, 'posters', 'running'), (43, 'posters', 'completed')");
+        $this->insertQueuedJob(44, 'scan');
+        $this->insertQueuedJob(45, 'posters', 300);
+        $this->insertQueuedJob(46, 'posters', -5);
+
+        self::assertEquals([
+            'scan' => ['running' => 2, 'queued' => 1],
+            'posters' => ['running' => 1, 'queued' => 1],
+        ], self::assertSucceeded($this->repo->countUnfinishedByTask()));
+        self::assertSame(1, self::assertSucceeded($this->repo->countUnfinishedByTask(40))['scan']['running'] ?? null);
+    }
+
+    public function testOnlyTheRunsFromOtherOriginsAreCounted(): void
+    {
+        $this->db->exec("INSERT INTO jobs (id, task_key, status, origin) VALUES (40, 'posters', 'running', 'auto'), (41, 'posters', 'running', 'manual'), (42, 'scan', 'running', 'manual'), (43, 'posters', 'completed', 'manual')");
+
+        self::assertSame(1, self::assertSucceeded($this->repo->countRunningFromOtherOrigins(['posters', 'detailed'], ['auto', 'schedule'])));
+    }
+
+    /** A run held for a start that comes soon is found with those whose start has come, and its start moves. */
+    public function testARunAboutToStartIsFoundAndMoved(): void
+    {
+        $this->insertQueuedJob(40, 'posters');
+        $this->insertQueuedJob(41, 'posters', 30);
+        $this->insertQueuedJob(42, 'posters', 300);
+        $this->insertQueuedJob(43, 'scan');
+        $this->db->exec("UPDATE jobs SET origin = 'auto' WHERE id IN (40, 41, 42, 43)");
+        $this->insertQueuedJob(44, 'posters');
+        $this->db->exec("UPDATE jobs SET origin = 'manual' WHERE id = 44");
+
+        $found = self::assertSucceeded($this->repo->queuedRunsStartingBy(['posters'], ['auto'], gmdate('Y-m-d H:i:s', time() + 45)));
+        self::assertEqualsCanonicalizing([
+            ['id' => 40, 'task_key' => 'posters', 'due' => true],
+            ['id' => 41, 'task_key' => 'posters', 'due' => false],
+        ], $found);
+
+        $later = gmdate('Y-m-d H:i:s', time() + 90);
+        self::assertSame(1, self::assertSucceeded($this->repo->postponeStart(40, $later)));
+        self::assertSame($later, $this->db->querySingle('SELECT not_before FROM jobs WHERE id = 40'));
+        $this->db->exec("UPDATE jobs SET status = 'running' WHERE id = 41");
+        self::assertSame(0, self::assertSucceeded($this->repo->postponeStart(41, $later)), 'A run that left the queue is not moved.');
     }
 
     public function testAtomicConflictClaimWaitsForFinishAndIgnoresQueuedJobs(): void

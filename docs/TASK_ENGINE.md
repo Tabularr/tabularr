@@ -583,7 +583,7 @@ different scan action behind a running one.
 | `task_conflict` | A task that conflicts with this one is running |
 | `active_count` | Another run of this task is active and `allowDuplicateWhileRunning` is off |
 | `parallel_limit` | The task's running count reached its `parallelLimit` |
-| `global_worker_cap` | `tasks.max_parallel_workers` workers are already running |
+| `global_worker_cap` | `tasks.max_parallel_workers` workers are already running, or the memory holds no more runs, see [Background tasks on a server with little memory](#background-tasks-on-a-server-with-little-memory) |
 | `not_before` | The launch is delayed through `launchDelayed()`, by at most `TASK_LAUNCH_DELAY_LIMIT_SECONDS`, a day. A wait farther ahead was set while the clock ran ahead, and the queue starts the job. Until its start the run shows nowhere that shows what runs now, see [A run that waits for its start time](#a-run-that-waits-for-its-start-time) |
 
 A system task's `TaskDefinition` declares its conflicts in `conflictsWith`, and the registry
@@ -1054,6 +1054,54 @@ job's live log, which the worker and its children wrote, into `runtime.job_logs`
 the live log. Only the call whose terminal write won keeps it, so a stop that lost the race
 to the worker's own finish keeps no second copy. The orphan reconciler keeps the log of a run
 whose worker died in the same way.
+
+## Background tasks on a server with little memory
+
+Five tasks run beside every other one, so that a task a person starts never waits for them: Read
+Detailed MediaInfo, Read New Subtitles, Read Audio for Subtitle Checks, Rebuild Episode Matches,
+and Save Posters, which `TaskRegistry::keysBesideEveryTask()` names. They take no place under
+`tasks.max_parallel_workers`. On a server whose memory holds one run, two runs side by side can use
+up the memory, and then Linux ends the web server or a worker, so there the five wait while another
+run works.
+
+`BackgroundTaskRoom` gives the one answer. `QueuedJobGate` asks it for every queued run,
+`TaskHandler::launch()` for every launch, the duties that start the tasks and the schedule of Read
+Detailed MediaInfo before they launch, and the tasks themselves between two files.
+
+| Question | Answer |
+|---|---|
+| How many runs does the memory hold? | `AutomaticSettings::tasksTheMemoryHolds()`: the memory, or the limit of the container or the service where one is set, less 512 MB, in shares of 384 MB, and at least one. The Automatic value of Max Parallel Workers is held to the same figure. 1 GB holds one run, 2 GB three, and 4 GB eight |
+| When does one of the five start beside other runs? | While fewer runs work than the memory holds and 384 MB are free now. The free memory counts too, because a large run can hold twice its share and other programs use the same memory. With no other run at work it always starts |
+| When does one that works end? | Between two files or batches: when the runs at work leave no place for it, when a run waits in the queue on a server that holds one, and when less than 128 MB are free beside another run. It keeps what it read and says that it paused. The read of a film's audio, which takes minutes, goes on to its end unless less than 128 MB are free |
+| What does Max Parallel Workers set by hand change? | Nothing for the five. It covers the tasks it always covered, and the memory goes on deciding the five |
+| What when the memory cannot be read? | The five start as on a server with room |
+
+A run a person started of one of the five is a run as any other a person starts. It waits for a
+place, it holds its place under Max Parallel Workers where the memory holds no more runs than that,
+and it ends for no other run. A server whose memory holds more runs starts it beside them.
+
+A run that Tabularr starts by itself and that has no room makes no job, so it has no card, no row in
+the history, and no skipped run. Its duty asks again at its next look, and the schedule of Read
+Detailed MediaInfo asks again after a minute while its row on the System Schedules page says
+"Waits until another task leaves enough memory for it." A run that already waits in the queue for
+the end of [the startup wait](#the-startup-wait) has its start moved, so it keeps no card either.
+
+`BackgroundTaskTurns` keeps which of the five waits and since when, in
+`background-task-turns.json` under the runtime directory, which the background runner and the
+workers both read. A server with room never writes it. No task waits for ever:
+
+- Where another of the five waits, the one at work ends after 5 minutes, and the one that waited
+  longest goes next.
+- A task that waited an hour has a turn of 5 minutes beside the runs at work, at once while 256 MB
+  are free. With less free, its turn comes when the runs at work end, and until then no run that
+  Tabularr, a schedule, or a trigger starts begins. A run a person starts always begins.
+- A check a person waits for, as in Sync to Audio, goes before the other four, and its run starts
+  beside the runs at work while 256 MB are free.
+
+No run waits for one of the five, so a wait never holds what it waits for. Sync Subtitle Files reads
+the audio it needs in its own run, and Read Detailed MediaInfo and Run Again reads each file itself.
+Only the Sync to Audio panel waits for a run of the five, and it is a page, which holds no memory of
+a run.
 
 ## Queue drain and recovery
 

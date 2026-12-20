@@ -906,6 +906,8 @@ final class SchedulingDutyTest extends TestCase
 
     private bool $automaticFails = false;
 
+    private ?\Tests\Support\Tasks\FixedBackgroundRoom $room = null;
+
     private function automatic(): \App\Scheduling\AutomaticScheduleInterval
     {
         $resolver = self::createStub(\App\Scheduling\AutomaticScheduleInterval::class);
@@ -927,15 +929,43 @@ final class SchedulingDutyTest extends TestCase
         return new \App\Scheduling\ScanScheduleSkips($this->repository, $jobs, new ResultHandler(self::createStub(LoggerInterface::class)), new TaskRegistry(), new \App\Config\Registry\ProviderAvailability(self::createStub(\App\Connections\Registry\ConnectionRegistry::class)), $firstScans, self::createStub(\App\Library\Libraries\LibraryRepository::class));
     }
 
+    /**
+     * Without memory for the read the schedule makes no run and no history row, and asks again in a
+     * minute, so the read starts as soon as there is room instead of at the next quarter hour.
+     */
+    public function testTheDetailedReadAsksAgainInAMinuteWhileThereIsNoMemoryForIt(): void
+    {
+        $id = $this->repository->insertSystemSchedule(ScheduleSeeder::READ_DETAILED_MEDIAINFO, 'Read Detailed MediaInfo', TaskKeys::of(\App\Tasks\System\ReadDetailedMediaInfoSystemTask::class), [], new ScheduleCadence(15, ScheduleCadence::UNIT_MINUTES), '2026-07-09 11:00:00')->getValue();
+        $room = $this->room = new \Tests\Support\Tasks\FixedBackgroundRoom(hasRoom: false);
+        $launcher = $this->createMock(ScheduledTaskLauncher::class);
+        $launcher->expects(self::once())->method('launch')->willReturn(Result::successWithInt(77));
+        $runner = $this->makeRunner($launcher, self::createStub(TaskJobRepository::class));
+
+        $this->invokeFireDue($runner, $this->load($id));
+        $waiting = $this->load($id);
+        self::assertSame('2026-07-09 12:01:00', $waiting->nextDueAt);
+        self::assertNull($waiting->lastRunAt);
+
+        $room->hasRoom = true;
+        $this->invokeFireDue($runner, $waiting);
+        self::assertSame(77, $this->load($id)->lastJobId);
+    }
+
     private function detailedMediaInfoSkips(): \App\Scheduling\DetailedMediaInfoScheduleSkips
     {
+        $repository = self::createStub(\App\MediaInfo\Database\MediaInfoRepository::class);
+        $repository->method('hasFastReadFiles')->willReturn(Result::successWithBool(true));
+        $scans = self::createStub(\App\Tasks\Jobs\ActiveLibraryScans::class);
+        $scans->method('any')->willReturn(Result::successWithBool(false));
+
         return new \App\Scheduling\DetailedMediaInfoScheduleSkips(
             self::createStub(Config::class),
-            self::createStub(\App\MediaInfo\Database\MediaInfoRepository::class),
-            self::createStub(\App\Tasks\Jobs\ActiveLibraryScans::class),
+            $repository,
+            $scans,
             self::createStub(\App\Core\Files\SilentShares::class),
             self::createStub(\App\Core\Files\UnreachableRootGuard::class),
             self::createStub(\App\Config\Registry\LibraryRegistry::class),
+            $this->room ??= new \Tests\Support\Tasks\FixedBackgroundRoom(),
         );
     }
 

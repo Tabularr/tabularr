@@ -1374,6 +1374,46 @@ final class SettingsRegistry
      */
     public const int TASK_WORKERS_AUTO_MEMORY_MIN = 1;
 
+    /**
+     * The memory in MB that a task worker holds before it does any work, the PHP program and the
+     * classes it loads included. A worker that had just started held 115 to 131 MB on a lab guest.
+     * While less than this is free, the next task's worker does not fit, so a run of a task that
+     * runs beside every other one ends.
+     */
+    public const int TASK_WORKER_BARE_MB = 128;
+
+    /**
+     * The free memory in MB at which a task that runs beside every other one, and that waited as
+     * long as it may, has its turn beside the runs at work although the memory is planned for
+     * them: what its own worker holds, and as much again for those runs to grow.
+     */
+    public const int BACKGROUND_TASK_TURN_FREE_MB = 2 * self::TASK_WORKER_BARE_MB;
+
+    /** How long such a task works, in seconds, before another one that waits for the same memory has its turn. */
+    public const int BACKGROUND_TASK_TURN_SECONDS = 300;
+
+    /** How long such a task waits for memory, in seconds, before it has a turn although other runs are at work. */
+    public const int BACKGROUND_TASK_LONGEST_WAIT_SECONDS = 3600;
+
+    /**
+     * How long a wait for memory counts after the task last asked, in seconds. Every such task asks
+     * again within 90 seconds while it has work.
+     */
+    public const int BACKGROUND_TASK_WAIT_FRESH_SECONDS = 120;
+
+    /** How long a start that was given stands for the queue, in seconds, which asks again when it claims the run. */
+    public const int BACKGROUND_TASK_START_KEPT_SECONDS = 10;
+
+    /**
+     * The background runner looks every 30 seconds for a queued run of such a task that starts
+     * within this many seconds without memory for it, and moves its start this far ahead.
+     */
+    public const int BACKGROUND_TASK_POSTPONE_AHEAD_SECONDS = 45;
+    public const int BACKGROUND_TASK_POSTPONE_SECONDS = 90;
+
+    /** How long after its last ask a task that asks again still keeps the time it began to wait, in seconds, so a restart costs it no place. */
+    public const int BACKGROUND_TASK_WAIT_KEPT_SECONDS = 900;
+
     // Core & Config.
 
     /**

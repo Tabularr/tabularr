@@ -24,6 +24,7 @@ use App\Tasks\System\ReadDetailedMediaInfoSystemTask;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\SystemTaskLines;
+use Tests\Support\Tasks\FixedBackgroundRoom;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
@@ -48,6 +49,14 @@ final class ReadDetailedMediaInfoSystemTaskTest extends TestCase
 
     /** @var list<array{string, float}> The shares the run recorded as silent, with their silence. */
     private array $recorded = [];
+
+    private FixedBackgroundRoom $memory;
+
+    protected function setUp(): void
+    {
+        $this->memory = new FixedBackgroundRoom();
+        parent::setUp();
+    }
 
     public function testTheBackgroundReadTakesEveryFileInTheOrderListed(): void
     {
@@ -74,6 +83,18 @@ final class ReadDetailedMediaInfoSystemTaskTest extends TestCase
         $paused = $result->getValue();
         self::assertInstanceOf(TaskRunSummary::class, $paused);
         self::assertSame($result->getMessage(), $paused->terminalMessage(), 'The last line of the run on the Tasks page is the sentence of the task, which says the run paused and how far it got.');
+    }
+
+    /** On a server whose memory holds one run, a run ends between two files for another task and keeps what it read. */
+    public function testTheBackgroundReadEndsForAnotherTaskThatNeedsTheMemory(): void
+    {
+        $this->memory->endsAfter = 2;
+        $result = $this->task([31, 12, 27], scanActiveAfter: null)->execute($this->context([]), self::createStub(TaskProgressReporter::class));
+        SystemTaskLines::assertLeavesTheCountToTheBar($result);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([31], $this->read);
+        self::assertSame('Paused to leave memory for another task. The next run goes on by itself once there is room. 1 file read.', $result->getMessage());
     }
 
     public function testARunOnChosenFilesReadsThemWhileAScanRunsAndTriesAFailedFileAgain(): void
@@ -283,6 +304,7 @@ final class ReadDetailedMediaInfoSystemTaskTest extends TestCase
             $repository,
             $service,
             $scans,
+            $this->memory,
             new RowUpdatePublisherFactory(new SettableMonotonicClock(), $mercure, $logger, new ResultHandler($logger)),
             new ResultHandler($logger),
             $guard,

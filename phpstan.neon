@@ -1165,6 +1165,7 @@ services:
                 - App\MediaServer\WatchHistory\PutBack\WatchPutBackLedgers
                 - App\Notifications\NotificationSenderLauncher
                 - App\Notifications\NotificationSenderLock
+                - App\Tasks\Execution\BackgroundTaskTurns
                 - App\Tasks\Execution\TaskWorkerLauncher
                 - App\Tasks\Scripts\ScriptTaskProbeLauncher
                 - App\Tasks\Scripts\ScriptTaskProbeRun

@@ -18,6 +18,7 @@ use App\Tasks\SubtitleChecks\ReadSpeechProfilesDuty;
 use App\Tasks\System\ReadSpeechProfilesSystemTask;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Tasks\FixedBackgroundRoom;
 use Tests\Support\Tasks\HoldsRunsForTheStartupWait;
 use Tests\Support\Tasks\TaskKeys;
 
@@ -48,8 +49,11 @@ final class ReadSpeechProfilesDutyTest extends TestCase
     /** How many times the waiting runs were started. */
     private int $drains = 0;
 
+    private FixedBackgroundRoom $room;
+
     protected function setUp(): void
     {
+        $this->room = new FixedBackgroundRoom();
         $this->clock = new SettableMonotonicClock();
     }
 
@@ -95,6 +99,43 @@ final class ReadSpeechProfilesDutyTest extends TestCase
         $this->clock->advance(5);
         $this->tick($duty);
         self::assertCount(1, $this->launched);
+    }
+
+    /** Without memory for a run it starts none, makes no row, and asks again at the next look. */
+    public function testNothingStartsWithoutMemoryForIt(): void
+    {
+        $this->room->hasRoom = false;
+        $duty = $this->duty();
+        self::assertTrue($duty->tick()->isNoOp());
+        self::assertSame([], $this->launched);
+
+        $this->room->hasRoom = true;
+        $this->room->waits = true;
+        $this->clock->advance(5);
+        self::assertTrue($duty->tick()->isSuccess());
+        self::assertCount(1, $this->launched);
+    }
+
+    /** A run that ended for another task is followed as soon as there is room, whatever wait a run that settled nothing has. */
+    public function testARunThatEndedForAnotherTaskIsFollowedOnceThereIsRoom(): void
+    {
+        $duty = $this->duty();
+        self::assertTrue($duty->tick()->isSuccess());
+        $this->room->waits = true;
+        $this->clock->advance(5);
+        self::assertTrue($duty->tick()->isSuccess());
+        self::assertCount(2, $this->launched);
+    }
+
+    /** Sync to Audio waits for this run, so the question whether it may start says that a person waits. */
+    public function testARunAPersonWaitsForSaysSo(): void
+    {
+        $key = TaskKeys::of(ReadSpeechProfilesSystemTask::class);
+        $this->tick($this->duty());
+        $this->personWaits = true;
+        $this->tick($this->duty());
+
+        self::assertSame([[$key, false], [$key, true]], $this->room->asked);
     }
 
     public function testAnUnfinishedRunHoldsTheNext(): void
@@ -260,6 +301,6 @@ final class ReadSpeechProfilesDutyTest extends TestCase
             return Result::successWithInt($this->active);
         });
 
-        return new ReadSpeechProfilesDuty($asks, $checks, $scans, $this->afterStartupLauncher($handler), new TaskRegistry(), $jobs, $this->clock, new ResultHandler($this->createStub(LoggerInterface::class)));
+        return new ReadSpeechProfilesDuty($asks, $checks, $scans, $this->room, $this->afterStartupLauncher($handler), new TaskRegistry(), $jobs, $this->clock, new ResultHandler($this->createStub(LoggerInterface::class)));
     }
 }

@@ -58,6 +58,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Subtitles\CueListLoaderFactory;
 use Tests\Support\SystemTaskLines;
+use Tests\Support\Tasks\FixedBackgroundRoom;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -91,8 +92,11 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
     /** @var (Closure(int): void)|null what happens while the run waits for an extraction */
     private ?Closure $whilePaused = null;
 
+    private FixedBackgroundRoom $room;
+
     protected function setUp(): void
     {
+        $this->room = new FixedBackgroundRoom();
         $this->db = new SqliteConnection(':memory:');
         $this->db->exec("ATTACH DATABASE ':memory:' AS runtime");
         (new RuntimeSchema())->ensure($this->db);
@@ -196,6 +200,25 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         self::assertSame(1, $this->asks->next()->getValue()?->mediaFileId, 'The other ask waits for the next run.');
     }
 
+    /** On a server whose memory holds one run, a run ends for another task and keeps the profiles it read. */
+    public function testAnotherTaskThatNeedsTheMemoryEndsTheRunAndTheAskWaits(): void
+    {
+        $this->askAt(1, '2026-12-09 10:00:00');
+        $this->askAt(2, '2026-12-09 10:02:00');
+        $this->duringRead = function (): void {
+            $this->room->endsAfter = 0;
+        };
+
+        self::assertSame('Paused to leave memory for another task. The next run goes on by itself once there is room.', $this->runTask());
+        self::assertSame(['2.mkv'], $this->read);
+        self::assertSame(1, $this->asks->next()->getValue()?->mediaFileId, 'The other ask waits for the next run.');
+
+        $this->room->endsAfter = -1;
+        $this->duringRead = null;
+        $this->runTask();
+        self::assertSame(['2.mkv', '1.mkv'], $this->read, 'The next run goes on with the ask the first one left.');
+    }
+
     /** A read takes minutes on a film, so a scan that starts during one ends FFmpeg rather than wait for it. */
     public function testALibraryScanThatStartsDuringAReadEndsItAndTheAskWaits(): void
     {
@@ -221,6 +244,27 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         self::assertLessThanOrEqual(3, $stopsAsked, 'The scan is noticed within two seconds of the read.');
         self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_speech_profiles'));
         self::assertSame(1, $this->asks->next()->getValue()?->mediaFileId, 'The ask waits for the next run.');
+    }
+
+    /** A read of a film goes on to its end for another task, because ending it costs the minutes it took. */
+    public function testAReadUnderWayEndsForAnotherTaskOnlyWhenTheMemoryIsNearlyGone(): void
+    {
+        $this->askAt(1, '2026-12-09 10:00:00');
+        $read = function (Closure $shouldStop): bool {
+            $this->room->endsAfter = 0;
+            $this->clock->advance(10);
+
+            return $shouldStop();
+        };
+
+        $this->room->endsMidFile = true;
+        self::assertSame('Paused to leave memory for another task. The next run goes on by itself once there is room.', $this->runTask($read));
+        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_speech_profiles'));
+
+        $this->room->endsAfter = -1;
+        $this->room->endsMidFile = false;
+        $this->runTask($read);
+        self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_speech_profiles'));
     }
 
     public function testNothingIsReadWhileAScanRuns(): void
@@ -513,7 +557,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
             new BazarrSpeechSync($config, self::createStub(TaskHandler::class), new TaskRegistry(), $handler, $logger),
         );
 
-        return new ReadSpeechProfilesSystemTask($this->asks, $fileRead, $profiles, $this->checks, $followUp, $scans, $this->clock, $options, $handler, $publisher, function (int $seconds): void {
+        return new ReadSpeechProfilesSystemTask($this->asks, $fileRead, $profiles, $this->checks, $followUp, $scans, $this->room, $this->clock, $options, $handler, $publisher, function (int $seconds): void {
             self::assertNotNull($this->whilePaused, 'The run waits only for an extraction it started.');
             ($this->whilePaused)($seconds);
         });

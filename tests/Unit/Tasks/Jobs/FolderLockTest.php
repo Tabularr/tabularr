@@ -536,6 +536,6 @@ final class FolderLockTest extends TestCase
         $libraries = self::createStub(LibraryRepository::class);
         $libraries->method('listPathStrings')->willReturn(Result::successWithArray(['/tv', '/movies']));
 
-        return new QueuedJobGate($repo, new TaskRegistry(), $config, new ResultHandler($logger), $logger, $libraries);
+        return new QueuedJobGate($repo, new TaskRegistry(), $config, new ResultHandler($logger), $logger, $libraries, new \Tests\Support\Tasks\FixedBackgroundRoom());
     }
 }

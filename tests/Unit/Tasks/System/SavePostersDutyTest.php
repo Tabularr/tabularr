@@ -25,6 +25,7 @@ use App\Tasks\System\SavePostersSystemTask;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Tasks\FixedBackgroundRoom;
 use Tests\Support\Tasks\HoldsRunsForTheStartupWait;
 
 /**
@@ -75,8 +76,11 @@ final class SavePostersDutyTest extends TestCase
 
     private SettableMonotonicClock $clock;
 
+    private FixedBackgroundRoom $memory;
+
     protected function setUp(): void
     {
+        $this->memory = new FixedBackgroundRoom();
         $this->folder = $this->createTemporaryDirectory('poster-saves-duty') . '/owed';
         $this->owed = new PosterSavesOwed($this->folder);
         $this->clock = new SettableMonotonicClock();
@@ -326,6 +330,36 @@ final class SavePostersDutyTest extends TestCase
         self::assertSame([[1, 3, $always + 5]], $this->looked);
     }
 
+    /** Without memory for a run it starts none, makes no row, and asks again at the next look. */
+    public function testNothingStartsWithoutMemoryForIt(): void
+    {
+        $this->memory->hasRoom = false;
+        $this->unsaved = [1];
+        $this->owe([1]);
+        $duty = $this->duty();
+        self::assertNoOp($duty->tick());
+        self::assertSame([], $this->launched);
+
+        $this->memory->hasRoom = true;
+        $this->memory->waits = true;
+        $this->clock->advance(15);
+        self::assertTrue($duty->tick()->isSuccess());
+        self::assertCount(1, $this->launched);
+    }
+
+    /** A run that ended for another task is followed as soon as there is room, whatever wait a run that settled nothing has. */
+    public function testARunThatEndedForAnotherTaskIsFollowedOnceThereIsRoom(): void
+    {
+        $this->unsaved = [1];
+        $this->owe([1]);
+        $duty = $this->duty();
+        self::assertTrue($duty->tick()->isSuccess());
+        $this->memory->waits = true;
+        $this->clock->advance(15);
+        self::assertTrue($duty->tick()->isSuccess());
+        self::assertCount(2, $this->launched);
+    }
+
     /** A scan ended the last run, so the next goes on once the scan is over, however soon that is. */
     public function testARunAScanPausedGoesOnAfterTheScan(): void
     {
@@ -404,6 +438,7 @@ final class SavePostersDutyTest extends TestCase
             $ages,
             $cache,
             $scans,
+            $this->memory,
             $this->afterStartupLauncher($handler),
             new TaskRegistry(),
             $jobs,

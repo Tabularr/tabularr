@@ -16,6 +16,7 @@ use App\Core\Utils\NameMark;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaInfo\DetailedMediaInfoMode;
 use App\Scheduling\Models\Schedule;
+use App\Tasks\Execution\BackgroundTaskRoom;
 use App\Tasks\Jobs\ActiveLibraryScans;
 
 /**
@@ -38,7 +39,19 @@ final class DetailedMediaInfoScheduleSkips
         private readonly SilentShares $silentShares,
         private readonly UnreachableRootGuard $rootGuard,
         private readonly LibraryRegistry $libraryRegistry,
+        private readonly BackgroundTaskRoom $room,
     ) {}
+
+    /**
+     * Whether files wait for the read and the server has no memory for it beside the runs at work.
+     * The schedule asks again in a minute rather than at its next time, because the run starts as
+     * soon as there is room, and asking keeps the note that the task waits.
+     */
+    public function waitsForMemory(Schedule $schedule): bool
+    {
+        return $schedule->isSystem() && $schedule->systemKey === ScheduleSeeder::READ_DETAILED_MEDIAINFO
+            && !$this->room->mayStart($schedule->taskKey);
+    }
 
     /** @return Result<string> */
     public function reasonFor(Schedule $schedule): Result
