@@ -18,6 +18,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Core\Utils\StringUtils;
 use App\Library\Rename\SidecarFiles;
+use App\MediaManager\FileRecords\RenamedFilePlace;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Batch\Results\FileReport;
@@ -32,6 +33,7 @@ use App\Tasks\User\Rename\StripSpecialCharacters;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\FileTransferFactory;
+use Tests\Support\MediaManager\ChecksKeptFileRecords;
 use Tests\Support\RunOptionsFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -47,6 +49,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 final class StripSpecialCharactersTest extends TestCase
 {
     use \Tests\Support\Tasks\GuardsTemporaryTransfers;
+    use ChecksKeptFileRecords;
 
     use CreatesTemporaryDirectories;
 
@@ -420,6 +423,7 @@ final class StripSpecialCharactersTest extends TestCase
             $this->temporaryTransfer(FileTransferFactory::sameDevice()),
             $taskOptions,
             FileTransferFactory::renamedNameFitter(),
+            $this->fileRecords(),
         );
     }
 
@@ -488,6 +492,7 @@ final class StripSpecialCharactersTest extends TestCase
             $this->temporaryTransfer(FileTransferFactory::sameDevice()),
             $runOptions,
             FileTransferFactory::renamedNameFitter(),
+            $this->fileRecords(),
         );
         self::assertTrue(($result = $task->processItem(new TaskRunFile('/library/Show/Show.mkv')))->isSuccess() && $result->getValue() instanceof ProcessOutcome && !$result->getValue()->hasEffect(), 'the stub returns the name unchanged');
         self::assertIsArray($captured, 'the stripper was called');
@@ -517,5 +522,15 @@ final class StripSpecialCharactersTest extends TestCase
     public function testAPathSeparatorIsDroppedFromTheExtraCharacters(): void
     {
         self::assertSame(['&'], $this->argumentsFor(['extra_characters' => ['/', '\\', '&']])['extra']);
+    }
+
+    public function testWhatTheMediaManagerRecordsForAFileIsKeptBeforeItsRename(): void
+    {
+        $this->tmp = $this->createTemporaryDirectory('strip-records');
+        $dirty = $this->tmp . '/Café♥.mkv';
+        $clean = $this->tmp . '/Cafe.mkv';
+        file_put_contents($dirty, 'video');
+
+        $this->assertRecordsAreKeptBeforeTheRename([$dirty => $clean], RenamedFilePlace::Named, fn() => $this->task($this->stringUtils($dirty, $clean), false)->processItem(new TaskRunFile($dirty)));
     }
 }

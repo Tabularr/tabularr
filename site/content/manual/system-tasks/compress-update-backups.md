@@ -1,7 +1,7 @@
 ---
 title: Compress Update Backups
 description: Compress Update Backups compresses the backup Tabularr makes before an update changes the database, once the update has finished, so the update page does not wait for it.
-order: 45
+order: 46
 covers:
   - task:54e25720
   - src/Tasks/System/CompressUpdateBackupsSystemTask.php

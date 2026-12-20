@@ -365,6 +365,9 @@ final class CoreDefinitions
                 ->constructorParameter('mountTable', factory(
                     static fn(MacMountListing $listing): MountTable => new MountTable(listing: $listing(...)),
                 )),
+            \App\Tasks\Execution\BackgroundTaskTurns::class => static fn(): \App\Tasks\Execution\BackgroundTaskTurns => new \App\Tasks\Execution\BackgroundTaskTurns(
+                AppDataRoot::runtimeDir() . '/' . \App\Tasks\Execution\BackgroundTaskTurns::FILE_NAME,
+            ),
             SilentShares::class => static fn(): SilentShares => new SilentShares(AppDataRoot::runtimeDir() . '/' . SilentShares::DIRECTORY),
             // The folders a scan refused while their share was marked, which the background
             // runner scans once the share answers, kept beside the marks they follow.
@@ -432,6 +435,7 @@ final class CoreDefinitions
                         self::resolve($container, \App\Tasks\SubtitleChecks\ReadSpeechProfilesDuty::class),
                         self::resolve($container, \App\Tasks\System\WatchPutBackDuty::class),
                         self::resolve($container, \App\Tasks\System\OwedTrashRecordDuty::class),
+                        self::resolve($container, \App\Tasks\System\StoppedRenamesDuty::class),
                         self::resolve($container, \App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupDuty::class),
                         self::resolve($container, \App\Tasks\System\StatisticsWriterBackfillDuty::class),
                         self::resolve($container, \App\Tasks\System\MediaInfoDerivationDuty::class),
@@ -689,6 +693,8 @@ final class CoreDefinitions
                         self::resolve($container, \App\Library\Health\AppFolderInLibraryHealthCheck::class),
                         self::resolve($container, \App\Library\Health\RefusedScanHealthCheck::class),
                         self::resolve($container, \App\Library\Health\OutsideLibraryFilesHealthCheck::class),
+                        self::resolve($container, \App\Library\Health\StoppedRenamesHealthCheck::class),
+                        self::resolve($container, \App\MediaManager\Health\RenamedFileRecordsHealthCheck::class),
                         self::resolve($container, \App\Library\Health\OwedRefreshHealthCheck::class),
                         self::resolve($container, \App\Library\Health\TitleFoldersHoldTitlesHealthCheck::class),
                         self::resolve($container, \App\Library\Health\LibraryPathTitleDepthHealthCheck::class),

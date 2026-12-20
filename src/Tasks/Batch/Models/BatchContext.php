@@ -28,11 +28,14 @@ class BatchContext
     /** @var array<string, mixed> */
     private array $batchData;
 
+    /** @var array<string, string> Why the run leaves out a file that would be in this batch, by path. */
+    private array $leftOut = [];
+
     private bool $continueBatch = true;
     private ?\App\Tasks\Execution\TaskDeadline $deadline = null;
     private ?\App\Tasks\Execution\TaskPacing $pacing = null;
 
-    /** @var (\Closure(TaskRunFile): void)|null Writes one item's outputs to the library, null outside a run. */
+    /** @var (\Closure(non-empty-list<TaskRunFile>): void)|null Writes the outputs of items to the library, null outside a run. */
     private ?\Closure $itemReconciler = null;
 
     /** @var (\Closure(TaskRunFile): bool)|null Takes an item whose file moved out of the batch, null outside a run. */
@@ -132,6 +135,23 @@ class BatchContext
         $this->taskRunFiles = $taskRunFiles;
         $this->batchData = $batchData;
         $this->progressListener = new NullBatchProgressListener();
+    }
+
+    /**
+     * Keeps why the run leaves out files that would be in this batch, such as one a filter skips, for a
+     * task whose files need each other.
+     *
+     * @param array<string, string> $leftOut
+     */
+    public function setLeftOut(array $leftOut): void
+    {
+        $this->leftOut = $leftOut;
+    }
+
+    /** Why the run leaves the file at `$path` out, in words a person reads, or null when it does not say. */
+    public function whyLeftOut(string $path): ?string
+    {
+        return $this->leftOut[$path] ?? null;
     }
 
     /**
@@ -246,7 +266,7 @@ class BatchContext
         $this->taskLogCapture = $taskLogCapture;
     }
 
-    /** @param \Closure(TaskRunFile): void $itemReconciler */
+    /** @param \Closure(non-empty-list<TaskRunFile>): void $itemReconciler */
     public function setItemReconciler(\Closure $itemReconciler): void
     {
         $this->itemReconciler = $itemReconciler;
@@ -258,8 +278,19 @@ class BatchContext
      */
     public function reconcileItem(TaskRunFile $taskRunFile): void
     {
-        if ($this->itemReconciler !== null) {
-            ($this->itemReconciler)($taskRunFile);
+        $this->reconcileItems([$taskRunFile]);
+    }
+
+    /**
+     * Writes the declared outputs of these items to the library now, as one, so files that traded
+     * names are each read at the name they had before one of them takes another's.
+     *
+     * @param list<TaskRunFile> $taskRunFiles
+     */
+    public function reconcileItems(array $taskRunFiles): void
+    {
+        if ($this->itemReconciler !== null && $taskRunFiles !== []) {
+            ($this->itemReconciler)($taskRunFiles);
         }
     }
 

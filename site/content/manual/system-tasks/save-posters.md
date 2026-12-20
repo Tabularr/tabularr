@@ -1,7 +1,7 @@
 ---
 title: Save Posters
 description: Save Posters saves the poster of each title a library scan or Get Latest fetched before you open a page that shows it, the newest title first, so the Recently Added strip finds its posters saved.
-order: 66
+order: 67
 covers:
   - task:a858a242
   - src/Tasks/System/SavePostersSystemTask.php
@@ -31,7 +31,7 @@ It saves one poster for each title: the one its card shows. When Sonarr, Radarr,
 1. When a library scan or a Get Latest run ends, Tabularr notes the titles it fetched. The scan does not wait for any poster.
 2. Within about 15 seconds, Tabularr looks for titles among them whose poster is not saved. When it finds one, it starts this task. When you started the scan or the Get Latest run yourself, the task starts at once. After one that a schedule, the folder watcher, or Tabularr itself started in the first five minutes after Tabularr started, the task waits until those minutes are over, so that the pages you open first are not slowed by it, and {page:Tasks} shows when it starts.
 3. The task saves one poster at a time, in the order of the Recently Added strip, so the title you added last comes first. Its row says how many it saved of how many.
-4. It ends when a library scan runs or waits, and starts again after the scan with the posters that are still not saved.
+4. It ends when a library scan runs or waits, and starts again after the scan with the posters that are still not saved. On a server with little memory, such as 1 GB, it also waits while another task runs, and it ends when one starts, so the two do not use up the memory together.
 
 ### When there is no more room
 

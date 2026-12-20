@@ -30,6 +30,7 @@ use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\SidecarFiles;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\Files\FixedWritePolicy;
+use Tests\Support\Files\FormerNamesShowingFileTransfer;
 use Tests\Support\Files\ScriptedSourceFileTransfer;
 use Tests\Support\Files\SourceRefusingFileTransfer;
 
@@ -105,6 +106,52 @@ final class FileTransferFactory
             public function move(string $source, string $destination, TransferOptions $options): Result
             {
                 ($this->onMove)($source, $destination);
+
+                return parent::move($source, $destination, $options);
+            }
+        };
+    }
+
+    /**
+     * The plain engine on disks that `$onOneDisk` tells apart, which answers whether two folders are on
+     * one, so a move between two of them is a copy. With `$stopInMove`, that move between two disks
+     * stops with an exception once its copy took the name and before its source is removed.
+     *
+     * @param \Closure(string, string): bool $onOneDisk
+     */
+    public static function onDisks(\Closure $onOneDisk, int $stopInMove = 0): FileTransfer
+    {
+        $device = new class ($onOneDisk) extends DeviceIdentity {
+            /**
+             * @param \Closure(string, string): bool $onOneDisk
+             * @noinspection PhpMissingParentConstructorInspection
+             */
+            public function __construct(private readonly \Closure $onOneDisk) {}
+
+            #[\Override]
+            public function sameDevice(string $sourcePath, string $destinationDirectory): bool
+            {
+                return ($this->onOneDisk)(dirname($sourcePath), $destinationDirectory);
+            }
+        };
+
+        return new class ($device, $stopInMove, self::config(), self::tempFiles(), self::inheritedPermissions()) extends FileTransfer {
+            private int $copies = 0;
+
+            public function __construct(private readonly DeviceIdentity $device, private readonly int $stopInMove, Config $config, TempFileRegistry $tempFiles, InheritedPermissions $permissions)
+            {
+                parent::__construct($device, new FrozenClock(), FileTransferFactory::silentLogger(), $config, $tempFiles, FixedWritePolicy::readAndWrite(), $permissions, new DirectoryMaker());
+            }
+
+            #[\Override]
+            public function move(string $source, string $destination, TransferOptions $options): Result
+            {
+                if ($this->device->sameDevice($source, dirname($destination)) === false && ++$this->copies === $this->stopInMove) {
+                    copy($source, $destination);
+                    touch($destination, (int) filemtime($source));
+                    // @phpstan-ignore throw.outsideBootstrap (the throw stands in for a process that ends at this step)
+                    throw new \RuntimeException('The run stopped in the move of ' . basename($source) . '.');
+                }
 
                 return parent::move($source, $destination, $options);
             }
@@ -373,6 +420,12 @@ final class FileTransferFactory
                 : null,
             static function (int $seconds): void {},
         );
+    }
+
+    /** A same-device engine on a share that shows a name a killed rename took, see {@see FormerNamesShowingFileTransfer}. */
+    public static function showingFormerNames(): FormerNamesShowingFileTransfer
+    {
+        return new FormerNamesShowingFileTransfer(self::device(true), new FrozenClock(), self::silentLogger(), self::config(), self::tempFiles(), FixedWritePolicy::readAndWrite(), self::inheritedPermissions(), new DirectoryMaker());
     }
 
     /**

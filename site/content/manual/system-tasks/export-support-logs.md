@@ -1,7 +1,7 @@
 ---
 title: Export Support Logs
 description: Export Support Logs compresses Tabularr's recent log and last-resort boot errors for sharing, and leaves out databases and task logs.
-order: 54
+order: 55
 covers:
   - task:d1f1d7e4
   - src/Tasks/System/SupportLogsExportSystemTask.php

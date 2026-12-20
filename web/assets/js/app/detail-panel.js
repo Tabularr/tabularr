@@ -12,7 +12,7 @@ import {hideTopSearchSuggestions} from "app/top-search";
 import {initTooltipChips} from "app/tooltip-edge";
 import {pathNavJumpTo, pathNavOpenTitle, pathNavRecordRecentPath} from "app/path-nav";
 import {fetchTable, renderLibraryPresetSelect} from "app/presets";
-import {clearRowFocus} from "app/row-focus";
+import {clearRowFocus, focusRowKey, getFocusedKey} from "app/row-focus";
 import {clearSelection} from "app/row-selection";
 import {getSelectionCount} from "app/selection-model";
 import {showEmptyOverlay} from "app/table-layout";
@@ -408,7 +408,7 @@ const liveRefresh = {running: false, again: false};
  * @param {Event} event the `media-rows-redrawn` event of app/row-mutation
  */
 function onRowsRedrawn(event) {
-    const {ids, replacedBy} = /** @type {CustomEvent<{ids: Set<number>, replacedBy: Map<number, number>}>} */ (event).detail;
+    const {ids, replacedBy, leftFolders} = /** @type {CustomEvent<{ids: Set<number>, replacedBy: Map<number, number>, leftFolders?: Set<string>}>} */ (event).detail;
     const fileId = Number(appState.activeDetailRowId) || 0;
     if (fileId > 0) {
         const replacement = replacedBy.get(fileId);
@@ -419,10 +419,20 @@ function onRowsRedrawn(event) {
         } else if (!ids.has(fileId)) {
             return;
         }
-    } else if (!drewRowOfTitle(ids, Number(appState.activeDetailTitleId) || 0)) {
+    } else if (!showsFolderAmong(leftFolders) && !drewRowOfTitle(ids, Number(appState.activeDetailTitleId) || 0)) {
         return;
     }
     refreshDetailPanelLive();
+}
+
+/**
+ * Whether the panel shows the title of a folder that files left, whose rows the grid may not hold.
+ *
+ * @param {Set<string> | undefined} folders the folders files left, and every folder above each
+ */
+function showsFolderAmong(folders) {
+    return appState.activeDetailTitleId !== null && activeDetailFolder !== ""
+        && folders !== undefined && folders.has(toForwardSlashes(activeDetailFolder).replace(/\/+$/, ""));
 }
 
 /**
@@ -481,7 +491,13 @@ function refreshDetailPanelLive() {
                 return;
             }
             if (html === null) {
+                // The row that took the focus of the one that went keeps it.
+                const focused = getFocusedKey();
+                const own = [String(appState.activeDetailRowId ?? ""), "path:" + activeDetailFolder];
                 closeDetailPanel();
+                if (focused !== "" && !own.includes(focused)) {
+                    focusRowKey(focused);
+                }
                 return;
             }
             patchDetailPanel(content, html);

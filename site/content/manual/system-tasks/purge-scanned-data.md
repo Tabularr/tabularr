@@ -1,7 +1,7 @@
 ---
 title: Purge Scanned Data
 description: Purge Scanned Data deletes for good what the scans recorded about one library, one library path, a work folder, or the files no library claims, a batch at a time, and keeps the libraries and the files on disk.
-order: 60
+order: 61
 covers:
   - task:b4631100
   - src/Tasks/System/PurgeScannedDataSystemTask.php

@@ -77,6 +77,10 @@ All notable changes to this project are documented here. The format follows
   episode. At Finished Output's default for this task, Always Wait, the parts wait in Staged Files as
   before. If a preset of yours, or a script that calls the API, runs this task with Install, set it
   to Wait When Unsure to check these parts before they replace the original.
+- **Settings — Tabularr needs at least 1 GB of memory, and Settings, Status says so on a server with
+  less.** With 512 MB of memory, a first library scan of 2,000 videos runs out of memory and fails. A
+  server or container with less than 1 GB, which the pages called enough before, shows the warning
+  "Less memory than Tabularr needs" after the update. Give it 1 GB, or 2 GB to be comfortable.
 
 ### Added
 
@@ -673,6 +677,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — On a server with little memory, the tasks that run in the background wait while another
+  task runs.** Read Detailed MediaInfo, Read New Subtitles, Read Audio for Subtitle Checks, Rebuild
+  Episode Matches, and Save Posters run beside every other task. On a server with 1 GB of memory,
+  Linux could end Tabularr or a large move that ran beside one of them. There they now wait until the
+  other task has ended, and one that works stops after the file it reads, keeps what it read, and goes
+  on by itself later. A task you start never waits for one of them, and one that has waited an hour
+  gets a few minutes beside the others. On a server with more memory, nothing changes.
 - **UI — People Count, Distinct Role Count, and Credited People count the cast a title's page shows.**
   They added up the people of every source, so a title whose cast Plex, TMDB, and TheTVDB each gave
   counted more people than its page shows, and they went on counting the cast of a media server that is
@@ -1399,6 +1410,30 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — A folder that a task emptied leaves the table when the task ends.** After Move Files
+  took every file of a folder to a place outside your libraries, the open Media Table kept listing the
+  folder with "Move Files 10 of 10" until the page was read again. The folder now goes once the task
+  has ended, in Folder View, Tree View, and Posters View, and so does one that Move to Trash, a
+  rename, an undo, or a library scan finds empty. The table stays where it was, and the keyboard goes
+  on from the next row.
+- **Tasks — Undo Move brings back files that were moved out of your libraries.** Undo Move on such a
+  run of Move Files, or on the undo of an import, answered that no file of the task is in the library
+  and moved nothing. Each file now goes back to its folder with its subtitles, as the same file, with
+  its File Added date, its MediaInfo, and its history. A file that was changed or replaced meanwhile
+  stays where it is, and its row in the task monitor says why.
+- **Tasks — Undo Move of an import on Windows moves every file back.** It moved only the subtitles
+  back and left the videos and the images in the library, with no word of it in the task monitor. It
+  now moves every file back, also for an import that ran before this update.
+- **UI — The table stays where you left it when a task adds many files above it.** When an
+  undo, an import, or a library scan added more than a few hundred files above the rows on the screen,
+  the table showed other rows at the same scroll position. It now keeps the same rows on the screen.
+- **Library — A title whose files left every library and came back opens the right folder again.**
+  After a title's folder was moved outside your libraries and back by hand, its poster still led to
+  the folder outside, which holds no file.
+- **Tasks — Copy Files, Move Files, Import Files, and Rename Files no longer skip a file they already
+  processed.** A file you copied once was skipped when you copied it to a second folder, with the
+  reason "Already processed by this task", and a file you moved out of your libraries and back was
+  skipped by its next move.
 - **Tasks — Plex no longer lists a file that still waits in Staged Files.** Where a program such as
   Autoscan asks Plex to scan the folder of every file that appears, Plex listed the parts of a split
   that waited in the hidden `.tmp` folder, as versions of the episode or as episodes of their own.
@@ -1519,9 +1554,54 @@ All notable changes to this project are documented here. The format follows
   each and left both with their old names. Files that trade names, two or more, are now each renamed
   once through Sonarr or Radarr, and their subtitles and other sidecars stay with their videos. The
   subtitles, NFO files, and images that Sonarr deletes when it moves a file to another episode are
-  kept. When a file outside the run has the name, the task says so and waits for nothing, and when a
-  run is stopped in the middle, the next run of a task that changes files gives each file its name.
-  Rename Files in Media Manager has Undo Rename now.
+  kept. When a file outside the run has the name, the task says so and waits for nothing. Rename Files
+  in Media Manager has Undo Rename now.
+- **Processing — Every rename lets files trade names.** When two files each take the name the other
+  one has, or more files take each other's names in a ring, Rename Files to Episode Order, Rename from
+  Template, and Bulk Rename left them with their old names, and the Bulk Rename dialog marked them as
+  a conflict. Each file now gets its new name in one run, with its subtitles, NFO file, images, and
+  folders beside it, and Undo Rename gives every old name back. When one of the files cannot be
+  renamed, all of them keep their names, and the report says which file stopped them and why. Bulk
+  Rename marks only a real conflict, and List mode gives such files the names you typed, without a
+  number, while Auto Resolve Conflicting Names is on.
+- **Connections — A renamed file keeps its details in Sonarr, Radarr, and Lidarr.** After Tabularr renamed
+  a file, the media manager read it as a new one, so it lost its release group, its languages, and
+  whether it was a proper, and its quality became the one the new file name suggests. Each file now
+  keeps them, and only what the new file name says takes their place. This holds for every task that
+  renames or moves files and for Undo Rename, and needs no permission in the connection. When the
+  media manager does not answer, Tabularr gives the details back once it does, and the Status page
+  names what still waits.
+- **Tasks — Undo Rename gives every file its name back after a power cut.** When the computer lost its
+  power during a run that renames or moves files, Undo Rename could miss the last files that the run
+  had renamed, and they kept their new file names. Tabularr now has each rename on the disk before
+  it makes it.
+- **Tasks — List mode of Bulk Rename keeps the text after a dot.** With Keep Original Extensions on, a
+  name such as Mr. Robot lost everything after its last dot. Only an extension is replaced now, so
+  Mr. Robot becomes Mr. Robot.mkv, and a name that ends in a number, such as Version 2.0, stays whole.
+- **Processing — Rename Files in Media Manager keeps each subtitle with its own video.** After files
+  had changed episodes in Sonarr, Sonarr could rename a subtitle along with the video that has the
+  episode in the subtitle's file name, so the subtitle ended beside another video. The files beside
+  such videos now wait until Sonarr has renamed the videos, and then get the new names.
+- **Processing — Undo Rename works for videos that have seek previews.** Rename Files in Media Manager
+  could not be undone when Jellyfin kept seek previews in a folder beside one of the videos. Undo
+  Rename now gives such a folder its old name back with the video.
+- **Tasks — A rename that stopped in the middle finishes by itself.** When Tabularr, its service, or
+  the computer stopped while files traded names, or between a video and its subtitles, a video could
+  wait in a hidden folder, missing in Sonarr, Radarr, and every media server, until you ran a task
+  that changes files. The new system task Finish Stopped Renames now gives those files their names
+  within about a minute, at the next start or while Tabularr runs, and your media servers get a
+  library scan of the folder. A library scan of Tabularr that runs in between leaves those files as
+  they are. When the task cannot finish, such as while the disk is away, the Status page names the
+  file, the folder it waits in, and what you can do, and Tabularr tries again by itself. This also
+  holds after the computer lost its power.
+- **Tasks — A task stopped in the middle of a move on an NFS share is followed up right.** An NFS
+  share can show a file under its old name for more than a minute after the task that renamed it was
+  killed. In that time, Undo Rename left the file with its new name, Restore said the file could not
+  be moved although it was back, the trash did not list a file that was in it, and Reject could delete
+  a part of joined episodes that had no other copy. Each now asks the folder which files it holds.
+- **Connections — Recent Requests names every episode Plex asked about.** A request for a file of
+  several episodes named only the first of them, and now reads as the Media table does, such as
+  S02E18-E19. A request from before the update still names the first.
 - **Library — An episode counts as removed only while no file holds it.** When a file of two episodes
   was replaced by a file of one of them, List Library File History and the exported library list
   no longer listed the other episode, and when both came back in a file each, they still listed the

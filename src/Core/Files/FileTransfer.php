@@ -351,6 +351,14 @@ class FileTransfer
             return Result::invalidArgumentFailure($refusal->getMessage())->withCategory(LogCategory::forClass(self::class));
         }
         $this->moveNotice?->beforeFileMove($source, $destination);
+        // A run that ended while this method gave the source another name can leave the share showing the
+        // old one too, so the source takes its name back before anything is compared.
+        if (!$this->isThere($source)) {
+            $putBack = $this->putBackSetAsideSource($source, $options);
+            if ($putBack->isFailure()) {
+                return Result::fileSystemFailure($putBack->getMessage())->withCategory(LogCategory::forClass(self::class));
+            }
+        }
         $compared = FileStamp::of($source);
         if ($compared === null || !$this->isStoppedMove($source, $destination)) {
             return Result::fileSystemFailure(sprintf('%s: %s does not hold the bytes of %s, so both stay.', LogText::name($options->label), $destination, $source))
@@ -1923,6 +1931,27 @@ class FileTransfer
     }
 
     /**
+     * Has a share forget the name a stopped run renamed a file from, for a run that may write to both
+     * folders and is about to decide from which of the two names is there.
+     *
+     * Only such a name and a hard link lead two paths to one file, so a listing is read for these two
+     * alone, see {@see isThere()}, and never for the files of an ordinary run. Which of the two is the
+     * former name is asked rather than given, because an undo renames the other way. A folder is not
+     * asked about, because a share forgets the former name of a folder by itself.
+     */
+    public function forgetFormerName(string $one, string $other): void
+    {
+        $paths = [WindowsLongPath::forPhp($one), WindowsLongPath::forPhp($other)];
+        clearstatcache(true, $paths[0]);
+        clearstatcache(true, $paths[1]);
+        if ($one === $other || !is_file($paths[0]) || !is_file($paths[1]) || self::isCaseOnlyRename($one, $other) || !self::isSameInode($one, $other)) {
+            return;
+        }
+        $this->isThere($one);
+        $this->isThere($other);
+    }
+
+    /**
      * Does the parent directory really list this exact spelling?
      *
      * scandir() is the only witness a case-only rename has. Lookup on a case-insensitive
@@ -3088,7 +3117,7 @@ class FileTransfer
             $linkRefusal = $this->lastErrorMessage();
             clearstatcache(true, $phpDestination);
             $taken = file_exists($phpDestination) || is_link($phpDestination);
-            if ($taken && !$this->isSameInode($stagingPath, $destination)) {
+            if ($taken && !self::isSameInode($stagingPath, $destination)) {
                 return 'a file arrived at that name while the copy was made, and it is kept';
             }
             if (!$taken) {
@@ -3116,7 +3145,7 @@ class FileTransfer
     }
 
     /** True when both paths name one file by device and inode. A filesystem that numbers no files says no. */
-    private function isSameInode(string $first, string $second): bool
+    public static function isSameInode(string $first, string $second): bool
     {
         $a = @stat(WindowsLongPath::forPhp($first));
         $b = @stat(WindowsLongPath::forPhp($second));

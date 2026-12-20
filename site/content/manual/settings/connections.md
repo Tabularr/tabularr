@@ -123,6 +123,8 @@ The permissions of a media server, Sonarr, or Radarr, under a heading such as Pl
 
 A task refused for want of one says which permission is off in which connection.
 
+A rename needs none of them to keep what Sonarr, Radarr, and Lidarr have for each file. When a task renames a file, its episode, quality, languages, and release group in Sonarr stay with it, and only what the new file name says takes their place.
+
 ### Allow Setting Folder Times
 
 *Allow Setting Folder Times*, in the dialog of a Plex connection under *Scan Requests*, is on until you turn it off. When Tabularr moves or renames a title folder, or asks Sonarr or Radarr to rename one, it sets the modified time of that folder and of the folders inside it to now, and then asks Plex for a library scan of the folder.

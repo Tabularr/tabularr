@@ -144,7 +144,8 @@ final class MoveToTrashTest extends TestCase
         }
         $batch = new BatchContext($files);
         $seen = [];
-        $batch->setItemReconciler(static function (TaskRunFile $file) use (&$seen, $files): void {
+        $batch->setItemReconciler(static function (array $items) use (&$seen, $files): void {
+            [$file] = $items;
             // The second file has not moved yet when the first is written.
             $seen[] = [basename($file->getRealPath()), is_file($files[1]->getRealPath())];
         });

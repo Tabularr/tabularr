@@ -20,6 +20,7 @@ use App\Scheduling\ScheduleSeeder;
 use App\Tasks\Jobs\ActiveLibraryScans;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Tasks\FixedBackgroundRoom;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -128,6 +129,20 @@ final class DetailedMediaInfoScheduleSkipsTest extends TestCase
         self::assertSame('', $this->skipsWith($repository, $shares, $guard)->reasonFor($this->schedule(ScheduleSeeder::READ_DETAILED_MEDIAINFO))->getValue());
     }
 
+    /** Only the schedule of the detailed read asks for memory, and it waits while there is none. */
+    public function testTheScheduleWaitsWhileThereIsNoMemoryForTheRead(): void
+    {
+        $this->room = new FixedBackgroundRoom(hasRoom: false);
+        $skips = $this->skips(DetailedMediaInfoMode::Automatic->value, true, false);
+        self::assertTrue($skips->waitsForMemory($this->schedule(ScheduleSeeder::READ_DETAILED_MEDIAINFO)));
+        self::assertFalse($skips->waitsForMemory($this->schedule('library-scan')));
+
+        $this->room->hasRoom = true;
+        self::assertFalse($skips->waitsForMemory($this->schedule(ScheduleSeeder::READ_DETAILED_MEDIAINFO)));
+    }
+
+    private ?FixedBackgroundRoom $room = null;
+
     private function skipsWith(MediaInfoRepository $repository, SilentShares $shares, UnreachableRootGuard $guard, ?LibraryRegistry $libraries = null): DetailedMediaInfoScheduleSkips
     {
         $config = self::createStub(Config::class);
@@ -135,7 +150,7 @@ final class DetailedMediaInfoScheduleSkipsTest extends TestCase
         $scans = self::createStub(ActiveLibraryScans::class);
         $scans->method('any')->willReturn(Result::successWithBool(false));
 
-        return new DetailedMediaInfoScheduleSkips($config, $repository, $scans, $shares, $guard, $libraries ?? self::createStub(LibraryRegistry::class));
+        return new DetailedMediaInfoScheduleSkips($config, $repository, $scans, $shares, $guard, $libraries ?? self::createStub(LibraryRegistry::class), $this->room ?? new FixedBackgroundRoom());
     }
 
     public function testAnotherScheduleIsNeverSkippedHere(): void
@@ -152,7 +167,7 @@ final class DetailedMediaInfoScheduleSkipsTest extends TestCase
         $scans = self::createStub(ActiveLibraryScans::class);
         $scans->method('any')->willReturn(Result::successWithBool($scanActive));
 
-        return new DetailedMediaInfoScheduleSkips($config, $repository, $scans, new SilentShares($this->createTemporaryDirectory('no-silent-shares')), self::createStub(UnreachableRootGuard::class), self::createStub(LibraryRegistry::class));
+        return new DetailedMediaInfoScheduleSkips($config, $repository, $scans, new SilentShares($this->createTemporaryDirectory('no-silent-shares')), self::createStub(UnreachableRootGuard::class), self::createStub(LibraryRegistry::class), $this->room ?? new FixedBackgroundRoom());
     }
 
     private function schedule(string $systemKey): Schedule

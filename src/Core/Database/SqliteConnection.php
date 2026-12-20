@@ -445,17 +445,19 @@ class SqliteConnection
      *
      * @template T
      * @param callable(): T $work
+     * @param string $schema The database the commits write to, `main` or an attached one.
      * @return T
      */
-    public function withSyncedCommits(callable $work): mixed
+    public function withSyncedCommits(callable $work, string $schema = 'main'): mixed
     {
-        $level = $this->inTransaction() ? null : $this->keepingLastError(fn(): mixed => $this->querySingle('PRAGMA main.synchronous'));
-        $raised = is_int($level) && $level < 2 && $this->keepingLastError(fn(): bool => $this->exec('PRAGMA main.synchronous = FULL'));
+        $schema = SqlIdentifier::quote($schema);
+        $level = $this->inTransaction() ? null : $this->keepingLastError(fn(): mixed => $this->querySingle("PRAGMA {$schema}.synchronous"));
+        $raised = is_int($level) && $level < 2 && $this->keepingLastError(fn(): bool => $this->exec("PRAGMA {$schema}.synchronous = FULL"));
         try {
             return $work();
         } finally {
             if ($raised) {
-                $this->keepingLastError(fn(): bool => $this->exec('PRAGMA main.synchronous = ' . $level));
+                $this->keepingLastError(fn(): bool => $this->exec("PRAGMA {$schema}.synchronous = " . $level));
             }
         }
     }

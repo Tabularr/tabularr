@@ -24,6 +24,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 /** Pins which files are a video's sidecars and how they follow the video's new name. */
 final class SidecarFilesTest extends TestCase
 {
+    use \Tests\Support\Library\FinishesStoppedRenames;
     use CreatesTemporaryDirectories;
 
     /** @return iterable<string, array{string, list<string>, list<string>}> */
@@ -470,20 +471,7 @@ final class SidecarFilesTest extends TestCase
         self::assertFileExists($dir . '/Film.nfo');
         self::assertFileExists($held, 'the held subtitle kept its name');
         self::assertSame(1, $owed->count(), 'its move waits for the next run');
-        $results = self::createStub(\App\Tasks\Results\TaskResultRepository::class);
-        $results->method('groupListItemsStartingWith')->willReturn(Result::successWithArray([]));
-        $recovered = new \App\Tasks\Batch\Processors\StoppedSidecarMoves(
-            $owed->repository,
-            FileTransferFactory::sidecarFiles(),
-            FileTransferFactory::sameDevice(),
-            $results,
-            self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class),
-            new ResultHandler($logger),
-            $logger,
-            self::createStub(\App\Tasks\Batch\Processors\StoppedMoveUpdates::class),
-            (new \Tests\Support\Library\OwedNameTradesFactory())->stopped(self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class)),
-        );
-        self::assertSame(1, $recovered->finish());
+        self::assertSame(2, self::followed(self::stoppedRenames($owed->repository)->finish()));
         self::assertFileExists($dir . '/Film.en.srt');
         self::assertSame(0, $owed->count());
     }
@@ -887,19 +875,19 @@ final class SidecarFilesTest extends TestCase
         $moved = $sidecars->writeDown($dir . '/Show.S01E03.mkv', $dir . '/Show.S01E13.mkv')->getValue();
         rename($dir . '/Show.S01E03.mkv', $dir . '/Show.S01E13.mkv');
         $sidecars->release($moved);
-        self::assertTrue($owed->repository->find($moved)->getValue()?->isHandedOver(), 'The video moved, so the next run moves the sidecars.');
+        self::assertTrue($owed->repository->find($moved)->getValue()?->mayStillMove(), 'The video moved, so the next run moves the sidecars.');
 
         $settled = $sidecars->writeDown($dir . '/Show.S01E04.mkv', $dir . '/Show.S01E14.mkv')->getValue();
         $sidecars->handOver($settled);
         $sidecars->release($settled);
-        self::assertTrue($owed->repository->find($settled)->getValue()?->isHandedOver(), 'A row a step handed over stays handed over.');
+        self::assertTrue($owed->repository->find($settled)->getValue()?->mayStillMove(), 'A row a step handed over stays handed over.');
         $sidecars->settle($settled);
         $sidecars->release($settled);
         self::assertNull($owed->repository->find($settled)->getValue());
 
         $waiting = $sidecars->writeDown($dir . '/Show.S01E02.mkv', $dir . '/Show.S01E22.mkv')->getValue();
         $sidecars->release($waiting, mayStillMove: true);
-        self::assertTrue($owed->repository->find($waiting)->getValue()?->isHandedOver(), 'A media manager may still move the video.');
+        self::assertTrue($owed->repository->find($waiting)->getValue()?->mayStillMove(), 'A media manager may still move the video.');
     }
 
     private function folderSidecars(): SidecarFiles

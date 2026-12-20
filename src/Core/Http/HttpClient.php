@@ -531,7 +531,7 @@ class HttpClient
 
     /**
      * @param array<int, string> $headers
-     * @param array<string, mixed>|string|null $jsonBody a string is sent as-is, already encoded
+     * @param array<array-key, mixed>|string|null $jsonBody a string is sent as-is, already encoded
      * @param HttpOptions $options Per-request overrides: connect_timeout / timeout (seconds),
      *                             follow_location (chase 3xx redirects), max_bytes (abandon a
      *                             body past that size) and log_failure (whether a failed
@@ -553,7 +553,7 @@ class HttpClient
      * only what the first chain left of {@see MAX_REDIRECTS}.
      *
      * @param array<int, string> $headers
-     * @param array<string, mixed>|string|null $jsonBody
+     * @param array<array-key, mixed>|string|null $jsonBody
      * @param HttpOptions $options
      * @return HttpResponse
      */
@@ -1023,7 +1023,7 @@ class HttpClient
 
     /**
      * @param array<int, string> $headers
-     * @param array<string, mixed> $jsonBody
+     * @param array<array-key, mixed> $jsonBody
      * @param HttpOptions $options
      * @return HttpResponse
      */
@@ -1053,7 +1053,7 @@ class HttpClient
      * verification.
      *
      * @param array<int, string> $headers
-     * @param array<string, mixed>|string|null $jsonBody
+     * @param array<array-key, mixed>|string|null $jsonBody
      * @param HttpOptions $options
      * @param array<string, string>|null $responseHeaders filled with the FINAL response's
      *        headers, lowercased by name; pass null when the caller does not want them

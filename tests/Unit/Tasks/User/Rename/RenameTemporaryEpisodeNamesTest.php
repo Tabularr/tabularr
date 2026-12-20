@@ -34,6 +34,7 @@ use Tests\Support\Files\RemoteRenameWaitFactory;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\MediaManager\MediaManagerPorts;
+use Tests\Support\MediaManager\RecordingFileRecords;
 use Tests\Support\RunOptionsFactory;
 
 /**
@@ -343,6 +344,7 @@ final class RenameTemporaryEpisodeNamesTest extends TestCase
             $taskRunOptions,
             self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class),
             \Tests\Support\Library\OwedNameTradesFactory::service($fileTransfer),
+            new RecordingFileRecords(),
         );
     }
 

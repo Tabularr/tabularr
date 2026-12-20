@@ -1,7 +1,7 @@
 ---
 title: Change Media Location
 description: Change Media Location moves every stored path under one folder to another, for files reached by a new path, so nothing is rescanned and no history is lost.
-order: 51
+order: 52
 covers:
   - task:f728f9a2
   - src/Tasks/System/ChangeMediaLocationSystemTask.php

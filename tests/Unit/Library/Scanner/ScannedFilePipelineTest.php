@@ -197,6 +197,8 @@ final class ScannedFilePipelineTest extends TestCase
     /** What the scan asks of a file it found new or changed, or null for a scan that asks nothing. */
     private ?\App\Library\FileUse\FileStillWritten $stillWritten = null;
 
+    private ?\App\Library\Rename\UnfinishedTradeFiles $unfinishedTrades = null;
+
     /**
      * The bulk-deletion threshold the pipeline under test reads.
      *
@@ -1398,6 +1400,29 @@ final class ScannedFilePipelineTest extends TestCase
         self::assertSame(1, $state->stats()->getRelinked());
     }
 
+    /** A file that waits in a hidden folder while files trade file names keeps its row, and one beside it that is gone does not. */
+    public function testAFileOfAnUnfinishedTradeIsNotMarkedMissing(): void
+    {
+        $owed = new \Tests\Support\Library\OwedNameTradesFactory();
+        $this->unfinishedTrades = $owed->files();
+        $folder = dirname($this->realFile);
+        $written = $owed->repository->write([
+            new \App\Library\Rename\NameTradeMember($folder . '/waits.mkv', $folder . '/other.mkv'),
+            new \App\Library\Rename\NameTradeMember($folder . '/other.mkv', $folder . '/waits.mkv'),
+        ], new \App\Core\Process\ProcessIdentity(42, 'mark'), 1);
+        self::assertTrue($written->isSuccess(), $written->getMessage());
+        $builder = new LiveFileSnapshotBuilder();
+        $builder->add($folder . '/waits.mkv', 7, 1, 1, '/title');
+        $builder->add($folder . '/gone.mkv', 8, 1, 1, '/title');
+        $this->mediaFileLifecycleRepository->method('softDeleteFile')->willReturn(Result::successWithInt(0));
+        $this->snapshotRepository->expects(self::once())->method('markMissingLivePathsDeleted')
+            ->with([$folder . '/gone.mkv'], self::anything())->willReturn(Result::successWithInt(1));
+
+        [$state] = $this->reconcile([], $builder->build());
+
+        self::assertSame(1, $state->stats()->getMissing());
+    }
+
     /** A refused missing-file pass releases its candidates and publishes no removal. */
     public function testARefusedMissingPassReleasesThePathLedger(): void
     {
@@ -1558,7 +1583,7 @@ final class ScannedFilePipelineTest extends TestCase
         $this->snapshotRepository->expects(self::once())->method('markMissingLivePathsDeleted')
             ->with(['/gone/file.mkv'], self::anything())->willReturn(\App\Core\Models\Result::successWithInt(1));
         // Removal is published for the deleted row only, never the surviving one.
-        $this->rowPublisher->expects(self::once())->method('publishFileRemoved')->with(200);
+        $this->rowPublisher->expects(self::once())->method('publishFileRemoved')->with(200, '/gone');
 
         [$state] = $this->reconcile([], $snapshot); // scan sees nothing
 
@@ -4522,6 +4547,7 @@ final class ScannedFilePipelineTest extends TestCase
             ),
             $this->nfoWalkFactory,
             stillWritten: $this->stillWritten,
+            unfinishedTrades: $this->unfinishedTrades,
         );
     }
 

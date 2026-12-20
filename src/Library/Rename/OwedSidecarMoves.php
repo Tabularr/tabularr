@@ -12,8 +12,8 @@ use App\Core\Utils\RowCast;
 /**
  * The sidecars a task wrote down before it moved their video, as one `sidecar-move` row of the owed
  * work ledger holds them: the video's path before and after, each
- * sidecar's move, the process that wrote the row, when, as a Unix time, and since when a run
- * could not finish it, as a Unix time, or 0 while no run found that.
+ * sidecar's move, the process that wrote the row, when, as a Unix time, and what
+ * {@see OwedRenameNote} says of the run that wrote it.
  */
 final readonly class OwedSidecarMoves
 {
@@ -26,6 +26,7 @@ final readonly class OwedSidecarMoves
 
     /**
      * @param list<SidecarMove> $moves
+     * @param bool $byMediaManager Whether Sonarr or Radarr renames the video.
      */
     public function __construct(
         public int $id,
@@ -34,18 +35,20 @@ final readonly class OwedSidecarMoves
         public array $moves,
         public ProcessIdentity $writer,
         public int $writtenAt,
-        public int $unfinishedSince = 0,
+        public OwedRenameNote $note = new OwedRenameNote(),
+        public bool $byMediaManager = false,
     ) {}
 
-    /** Whether a run handed the row over while a media manager may still move its video. */
-    public function isHandedOver(): bool
+    /** Whether a media manager may still move the video, because it renames it or a run handed the row over. */
+    public function mayStillMove(): bool
     {
-        return $this->writer->pid < 1 && $this->writer->startMark === self::HANDED_OVER;
+        return $this->byMediaManager || $this->writer->pid < 1 && $this->writer->startMark === self::HANDED_OVER;
     }
 
     /** @param array<string, mixed> $row */
     public static function fromRow(array $row): self
     {
+        $detail = Json::decodeStoredArrayOrEmpty(RowCast::string($row['detail'] ?? ''));
         $moves = [];
         foreach (Json::decodeStoredArrayOrEmpty(RowCast::string($row['moves_json'] ?? '')) as $move) {
             if (!is_array($move)) {
@@ -65,7 +68,8 @@ final readonly class OwedSidecarMoves
             $moves,
             new ProcessIdentity(RowCast::int($row['worker_pid'] ?? 0), RowCast::string($row['worker_start_mark'] ?? '')),
             RowCast::int($row['written_at'] ?? 0),
-            RowCast::int($row['unfinished_since'] ?? 0),
+            OwedRenameNote::from($detail),
+            Cast::toBool($detail['by_media_manager'] ?? false),
         );
     }
 

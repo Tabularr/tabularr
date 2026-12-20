@@ -1,7 +1,7 @@
 ---
 title: Back Up Database
 description: Back Up Database saves a copy of Tabularr's database in the backup folder, compressed unless you turn that off, and deletes the oldest copies beyond the number you keep.
-order: 44
+order: 45
 covers:
   - task:8edff3d9
   - src/Tasks/System/BackUpDatabaseSystemTask.php

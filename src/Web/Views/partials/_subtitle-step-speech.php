@@ -89,7 +89,7 @@ $strip = $panel['strip'];
             <?php if ($panel['state'] === 'waiting'): ?>
                 <?= EmptyState::open(small: true, attributes: ['role' => 'status', 'data-step-pending' => true, 'data-pending-event' => 'SPEECH_CHECKED', 'data-video-id' => (string) $panel['videoId'], 'data-mercure-url' => $panel['mercureUrl']]) ?>
                     <?= Spinner::html() ?>
-                    <span><span data-speech-wait-text data-speech-reading-text="Tabularr is reading the audio of the video, which can take a few minutes for a long video.">The check waits for its turn, because Tabularr reads the audio of one video at a time and never during a library scan.</span> <span class="sm-speech-read-progress" data-speech-read-progress></span></span>
+                    <span><span data-speech-wait-text data-speech-reading-text="Tabularr is reading the audio of the video, which can take a few minutes for a long video.">The check waits for its turn, because Tabularr reads the audio of one video at a time, never during a library scan, and only while there is enough memory for it.</span> <span class="sm-speech-read-progress" data-speech-read-progress></span></span>
                     <button type="button" class="btn btn--sm" data-recheck="subtitle-step" data-action="subtitles.step-refresh"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Check Again</button>
                 <?= EmptyState::close() ?>
             <?php elseif ($panel['state'] === 'pending'): ?>

@@ -202,6 +202,7 @@ final class FileDialogControllerTest extends TestCase
             new TaskRegistry(),
             FileTransferFactory::renamedNameFitter(),
             $this->searchMatchHolds ?? \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none(),
+            new \App\Library\Rename\TypedFileName(self::createStub(\App\Library\Extensions\ExtensionGroups::class)),
         );
     }
 
@@ -1302,7 +1303,7 @@ final class FileDialogControllerTest extends TestCase
             'file_ids' => ['7', '8'],
             'ordered_file_ids' => ['7', '8'],
             'mode' => 'name_list',
-            'name_list' => "first.mp4\nsecond",
+            'name_list' => "first.mp4\nMr. Robot",
             'keep_original_extension' => '1',
         ]));
 
@@ -1312,11 +1313,11 @@ final class FileDialogControllerTest extends TestCase
         self::assertIsArray($plan);
         self::assertSame([
             ['media_file_id' => 7, 'path' => $this->fileA, 'new_name' => 'first.mkv'],
-            ['media_file_id' => 8, 'path' => $this->fileB, 'new_name' => 'second.mkv'],
+            ['media_file_id' => 8, 'path' => $this->fileB, 'new_name' => 'Mr. Robot.mkv'],
         ], $plan['entries']);
         self::assertSame([
             ['fileId' => 7, 'newFilename' => 'first.mkv'],
-            ['fileId' => 8, 'newFilename' => 'second.mkv'],
+            ['fileId' => 8, 'newFilename' => 'Mr. Robot.mkv'],
         ], $this->renamedFromTrigger($response));
     }
 

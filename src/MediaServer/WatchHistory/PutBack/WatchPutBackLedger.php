@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaServer\WatchHistory\PutBack;
 
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
@@ -25,6 +26,8 @@ final class WatchPutBackLedger
     private const string AGAIN = 'again';
     private const string MOVE = 'move';
     private const string FOLDER = 'folder';
+    private const string TRADE = 'trade';
+    private const string TRADED = 'traded';
     private const string STAYED = 'stayed';
     private const string CHANGE = 'change';
     private const string TRIED = 'tried';
@@ -84,7 +87,25 @@ final class WatchPutBackLedger
         return $this->append([self::FOLDER, rtrim($from, '/'), rtrim($to, '/')]);
     }
 
-    /** The rename written down last did not happen. */
+    /**
+     * Files are about to trade names, so each one's new path is the path of another one of them now.
+     * The size, the time, and the number the disk gives each file go with it, because a run that ends
+     * in between leaves a file at every path either way.
+     *
+     * @param list<array{0: string, 1: string}> $moves The two paths of each file.
+     */
+    public function trading(array $moves): bool
+    {
+        return $this->append([self::TRADE, array_map(static fn(array $move): array => [$move[0], $move[1], self::stampOf($move[0])], $moves)]);
+    }
+
+    /** Every file of the trade written down last has its new path. */
+    public function traded(): bool
+    {
+        return $this->append([self::TRADED]);
+    }
+
+    /** The rename or the trade written down last did not happen. */
     public function stayed(): bool
     {
         return $this->append([self::STAYED]);
@@ -165,6 +186,15 @@ final class WatchPutBackLedger
                 case self::FOLDER:
                     $moves[] = [$text(1), $text(2), true];
                     break;
+                case self::TRADE:
+                    $moves[] = ['trade' => self::tradeOf($line[1] ?? null), 'made' => false];
+                    break;
+                case self::TRADED:
+                    $trade = array_key_last($moves);
+                    if ($trade !== null && isset($moves[$trade]['trade'])) {
+                        $moves[$trade]['made'] = true;
+                    }
+                    break;
                 case self::CHANGE:
                     // Any of the run's saves may hold the series.
                     $parts = array_map(static fn(array $part): array => ['changed' => true] + $part, $parts);
@@ -201,7 +231,13 @@ final class WatchPutBackLedger
         }
         // The process may have ended between the last line and its rename.
         $last = $moves === [] ? null : $moves[count($moves) - 1];
-        if ($last !== null && !(isset($last[2]) ? is_dir(WindowsLongPath::forPhp($last[1])) : file_exists(WindowsLongPath::forPhp($last[1])))) {
+        $happened = match (true) {
+            $last === null         => true,
+            isset($last['trade'])  => $last['made'] || self::tradeHappened($last['trade']),
+            isset($last[2])        => is_dir(WindowsLongPath::forPhp($last[1])),
+            default                => file_exists(WindowsLongPath::forPhp($last[1])),
+        };
+        if (!$happened) {
             $moves[count($moves) - 1] = null;
         }
 
@@ -229,10 +265,64 @@ final class WatchPutBackLedger
     }
 
     /**
-     * Each rename as the two paths of a file, with a renamed folder taken as the rename of each file
-     * the server listed under it, where the file is by then.
+     * The size, the time, and the number the disk gives the file, or an empty list where it is not there.
      *
-     * @param list<array{0: string, 1: string, 2?: true}> $moves
+     * @return list<int>
+     */
+    private static function stampOf(string $path): array
+    {
+        $stat = @stat(WindowsLongPath::forPhp($path));
+
+        return $stat === false ? [] : [$stat['size'], $stat['mtime'], $stat['ino']];
+    }
+
+    /** @return list<array{0: string, 1: string, 2: list<int>}> */
+    private static function tradeOf(mixed $value): array
+    {
+        $files = [];
+        foreach (is_array($value) ? $value : [] as $one) {
+            $one = Cast::toList($one);
+            $files[] = [Cast::toString($one[0] ?? ''), Cast::toString($one[1] ?? ''), array_map(Cast::toInt(...), Cast::toList($one[2] ?? null))];
+        }
+
+        return $files;
+    }
+
+    /**
+     * Whether the files of a trade whose run ended have each other's paths, or will have once Tabularr
+     * finishes the trade, which goes on to its end as soon as one file was renamed. A file at the path
+     * of another one is told apart by its size and its time, and by the number the disk gives it where
+     * the two are alike. A disk that is away does not answer, and the trade then counts as made, because
+     * history that waits for it is not given up.
+     *
+     * @param list<array{0: string, 1: string, 2: list<int>}> $files
+     */
+    private static function tradeHappened(array $files): bool
+    {
+        $before = array_column($files, 2, 0);
+        $isSeen = false;
+        foreach ($files as [$from, $to, $mine]) {
+            $there = self::stampOf($to);
+            $its = $before[$to] ?? [];
+            if ($there === [] || $its === []) {
+                continue;
+            }
+            $isSeen = true;
+            $isAlike = array_slice($mine, 0, 2) === array_slice($its, 0, 2);
+            if ($isAlike ? $there[2] !== $its[2] : array_slice($there, 0, 2) === array_slice($mine, 0, 2)) {
+                return true;
+            }
+        }
+
+        return !$isSeen;
+    }
+
+    /**
+     * Each rename as the two paths of a file, with a renamed folder taken as the rename of each file
+     * the server listed under it, where the file is by then. Files that traded names are given in an
+     * order that can be followed one after another, with each of them at a path of its own meanwhile.
+     *
+     * @param list<array{0: string, 1: string, 2?: true}|array{trade: list<array{0: string, 1: string, 2: list<int>}>, made: bool}> $moves
      * @param list<string> $shown
      * @return list<array{0: string, 1: string}>
      */
@@ -240,6 +330,17 @@ final class WatchPutBackLedger
     {
         $files = [];
         $now = $shown;
+        $moves = array_merge(...array_map(static function (array $move): array {
+            if (!isset($move['trade'])) {
+                return [$move];
+            }
+            $waiting = static fn(string $path): string => $path . TempDirectoryNames::TRADING_NAMES_SUFFIX;
+
+            return [
+                ...array_map(static fn(array $file): array => [$file[0], $waiting($file[0])], $move['trade']),
+                ...array_map(static fn(array $file): array => [$waiting($file[0]), $file[1]], $move['trade']),
+            ];
+        }, $moves));
         foreach ($moves as $move) {
             if (!isset($move[2])) {
                 $files[] = [$move[0], $move[1]];

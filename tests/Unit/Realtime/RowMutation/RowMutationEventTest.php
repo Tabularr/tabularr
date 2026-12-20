@@ -57,6 +57,21 @@ final class RowMutationEventTest extends TestCase
         $this->assertNull($arr['old_media_file_id']);
     }
 
+    public function testARunAndTheFoldersOfAMoveGoWithTheEvent(): void
+    {
+        $event = RowMutationEvent::addRemove(20, 10)->ofRun(41, '/m/Show', '/m2/Show')->toArray();
+
+        $this->assertSame([41, '/m/Show', '/m2/Show', 20, 10], [$event['task_job_id'], $event['left_folder'], $event['new_folder'], $event['media_file_id'], $event['old_media_file_id']]);
+    }
+
+    /** A library scan has no run to wait for, and JSON holds no text that is not UTF-8. */
+    public function testAMissingRunAndAnUnreadableFolderAreLeftOut(): void
+    {
+        $event = RowMutationEvent::remove(10, 'scan-abc')->ofRun(0, "/m/\xE9t\xE9", '')->toArray();
+
+        $this->assertSame([null, null, null, 'scan-abc'], [$event['task_job_id'], $event['left_folder'], $event['new_folder'], $event['scan_job_id']]);
+    }
+
     // AddRemove
 
     public function testAddRemoveShape(): void

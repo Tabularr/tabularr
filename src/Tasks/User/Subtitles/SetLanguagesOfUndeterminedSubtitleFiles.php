@@ -207,7 +207,8 @@ class SetLanguagesOfUndeterminedSubtitleFiles extends AbstractBatchProcessor imp
         }
         // The new name sits in the file's own folder, so this is a rename, and a cross-device
         // answer is a defect to report rather than a copy to fall back on.
-        $renamed = $this->fileTransfer->rename($realPath, $newPath)->log($this->resultHandler, __METHOD__);
+        $noted = $this->writeMovesForUndo([$realPath => $newPath])->log($this->resultHandler, __METHOD__);
+        $renamed = $noted->isFailure() ? $noted : $this->fileTransfer->rename($realPath, $newPath)->log($this->resultHandler, __METHOD__);
         if ($renamed->isFailure()) {
             return Result::fileSystemFailure('Could not rename the subtitle')->withCause($renamed)
                 ->withCategory(LogCategory::forClass(self::CATEGORY));

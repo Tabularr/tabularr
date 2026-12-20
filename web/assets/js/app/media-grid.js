@@ -164,6 +164,15 @@ const FRAME_WORK_KEPT = 4096;
 /** How long the grid stays undrawn before it tells its settle handlers. */
 const SETTLE_MS = 150;
 
+/**
+ * The most blocks a reload asks for in search of the row that keeps its place, when rows above it
+ * left the table and nothing else says where the row is now.
+ */
+const ANCHOR_PAGES_MAX = 10;
+
+/** The most rows after the screen, and before it, that can take the place of a screen of rows that went. */
+const ANCHOR_ROWS_AROUND = 400;
+
 /** How long a block request may take before it is given up and asked for again later. */
 const BLOCK_TIMEOUT_MS = 45000;
 
@@ -532,7 +541,7 @@ export class MediaGrid {
         this.settleHandlers = new Set();
         /** @type {Set<(hover: GridHover | null) => void>} */
         this.hoverHandlers = new Set();
-        /** @type {Set<(ids: string[] | null) => void>} */
+        /** @type {Set<(ids: string[] | null, folders: string[]) => void>} */
         this.listRefreshHandlers = new Set();
         /**
          * The server index of each held row by id, built from the held blocks when a lookup
@@ -686,9 +695,14 @@ export class MediaGrid {
          * given up. In Folder view every row in view is held, and the place most of them moved to
          * is kept, because a changed file moves its whole folder in the folders' order.
          *
-         * @type {{rows: {id: number | string, offset: number}[], pages: Set<number> | null} | null}
+         * After rows left the table the rows are `inOrder`, so the first of them that stayed
+         * keeps its place.
+         *
+         * @type {{rows: {id: number | string, offset: number}[], pages: Set<number> | null, inOrder?: boolean} | null}
          */
         this.pendingAnchor = null;
+        /** Counts the reloads after rows left the table, so a newer one takes over from an older. */
+        this.removalSeq = 0;
         /** Whether the next blocks count the rows again rather than carrying the held total. */
         this.recountPending = uncounted;
         /**
@@ -831,9 +845,10 @@ export class MediaGrid {
     /**
      * Calls a handler when a list grid's rows changed on the server, which only the list's
      * holder can fetch again: with the ids of the rows refreshRows() names, or null for a
-     * reload. A paged grid fetches its own blocks and calls no handler.
+     * reload, and the folders files left or came to. A paged grid fetches its own blocks and
+     * calls no handler.
      *
-     * @param {(ids: string[] | null) => void} handler
+     * @param {(ids: string[] | null, folders: string[]) => void} handler
      * @returns {() => void} a function that removes the handler
      */
     onListRefresh(handler) {
@@ -844,13 +859,15 @@ export class MediaGrid {
     }
 
     /**
-     * Tells the list's holder that rows changed on the server.
+     * Tells the list's holder that rows changed on the server, and which folders files left or
+     * came to, whose own rows may go or come with them.
      *
      * @param {string[] | null} ids
+     * @param {string[]} [folders]
      */
-    refreshList(ids) {
+    refreshList(ids, folders = []) {
         for (const handler of this.listRefreshHandlers) {
-            handler(ids);
+            handler(ids, folders);
         }
     }
 
@@ -1023,10 +1040,11 @@ export class MediaGrid {
     /**
      * Replaces a list grid's rows, as the tree view does when a folder opens or closes. The
      * row named by `keep` stays where it is on screen, and the handlers of onRows() get the
-     * rows named by `added`. A paged grid refuses.
+     * rows named by `added`. With an `offset` the row `keep` names comes to stand that far from the
+     * top of the screen instead. A paged grid refuses.
      *
      * @param {GridRow[]} rows every row the grid shows, in order
-     * @param {{keep?: number | string, added?: GridRow[]}} [options]
+     * @param {{keep?: number | string, offset?: number, added?: GridRow[]}} [options]
      * @returns {boolean} whether the rows were replaced
      */
     setRows(rows, options = {}) {
@@ -1035,7 +1053,7 @@ export class MediaGrid {
         }
         const keep = options.keep === undefined ? null : String(options.keep);
         const before = keep === null ? -1 : this.indexOfId(keep);
-        const offset = this.topOf(before) - this.frame.top;
+        const offset = options.offset ?? this.topOf(before) - this.frame.top;
         this.blocks.put(1, rows);
         this.totalRows = rows.length;
         this.syncPending();
@@ -1433,6 +1451,154 @@ export class MediaGrid {
         this.layouts.clear();
         this.rowLayouts = new WeakMap();
         this.invalidate();
+    }
+
+    /**
+     * Fetches the visible blocks again after rows left the table or came to it, and keeps the
+     * reader's place however many rows went or came above it. The block that holds the anchor is
+     * found first, while the rows on screen stay drawn, and then the rows, their count and the
+     * scroll change together. A run that empties two thousand folders above the screen moves the
+     * anchor by thousands of rows, and its undo moves it back, so when its old block no longer
+     * holds it, the caller's `locate` says where it is. Without an answer the blocks before are
+     * asked for, as far back as the rows that went reach, and after rows came, the block the
+     * anchor is in when all of them came above it, and then the blocks after its old one. An
+     * anchor that went too gives its place to the next row that stayed.
+     *
+     * @param {{anchor?: number | string, locate?: (rows: {row: GridRow, server: number}[]) => Promise<number | null>}} [options]
+     *   `locate` gives the server index one of these rows has now, or null when it cannot say
+     * @returns {Promise<GridBlock | null>} the block that took the place of the rows on screen, or
+     *   null when a plain reload or a newer change took the place of this one
+     */
+    async reloadAfterRemoval(options = {}) {
+        if (this.listMode) {
+            return null;
+        }
+        const seq = ++this.removalSeq;
+        const generation = this.blocks.generation;
+        const current = () => !this.destroyed && seq === this.removalSeq && generation === this.blocks.generation;
+        const rows = this.anchorCandidates(options.anchor);
+        const plainly = () => {
+            if (current()) {
+                this.reload(options.anchor === undefined ? {} : {anchor: options.anchor});
+            }
+            return null;
+        };
+        if (rows.length === 0) {
+            return plainly();
+        }
+        const pageOf = (/** @type {number} */ server) => Math.floor(Math.max(0, server) / this.blockSize) + 1;
+        const totalBefore = this.totalRows;
+        /** How good each row is for keeping the place, 0 the best. @type {Map<string, number>} */
+        const ranks = new Map();
+        rows.forEach(({row}, rank) => ranks.set(String(row.id), Math.min(rank, ranks.get(String(row.id)) ?? rank)));
+        const onScreen = rows.filter(({index}) => index >= this.frame.first && index < this.frame.first + this.frame.count).length;
+        const own = pageOf(rows[0].server);
+        let page = own;
+        /** @type {GridBlock | null} */
+        let found = null;
+        let foundRank = Infinity;
+        /** Asks for a block and keeps it when it holds the best row so far. @param {number} wanted */
+        const ask = async (wanted) => {
+            this.recountPending = true;
+            const block = await this.fetchBlock(wanted);
+            const rank = Math.min(...(block.rows || []).map((row) => ranks.get(String(row.id)) ?? Infinity));
+            if (rank < foundRank) {
+                found = block;
+                foundRank = rank;
+                page = wanted;
+            }
+            return Number(block.total_rows) || 0;
+        };
+        try {
+            const total = await ask(own);
+            const last = Math.max(1, Math.ceil(total / this.blockSize));
+            // A row off screen in the old place says only that the rows on screen went or moved up.
+            if (current() && foundRank >= onScreen && total > 0) {
+                const named = options.locate ? await options.locate(rows) : null;
+                const farthest = pageOf(rows[0].server + total - totalBefore);
+                const steps = Array.from({length: ANCHOR_PAGES_MAX}, (_, at) => at + 1);
+                const pages = named !== null
+                    ? [pageOf(named), pageOf(named) + 1, pageOf(named) - 1]
+                    : total > totalBefore
+                        ? new Set([farthest, ...steps.map((step) => own + step).filter((candidate) => candidate < farthest)])
+                        : steps.map((step) => Math.min(own, last + 1) - step).filter((candidate) => candidate >= farthest);
+                for (const candidate of pages) {
+                    if (!current()) {
+                        return null;
+                    }
+                    if (candidate < 1 || candidate > last || candidate === own) {
+                        continue;
+                    }
+                    await ask(candidate);
+                    if (foundRank < onScreen || (named !== null && foundRank < Infinity && page === candidate)) {
+                        break;
+                    }
+                }
+            }
+        } catch {
+            return plainly();
+        }
+        // The reader may have scrolled while the block was on its way, so the rows now on screen
+        // are the ones that keep their place.
+        this.readFrame();
+        const held = this.anchorCandidates(options.anchor).map(({row, offset}) => ({id: row.id, offset}));
+        const block = /** @type {GridBlock | null} */ (found);
+        const arrived = new Set((block?.rows || []).map((row) => String(row.id)));
+        if (!current() || block === null || !held.some(({id}) => arrived.has(String(id)))) {
+            return plainly();
+        }
+        this.recountPending = true;
+        this.blocks.refresh();
+        this.blocks.put(page, block.rows || []);
+        this.layouts.clear();
+        this.rowLayouts = new WeakMap();
+        this.reloadPages = new Set([page]);
+        this.pendingAnchor = {rows: held, pages: new Set([page]), inOrder: true};
+        this.onArrive({...block, recounted: true}, page);
+        this.readFrame();
+        return block;
+    }
+
+    /**
+     * The rows that can keep the reader's place, the best first: the row the caller names, the
+     * hovered row and the focused row when they are on screen, every row on screen from the top,
+     * and then the held rows after the screen and before it, nearest first. Each comes with how
+     * far from the top of the screen it belongs: where it is, or at the top for a row off screen,
+     * which takes the place of a whole screen of rows that went.
+     *
+     * @param {number | string} [named]
+     * @returns {{row: GridRow, index: number, server: number, offset: number}[]}
+     */
+    anchorCandidates(named) {
+        const {first, count} = this.frame;
+        /** @type {{row: GridRow, index: number, server: number, offset: number}[]} */
+        const rows = [];
+        const add = (/** @type {GridRow} */ row, /** @type {number} */ index, /** @type {number} */ offset) => {
+            rows.push({row, index, server: this.rowMap.toServer(index), offset});
+        };
+        for (const id of [named, this.hoveredId, this.focusedId]) {
+            const index = id === undefined || id === null ? -1 : this.indexOfId(id);
+            const row = index >= first && index < first + count ? this.rowAt(index) : null;
+            if (row) {
+                add(row, index, this.topOf(index) - this.frame.top);
+            }
+        }
+        for (let index = first; index < first + count; index++) {
+            const row = this.rowAt(index);
+            if (row) {
+                add(row, index, this.topOf(index) - this.frame.top);
+            }
+        }
+        for (const [start, step] of [[first + count, 1], [first - 1, -1]]) {
+            for (let index = start; index >= 0 && Math.abs(index - start) < ANCHOR_ROWS_AROUND; index += step) {
+                const row = this.rowAt(index);
+                if (!row) {
+                    break;
+                }
+                add(row, index, 0);
+            }
+        }
+        return rows;
     }
 
     /**
@@ -2027,6 +2193,9 @@ export class MediaGrid {
                 if (shown >= 0) {
                     const top = this.topOf(shown) - row.offset;
                     tops.set(top, (tops.get(top) ?? 0) + 1);
+                    if (anchor.inOrder) {
+                        break;
+                    }
                 }
             }
             if (found.length > 0) {

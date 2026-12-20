@@ -365,7 +365,7 @@ A launch is refused, with no job, when any of these holds:
 | No usable connection serves a role the task declares in `requiredConnections`, refused as "Add Release Group Tags cannot run: no Radarr or Sonarr is connected. Add one under Settings → Connections." | `TaskConnectionPreflight`, which `bin/run.php` asks too |
 | The task implements `WritesNfoFiles` and Allow Tabularr to Write NFO Files is off, refused as "Write NFO Files cannot run, because Allow Tabularr to Write NFO Files is off in the NFO Files section of the Settings → Scanning page.", a dry run too. Run Task shows the sentence on the tile from `setting_refusal` | `TaskNfoPreflight`, which `bin/run.php` asks too |
 | The task writes files and Library Access is read only | `WritePolicy::isReadOnly()` |
-| A target lies outside every library and work folder, and Tasks Outside Libraries is off, except the exact temp path of an SRT file that waits in Staged Files from Convert Embedded Picture Subtitles to SRT Files, for a run of Edit Subtitle Files, and the exact temp path of a copy of a video that waits in Staged Files with subtitle tracks its run wrote, for a run of Edit Subtitle Tracks in Staged Files, because Save in the Edit step writes such a file where it waits, which a Custom Folder puts outside every library. The batch run asks the processor the same through `TakesFilesOutsideLibrariesInterface` | `LibraryPathGuard`, and `WaitingSubtitleFiles::at()` and `WaitingVideoTracks::at()` for the exceptions |
+| A target lies outside every library and work folder, and Tasks Outside Libraries is off, except the exact temp path of an SRT file that waits in Staged Files from Convert Embedded Picture Subtitles to SRT Files, for a run of Edit Subtitle Files, and the exact temp path of a copy of a video that waits in Staged Files with subtitle tracks its run wrote, for a run of Edit Subtitle Tracks in Staged Files, because Save in the Edit step writes such a file where it waits, which a Custom Folder puts outside every library, and except a file that the Undo of Move Files brings back into a library. The batch run asks the processor the same through `TakesFilesOutsideLibrariesInterface` | `LibraryPathGuard`, and `WaitingSubtitleFiles::at()`, `WaitingVideoTracks::at()`, and the plan's `returning` entries for the exceptions |
 | A task that takes the files it is given out of the library, Move to Trash or Delete Title, is given a folder that holds a library, or `run_all`. Remove Release Leftover Files, which declares `removesOnlyWhatItFinds` because it takes out only the leftovers it finds among its files, is made for such a run | `TaskDefinition::refusesWholeLibraries()`, `LibraryPathGuard::pathsHoldingARoot()`, and `everyLibraryRefusal()`, which `bin/run.php` asks for `--run-all` too |
 | A target sits in a library the app may not write | `WritePolicy::verdictFor()` |
 | The folder a Copy or Move plan writes into is one the app may not write, such as a read-only library or a folder that runs programs at sign-in | `WritesIntoFolder`, asked of `WritePolicy::verdictFor()` and `AppFileBoundary::diskRefusal()` |
@@ -481,22 +481,27 @@ The moves name the video's `.trickplay` folder and its folder in `Subs` too, whi
 after the video never keeps the old name. Move Files takes a folder only to a folder on the same
 device, which `FileTransfer::mayRenameFolderInto()` answers, because a folder is only ever renamed.
 Each place that writes the moves down calls `SidecarFiles::release()` in a `finally`, so a task
-that throws in between settles the row when the video never moved and hands it to the next run
+that throws in between settles the row when the video never moved and hands it to the next pass
 when it did, and the row never waits under a worker that goes on to other jobs.
-At the start of the next run of a task that writes files, and before that run finds its files,
-`StoppedSidecarMoves` makes the moves of every row whose process is gone. A sidecar moves only
+`StoppedSidecarMoves` makes the moves of every row whose process is gone. `StoppedRenamesDuty` in the
+background runner looks for such a row at its start and every 15 seconds, reads only the database and
+whether the process runs, and queues Finish Stopped Renames, which makes the pass. A run of a task that
+writes files makes it too, before it finds its files. `OwedRenameRows::takeOver()` writes the process
+that finishes a row into it, so of two that begin at once only one does. No web request makes the pass.
+A sidecar moves only
 when its video is at the new name and no video has the old name again, and one whose new name
-another file has stays where it is. When the stopped run recorded the video's move for Undo, the
-sidecar moves are added to that run's list, so Undo brings them back with the video, and the run
-of an Undo reads that list again for each video, because its own recovery can add to it after
-Undo was launched. `StoppedMoveLibraryRows` then has the library row of the video and of each
+another file has stays where it is. The row names the run that wrote it, and `StoppedRunRecord` adds the
+sidecar moves to that run's list for Undo, so Undo brings them back with the video, and to the list
+`finished_after_stop`, which the run's Run Info shows as Finished After the Task Stopped. The run of an
+Undo reads its list again for each video, because its own recovery can add to it after Undo was launched. `StoppedMoveLibraryRows` then has the library row of the video and of each
 sidecar follow its file, keeping the item and the MediaInfo as a rename the scan finds keeps
 them, so the next library scan counts nothing as missing, and the files of a sidecar folder
 follow as the sidecars do. It leaves a file whose size or time changed to that scan, because a new
 version a task installed under a new name needs its MediaInfo read again. `StoppedMoveUpdates`
-then sends what a finished rename sends: the media servers are asked to read the folders of the
-video and its sidecars when the run asks connections to rescan, and an open Media Table replaces
-the row of each file whose library row followed.
+then sends what a finished rename sends: Sonarr or Radarr and the media servers are asked for a library
+scan of the title's folder, when the stopped run was one that asks connections to rescan, and an open
+Media Table replaces the row of each file whose library row followed. No metadata refresh is asked for.
+A row goes only after that, so a pass that is stopped itself leaves the next one to tell the connections.
 
 A run leaves out of its own files, through `StoppedSidecarMoves::leftOut()` and
 `BatchFileDiscoverer::discover()`, every file that a row another live run holds names, and each
@@ -506,27 +511,58 @@ under the old name of their video, and its log says that another run moves them.
 `StoppedSidecarMoves::wouldFinish()` names in its log each move the real run would make first,
 and leaves those sidecars out of the dry run's files too.
 
-A row stays for a later run when it cannot be finished now: a folder cannot be listed, as on a
-share that is away, a sidecar could not be moved, as a file another program holds open on Windows
-cannot, or a media manager may still rename the video of a row that a run handed over because
-Sonarr or Radarr did not answer or reported a rename this host does not see yet. The first run
-that finds this writes the time to `unfinished_since` and, unless the row only waits for the media
-manager, says in its log which sidecars wait and why. A row that stayed unfinished for 30 days is
-dropped with a warning in the run's log that names its sidecars.
+A row stays for a later attempt when it cannot be finished now: its folder is away, as with a share that
+is not connected, a file could not be moved, as one another program holds open on Windows cannot, or
+Sonarr or Radarr may still make the rename, which `UnfinishedManagerRenames` asks it about by its list of
+commands. `OwedRenameRows::waits()` writes why, how many attempts failed, and when the next one may
+begin, 30 seconds later at first and 15 minutes later at most, into the row. A row is never given up on.
+`StoppedRenamesHealthCheck` names each row that waits on Settings, Status, with the hidden folder, the
+reason, and what a person can do, and the line goes with the row. Finish Stopped Renames ends Completed
+with errors when a row has a new reason to wait, and says nothing new while the reason stays.
+
+`StoppedRenameFolders` tells a folder that is away from one that is gone. A row holds the volume of each
+folder it names, as `VolumeIdentity` reads it, so a missing folder is gone when the volume it was on
+answers without it, or when a folder beside it is there, and a folder that is there on another volume
+counts only while it holds one of the files, because the empty place of a share looks like a folder too.
+A row whose folders are gone ends with nothing to do, and so does one whose hidden folder a person
+emptied or put right by hand.
 
 Files that trade names wait in a hidden folder while the others are renamed, see
 [MEDIA_MANAGERS.md](MEDIA_MANAGERS.md), and a run can end there as well. `NameTrades` writes the
 members of a ring, each file it puts aside, and each place it gives one back to in a `name-trade` row of the
-owed work ledger before it makes the move. `StoppedNameTrades`, which `StoppedSidecarMoves` runs at the same
-place, reads from the names on the disk how far the trade came: where no file of the ring was
+owed work ledger before it makes the move. Each of these writes, and the write of a `sidecar-move` row,
+goes through `SqliteConnection::withSyncedCommits()`, because a computer that loses its power keeps the
+files where they were moved and can lose the last commits, and then nothing would know of the hidden
+folder. `StoppedNameTrades`, which `StoppedSidecarMoves` runs in the same
+pass, reads from the names on the disk how far the trade came: where no file of the ring was
 renamed yet, the one that waits goes back to its name, and otherwise the rest of the ring is
-finished on the disk and Sonarr or Radarr learns of it in its next library scan. The sidecars go
-with their videos, the library rows follow, and the hidden folder is removed. The finished moves
-are in no run's Undo list.
+finished on the disk. The sidecars go with their videos, the library rows follow all at once, the hidden
+folder is removed, and the run's list for Undo says what happened. Restore Watch History After Renames
+leaves a title alone while a trade of its files is not finished, because no server lists them yet.
+
+Every task that renames or moves files lets them trade names through `NameTrades`, with `RenameTurns`
+finding the rings. The batch engine keeps the files of a ring in one batch, through
+`KeepsFilesTogetherInterface`, claims them together with everything that goes along, and settles them
+together at the moment they landed, so a canceled run, a run with several workers, and Run Again each
+find the whole ring done or the whole ring left. Where one file of a ring cannot be renamed, `RingStop`
+names it, and every file of the ring keeps its name and says which one stopped it and why.
+
+A video waits only after everything beside it waits, and takes its new name before anything beside it
+does. No subtitle or NFO file is therefore ever at the name of a video that is not there, which matters
+because a library scan of Sonarr or Radarr that finds a video gone deletes the files it knows beside it.
+With each rename Sonarr makes, it also renames every subtitle it knows of in the series after the video that
+has the episode in the subtitle's name, which here is another file's video. What is beside the videos that get
+another number in a run of *Rename Files in Media Manager* therefore waits until Sonarr has renamed its video,
+and in a trade until Sonarr has renamed the last one.
+A library scan of Tabularr leaves the files of an unfinished trade as they are, see
+[LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md#files-that-trade-names-are-left-as-they-are).
 
 `FileTransfer::isThere()` reads those names. An NFS client keeps showing the old name of a file for more
 than a minute after a process was killed in the middle of the rename, and finds the file at both names,
-while a listing of the folder is right at once, so a name counts only while the folder lists it.
+while a listing of the folder is right at once, so a name counts only while the folder lists it. Undo,
+Restore File Version, the restore of a backup copy, Record Trash Moves, and Accept and Reject of a staged
+output call `FileTransfer::forgetFormerName()` for the two ends of a move that an earlier run may have been
+stopped in, before they decide by what is at either path.
 
 A claim is a mark on the run's own list row, so each such file is in the run's list while the
 claim holds it. A file the run lists, by its library ID or its path, takes the mark on its own
@@ -541,6 +577,18 @@ move along against the plain claims of five other workers.
 `ProcessState::recordProtected()` counts the skips by policy. `TaskRunSummary` names each policy
 beside its count, and a run that got at nothing because its files are protected says so. The
 first read costs one query per run and one hash read per file.
+
+### The records of renamed files
+
+What Sonarr, Radarr, or Lidarr records for a file is written down as a `file-record` row of the owed work
+ledger before a task renames the file, and the same run gives the record back, see
+[MEDIA_MANAGERS.md](MEDIA_MANAGERS.md#files-tabularr-renames-keep-their-records). A row that a run leaves, because
+the run was stopped or the media manager did not answer, is finished by `StoppedFileRecords`, which Finish
+Stopped Renames runs after the trades and the sidecar moves, so every file has its name by then.
+`StoppedRenamesDuty` finds such a row as it finds the others, `OwedRenameRows` holds the tries and the time of
+the next one, and `StoppedNameTrades` tells the row the name each file of a stopped trade ended with.
+The row asks the manager for a library scan of the title first, because the manager may not know the new
+names yet.
 
 ### A file that moves before the run reaches it
 
@@ -604,7 +652,7 @@ different scan action behind a running one.
 | `task_conflict` | A task that conflicts with this one is running |
 | `active_count` | Another run of this task is active and `allowDuplicateWhileRunning` is off |
 | `parallel_limit` | The task's running count reached its `parallelLimit` |
-| `global_worker_cap` | `tasks.max_parallel_workers` workers are already running |
+| `global_worker_cap` | `tasks.max_parallel_workers` workers are already running, or the memory holds no more runs, see [Background tasks on a server with little memory](#background-tasks-on-a-server-with-little-memory) |
 | `not_before` | The launch is delayed through `launchDelayed()`, by at most `TASK_LAUNCH_DELAY_LIMIT_SECONDS`, a day. A wait farther ahead was set while the clock ran ahead, and the queue starts the job. Until its start the run shows nowhere that shows what runs now, see [A run that waits for its start time](#a-run-that-waits-for-its-start-time) |
 
 A system task's `TaskDefinition` declares its conflicts in `conflictsWith`, and the registry
@@ -1075,6 +1123,54 @@ job's live log, which the worker and its children wrote, into `runtime.job_logs`
 the live log. Only the call whose terminal write won keeps it, so a stop that lost the race
 to the worker's own finish keeps no second copy. The orphan reconciler keeps the log of a run
 whose worker died in the same way.
+
+## Background tasks on a server with little memory
+
+Five tasks run beside every other one, so that a task a person starts never waits for them: Read
+Detailed MediaInfo, Read New Subtitles, Read Audio for Subtitle Checks, Rebuild Episode Matches,
+and Save Posters, which `TaskRegistry::keysBesideEveryTask()` names. They take no place under
+`tasks.max_parallel_workers`. On a server whose memory holds one run, two runs side by side can use
+up the memory, and then Linux ends the web server or a worker, so there the five wait while another
+run works.
+
+`BackgroundTaskRoom` gives the one answer. `QueuedJobGate` asks it for every queued run,
+`TaskHandler::launch()` for every launch, the duties that start the tasks and the schedule of Read
+Detailed MediaInfo before they launch, and the tasks themselves between two files.
+
+| Question | Answer |
+|---|---|
+| How many runs does the memory hold? | `AutomaticSettings::tasksTheMemoryHolds()`: the memory, or the limit of the container or the service where one is set, less 512 MB, in shares of 384 MB, and at least one. The Automatic value of Max Parallel Workers is held to the same figure. 1 GB holds one run, 2 GB three, and 4 GB eight |
+| When does one of the five start beside other runs? | While fewer runs work than the memory holds and 384 MB are free now. The free memory counts too, because a large run can hold twice its share and other programs use the same memory. With no other run at work it always starts |
+| When does one that works end? | Between two files or batches: when the runs at work leave no place for it, when a run waits in the queue on a server that holds one, and when less than 128 MB are free beside another run. It keeps what it read and says that it paused. The read of a film's audio, which takes minutes, goes on to its end unless less than 128 MB are free |
+| What does Max Parallel Workers set by hand change? | Nothing for the five. It covers the tasks it always covered, and the memory goes on deciding the five |
+| What when the memory cannot be read? | The five start as on a server with room |
+
+A run a person started of one of the five is a run as any other a person starts. It waits for a
+place, it holds its place under Max Parallel Workers where the memory holds no more runs than that,
+and it ends for no other run. A server whose memory holds more runs starts it beside them.
+
+A run that Tabularr starts by itself and that has no room makes no job, so it has no card, no row in
+the history, and no skipped run. Its duty asks again at its next look, and the schedule of Read
+Detailed MediaInfo asks again after a minute while its row on the System Schedules page says
+"Waits until another task leaves enough memory for it." A run that already waits in the queue for
+the end of [the startup wait](#the-startup-wait) has its start moved, so it keeps no card either.
+
+`BackgroundTaskTurns` keeps which of the five waits and since when, in
+`background-task-turns.json` under the runtime directory, which the background runner and the
+workers both read. A server with room never writes it. No task waits for ever:
+
+- Where another of the five waits, the one at work ends after 5 minutes, and the one that waited
+  longest goes next.
+- A task that waited an hour has a turn of 5 minutes beside the runs at work, at once while 256 MB
+  are free. With less free, its turn comes when the runs at work end, and until then no run that
+  Tabularr, a schedule, or a trigger starts begins. A run a person starts always begins.
+- A check a person waits for, as in Sync to Audio, goes before the other four, and its run starts
+  beside the runs at work while 256 MB are free.
+
+No run waits for one of the five, so a wait never holds what it waits for. Sync Subtitle Files reads
+the audio it needs in its own run, and Read Detailed MediaInfo and Run Again reads each file itself.
+Only the Sync to Audio panel waits for a run of the five, and it is a page, which holds no memory of
+a run.
 
 ## Queue drain and recovery
 
@@ -2139,6 +2235,7 @@ unchanged, so it queues nothing while its run waits, as it queues nothing while 
 | `SavePostersDuty` | Save Posters | Yes, after a first scan it fetches the poster of every title, except when a person started the scan or the Get Latest run that fetched one of the titles |
 | `WatchPutBackDuty` | Restore Watch History After Renames | No, it finishes a person's rename that a stop left, on the files it renamed, and puts back the marks a media server still owes once that server lists the renamed files |
 | `OwedTrashRecordDuty` | Record Trash Moves | No, it reads only the database and records the moves of a stopped run |
+| `StoppedRenamesDuty` | Finish Stopped Renames | No, it reads only the database, and a video in a hidden folder is missing everywhere until the task gave it a name |
 | `ConnectionDataClearDuty` | Clear Connection Data | No, it finishes a person's removal of a connection, whose data the pages show until it ends |
 | `FinishMediaServerReadsDuty` | Finish Media Server Reads | Yes for a run of files alone, because the files a scan left waiting can be most of a library after its first scan and a restart finds every read that fell due while Tabularr was down; no for a series read, which falls due at the time a person's Set Episode Order set |
 | `SchedulingDuty` | A schedule's task | No, a schedule's time is a person's choice: a schedule missed while Tabularr was down waits `SCHEDULE_MISSED_CATCHUP_DELAY_SECONDS`, an hour, but one due after the runner started, or in the `SCHEDULE_MISSED_GRACE_SECONDS` before it, fifteen minutes, runs at once, so a restart just after a schedule's time starts its task in the first minutes |
@@ -2513,6 +2610,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Find Unrecorded Trash Files](../site/content/manual/system-tasks/find-unrecorded-trash-files.md) | `find-unrecorded-trash-files` | `ee46c31f` | `FindUnrecordedTrashSystemTask` |
 | [Finish Media Server Reads](../site/content/manual/system-tasks/finish-media-server-reads.md) | `finish-media-server-reads` | `aaae34bd` | `FinishMediaServerReadsSystemTask` |
 | [Finish Restores](../site/content/manual/system-tasks/finish-restores.md) | `finish-restores` | `8e1ef84d` | `FinishRestoresSystemTask` |
+| [Finish Stopped Renames](../site/content/manual/system-tasks/finish-stopped-renames.md) | `finish-stopped-renames` | `c5a94e17` | `FinishStoppedRenamesSystemTask` |
 | [Get Latest from All Emby Libraries](../site/content/manual/system-tasks/get-latest-from-all-emby-libraries.md) | `get-latest-from-all-emby-libraries` | `17fdcb5c` | `MediaServerSyncSystemTask` |
 | [Get Latest from All Jellyfin Libraries](../site/content/manual/system-tasks/get-latest-from-all-jellyfin-libraries.md) | `get-latest-from-all-jellyfin-libraries` | `506e6fc9` | `MediaServerSyncSystemTask` |
 | [Get Latest from All Plex Libraries](../site/content/manual/system-tasks/get-latest-from-all-plex-libraries.md) | `get-latest-from-all-plex-libraries` | `e2c0a608` | `MediaServerSyncSystemTask` |

@@ -111,7 +111,7 @@ final class SubtitleStepSpeechViewTest extends TestCase
         $wait = self::nodes($html, '//*[@data-step-pending]//*[@data-speech-wait-text]');
         self::assertCount(1, $wait);
         $text = $wait[0];
-        self::assertSame('The check waits for its turn, because Tabularr reads the audio of one video at a time and never during a library scan.', trim($text->textContent));
+        self::assertSame('The check waits for its turn, because Tabularr reads the audio of one video at a time, never during a library scan, and only while there is enough memory for it.', trim($text->textContent));
         self::assertSame('Tabularr is reading the audio of the video, which can take a few minutes for a long video.', $text->getAttribute('data-speech-reading-text'));
         self::assertStringNotContainsString('Tabularr is checking the subtitle', $html);
         self::assertCount(1, self::nodes($html, '//*[@data-step-pending]//*[@data-speech-read-progress]'));

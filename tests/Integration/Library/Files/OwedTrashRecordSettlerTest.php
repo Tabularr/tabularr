@@ -6,6 +6,7 @@ namespace Tests\Integration\Library\Files;
 
 use App\Config\Config;
 use App\Config\Model\LibraryPath;
+use App\Core\Files\FileTransfer;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
@@ -43,6 +44,7 @@ final class OwedTrashRecordSettlerTest extends LibraryMutationDatabaseTest
     private array $putBack = [];
     private bool $putBackFails = false;
     private ?FakeTempFileRegistry $ledger = null;
+    private ?FileTransfer $transfer = null;
 
     protected function setUp(): void
     {
@@ -69,6 +71,23 @@ final class OwedTrashRecordSettlerTest extends LibraryMutationDatabaseTest
         self::assertSame([['deleted_reason' => 'trashed']], $this->rows('SELECT deleted_reason FROM media_files WHERE id = 1'));
         self::assertSame([['trashed_path' => $copy, 'deleted_at' => null]], $this->rows('SELECT trashed_path, deleted_at FROM media_file_trash_entries WHERE media_file_id = 1'));
         self::assertSame([], $this->rows('SELECT id FROM owed_trash_records'));
+        self::assertFileExists($copy);
+    }
+
+    /** A share shows the file at the name it left for a minute after the run was killed in the move. */
+    public function testAFileAShareStillShowsAtTheNameItLeftIsRecordedAsTrashed(): void
+    {
+        $source = $this->library . '/Show/Season 01/e1.mkv';
+        $copy = $this->trash . '/MoveToTrash/Show/Season 01/e1.mkv.trashed';
+        $this->owe($copy, $source);
+        file_put_contents($copy, 'bytes');
+        $transfer = FileTransferFactory::showingFormerNames();
+        $transfer->show($source, $copy);
+        $this->transfer = $transfer;
+
+        self::assertSame(OwedTrashSettlement::RecordedFile, $this->settle());
+
+        self::assertSame([['deleted_reason' => 'trashed']], $this->rows('SELECT deleted_reason FROM media_files WHERE id = 1'));
         self::assertFileExists($copy);
     }
 
@@ -489,7 +508,7 @@ final class OwedTrashRecordSettlerTest extends LibraryMutationDatabaseTest
             $mover,
             $handler,
             $this->logger,
-            FileTransferFactory::scriptedSource($this->ledger ?? new FakeTempFileRegistry()),
+            $this->transfer ?? FileTransferFactory::scriptedSource($this->ledger ?? new FakeTempFileRegistry()),
         );
     }
 }

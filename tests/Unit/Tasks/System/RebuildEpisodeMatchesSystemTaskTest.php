@@ -24,6 +24,7 @@ use App\Tasks\System\RebuildEpisodeMatchesSystemTask;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\LibraryMutationDatabaseTest;
 use Tests\Support\SystemTaskLines;
+use Tests\Support\Tasks\FixedBackgroundRoom;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
@@ -50,9 +51,12 @@ final class RebuildEpisodeMatchesSystemTaskTest extends LibraryMutationDatabaseT
 
     private bool $cancel = false;
 
+    private FixedBackgroundRoom $room;
+
     protected function setUp(): void
     {
         parent::setUp();
+        $this->room = new FixedBackgroundRoom();
         $this->scanning = static fn(int $look): bool => false;
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr-1', 'Sonarr', 'sonarr'), (3, 'tmdb-3', 'TMDB', 'themoviedb')");
         foreach ([1, 2, 3] as $title) {
@@ -145,6 +149,21 @@ final class RebuildEpisodeMatchesSystemTaskTest extends LibraryMutationDatabaseT
         $rest = $this->runTask(new EpisodeMapBuilder($this->repository()), 1);
         self::assertSame('The changes reach 6 matches.', $rest->message);
         self::assertSame(['Matching 2 series again.', 'Matching the series again.', 'Matching the series again.'], $this->lines, 'The next run starts at the first series the last one left.');
+    }
+
+    /** On a server whose memory holds one run, a run ends for another task and the next takes up the rest. */
+    public function testAnotherTaskThatNeedsTheMemoryEndsTheRunAndTheNextRunGoesOnWhereItEnded(): void
+    {
+        $this->exec("UPDATE metadataprovider_titles SET episode_map_key = 'older'");
+        $this->room->endsAfter = 1;
+
+        $paused = $this->runTask(new EpisodeMapBuilder($this->repository()), 1);
+
+        self::assertSame('Paused to leave memory for another task. The next run goes on by itself once there is room. The changes reach 3 matches.', $paused->message);
+        self::assertSame([2, 3], $this->repository()->seriesMatchedBefore('v' . EpisodeMapBuilder::VERSION . ':', 0, 10)->getValue());
+
+        $this->room->endsAfter = -1;
+        self::assertSame('The changes reach 6 matches.', $this->runTask(new EpisodeMapBuilder($this->repository()), 1)->message);
     }
 
     public function testStopEndsTheRunBeforeTheNextStep(): void
@@ -242,6 +261,7 @@ final class RebuildEpisodeMatchesSystemTaskTest extends LibraryMutationDatabaseT
             $builder,
             $this->mergeService($builder),
             $scans,
+            $this->room,
             new TaskDeadline(new SettableMonotonicClock()),
             self::createStub(ChangedRowsAnnouncer::class),
             $mercure,

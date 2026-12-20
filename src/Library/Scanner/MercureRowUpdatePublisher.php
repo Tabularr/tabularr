@@ -168,13 +168,13 @@ class MercureRowUpdatePublisher implements RowUpdatePublisher
     }
 
     #[\Override]
-    public function publishFileRemoved(int $mediaFileId): void
+    public function publishFileRemoved(int $mediaFileId, ?string $leftFolder = null): void
     {
         if ($mediaFileId < 1) {
             return;
         }
 
-        $this->publishRowMutation(RowMutationEvent::remove($mediaFileId, $this->scanJobId));
+        $this->publishRowMutation(RowMutationEvent::remove($mediaFileId, $this->scanJobId)->ofRun(null, $leftFolder));
 
         $this->maybeFlush();
     }

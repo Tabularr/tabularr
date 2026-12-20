@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Tests\Unit\Library\Rename;
 
 use App\Core\Files\TempDirectoryNames;
+use App\Core\Files\TransferOptions;
 use App\Core\Models\Result;
 use App\Library\Rename\HeldSidecars;
+use App\Library\Rename\NameTradeEnd;
 use App\Library\Rename\NameTradeMember;
 use App\Library\Rename\NameTrades;
 use App\Library\Rename\OwedNameTrade;
+use App\Library\Rename\SidecarMove;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\FileTransferFactory;
@@ -63,6 +66,28 @@ final class NameTradesTest extends TestCase
         sort($this->renamed);
         self::assertSame(array_map(static fn(int $number): string => 'video ' . $number, $byManager), $this->renamed, 'the media manager renames each file once, and its own bytes');
         self::assertSame(0, $this->owed->count(), 'the row goes once every file has its name');
+    }
+
+    /**
+     * A computer that loses its power keeps the files where they were moved and can lose the last commits,
+     * and without the row nothing knows of the hidden folder. A commit synced to the disk is `synchronous = FULL`.
+     */
+    #[DataProvider('rings')]
+    public function testWhatAFileMoveNeedsIsOnTheDiskBeforeTheFileMoves(int $count, ?int $byApp): void
+    {
+        self::assertTrue($this->owed->db->exec('PRAGMA main.synchronous = NORMAL'));
+        self::assertTrue($this->owed->db->exec('CREATE TEMP TABLE seen_level (level INTEGER, written TEXT)'));
+        foreach (['INSERT', 'UPDATE'] as $write) {
+            self::assertTrue($this->owed->db->exec("CREATE TEMP TRIGGER level_of_{$write} AFTER {$write} ON main.scan_owed_work_items WHEN json_extract(NEW.detail, '$.ended') IS NULL
+                BEGIN INSERT INTO seen_level SELECT synchronous, '{$write}' FROM pragma_synchronous; END"));
+        }
+
+        $this->carryOut($this->owed->trades(), $this->ring($count, $byApp));
+
+        $this->assertTraded($count, true);
+        self::assertGreaterThan(1, (int) $this->owed->db->querySingle('SELECT count(*) FROM seen_level'));
+        self::assertSame(0, (int) $this->owed->db->querySingle('SELECT count(*) FROM seen_level WHERE level <> 2'));
+        self::assertSame(1, (int) $this->owed->db->querySingle('PRAGMA main.synchronous'));
     }
 
     /** @return iterable<string, array{int, int|null, int}> */
@@ -239,8 +264,7 @@ final class NameTradesTest extends TestCase
 
         self::assertTrue($end->isSuccess());
         self::assertNull($end->getValue()->failure);
-        // The media manager's stand-in moved what is beside the first file itself, once it was back at its old name.
-        self::assertSame([0, 4, 4], array_map(static fn(array $moves): int => count(array_filter($moves, static fn(\App\Library\Rename\SidecarMove $move): bool => $move->oldPath !== $move->newPath)), $end->getValue()->sidecars));
+        self::assertSame([4, 4, 4], array_map(static fn(array $moves): int => count(array_filter($moves, static fn(\App\Library\Rename\SidecarMove $move): bool => $move->oldPath !== $move->newPath)), $end->getValue()->sidecars));
         self::assertFalse($held->holds($this->path(1)));
         $this->assertTraded(3, true);
         self::assertSame(0, $this->owed->count());
@@ -298,6 +322,208 @@ final class NameTradesTest extends TestCase
         rename($this->folder . ' away', $this->folder);
         self::assertTrue($this->owed->trades()->finish($this->waiting()[0])->finished);
         $this->assertTraded(2, false);
+    }
+
+    /** Every file beside a video that the caller names moves as it says, and none that it does not name. */
+    public function testAMemberThatNamesItsFilesTakesTheseAlone(): void
+    {
+        foreach (['E01.mkv', 'E01.en.srt', 'E01.nfo', 'E02.mkv', 'E02.en.srt', 'E02.nfo'] as $name) {
+            file_put_contents($this->folder . '/' . $name, $name);
+        }
+        $named = static fn(string $folder, int $from, int $to): array => [new SidecarMove("$folder/E0$from.en.srt", "$folder/E0$to.eng.srt")];
+        $members = [
+            new NameTradeMember($this->path(1), $this->path(2), true, $named($this->folder, 1, 2)),
+            new NameTradeMember($this->path(2), $this->path(1), true, $named($this->folder, 2, 1)),
+        ];
+
+        $end = $this->owed->trades()->carryOut($members, function (int $place) use ($members): Result {
+            self::assertFileDoesNotExist($members[$place]->beside[0]->oldPath ?? '', 'What goes along left the name before its video does.');
+            rename($members[$place]->oldPath, $members[$place]->newPath);
+
+            return Result::success();
+        })->getValue();
+
+        self::assertEquals([$members[0]->beside, $members[1]->beside], $end->sidecars);
+        self::assertSame(
+            ['E01.eng.srt' => 'E02.en.srt', 'E01.mkv' => 'E02.mkv', 'E01.nfo' => 'E01.nfo', 'E02.eng.srt' => 'E01.en.srt', 'E02.mkv' => 'E01.mkv', 'E02.nfo' => 'E02.nfo'],
+            $this->contents(),
+        );
+    }
+
+    /** @return iterable<string, array{int, int}> */
+    public static function stopsOfTabularr(): iterable
+    {
+        // The first file and the two files beside it go aside and back, and of each other file the two beside it do. Folders are not counted.
+        foreach ([2 => 11, 3 => 16] as $count => $made) {
+            for ($moves = 1; $moves < $made; $moves++) {
+                yield $count . ' files, stopped after move ' . $moves => [$count, $moves];
+            }
+        }
+    }
+
+    /** A trade whose files Tabularr renames, as a rename by a person's plan is, leaves no file beside another video at any stop. */
+    #[DataProvider('stopsOfTabularr')]
+    public function testATradeThatTabularrMakesAloneIsFinishedAfterAStopAtAnyMove(int $count, int $moves): void
+    {
+        $members = $this->named($this->ring($count));
+        $transfer = FileTransferFactory::stoppingAfterMoves($moves);
+        $stopped = false;
+        try {
+            self::assertTrue($this->owed->trades($transfer)->carryOut($members, static fn(int $place): Result => $transfer->rename($members[$place]->oldPath, $members[$place]->newPath))->isSuccess());
+            // @phpstan-ignore catch.swallowedException (the throw stands in for a process that ends at this step)
+        } catch (\RuntimeException) {
+            $stopped = true;
+        }
+        self::assertTrue($stopped);
+
+        $end = $this->owed->trades()->finish($this->waiting()[0]);
+
+        self::assertTrue($end->finished);
+        $traded = $end->at[0] !== $members[0]->oldPath;
+        $this->assertTraded($count, $traded);
+        foreach ($traded ? $members : [] as $place => $member) {
+            self::assertEqualsCanonicalizing($member->beside, $end->sidecars[$place], 'the library hears of every file that went along');
+        }
+    }
+
+    /** A subtitle another program has open stays with its video, so no video takes a name beside it. */
+    public function testAFileBesideAVideoThatCannotMoveLeavesEveryName(): void
+    {
+        $members = $this->named($this->ring(2));
+        $transfer = FileTransferFactory::refusingToRenameFrom($this->folder . '/E02.en.srt');
+
+        $end = $this->owed->trades($transfer)->carryOut($members, static fn(int $place): Result => $transfer->rename($members[$place]->oldPath, $members[$place]->newPath))->getValue();
+
+        self::assertNotNull($end->failure);
+        self::assertTrue($end->finished);
+        $this->assertTraded(2, false);
+    }
+
+    /**
+     * The members with the files beside each one named, as a task that makes the whole trade itself names them.
+     *
+     * @param non-empty-list<NameTradeMember> $members
+     * @return non-empty-list<NameTradeMember>
+     */
+    private function named(array $members): array
+    {
+        return array_map(static function (NameTradeMember $member): NameTradeMember {
+            $sidecars = FileTransferFactory::sidecarFiles();
+
+            return new NameTradeMember($member->oldPath, $member->newPath, true, [
+                ...$sidecars->planTo($member->oldPath, $member->newPath)->getValue(),
+                ...$sidecars->folderMoves($member->oldPath, $member->newPath),
+            ]);
+        }, $members);
+    }
+
+    /** @return iterable<string, array{int}> */
+    public static function copies(): iterable
+    {
+        for ($stop = 0; $stop <= 4; $stop++) {
+            yield $stop === 0 ? 'a run that goes to its end' : 'a run stopped in copy ' . $stop => [$stop];
+        }
+    }
+
+    /** Two season folders can be on two disks, where a stop leaves the copy and its source. */
+    #[DataProvider('copies')]
+    public function testFilesTradeNamesBetweenTwoDisks(int $stopInCopy): void
+    {
+        $folders = [1 => $this->folder, 2 => dirname($this->folder) . '/Season 02'];
+        mkdir($folders[2]);
+        $members = [];
+        foreach ([1 => 2, 2 => 1] as $from => $to) {
+            $old = $folders[$from] . "/E0$from";
+            $new = $folders[$to] . "/E0$to";
+            // Both files hold the same bytes and have the same time, so only the ledger tells them apart.
+            file_put_contents($old . '.mkv', 'the same bytes');
+            touch($old . '.mkv', 1_700_000_000);
+            file_put_contents($old . '.srt', 'subtitle ' . $from);
+            $members[] = new NameTradeMember($old . '.mkv', $new . '.mkv', true, [new SidecarMove($old . '.srt', $new . '.srt')]);
+        }
+        $disks = static fn(string $a, string $b): bool => str_contains($a, 'Season 01') === str_contains($b, 'Season 01');
+        $transfer = FileTransferFactory::onDisks($disks, $stopInCopy);
+        $landed = false;
+        $stopped = false;
+        try {
+            $carried = $this->owed->trades($transfer)->carryOut($members, static fn(int $place): Result => $transfer->move($members[$place]->oldPath, $members[$place]->newPath, new TransferOptions(preserveMtime: true)), landed: static function () use (&$landed): void {
+                $landed = true;
+            });
+            self::assertTrue($carried->isSuccess());
+            // @phpstan-ignore catch.swallowedException (the throw stands in for a process that ends at this step)
+        } catch (\RuntimeException) {
+            $stopped = true;
+        }
+        self::assertSame($stopInCopy > 0, $stopped);
+        self::assertTrue($landed, 'a copy that fails leaves the trade able to end, so the library hears of it at once');
+        foreach ($this->waiting() as $trade) {
+            self::assertTrue($this->owed->trades(FileTransferFactory::onDisks($disks))->finish($trade)->finished);
+        }
+
+        self::assertSame(['E02.mkv', 'E02.srt'], $this->namesIn($folders[2]));
+        self::assertSame(['E01.mkv', 'E01.srt'], $this->namesIn($folders[1]));
+        self::assertSame('subtitle 2', file_get_contents($folders[1] . '/E01.srt'));
+        self::assertSame('subtitle 1', file_get_contents($folders[2] . '/E02.srt'));
+    }
+
+    /** The row outlives the last rename until the library lists every file where it is. */
+    public function testATradeStaysWrittenDownUntilItsCallerIsDoneWithIt(): void
+    {
+        $members = $this->ring(3, 1);
+        $rowsWhenLanded = null;
+        $carried = $this->owed->trades()->carryOut($members, fn(int $place): Result => $this->managerRenames($members[$place]), landed: function (NameTradeEnd $end) use (&$rowsWhenLanded): void {
+            $rowsWhenLanded = array_map(static fn(OwedNameTrade $row): array => $row->ended->at ?? [], $this->waiting());
+            self::assertTrue($end->finished);
+        });
+
+        self::assertTrue($carried->isSuccess());
+        self::assertSame([[$this->path(2), $this->path(3), $this->path(1)]], $rowsWhenLanded);
+        self::assertSame(0, $this->owed->count());
+    }
+
+    public function testATradeWhoseCallerStoppedSaysWhereItsFilesAre(): void
+    {
+        $members = $this->ring(2, 1);
+        $this->owed->process->beginRun(41, true);
+        $stopped = '';
+        try {
+            $carried = $this->owed->trades()->carryOut($members, fn(int $place): Result => $this->managerRenames($members[$place]), landed: static function (): never {
+                // @phpstan-ignore throw.outsideBootstrap (the throw stands in for a process that ends at this step)
+                throw new \RuntimeException('The run stopped.');
+            });
+            self::assertTrue($carried->isFailure());
+            // @phpstan-ignore catch.swallowedException (the throw stands in for a process that ends at this step)
+        } catch (\RuntimeException $stop) {
+            $stopped = $stop->getMessage();
+        }
+        self::assertSame('The run stopped.', $stopped, 'The stop goes on to the caller.');
+        $waiting = $this->waiting();
+        self::assertCount(1, $waiting);
+        self::assertSame(41, $waiting[0]->note->jobId);
+
+        $end = $this->owed->trades()->finish($waiting[0]);
+
+        self::assertTrue($end->finished);
+        self::assertSame([$this->path(2), $this->path(1)], $end->at);
+        self::assertContains($this->folder . '/E01.en.srt', array_map(static fn(SidecarMove $move): string => $move->oldPath, $end->sidecars[0]));
+        $this->assertTraded(2, true);
+    }
+
+    /** @return array<string, string> */
+    private function contents(): array
+    {
+        $contents = [];
+        foreach ($this->namesIn($this->folder) as $name) {
+            $contents[$name] = (string) file_get_contents($this->folder . '/' . $name);
+        }
+
+        return $contents;
+    }
+
+    /** @return list<string> */
+    private function namesIn(string $folder): array
+    {
+        return array_values(array_map(strval(...), array_diff((array) scandir($folder), ['.', '..'])));
     }
 
     /** @param list<int> $numbers */

@@ -26,7 +26,14 @@ vi.mock("app/presets", () => ({collectFilterParams: () => new URLSearchParams("v
 vi.mock("app/table-layout", () => ({fetchTableIfScanningOverlayShown: () => false, fetchTableIfRowsArrivedUnderEmptyOverlay: () => false}));
 vi.mock("app/row-selection", () => ({syncMasterCheckbox: vi.fn()}));
 
+const removeRows = vi.fn();
+vi.mock("app/grid-removal", async (importOriginal) => ({...await importOriginal(), removeRows: (/** @type {any[]} */ ...args) => removeRows(...args)}));
+/** The runs whose totals the folder rows show. @type {Set<number>} */
+const shownRuns = new Set();
+vi.mock("app/folder-task-totals", () => ({runShowsFolderTotals: (/** @type {number} */ run) => shownRuns.has(run)}));
+
 const {requestJson} = await import("app/json-request");
+const {resetGridPendingForTests, settleRun} = await import("app/grid-pending");
 const {appState} = await import("app/state");
 const {applyRowStatus, laneRowForFile, laneStateByFileId} = await import("app/row-status");
 const {carryGridFilterMatch, handleRowMutation, initGridRowMutations, refreshActiveTaskResultRows} = await import("app/row-mutation");
@@ -53,6 +60,9 @@ function fakeGrid(total, visible) {
             yield* rows;
         },
         reload: vi.fn(),
+        pending: new Map(),
+        setPending: vi.fn(),
+        signal: new AbortController().signal,
         refreshRows: vi.fn(),
         replaceRow: vi.fn((/** @type {any} */ row) => {
             const index = rows.findIndex((held) => held.id === row.id);
@@ -72,6 +82,9 @@ const answer = (id, attrs = {}) => ({ok: true, status: 200, message: "", data: {
 beforeEach(() => {
     vi.useFakeTimers();
     vi.mocked(requestJson).mockReset();
+    removeRows.mockClear();
+    shownRuns.clear();
+    resetGridPendingForTests();
     appState.selectedRowIds.clear();
     appState.selectedFileIdToPath.clear();
     laneStateByFileId.clear();
@@ -154,11 +167,19 @@ describe("live updates on the grid", () => {
         expect(grid.reload).toHaveBeenCalledTimes(1);
     });
 
-    it("reloads for rows that come or go, keeping a context menu's row in place", async () => {
+    it("keeps the place for rows that come as for rows that go, with one change of the table", async () => {
+        grid = fakeGrid(100, 20);
+        handleRowMutation({action: "insert", media_file_id: 2000, media_file_ids: [], old_media_file_id: null});
+        await vi.advanceTimersByTimeAsync(150);
+        expect(grid.reload).not.toHaveBeenCalled();
+        expect(removeRows).toHaveBeenCalledTimes(1);
+        expect(removeRows).toHaveBeenCalledWith(grid, {files: [], folders: new Set()});
+    });
+
+    it("reloads for a row that goes without a word of its folder, keeping a context menu's row in place", async () => {
         grid = fakeGrid(100, 20);
         grid.focusedId = "1004";
         document.body.innerHTML = "<div class=\"ctx-menu\"></div>";
-        handleRowMutation({action: "insert", media_file_id: 2000, media_file_ids: [], old_media_file_id: null});
         handleRowMutation({action: "remove", media_file_id: 1001, media_file_ids: [], old_media_file_id: null});
         await vi.advanceTimersByTimeAsync(150);
         expect(grid.reload).toHaveBeenCalledTimes(1);
@@ -172,7 +193,7 @@ describe("live updates on the grid", () => {
         handleRowMutation({action: "insert_many", media_file_id: 0, media_file_ids: added, old_media_file_id: null});
         await vi.advanceTimersByTimeAsync(150);
         expect(requestJson).not.toHaveBeenCalled();
-        expect(grid.reload).toHaveBeenCalledTimes(1);
+        expect(removeRows).toHaveBeenCalledTimes(1);
 
         initGridRowMutations();
         binders.forEach((bind) => bind(grid));
@@ -327,6 +348,90 @@ describe("live updates on a list grid", () => {
         handleRowMutation({action: "insert", media_file_id: 5001, media_file_ids: [], old_media_file_id: null});
         await vi.advanceTimersByTimeAsync(150);
         expect(grid.reload).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("files that left their folder", () => {
+    /** A file that a run took out of /m/A, to `arrived` or out of every library. */
+    const leave = (/** @type {number} */ id, /** @type {{run?: number, arrived?: string}} */ {run = 41, arrived = ""} = {}) => handleRowMutation(arrived === ""
+        ? {action: "remove", media_file_id: id, media_file_ids: [], old_media_file_id: null, task_job_id: run, left_folder: "/m/A", new_folder: null}
+        : {action: "add_remove", media_file_id: id + 5000, media_file_ids: [], old_media_file_id: id, task_job_id: run, left_folder: "/m/A", new_folder: arrived});
+
+    /** What the one change that took rows out names. */
+    const taken = () => {
+        expect(removeRows).toHaveBeenCalledTimes(1);
+        const {files, folders} = removeRows.mock.calls[0][1];
+
+        return {files: [...files].map(String).sort(), folders: [...folders].sort()};
+    };
+
+    function folderGrid() {
+        const fake = /** @type {any} */ (fakeGrid(10, 10));
+        fake.rows.unshift({id: "/m/A", kind: "folder", attrs: {}, cells: []});
+
+        return fake;
+    }
+
+    it("keeps the folder until the run ends while its row shows how far the run is, and takes the files' rows out", async () => {
+        grid = folderGrid();
+        shownRuns.add(41);
+        leave(1000);
+        leave(1001, {arrived: "/m/B"});
+        await vi.advanceTimersByTimeAsync(150);
+        expect(grid.setPending).toHaveBeenCalledWith([["1000", {remove: true}], ["1001", {remove: true}]]);
+        expect(grid.reload).not.toHaveBeenCalled();
+        expect(removeRows).not.toHaveBeenCalled();
+
+        settleRun(41);
+        expect(taken().folders).toEqual(["/m/A", "/m/B"]);
+    });
+
+    it("waits with every later change of a run that waits, also of a folder the grid does not hold", async () => {
+        grid = folderGrid();
+        shownRuns.add(41);
+        leave(1000);
+        await vi.advanceTimersByTimeAsync(150);
+        handleRowMutation({action: "remove", media_file_id: 9000, media_file_ids: [], old_media_file_id: null, task_job_id: 41, left_folder: "/m/Z", new_folder: null});
+        await vi.advanceTimersByTimeAsync(150);
+        expect(removeRows).not.toHaveBeenCalled();
+        settleRun(41);
+        expect(taken().folders).toEqual(["/m/A", "/m/Z"]);
+    });
+
+    it("takes the folder out at once for a run that shows no total, and for a library scan", async () => {
+        grid = folderGrid();
+        leave(1000);
+        leave(1001, {run: 0});
+        await vi.advanceTimersByTimeAsync(150);
+        expect(taken()).toEqual({files: ["1000", "1001"], folders: ["/m/A"]});
+        expect(grid.reload).not.toHaveBeenCalled();
+    });
+
+    it("shows what a run brings at once on a table that holds none of the folders it empties", async () => {
+        grid = fakeGrid(10, 10);
+        shownRuns.add(41);
+        leave(9000, {arrived: "/m/B"});
+        await vi.advanceTimersByTimeAsync(150);
+        expect(taken()).toEqual({files: ["9000"], folders: ["/m/A", "/m/B"]});
+    });
+
+    it("tells the media panel the folders that files left, with the folders above them", async () => {
+        grid = folderGrid();
+        const heard = vi.fn();
+        document.addEventListener("media-rows-redrawn", heard);
+        leave(1000, {arrived: "/m/B"});
+        await vi.advanceTimersByTimeAsync(150);
+        document.removeEventListener("media-rows-redrawn", heard);
+        expect([...heard.mock.calls[0][0].detail.leftFolders]).toEqual(["/m/A", "/m"]);
+    });
+
+    it("has the tree list the folders of a move again, and no reload", async () => {
+        grid = folderGrid();
+        grid.listMode = true;
+        leave(1000, {arrived: "/m/B"});
+        await vi.advanceTimersByTimeAsync(150);
+        expect(taken()).toEqual({files: ["1000"], folders: ["/m/A", "/m/B"]});
+        expect(grid.refreshRows).not.toHaveBeenCalled();
     });
 });
 

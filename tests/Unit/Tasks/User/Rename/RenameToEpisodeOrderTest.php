@@ -946,13 +946,14 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
             return Result::successWithArray($rows);
         });
         $handler = new ResultHandler($this->logger);
+        $this->trades = new \Tests\Support\Library\OwedNameTradesFactory();
         $transfer = $this->transfer ?? FileTransferFactory::sameDevice();
         $sidecars = new SidecarFiles($transfer, $handler, FixedLongNameConfig::policy('refuse'), \Tests\Support\Library\OwedSidecarMovesFactory::repository());
         if ($watchHistory === null) {
             $watchHistory = self::createStub(WatchPutBackService::class);
             $watchHistory->method('free')->willReturn(Result::success());
         }
-        $task = new class ($config, $this->logger, $handler, $taskOptions, $this->planner(), $this->renameRepository(), $this->runs($watchHistory, $broadcaster), $transfer, $sidecars, new FollowingSidecars($sidecars, $transfer, $handler, FixedLongNameConfig::policy('refuse')), $this->plexmatchNumbers(), MediaManagerPorts::pathContexts(), new MediaManagerTitleListings(['sonarr' => $this->sonarrListing()]), $this->joins()) extends RenameToEpisodeOrder {
+        $task = new class ($config, $this->logger, $handler, $taskOptions, $this->planner(), $this->renameRepository(), $this->runs($watchHistory, $broadcaster), $transfer, $sidecars, new FollowingSidecars($sidecars, $transfer, $handler, FixedLongNameConfig::policy('refuse')), $this->plexmatchNumbers(), MediaManagerPorts::pathContexts(), new MediaManagerTitleListings(['sonarr' => $this->sonarrListing()]), $this->joins(), $this->trades->recorded($transfer)) extends RenameToEpisodeOrder {
             public ?\Closure $afterPlan = null;
 
             #[\Override]
@@ -966,8 +967,13 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
         };
         $task->afterPlan = $afterPlan;
         $paths = Cast::toNonEmptyStringList(array_column($this->rows('SELECT file_path FROM media_files WHERE deleted_at IS NULL ORDER BY file_path'), 'file_path'));
+        $paths = array_values(array_diff($paths, [$this->heldBack]));
         $files = array_map(static fn(string $path): TaskRunFile => new TaskRunFile($path), $paths);
         $batch = new BatchContext($files);
+        $batch->setLeftOut($this->leftOut);
+        $batch->setItemReconciler(function (array $items): void {
+            $this->settled[] = count($items);
+        });
         $batch->setResultRecorder(new TaskResultRecorder($results, self::createStub(TaskJobLifecycleRepository::class), $this->logger, 7));
         if ($this->claims !== null) {
             $batch->setFileMutationClaim(new \App\Tasks\Batch\Locking\FileMutationClaim($this->claims, $this->logger, 7, new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock())));
@@ -1190,6 +1196,142 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
         self::assertSame('The .plexmatch of Show (2019) was not written by Tabularr and stays as it is.', $this->closingNote);
         self::assertSame('Its .plexmatch was not written by Tabularr and stays as it is, so Plex goes by what it says.', $this->groups['series:' . $this->show]['detail']);
     }
+
+    private ?\Tests\Support\Library\OwedNameTradesFactory $trades = null;
+
+    /** @var array<string, string> Why the run left a file out, by path. */
+    private array $leftOut = [];
+
+    /** @var list<int> How many files each settling of the run's files took. */
+    private array $settled = [];
+
+    /** @return iterable<string, array{array<string, int>}> */
+    public static function rings(): iterable
+    {
+        yield 'two files' => [['Season 01/Show S01E01.mkv' => 2, 'Season 01/Show S01E02.mkv' => 1]];
+        yield 'a ring of three' => [['Season 01/Show S01E01.mkv' => 2, 'Season 01/Show S01E02.mkv' => 3, 'Season 01/Show S01E03.mkv' => 1]];
+        yield 'a ring of five' => [['Season 01/Show S01E01.mkv' => 3, 'Season 01/Show S01E02.mkv' => 1, 'Season 01/Show S01E03.mkv' => 5, 'Season 01/Show S01E04.mkv' => 2, 'Season 01/Show S01E05.mkv' => 4]];
+        yield 'two rings beside files that follow each other' => [[
+            'Season 01/Show S01E01.mkv' => 2, 'Season 01/Show S01E02.mkv' => 1, 'Season 01/Show S01E03.mkv' => 4, 'Season 01/Show S01E04.mkv' => 3,
+            'Season 01/Show S01E05.mkv' => 6, 'Season 01/Show S01E06.mkv' => 7,
+        ]];
+        yield 'files of two extensions' => [['Season 01/Show S01E01.mkv' => 2, 'Season 01/Show S01E02.mp4' => 1]];
+        yield 'files in two season folders' => [['Season 01/Show S01E01.mkv' => 201, 'Season 02/Show S02E01.mkv' => 101]];
+    }
+
+    /**
+     * Files whose names hold no episode title get each other's names, each with what is beside it, and
+     * the episode, the match, the line of the app's `.plexmatch`, and the move for Undo of each follow.
+     *
+     * @param array<string, int> $to The number each file gets, with the season in the hundreds where it changes.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('rings')]
+    public function testFilesThatTradeNamesGetThemWithWhatIsBesideThem(array $to): void
+    {
+        $this->order = [];
+        $names = [];
+        foreach ($to as $name => $number) {
+            [$seasonNow, $episodeNow] = array_map(Cast::toInt(...), sscanf(basename($name), 'Show S%dE%d') ?? [0, 0]);
+            [$season, $episode] = $number > 100 ? [intdiv($number, 100), $number % 100] : [$seasonNow, $number];
+            $path = $this->episode($name, $seasonNow, [$episodeNow], [$name]);
+            file_put_contents(substr($path, 0, -4) . '.en.srt', 'subtitle of ' . $name);
+            file_put_contents(substr($path, 0, -4) . '.nfo', 'NFO file of ' . $name);
+            $this->folder(substr($path, 0, -4) . '.trickplay', '1.jpg');
+            file_put_contents(substr($path, 0, -4) . '.trickplay/1.jpg', 'pictures of ' . $name);
+            $this->order[] = [$season, $episode, $name];
+            $names[$name] = sprintf('Season %02d/Show S%02dE%02d.%s', $season, $season, $episode, pathinfo($name, PATHINFO_EXTENSION));
+            $this->plexmatch['places'][$path] = $seasonNow . ':' . $episodeNow;
+        }
+        $items = array_column($this->rows('SELECT id, media_item_id FROM media_files'), 'media_item_id', 'id');
+
+        $plan = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false], dryRun: true);
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        foreach ($names as $from => $name) {
+            $outcome = $outcomes[basename($from)];
+            self::assertTrue($plan[basename($from)]->wouldChange, (string) $plan[basename($from)]->report?->summary);
+            self::assertTrue($outcome->changed, (string) $outcome->report?->summary);
+            $stem = $this->show . '/' . substr($name, 0, -4);
+            self::assertSame('bytes of ' . $from, file_get_contents($this->show . '/' . $name));
+            self::assertSame('subtitle of ' . $from, file_get_contents($stem . '.en.srt'));
+            self::assertSame('NFO file of ' . $from, file_get_contents($stem . '.nfo'));
+            self::assertSame('pictures of ' . $from, file_get_contents($stem . '.trickplay/1.jpg'));
+            self::assertSame(sscanf(basename($name), 'Show S%dE%d'), array_map(intval(...), explode(':', $outcome->outputs[0]->plexPlaces[$this->show . '/' . $name] ?? '')));
+            self::assertCount(4, $outcome->outputs, 'The video, its subtitle, its NFO file, and its folder.');
+        }
+        self::assertSame(0, $this->trades?->count());
+        self::assertSame([], glob($this->show . '/Season 0*/.*', GLOB_BRACE) === [] ? [] : array_diff(array_map(basename(...), glob($this->show . '/Season 0*/.*') ?: []), ['.', '..']));
+        $moves = array_values(array_filter($this->moves, static fn(array $move): bool => !isset($move[RenameMoveList::SIDECAR_OF_KEY])));
+        self::assertCount(count($names), $moves);
+        foreach ($moves as $move) {
+            $from = substr(Cast::toString($move['old_path']), strlen($this->show) + 1);
+            self::assertSame($this->show . '/' . $names[$from], $move['new_path']);
+            self::assertSame($this->plexmatch['places'][$this->show . '/' . $from], Cast::toStringKeyedArray($move[RenameMoveList::LINES_KEY] ?? [])[$this->show . '/' . $from] ?? null);
+        }
+        self::assertSame($items, array_column($this->rows('SELECT id, media_item_id FROM media_files'), 'media_item_id', 'id'), 'Each file keeps its item.');
+        foreach ($this->rows('SELECT me.number, m.provider_id, mv.number AS season FROM metadataprovider_entry_matches m JOIN media_entries me ON me.id = m.media_entry_id JOIN media_volumes mv ON mv.id = me.media_volume_id') as $row) {
+            self::assertContains([Cast::toInt($row['season'] ?? 0), Cast::toInt($row['number'] ?? 0), $row['provider_id']], $this->order, 'Each match follows its file.');
+        }
+    }
+
+    /** The files of a ring are settled as one, so a run that stops right after leaves no file the library lists wrongly. */
+    public function testATradeIsSettledAsOne(): void
+    {
+        $this->pair();
+
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertSame(2, $this->settled[0]);
+    }
+
+    /** A name beside the files that a third file has keeps both as they are, and both say why. */
+    public function testASubtitleNameThatIsTakenKeepsBothFiles(): void
+    {
+        $this->pair();
+        file_put_contents($this->show . '/Season 01/Show S01E01.en.srt', 'subtitle');
+        mkdir($this->show . '/Season 01/Show S01E02.en.srt');
+        $before = $this->onDisk();
+
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertSame($before, $this->onDisk());
+        self::assertSame('The sidecar name Show S01E02.en.srt is taken', $outcomes['Show S01E01.mkv']->report?->summary);
+        $report = $outcomes['Show S01E02.mkv']->report;
+        self::assertSame(['It would trade file names with Show S01E01.mkv, which cannot be renamed', 'The sidecar name Show S01E02.en.srt is taken'], [$report?->summary, $report?->details[0]->text]);
+        self::assertSame([], $this->moves);
+    }
+
+    /** A file the run left out stops the series, and the report names it with the reason it was left out for. */
+    public function testAFileOfTheRingTheRunLeavesOutIsNamedWithItsReason(): void
+    {
+        $first = $this->pair();
+        $this->leftOut = [$first => 'Protected by the safety policy "Keepers"'];
+        $this->heldBack = $first;
+
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        $report = $outcomes['Show S01E02.mkv']->report;
+        self::assertSame('The run does not hold every file of the series', $report?->summary);
+        self::assertSame(['Show S01E01.mkv', 'Protected by the safety policy "Keepers"'], array_map(static fn(\App\Tasks\Batch\Results\FileReportDetail $detail): string => $detail->text, $report->details));
+
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false, RenameToEpisodeOrder::IN_PART => true]);
+
+        $report = $outcomes['Show S01E02.mkv']->report;
+        self::assertSame(['It would take the place of Show S01E01.mkv, which is not renamed', 'Protected by the safety policy "Keepers"'], [$report?->summary, $report?->details[0]->text]);
+    }
+
+    /** Two files whose names hold no episode title and that the order gives each other's numbers. */
+    private function pair(): string
+    {
+        $first = $this->episode('Season 01/Show S01E01.mkv', 1, [1], ['a']);
+        $this->episode('Season 01/Show S01E02.mkv', 1, [2], ['b']);
+        $this->order = [[1, 2, 'a'], [1, 1, 'b']];
+
+        return $first;
+    }
+
+    /** The path of a file the batch does not hold, though the series has it. */
+    private string $heldBack = '';
 
     private function folder(string $path, string $file): void
     {

@@ -8,6 +8,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
+use App\Core\Utils\PathNormalizer;
 use App\Library\Rename\SidecarFiles;
 use App\Tasks\Results\TaskResultRecorder;
 use App\Tasks\Results\TaskResultRepository;
@@ -98,17 +99,24 @@ final class RenameMoveList
     public const string ASKED_CONNECTIONS_KEY = 'asked_connections';
 
     /**
-     * Records one move in the current job before it is made, when the run has a job, and says
+     * Records one move on the disk before it is made, when the run has a job, and says
      * whether the list took it. A caller leaves the file where it is when the answer is false,
      * because Undo could not find a rename the list does not name. A run without a job has no
      * list to write, so its answer is true.
      *
      * @param int $itemId The library's item of the file, where a later rename may give its name to another file.
      * @param array<string, string> $lines What the app's `.plexmatch` said before of files this move gives other numbers.
+     * @param bool $isSynced Whether the move must be on the disk now, which takes every one written before it along.
      */
-    public static function record(?TaskResultRecorder $recorder, string $oldPath, string $newPath, int $itemId = 0, array $lines = []): bool
+    public static function record(?TaskResultRecorder $recorder, string $oldPath, string $newPath, int $itemId = 0, array $lines = [], bool $isSynced = true): bool
     {
-        return $recorder === null || $recorder->appendToGroupList(self::GROUP_KEY, self::LIST_KEY, ['old_path' => $oldPath, 'new_path' => $newPath] + ($itemId > 0 ? [self::ITEM_KEY => $itemId] : []) + ($lines !== [] ? [self::LINES_KEY => $lines] : []));
+        return $recorder === null || $recorder->appendToGroupList(self::GROUP_KEY, self::LIST_KEY, ['old_path' => $oldPath, 'new_path' => $newPath] + ($itemId > 0 ? [self::ITEM_KEY => $itemId] : []) + ($lines !== [] ? [self::LINES_KEY => $lines] : []), $isSynced);
+    }
+
+    /** Takes one recorded move back, whatever was recorded after it, because it was not made. */
+    public static function takeBack(?TaskResultRecorder $recorder, string $oldPath, string $newPath): void
+    {
+        $recorder?->removeFromGroupList(self::GROUP_KEY, self::LIST_KEY, ['old_path' => $oldPath, 'new_path' => $newPath], 'old_path');
     }
 
     /** Takes the move recorded last back, because it was not made. */
@@ -142,7 +150,7 @@ final class RenameMoveList
      */
     public static function recordFolder(?TaskResultRecorder $recorder, string $oldFolder, string $newFolder): void
     {
-        $recorder?->appendToGroupList(self::GROUP_KEY, self::FOLDERS_KEY, ['old_path' => $oldFolder, 'new_path' => $newFolder]);
+        $recorder?->appendToGroupList(self::GROUP_KEY, self::FOLDERS_KEY, ['old_path' => $oldFolder, 'new_path' => $newFolder], isSynced: true);
     }
 
     /**
@@ -180,8 +188,8 @@ final class RenameMoveList
     {
         $folders = [];
         foreach (is_array($groupValues[self::FOLDERS_KEY] ?? null) ? $groupValues[self::FOLDERS_KEY] : [] as $item) {
-            $old = is_array($item) ? Cast::toString($item['old_path'] ?? '') : '';
-            $new = is_array($item) ? Cast::toString($item['new_path'] ?? '') : '';
+            $old = is_array($item) ? PathNormalizer::normalize(Cast::toString($item['old_path'] ?? '')) : '';
+            $new = is_array($item) ? PathNormalizer::normalize(Cast::toString($item['new_path'] ?? '')) : '';
             if ($old !== '' && $new !== '') {
                 $folders[] = ['old_path' => $old, 'new_path' => $new];
             }
@@ -217,7 +225,7 @@ final class RenameMoveList
         }
 
         return array_values(array_filter(
-            array_map(static fn(mixed $item): string => is_array($item) ? Cast::toString($item['path'] ?? '') : '', $groupValues[self::MADE_FOLDERS_KEY]),
+            array_map(static fn(mixed $item): string => is_array($item) ? PathNormalizer::normalize(Cast::toString($item['path'] ?? '')) : '', $groupValues[self::MADE_FOLDERS_KEY]),
             static fn(string $folder): bool => $folder !== '',
         ));
     }
@@ -244,7 +252,7 @@ final class RenameMoveList
     /** Records that the run moved a whole folder, when the run has a job, so its Undo moves it back whole. */
     public static function recordMovedFolder(?TaskResultRecorder $recorder, string $oldFolder, string $newFolder): void
     {
-        $recorder?->appendToGroupList(self::GROUP_KEY, self::MOVED_FOLDERS_KEY, ['old_path' => $oldFolder, 'new_path' => $newFolder]);
+        $recorder?->appendToGroupList(self::GROUP_KEY, self::MOVED_FOLDERS_KEY, ['old_path' => $oldFolder, 'new_path' => $newFolder], isSynced: true);
     }
 
     /**
@@ -348,9 +356,9 @@ final class RenameMoveList
         }
         $carried = [];
         foreach ($later->getValue() as $row) {
-            $video = Cast::toString($row['item'][self::SIDECAR_OF_KEY] ?? '');
-            $oldPath = Cast::toString($row['item']['old_path'] ?? '');
-            $newPath = Cast::toString($row['item']['new_path'] ?? '');
+            $video = PathNormalizer::normalize(Cast::toString($row['item'][self::SIDECAR_OF_KEY] ?? ''));
+            $oldPath = PathNormalizer::normalize(Cast::toString($row['item']['old_path'] ?? ''));
+            $newPath = PathNormalizer::normalize(Cast::toString($row['item']['new_path'] ?? ''));
             $videoBefore = $videos[$video] ?? null;
             if ($videoBefore === null || $oldPath === '' || $newPath === '') {
                 continue;
@@ -385,11 +393,40 @@ final class RenameMoveList
             $oldPath = Cast::toString($row['item']['old_path'] ?? '');
             $newPath = Cast::toString($row['item']['new_path'] ?? '');
             if ($row['job_id'] === $jobId && Cast::toString($row['item'][self::SIDECAR_OF_KEY] ?? '') === $videoPath && $oldPath !== '' && $newPath !== '') {
-                $sidecars[] = ['old_path' => $oldPath, 'new_path' => $newPath];
+                $beside = self::besideVideo($oldPath, $newPath, $videoPath);
+                $sidecars[$beside['new_path']] = $beside;
             }
         }
 
-        return $sidecars;
+        return array_values($sidecars);
+    }
+
+    /**
+     * The move of what is beside the video now at `$videoPath` that took a file from `$oldPath` to
+     * `$newPath`: the file's own, or that of the folder beside the video the file is in, as a picture in a
+     * `.trickplay` folder is. A run of some tasks writes down each file of such a folder, and the folder goes
+     * back whole, because its own name is the only one that changed.
+     *
+     * @return array{old_path: string, new_path: string}
+     */
+    public static function besideVideo(string $oldPath, string $newPath, string $videoPath): array
+    {
+        $folder = dirname($videoPath);
+        $old = $oldPath;
+        $new = $newPath;
+        while (str_starts_with($new, $folder . '/')) {
+            $parent = dirname($new);
+            if ($parent === $folder || (dirname($parent) === $folder && strtolower(basename($parent)) === SidecarFiles::SUBS)) {
+                return ['old_path' => $old, 'new_path' => $new];
+            }
+            if (basename($old) !== basename($new)) {
+                break;
+            }
+            $old = dirname($old);
+            $new = $parent;
+        }
+
+        return ['old_path' => $oldPath, 'new_path' => $newPath];
     }
 
     /**
@@ -409,7 +446,9 @@ final class RenameMoveList
 
     /**
      * The moves in a group's decoded values, skipping any item without both paths. A
-     * sidecar's move carries `sidecar_of`.
+     * sidecar's move carries `sidecar_of`. Every path is in the form the library stores it in,
+     * because an import on Windows wrote its paths down with backslashes, and the undo looks each
+     * file up by its path.
      *
      * @param array<string, mixed> $groupValues
      * @return list<array{old_path: string, new_path: string, sidecar_of?: string, item_id?: int, plexmatch?: array<string, string>}>
@@ -426,12 +465,12 @@ final class RenameMoveList
             if (!is_array($item)) {
                 continue;
             }
-            $oldPath = Cast::toString($item['old_path'] ?? '');
-            $newPath = Cast::toString($item['new_path'] ?? '');
+            $oldPath = PathNormalizer::normalize(Cast::toString($item['old_path'] ?? ''));
+            $newPath = PathNormalizer::normalize(Cast::toString($item['new_path'] ?? ''));
             if ($oldPath === '' || $newPath === '') {
                 continue;
             }
-            $sidecarOf = Cast::toString($item[self::SIDECAR_OF_KEY] ?? '');
+            $sidecarOf = PathNormalizer::normalize(Cast::toString($item[self::SIDECAR_OF_KEY] ?? ''));
             $itemId = Cast::toInt($item[self::ITEM_KEY] ?? 0);
             $lines = array_map(static fn(mixed $place): string => Cast::toString($place), Cast::toStringKeyedArray($item[self::LINES_KEY] ?? null));
             $moves[] = $sidecarOf === ''

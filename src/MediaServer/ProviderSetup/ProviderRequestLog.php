@@ -13,6 +13,8 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 
 /**
@@ -79,8 +81,8 @@ class ProviderRequestLog
     {
         $category = LogCategory::forClass(self::class);
         $inserted = $this->runner->execute(
-            'INSERT INTO "runtime"."mediaserver_provider_requests" (asked_at, server_id, server, kind, title_id, season, episode, asked_name, outcome, items, connection_key, left_out_own_key, asked_id)
-             VALUES (:asked_at, :server_id, :server, :kind, :title_id, :season, :episode, :asked_name, :outcome, :items, :connection_key, :left_out_own_key, :asked_id)',
+            'INSERT INTO "runtime"."mediaserver_provider_requests" (asked_at, server_id, server, kind, title_id, season, episode, asked_name, outcome, items, connection_key, left_out_own_key, asked_id, episodes_json)
+             VALUES (:asked_at, :server_id, :server, :kind, :title_id, :season, :episode, :asked_name, :outcome, :items, :connection_key, :left_out_own_key, :asked_id, :episodes_json)',
             [
                 ':asked_at'   => [($this->now)(), SQLITE3_INTEGER],
                 ':server_id'  => [$request->serverId, SQLITE3_TEXT],
@@ -95,6 +97,7 @@ class ProviderRequestLog
                 ':connection_key' => [$request->connection, SQLITE3_TEXT],
                 ':left_out_own_key' => [$request->leftOutOwnKey, SQLITE3_INTEGER],
                 ':asked_id' => $request->askedId === null ? [null, SQLITE3_NULL] : [$request->askedId, SQLITE3_TEXT],
+                ':episodes_json' => count($request->fileEpisodes) < 2 ? [null, SQLITE3_NULL] : [Json::encodeStored($request->fileEpisodes), SQLITE3_TEXT],
             ],
             'record',
             $category,
@@ -153,7 +156,7 @@ class ProviderRequestLog
             return $total;
         }
         $rows = $this->runner->fetchAll(
-            'SELECT r.id, r.asked_at, r.server, r.kind, r.title_id, r.season, r.episode, r.asked_name, r.outcome, r.items, r.connection_key, r.left_out_own_key, r.asked_id, t.title
+            'SELECT r.id, r.asked_at, r.server, r.kind, r.title_id, r.season, r.episode, r.asked_name, r.outcome, r.items, r.connection_key, r.left_out_own_key, r.asked_id, r.episodes_json, t.title
                FROM "runtime"."mediaserver_provider_requests" r
                LEFT JOIN "main"."media_titles" t ON t.id = r.title_id
               WHERE ' . $where . '
@@ -181,9 +184,24 @@ class ProviderRequestLog
                 RowCast::string($row['connection_key'] ?? null),
                 RowCast::int($row['left_out_own_key'] ?? null),
                 RowCast::nullableString($row['asked_id'] ?? null),
+                self::episodesOf(RowCast::string($row['episodes_json'] ?? null)),
             ), $rows->getValue()),
             'total' => RowCast::int($total->getValue()['n'] ?? null),
         ], '', LogLevel::Debug)->withCategory($category);
+    }
+
+    /** @return list<array{int, int}> */
+    private static function episodesOf(string $json): array
+    {
+        $episodes = [];
+        foreach (Json::decodeArrayOrEmpty($json) as $episode) {
+            $episode = Cast::toList($episode);
+            if (isset($episode[0], $episode[1])) {
+                $episodes[] = [Cast::toInt($episode[0]), Cast::toInt($episode[1])];
+            }
+        }
+
+        return $episodes;
     }
 
     /**

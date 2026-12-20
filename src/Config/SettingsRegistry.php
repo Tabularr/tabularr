@@ -1389,6 +1389,46 @@ final class SettingsRegistry
      */
     public const int TASK_WORKERS_AUTO_MEMORY_MIN = 1;
 
+    /**
+     * The memory in MB that a task worker holds before it does any work, the PHP program and the
+     * classes it loads included. A worker that had just started held 115 to 131 MB on a lab guest.
+     * While less than this is free, the next task's worker does not fit, so a run of a task that
+     * runs beside every other one ends.
+     */
+    public const int TASK_WORKER_BARE_MB = 128;
+
+    /**
+     * The free memory in MB at which a task that runs beside every other one, and that waited as
+     * long as it may, has its turn beside the runs at work although the memory is planned for
+     * them: what its own worker holds, and as much again for those runs to grow.
+     */
+    public const int BACKGROUND_TASK_TURN_FREE_MB = 2 * self::TASK_WORKER_BARE_MB;
+
+    /** How long such a task works, in seconds, before another one that waits for the same memory has its turn. */
+    public const int BACKGROUND_TASK_TURN_SECONDS = 300;
+
+    /** How long such a task waits for memory, in seconds, before it has a turn although other runs are at work. */
+    public const int BACKGROUND_TASK_LONGEST_WAIT_SECONDS = 3600;
+
+    /**
+     * How long a wait for memory counts after the task last asked, in seconds. Every such task asks
+     * again within 90 seconds while it has work.
+     */
+    public const int BACKGROUND_TASK_WAIT_FRESH_SECONDS = 120;
+
+    /** How long a start that was given stands for the queue, in seconds, which asks again when it claims the run. */
+    public const int BACKGROUND_TASK_START_KEPT_SECONDS = 10;
+
+    /**
+     * The background runner looks every 30 seconds for a queued run of such a task that starts
+     * within this many seconds without memory for it, and moves its start this far ahead.
+     */
+    public const int BACKGROUND_TASK_POSTPONE_AHEAD_SECONDS = 45;
+    public const int BACKGROUND_TASK_POSTPONE_SECONDS = 90;
+
+    /** How long after its last ask a task that asks again still keeps the time it began to wait, in seconds, so a restart costs it no place. */
+    public const int BACKGROUND_TASK_WAIT_KEPT_SECONDS = 900;
+
     // Core & Config.
 
     /**
@@ -2754,6 +2794,16 @@ final class SettingsRegistry
     public const int OWED_TRASH_RECORD_LOOK_SECONDS = 15;
     /** How old an owed trash record of no run is before its move is taken as over, for a web process that lives on. */
     public const int OWED_TRASH_RECORD_UNOWNED_SECONDS = 3600;
+    /** How often the background runner looks for renames whose run ended before it finished them. */
+    public const int STOPPED_RENAME_LOOK_SECONDS = 15;
+    /** The seconds until the next attempt after the first one that could not finish a rename of a stopped run. Each wait after it is twice as long. */
+    public const int STOPPED_RENAME_FIRST_RETRY_SECONDS = 30;
+    /** The longest time between two such attempts, so a disk that is back or a file that was closed is noticed soon. */
+    public const int STOPPED_RENAME_LONGEST_RETRY_SECONDS = 900;
+    /** A file that takes its name in a folder on another disk is copied, however long that takes, so Finish Stopped Renames has no limit. */
+    public const int STOPPED_RENAME_RUN_TIME_LIMIT_SECONDS = 0;
+    /** How many unfinished renames of stopped runs the Status page names before it counts the rest. */
+    public const int STOPPED_RENAME_HEALTH_LIMIT = 5;
     /** Record Trash Moves stats files and puts a stopped Delete Title's files back. */
     public const int OWED_TRASH_RECORD_RUN_TIME_LIMIT_SECONDS = 21600;
     /** How many expired MediaInfo snapshots one delete statement of the history sweep removes. */

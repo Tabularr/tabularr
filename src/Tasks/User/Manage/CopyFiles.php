@@ -62,7 +62,8 @@ use App\Tasks\Plans\TaskPlanRegistry;
     category           : 'manage',
     // Accept every extension. A plan may target a .srt or .nfo sidecar rather than only
     // video.
-    defaults           : ['include_extensions' => []],
+    // A file copied before is copied again to another folder when a person asks.
+    defaults           : ['include_extensions' => [], 'skip_processed' => false],
     offersUndo       : false,
     mutatesFiles       : false,
     planClass          : CopyPlan::class,

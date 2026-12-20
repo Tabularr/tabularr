@@ -349,6 +349,9 @@ class TaskRegistry implements TaskLabels
      * the update wait for it. Save Posters starts by itself after a scan, fetches one poster at a
      * time, and can take hours after the first scan of a large library.
      *
+     * On a server whose memory holds too few runs, they wait for the runs at work and end between
+     * two files for one that starts, which {@see BackgroundTaskRoom} decides.
+     *
      * @return list<string>
      */
     public function keysBesideEveryTask(): array
@@ -2058,6 +2061,28 @@ class TaskRegistry implements TaskLabels
             ],
             ['run_time_limit_seconds' => SettingsRegistry::OWED_TRASH_RECORD_RUN_TIME_LIMIT_SECONDS],
             'fa-route',
+            'system',
+            showInTaskPicker: false,
+            schedulable: Schedulable::StartedByTabularr,
+            writesFiles: false,
+        );
+
+        // Finish Stopped Renames, which the background runner queues once a run ended in the middle
+        // of a rename.
+        $definitions[] = new TaskDefinition(
+            'c5a94e17',
+            \App\Tasks\System\FinishStoppedRenamesSystemTask::class,
+            'Finish Stopped Renames',
+            'Files that a stopped task left in the middle of a rename get their file names, and so do the subtitles and other files beside them. Tabularr starts it by itself.',
+            false,
+            false,
+            1,
+            TaskDefinition::SCOPE_SYSTEM,
+            [
+                ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
+            ],
+            ['run_time_limit_seconds' => SettingsRegistry::STOPPED_RENAME_RUN_TIME_LIMIT_SECONDS],
+            'fa-right-left',
             'system',
             showInTaskPicker: false,
             schedulable: Schedulable::StartedByTabularr,

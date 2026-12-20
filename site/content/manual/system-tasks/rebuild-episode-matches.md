@@ -1,7 +1,7 @@
 ---
 title: Rebuild Episode Matches
 description: Rebuild Episode Matches matches the files of every series to the episodes of TMDB and TVDB again after an update that changed how Tabularr matches them, from what Tabularr already stores, so each series' Episode Matching card shows what the new version answers.
-order: 64
+order: 65
 covers:
   - task:2546dd68
   - src/Tasks/System/RebuildEpisodeMatchesSystemTask.php
@@ -33,7 +33,7 @@ Tabularr matches a series again by itself whenever something a match is made fro
 1. When Tabularr starts, it looks for series whose matches an earlier version made. Each series' matches carry the version of Tabularr that made them, so it finds them without matching anything.
 2. When it finds any, it starts the task five minutes after Tabularr started, so the pages you open first are not slowed by it, and {page:Tasks} shows when it starts. It starts nothing while a library scan runs or waits, because the scan matches the series it reads by itself.
 3. The task takes 10 series at a time. It matches each series again from the episodes, file names, and media server data Tabularr already holds, and then works out the series' details again, as a scan does after it matches a series, so its episode titles, its next episode, and its cards follow.
-4. Before each 10 series, it ends when a library scan runs or waits, when you choose *Stop*, or at its time limit. Tabularr starts it again about 10 minutes after it ended, or after the scan, and the next run goes on with the series that are left.
+4. Before each 10 series, it ends when a library scan runs or waits, when you choose *Stop*, or at its time limit. On a server with little memory, such as 1 GB, it also ends when another task starts, and starts once that task has ended. Tabularr starts it again about 10 minutes after it ended, or after the scan or the other task, and the next run goes on with the series that are left.
 5. A series whose matches this version made already, because a scan or another task matched it again meanwhile, is not matched a second time.
 6. When it ends, its closing line says how many series it matched again, and how many matches of how many series changed.
 

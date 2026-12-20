@@ -48,12 +48,14 @@ use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MediaItemIdentityResolver;
 use App\Library\Identity\MovedTitleClaims;
 use App\Library\Identity\OwedHandoverRepository;
+use App\Library\Identity\ReturnedTitle;
 use App\Library\Identity\TitleMakingFileRule;
 use App\Library\Identity\UntitledFileAdopter;
 use App\Library\Libraries\LibraryFirstScans;
 use App\Library\Libraries\TitleFolderEvidenceRepository;
 use App\Library\Paths\MediaTypeClassifier;
 use App\Library\Release\MediaFileReleaseRepository;
+use App\Library\Rename\UnfinishedTradeFiles;
 use App\Library\Services\LiveFileRegistrar;
 use App\Library\ValueObjects\LostRootReason;
 use App\Library\ValueObjects\RegisteredFileRow;
@@ -209,6 +211,8 @@ class ScannedFilePipeline
         private readonly ?FileNameIndexPause $fileNameIndexPause = null,
         private readonly ?RenumberedFileAnswers $renumberedAnswers = null,
         private readonly ?FileStillWritten $stillWritten = null,
+        private readonly ?ReturnedTitle $returnedTitle = null,
+        private readonly ?UnfinishedTradeFiles $unfinishedTrades = null,
         private readonly ?RunHeldFolders $runHeldFolders = null,
     ) {
         $this->volumeSettleWait = $volumeSettleWait ?? VolumeSettleWait::system();
@@ -956,6 +960,10 @@ class ScannedFilePipeline
                 // The classifier logged the failed read. The file was counted as seen above, so
                 // its row is not marked missing, and the next scan classifies it again.
                 $this->logger->verbose('Left as it is, because the database did not answer about it: ' . LogText::path($filePath), LogChannel::LIBRARY_SCAN);
+                return;
+
+            case FileClass::InTrade:
+                $this->logger->verbose('Left as it is, because it is trading file names with another file: ' . LogText::path($filePath), LogChannel::LIBRARY_SCAN);
                 return;
 
             case FileClass::Held:
@@ -1938,7 +1946,7 @@ class ScannedFilePipeline
         }
 
         $state->queueLiveInsert($writeResult['newMediaFileId']);
-        $this->rowUpdatePublisher->publishFileRemoved($oldFileId);
+        $this->rowUpdatePublisher->publishFileRemoved($oldFileId, dirname($matchedLive['file_path']));
         $this->publishAdoptedFiles($writeResult['adoptedFileIds']);
         // Another file is at the path of a replaced row, which that file's own row answers for.
         if (!isset($matchedLive['replaced'])) {
@@ -2609,6 +2617,8 @@ class ScannedFilePipeline
         if ($libraryWide) {
             $missingPaths = $this->withoutUnheldRows($this->withoutWorkFolderRows($missingPaths));
         }
+        // Asked before the disk is, because the files of a trade that ends in between are then found there.
+        $missingPaths = $this->unfinishedTrades?->without($missingPaths) ?? $missingPaths;
 
         // A path the walk did not produce is one of three things.
         //
@@ -2953,7 +2963,7 @@ class ScannedFilePipeline
             $missingMediaFileId = $state->getMissingMediaFileId($missingPath);
             if ($missingMediaFileId > 0) {
                 $state->noteMarkedMissing($missingMediaFileId, $missingPath);
-                $this->rowUpdatePublisher->publishFileRemoved($missingMediaFileId);
+                $this->rowUpdatePublisher->publishFileRemoved($missingMediaFileId, dirname($missingPath));
             }
         }
 
@@ -3184,8 +3194,9 @@ class ScannedFilePipeline
     /**
      * Re-resolves the identity of a file revived from a soft-deleted state and relinks it, when
      * its media_item_id is NULL after an earlier Tier-2 library or path-deletion purge, or when a
-     * newer file that continued its line took the line to another title meanwhile. Any other link, as
-     * a plain 'missing' revive leaves it, is left alone.
+     * newer file that continued its line took the line to another title meanwhile. The title of a
+     * link that a plain 'missing' revive leaves follows to the file's title folder first by
+     * {@see ReturnedTitle}, and a link to the title of that folder is left alone.
      *
      * It answers false only for a row left without a title, which a file that makes no title
      * keeps while no title holds its folder.
@@ -3202,8 +3213,12 @@ class ScannedFilePipeline
             return true;
         }
 
+        $titlePath = $this->scanTitlePathCache->resolve($filePath);
+        if ($fileRow->mediaItemId > 0 && $state->claimReturnedTitlePath($titlePath)) {
+            $this->returnedTitle?->follow($fileRow->mediaItemId, $titlePath);
+        }
         $held = $this->mediaItemIdentityResolver->titlePathOfItem($fileRow->mediaItemId)->log($this->resultHandler, __METHOD__);
-        if ($held->isFailure() || ($fileRow->mediaItemId > 0 && $held->getValue() === $this->scanTitlePathCache->resolve($filePath))) {
+        if ($held->isFailure() || ($fileRow->mediaItemId > 0 && $held->getValue() === $titlePath)) {
             return true; // Already linked.
         }
 
@@ -3212,8 +3227,6 @@ class ScannedFilePipeline
             LogText::name(basename($filePath)),
             $restoredId,
         ), LogChannel::LIBRARY_SCAN);
-
-        $titlePath = $this->scanTitlePathCache->resolve($filePath);
 
         // The restore path mints identity too, and it is the one that does not pass through
         // processFile()'s slow-path guard, because the classifier has already un-deleted the row
