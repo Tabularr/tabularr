@@ -201,6 +201,30 @@ class SubtitleCheckRepository
     }
 
     /**
+     * Whether the page holds a row, in any state, of one of these `media_files` rows or of the
+     * media item one of them belongs to, such as a subtitle beside a video the list names.
+     *
+     * @param list<int> $mediaFileIds
+     * @return Result<bool>
+     */
+    public function holdsAnyOf(array $mediaFileIds): Result
+    {
+        $list = (string) Json::encodeValue($mediaFileIds);
+        $found = $this->runner->fetchScalarInt(
+            'SELECT EXISTS (SELECT 1 FROM media_new_subtitles n WHERE n.media_file_id IN (SELECT value FROM json_each(:files)))
+                 OR EXISTS (SELECT 1 FROM json_each(:files) f
+                              JOIN media_files mf ON mf.id = f.value
+                              JOIN media_items mi ON mi.id = mf.media_item_id
+                              JOIN media_new_subtitles n ON n.media_item_id IN (mi.id, mi.video_item_id))',
+            [':files' => [$list, SQLITE3_TEXT]],
+            'Ask whether the new subtitles name one of these files',
+            self::category(),
+        );
+
+        return $found->isFailure() ? $found : Result::successWithBool($found->getValue() === 1);
+    }
+
+    /**
      * Every row of the page that names one `media_files` row, the file's own row and the rows
      * of its tracks, whatever media item the row names, oldest first. A file keeps its
      * `media_files` row when it is given another media item, so a row is found by its file.

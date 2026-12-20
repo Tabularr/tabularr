@@ -1162,7 +1162,9 @@ removes them, and the purge's dialog says so.
 
 `NewSubtitlesNotifier::changed()` publishes `subtitles.new.changed` with the waiting count on the
 tasks topic, which every page subscribes to, once after the changes of one request or one task's
-batch. mercure.js raises it as `new-subtitles-changed` on the page's body. The top bar's alerts,
+batch. A task's batch publishes it only when `SubtitleChecks::holdsAnyOf()` finds a row for one of
+the files it changed or for their media item, so a move of thousands of videos the page holds
+nothing of sends no notice per file. mercure.js raises it as `new-subtitles-changed` on the page's body. The top bar's alerts,
 where New Subtitles is an alert page of `AppDestination`, fetch their counts again on that event,
 and an open New Subtitles page draws the page it shows again when the event carries a count, on
 any status, with no row checked and no row just crossed out, because drawing it again would lose them.

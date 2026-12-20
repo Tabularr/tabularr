@@ -1363,6 +1363,18 @@ class SubtitleChecks
     }
 
     /**
+     * Whether the page holds a subtitle of one of these files or of the media item one of them
+     * belongs to. A change of any other file changes nothing the page or the top bar shows.
+     *
+     * @param list<int> $mediaFileIds
+     * @return Result<bool>
+     */
+    public function holdsAnyOf(array $mediaFileIds): Result
+    {
+        return $this->repository->holdsAnyOf($mediaFileIds);
+    }
+
+    /**
      * How many subtitles wait for a check among the rows the settings keep, which the top bar
      * shows. An ignored subtitle never counts.
      *
