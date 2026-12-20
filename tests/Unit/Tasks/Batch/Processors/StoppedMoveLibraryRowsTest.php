@@ -17,11 +17,13 @@ use App\Library\Files\LiveFileSnapshotRepository;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Identity\MediaIdentityRepository;
+use App\Library\Identity\ReturnedTitle;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Release\MediaFileReleaseRepository;
 use App\Library\Scanner\EdgeHashReader;
 use App\Library\Services\LiveFileRegistrar;
 use App\Library\Services\ProcessedFileLineageService;
+use App\Library\Services\ReturningFiles;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaInfo\History\MediaInfoHistory;
 use App\MediaInfo\History\MediaInfoSnapshotRepository;
@@ -183,7 +185,22 @@ final class StoppedMoveLibraryRowsTest extends LibraryMutationDatabaseTest
         $releases = self::createStub(MediaFileReleaseRepository::class);
         $releases->method('carryOverAndMerge')->willReturn(Result::successWithInt(0, '', LogLevel::Debug));
 
-        return new StoppedMoveLibraryRows($files, $lineage, $mediaInfo, $satellites, $releases, $cleaner, new LiveFileSnapshotRepository($this->main, $this->logger, $this->factory), $results, $this->logger, self::createStub(RenumberedFilesFollowUp::class));
+        $titlePaths = self::createStub(TitlePathResolver::class);
+        $titlePaths->method('getTitlePath')->willReturn($this->folder);
+        $returning = new ReturningFiles(
+            $files,
+            new MediaFileLifecycleRepository($this->main, $this->logger, $this->factory, $this->transaction, $files),
+            self::createStub(LiveFileRegistrar::class),
+            (new \ReflectionClass(ReturnedTitle::class))->newInstanceWithoutConstructor(),
+            $titlePaths,
+            self::createStub(EdgeHashReader::class),
+            \Tests\Support\FileTransferFactory::sameDevice(),
+            $results,
+            $this->logger,
+            $this->transaction,
+        );
+
+        return new StoppedMoveLibraryRows($files, $lineage, $mediaInfo, $satellites, $releases, $cleaner, new LiveFileSnapshotRepository($this->main, $this->logger, $this->factory), $results, $this->logger, self::createStub(RenumberedFilesFollowUp::class), $returning);
     }
 
     /** Writes the file, when `$contents` is not null, and its live row, and gives the row's id. */

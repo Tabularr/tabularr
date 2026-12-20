@@ -15,7 +15,7 @@ import {requestJson} from "app/json-request";
 import {extractErrorMessage, NOT_REACHED} from "app/core";
 import {updatePanelLayout} from "app/panel-layout";
 import {collectFilterParams} from "app/presets";
-import {clearRowFocusKey, focusRowKey, getFocusedKey} from "app/row-focus";
+import {clearRowFocusKey, focusRowKey, getFocusedKey, installRowHand, whileRangeLoads} from "app/row-focus";
 import {clearChecksForPlainClick, nextRangeRequest, rangeRequestCurrent} from "app/row-selection";
 import {
     applyModelToDom,
@@ -60,6 +60,7 @@ export function installGridSelection() {
         return;
     }
     installed = true;
+    installRowHand();
     installFolderCoverage();
     onMediaGrid(bindGridSelection);
 }
@@ -422,9 +423,9 @@ export async function selectRangeTo(grid, toIndex, checked) {
     const flat = grid.shell.dataset.view === "flat";
     let message = "";
     if (flat && checked && start.id !== null && toRow?.kind === "file") {
-        message = await selectFlatRangeFromServer(start.id, Number(toRow.id), request);
+        message = await whileRangeLoads(selectFlatRangeFromServer(start.id, Number(toRow.id), request));
     } else {
-        message = await selectRangeByPages(grid, low, high, checked, request);
+        message = await whileRangeLoads(selectRangeByPages(grid, low, high, checked, request));
     }
     if (request !== rangeRequestCurrent() || grid.signal.aborted) {
         return;

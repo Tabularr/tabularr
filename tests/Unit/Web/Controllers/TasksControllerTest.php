@@ -144,6 +144,8 @@ final class TasksControllerTest extends TestCase
                 self::createStub(ResultHandler::class),
                 self::createStub(LoggerInterface::class),
                 new TaskRegistry(),
+                self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class),
+                new \App\Tasks\Batch\Progress\TaskRowMutationDispatcher(self::createStub(\App\Realtime\Mercure\MercurePublisher::class), self::createStub(ResultHandler::class)),
             ),
             $this->historyFilterResolver(self::createStub(TaskRegistry::class)),
             self::createStub(JobFolderProgressRepository::class),

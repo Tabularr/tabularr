@@ -19,6 +19,7 @@ use App\Tasks\System\RebuildEpisodeMatchesSystemTask;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Tasks\FixedBackgroundRoom;
 use Tests\Support\Tasks\HoldsRunsForTheStartupWait;
 
 /**
@@ -44,6 +45,14 @@ final class RebuildEpisodeMatchesDutyTest extends TestCase
     private int $active = 0;
 
     private int $recent = 0;
+
+    private FixedBackgroundRoom $room;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->room = new FixedBackgroundRoom();
+    }
 
     public function testItStartsTheTaskWhileASeriesWaitsAndRestsBetweenRuns(): void
     {
@@ -81,6 +90,35 @@ final class RebuildEpisodeMatchesDutyTest extends TestCase
         $clock->advance(60);
         $this->scanning = false;
         self::assertTrue($duty->tick()->isSuccess(), 'The scan is over, so the next run goes on where the last one ended.');
+        self::assertCount(2, $this->launched);
+    }
+
+    /** Without memory for a run it starts none, makes no row, and asks again at the next look. */
+    public function testNothingStartsWithoutMemoryForIt(): void
+    {
+        $this->room->hasRoom = false;
+        $clock = new SettableMonotonicClock();
+        $duty = $this->duty($clock);
+        self::assertNoOp($duty->tick());
+        self::assertSame([], $this->launched);
+
+        $this->room->hasRoom = true;
+        $this->room->waits = true;
+        $clock->advance(60);
+        self::assertTrue($duty->tick()->isSuccess());
+        self::assertCount(1, $this->launched);
+    }
+
+    /** A run that ended for another task is followed as soon as there is room, whatever wait a run that settled nothing has. */
+    public function testARunThatEndedForAnotherTaskIsFollowedOnceThereIsRoom(): void
+    {
+        $clock = new SettableMonotonicClock();
+        $duty = $this->duty($clock);
+        self::assertTrue($duty->tick()->isSuccess());
+        $this->room->waits = true;
+        $this->recent = 1;
+        $clock->advance(60);
+        self::assertTrue($duty->tick()->isSuccess());
         self::assertCount(2, $this->launched);
     }
 
@@ -149,6 +187,7 @@ final class RebuildEpisodeMatchesDutyTest extends TestCase
             $maps,
             new EpisodeMapBuilder($maps),
             $scans,
+            $this->room,
             $this->afterStartupLauncher($handler),
             new TaskRegistry(),
             $jobs,

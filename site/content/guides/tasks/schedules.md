@@ -99,7 +99,7 @@ The menu at the end of each row holds *Edit*, *Disable* or *Enable*, *Run Now*, 
 | *Check for Updates* | Runs {task:67c2f357}, which downloads and installs nothing | Day at 06:00 |
 | *Get Recent Changes from Metadata Providers* | Runs {task:dd26fdf5}, which fetches again the titles TMDB and TVDB changed, and does nothing while neither connection is enabled | Day at 06:30 |
 | *Get Recent Changes from Managers and Servers* | Runs {task:8f33f57a}, which asks your media managers and media servers what changed since its last run and reads or scans those titles | 15 minutes, at 5, 20, 35, and 50 past the hour |
-| *Read Detailed MediaInfo* | Runs {task:344efb6d}, which reads in detail the files a fast scan read, several at once, and starts nothing while no file waits, while a library scan runs, while every file that waits is on a network share that stopped answering and has not answered since, or while {setting:scan.detailed_mediainfo} is *Fast Scan Only* | 15 minutes, at 10, 25, 40, and 55 past the hour |
+| *Read Detailed MediaInfo* | Runs {task:344efb6d}, which reads in detail the files a fast scan read, several at once, and starts nothing while no file waits, while a library scan runs, while every file that waits is on a network share that stopped answering and has not answered since, while {setting:scan.detailed_mediainfo} is *Fast Scan Only*, or while another task runs on a server with little memory, such as 1 GB | 15 minutes, at 10, 25, 40, and 55 past the hour |
 
 Every installation runs these on the same days, whatever day it was installed on.
 

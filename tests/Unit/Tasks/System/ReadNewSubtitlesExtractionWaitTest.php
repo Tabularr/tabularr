@@ -37,6 +37,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\MigrationStates;
 use Tests\Support\SystemTaskLines;
+use Tests\Support\Tasks\FixedBackgroundRoom;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -57,8 +58,11 @@ final class ReadNewSubtitlesExtractionWaitTest extends TestCase
     private SettableMonotonicClock $clock;
     private SqliteConnection $db;
 
+    private FixedBackgroundRoom $room;
+
     protected function setUp(): void
     {
+        $this->room = new FixedBackgroundRoom();
         $this->clock = new SettableMonotonicClock(0.0);
         $this->db = $this->migratedDatabase($this->createTemporaryDirectory('rns-wait'));
     }
@@ -97,6 +101,23 @@ final class ReadNewSubtitlesExtractionWaitTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(1, $this->kept(), 'The track whose extraction ended is read.');
         self::assertSame(0, $this->keptAsNotRead(), 'The track still waiting stays unread, so the next run reads it.');
+    }
+
+    /** On a server whose memory holds one run, a run ends for another task and keeps the rows it read. */
+    public function testAnotherTaskThatNeedsTheMemoryEndsTheRunAndTheRowsWait(): void
+    {
+        $this->seedRows([1, 2, 3]);
+        $this->room->endsAfter = 0;
+        $extracts = new ExtractsOverTime($this->db, $this->clock, [1 => 0, 2 => 0, 3 => 0]);
+
+        $paused = $this->task($extracts)->execute($this->context(), $this->reporter());
+        SystemTaskLines::assertLeavesTheCountToTheBar($paused);
+        self::assertStringStartsWith('Paused to leave memory for another task. The next run goes on by itself once there is room.', $paused->getMessage());
+        self::assertSame(0, $this->keptAsNotRead(), 'A row left waiting is not kept as Not Read.');
+
+        $this->room->endsAfter = -1;
+        self::assertTrue($this->task($extracts)->execute($this->context(), $this->reporter())->isSuccess());
+        self::assertSame(3, $this->kept(), 'The next run reads the rest.');
     }
 
     private function kept(): int
@@ -150,6 +171,7 @@ final class ReadNewSubtitlesExtractionWaitTest extends TestCase
             $facts,
             self::createStub(NewSubtitlesNotifier::class),
             $scans,
+            $this->room,
             $this->clock,
             self::createStub(RunOptions::class),
             new ResultHandler($logger),

@@ -21,6 +21,7 @@ use App\Tasks\SubtitleChecks\ReadNewSubtitlesDuty;
 use App\Tasks\System\ReadNewSubtitlesSystemTask;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Tasks\FixedBackgroundRoom;
 use Tests\Support\Tasks\HoldsRunsForTheStartupWait;
 use Tests\Support\Tasks\TaskKeys;
 
@@ -43,8 +44,11 @@ final class ReadNewSubtitlesDutyTest extends TestCase
     /** @var list<array<array-key, mixed>> */
     private array $launched = [];
 
+    private FixedBackgroundRoom $room;
+
     protected function setUp(): void
     {
+        $this->room = new FixedBackgroundRoom();
         $this->clock = new SettableMonotonicClock();
     }
 
@@ -68,6 +72,32 @@ final class ReadNewSubtitlesDutyTest extends TestCase
         $this->clock->advance(5);
         $this->tick($duty);
         self::assertCount(1, $this->launched);
+    }
+
+    /** Without memory for a run it starts none, makes no row, and asks again at the next look. */
+    public function testNothingStartsWithoutMemoryForIt(): void
+    {
+        $this->room->hasRoom = false;
+        $duty = $this->duty();
+        self::assertTrue($duty->tick()->isNoOp());
+        self::assertSame([], $this->launched);
+
+        $this->room->hasRoom = true;
+        $this->room->waits = true;
+        $this->clock->advance(5);
+        self::assertTrue($duty->tick()->isSuccess());
+        self::assertCount(1, $this->launched);
+    }
+
+    /** A run that ended for another task is followed as soon as there is room, whatever wait a run that settled nothing has. */
+    public function testARunThatEndedForAnotherTaskIsFollowedOnceThereIsRoom(): void
+    {
+        $duty = $this->duty();
+        self::assertTrue($duty->tick()->isSuccess());
+        $this->room->waits = true;
+        $this->clock->advance(5);
+        self::assertTrue($duty->tick()->isSuccess());
+        self::assertCount(2, $this->launched);
     }
 
     /** While New Subtitles lists nothing, the page is hidden, so nothing is read for it. */
@@ -229,6 +259,6 @@ final class ReadNewSubtitlesDutyTest extends TestCase
             return Result::successWithArray(['job_id' => count($this->launched), 'status' => 'starting']);
         });
 
-        return new ReadNewSubtitlesDuty($alerts, $checks, $facts, $scans, $this->afterStartupLauncher($handler), new TaskRegistry(), $jobs, $this->clock, new ResultHandler($this->createStub(LoggerInterface::class)));
+        return new ReadNewSubtitlesDuty($alerts, $checks, $facts, $scans, $this->room, $this->afterStartupLauncher($handler), new TaskRegistry(), $jobs, $this->clock, new ResultHandler($this->createStub(LoggerInterface::class)));
     }
 }

@@ -42,7 +42,7 @@ use App\Core\Utils\Cast;
  * verbatim, the worker was killed at 225 rows, and `docker inspect` reported
  * `OOMKilled=false` because it was an exec'd child rather than PID 1. Every line the app
  * wrote was consistent, and none named the number that ended the run. See docs/PACKAGING.md "Give
- * it at least 256 MB".
+ * it at least 1 GB".
  *
  * The clamp may go below {@see SettingsRegistry::TASK_WORKER_MEMORY_LIMIT_MIN_MB}, which is
  * intended: a floor above a hard ceiling is a fiction, and the floor exists to stop an
@@ -52,8 +52,8 @@ use App\Core\Utils\Cast;
  * one process's arena, while the cgroup governs the resident total of every process in the
  * container. Under a real 128 MiB cap the limit is applied and announced as 128M, honestly,
  * and the worker is still killed, because the web tier, the task worker and mediainfo
- * together do not fit in 128 MiB whatever any one of them promises. The same subset indexes
- * cleanly at 256 MiB. Landing the limit on the ceiling makes an arena overrun report itself
+ * together do not fit in 128 MiB whatever any one of them promises. Tabularr needs 1 GB in
+ * all, as {@see \App\Core\Health\MemoryCeilingHealthCheck} says. Landing the limit on the ceiling makes an arena overrun report itself
  * through {@see TaskWorkerRunner}'s shutdown guard with both figures in it, and it cannot
  * make the kernel stop counting the other processes.
  */

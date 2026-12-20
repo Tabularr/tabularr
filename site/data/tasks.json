@@ -12467,6 +12467,10 @@
                 {
                     "reason": "A file with the same name already exists at the destination",
                     "when": "The destination folder already holds a file or link of the name the move would take. Nothing is overwritten."
+                },
+                {
+                    "reason": "This is not the file that was moved, or it was changed since",
+                    "when": "Undo finds another file under the name the run gave the file, or the file was changed since, so it stays where it is."
                 }
             ]
         },

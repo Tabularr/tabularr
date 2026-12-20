@@ -57,6 +57,25 @@ final class MediaMutationFactTest extends TestCase
         );
     }
 
+    /** A rename in its folder empties no folder, so it names none. */
+    public function testOnlyAFileThatLeftItsFolderNamesFolders(): void
+    {
+        $folders = static fn(MediaMutationFact $fact): array => [$fact->leftFolder, $fact->newFolder];
+
+        self::assertSame([null, null], $folders(MediaMutationFact::relocated(10, 20, '/m/Show/A.mkv', '/m/Show/B.mkv')));
+        self::assertSame(['/m/Show', '/m/Show/Season 01'], $folders(MediaMutationFact::relocated(10, 20, '/m/Show/A.mkv', '/m/Show/Season 01/A.mkv')));
+        self::assertSame(['C:/m/Show', null], $folders(MediaMutationFact::movedOutOfEveryLibrary(10, 'C:\\m\\Show\\A.mkv')));
+        self::assertSame(['/m/Show', null], $folders(MediaMutationFact::trashed(10, '/m/Show/A.mkv')));
+        self::assertSame(['/m/Show', null], $folders(MediaMutationFact::auxConsumed(10, '/m/Show/A.srt')));
+    }
+
+    public function testAMoveOutOfEveryLibraryHasNoSuccessor(): void
+    {
+        $fact = MediaMutationFact::movedOutOfEveryLibrary(10, '/m/Show/A.mkv');
+
+        self::assertSame([MediaMutationKind::Moved, 10, []], [$fact->kind, $fact->sourceMediaFileId, $fact->newMediaFileIds]);
+    }
+
     public function testTrashedIsAPureRemovalWithNoSuccessor(): void
     {
         $fact = MediaMutationFact::trashed(10);
