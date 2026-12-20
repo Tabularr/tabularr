@@ -27,6 +27,8 @@ import {openStagedOutputPreview} from "app/preview-modals";
 import {toast} from "app/toast";
 import {openMenu} from "app/menu-controller";
 import {openStagedRerun} from "app/task-picker";
+import {runEnded} from "app/mercure";
+import {parsePayload} from "app/json-payload";
 
 /** How long typing rests before the search fetches, in ms. */
 const SEARCH_DELAY_MS = 250;
@@ -168,6 +170,23 @@ function rejectMessage(ids) {
     const kept = ids.length - deleted;
     return (deleted === 1 ? "The output of 1 of these staged files is " : "The outputs of " + formatCount(deleted) + " of these staged files are ")
         + why + " The other " + formatCount(kept) + (kept === 1 ? " goes" : " go") + " to the trash, and the originals stay as they are.";
+}
+
+/**
+ * What Skip on Later Runs does to these rows, for Reject's question: which task passes over them,
+ * and whether one run's Skipped tab holds them all.
+ *
+ * @param {string[]} ids
+ * @returns {string}
+ */
+function skipDetail(ids) {
+    const chosen = rows().filter((row) => ids.includes(String(row.dataset.id || "")));
+    const tasks = new Set(chosen.map((row) => row.dataset.task));
+    const runs = new Set(chosen.map((row) => row.dataset.job));
+    const name = chosen[0]?.querySelector(".sf-task-name")?.textContent?.trim() || "";
+    const one = ids.length === 1;
+    return "With Skip on Later Runs, " + (tasks.size > 1 ? "their tasks pass over " : name + " passes over ") + (one ? "this file" : "these files")
+        + " until you allow " + (one ? "it" : "them") + " again from " + (runs.size > 1 ? "each run's" : "the run's") + " Skipped tab.";
 }
 
 /**
@@ -394,15 +413,12 @@ async function reject(ids) {
     if (ids.length === 0) {
         return;
     }
-    const tasks = new Set(ids.map((id) => page()?.querySelector(`[data-staged-row][data-id="${CSS.escape(id)}"] .sf-task-name`)?.textContent?.trim() || ""));
-    const taskName = tasks.size === 1 ? [...tasks][0] : "Their tasks";
     // Red marks every destructive action, so a Reject to the trash is red too.
     const tone = "danger";
     const answer = await confirmAsk({
         title: "Reject " + countText(ids.length, "staged file", "staged files"),
         message: rejectMessage(ids),
-        detail: "With Skip on Later Runs, " + taskName + " passes over " + (ids.length === 1 ? "this file" : "these files")
-            + " until you allow " + (ids.length === 1 ? "it" : "them") + " again from the run's Skipped tab.",
+        detail: skipDetail(ids),
         variant: tone,
         okLabel: "Reject",
         okVariant: tone,
@@ -470,6 +486,37 @@ document.addEventListener("htmx:afterSwap", (event) => {
     const target = /** @type {CustomEvent} */ (event).detail?.target;
     if (target instanceof HTMLElement && target.id === "staged-files") {
         installStagedFiles();
+    }
+});
+
+/**
+ * The rows being installed that the page asked about again, each with the file its run worked on
+ * then, so the many messages of one file ask once.
+ *
+ * @type {Set<string>}
+ */
+const askedAfterInstall = new Set();
+
+/**
+ * Reads the list again once the run of a row shown as being installed went on to another file or
+ * ended. An install that succeeds removes its row without a message of its own, so a page that read
+ * the list during the install would keep the row for good.
+ */
+window.addEventListener("task-progress-event", (event) => {
+    const installing = rows().filter((row) => row.dataset.installing !== undefined);
+    if (installing.length === 0) {
+        askedAfterInstall.clear();
+        return;
+    }
+    const tick = parsePayload(/** @type {CustomEvent} */ (event).detail, {objectOnly: true});
+    const file = runEnded(tick) ? "ended" : String(tick?.current_media_file_id || "");
+    const over = installing
+        .filter((row) => file !== "" && row.dataset.job === String(tick?.task_job_id || "") && row.dataset.installing !== file)
+        .map((row) => row.dataset.id + " " + file)
+        .filter((key) => !askedAfterInstall.has(key));
+    if (over.length > 0) {
+        over.forEach((key) => askedAfterInstall.add(key));
+        refresh();
     }
 });
 

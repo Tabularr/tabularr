@@ -49,6 +49,9 @@ use App\Tasks\Batch\Results\MediaMutationFact;
  */
 class StoppedMoveLibraryRows
 {
+    /** @var array<int, MovedEpisodes> The episodes each file that went to others had and has, by its row now, until {@see afterRenumber()}. */
+    private array $movedEpisodes = [];
+
     public function __construct(
         private readonly MediaFileRepository             $mediaFiles,
         private readonly ProcessedFileLineageService     $lineage,
@@ -91,7 +94,21 @@ class StoppedMoveLibraryRows
             return null;
         }
 
-        return $this->relocate($oldId, $oldPath, $newPath);
+        $fact = $this->relocate($oldId, $oldPath, $newPath);
+        $this->afterRenumber();
+
+        return $fact;
+    }
+
+    /**
+     * Has what belongs to an episode follow the files that went to other episodes, all at once, because the
+     * files of a trade take each other's.
+     */
+    private function afterRenumber(): void
+    {
+        $moved = $this->movedEpisodes;
+        $this->movedEpisodes = [];
+        $this->renumberedFiles->after($moved);
     }
 
     /** Records that the file of the row `$oldId` is at `$newPath` now, with all the row holds. */
@@ -110,7 +127,9 @@ class StoppedMoveLibraryRows
         $carried = $this->releases->carryOverAndMerge($oldId, $newId, basename($oldPath), basename($newPath), $now)->log($this->resultHandler, __METHOD__);
         $this->regenerableCleaner->purgeReplaced($oldId, $carried->isSuccess())->log($this->resultHandler, __METHOD__);
         $episodes = $moved->getValue()['moved_episodes'] ?? null;
-        $this->renumberedFiles->after($episodes instanceof MovedEpisodes ? [$newId => $episodes] : []);
+        if ($episodes instanceof MovedEpisodes) {
+            $this->movedEpisodes[$newId] = $episodes;
+        }
         $this->logger->verbose('The library row of ' . LogText::path($oldPath) . ' follows the file to ' . LogText::path($newPath) . ' (old=' . $oldId . ' new=' . $newId . ').', $category);
 
         return MediaMutationFact::relocated($oldId, $newId, $oldPath, $newPath);
@@ -145,6 +164,7 @@ class StoppedMoveLibraryRows
         foreach ($rows as $oldPath => $id) {
             $facts[] = $this->relocate($id, (string) $oldPath, $moves[$oldPath]);
         }
+        $this->afterRenumber();
         foreach (array_diff_key($moves, $traded) as $oldPath => $newPath) {
             $facts[] = $this->follow((string) $oldPath, $newPath);
         }

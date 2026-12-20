@@ -1,7 +1,7 @@
 ---
 title: Install Update
 description: Install Update downloads the newest release of Tabularr, checks that it is genuine, and installs it, after which Tabularr restarts on the new version.
-order: 56
+order: 57
 covers:
   - task:a41edb3f
   - src/Tasks/System/InstallUpdateSystemTask.php

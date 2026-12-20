@@ -105,6 +105,44 @@ class ServarrCommandClient extends AbstractServarrClient
     }
 
     /**
+     * Whether `GET /command` lists an unfinished command that Tabularr sends to change the files of one
+     * item: a `RenameFiles` whose body names the item, or a `ManualImport` with a file of the item, whose
+     * body names the item beside each file.
+     *
+     * @return Result<bool>
+     */
+    public function hasUnfinishedRename(ServarrContext $context, int $itemId): Result
+    {
+        $rows = $this->getJsonList($context, $context->getApiPrefix() . '/command', 'Could not read the command queue', LogLevel::Notice);
+        if ($rows === null) {
+            return Result::commandFailure('Could not read the command queue of ' . LogText::name($context->getConnectionName()) . '.', LogLevel::Notice);
+        }
+        $idField = $context->getIdField();
+        $isOfItem = static fn(mixed $one): bool => is_array($one) && Cast::toInt($one[$idField] ?? 0) === $itemId;
+        $isLeft = array_any($rows, static function (mixed $row) use ($isOfItem): bool {
+            if (!is_array($row)) {
+                return false;
+            }
+            $body = is_array($row['body'] ?? null) ? $row['body'] : [];
+            $changesTheItem = match (Cast::toString($row['name'] ?? '')) {
+                'RenameFiles'  => $isOfItem($body),
+                'ManualImport' => array_any(is_array($body['files'] ?? null) ? $body['files'] : [], $isOfItem),
+                default        => false,
+            };
+
+            return $changesTheItem && ServarrCommand::fromResponse($row)?->status->isFinished() === false;
+        });
+
+        return Result::successWithBool($isLeft, sprintf(
+            '%s has %s unfinished rename for %s %d.',
+            LogText::name($context->getConnectionName()),
+            $isLeft ? 'an' : 'no',
+            LogText::name($context->getEntityLabel()),
+            $itemId,
+        ), LogLevel::Debug);
+    }
+
+    /**
      * The names of the unfinished commands in `GET /command` that move titles, such as
      * `MoveSeries`, `MoveMovie`, `MoveArtist` and their `BulkMove` forms. A move to another
      * filesystem copies each file, so a rescan beside it records the files still arriving.

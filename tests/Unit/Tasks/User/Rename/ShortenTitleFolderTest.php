@@ -45,6 +45,7 @@ use Tests\Support\Library\OwedSidecarMovesFactory;
 use Tests\Support\LibraryPathGuardFactory;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\MediaManager\MediaManagerPorts;
+use Tests\Support\MediaManager\RecordingFileRecords;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -213,6 +214,7 @@ final class ShortenTitleFolderTest extends TestCase
             $transfer,
             LibraryPathGuardFactory::withRoots([$this->root]),
             $titleFolders,
+            new RecordingFileRecords(),
         );
         self::assertTrue($this->task->prepareDiscovery()->isSuccess());
         foreach ($batch->getTaskRunFiles() as $file) {

@@ -50,6 +50,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\LibraryPathGuardFactory;
+use Tests\Support\MediaManager\RecordingFileRecords;
 use Tests\Support\RunOptionsFactory;
 
 /**
@@ -116,6 +117,7 @@ final class RenameTaskPageExamplesTest extends TestCase
             $this->temporaryTransfer(FileTransferFactory::sameDevice()),
             self::options([]),
             FileTransferFactory::renamedNameFitter(),
+            new RecordingFileRecords(),
         );
 
         self::assertSame($after, self::outcomeText($task->processItem(new TaskRunFile('/library/Films/' . $before))));
@@ -141,6 +143,7 @@ final class RenameTaskPageExamplesTest extends TestCase
             $transfer,
             LibraryPathGuardFactory::withRoots(['/tv/Shows']),
             self::inertTitleFolders(),
+            new RecordingFileRecords(),
         );
 
         self::assertSame($after, self::outcomeText($task->processItem(new TaskRunFile(self::SHORTEN_FOLDER . '/' . $before))));
@@ -167,6 +170,7 @@ final class RenameTaskPageExamplesTest extends TestCase
             FileTransferFactory::renamedNameFitter(),
             new AudioLanguageTag(new LanguageUtils()),
             self::sonarrFileQualities(),
+            new RecordingFileRecords(),
         );
 
         self::assertSame(trim($after), self::outcomeText($task->processItem(new TaskRunFile($fields['File']))));

@@ -88,23 +88,36 @@ final class SplitInstallStoppedTest extends TestCase
         }
     }
 
-    /** @return iterable<string, array{int, bool}> */
+    /** @return iterable<string, array{int, bool, bool}> */
     public static function stops(): iterable
     {
         foreach ([true, false] as $sameDevice) {
             foreach (range(1, 8) as $moves) {
-                yield sprintf('after %d moves, trash on %s', $moves, $sameDevice ? 'the same disk' : 'another disk') => [$moves, $sameDevice];
+                yield sprintf('after %d moves, trash on %s', $moves, $sameDevice ? 'the same disk' : 'another disk') => [$moves, $sameDevice, false];
             }
+        }
+        foreach (range(1, 8) as $moves) {
+            yield sprintf('after %d moves, on a share that shows the former names', $moves) => [$moves, true, true];
         }
     }
 
     #[DataProvider('stops')]
-    public function testRejectPutsTheFolderBackAsItWasBeforeASplitStoppedAtAnyMove(int $moves, bool $sameDevice): void
+    public function testRejectPutsTheFolderBackAsItWasBeforeASplitStoppedAtAnyMove(int $moves, bool $sameDevice, bool $showsFormerNames): void
     {
         $files = $this->files();
         $this->stop($files, $moves, $sameDevice);
 
-        $result = $this->decisions(self::rowOf($files), transfer: $sameDevice ? null : FileTransferFactory::crossDevice())->reject([1], false);
+        $transfer = $sameDevice ? null : FileTransferFactory::crossDevice();
+        if ($showsFormerNames) {
+            $transfer = FileTransferFactory::showingFormerNames();
+            foreach ($files as $file) {
+                if (!is_file($file->tempPath) && is_file($file->finalPath) && is_dir(dirname($file->tempPath))) {
+                    $transfer->show($file->tempPath, $file->finalPath);
+                }
+            }
+        }
+
+        $result = $this->decisions(self::rowOf($files), transfer: $transfer)->reject([1], false);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(self::BEFORE, $this->folderContents());

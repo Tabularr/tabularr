@@ -306,6 +306,19 @@ final class PlexProviderAnswersTest extends SeriesTextDatabaseTest
         self::assertSame([1, 2, 9, 'TMDB name 3'], [count($matched), self::at($matched, 0, 'parentIndex'), self::at($matched, 0, 'index'), self::at($matched, 0, 'title')]);
     }
 
+    /** The request for a file of several episodes is kept with every one of them. */
+    public function testAFileOfSeveralEpisodesIsKeptWithEachOfThem(): void
+    {
+        $file = $this->entryId(1, 2, 2);
+        $this->exec('UPDATE media_entry_items SET position = 2 WHERE media_item_id = ' . $file);
+        $this->exec('INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (' . $this->entryId(1, 2, 1) . ", {$file}, 1, 1, '" . self::NOW . "')");
+
+        $this->ask('POST', '/library/metadata/matches', [], ['type' => 4, 'filename' => 'Some Show (2020)/Season 02/Some Show - S02E02.mkv']);
+
+        self::assertSame(['Title 1 S02E01-E02'], array_map(static fn(ProviderRequestRow $row): string => $row->item(), $this->kept()));
+        self::assertStringContainsString('asked match_episode of title 1 S02E01-E02 and got 200', json_encode($this->spy->entries, JSON_THROW_ON_ERROR));
+    }
+
     /** No document holds an external id, and a show and a season hold no image, which Plex Series gives. */
     public function testNoDocumentHoldsAnExternalIdOrAShowOrSeasonImage(): void
     {

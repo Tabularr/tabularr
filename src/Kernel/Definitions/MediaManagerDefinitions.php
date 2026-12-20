@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Kernel\Definitions;
 
 use App\Connections\Registry\ConnectionPort;
+use App\MediaManager\FileRecords\MediaManagerFileRecordPorts;
+use App\MediaManager\FileRecords\MediaManagerFileRecords;
 use App\MediaManager\MediaManagerArtworkSource;
 use App\MediaManager\MediaManagerArtworkSources;
 use App\MediaManager\MediaManagerChangeSink;
@@ -124,6 +126,11 @@ final class MediaManagerDefinitions
             MediaManagerTitleRescans::class => factory(
                 static fn(Container $container): MediaManagerTitleRescans => new MediaManagerTitleRescans(
                     self::keyed($container, MediaManagerTitleRescan::class),
+                ),
+            ),
+            MediaManagerFileRecordPorts::class => factory(
+                static fn(Container $container): MediaManagerFileRecordPorts => new MediaManagerFileRecordPorts(
+                    self::keyed($container, MediaManagerFileRecords::class),
                 ),
             ),
             MediaManagerTitleListings::class => factory(

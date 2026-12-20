@@ -95,6 +95,22 @@ final class WatchPutBackDutyTest extends TestCase
         self::assertFileExists($ledger->path);
     }
 
+    /** A title whose files still trade names waits, and one beside it does not. */
+    public function testATitleWhoseTradeOfNamesIsNotFinishedWaits(): void
+    {
+        $this->ledger()->release();
+        foreach (glob($this->directory . '/*.ledger') ?: [] as $path) {
+            touch($path, time() - 60);
+        }
+        $this->unfinished = ['/tv/Show/Season 01/E01.mkv'];
+        $handler = $this->createMock(TaskHandler::class);
+        $handler->expects(self::once())->method('launch')->willReturn(Result::successWithArray(['job_id' => 7]));
+
+        self::assertTrue($this->duty($handler, 0)->tick()->isNoOp());
+        $this->unfinished = ['/tv/Show 2/Season 01/E01.mkv'];
+        self::assertTrue($this->duty($handler, 0)->tick()->isSuccess());
+    }
+
     public function testATaskThatDiedIsTriedAgain(): void
     {
         $ledger = $this->ledger();
@@ -169,6 +185,9 @@ final class WatchPutBackDutyTest extends TestCase
         self::assertSame([3, ['auto']], [$looks, $launched]);
     }
 
+    /** @var list<string> The files that a stopped run left trading names. */
+    private array $unfinished = [];
+
     private function ledger(): WatchPutBackLedger
     {
         $ledger = $this->ledgers()->start();
@@ -181,7 +200,7 @@ final class WatchPutBackDutyTest extends TestCase
 
     private function ledgers(): WatchPutBackLedgers
     {
-        return new WatchPutBackLedgers($this->directory, self::createStub(LoggerInterface::class));
+        return new WatchPutBackLedgers($this->directory, self::createStub(LoggerInterface::class), fn(): array => $this->unfinished);
     }
 
     /** @param string|null $cancelAsked When a person asked to cancel the last run, null when nobody did. */

@@ -41,6 +41,26 @@ final class ProviderRequestLogTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * A match for a file of several episodes names every one of them, as the media table does. A row
+     * kept before the episodes were kept names the one it holds.
+     */
+    public function testEveryEpisodeOfTheFilePlexAskedAboutIsNamed(): void
+    {
+        foreach ([[[2, 18]], [[2, 18], [2, 19]], [[2, 18], [2, 20]], [[1, 24], [2, 1]]] as $episodes) {
+            $request = new ProviderRequest('attic', 'Attic');
+            [$request->season, $request->episode] = $episodes[0];
+            $request->fileEpisodes = $episodes;
+            self::assertTrue($this->log()->record($request)->isSuccess());
+        }
+        self::assertTrue($this->db->exec("INSERT INTO runtime.mediaserver_provider_requests (asked_at, server_id, server, kind, season, episode, outcome) VALUES (1, 'attic', 'Attic', 'match_episode', 3, 4, 'answered')"));
+
+        self::assertSame(
+            ['S03E04', 'S01E24, S02E01', 'S02E18, E20', 'S02E18-E19', 'S02E18'],
+            array_map(static fn(ProviderRequestRow $row): string => $row->item(), $this->log()->page('', null, 1, 100)->getValue()['rows']),
+        );
+    }
+
+    /**
      * A caller can name itself anew with every request, so the Server filter lists only the servers
      * that asked last, however many names the rows hold.
      */

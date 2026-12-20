@@ -70,6 +70,8 @@ $events = array_merge(...array_map(
     $watchedPages,
 ));
 $events[] = TopbarPagesNotifier::TRIGGER;
+// The hub replays nothing sent while the connection was down, so the counts are read again when it opens.
+$events[] = 'live-updates-opened from:body';
 $triggers = implode(', ', array_unique($events));
 
 /** The name and tooltip of a page's link, which the page gives or its waiting name says. */

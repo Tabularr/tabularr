@@ -97,6 +97,7 @@ final class TaskTriggerInventoryTest extends TestCase
         'Find Video Start Offsets'                      => Triggerable::Yes,
         'Finish Media Server Reads'                     => null,
         'Finish Restores'                               => null,
+        'Finish Stopped Renames'                        => null,
         'Fix AAC 5.1 Channel Layout'                    => Triggerable::Yes,
         'Fix ASS Black Screen'                          => Triggerable::Yes,
         'Fix Audio Sync Delay'                               => Triggerable::Yes,

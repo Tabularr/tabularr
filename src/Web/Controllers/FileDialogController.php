@@ -41,6 +41,7 @@ use App\Library\Rename\SubtitleRenamePolicy;
 use App\Library\Rename\TemplateContext;
 use App\Library\Rename\TemplateContextLoader;
 use App\Library\Rename\TemplateContextSource;
+use App\Library\Rename\TypedFileName;
 use App\MediaServer\Notify\AskConnectionsOptionsResolver;
 use App\MediaTable\Presets\UiPresetRepository;
 use App\MetadataProvider\SearchMatchHolds;
@@ -97,6 +98,7 @@ final class FileDialogController
         private readonly TaskRegistry $taskRegistry,
         private readonly RenamedNameFitter $renamedNameFitter,
         private readonly SearchMatchHolds $searchMatchHolds,
+        private readonly TypedFileName $typedFileName,
     ) {}
 
     // Bulk Rename
@@ -288,7 +290,7 @@ final class FileDialogController
                     return $this->renderBulkRenameError($fileIds, $rulesInput, 'Line ' . ($lineIndex + 1) . ' must contain a filename without a path.', $askConnections, $mode, $nameList, $orderedIds, $keepOriginalExtension, $numberConflicts, $editsJson);
                 }
                 if ($keepOriginalExtension) {
-                    $newName = $this->nameWithOriginalExtension($newName, basename($f['path']));
+                    $newName = $this->typedFileName->withExtensionOf($newName, basename($f['path']));
                 }
                 $newName = $this->subtitleRenamePolicy->restore($newName, basename($f['path']), $preserveSubtitleTags);
                 if ($newName === basename($f['path'])) {
@@ -552,6 +554,7 @@ final class FileDialogController
             'fieldGroups'   => $this->filenameFieldGroups(),
             'tokenScopes'   => FilenameTemplateTokenTable::builderScopes(),
             'subtitleNaming' => $this->subtitleRenamePolicy->previewVocabulary(),
+            'extensions' => $this->typedFileName->extensions(),
             'caseVocabulary' => RenameRuleEngine::caseVocabulary(),
             'renameSidecars' => $this->config->settingBool('ui.bulk_rename_sidecars'),
             ...$this->dialogSidecars($files),
@@ -682,15 +685,6 @@ final class FileDialogController
             array_pop($lines);
         }
         return $lines;
-    }
-
-    private function nameWithOriginalExtension(string $name, string $original): string
-    {
-        $newDot = strrpos($name, '.');
-        $oldDot = strrpos($original, '.');
-        $stem = $newDot !== false && $newDot > 0 ? substr($name, 0, $newDot) : $name;
-        $extension = $oldDot !== false && $oldDot > 0 ? substr($original, $oldDot) : '';
-        return $stem . $extension;
     }
 
     /**

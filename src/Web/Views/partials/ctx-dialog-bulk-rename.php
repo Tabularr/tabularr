@@ -53,6 +53,7 @@ if (!in_array($matchMode, RenameRules::MATCH_MODES, true)) {
     $matchMode = 'literal';
 }
 $subtitleNaming = $subtitleNaming ?? [];
+$extensions = $extensions ?? [];
 $caseVocabulary = $caseVocabulary ?? ['spellings' => [], 'audioCodecs' => [], 'smallWords' => []];
 $selectedFileIds = is_array($selectedFileIds ?? null) ? $selectedFileIds : null;
 /** @var array<int, array{season: int, episode: int}> $episodes */
@@ -92,6 +93,7 @@ $presetData = ViewEscape::jsonElement([
         'fieldGroups' => $fieldGroups,
         'tokenScopes' => $tokenScopes,
         'subtitleNaming' => $subtitleNaming,
+        'extensions' => $extensions,
         'caseVocabulary' => $caseVocabulary,
         'folderNames' => $folderNames,
     ]);
@@ -515,7 +517,7 @@ foreach ($renamePresets as $preset) {
                         <textarea class="control control--sm control--mono control--fill br-input br-name-list-input" id="br-name-list" name="name_list"
                                   rows="3" spellcheck="false" placeholder="One name per line, in the order above. A blank line keeps the name."><?= ViewEscape::escape($nameList) ?></textarea>
                         <div class="br-name-list-options">
-                            <label class="br-check" data-tooltip="Uses each file's original extension, replacing the final extension in the entered name if present.">
+                            <label class="br-check" data-tooltip="Gives each file the extension it has now and replaces a typed one. Other text after a dot stays.">
                                 <input type="checkbox" id="br-keep-original-extension" name="keep_original_extension" value="1"<?= $keepOriginalExtension ? ' checked' : '' ?>>
                                 <span>Keep Original Extensions</span>
                             </label>

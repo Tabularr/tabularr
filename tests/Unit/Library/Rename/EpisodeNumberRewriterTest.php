@@ -7,6 +7,7 @@ namespace Tests\Unit\Library\Rename;
 use App\Library\Rename\EpisodeNumberRewriter;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(EpisodeNumberRewriter::class)]
@@ -55,5 +56,17 @@ final class EpisodeNumberRewriterTest extends TestCase
     public function testOnlyTheNumberChanges(string $name, int $season, array $from, int $toSeason, array $to, ?string $expected, array $absolute = []): void
     {
         self::assertSame($expected, EpisodeNumberRewriter::rewrite($name, $season, $from, $toSeason, $to, $absolute));
+    }
+
+    #[TestWith(['Show - S01E01 - Day One.mkv', 'Show - S01E02 - Get Out!.mkv', true])]
+    #[TestWith(['Show - S01E01.mkv', 'Show - S02E01.mkv', true])]
+    #[TestWith(['Show - S01E01-E02.mkv', 'Show - S01E01.mkv', true])]
+    #[TestWith(['Show - 1x01.mkv', 'Show - S01E02.mkv', true])]
+    #[TestWith(['Show - 1x01.mkv', 'Show - S01E01 - Day One.mkv', false])]
+    #[TestWith(['Show - S01E01 - TBA.mkv', 'Show - S01E01 - Day One.mkv', false])]
+    #[TestWith(['release.mkv', 'Show - S01E01.mkv', false])]
+    public function testItSaysWhetherANameGetsAnotherNumber(string $name, string $newName, bool $changes): void
+    {
+        self::assertSame($changes, EpisodeNumberRewriter::changesNumber($name, $newName));
     }
 }

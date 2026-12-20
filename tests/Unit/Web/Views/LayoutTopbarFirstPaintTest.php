@@ -305,7 +305,7 @@ final class LayoutTopbarFirstPaintTest extends TestCase
 
         self::assertStringNotContainsString('id="topbar-alert-review-matches"', $html);
         self::assertStringNotContainsString('/metadata-matches', $this->menu($html));
-        self::assertStringContainsString('hx-trigger="staged-outputs-changed from:body delay:150ms, provider-matches-changed from:body delay:150ms, scan-state-changed from:body delay:500ms, topbar-pages-changed from:body delay:150ms"', $this->element($html, 'topbar-alerts'));
+        self::assertStringContainsString('hx-trigger="staged-outputs-changed from:body delay:150ms, provider-matches-changed from:body delay:150ms, scan-state-changed from:body delay:500ms, topbar-pages-changed from:body delay:150ms, live-updates-opened from:body"', $this->element($html, 'topbar-alerts'));
     }
 
     /** The region lists an event two alert pages share once, so a scan's end refreshes it once. */
@@ -314,7 +314,7 @@ final class LayoutTopbarFirstPaintTest extends TestCase
         $html = $this->renderLayout($this->counts(12, 3));
 
         self::assertStringContainsString(
-            'hx-trigger="staged-outputs-changed from:body delay:150ms, provider-matches-changed from:body delay:150ms, scan-state-changed from:body delay:500ms, new-subtitles-changed from:body delay:150ms, topbar-pages-changed from:body delay:150ms"',
+            'hx-trigger="staged-outputs-changed from:body delay:150ms, provider-matches-changed from:body delay:150ms, scan-state-changed from:body delay:500ms, new-subtitles-changed from:body delay:150ms, topbar-pages-changed from:body delay:150ms, live-updates-opened from:body"',
             $this->element($html, 'topbar-alerts'),
         );
         self::assertStringContainsString('hx-trigger="active-task-count-changed from:body delay:150ms, live-updates-opened from:body, run-start-time-came"', $this->element($html, 'topbar-task-count'));

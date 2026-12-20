@@ -23,6 +23,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\LibraryPathGuardFactory;
+use Tests\Support\MediaManager\RecordingFileRecords;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -348,6 +349,7 @@ final class ShortenFilenamesSeriesShowTitleTest extends TestCase
             $transfer,
             LibraryPathGuardFactory::withRoots($roots),
             self::inertTitleFolders(),
+            new RecordingFileRecords(),
         );
         self::assertInstanceOf(RunStartProcessorInterface::class, $task, 'the task learns every file of the run before the first');
 

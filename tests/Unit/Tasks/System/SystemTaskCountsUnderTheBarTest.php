@@ -39,6 +39,7 @@ final class SystemTaskCountsUnderTheBarTest extends TestCase
         'CreateSupportExportSystemTask.php' => 'It writes one file, which its line names.',
         'FileRestoreSystemTask.php'         => 'It restores one file, which its line names.',
         'FinishRestoresSystemTask.php'      => 'It finishes the restore of one file.',
+        'FinishStoppedRenamesSystemTask.php' => 'Its line names the files of each stopped run, which only make sense beside the run they belong to.',
         'InstallUpdateSystemTask.php'       => 'It installs one version.',
         'UpdateCheckSystemTask.php'         => 'It asks for one version.',
         'SupportLogsExportSystemTask.php'   => 'It writes one file, which its line names.',

@@ -42,23 +42,23 @@ A series is renamed completely or not at all, because a series half in one order
 4. It checks the whole series first:
    - Every file has a place.
    - No two files get the same number, unless you chose both for one episode in [Reorder Files](/manual/media-table/episode-orders#reorder-files) and kept them as its parts. Those two are named as the parts of the episode, ending in ` - part1` and ` - part2`, or in ` pt1` and ` pt2` where the first part already ends in ` pt1`, and the second part takes the first part's file name with its own part ending, so Plex shows them as one episode.
-   - Every new name is free.
+   - Every new name is free, or a file of the series that gets another name has it.
    - The run includes every file that changes.
 
    If one check fails, the series stays as it is.
 5. When a run covers several series, it reads each series' watch history again right before that series' turn, so a mark set since the run started goes to the right episode. If the watch history cannot be read then, the series stays as it is, and the result says so.
-6. It renames the files one at a time, in an order where each new name is free by the time its turn comes. Subtitles and other sidecars go along, and so do the video's own folders and Tabularr's *.plexmatch*. A sidecar is never a file of its own in a run of this task, because it goes along with its video, so the task monitor lists it under its video and never as a file the run could not find.
+6. It renames the files one at a time, in an order where each new name is free by the time its turn comes, and files that get each other's names in one step, as [Files that trade names](#files-that-trade-names) says. Subtitles and other sidecars go along, and so do the video's own folders and Tabularr's *.plexmatch*. A sidecar is never a file of its own in a run of this task, because it goes along with its video, so the task monitor lists it under its video and never as a file the run could not find.
 7. With *Move to Season Folders* on, as it is by default, a file whose season changes moves to that season's folder, named like the series' other season folders. A folder the moves left empty is removed. The library shows each file at its new number straight away.
 8. Plex, Jellyfin, and Emby are sent a library scan of each series' folder, which reads the renamed files from the disk and refreshes no metadata.
 9. {task:6f3d725e} then waits until the media server lists the files under their new names, and puts each account's watch history back, file by file. Where two libraries show the series in two different episode orders, it puts each mark back on its own episode in each library instead, as [Two libraries that show a series in two episode orders](/manual/system-tasks/restore-watch-history-after-renames#two-libraries-that-show-a-series-in-two-episode-orders) explains.
 
 Each rename is written down for *Undo Rename* before it is made. When Tabularr cannot write it down, such as when the disk that holds its data folder is full, the file keeps its name and the result says so. When the rename itself fails, the move is taken out of the list again, so *Undo Rename* never lists a rename that was not made.
 
-At any moment, every file has either its old name or its new one. When you cancel a run, or a crash or a lost network share ends it, the files it had not reached keep their old names. Run it again to rename the rest, or undo it.
+At any moment, every file has either its old name or its new one, except one that waits in a hidden folder while files trade names. When you cancel a run, or a crash or a lost network share ends it, the files it had not reached keep their old names. Run it again to rename the rest, or undo it.
 
 A file waits for each file that holds its new name or its new number, and keeps its own name when that file was not renamed, for whatever reason, so two files never end up at one number.
 
-A subtitle or another sidecar that could not move with its video, such as when a network share went away between the two, stays at the old name, and the video that would take that name keeps its own, so the subtitle never becomes another video's. The next run moves the sidecar to its video and then gives the next video that name. [A run stopped between a video and its subtitles](#a-run-stopped-between-a-video-and-its-subtitles) covers a run that stopped between a video and its sidecars.
+A subtitle or another sidecar that could not move with its video, such as when a network share went away between the two, stays at the old name, and the video that would take that name keeps its own, so the subtitle never becomes another video's. {task:c5a94e17} moves the sidecar to its video by itself once it can, and the next run of this task then gives the next video that name. [A run stopped between a video and its subtitles](#a-run-stopped-between-a-video-and-its-subtitles) covers a run that stopped between a video and its sidecars.
 
 ### Undo
 
@@ -139,7 +139,7 @@ The task carries the *Experimental* label for this reason. Sonarr cannot yet be 
 
 ### Files that trade names
 
-Two files whose names hold no episode title can each need the other's name, such as `Show S01E01.mkv` and `Show S01E02.mkv`. The task renames one file at a time and never over another, so it skips the series. Add the titles first with {task:edf12298}, then run this again.
+Two files whose names hold no episode title can each need the other's name, such as `Show S01E01.mkv` and `Show S01E02.mkv`, and three or more can pass their names on in a ring. The task puts one of the videos, and the subtitles, folders, and other files beside it, in a hidden folder for a moment, renames the others, and then gives that one its new name, also where the files are in two season folders. When one of the files cannot be renamed, such as one that another program holds open, every one of them keeps its name, and the result names that file and says why. {task:c5a94e17} finishes the trade when the run stops in the middle of it.
 
 ### Names it cannot change
 
@@ -155,7 +155,7 @@ Between the rename and the end of {task:6f3d725e}, the media server shows the ol
 
 ### A run stopped between a video and its subtitles
 
-The task renames the video first and its subtitles, NFO file, pictures, and folders after it. When Tabularr or the computer stops in between, the next run of any task that changes files gives those files the video's new name before it starts on its own files, and *Undo Rename* of the stopped run puts them back with the video. [A run stopped between a video and its subtitles](/manual/rename-tasks/rename-from-template#a-run-stopped-between-a-video-and-its-subtitles) on the page of {task:edf12298} says what happens to a file that another program holds open or whose new name is taken.
+The task renames the video first and its subtitles, NFO file, pictures, and folders after it. When Tabularr or the computer stops in between, {task:c5a94e17} gives those files the video's new name by itself within a minute, and *Undo Rename* of the stopped run puts them back with the video. [A run stopped between a video and its subtitles](/manual/rename-tasks/rename-from-template#a-run-stopped-between-a-video-and-its-subtitles) on the page of {task:edf12298} says what happens to a file that another program holds open or whose new name is taken.
 
 ## Examples
 

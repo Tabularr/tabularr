@@ -1113,7 +1113,9 @@ sequence.
 | `title-left` | A title that a video or audio file left for another title, with the file's line as the subject path and the last row the file had when its line left as the detail, which `TitleMerges` reads to find a title that moved whole. A file that a run recorded at its new folder before the run was stopped is written down too, because the run never gave its title that folder | `LeftTitleRepository::note()`, in the transaction that moves the line | Nothing, and a row older than 7 days is deleted by the next scan's merges |
 | `media-manager-read` | A read of a title folder by its media manager after a scan changed a file of it, with the reads that did not answer as the attempts | `MediaManagerOwedReadRepository` | `syncOwedTitles()` in each media manager pass |
 | `media-server-read` | A read of a file's title folder by a media server connection that did not list the file, with the reads as the attempts and the library it waits on in the detail | `MediaServerOwedReads` | The media-server phases of a plain scan |
-| `sidecar-move` | The sidecar moves that follow a video a task moves, written before the video moves, with the number of the write as the subject | `SidecarFiles::writeDown()` | The run itself, or the next run of a task that writes files, through `StoppedSidecarMoves` |
+| `sidecar-move` | The sidecar moves that follow a video a task moves, written before the video moves, with the number of the write as the subject | `SidecarFiles::writeDown()` | The run itself, or Finish Stopped Renames or the next run of a task that writes files, through `StoppedSidecarMoves` |
+| `name-trade` | Files that trade names, with the one that waits in a hidden folder, written before each step, with the number of the write as the subject | `NameTrades` | The run itself, or Finish Stopped Renames or the next run of a task that writes files, through `StoppedNameTrades` |
+| `file-record` | What Sonarr, Radarr, or Lidarr records for a file a task renames, written before the rename, with the number of the write as the subject | `KeptFileRecords::keep()` | The run itself, or Finish Stopped Renames, through `StoppedFileRecords` |
 | `speech-profile` | The speech profile of a video a subtitle sync asked for, with one attempt when it cannot be read | `SpeechProfileAsks::ask()` | Read Audio for Subtitle Checks |
 
 ## A scan over selected paths stays inside them
@@ -3589,6 +3591,19 @@ started first leaves it a walk of a folder whose files are read already.
 A scan of the same folder made while the write goes on leaves the file again, so a page left open
 on a file copied in place for eight minutes queues a Scan & Update at each check of its rows, as
 before, and each one keeps the row where each one gave a new row before.
+
+## Files that trade names are left as they are
+
+While files trade names, one of them waits in a hidden folder and another can be at its path, so a
+library scan that took the disk as it is then would mark a waiting file missing and register a file
+under the number of another one. The same holds between a stop in the middle of a trade and Finish
+Stopped Renames, which gives every file a name. A scan therefore asks `UnfinishedTradeFiles` after it
+read the disk, and leaves every path that an unfinished trade names, the sidecars and the folders
+beside the videos included. `FileChangeClassifier` answers `FileClass::InTrade` for such a file it
+meets, and the missing files pass leaves out such a row before it asks the disk. The run or the
+finisher moves the records itself once each file has its name, so no library scan is owed for them.
+The rows are read again for every file that is new or changed and once for the missing files, because
+a trade can begin or end while a scan runs.
 
 ## A file without a title
 

@@ -48,7 +48,7 @@ final class BatchProcessorStoppedSidecarsTest extends TestCase
         $order = [];
         $this->runWith(self::writingTask(), dryRun: false, order: $order);
 
-        self::assertSame(['sidecars asked=1 job=7', 'discover leaving out /a/Old.en.srt'], $order);
+        self::assertSame(['sidecars job=7', 'discover leaving out /a/Old.en.srt'], $order);
     }
 
     /** A dry run names the moves the real run would make first and leaves those files out too. */
@@ -91,10 +91,10 @@ final class BatchProcessorStoppedSidecarsTest extends TestCase
         $trackerFactory = self::createStub(GroupCompletionTrackerFactory::class);
         $trackerFactory->method('create')->willReturn(self::createStub(GroupCompletionTracker::class));
         $stopped = self::createStub(StoppedSidecarMoves::class);
-        $stopped->method('finish')->willReturnCallback(static function (bool $askMediaServers, int $jobId) use (&$order): int {
-            $order[] = 'sidecars asked=' . (int) $askMediaServers . ' job=' . $jobId;
+        $stopped->method('finish')->willReturnCallback(static function (int $jobId) use (&$order): array {
+            $order[] = 'sidecars job=' . $jobId;
 
-            return 0;
+            return [];
         });
         $stopped->method('wouldFinish')->willReturnCallback(static function () use (&$order): void {
             $order[] = 'would move';

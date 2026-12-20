@@ -998,16 +998,16 @@ function sidecarTarget(sidecar, videoName, newVideoName) {
  *
  * A row collides as `findConflicts()` says, and also when a sidecar takes its new name. A
  * sidecar collides with any other new name and with a file in its folder that stays where
- * it is, which is a name in `folderNames` that no row and no moving sidecar holds now.
+ * it is, which is a name in `folderNames` that no row and no moving sidecar holds now. Rows whose
+ * new names are each other's do not collide, because the task gives each of them its new name.
  *
  * @param {string[]} directories  each row's directory
  * @param {string[]} originals    each row's current name
- * @param {string[]} newNames     each row's new name
+ * @param {string[]} newNames     each row's name after the rename
  * @param {Array<Array<{name: string, target: string}>>} sidecars  each row's moving sidecars
  * @param {Record<string, string[]>} folderNames  the file names each directory holds
- * @returns {{rows: Set<number>, sidecars: Set<string>, keys: Set<string>, trades: Set<number>}} the
- *     colliding rows, the colliding sidecars as `row:index`, one key per colliding name, and
- *     the rows that trade names in a circle, which are colliding rows too
+ * @returns {{rows: Set<number>, sidecars: Set<string>, keys: Set<string>}} the colliding rows, the
+ *     colliding sidecars as `row:index`, and one key per colliding name
  */
 function findSidecarConflicts(directories, originals, newNames, sidecars, folderNames) {
     /** @type {Map<string, Array<{row: number, sidecar: number}>>} */
@@ -1028,7 +1028,7 @@ function findSidecarConflicts(directories, originals, newNames, sidecars, folder
     originals.forEach((name, row) => moving.add(conflictKey(directories[row], name)));
     sidecars.forEach((list, row) => list.forEach((move) => moving.add(conflictKey(directories[row], move.name))));
 
-    const result = {rows: new Set(), sidecars: new Set(), keys: new Set()};
+    const result = {rows: /** @type {Set<number>} */ (new Set()), sidecars: /** @type {Set<string>} */ (new Set()), keys: /** @type {Set<string>} */ (new Set())};
     const mark = (/** @type {string} */ key, /** @type {{row: number, sidecar: number}} */ owner) => {
         result.rows.add(owner.row);
         result.keys.add(key);
@@ -1048,49 +1048,7 @@ function findSidecarConflicts(directories, originals, newNames, sidecars, folder
             mark(key, {row, sidecar});
         }
     }));
-    const trades = findTradedNames(directories, originals, newNames);
-    trades.forEach((row) => mark(conflictKey(directories[row], newNames[row]), {row, sidecar: -1}));
-    return /** @type {{rows: Set<number>, sidecars: Set<string>, keys: Set<string>, trades: Set<number>}} */ ({...result, trades});
-}
-
-/**
- * The rows whose new names are each other's in a circle, such as A to B and B to A.
- *
- * The task renames a file after the file that holds its new name, so names that shift along
- * all land, but in a circle every file waits for another and none of the names is ever free.
- *
- * @param {string[]} directories  each row's directory
- * @param {string[]} originals    each row's current name
- * @param {string[]} newNames     each row's new name
- * @returns {Set<number>}
- */
-function findTradedNames(directories, originals, newNames) {
-    /** @type {Map<string, number>} */
-    const holders = new Map();
-    originals.forEach((name, row) => {
-        if (newNames[row] !== name) {
-            holders.set(conflictKey(directories[row], name), row);
-        }
-    });
-    /** @type {Set<number>} */
-    const trades = new Set();
-    newNames.forEach((name, start) => {
-        /** @type {Set<number>} */
-        const seen = new Set();
-        let at = start;
-        while (!seen.has(at)) {
-            seen.add(at);
-            const next = newNames[at] === originals[at] ? undefined : holders.get(conflictKey(directories[at], newNames[at]));
-            if (next === undefined || next === at) {
-                return;
-            }
-            at = next;
-        }
-        if (at === start) {
-            trades.add(start);
-        }
-    });
-    return trades;
+    return result;
 }
 
 /**

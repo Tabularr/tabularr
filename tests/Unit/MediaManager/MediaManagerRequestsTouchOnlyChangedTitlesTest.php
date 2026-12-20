@@ -32,7 +32,11 @@ final class MediaManagerRequestsTouchOnlyChangedTitlesTest extends TestCase
         yield 'a rescan after a change' => ['servarrProcessor->rescan(', ['src/Connections/Servarr/Updates/ServarrSyncCoordinator.php']];
         // Lidarr rescans folders, and a folder of a loose track is its whole root folder.
         yield 'a Lidarr rescan of folders after a change' => ['->sendFolderRescanCommand(', ['src/Connections/Servarr/Updates/LidarrUpdateProcessor.php']];
-        yield 'a Lidarr rescan of a title a person asked for' => ['->rescanFoldersAndWait(', ['src/Connections/Servarr/Services/LidarrFolderRescan.php']];
+        // The second waits for the folder of an album whose files Tabularr renamed, before it gives them their records again.
+        yield 'a Lidarr rescan of a folder that is waited for' => ['->rescanFoldersAndWait(', [
+            'src/Connections/Servarr/Services/LidarrFolderRescan.php',
+            'src/Connections/Servarr/Updates/LidarrUpdateProcessor.php',
+        ]];
     }
 
     /** @param list<string> $allowed */
