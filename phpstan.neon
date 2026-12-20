@@ -1617,6 +1617,7 @@ services:
                 media_title_events:
                     - App\Library\Identity\MediaIdentityPurgeRepository
                     - App\Library\Identity\TitleMergeRepository
+                    - App\Library\Libraries\Location\MediaLocationMoveRepository
                     - App\Library\TitleHistory\TitleHistory
                 media_title_split_choices:
                     - App\Library\Identity\MediaIdentityPurgeRepository
@@ -1630,6 +1631,7 @@ services:
                         - App\Library\Identity\MediaIdentityRepository
                         - App\Library\Identity\MediaIdentityPurgeRepository
                         - App\Library\Identity\TitleMergeRepository
+                        - App\Library\Libraries\Location\MediaLocationMoveRepository
                         - App\MediaManager\Repositories\MediaManagerSatelliteRepository
             allowlistedPrefixes:
                 # A schema step and the fresh schema write rows the triggers record or create.

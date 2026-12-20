@@ -55,7 +55,8 @@ class MovedTitleClaims
 
     /**
      * Moves the titles these folders claim, and returns the moved ids by their new folder. A
-     * folder a title already holds claims nothing.
+     * folder a title already holds claims nothing, except a folder that only a title merged into
+     * the claimed one still has, because the two are the same title and trade their folders.
      *
      * @param array<string, string> $folderFiles a file in each title folder, by the folder's path
      * @return array<string, int>
@@ -80,8 +81,8 @@ class MovedTitleClaims
      * of a folder no scan has read, such as the folder of a rename that was stopped after Sonarr or
      * Radarr had moved it. The task would otherwise make a second title there, without the tags and
      * the history of the first. A scan only moves the title, because it finds each file again by its
-     * content. Nothing follows to a folder that already holds a file or a title of the library, because
-     * a path can have only one live row.
+     * content. Nothing follows to a folder that already holds a file or another title of the library,
+     * because a path can have only one live row.
      */
     public function follow(string $folder, string $filePath, string $now): bool
     {
@@ -93,7 +94,7 @@ class MovedTitleClaims
         // What stands at the folder is read in the write, so a rename that moved the same title a
         // moment before is seen, and a second move does not take what the first moved there.
         $rewritten = $this->writeTransaction->run(function () use ($location, $folder): Result {
-            $standing = $this->storedPaths->conflictsUnder($folder);
+            $standing = $this->storedPaths->conflictsUnder($folder, $location->getValue()->oldPrefix);
             if ($standing->isFailure() || array_sum($standing->getValue()) > 0) {
                 return $standing->isFailure() ? $standing : Result::noOp('The folder holds a file or a title of the library already.');
             }
@@ -121,8 +122,10 @@ class MovedTitleClaims
         if (!$known->isSuccess()) {
             return [];
         }
+        $merged = $this->storedPaths->keptTitlesOfMergedAt(array_map(strval(...), array_keys($known->getValue())))->log($this->resultHandler, __METHOD__);
+        $keptAt = $merged->isSuccess() ? $merged->getValue() : [];
         $newFolders = [];
-        foreach (array_diff_key($folderFiles, $known->getValue()) as $folder => $filePath) {
+        foreach (array_diff_key($folderFiles, array_diff_key($known->getValue(), $keptAt)) as $folder => $filePath) {
             $newFolders[(string) $folder] = $this->metadataParser->parse((string) $folder, $filePath);
         }
 
@@ -170,6 +173,15 @@ class MovedTitleClaims
                     $titleId,
                     LogText::path($folder),
                     count($foldersByTitle[$titleId]),
+                ), LogCategory::forClass(self::class));
+                continue;
+            }
+            if (isset($keptAt[$folder]) && $keptAt[$folder] !== $titleId) {
+                $this->logger->verbose(sprintf(
+                    'Title %d did not move to "%s", because that is the folder of a title merged into title %d.',
+                    $titleId,
+                    LogText::path($folder),
+                    $keptAt[$folder],
                 ), LogCategory::forClass(self::class));
                 continue;
             }
@@ -252,7 +264,12 @@ class MovedTitleClaims
         // because the scan found the folder moved and did not move it.
         $cause = TitleChangeCause::found(RunEnvironment::jobId(), true);
         $moved = $this->writeTransaction->run(function () use ($titleId, $oldPath, $folder, $now, $cause): Result {
-            $title = $this->repository->moveTitleToPath($titleId, $folder, $now, $cause);
+            $title = $this->storedPaths->withMergedTitlesAside(
+                $oldPath,
+                $folder,
+                fn(): Result => $this->repository->moveTitleToPath($titleId, $folder, $now, $cause),
+                $cause,
+            );
 
             return $title->isFailure() ? $title : $this->shortenedNames->moveFolder($oldPath, $folder);
         });

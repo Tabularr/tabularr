@@ -1312,17 +1312,26 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Connections — Jellyfin and Emby hear of a change in a title whose folder is a library of its
-  own.** Where one library holds every series and another holds the folder of a single one of
-  them, Tabularr sent Jellyfin and Emby no library scan of that series' folder, so after a rename
-  they went on showing the old file names, and Restore Watch History After Renames waited 30
-  minutes for them. Tabularr now sends the library scan of such a folder, for a series and for a
-  movie. Emby can read that folder in the smaller library alone, so Emby is also sent one library
-  scan of the library that holds the series or movie among others, at the end of the run.
+- **Connections — Plex, Jellyfin, and Emby hear of a change in a title whose folder is a library of
+  its own.** Where one library holds every series and another holds the folder of a single one of
+  them, Tabularr sent Jellyfin and Emby no library scan of that series' folder, and Plex one for
+  the smaller library alone, so after a rename they went on showing the old file names, and Restore
+  Watch History After Renames waited 30 minutes for them. Tabularr now sends the library scan of
+  such a folder to every library that holds it, for a series, for a movie, and for a library over a
+  single season. Emby can read that folder in the smaller library alone, so Emby is also sent one
+  library scan of the library that holds the series or movie among others, at the end of the run.
+  Where no other library holds the title, as with a library that has a single series, Jellyfin and
+  Emby are sent one library scan of its folder at the end of the run, where they were sent none.
+- **Tasks — Rename Title Folders from Template gives a folder back a name that the same title had
+  before.** When a person had renamed a title's folder by hand and a library scan had found it, the
+  task could not give the folder its old name back and failed with "The new folder name is taken",
+  because Tabularr still kept the old name for the same title. The folder now takes the name, the
+  title stays one title after the next library scan, Split Apart still gives both titles back, and
+  the Title History says what happened to each folder. Change Media Location likewise moves a
+  library back to a location whose names only its own titles had before.
 - **Tasks — Restore Watch History After Renames no longer waits 30 minutes for a media server
   that Tabularr did not ask for a library scan.** A media server whose connection has Scan
-  Requests set to Off, whose library is the series' folder itself, or that refused the library
-  scan does not read a rename by itself, and the task waited for it three times. It now puts back
+  Requests set to Off, or that refused the library scan, does not read a rename by itself, and the task waited for it three times. It now puts back
   the marks on the other servers, and its closing line names the server it left out, the reason,
   and what to do. The watch history stays saved, and Tabularr puts it back by itself after you
   scan the library in that server.
@@ -1386,8 +1395,7 @@ All notable changes to this project are documented here. The format follows
   such as a library over one season folder, kept Tabularr from sending either server the library
   scan of that series' folder, so a rename of the series' files reached neither server and Restore
   Watch History After Renames waited 30 minutes for them. Tabularr now sends the library scan of a
-  series folder that holds another library's folder, which these servers read as that one series,
-  and leaves out only a library scan of a library's own folder.
+  series folder that holds another library's folder, which these servers read as that one series.
 - **Connections — A change in a Jellyfin or Emby library's own folder no longer scans a library inside
   it.** When a run renamed a series folder directly in a library's own folder, Tabularr sent a library
   scan of the whole library to every library whose folder lies inside that folder too, such as a

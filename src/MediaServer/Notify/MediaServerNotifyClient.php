@@ -16,8 +16,9 @@ use App\Core\Models\Result;
  * hold yet, and `gone` a changed path that is no longer there. `held` is the `media_titles.kind`
  * of the title the server held at its last reading whose folder is or holds `path`, set only for
  * a client that {@see readsHeldTitles()}, and only where the path is neither arrived nor gone.
- * `title` is the title's folder that `path` is or lies in, as the server names it, set only for such
- * a client too, and absent where `path` lies above every title's folder.
+ * `title` is the title's folder that `path` is or lies in, as the server names it, absent where
+ * `path` lies above every title's folder, as the folder of a movie kept loose in a library's own
+ * folder does.
  * `left` names the folders that files left, each with every folder they went to, so a client can
  * tell a move from a deletion. `removed` names the folders below `path` that go with their files,
  * each with the folders that still hold a copy of one of the files, or null when those could not
