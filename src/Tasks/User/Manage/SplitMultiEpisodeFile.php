@@ -275,7 +275,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
     private const string UNSURE_WAITS = NameMark::OPEN . 'Finished Output' . NameMark::CLOSE . ' is ' . NameMark::OPEN . 'Wait When Unsure' . NameMark::CLOSE . ', and %s, so the parts wait in ' . NameMark::OPEN . 'Staged Files' . NameMark::CLOSE . '.';
 
     /** What the row of a split a person set the cuts of says, with the cuts. */
-    private const string CUT_WHERE_SET = 'The file is cut where you set the cuts, at %s.';
+    private const string CUT_WHERE_SET = 'Cut at %s, where you set the %s.';
 
     /** What a person's cut too near the end of the file fails with. */
     private const string CUT_PAST_THE_END = 'The last part would be shorter than a minute, so the file was not split.';
@@ -529,7 +529,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
 
             return ItemResult::skippedFile($skip->withDetail(FileReportDetail::text(self::waysToCut($plan)))->withAdjustment($timeline + ['label' => self::CHOOSE_CUTS]), $filePath);
         }
-        $cutNote = self::joinedReasons([$plan->cutNote(), $planned === null ? null : sprintf(self::CUT_WHERE_SET, ListWords::joined(array_map(DurationFormatter::positionTenths(...), $plan->cuts)))]);
+        $cutNote = self::joinedReasons([$plan->cutNote(), $planned === null ? null : sprintf(self::CUT_WHERE_SET, ListWords::joined(array_map(DurationFormatter::positionTenths(...), $plan->cuts)), CountFormatter::noun(count($plan->cuts), 'cut', 'cuts'))]);
 
         $this->logger->debug(sprintf(
             'Duration: %.3f s | Episodes: %s | Cut points: %s',
@@ -889,9 +889,9 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
     }
 
     /**
-     * What a person does about the cuts whose place the row explains, such as "Play part 2 from its
-     * start to check the cut, and move it with Adjust Cuts if it is wrong.", or null when the row
-     * explains none. Adjust Cuts is offered only for parts that wait in Staged Files.
+     * What a person does about the cuts whose place the row names, such as "Play part 2 from its
+     * start, and move a wrong cut with Adjust Cuts.", or null when the row names none. Adjust Cuts
+     * is offered only for parts that wait in Staged Files.
      */
     private static function checkCuts(SplitCutPlan $plan, bool $waiting): ?string
     {
@@ -901,12 +901,9 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             return null;
         }
         $one = count($parts) === 1;
-        $play = $one
-            ? sprintf('Play part %s from its start to check the cut', $parts[0])
-            : sprintf('Play parts %s from their starts to check the cuts', ListWords::joined($parts));
-        $move = $one ? ', and move it with *Adjust Cuts* if it is wrong' : ', and move any that is wrong with *Adjust Cuts*';
+        $play = $one ? sprintf('Play part %s from its start', $parts[0]) : sprintf('Play parts %s from their starts', ListWords::joined($parts));
 
-        return $play . ($waiting ? NameMark::fromStars($move) : '') . '.';
+        return $play . ($waiting ? NameMark::fromStars(', and move a wrong cut with *Adjust Cuts*.') : ($one ? ' to check the cut.' : ' to check the cuts.'));
     }
 
     /**

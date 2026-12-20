@@ -62,14 +62,14 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
     use \Tests\Support\Tasks\GuardsTemporaryTransfers;
 
     /** What the report says of the black screen at 19:21, which is 3:39 from the cut expected at 23:00. */
-    private const string FAR_CUT_NOTE = 'The black screen for the cut at 19:21 is 3:39 from where the cut was expected, at 23:00.';
+    private const string FAR_CUT_NOTE = 'Cut at 19:21, at a black screen 3:39 from where the cut was expected.';
 
-    private const string EVEN_NOTE = 'No break between the episodes was found near 22:30, so the cut is there, at half of the file\'s length.';
+    private const string EVEN_NOTE = 'Cut at 22:30, at half of the file\'s length.';
 
-    private const string FAINT_NOTE = 'No black screen or chapter mark was found near 22:30, so the cut is at a nearly black screen at 21:50.';
+    private const string FAINT_NOTE = 'Cut at 21:50, at a nearly black screen.';
 
     /** What the row of parts that wait says a person does about a cut that needs a check. */
-    private const string CHECK_AND_MOVE = 'Play part 2 from its start to check the cut, and move it with ' . NameMark::OPEN . 'Adjust Cuts' . NameMark::CLOSE . ' if it is wrong.';
+    private const string CHECK_AND_MOVE = 'Play part 2 from its start, and move a wrong cut with ' . NameMark::OPEN . 'Adjust Cuts' . NameMark::CLOSE . '.';
 
     /** What the search for nearly black screens and scene changes reads, at times from the window's start at 18:30. */
     private string $faint = '';
@@ -499,7 +499,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         $outcome = $this->split(autoAccept: true, installer: self::createStub(StagedOutputInstaller::class), splitEvenly: false);
 
         self::assertTrue($outcome->isStaged());
-        self::assertSame(NameMark::fromStars('*Finished Output* is *Wait When Unsure*, and the cut at 21:50 is at a nearly black screen, which can also be a dark scene, so the parts wait in *Staged Files*.'), $outcome->reviewReason);
+        self::assertSame(NameMark::fromStars('*Finished Output* is *Wait When Unsure*, and the cut at 21:50 can be in a dark scene, so the parts wait in *Staged Files*.'), $outcome->reviewReason);
     }
 
     /**
@@ -545,7 +545,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
 
         self::assertFalse($outcome->isStaged());
         self::assertNull($outcome->reviewReason);
-        self::assertSame('No black screen was found near 22:30, so the cut is at the chapter mark at 22:45.' . ' ' . self::NO_KEYFRAME_NEAR, $outcome->report?->details[1]->text);
+        self::assertSame('Cut at 22:45, at a chapter mark.' . ' ' . self::NO_KEYFRAME_NEAR, $outcome->report?->details[1]->text);
     }
 
     /** With Finished Output set to Always Wait, a chapter cut waits in Staged Files with no look asked for and the same note. */
@@ -556,7 +556,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         self::assertTrue($outcome->isStaged());
         self::assertNull($outcome->reviewReason);
         self::assertSame(1365.0, $outcome->stagedFiles[1]->startSeconds, 'FFmpeg is asked to cut at the chapter mark, rounded down to a second');
-        self::assertSame('No black screen was found near 22:30, so the cut is at the chapter mark at 22:45.' . ' ' . self::NO_KEYFRAME_NEAR, $outcome->report?->details[1]->text);
+        self::assertSame('Cut at 22:45, at a chapter mark.' . ' ' . self::NO_KEYFRAME_NEAR, $outcome->report?->details[1]->text);
     }
 
     /**
@@ -583,7 +583,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         $outcome = $this->split(autoAccept: true, installer: self::createStub(StagedOutputInstaller::class), splitEvenly: true);
 
         self::assertTrue($outcome->isStaged());
-        self::assertSame(NameMark::fromStars('*Finished Output* is *Wait When Unsure*, and no break was found for the cut at 22:30, so the parts wait in *Staged Files*.'), $outcome->reviewReason);
+        self::assertSame(NameMark::fromStars('*Finished Output* is *Wait When Unsure*, and the cut at 22:30 is at half of the file\'s length, so the parts wait in *Staged Files*.'), $outcome->reviewReason);
     }
 
     /** Wait When Unsure installs the parts of a split whose cut is at a chapter mark near where it was expected. */
@@ -656,7 +656,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         self::assertSame([900.0], $outcome->report->adjustment['chapters'] ?? null, 'the earlier candidates stay');
         self::assertSame([[950.0, 950.1]], $outcome->report->adjustment['faint'] ?? null, 'the earlier nearly black screens stay');
         self::assertSame([960.5], $outcome->report->adjustment['scenes'] ?? null, 'the earlier scene changes stay');
-        self::assertContains('The file is cut where you set the cuts, at 22:05.4.', array_column(array_map(static fn($detail): array => ['text' => $detail->text], $outcome->report->details), 'text'));
+        self::assertContains('Cut at 22:05.4, where you set the cut.', array_column(array_map(static fn($detail): array => ['text' => $detail->text], $outcome->report->details), 'text'));
     }
 
     /** A person's cut too near the end leaves a part shorter than a minute, so the file is not split. */
@@ -684,7 +684,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         self::assertTrue($outcome->isStaged());
         self::assertNull($outcome->reviewReason);
         self::assertSame(1340.0, $outcome->stagedFiles[1]->startSeconds);
-        self::assertSame('No black screen was found near 22:30, so the cut is at the chapter mark at 22:20.' . ' ' . self::NO_KEYFRAME_NEAR, $outcome->report?->details[1]->text);
+        self::assertSame('Cut at 22:20, at a chapter mark.' . ' ' . self::NO_KEYFRAME_NEAR, $outcome->report?->details[1]->text);
     }
 
     /**

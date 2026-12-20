@@ -5,16 +5,17 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Splitting;
 
 use App\Core\Utils\DurationFormatter;
+use App\Core\Utils\ListWords;
 
 /**
- * The cut points chosen for a split, a sentence for each cut the choice is unsure of, the cuts
- * that were found nowhere, and every candidate the detection found.
+ * The cut points chosen for a split, what each cut that needs a look is at, the cuts that were
+ * found nowhere, and every candidate the detection found.
  *
  * A cut is noted when no black screen was found near it, so it sits at a chapter mark, a nearly
  * black screen, a scene change during a silence, or the exact share of the runtime, or when the
  * nearest black screen is far from where the cut was expected. The parts of such a split follow
- * Finished Output like any other, and the sentences say on the file's row why each cut is where it
- * is. A cut is also unsure, which Finished Output's Wait When Unsure keeps in Staged Files, when it
+ * Finished Output like any other, and one sentence on the file's row says where each noted cut is
+ * and at what, such as "Cut at 11:19, at a nearly black screen." A cut is also unsure, which Finished Output's Wait When Unsure keeps in Staged Files, when it
  * is at a nearly black screen, a scene change during a silence, or the exact share of the runtime,
  * or when its black screen or chapter mark lies more than half the search window from where it was
  * expected. A cut that was found nowhere is missing. It stands at the exact share of the runtime,
@@ -24,7 +25,7 @@ use App\Core\Utils\DurationFormatter;
  * The candidates are each black stretch, nearly black stretch, and scene change during a silence
  * found in a cut's search window and each chapter mark of the file, which the Adjust Cuts dialog
  * draws so a person moves a cut to one of them. A note about the whole search, such as one that
- * says a search failed, follows the sentences about the cuts on the file's row.
+ * says a search failed, follows that sentence on the file's row.
  */
 final readonly class SplitCutPlan
 {
@@ -33,8 +34,9 @@ final readonly class SplitCutPlan
 
     /**
      * @param list<float>        $cuts   Seconds into the original, ascending.
-     * @param array<int, string> $doubts One sentence per noted cut, keyed by the cut's
-     *                                   position, where 0 is the cut before episode 2.
+     * @param array<int, string> $doubts What each noted cut is at, such as "a nearly black
+     *                                   screen", keyed by the cut's position, where 0 is the
+     *                                   cut before episode 2.
      * @param array<int, float> $missing The exact share of the runtime, in seconds, of each cut
      *                                   that was found nowhere, which is where it stands, keyed
      *                                   the same way.
@@ -125,14 +127,45 @@ final readonly class SplitCutPlan
     }
 
     /**
-     * What the task monitor and the Staged Files page say of a plan with doubts, which is why
-     * each noted cut is where it is and then the notes about the search, or null for a sure plan.
+     * What the task monitor and the Staged Files page say of a plan with noted cuts or notes about
+     * the search, or null for a plan with neither.
      */
     public function cutNote(): ?string
     {
-        $sentences = [...array_values($this->doubts), ...$this->notes];
+        $sentences = [...$this->notedCuts(), ...$this->notes];
 
         return $sentences === [] ? null : implode(' ', $sentences);
+    }
+
+    /**
+     * One sentence that says where the file is cut and at what, for the noted cuts alone, such as
+     * "Cut at 25:56 and 48:56, each at a scene change during a silence, and at 1:15:05, at a nearly
+     * black screen." Cuts at the same kind of place share its name, so a file of many episodes
+     * still gets one short sentence.
+     *
+     * @return list<string> The sentence, or nothing when no cut is noted.
+     */
+    private function notedCuts(): array
+    {
+        $places = [];
+        foreach ($this->doubts as $position => $place) {
+            $places[$place][] = DurationFormatter::position($this->cuts[$position] ?? 0.0);
+        }
+        $named = [];
+        foreach ($places as $place => $times) {
+            $named[] = sprintf('at %s, %sat %s', ListWords::joined($times), count($times) > 1 ? 'each ' : '', $place);
+        }
+        $last = array_pop($named);
+        if ($last === null) {
+            return [];
+        }
+
+        // Semicolons part three places or more, because the commas inside each would run together.
+        return ['Cut ' . match (count($named)) {
+            0 => $last,
+            1 => $named[0] . ', and ' . $last,
+            default => implode('; ', $named) . '; and ' . $last,
+        } . '.'];
     }
 
     /**

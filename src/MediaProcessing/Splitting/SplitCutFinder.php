@@ -101,7 +101,6 @@ final class SplitCutFinder
             $rangeStart = max(0.0, $target - $window);
             $rangeEnd = min($durationSeconds, $target + $window);
             $windows[] = [$rangeStart, $rangeEnd];
-            $near = DurationFormatter::position($fractions[$index]);
 
             // Run blackdetect over this small range alone, which is fast, and it returns
             // absolute timestamps. A failed sub-run falls back to no candidates.
@@ -129,12 +128,7 @@ final class SplitCutFinder
             if ($best !== null) {
                 $selected[$index] = (float) $best;
                 if ($bestDist > $window * self::UNSURE_CUT_WINDOW_SHARE) {
-                    $doubts[$index] = sprintf(
-                        'The black screen for the cut at %s is %s from where the cut was expected, at %s.',
-                        DurationFormatter::position((float) $best),
-                        DurationFormatter::position($bestDist),
-                        DurationFormatter::position($target),
-                    );
+                    $doubts[$index] = 'a black screen ' . self::farFromExpected($bestDist);
                     $unsure[$index] = sprintf('the cut at %s lies %s from where it was expected', DurationFormatter::position((float) $best), DurationFormatter::position($bestDist));
                 }
                 continue;
@@ -151,9 +145,11 @@ final class SplitCutFinder
                     $target,
                     $chapter,
                 ));
-                $doubts[$index] = sprintf('No black screen was found near %s, so the cut is at the chapter mark at %s.', $near, DurationFormatter::position($chapter));
-                if (abs($chapter - $target) > $window * self::UNSURE_CUT_WINDOW_SHARE) {
-                    $unsure[$index] = sprintf('the cut at %s lies %s from where it was expected', DurationFormatter::position($chapter), DurationFormatter::position(abs($chapter - $target)));
+                $doubts[$index] = 'a chapter mark';
+                $distance = abs($chapter - $target);
+                if ($distance > $window * self::UNSURE_CUT_WINDOW_SHARE) {
+                    $doubts[$index] .= ' ' . self::farFromExpected($distance);
+                    $unsure[$index] = sprintf('the cut at %s lies %s from where it was expected', DurationFormatter::position($chapter), DurationFormatter::position($distance));
                 }
                 continue;
             }
@@ -178,15 +174,8 @@ final class SplitCutFinder
                     if ($weaker !== null) {
                         $at = DurationFormatter::position($weaker);
                         $selected[$index] = $weaker;
-                        $doubts[$index] = sprintf(
-                            'No black screen or chapter mark was found near %s, so the cut is at a %s at %s.',
-                            $near,
-                            $faintBlack !== null ? 'nearly black screen' : 'scene change during a silence',
-                            $at,
-                        );
-                        $unsure[$index] = $faintBlack !== null
-                            ? sprintf('the cut at %s is at a nearly black screen, which can also be a dark scene', $at)
-                            : sprintf('the cut at %s is at a scene change during a silence, which can also be inside an episode', $at);
+                        $doubts[$index] = $faintBlack !== null ? 'a nearly black screen' : 'a scene change during a silence';
+                        $unsure[$index] = sprintf($faintBlack !== null ? 'the cut at %s can be in a dark scene' : 'the cut at %s can be inside an episode', $at);
                         continue;
                     }
                 }
@@ -197,12 +186,8 @@ final class SplitCutFinder
             // caller reads.
             $selected[$index] = $fractions[$index];
             $missing[$index] = $fractions[$index];
-            $doubts[$index] = sprintf(
-                'No break between the episodes was found near %s, so the cut is there, at %s of the file\'s length.',
-                $near,
-                $episodeCount === 2 ? 'half' : 'an equal share',
-            );
-            $unsure[$index] = sprintf('no break was found for the cut at %s', $near);
+            $doubts[$index] = ($episodeCount === 2 ? 'half' : 'an even share') . ' of the file\'s length';
+            $unsure[$index] = sprintf('the cut at %s is at %s', DurationFormatter::position($fractions[$index]), $doubts[$index]);
             $this->logger->verbose(sprintf(
                 'No break found near %.3f s, so the cut would be at the exact share of the runtime, %.3f s.',
                 $target,
@@ -256,12 +241,9 @@ final class SplitCutFinder
         $held = $search->episodesHeld($durationSeconds, $episodeCount);
         if ($runtimesBeyond !== null && $held !== null) {
             $notes[] = sprintf(
-                'The file may hold %s, not the %s its name gives, because it runs %s, about as long as %s of the series usually %s, while the runtimes stored for the %s in its name add up to %s.',
+                'The file may hold only %s, because it runs %s, while the %s in its name run %s together.',
                 CountFormatter::withNoun($held, 'episode', 'episodes'),
-                CountFormatter::format($episodeCount),
                 DurationFormatter::position($durationSeconds),
-                CountFormatter::withNoun($held, 'episode', 'episodes'),
-                $held === 1 ? 'runs' : 'run',
                 CountFormatter::withNoun($episodeCount, 'episode', 'episodes'),
                 DurationFormatter::position($runtimesBeyond),
             );
@@ -270,7 +252,7 @@ final class SplitCutFinder
             }
         } elseif ($runtimesBeyond !== null && $cutMissing) {
             $notes[] = sprintf(
-                'Tabularr looked only for black screens and chapter marks, because the file may hold fewer episodes than its file name gives: it runs %s, while the runtimes stored for the %s add up to %s.',
+                'Tabularr looked only for black screens and chapter marks, because the file may hold fewer episodes than its name gives: it runs %s, while the %s in its name run %s together.',
                 DurationFormatter::position($durationSeconds),
                 CountFormatter::withNoun($episodeCount, 'episode', 'episodes'),
                 DurationFormatter::position($runtimesBeyond),
@@ -278,6 +260,12 @@ final class SplitCutFinder
         }
 
         return $notes;
+    }
+
+    /** That a black screen or a chapter mark is far, which is why its cut needs a look. */
+    private static function farFromExpected(float $seconds): string
+    {
+        return DurationFormatter::position($seconds) . ' from where the cut was expected';
     }
 
     /**

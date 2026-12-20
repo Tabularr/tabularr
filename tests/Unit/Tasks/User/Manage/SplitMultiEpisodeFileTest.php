@@ -117,7 +117,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
             'single' => 'The file holds 1 episode', 'no episodes' => 'The file holds 0 episodes', 'no season' => 'The episodes belong to no season', 'no filename number' => 'The filename carries no episode number', default => 'Would split into 2 parts',
         }, $outcome->report?->summary);
         if ($case === 'dry') {
-            self::assertSame('No break between the episodes was found near 30:00, so the cut is there, at half of the file\'s length.', $outcome->report->details[0]->text);
+            self::assertSame('Cut at 30:00, at half of the file\'s length.', $outcome->report->details[0]->text);
         }
     }
 
@@ -290,7 +290,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
         self::assertTrue($outcome->wouldChange);
         self::assertSame('Would split into 2 parts', $outcome->report?->summary);
         self::assertSame(
-            ['No black screen or chapter mark was found near 30:00, so the cut is at a nearly black screen at 30:50.'],
+            ['Cut at 30:50, at a nearly black screen.'],
             array_map(static fn($detail) => $detail->text, $outcome->report->details),
         );
     }
@@ -329,7 +329,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
 
         self::assertSame('Would split into 3 parts', $even->report?->summary);
         self::assertSame(
-            ['No break between the episodes was found near 20:00, so the cut is there, at an equal share of the file\'s length. No black screen or chapter mark was found near 40:00, so the cut is at a nearly black screen at 40:50.'],
+            ['Cut at 20:00, at an even share of the file\'s length, and at 40:50, at a nearly black screen.'],
             array_map(static fn($detail) => $detail->text, $even->report->details),
         );
     }
@@ -414,7 +414,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
 
         self::assertSame('Would split into 2 parts', $outcome->report?->summary);
         self::assertStringContainsString(
-            'The file may hold 1 episode, not the 2 its name gives, because it runs 1:00:00, about as long as 1 episode of the series usually runs, while the runtimes stored for the 2 episodes in its name add up to 2:00:00.',
+            'The file may hold only 1 episode, because it runs 1:00:00, while the 2 episodes in its name run 2:00:00 together.',
             implode(' ', array_map(static fn($detail): string => (string) $detail->text, $outcome->report->details)),
         );
     }

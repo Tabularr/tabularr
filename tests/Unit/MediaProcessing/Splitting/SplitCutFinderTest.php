@@ -58,8 +58,9 @@ final class SplitCutFinderTest extends TestCase
 
         self::assertSame([735.1], array_map(static fn(float $cut): float => round($cut, 3), $plan->cuts));
         self::assertSame([], $plan->missing, 'The cut was found.');
-        self::assertSame([0 => 'No black screen or chapter mark was found near 11:40, so the cut is at a nearly black screen at 12:15.'], $plan->doubts);
-        self::assertSame([0 => 'the cut at 12:15 is at a nearly black screen, which can also be a dark scene'], $plan->unsure);
+        self::assertSame([0 => 'a nearly black screen'], $plan->doubts);
+        self::assertSame('Cut at 12:15, at a nearly black screen.', $plan->cutNote());
+        self::assertSame([0 => 'the cut at 12:15 can be in a dark scene'], $plan->unsure);
         $timeline = $plan->timeline(1400.0, 1, [1, 2], []);
         self::assertSame([[640.0, 640.1], [735.0, 735.2]], $timeline['faint']);
         self::assertSame([731.0], $timeline['scenes']);
@@ -80,8 +81,9 @@ final class SplitCutFinderTest extends TestCase
         // The scene change at 728 is nearest but heard over sound, so the one at 726 is taken.
         self::assertSame([726.0], $plan->cuts);
         self::assertSame([], $plan->missing);
-        self::assertSame([0 => 'No black screen or chapter mark was found near 11:40, so the cut is at a scene change during a silence at 12:06.'], $plan->doubts);
-        self::assertSame([0 => 'the cut at 12:06 is at a scene change during a silence, which can also be inside an episode'], $plan->unsure);
+        self::assertSame([0 => 'a scene change during a silence'], $plan->doubts);
+        self::assertSame('Cut at 12:06, at a scene change during a silence.', $plan->cutNote());
+        self::assertSame([0 => 'the cut at 12:06 can be inside an episode'], $plan->unsure);
     }
 
     /** A cut found nowhere stands at the even share, which the plan names as missing. */
@@ -91,8 +93,8 @@ final class SplitCutFinderTest extends TestCase
 
         self::assertSame([700.0], $plan->cuts);
         self::assertSame([0 => 700.0], $plan->missing);
-        self::assertSame('No break between the episodes was found near 11:40, so the cut is there, at half of the file\'s length.', $plan->cutNote());
-        self::assertSame([0 => 'no break was found for the cut at 11:40'], $plan->unsure);
+        self::assertSame('Cut at 11:40, at half of the file\'s length.', $plan->cutNote());
+        self::assertSame([0 => 'the cut at 11:40 is at half of the file\'s length'], $plan->unsure);
         self::assertCount(2, $this->commands, 'The window is read for black screens and then for the weaker signs.');
     }
 
@@ -106,8 +108,8 @@ final class SplitCutFinderTest extends TestCase
         self::assertSame([600.0, 1250.2], $plan->cuts);
         self::assertSame([0 => 600.0], $plan->missing);
         self::assertSame([
-            0 => 'No break between the episodes was found near 10:00, so the cut is there, at an equal share of the file\'s length.',
-            1 => 'No black screen or chapter mark was found near 20:00, so the cut is at a nearly black screen at 20:50.',
+            0 => 'an even share of the file\'s length',
+            1 => 'a nearly black screen',
         ], $plan->doubts);
     }
 
@@ -124,7 +126,7 @@ final class SplitCutFinderTest extends TestCase
 
         self::assertSame([360.0, 1190.0], $plan->cuts);
         self::assertSame([0 => 360.0], $plan->missing);
-        self::assertSame('No black screen was found near 19:30, so the cut is at the chapter mark at 19:50.', $plan->doubts[1] ?? null);
+        self::assertSame('a chapter mark', $plan->doubts[1] ?? null);
     }
 
     /** The runtimes say the file holds fewer episodes, so the weaker signs are not looked for and the row says why. */
@@ -135,7 +137,7 @@ final class SplitCutFinderTest extends TestCase
         self::assertSame([0 => 700.0], $plan->missing);
         self::assertCount(1, $this->commands, 'The search for nearly black screens does not run.');
         self::assertSame(
-            ['Tabularr looked only for black screens and chapter marks, because the file may hold fewer episodes than its file name gives: it runs 23:20, while the runtimes stored for the 2 episodes add up to 46:00.'],
+            ['Tabularr looked only for black screens and chapter marks, because the file may hold fewer episodes than its name gives: it runs 23:20, while the 2 episodes in its name run 46:00 together.'],
             $plan->notes,
         );
     }
@@ -151,7 +153,7 @@ final class SplitCutFinderTest extends TestCase
     {
         self::assertSame(
             [
-                'The file may hold 1 episode, not the 2 its name gives, because it runs 23:20, about as long as 1 episode of the series usually runs, while the runtimes stored for the 2 episodes in its name add up to 46:00.',
+                'The file may hold only 1 episode, because it runs 23:20, while the 2 episodes in its name run 46:00 together.',
                 'For that reason, Tabularr looked only for black screens and chapter marks.',
             ],
             $this->find(faint: [[735.0, 735.2]], runtimes: [1380.0, 1380.0], series: 1390.0)->notes,
@@ -164,7 +166,7 @@ final class SplitCutFinderTest extends TestCase
 
         self::assertSame([700.5], $plan->cuts, 'The sentence changes no cut.');
         self::assertSame(
-            'The file may hold 1 episode, not the 2 its name gives, because it runs 23:20, about as long as 1 episode of the series usually runs, while the runtimes stored for the 2 episodes in its name add up to 46:00.',
+            'The file may hold only 1 episode, because it runs 23:20, while the 2 episodes in its name run 46:00 together.',
             $plan->cutNote(),
         );
     }
@@ -175,7 +177,7 @@ final class SplitCutFinderTest extends TestCase
         $plan = $this->finder()
             ->find($this->file, 1400.0, 4, new SplitCutSearch(0.10, 30.0, 2, [700.0, 700.0, 700.0, 700.0], seriesEpisodeSeconds: 700.0), new SplitOptions());
 
-        self::assertStringContainsString('The file may hold 2 episodes, not the 4 its name gives, because it runs 23:20, about as long as 2 episodes of the series usually run,', (string) $plan->cutNote());
+        self::assertStringContainsString('The file may hold only 2 episodes, because it runs 23:20, while the 4 episodes in its name run ', (string) $plan->cutNote());
     }
 
     public function testTheSeriesOtherFilesAloneDoNotSayTheFileHoldsFewer(): void
