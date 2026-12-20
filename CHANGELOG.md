@@ -1395,6 +1395,9 @@ All notable changes to this project are documented here. The format follows
 - **UI — A very long subtitle opens in every step of Edit Subtitles.** Edit ran out of memory with about
   90,000 cues, Fix with about 30,000, and Cover Burned-in Subtitles with about 10,000, and the dialog then
   stayed on the list with no message.
+- **UI — The cues of Edit Subtitles stay where you scrolled them when you change an option.** In a step
+  with one subtitle, every change of an option moved the cues up by about a third, and Label went back to
+  its first cue.
 - **Processing — A subtitle track keeps its own check when its video is written again.** Two translations of
   one subtitle have the same number of lines, so a track could get the check of the other language.
 - **Desktop — On a Mac with a nearly full disk, the app starts again once there is room.** The first

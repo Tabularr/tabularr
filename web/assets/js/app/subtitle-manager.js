@@ -690,8 +690,7 @@ function placeStep(root, html) {
     speechModule?.paintViews(template.content);
     const scrolled = STEP_SCROLLERS.map((selector) => root.querySelector(selector)?.scrollTop ?? 0);
     const cues = STEP_SCROLLERS.indexOf(".sm-step-scroll");
-    const now = listPlace(cueList(root));
-    const place = cuePlace(root, template.content, now);
+    const place = cuePlace(root, template.content, listPlace(cueList(root)));
     if (cueList(root) === root.querySelector(".sm-step-scroll")) {
         scrolled[cues] = place.scrolled;
     }
@@ -757,9 +756,7 @@ function placeStep(root, html) {
     paintLayout(root);
     // The options panel shows its fields only once it is painted, so it scrolls back last.
     restoreScroll(root, scrolled, [OPTIONS_SCROLLER]);
-    if (place === now) {
-        keepListAt(cueList(root), place);
-    }
+    keepListAt(cueList(root), place);
     // The panels are shown again by now, and a hidden element cannot take the focus.
     if (focused instanceof HTMLElement && focused !== document.activeElement && focused.isConnected) {
         focused.focus({preventScroll: true});

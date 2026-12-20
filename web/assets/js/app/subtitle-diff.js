@@ -19,7 +19,7 @@ import {addMercureTopicsFromUrl, onMercureEvent, onMercureOpen, removeMercureTop
 import {diffRows, paintDiffScope, resetDiffState} from "app/diff-view";
 import {hiddenSentence, onReason, paintHiddenLine} from "app/hidden-line";
 import {pushLayer} from "app/escape-layers";
-import {reachListRow, settleRows} from "app/subtitle-step-rows";
+import {reachListRow} from "app/subtitle-step-rows";
 import {clearChoices, clearPreviewRefusals, focusKey, renameKeysOf, renameSources, requestStepRender, setChoice, setEdit, setFingerprint, setFocus, setPreviewRefused, setUndone, stepAction, stepRequest, whenRenamed} from "app/subtitle-step-table";
 import {toast} from "app/toast";
 
@@ -53,8 +53,6 @@ const bulkTopics = new Set();
 /** @type {(() => void) | null} */
 let stopBulkEvents = null;
 
-let paintedFocus = "";
-
 /**
  * The control the focus goes back to once step 2 is drawn again after a choice, an edit, or a
  * string a person added: the button of the same cue, by its identity, and by its action.
@@ -74,7 +72,6 @@ export function resetDiff() {
     invalidateAnalysis(true);
     Object.assign(view, {onlyChanged: false});
     resetDiffState(STEP_DIFF_SCOPE);
-    paintedFocus = "";
     stopWaitingForExtraction();
 }
 
@@ -119,14 +116,6 @@ export function paintStep(root) {
     waitForExtraction(root);
     paintStepAnalysis(root);
     restoreFocus(root);
-    if (focus !== paintedFocus) {
-        const scroller = root.querySelector(".sm-diff-scroll");
-        if (scroller) {
-            scroller.scrollTop = 0;
-            settleRows(/** @type {HTMLElement} */ (scroller));
-        }
-        paintedFocus = focus;
-    }
 }
 
 /**

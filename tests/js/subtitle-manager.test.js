@@ -597,7 +597,7 @@ describe('the Edit Subtitles modal', () => {
         let shown = 'a.srt';
         post.mockImplementation(() => Promise.resolve(new Response(`<div data-step-part="header"></div>
             <div data-step-part="body"><button data-action="subtitles.diff-options">Options</button>
-                <div class="sm-step-scroll"></div><div data-step-player data-source="${shown}"></div>
+                <div data-step-focus="${shown}"></div><div class="sm-step-scroll sm-diff-scroll"></div><div data-step-player data-source="${shown}"></div>
                 <div class="sm-step-options" data-step-options hidden><script type="application/json" data-step-options-schema>${schema}</script>
                 <div data-step-options-fields></div></div></div>
             <div data-step-part="footer"><span class="sm-foot-note"><span data-step-note></span></span></div>`)));
