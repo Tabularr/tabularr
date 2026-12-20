@@ -1971,9 +1971,8 @@ final class LibraryScannerTest extends TestCase
             ->method('dedupeDuplicateLivePathsInScope')
             ->willReturn(\App\Core\Models\Result::successWithArray(['count' => 0, 'purged_ids' => []]));
 
-        // 3 = classifier + whether the line is in the title of the path + the changed-title ledger
-        // entry the restore earns.
-        $scanTitlePathCache->expects($this->exactly(3))
+        // 2 = classifier + the changed-title ledger entry the restore earns.
+        $scanTitlePathCache->expects($this->exactly(2))
             ->method('resolve')
             ->with($filePath)
             ->willReturn($titlePath);

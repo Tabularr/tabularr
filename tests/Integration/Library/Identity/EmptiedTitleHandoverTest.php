@@ -19,6 +19,7 @@ use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\Identity\EmptiedTitleHandover;
+use App\Library\Identity\FilePlace;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\OwedHandoverRepository;
 use App\Library\Identity\TitleFoldRepository;
@@ -630,7 +631,7 @@ final class EmptiedTitleHandoverTest extends TestCase
 
     private function titleItem(int $titleId, int $part): int
     {
-        return self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, $part, self::BEFORE));
+        return self::assertSucceeded($this->identity()->lineOf(FilePlace::unidentified($titleId, $part), self::BEFORE));
     }
 
     private function file(int $itemId, string $path): int

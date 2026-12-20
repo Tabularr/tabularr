@@ -418,6 +418,9 @@ class MediaFileLifecycleRepository
      * read the database did not answer is a failure that restores nothing, and the scan leaves
      * the file for the next scan rather than register it as new.
      *
+     * `$otherRowId` is a removed row of the same bytes at another path. Where it is a newer row of the same
+     * line, the file was there last, so it is renamed from there and no row comes back.
+     *
      * @return Result<int|null>
      */
     public function tryRestoreDeletedFile(
@@ -425,9 +428,10 @@ class MediaFileLifecycleRepository
         int    $fileSize,
         int    $fileMtime,
         string $edgeHashBinary,
+        int    $otherRowId = 0,
     ): Result {
         $category = LogCategory::forClass(self::class);
-        $restored = $this->mediaWriteTransaction->run(function () use ($path, $fileSize, $fileMtime, $edgeHashBinary, $category): Result {
+        $restored = $this->mediaWriteTransaction->run(function () use ($path, $fileSize, $fileMtime, $edgeHashBinary, $otherRowId, $category): Result {
             // A deleted row is not restored when a live row already exists for the same path,
             // because that would create duplicate live file_path rows. Debug, because the scan
             // asks for the live row first and this answers only a race with another writer.
@@ -452,7 +456,8 @@ class MediaFileLifecycleRepository
             // Find the deleted row matching the path, size, mtime and hash, which is a
             // four-way match.
             $delFetch = $this->sqliteStatementRunner->fetchOne(
-                'SELECT id, deleted_reason
+                'SELECT id, deleted_reason,
+                        EXISTS (SELECT 1 FROM media_files later WHERE later.id = :other AND later.id > media_files.id AND later.media_item_id = media_files.media_item_id) AS was_elsewhere
                  FROM media_files
                  WHERE deleted_at IS NOT NULL
                    AND file_path = :path
@@ -460,7 +465,7 @@ class MediaFileLifecycleRepository
                    AND file_mtime = :mtime
                    AND edge_hash = :hash
                  ORDER BY id DESC',
-                [':path' => [$path, SQLITE3_TEXT], ':size' => [$fileSize, SQLITE3_INTEGER], ':mtime' => [$fileMtime, SQLITE3_INTEGER], ':hash' => [$edgeHashBinary, SQLITE3_BLOB]],
+                [':other' => [$otherRowId, SQLITE3_INTEGER], ':path' => [$path, SQLITE3_TEXT], ':size' => [$fileSize, SQLITE3_INTEGER], ':mtime' => [$fileMtime, SQLITE3_INTEGER], ':hash' => [$edgeHashBinary, SQLITE3_BLOB]],
                 'tryRestoreDeletedFile find-deleted',
                 $category,
             );
@@ -468,7 +473,7 @@ class MediaFileLifecycleRepository
                 return $delFetch;
             }
             $row = $delFetch->getValue();
-            if ($row === null) {
+            if ($row === null || RowCast::int($row['was_elsewhere'] ?? null) === 1) {
                 return Result::success();
             }
 

@@ -28,6 +28,7 @@ use App\Library\Files\LiveFileSnapshotRepository;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Files\MediaWriteTransaction;
+use App\Library\Identity\FilePlace;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Scanner\DirectoryNameIndex;
@@ -151,7 +152,7 @@ final class TitleFolderExceptionRescanTest extends TestCase
         $titleId = $existing !== null
             ? RowCast::int($existing['id'])
             : self::assertSucceeded($identity->createTitle(new TitleMetadata($titlePath, basename($titlePath), null, null, null), '2026-10-29T10:00:00Z'));
-        $item = $identity->lineWithoutLinks($titleId, 1, '2026-10-29T10:00:00Z');
+        $item = $identity->lineOf(FilePlace::unidentified($titleId), '2026-10-29T10:00:00Z');
         self::assertTrue($item->isSuccess(), $item->getMessage());
 
         self::assertSucceeded($this->fileLifecycleRepository()->insertMediaFile(

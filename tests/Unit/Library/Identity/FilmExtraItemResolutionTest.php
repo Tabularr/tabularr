@@ -19,7 +19,6 @@ use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
 use App\Library\Factories\EpisodeParserFactory;
 use App\Library\Factories\LibraryOptionsFactory;
-use App\Library\Identity\FilmExtraKeyFollower;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MediaItemIdentityResolver;
 use App\Library\Identity\MediaItemKind;
@@ -166,28 +165,29 @@ final class FilmExtraItemResolutionTest extends TestCase
     }
 
     /**
-     * An extra renamed or moved on disk keeps the item its old row was on, so its history stays
-     * one timeline. A file that leaves the extras, a film that joins them and a move to another
-     * film keep nothing.
+     * A video renamed or moved on disk keeps its line wherever it goes, so its history stays one
+     * timeline: to another extra, out of the extras as the film, and to another film.
      */
-    public function testAnExtraRelocatedOnDiskKeepsItsItem(): void
+    public function testAVideoRelocatedOnDiskKeepsItsLine(): void
     {
         $title = $this->root . '/Nosferatu (1922)';
         $titleId = $this->title($title);
         $film = $this->resolve($titleId, $title, 'Nosferatu (1922).mkv');
+        $this->recordOnDisk($film, $title . '/Nosferatu (1922).mkv');
         $trailer = $this->resolve($titleId, $title, 'Trailers/Theatrical Trailer.mkv');
-        $filmRow = $this->record($film, $title . '/Nosferatu (1922).mkv');
-        $trailerRow = $this->record($trailer, $title . '/Trailers/Theatrical Trailer.mkv');
+        $row = $this->record($trailer, $title . '/Trailers/Theatrical Trailer.mkv');
         $other = $this->root . '/Metropolis (1927)';
         $otherId = $this->title($other);
-        $resolver = $this->resolver();
 
-        self::assertSame($trailer, $resolver->extraItemKeptByRelocation($titleId, $trailerRow, $title . '/Trailers/Teaser.mkv', $title));
-        self::assertSame($trailer, $resolver->extraItemKeptByRelocation($titleId, $trailerRow, $title . '/Featurettes/Teaser.mkv', $title));
-        self::assertSame($trailer, $resolver->extraItemKeptByRelocation($titleId, $trailerRow, $title . '/Trailers/Teaser.en.srt', $title));
-        self::assertNull($resolver->extraItemKeptByRelocation($titleId, $trailerRow, $title . '/Nosferatu (1922) - 1080p.mkv', $title));
-        self::assertNull($resolver->extraItemKeptByRelocation($titleId, $filmRow, $title . '/Trailers/Teaser.mkv', $title));
-        self::assertNull($resolver->extraItemKeptByRelocation($otherId, $trailerRow, $other . '/Trailers/Teaser.mkv', $other));
+        self::assertSame($trailer, $this->resolve($titleId, $title, 'Featurettes/Teaser.mkv', $row));
+        self::assertSame([MediaItemKind::EXTRA, 'featurettes/teaser'], [$this->kindOf($trailer), $this->keyOf($trailer)]);
+
+        self::assertSame($trailer, $this->resolve($titleId, $title, 'Nosferatu (1922) - 1080p.mkv', $row), 'It is a copy of the film now.');
+        self::assertSame([MediaItemKind::MEDIA, ''], [$this->kindOf($trailer), $this->keyOf($trailer)]);
+
+        self::assertSame($trailer, $this->resolve($otherId, $other, 'Trailers/Teaser.mkv', $row));
+        self::assertSame([MediaItemKind::EXTRA, 'trailers/teaser'], [$this->kindOf($trailer), $this->keyOf($trailer)]);
+        self::assertSame($otherId, RowCast::int($this->mainDatabase()->getDb()->querySingle('SELECT media_title_id FROM media_items WHERE id = ' . $trailer)));
     }
 
     /**
@@ -200,10 +200,9 @@ final class FilmExtraItemResolutionTest extends TestCase
         $titleId = $this->title($title);
         $film = $this->resolve($titleId, $title, 'Nosferatu (1922).mkv');
         $trailer = $this->resolve($titleId, $title, 'Trailers/A.mkv');
-        $this->record($trailer, $title . '/Trailers/A.mkv');
-        $renamed = $this->record($trailer, $title . '/Trailers/B.mkv');
+        $row = $this->record($trailer, $title . '/Trailers/A.mkv');
 
-        $this->follower()->follow($renamed, $title . '/Trailers/B.mkv', $this->now);
+        self::assertSame($trailer, $this->resolve($titleId, $title, 'Trailers/B.mkv', $row));
 
         self::assertSame('trailers/b', $this->keyOf($trailer));
         self::assertSame($this->extraOf($trailer), $this->extraOf($this->resolve($titleId, $title, 'Trailers/B.en.srt')));
@@ -212,17 +211,16 @@ final class FilmExtraItemResolutionTest extends TestCase
         self::assertNotSame($film, $newcomer);
     }
 
-    /** A sidecar and a path that reads as the film leave the key. */
-    public function testAKeyStaysWhereNoVideoOfTheExtraMoved(): void
+    /** A subtitle of an extra renamed on its own takes its own line along and leaves the extra's key. */
+    public function testARenamedSidecarLeavesTheKeyOfItsExtra(): void
     {
         $title = $this->root . '/Nosferatu (1922)';
         $titleId = $this->title($title);
         $teaser = $this->resolve($titleId, $title, 'Trailers/Teaser.mkv');
-        $sidecar = $this->record($teaser, $title . '/Trailers/Renamed.en.srt');
-        $feature = $this->record($teaser, $title . '/Nosferatu (1922) - Teaser Cut.mkv');
+        $sidecar = $this->resolve($titleId, $title, 'Trailers/Teaser.en.srt');
+        $row = $this->record($sidecar, $title . '/Trailers/Teaser.en.srt');
 
-        $this->follower()->follow($sidecar, $title . '/Trailers/Renamed.en.srt', $this->now);
-        $this->follower()->follow($feature, $title . '/Nosferatu (1922) - Teaser Cut.mkv', $this->now);
+        self::assertSame($sidecar, $this->resolve($titleId, $title, 'Trailers/Renamed.en.srt', $row));
 
         self::assertSame('trailers/teaser', $this->keyOf($teaser));
     }
@@ -238,9 +236,9 @@ final class FilmExtraItemResolutionTest extends TestCase
         $teaser = $this->resolve($titleId, $title, 'Trailers/Teaser.mkv');
         $other = $this->resolve($titleId, $title, 'Trailers/Other.mkv');
         $teaserExtra = $this->extraOf($teaser);
-        $clash = $this->record($teaser, $title . '/Trailers/Other.mp4');
+        $clash = $this->record($teaser, $title . '/Trailers/Teaser.mkv');
 
-        $this->follower()->follow($clash, $title . '/Trailers/Other.mp4', $this->now);
+        self::assertSame($teaser, $this->resolve($titleId, $title, 'Trailers/Other.mp4', $clash));
 
         self::assertSame('trailers/other', $this->keyOf($teaser));
         self::assertSame($this->extraOf($other), $this->extraOf($teaser));
@@ -275,17 +273,17 @@ final class FilmExtraItemResolutionTest extends TestCase
         $this->recordOnDisk($first, $title . '/Trailers/Teaser.mkv');
         $second = $this->resolve($titleId, $title, 'Trailers/Teaser.mp4');
         $extra = $this->extraOf($first);
-        $renamed = $this->record($second, $title . '/Trailers/Teaser Two.mp4');
+        $renamed = $this->record($second, $title . '/Trailers/Teaser.mp4');
 
-        $this->follower()->follow($renamed, $title . '/Trailers/Teaser Two.mp4', $this->now);
+        self::assertSame($second, $this->resolve($titleId, $title, 'Trailers/Teaser Two.mp4', $renamed));
 
         self::assertSame($extra, $this->extraOf($first));
         self::assertSame('trailers/teaser', $this->extraKey($extra));
         self::assertNotSame($extra, $this->extraOf($second));
         self::assertSame(['trailers/teaser two', 'trailers/teaser two'], [$this->keyOf($second), $this->extraKey($this->extraOf($second))]);
 
-        $alone = $this->record($first, $title . '/Trailers/Teaser One.mkv');
-        $this->follower()->follow($alone, $title . '/Trailers/Teaser One.mkv', $this->now);
+        $alone = RowCast::int($this->mainDatabase()->getDb()->querySingle('SELECT id FROM media_files WHERE media_item_id = ' . $first));
+        self::assertSame($first, $this->resolve($titleId, $title, 'Trailers/Teaser One.mkv', $alone));
 
         self::assertSame($extra, $this->extraOf($first), 'The lone copy keeps its extra and gives it its new key.');
         self::assertSame(['trailers/teaser one', 'trailers/teaser one'], [$this->keyOf($first), $this->extraKey($extra)]);
@@ -316,7 +314,7 @@ final class FilmExtraItemResolutionTest extends TestCase
         self::assertSame(MediaItemKind::MEDIA, $this->kindOf($extra));
     }
 
-    private function resolve(int $titleId, string $titlePath, string $belowTitle): int
+    private function resolve(int $titleId, string $titlePath, string $belowTitle, ?int $ownFileId = null): int
     {
         $filePath = $titlePath . '/' . $belowTitle;
 
@@ -330,6 +328,7 @@ final class FilmExtraItemResolutionTest extends TestCase
             [],
             $filePath,
             $titlePath,
+            $ownFileId,
         );
     }
 
@@ -410,17 +409,6 @@ final class FilmExtraItemResolutionTest extends TestCase
             new FilmFileRoleParser(),
             new \App\Library\Identity\FilmPartStacks(new MediaIdentityRepository($this->mainDatabase(), $logger, new \App\Core\Database\SqliteRunnerFactory()), new FilmFileRoleParser(), new \App\Library\Scanner\MediaPartParser(), new \App\Library\Identity\PartsReadAgain(new MediaIdentityRepository($this->mainDatabase(), $logger, new \App\Core\Database\SqliteRunnerFactory()), new \App\Library\Scanner\MediaPartParser(), $logger), $logger),
             new \App\Library\Identity\EntryPartStacks(new MediaIdentityRepository($this->mainDatabase(), $logger, new \App\Core\Database\SqliteRunnerFactory()), new \App\Library\Scanner\MediaPartParser(), new \App\Library\Identity\PartsReadAgain(new MediaIdentityRepository($this->mainDatabase(), $logger, new \App\Core\Database\SqliteRunnerFactory()), new \App\Library\Scanner\MediaPartParser(), $logger), $logger),
-            $logger,
-        );
-    }
-
-    private function follower(): FilmExtraKeyFollower
-    {
-        $logger = self::createStub(LoggerInterface::class);
-
-        return new FilmExtraKeyFollower(
-            new MediaIdentityRepository($this->mainDatabase(), $logger, new \App\Core\Database\SqliteRunnerFactory()),
-            new FilmFileRoleParser(),
             $logger,
         );
     }

@@ -19,13 +19,16 @@ use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Library\Extensions\AudioVideoExtensions;
 use App\Library\Files\MediaWriteTransaction;
+use App\Library\Identity\FilePlace;
 use App\Library\Identity\MediaIdentityPurgeRepository;
+use App\Library\Identity\LeftTitleRepository;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\TitleFolderName;
 use App\Library\Identity\TitleFoldRepository;
 use App\Library\Identity\TitleMerge;
 use App\Library\Identity\TitleMergeRepository;
 use App\Library\Identity\TitleMerges;
+use App\Library\Owed\OwedWorkLedger;
 use App\Library\TitleHistory\TitleChangeCause;
 use App\Library\TitleHistory\TitleEventAction;
 use App\Library\TitleHistory\TitleHistory;
@@ -518,7 +521,7 @@ final class TitleMergeTest extends TestCase
         [$old, $oldFiles] = $this->series($this->old, [1, 2, 3, 4], live: false);
         $secondSeason = $this->identity()->findOrCreateMediaVolume($old, 2, self::MONTH_AGO);
         $entry = (int) $this->identity()->findOrCreateMediaEntry($old, $secondSeason, 21, self::MONTH_AGO);
-        $oldFiles[] = $this->file(self::assertSucceeded($this->identity()->lineForEntries($old, [$entry], 1, self::MONTH_AGO)), $this->old . '/Lab Show - S02E21.mkv', false, 'same21', self::MONTH_AGO);
+        $oldFiles[] = $this->file(self::assertSucceeded($this->identity()->lineOf(FilePlace::entries($old, [$entry]), self::MONTH_AGO)), $this->old . '/Lab Show - S02E21.mkv', false, 'same21', self::MONTH_AGO);
         [$new] = $this->series($this->new, [1], live: true, foundAt: self::HOUR_AGO, tvdbId: 424242);
         $emptyOfItsOwn = $this->titleItem($new);
         $itemBefore = $this->itemsOf($new)[1];
@@ -546,7 +549,7 @@ final class TitleMergeTest extends TestCase
     public function testAMergeGivesTheKeptTitleTheExtraAndSplitApartTakesItBack(): void
     {
         [$old, $oldFiles] = $this->series($this->old, [1], live: false);
-        $extraLine = self::assertSucceeded($this->identity()->lineForExtra($old, 'featurettes/making of', self::MONTH_AGO));
+        $extraLine = self::assertSucceeded($this->identity()->lineOf(FilePlace::extra($old, 'featurettes/making of'), self::MONTH_AGO));
         $extraFile = $this->file($extraLine, $this->old . '/Featurettes/Making Of.mkv', false, 'extra', self::MONTH_AGO);
         [$new] = $this->series($this->new, [1], live: true, foundAt: self::HOUR_AGO);
 
@@ -700,7 +703,7 @@ final class TitleMergeTest extends TestCase
         $files = [];
         foreach ($episodes as $episode) {
             $entry = (int) $this->identity()->findOrCreateMediaEntry($titleId, $volume, $episode, $foundAt);
-            $item = self::assertSucceeded($this->identity()->lineForEntries($titleId, [$entry], 1, $foundAt));
+            $item = self::assertSucceeded($this->identity()->lineOf(FilePlace::entries($titleId, [$entry]), $foundAt));
             $files[] = $this->file($item, sprintf('%s/Lab Show - S01E%02d.mkv', $path, $episode), $live, $hashSeed . $episode, $foundAt, $reason);
         }
 
@@ -715,7 +718,7 @@ final class TitleMergeTest extends TestCase
 
     private function titleItem(int $titleId): int
     {
-        return self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, 1, self::NOW));
+        return self::assertSucceeded($this->identity()->lineOf(FilePlace::unidentified($titleId), self::NOW));
     }
 
     private function file(int $itemId, string $path, bool $live, string $content, string $foundAt, string $reason = 'missing'): int
@@ -809,6 +812,7 @@ final class TitleMergeTest extends TestCase
         return new TitleMerges(
             new TitleMergeRepository($this->mainDatabase(), $logger, new SqliteRunnerFactory()),
             $this->merge(),
+            new LeftTitleRepository($this->mainDatabase(), $logger, new SqliteRunnerFactory(), new OwedWorkLedger($this->mainDatabase(), $logger, new SqliteRunnerFactory())),
             $this->identity(),
             new AudioVideoExtensions(new ShippedExtensionGroups()),
             new TitleFolderName(FixedLibraryRegistry::of([])),

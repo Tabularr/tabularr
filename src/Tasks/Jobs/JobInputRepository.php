@@ -28,6 +28,11 @@ use App\Core\Utils\RowCast;
  */
 final readonly class JobInputRepository
 {
+    /** The list of each run by its id, where a waiting scan's folders are read through the key on their job. */
+    public const string TARGET_PATHS_SQL = 'SELECT ids.value AS job_id, COALESCE((SELECT i.target_paths_json FROM job_inputs i WHERE i.job_id = ids.value),
+                (SELECT json_group_array(folder) FROM (SELECT o.folder FROM scan_owed_folders o WHERE o.job_id = ids.value ORDER BY o.id))) AS target_paths_json
+           FROM json_each(:ids) AS ids';
+
     private function __construct(private SqliteStatementRunner $runner) {}
 
     /** The table as the statement runner of a repository of the jobs table reads and writes it. */
@@ -153,9 +158,7 @@ final readonly class JobInputRepository
     public function targetPaths(array $jobIds): Result
     {
         $rows = $this->runner->fetchAll(
-            'SELECT ids.value AS job_id, COALESCE((SELECT i.target_paths_json FROM job_inputs i WHERE i.job_id = ids.value),
-                    (SELECT json_group_array(folder) FROM (SELECT o.folder FROM scan_owed_folders o WHERE o.job_id = ids.value ORDER BY o.id))) AS target_paths_json
-               FROM json_each(:ids) AS ids',
+            self::TARGET_PATHS_SQL,
             [':ids' => [Json::encodeValue($jobIds) ?? '[]', SQLITE3_TEXT]],
             'read job target paths',
             LogCategory::forClass(self::class),

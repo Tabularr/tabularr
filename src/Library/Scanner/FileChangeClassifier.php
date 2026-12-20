@@ -129,7 +129,7 @@ final class FileChangeClassifier
         // A live row whose file is gone from its path is asked before a removed row at this one, because
         // a file renamed away and back is the same file, whose newest row says where it was last.
         if ($matchedLive === null || isset($matchedLive['replaced'])) {
-            $restoredRead = $this->tryRestoreDeleted($scanned)->log($this->resultHandler, __METHOD__);
+            $restoredRead = $this->tryRestoreDeleted($scanned, $matchedLive['media_file_id'] ?? 0)->log($this->resultHandler, __METHOD__);
             if ($restoredRead->isFailure()) {
                 return FileClassification::unanswered($restoredRead->getMessage());
             }
@@ -444,12 +444,13 @@ final class FileChangeClassifier
     }
 
     /**
-     * The restored media_file_id, or null when the file is not one whose row was deleted. A read
+     * The restored media_file_id, or null when the file is not one whose row was deleted, or when
+     * `$otherRowId`, the row of a replaced file of the same bytes or 0, says it was there later. A read
      * the database did not answer is a failure.
      *
      * @return Result<int|null>
      */
-    private function tryRestoreDeleted(ScannedFile $scanned): Result
+    private function tryRestoreDeleted(ScannedFile $scanned, int $otherRowId): Result
     {
         $edgeHash = $scanned->edgeHash;
         if ($edgeHash === null) {
@@ -461,6 +462,7 @@ final class FileChangeClassifier
             $scanned->fileSize,
             $scanned->fileMtime,
             $edgeHash,
+            $otherRowId,
         );
     }
 
