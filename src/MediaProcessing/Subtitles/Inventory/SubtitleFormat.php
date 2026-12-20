@@ -86,8 +86,16 @@ enum SubtitleFormat: string
         'D_WEBVTT/SUBTITLES' => self::WebVtt,
         'S_WEBVTT' => self::WebVtt,
         'TX3G' => self::Srt,
+        'TEXT' => self::Srt,
+        'MOV_TEXT' => self::Srt,
         'V_WEBVTT' => self::WebVtt,
     ];
+
+    /**
+     * The names of the timed text an MP4, an M4V, or a MOV holds. MediaInfo calls its codec `tx3g` in
+     * an MP4 and an M4V and `text` in a MOV, and ffprobe calls it `mov_text` in each.
+     */
+    private const array TIMED_TEXT_CODEC_IDS = ['TX3G', 'TEXT', 'MOV_TEXT'];
 
     private const array FORMAT_FALLBACKS = [
         'ass' => self::Ass,
@@ -130,6 +138,32 @@ enum SubtitleFormat: string
         }
 
         return $codecIds;
+    }
+
+    /**
+     * The format names {@see resolveExtension()} names by one of `$extensions` for a track whose codec
+     * id says nothing, in upper case.
+     *
+     * @param list<string> $extensions
+     * @return list<string>
+     */
+    public static function formatNamesResolvingTo(array $extensions): array
+    {
+        $wanted = array_map(static fn(string $extension): string => strtolower(trim($extension)), $extensions);
+
+        return array_values(array_map(strtoupper(...), array_filter(
+            array_keys(self::FORMAT_FALLBACKS),
+            static fn(string $format): bool => in_array(self::resolveExtension('', $format), $wanted, true),
+        )));
+    }
+
+    /**
+     * Whether this is the codec of the timed text of an MP4, an M4V, or a MOV, which ffmpeg writes into
+     * a subtitle file only by converting it to SRT, because its SRT writer refuses a copy of it.
+     */
+    public static function isTimedText(string $codecId): bool
+    {
+        return in_array(strtoupper(trim($codecId)), self::TIMED_TEXT_CODEC_IDS, true);
     }
 
     public static function fromMediaInfo(?string $format, ?string $codecId = null): self

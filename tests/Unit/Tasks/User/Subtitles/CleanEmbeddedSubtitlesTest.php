@@ -362,7 +362,7 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
         $query = $this->newProcessor()->getSearchQuery();
 
         self::assertNotNull($query);
-        self::assertSame([], $query->bindings);
+        self::assertSame(':v1', array_search(['S_TEXT/SSA', SQLITE3_TEXT], $query->bindings, true), 'Only the formats are bound.');
         self::assertStringNotContainsString('mt.language', $query->sql);
         self::assertStringNotContainsString('1 = 0', $query->sql);
     }
@@ -384,15 +384,32 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
         self::assertTrue($this->newProcessor()->processItem($this->taskRunFile('C:/media/show/file.mkv'))->isSuccess());
     }
 
-    public function testGetSearchQueryIncludesTx3gAndTimedText(): void
+    /** The timed text of an MP4 and of a MOV has another codec id in each, and the list finds both. */
+    public function testGetSearchQueryIncludesTimedText(): void
     {
         $processor = $this->newProcessor();
 
         $query = $processor->getSearchQuery();
 
         self::assertNotNull($query);
-        $this->assertStringContainsString("UPPER(mt.codec_id) = 'TX3G'", $query->sql);
-        $this->assertStringContainsString("'TIMED TEXT'", $query->sql);
+        $values = array_column($query->bindings, 0);
+        foreach (['TX3G', 'TEXT', 'TIMED TEXT', 'S_TEXT/UTF8', 'S_TEXT/ASS'] as $name) {
+            self::assertContains($name, $values);
+        }
+    }
+
+    /** The list holds the files with a track in a format the run cleans, so WebVTT is found once a person picks it. */
+    public function testTheListFollowsTheSubtitleFormatsOfTheRun(): void
+    {
+        $this->taskRunOptions->initialize(['subtitle_formats' => ['vtt']]);
+
+        $query = $this->newProcessor()->getSearchQuery();
+
+        self::assertNotNull($query);
+        $values = array_column($query->bindings, 0);
+        self::assertContains('S_TEXT/WEBVTT', $values);
+        self::assertContains('D_WEBVTT/SUBTITLES', $values);
+        self::assertNotContains('S_TEXT/UTF8', $values);
     }
 
     /** The query binds language values separately from its SQL. */
@@ -405,7 +422,7 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
         self::assertNotNull($query);
         self::assertStringNotContainsString("'en'", $query->sql, 'languages must not be quoted into the SQL');
         self::assertStringContainsString('mt.language_normalized = :v1', $query->sql);
-        self::assertSame([':v1' => ['EN', SQLITE3_TEXT], ':v2' => ['enm', SQLITE3_TEXT], ':v3' => ['enm-', SQLITE3_TEXT], ':v4' => ['und', SQLITE3_TEXT], ':v5' => ['und-', SQLITE3_TEXT]], $query->bindings);
+        self::assertSame([':v1' => ['EN', SQLITE3_TEXT], ':v2' => ['enm', SQLITE3_TEXT], ':v3' => ['enm-', SQLITE3_TEXT], ':v4' => ['und', SQLITE3_TEXT], ':v5' => ['und-', SQLITE3_TEXT]], array_slice($query->bindings, 0, 5));
     }
 
     /** The language selection determines which files the query selects. */
@@ -418,8 +435,8 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
 
         self::assertNotNull($query);
         self::assertSame(
-            [':v1' => ['ES', SQLITE3_TEXT]],
-            $query->bindings,
+            [':v1' => ['ES', SQLITE3_TEXT], ':v2' => ['S_TEXT/SSA', SQLITE3_TEXT]],
+            array_slice($query->bindings, 0, 2),
             'asking for Spanish must bind Spanish, not the hardcoded English',
         );
     }
@@ -443,7 +460,7 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
                 ':v2' => ['pt-br', SQLITE3_TEXT],
                 ':v3' => ['pob', SQLITE3_TEXT],
             ],
-            $query->bindings,
+            array_slice($query->bindings, 0, 3),
         );
     }
 
@@ -455,7 +472,7 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
         $query = $processor->getSearchQuery();
 
         self::assertNotNull($query);
-        self::assertSame([':v1' => ['EN', SQLITE3_TEXT], ':v2' => ['enm', SQLITE3_TEXT], ':v3' => ['enm-', SQLITE3_TEXT], ':v4' => ['und', SQLITE3_TEXT], ':v5' => ['und-', SQLITE3_TEXT]], $query->bindings);
+        self::assertSame([':v1' => ['EN', SQLITE3_TEXT], ':v2' => ['enm', SQLITE3_TEXT], ':v3' => ['enm-', SQLITE3_TEXT], ':v4' => ['und', SQLITE3_TEXT], ':v5' => ['und-', SQLITE3_TEXT]], array_slice($query->bindings, 0, 5));
     }
 
     /** Filesystem selection uses the same language option as the query. */
