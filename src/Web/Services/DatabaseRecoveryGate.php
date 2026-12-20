@@ -23,6 +23,7 @@ use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SentenceEnd;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Security\AppHostNames;
@@ -292,7 +293,7 @@ final readonly class DatabaseRecoveryGate
         if ($error === '' && $failed !== null && $failed->failed() && $failed->kind === BackgroundRestoreKind::Recovery) {
             // Why a restore failed can name the backup folder or the database's.
             $errorHidden = !$readsDetails && $failed->errorNamesFolders;
-            $error = $errorHidden ? self::HIDDEN_FAILURE : $failed->error . NameMark::fromStars(' To try again, choose a backup and then *Restore Backup*.');
+            $error = $errorHidden ? self::HIDDEN_FAILURE : SentenceEnd::of($failed->error) . NameMark::fromStars(' To try again, choose a backup and then *Restore Backup*.');
             $status = 422;
         }
         $dates = new DateFormatter(DateFormatter::FORMAT_ISO, date_default_timezone_get());

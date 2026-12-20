@@ -280,6 +280,26 @@ final class DatabaseRecoveryGateTest extends TestCase
         fclose($held);
     }
 
+    /** The reason ends as a sentence before the page says how to go on. */
+    public function testABackupThatCannotBeUnpackedReadsAsWholeSentences(): void
+    {
+        $name = 'backup_cut_short.db.gz';
+        file_put_contents($this->backupDir . '/' . $name, substr((string) gzencode(str_repeat('tabularr', 4000)), 0, 40));
+        $gate = $this->gate();
+        $gate->response(
+            new Request('POST', DatabaseRecoveryGate::ACTION_PATH, [], [], ['action' => 'restore', 'backup' => $name, 'form_token' => $this->codes->formToken()]),
+            $this->damaged(),
+            'nonce',
+            static fn(): bool => true,
+        );
+        $page = $gate->response(new Request('GET', '/'), $this->damaged(), 'nonce', static fn(): bool => true)->getBody();
+
+        self::assertStringContainsString(
+            $name . ' was not restored, because it could not be unpacked. The file may be damaged or incomplete. Nothing was changed. To try again, choose a backup and then Restore Backup.',
+            strip_tags($page),
+        );
+    }
+
     public function testAFailedChoiceShowsWhyOnThePage(): void
     {
         $gate = $this->gate();
