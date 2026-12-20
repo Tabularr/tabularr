@@ -47,10 +47,13 @@ function panel() {
 const rows = (root) => [...root.querySelectorAll('[data-edit-row]')];
 const row = (root, index) => root.querySelector(`[data-edit-row="${index}"]`);
 
-/** Every row as a person meets it: its markup, and what its boxes hold and were drawn with. */
+/**
+ * Every row as a person meets it: its markup, and what its boxes hold and were drawn with. An empty
+ * class attribute, which a row keeps once its warning is gone, says nothing.
+ */
 function snapshot(root) {
     return rows(root).map((tr) => [
-        tr.outerHTML,
+        tr.outerHTML.replace(/^(<tr[^>]*?) class=""/, '$1'),
         [...tr.querySelectorAll('input, textarea')].map((box) => [box.value, box.defaultValue, box.checked]),
     ]);
 }
@@ -92,7 +95,7 @@ describe('a change in the Edit step', () => {
         expect(top).toBe(4200);
     });
 
-    it('draws again only the row whose text changed, and the measures of the row before it', async () => {
+    it('keeps every row when a text changes, the row typed in as well, and draws the measures again', async () => {
         const root = await edited();
         const before = rows(root);
         const moves = [];
@@ -104,11 +107,8 @@ describe('a change in the Edit step', () => {
         watch.takeRecords().forEach((change) => moves.push(...change.addedNodes, ...change.removedNodes));
         watch.disconnect();
 
-        expect(moves, 'the row drawn again takes the place of the old one, and no other row moves').toHaveLength(2);
-        expect(new Set(moves)).toEqual(new Set([row(root, 5), before[5]]));
-
-        const after = rows(root);
-        expect(after.filter((tr, index) => tr !== before[index]).map((tr) => Number(tr.dataset.editRow))).toEqual([5]);
+        expect(moves, 'no row leaves its place, so the box typed in keeps the cursor').toHaveLength(0);
+        expect(rows(root)).toEqual(before);
         expect(row(root, 5).querySelector('[data-edit-measure="cps"]').textContent).toBe('19.3');
         const drawn = snapshot(root);
         expect(fullRedraw(root)).toEqual(drawn);
@@ -126,8 +126,8 @@ describe('a change in the Edit step', () => {
 
         const after = rows(root);
         expect(after.map((tr) => tr.querySelector('textarea').value)).toEqual(['Cue 1', 'Cue 3', 'Cue 4', 'Cue 5', 'Cue 6', 'Cue 7', 'Cue 2', 'Cue 8', 'Cue 9', 'Cue ten']);
-        // The moved cue, and the cue it now overlaps, whose warning is new, are drawn again.
-        expect(after.filter((tr) => !before.includes(tr)).map((tr) => tr.querySelector('textarea').value)).toEqual(['Cue 7', 'Cue 2']);
+        // The row typed in moves with its cue, and the cue it now overlaps, whose warning is new, is drawn again.
+        expect(after.filter((tr) => !before.includes(tr)).map((tr) => tr.querySelector('textarea').value)).toEqual(['Cue 7']);
         const drawn = snapshot(root);
         expect(fullRedraw(root)).toEqual(drawn);
     });

@@ -10,7 +10,11 @@
 
 import {glide, movedByPerson} from "app/subtitle-step-follow";
 
-/** @typedef {{row: HTMLElement | null, top: number}} Goal the row the list glides to, and where it put the list last */
+/**
+ * @typedef {{row: HTMLElement | null, top: number, at: number}} Goal the row the list glides to, where the
+ *   list has been since it was put somewhere last, and the exact place it was put at, because a browser
+ *   keeps whole pixels
+ */
 
 /** @type {WeakMap<HTMLElement, Goal>} */
 const goals = new WeakMap();
@@ -34,7 +38,7 @@ function goalOf(list) {
     if (known) {
         return known;
     }
-    const goal = {row: null, top: list.scrollTop};
+    const goal = {row: null, top: list.scrollTop, at: list.scrollTop};
     goals.set(list, goal);
     return goal;
 }
@@ -76,6 +80,7 @@ export function showRow(list, row, where) {
     }
     const goal = goalOf(list);
     list.scrollTop = place.top;
+    goal.at = place.top;
     goal.top = list.scrollTop;
     goal.row = null;
     return true;
@@ -92,7 +97,20 @@ export function glideToRow(list, row) {
 }
 
 /**
- * Moves the list by one frame towards the row it glides to.
+ * Whether a person scrolled the list since it was put somewhere last.
+ *
+ * @param {HTMLElement} list
+ * @returns {boolean}
+ */
+function scrolledByHand(list) {
+    return (holding || performance.now() - hand < HAND) && Math.abs(list.scrollTop - goalOf(list).top) > 1;
+}
+
+/**
+ * Moves the list by one frame towards the row it glides to. The browser tells of a scroll only after
+ * the frame, when the glide has moved the list again, so a person's own scroll is looked for here. The
+ * glide goes on from the exact place it reached, because the steps of a screen that draws many frames a
+ * second are less than a pixel near the end, and a browser that keeps whole pixels would take none of them.
  *
  * @param {HTMLElement} list
  * @param {number} dt the time since the last frame, in milliseconds
@@ -103,9 +121,14 @@ export function glideList(list, dt) {
         goal.row = null;
         return;
     }
+    if (scrolledByHand(list)) {
+        stop(list);
+        return;
+    }
     const top = placeOf(list, goal.row, "center").top;
-    const left = glide(list.scrollTop - top, dt);
-    list.scrollTop = top + left;
+    const left = glide((list.scrollTop === goal.top ? goal.at : list.scrollTop) - top, dt);
+    goal.at = top + left;
+    list.scrollTop = goal.at;
     goal.top = list.scrollTop;
     if (left === 0) {
         goal.row = null;
@@ -123,9 +146,13 @@ function listAt(target) {
     return list instanceof HTMLElement ? list : null;
 }
 
-/** @param {HTMLElement} list */
+/**
+ * Leaves the list where a person scrolled it, until the next row it is told to glide to.
+ *
+ * @param {HTMLElement} list
+ */
 function stop(list) {
-    glideToRow(list, null);
+    Object.assign(goalOf(list), {row: null, top: list.scrollTop, at: list.scrollTop});
     const root = list.closest("#subtitle-manager");
     if (root instanceof HTMLElement) {
         movedByPerson(root);
@@ -163,7 +190,17 @@ document.addEventListener("keydown", (event) => {
 // A scroll does not bubble, so the document hears it on its way down.
 document.addEventListener("scroll", (event) => {
     const list = event.target instanceof Element && event.target.matches("[data-edit-table]") ? listAt(event.target) : null;
-    if (list && (holding || performance.now() - hand < HAND) && Math.abs(list.scrollTop - goalOf(list).top) > 1) {
+    if (!list) {
+        return;
+    }
+    if (scrolledByHand(list)) {
         stop(list);
+        return;
+    }
+    // A scroll that is nobody's is noted, or the person's next click would look like their scroll.
+    const goal = goalOf(list);
+    if (Math.abs(list.scrollTop - goal.top) > 1) {
+        goal.top = list.scrollTop;
+        goal.at = list.scrollTop;
     }
 }, true);

@@ -265,6 +265,42 @@
     height: auto;
 }
 
+/* Edit with the video Hidden, and beside a video in a panel short of height: the groups of its buttons
+   stand beside each other with a line between two of them and no heading, so the cues keep their height.
+   `subtitle-step.css` draws both forms from these properties. */
+.sm-vl--edit[data-video-size="hidden"] {
+    --sm-edit-form: flex;
+    --sm-edit-heading: none;
+    --sm-edit-line: block;
+    --sm-edit-gap: var(--space-3) var(--space-8);
+    --sm-edit-find: 14ch;
+}
+
+@container sm-vl (height < 700px) {
+    .sm-vl--edit[data-video-size="large"] {
+        --sm-edit-form: flex;
+        --sm-edit-heading: none;
+        --sm-edit-line: block;
+        --sm-edit-gap: var(--space-3) var(--space-8);
+        --sm-edit-find: 14ch;
+    }
+
+    /* The list is at its least there, so its room goes to the cues rather than to the tip. */
+    .sm-vl--edit:is([data-video-size="large"], [data-video-size="hidden"]) .sm-edit-guide {
+        display: none;
+    }
+}
+
+@container sm-vl (height < 700px) and (width < 900px) {
+    .sm-vl--edit[data-video-size="small"] {
+        --sm-edit-form: flex;
+        --sm-edit-heading: none;
+        --sm-edit-line: block;
+        --sm-edit-gap: var(--space-3) var(--space-8);
+        --sm-edit-find: 14ch;
+    }
+}
+
 /* Small: a column for the video, the controls and the options. The video stays in view while
    the rest of the column scrolls. */
 

@@ -200,7 +200,7 @@ describe('the step while the video plays', () => {
     }
 
     const click = (element, init = {}) => element.dispatchEvent(new MouseEvent('click', {bubbles: true, detail: 1, ...init}));
-    const pointer = (element, type, init = {}) => element.dispatchEvent(new MouseEvent(type, {bubbles: true, button: 0, ...init}));
+    const pointer = (element, type, init = {}) => element.dispatchEvent(new MouseEvent(type, {bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, ...init}));
     const key = (element, name, init = {}) => element.dispatchEvent(new KeyboardEvent('keydown', {key: name, bubbles: true, cancelable: true, ...init}));
     const wheel = (element, deltaY) => element.dispatchEvent(new WheelEvent('wheel', {deltaY, bubbles: true, cancelable: true}));
     const row = (root, index) => root.querySelector(`[data-edit-row="${index}"]`);
@@ -324,6 +324,24 @@ describe('the step while the video plays', () => {
         expect(marked(root)).toEqual([18, 19]);
     });
 
+    it('keeps the cue being spoken at the center of the list when an undo brings rows back above it', async () => {
+        const {root, video} = panel();
+        [0, 1, 2].forEach((index) => click(cell(root, index), {ctrlKey: true}));
+        click(root.querySelector('[data-action="subtitles.edit-delete"]'));
+        /** @type {HTMLElement} */ (document.activeElement).blur();
+        play(video, 60.1);
+        settle();
+        expect(marked(root)).toEqual([17]);
+        expect(list(root).scrollTop).toBeCloseTo(centered(17), 0);
+
+        click(root.querySelector('[data-action="subtitles.edit-undo"]'));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        settle();
+
+        expect(marked(root)).toEqual([20]);
+        expect(list(root).scrollTop).toBeCloseTo(centered(20), 0);
+    });
+
     it('stops when a person scrolls the waveform, until the next Play', async () => {
         const {root, video} = panel();
         await showWave(root);
@@ -382,6 +400,72 @@ describe('the step while the video plays', () => {
         pointer(document.body, 'pointerup');
         playOn(video, 4000);
         expect(list(root).scrollTop).toBe(90);
+    });
+
+    it('stops when a person scrolls the list by a key while it still glides to a row', () => {
+        const {root, video} = panel();
+        play(video, 60.5);
+        settle();
+        video.currentTime = 90.5;
+        frame();
+        frame();
+        key(row(root, 20).querySelector('.sm-edit-play'), 'PageUp');
+        // The browser moves the list before the frame and tells of the scroll after it.
+        list(root).scrollTop -= 40;
+        const left = list(root).scrollTop;
+        frame();
+        list(root).dispatchEvent(new Event('scroll'));
+        settle();
+
+        expect(list(root).scrollTop).toBe(left);
+        pause(video);
+    });
+
+    it('goes on after a click that follows a scroll the browser made by itself, as to show the box a person types in', () => {
+        const {root, video} = panel();
+        play(video, 60);
+        settle();
+        pause(video);
+        // Long after the last key or click, so the scroll is nobody's.
+        const later = performance.now() + 10_000;
+        vi.spyOn(performance, 'now').mockReturnValue(later);
+        list(root).scrollTop += 70;
+        list(root).dispatchEvent(new Event('scroll'));
+
+        pointer(row(root, 20), 'pointerdown');
+        pointer(document.body, 'pointerup');
+        play(video, 60);
+        settle();
+
+        expect(list(root).scrollTop).toBeCloseTo(centered(20), 0);
+        vi.restoreAllMocks();
+        pause(video);
+        pointer(document.body, 'pointerup');
+    });
+
+    it('comes to rest at a row whose center falls between two pixels, which a browser scrolls to neither of', () => {
+        const {root, video} = panel();
+        const held = list(root);
+        let at = 0;
+        let writes = 0;
+        // A browser keeps whole pixels, and the row is 0.8 pixels further down than one.
+        Object.defineProperty(held, 'scrollTop', {get: () => at, set: (value) => {
+            writes++;
+            at = Math.floor(value);
+        }, configurable: true});
+        vi.spyOn(HTMLTableRowElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+            const top = ROW + Number(this.dataset.editRow) * ROW - at + 0.8;
+            return /** @type {DOMRect} */ ({top, bottom: top + ROW, height: ROW});
+        });
+        play(video, 60.1);
+        settle();
+        expect(Math.abs(at - centered(20) - 0.8)).toBeLessThan(1);
+
+        writes = 0;
+        playOn(video, 320);
+        expect(writes, 'a list at rest is not scrolled again in every frame').toBe(0);
+        vi.restoreAllMocks();
+        pause(video);
     });
 
     it('stops at a click that moves the view, and goes on after one that moves nothing', async () => {

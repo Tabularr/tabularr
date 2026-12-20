@@ -1,5 +1,5 @@
 // Computed-style fingerprint of the app's surfaces, for proving a CSS refactor changes no pixel.
-// It seeds the visual suite's fixture, starts its server, opens each surface in the light and
+// It starts the server of the visual suite's fixture, opens each surface in the light and
 // dark themes, and records getComputedStyle for every element and its ::before and ::after.
 // Elements are keyed by their DOM path of tag names and sibling indexes, never by class, so a
 // pure rename produces an identical fingerprint.
@@ -35,7 +35,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {chromium} from "@playwright/test";
 import {rootDir, visualDatabase, visualFixtureDir, visualPort} from "../tests/Visual/fixture-paths.mjs";
-import {compareFingerprints, findOverflows, FORMAT_VERSION, stateTargetsOf, STATES} from "./css-style-fingerprint-core.mjs";
+import {compareFingerprints, findOverflows, FORMAT_VERSION, startedServer, stateTargetsOf, STATES} from "./css-style-fingerprint-core.mjs";
 
 // The visual suite's helpers are ES modules in a package without "type": "module". Node reads
 // them after a warning that says nothing about this tool, so that one warning is dropped.
@@ -91,10 +91,11 @@ const OVERFLOW_IGNORED = [
 ].join(", ");
 
 // The surfaces `overflow --quick` reads, in the light theme only, which `npm run lint:css`
-// runs in under a minute. They hold the page shell, a settings page with a directory field,
+// runs in a few minutes. They hold the page shell, a settings page with a directory field,
 // the dense dialogs and the pane layouts that overflowed before.
 const OVERFLOW_QUICK_SURFACES = [
     "media-table", "task-monitor", "task-bulk-bar", "edit-tracks", "edit-subtitles", "edit-subtitles-step-clean",
+    "edit-subtitles-step-edit", "edit-subtitles-step-edit-hidden",
     "column-builder", "settings-general", "settings-tags", "settings-backups",
 ];
 
@@ -175,16 +176,25 @@ async function openBuilder(page, theme, method, argument) {
     await waitForStableDom(page);
 }
 
-async function openEditSubtitles(page, theme) {
+async function openEditSubtitles(page, theme, files = [9001, 9002]) {
     await openMedia(page, theme);
-    await page.evaluate(() => window.htmx.ajax("GET", "/partials/subtitles?file_ids[]=9001&file_ids[]=9002", {target: "#ctx-dialog-anchor", swap: "innerHTML"}));
+    const query = files.map((id) => `file_ids[]=${id}`).join("&");
+    await page.evaluate((asked) => window.htmx.ajax("GET", `/partials/subtitles?${asked}`, {target: "#ctx-dialog-anchor", swap: "innerHTML"}), query);
     await page.locator("#ctx-dialog-anchor [data-action-change=\"subtitles.check-track\"]").first().waitFor({state: "attached"});
     await waitForStableDom(page);
 }
 
+/** The Edit step with the rows of the subtitle file beside the fixture's own video, at one size of the video. */
+async function openCueEditor(page, theme, videoSize) {
+    await openSubtitleStep(page, theme, "edit", [CUES_FILE_ID]);
+    await page.locator("#ctx-dialog-anchor [data-edit-row]").first().waitFor();
+    await page.locator(`#ctx-dialog-anchor [data-size="${videoSize}"]`).click();
+    await waitForStableDom(page);
+}
+
 /** Edit Subtitles with the first subtitle checked and the step of `action` drawn. */
-async function openSubtitleStep(page, theme, action) {
-    await openEditSubtitles(page, theme);
+async function openSubtitleStep(page, theme, action, files) {
+    await openEditSubtitles(page, theme, files);
     await page.evaluate(() => document.querySelector("#ctx-dialog-anchor [data-action-change=\"subtitles.check-track\"]").click());
     const button = page.locator(`#ctx-dialog-anchor .sm-action[data-subtitle-action="${action}"]:not([disabled])`);
     await button.waitFor({state: "attached"});
@@ -309,6 +319,8 @@ function surfaces() {
         {name: "edit-subtitles", open: openEditSubtitles},
         {name: "edit-subtitles-step-name", open: (page, theme) => openSubtitleStep(page, theme, "name")},
         {name: "edit-subtitles-step-clean", open: (page, theme) => openSubtitleStep(page, theme, "clean")},
+        {name: "edit-subtitles-step-edit", open: (page, theme) => openCueEditor(page, theme, "small")},
+        {name: "edit-subtitles-step-edit-hidden", open: (page, theme) => openCueEditor(page, theme, "hidden")},
         {name: "filter-builder", open: (page, theme) => openBuilder(page, theme, "openFilterBuilder", "9004")},
         {name: "column-builder", open: (page, theme) => openBuilder(page, theme, "openColumnBuilder", "9001")},
         {name: "style-builder", open: (page, theme) => openBuilder(page, theme, "openStyleBuilder", "9006")},
@@ -694,18 +706,60 @@ async function startFixtureServer() {
     if (occupied) {
         throw new Error(`Port ${visualPort} already answers. Stop that server, or set VISUAL_PORT to a free port.`);
     }
-    // One server here, so seed only slot 0's data root rather than one per suite worker.
-    const seeded = spawnSync(process.execPath, [path.join(rootDir, "tests", "Visual", "prepare.mjs")], {
+    // One server here, so prepare only slot 0 rather than one slot per suite worker.
+    const prepared = spawnSync(process.execPath, [path.join(rootDir, "tests", "Visual", "prepare.mjs")], {
         cwd: rootDir,
         stdio: "inherit",
         env: {...process.env, VISUAL_WORKERS: "1"},
     });
-    if (seeded.status !== 0) {
-        throw new Error("Seeding the visual fixture failed.");
+    if (prepared.status !== 0) {
+        throw new Error("Preparing the visual fixture failed.");
     }
 
-    const pathLists = spawnSync("php", ["-r", `
-        $db = new SQLite3($argv[1]);
+    // The fixture server seeds its database as it starts, so the path lists wait for its answer.
+    return startedServer({
+        start: () => spawn(process.execPath, [path.join(rootDir, "tests", "Visual", "fixture-server.mjs")], {
+            cwd: rootDir,
+            stdio: ["ignore", "ignore", "inherit"],
+            env: {
+                ...process.env,
+                TABULARR_DATA_DIR: visualFixtureDir,
+                TABULARR_DB_PATH: visualDatabase,
+                VISUAL_PORT: String(visualPort),
+                APP_DISABLE_BACKGROUND_RUNNER: "1",
+            },
+        }),
+        answers: () => waitForServer(120_000),
+        then: seedSurfaces,
+        stop: stopProcessTree,
+    });
+}
+
+/** The fixture's video that is a real file, which a subtitle file can stand beside, as `VisualFixtureSeed` names it. */
+const CUES_FILE_ID = 9003;
+const LIBRARY_FOLDER = "media/Series/ANIME";
+const CUES_FILE = `${LIBRARY_FOLDER}/Aster Station/Season 01/Aster Station - S01E03.en.srt`;
+
+/**
+ * Writes what the surfaces read and the fixture leaves out: a subtitle file to edit, in a folder of the
+ * library so it may be read, and the favorite and recent folders, so their lists have rows.
+ */
+function seedSurfaces() {
+    seedDatabase();
+    // The third cue overlaps the fourth, so the step shows its warning and a row's sign.
+    const time = (seconds) => new Date(seconds * 1000).toISOString().slice(11, 23).replace(".", ",");
+    const cues = Array.from({length: 40}, (_, index) => {
+        const start = index * 3 + 1;
+        return `${index + 1}\n${time(start)} --> ${time(index === 2 ? start + 3.5 : start + 2)}\nThe station answers call ${index + 1}.\nNobody speaks.\n`;
+    });
+    fs.writeFileSync(path.join(visualFixtureDir, CUES_FILE), cues.join("\n"));
+}
+
+function seedDatabase() {
+    const seeded = spawnSync("php", ["-r", `
+        $db = new SQLite3($argv[1], SQLITE3_OPEN_READWRITE);
+        $db->enableExceptions(true);
+        $db->busyTimeout(10000);
         $stmt = $db->prepare('INSERT INTO app_settings (setting_key, setting_value, created_at, updated_at) VALUES (:key, :value, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value');
         foreach ([
             'path_nav_favorites' => [['id' => '1', 'path' => '/media/Movies', 'label' => 'Movies', 'icon' => 'fa-film', 'group' => 'Library'], ['id' => '2', 'path' => '/media/TV', 'label' => 'TV', 'icon' => 'fa-tv', 'group' => '']],
@@ -716,22 +770,13 @@ async function startFixtureServer() {
             $stmt->execute();
             $stmt->reset();
         }
-    `, visualDatabase], {cwd: rootDir, stdio: "inherit"});
-    if (pathLists.status !== 0) {
-        throw new Error("Seeding the path lists failed.");
+        $folder = $db->prepare("INSERT INTO library_paths (library_id, path, media_type, title_depth, position) VALUES (900, :path, 'series', 1, 1)");
+        $folder->bindValue(':path', $argv[2], SQLITE3_TEXT);
+        $folder->execute();
+    `, visualDatabase, path.join(visualFixtureDir, LIBRARY_FOLDER).replaceAll("\\", "/")], {cwd: rootDir, stdio: "inherit"});
+    if (seeded.status !== 0) {
+        throw new Error("Seeding the rows the surfaces read failed.");
     }
-
-    return spawn(process.execPath, [path.join(rootDir, "tests", "Visual", "fixture-server.mjs")], {
-        cwd: rootDir,
-        stdio: ["ignore", "ignore", "inherit"],
-        env: {
-            ...process.env,
-            TABULARR_DATA_DIR: visualFixtureDir,
-            TABULARR_DB_PATH: visualDatabase,
-            VISUAL_PORT: String(visualPort),
-            APP_DISABLE_BACKGROUND_RUNNER: "1",
-        },
-    });
 }
 
 function stopProcessTree(child) {
@@ -802,7 +847,6 @@ async function capture(outFile, {surfaceFilter, themes, widths, targetsFrom}) {
     let browser;
 
     try {
-        await waitForServer(120_000);
         browser = await chromium.launch({channel: process.env.VISUAL_BROWSER_CHANNEL || "chrome"});
 
         for (const theme of themes) {
@@ -876,7 +920,6 @@ async function shots(outDir, {surfaceFilter, themes, widths}) {
     fs.mkdirSync(outDir, {recursive: true});
 
     try {
-        await waitForServer(120_000);
         browser = await chromium.launch({channel: process.env.VISUAL_BROWSER_CHANNEL || "chrome"});
         for (const theme of themes) {
             const context = await browser.newContext({
@@ -927,7 +970,6 @@ async function overflow({surfaceFilter, themes, widths, jsonFile}) {
     let browser;
 
     try {
-        await waitForServer(120_000);
         browser = await chromium.launch({channel: process.env.VISUAL_BROWSER_CHANNEL || "chrome"});
         for (const theme of themes) {
             const context = await browser.newContext({
