@@ -62,8 +62,7 @@ final class StatisticsWriterBackfillDuty implements BackgroundDuty, DutyWithBack
     /** @var list<array{id: int, path: string}> */
     private array $queue = [];
 
-    /** The file the next batch starts under, the last of the batch before, so a file left waits for the next look. */
-    private int $below = PHP_INT_MAX;
+    private readonly NewestFirstWalk $walk;
 
     /** How many files got their name since the list last emptied. */
     private int $stored = 0;
@@ -79,6 +78,7 @@ final class StatisticsWriterBackfillDuty implements BackgroundDuty, DutyWithBack
         private readonly LoggerInterface $logger,
     ) {
         $this->nextLook = $this->clock->now() + self::FIRST_LOOK_SECONDS;
+        $this->walk = new NewestFirstWalk();
     }
 
     #[Override]
@@ -113,14 +113,16 @@ final class StatisticsWriterBackfillDuty implements BackgroundDuty, DutyWithBack
             return Result::noOp();
         }
         if ($this->queue === []) {
-            $found = $this->repository->filesNeedingStatisticsWriter(self::BATCH, $this->below)->log($this->handler, __METHOD__);
-            $this->queue = $found->isSuccess() ? $found->getValue() : [];
+            do {
+                $found = $this->repository->filesNeedingStatisticsWriter(self::BATCH, $this->walk->below, $this->walk->above)->log($this->handler, __METHOD__);
+                $this->queue = $found->isSuccess() ? $found->getValue() : [];
+            } while ($this->queue === [] && $found->isSuccess() && $this->walk->goesOn());
             if ($this->queue === []) {
                 $this->rest();
 
                 return Result::noOp();
             }
-            $this->below = $this->queue[count($this->queue) - 1]['id'];
+            $this->walk->took(array_column($this->queue, 'id'));
         }
         $endsAt = $this->clock->now() + self::BUDGET_SECONDS;
         $atOnce = max(1, $this->config->getMediaInfoWorkers());
@@ -188,7 +190,7 @@ final class StatisticsWriterBackfillDuty implements BackgroundDuty, DutyWithBack
     private function rest(): void
     {
         $this->nextLook = $this->clock->now() + self::REST_SECONDS;
-        $this->below = PHP_INT_MAX;
+        $this->walk->startAgain();
         if ($this->stored > 0) {
             $this->logger->info(sprintf(
                 NameMark::fromStars('Read which program wrote the statistics tags of %s, so the *Bitrate* column and *Find Low Bitrate for Resolution* use the bitrates of each file\'s own tracks wherever its tags are its own.'),

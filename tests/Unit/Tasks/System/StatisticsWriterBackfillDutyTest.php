@@ -182,6 +182,22 @@ final class StatisticsWriterBackfillDutyTest extends TestCase
         }
     }
 
+    /** A run gives a file it moves a new row above the one the duty began with, and the file waits on there. */
+    public function testAFileThatMovesWhileTheDutyWorksIsReadBeforeItRests(): void
+    {
+        $this->file(1, 'Lavf60.16.100');
+        $this->file(2, 'Lavf60.16.100');
+        $duty = $this->duty();
+        $this->clock->advance(StatisticsWriterBackfillDuty::FIRST_LOOK_SECONDS);
+        self::assertTrue($duty->tick()->isSuccess());
+        $this->file(3, 'Lavf60.16.100');
+
+        self::assertTrue($duty->tick()->isSuccess());
+        self::assertSame([$this->path(2), $this->path(1), $this->path(3)], $this->reads);
+        self::assertTrue($duty->tick()->isNoOp());
+        self::assertSame(StatisticsWriterBackfillDuty::REST_SECONDS, $duty->secondsUntilNextTick());
+    }
+
     private function duty(): StatisticsWriterBackfillDuty
     {
         $logger = new SpyLogger();

@@ -213,7 +213,7 @@ abstract class PlexmatchDatabaseTest extends LibraryMutationDatabaseTest
      * Where Plex's own listing has the episode of each file it shows wrong, by the file's path in
      * the series folder, which a test of such a series sets.
      *
-     * @var array<string, array{int, int}>
+     * @var array<string, array{int, int}|null>
      */
     protected array $shownWrongPlaces = [];
 

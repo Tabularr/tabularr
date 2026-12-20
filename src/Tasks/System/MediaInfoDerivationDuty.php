@@ -60,8 +60,7 @@ final class MediaInfoDerivationDuty implements BackgroundDuty, DutyWithBacklog
 
     private float $nextLook;
 
-    /** The file the next batch starts under, the last of the batch before, so a file left waits for the next look. */
-    private int $below = PHP_INT_MAX;
+    private readonly NewestFirstWalk $walk;
 
     /** Whether the last look found files that wait. */
     private bool $backlog = false;
@@ -80,6 +79,7 @@ final class MediaInfoDerivationDuty implements BackgroundDuty, DutyWithBacklog
         private readonly MediaInfoReadFollowUp $followUp,
     ) {
         $this->nextLook = $this->clock->now() + self::FIRST_LOOK_SECONDS;
+        $this->walk = new NewestFirstWalk();
     }
 
     #[Override]
@@ -116,7 +116,7 @@ final class MediaInfoDerivationDuty implements BackgroundDuty, DutyWithBacklog
         $endsAt = $this->clock->now() + self::BUDGET_SECONDS;
         $worked = false;
         while ($this->clock->now() < $endsAt) {
-            $found = $this->repository->filesWaitingForDerivation(self::BATCH, $this->below)->log($this->handler, __METHOD__);
+            $found = $this->repository->filesWaitingForDerivation(self::BATCH, $this->walk->below, $this->walk->above)->log($this->handler, __METHOD__);
             if ($found->isFailure()) {
                 $this->nextLook = $this->clock->now() + self::SCAN_WAIT_SECONDS;
 
@@ -124,12 +124,15 @@ final class MediaInfoDerivationDuty implements BackgroundDuty, DutyWithBacklog
             }
             $ids = $found->getValue();
             if ($ids === []) {
+                if ($this->walk->goesOn()) {
+                    continue;
+                }
                 $this->settle();
 
                 return $worked ? Result::success() : Result::noOp();
             }
             $this->backlog = true;
-            $this->below = $ids[count($ids) - 1];
+            $this->walk->took($ids);
             $stored = $this->workOut($ids);
             if ($stored->isFailure()) {
                 $this->nextLook = $this->clock->now() + self::SCAN_WAIT_SECONDS;
@@ -184,7 +187,6 @@ final class MediaInfoDerivationDuty implements BackgroundDuty, DutyWithBacklog
     private function settle(): void
     {
         $this->nextLook = $this->clock->now() + self::SETTLED_SECONDS;
-        $this->below = PHP_INT_MAX;
         $this->backlog = false;
         if ($this->stored > 0) {
             $this->logger->info(sprintf(

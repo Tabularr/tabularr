@@ -264,7 +264,8 @@ reads no file either: version 2 moves the common video and audio fields that a r
   judges it by the values it will hold, and a task's SQL prefilter keeps such a file under a condition
   on a value it waits for.
 - `MediaInfoDerivationDuty`, a duty of the background runner, works the files out the newest first,
-  50 to a transaction, and checks in the transaction that the file was not read again meanwhile and
+  looks again at the end for files whose row is newer than its first one, as a file that moved
+  meanwhile has, and takes 50 to a transaction, and checks in the transaction that the file was not read again meanwhile and
   that no other write changed its values, which a statistics writer stored by a task or a read in the
   same second as the duty's own leaves the time of the last write unchanged for, so it compares the
   hash of the values too, and a writer read stored over values the duty changed meanwhile is left to

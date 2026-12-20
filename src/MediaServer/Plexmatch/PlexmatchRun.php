@@ -512,6 +512,9 @@ class PlexmatchRun
         if ($plan->taken > 0) {
             $details[] = sprintf('%s no line, because another file has the number of the episode.', CountFormatter::withNoun($plan->taken, 'file gets', 'files get'));
         }
+        if ($plan->notListed > 0) {
+            $details[] = sprintf('%s no line, because Plex\'s list of the order has the episode at no number or at more than one.', CountFormatter::withNoun($plan->notListed, 'file gets', 'files get'));
+        }
         if ($plan->right > 0) {
             $details[] = CountFormatter::withNoun($plan->right, 'file is right by its name.', 'files are right by their names.');
         }

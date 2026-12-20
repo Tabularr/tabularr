@@ -16,6 +16,7 @@ final readonly class PlexmatchPlan
      * @param int $taken Files whose number another file keeps.
      * @param array<string, string> $ownPlaces The number each file has without a line, by path, where its name states one.
      * @param bool $shownWrong Whether it plans only the files Plex shows wrong, see {@see PlexmatchPlanner::shownWrong()}.
+     * @param int $notListed Files Plex shows wrong whose episode its own list of the order has at no number or at several.
      */
     public function __construct(
         public array $lines,
@@ -26,6 +27,7 @@ final readonly class PlexmatchPlan
         public int $taken,
         public array $ownPlaces = [],
         public bool $shownWrong = false,
+        public int $notListed = 0,
     ) {}
 
     /**

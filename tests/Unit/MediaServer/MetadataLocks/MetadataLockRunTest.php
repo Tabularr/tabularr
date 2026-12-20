@@ -32,6 +32,7 @@ use App\MediaServer\MetadataLocks\LockText;
 use App\MediaServer\MetadataLocks\MediaServerMetadataLocksRegistry;
 use App\MediaServer\MetadataLocks\MetadataLockRun;
 use App\MediaServer\MetadataLocks\MetadataLockRunFactory;
+use App\MediaServer\MetadataLocks\ServerRefusal;
 use App\MediaServer\MetadataLocks\UnlockOptions;
 use App\MediaServer\MetadataLocks\UnlockPlanner;
 use App\MediaServer\SeriesWriters\SeriesTwins;
@@ -58,6 +59,9 @@ final class MetadataLockRunTest extends WatchHistoryDatabaseTest
 
     /** Runs right before the app forgets a lock. */
     private ?\Closure $atForget = null;
+
+    /** The second connection, where it differs from the first. */
+    private ?Connection $second = null;
 
     protected function setUp(): void
     {
@@ -570,6 +574,45 @@ final class MetadataLockRunTest extends WatchHistoryDatabaseTest
         self::assertNotSame([], $this->kept());
     }
 
+    /** Each server's own reason is told, whichever the run read last, and a change on one of them is a change. */
+    public function testEachServerGivesItsOwnReason(): void
+    {
+        $this->second();
+        $this->second = $this->attic();
+        $this->plex->change('5101', locked: self::BOTH);
+        $this->exec("UPDATE mediaserver_entries SET shown_episode = 'unmatched' WHERE connection_id = 8");
+
+        foreach ([false, true] as $dryRun) {
+            $result = $this->lock(['S01E01'], dryRun: $dryRun);
+            self::assertSame(LockResultKind::Refused, $result->kind);
+            self::assertEqualsCanonicalizing([['Plex', LockRefusal::LockedAlready], ['Attic', LockRefusal::NothingToLock]], self::reasons($result));
+        }
+
+        $this->allowed = [];
+        $this->second = $this->attic();
+        $this->allowed = [ConnectionChange::MetadataLocks];
+        $this->exec('UPDATE mediaserver_entries SET shown_episode = NULL WHERE connection_id = 8');
+        $this->plex->change('5101', locked: [LockField::Title]);
+        self::assertSame(LockResultKind::Done, $this->lock(['S01E01'])->kind, 'One server took the summary, so the series changed.');
+        $unlocked = $this->unlock(['S01E02']);
+        self::assertSame(LockResultKind::Refused, $unlocked->kind);
+        self::assertSame([LockRefusal::NothingToUnlock], array_column($unlocked->refusals, 'refusal'));
+    }
+
+    /** The connection {@see second()} adds, with the permissions {@see $allowed} gives now. */
+    private function attic(): Connection
+    {
+        $first = $this->connection();
+
+        return new Connection('plex-2', 'Attic', 'plex', true, $first->address, $first->port, false, '', $first->apiKey, '', $first->pathMappings, allowedChanges: $this->allowed);
+    }
+
+    /** @return list<array{string, LockRefusal}> */
+    private static function reasons(LockResult $result): array
+    {
+        return array_map(static fn(ServerRefusal $of): array => [$of->server, $of->refusal], $result->refusals);
+    }
+
     public function testASeriesPlexDoesNotHoldIsLeft(): void
     {
         $this->exec('DELETE FROM mediaserver_entries');
@@ -929,13 +972,13 @@ final class MetadataLockRunTest extends WatchHistoryDatabaseTest
 
     private function newRun(): MetadataLockRun
     {
-        $registry = new class (fn(): Connection => $this->connection()) extends ConnectionRegistry {
-            /** @param \Closure(): Connection $now */
+        $registry = new class (fn(?string $id): Connection => $id === 'plex-2' ? ($this->second ?? $this->connection()) : $this->connection()) extends ConnectionRegistry {
+            /** @param \Closure(?string): Connection $now */
             public function __construct(private readonly \Closure $now) {}
 
             public function getConnection(?string $id): Connection
             {
-                return ($this->now)();
+                return ($this->now)($id);
             }
         };
 
