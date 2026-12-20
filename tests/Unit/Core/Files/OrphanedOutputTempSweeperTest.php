@@ -89,6 +89,8 @@ final class OrphanedOutputTempSweeperTest extends TestCase
             $this->aged('Movie 2.a1b2c3d4.mkv', $age),
             $this->aged('Mov.a1b2c3d4.mkv', $age),
             $this->aged('Show - S01E03.mkv.7be41a0c.part', $age),
+            $this->aged('.Show - S01E02.7be41a0c.mp4', $age),
+            $this->aged('.-_Show.7be41a0c.mp4', $age),
         ];
 
         self::assertSame(0, $this->sweeper()->sweep([$this->tmp]));
@@ -126,6 +128,9 @@ final class OrphanedOutputTempSweeperTest extends TestCase
         yield 'a source whose own name holds eight hex characters' => ['Clip.deadbeef.mkv', 'Clip.deadbeef.a1b2c3d4.mkv'];
         $long = str_repeat('é', 125);
         yield 'a source whose output name was cut to fit' => [$long . '.mkv', FittedFileName::fit('', $long, '.a1b2c3d4.mkv')];
+        foreach (['Show - S01E02', '_Extras', '.Hidden', $long] as $stem) {
+            yield 'a waiting name after ' . substr($stem, 0, 20) => [$stem . '.mkv', TempDirectoryNames::waitingName($stem, '.7be41a0c.mp4')];
+        }
     }
 
     /** A folder of that name beside the `.tmp` folder is no file a task writes an output of. */
