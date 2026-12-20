@@ -523,7 +523,7 @@ class NameTrades
             $noted = $this->noteMoving($trade, $place)->log($this->resultHandler, __METHOD__);
             $moved = $noted->isFailure() ? $noted : $this->move($members[$place]->oldPath, $members[$place]->newPath, false)->log($this->resultHandler, __METHOD__);
             if ($moved->isFailure()) {
-                return new NameTradeEnd($at, $sidecars, $movedByApp, finished: false, why: self::whyNot($members[$place]->oldPath, $moved));
+                return new NameTradeEnd($at, $sidecars, $movedByApp, finished: false, why: WhyNotRenamed::of($members[$place]->oldPath, $moved));
             }
             $this->noteMoved($trade);
             $movedByApp[] = $place;
@@ -543,7 +543,7 @@ class NameTrades
             $target = $at[$place];
             $moved = $this->move($aside->aside, $target, false)->log($this->resultHandler, __METHOD__);
             if ($moved->isFailure()) {
-                $why ??= self::whyNot($aside->home, $moved);
+                $why ??= WhyNotRenamed::of($aside->home, $moved);
                 continue;
             }
             if ($target !== $members[$place]->oldPath) {
@@ -557,7 +557,7 @@ class NameTrades
             $target = $this->freeName(self::targetOf($trade, $aside, $at[$aside->member]), $aside->isFolder);
             $moved = $this->move($aside->aside, $target, $aside->isFolder)->log($this->resultHandler, __METHOD__);
             if ($moved->isFailure()) {
-                $why ??= self::whyNot($aside->home, $moved);
+                $why ??= WhyNotRenamed::of($aside->home, $moved);
                 continue;
             }
             $sidecars[$aside->member][] = new SidecarMove($aside->home, $target, $aside->isFolder);
@@ -594,16 +594,6 @@ class NameTrades
     }
 
     /**
-     * Why a file that waits did not get its name, in words a person reads.
-     *
-     * @param Result<mixed> $failure
-     */
-    private static function whyNot(string $path, Result $failure): string
-    {
-        return LogText::path($path) . ' could not be renamed now. ' . $failure->getMessage();
-    }
-
-    /**
      * Ends each move to another folder that a stopped run had copied and whose source it had not
      * removed yet, so the same file is not counted at both names. Only the file the row names as on
      * its way is asked about, because two files of a ring can hold the same bytes. Gives why one is
@@ -626,7 +616,7 @@ class NameTrades
                     ? $this->fileTransfer->finishStoppedMove($from, $to, self::transferOptions())->log($this->resultHandler, __METHOD__)
                     : null;
                 if ($finished?->isFailure() === true) {
-                    return self::whyNot($from, $finished);
+                    return WhyNotRenamed::of($from, $finished);
                 }
             }
         }

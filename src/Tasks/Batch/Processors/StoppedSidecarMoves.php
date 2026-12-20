@@ -21,6 +21,7 @@ use App\Library\Rename\OwedSidecarMoves;
 use App\Library\Rename\SidecarFiles;
 use App\Library\Rename\SidecarMove;
 use App\Library\Rename\StoppedRename;
+use App\Library\Rename\WhyNotRenamed;
 use App\MediaManager\UnfinishedManagerRenames;
 use App\Tasks\Results\TaskResultRepository;
 use App\Tasks\User\Rename\RenameMoveList;
@@ -314,7 +315,7 @@ class StoppedSidecarMoves
                 : $this->transfer($move))->log($this->resultHandler, __METHOD__);
             if ($moved->isFailure()) {
                 // A file another program holds open, or a share that went away, may let go by the next attempt.
-                $why ??= LogText::path($move->oldPath) . ' could not be moved now. ' . $moved->getMessage();
+                $why ??= WhyNotRenamed::of($move->oldPath, $moved);
                 continue;
             }
             $this->logger->info('Moved ' . LogText::path($move->oldPath) . ', which a stopped run left at the old name of its video, to ' . LogText::path($move->newPath) . ' beside the video.', LogCategory::forClass(self::class));

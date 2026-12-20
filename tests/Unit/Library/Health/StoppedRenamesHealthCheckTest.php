@@ -59,10 +59,10 @@ final class StoppedRenamesHealthCheckTest extends TestCase
     public function testFilesBesideAVideoThatWaitAreCounted(): void
     {
         $id = $this->sidecars->repository->write('/m/Old.mkv', '/m/New.mkv', [new SidecarMove('/m/Old.en.srt', '/m/New.en.srt'), new SidecarMove('/m/Old.nfo', '/m/New.nfo')], new ProcessIdentity(0, ''), 1)->getValue();
-        $this->waits($this->sidecars->repository->rows, $id, '/m/Old.en.srt could not be moved now. Permission denied.');
+        $this->waits($this->sidecars->repository->rows, $id, 'Tabularr has no permission to rename files in the folder /m.');
 
         self::assertStringStartsWith(
-            'A task was stopped after it renamed Old.mkv to New.mkv, and 2 files beside it in ' . PathNormalizer::forDisplay('/m') . ' still have the old file name, because /m/Old.en.srt could not be moved now. Permission denied. Connect',
+            'A task was stopped after it renamed Old.mkv to New.mkv, and 2 files beside it in ' . PathNormalizer::forDisplay('/m') . ' still have the old file name, because Tabularr has no permission to rename files in the folder /m. Connect',
             $this->issues()[0]->message,
         );
     }

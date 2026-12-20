@@ -201,7 +201,7 @@ final class StoppedSidecarMovesTest extends TestCase
 
         $waiting = array_values(array_filter($this->logger->messagesAt(LogLevel::Info), static fn(string $line): bool => str_contains($line, 'tries again by itself')));
         self::assertCount(1, $waiting);
-        self::assertStringContainsString('because ' . PathNormalizer::forDisplay($this->folder . '/Show - S01E01 Old.en.srt') . ' could not be moved now. ', $waiting[0]);
+        self::assertStringContainsString('because another program holds ' . PathNormalizer::forDisplay($this->folder . '/Show - S01E01 Old.en.srt') . ' open. ', $waiting[0]);
     }
 
     public function testTwoRunsThatStartAtOnceMakeTheMovesOnce(): void
