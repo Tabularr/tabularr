@@ -129,7 +129,7 @@ final class SubtitleStepSpeechViewTest extends TestCase
 
         self::assertStringNotContainsString('data-long-list', $short);
         self::assertCount(LongList::SYNC_ROWS, self::nodes($short, '//tbody/tr[contains(@class, "sm-sync-row")]'));
-        self::assertStringContainsString('<script type="text/plain" data-long-list="' . LongList::SYNC_ROWS . '" data-text=".sm-sync-text"', $long);
+        self::assertStringContainsString('<script nonce="n" type="text/plain" data-long-list="' . LongList::SYNC_ROWS . '" data-text=".sm-sync-text"', $long);
         self::assertSame(LongList::SYNC_ROWS + 1, substr_count($long, '<tr class="sm-sync-row'));
         self::assertSame(LongList::SYNC_ROWS + 1, substr_count($long, ' data-size="7"'));
     }

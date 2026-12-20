@@ -30,6 +30,7 @@ use App\Web\Presenters\ViewEscape;
  * @param bool                      $collapsed  Whether the column renders as its rail.
  * @param bool                      $split      Whether the player sits beside the cues, without a heading.
  * @param string                    $mercureUrl The subscribe URL a pending track waits on, or empty.
+ * @param string|null               $cspNonce
  */
 $sourceKey = Cast::toString($sourceKey ?? '');
 $split = ($split ?? false) === true;
@@ -181,11 +182,11 @@ $state = $preview['state'] ?? 'missing';
                 </tr>
                 </thead>
                 <tbody<?= $long ? ' data-long-body' : '' ?>>
-<?php if ($long): ?></tbody><?php LongList::begin(LongList::CUE_ROWS, '.sp-text', LongList::widest(array_map(static fn(array $row): array => [(string) $row['index'], $row['start'], $row['end'], $row['length'], ...LongList::longestLine($row['lines'])], $preview['rows']))); ?><?php endif; ?>
+<?php if ($long): ?></tbody><script nonce="<?= ViewEscape::escape(Cast::toString($cspNonce ?? '')) ?>" type="text/plain" data-long-list="<?= (int) LongList::CUE_ROWS ?>" data-text="<?= ViewEscape::escape('.sp-text') ?>" data-wide="<?= ViewEscape::escape(implode(' ', LongList::widest(array_map(static fn(array $row): array => [(string) $row['index'], $row['start'], $row['end'], $row['length'], ...LongList::longestLine($row['lines'])], $preview['rows'])))) ?>"><?php LongList::begin(); ?><?php endif; ?>
 <?php foreach ($preview['rows'] as $row): ?>
 <tr data-start="<?= (int) $row['startMs'] ?>" data-end="<?= (int) $row['endMs'] ?>"<?= $long ? ' data-size="' . ViewEscape::escape(LongList::size($row['lines'])) . '"' : '' ?>><td class="data-table__num"><?= (int) $row['index'] ?></td><td class="data-table__num"><?= ViewEscape::escape($row['start']) ?></td><td class="data-table__num"><?= ViewEscape::escape($row['end']) ?></td><td class="data-table__num"><?= ViewEscape::escape($row['length']) ?></td><td class="sp-text <?= ViewEscape::escape($row['class']) ?>"><?php if ($row['lines'] === []): ?><span class="sp-picture">Picture</span><?php endif; ?><?php foreach ($row['lines'] as $line): ?><span class="sp-cue-line" dir="auto"><?= ViewEscape::escape($line) ?></span><?php endforeach; ?></td></tr><?= $long ? LongList::END : '' ?>
 <?php endforeach; ?>
-                <?php if ($long): ?><?php LongList::end(); ?><?php else: ?></tbody><?php endif; ?>
+                <?php if ($long): ?><?php LongList::end(); ?></script><?php else: ?></tbody><?php endif; ?>
             </table>
 <?php elseif ($state === 'ready'): ?>
             <?= EmptyState::line('This subtitle holds no cues.') ?>

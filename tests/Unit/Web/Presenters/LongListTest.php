@@ -17,8 +17,6 @@ final class LongListTest extends TestCase
 
         $list = self::written($rows);
 
-        self::assertStringStartsWith('<script type="text/plain" data-long-list="' . LongList::DIFF_ROWS . '" data-text=".words" data-wide="3 12">', $list);
-        self::assertStringEndsWith('</script>', $list);
         self::assertSame(array_map(trim(...), $rows), self::read($list));
     }
 
@@ -89,11 +87,13 @@ final class LongListTest extends TestCase
     {
         $whole = implode('', array_map(static fn(string $row): string => $row . LongList::END, $rows));
         ob_start();
-        LongList::begin(LongList::DIFF_ROWS, '.words', [3, 12]);
+        print '<script type="text/plain">';
+        LongList::begin();
         foreach ($whole === '' ? [] : str_split($whole, $piece) as $part) {
             print $part;
         }
         LongList::end();
+        print '</script>';
 
         return (string) ob_get_clean();
     }

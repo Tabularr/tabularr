@@ -6,7 +6,9 @@ namespace App\Web\Presenters;
 
 /**
  * A list with more rows than a page can hold without a pause. The view writes such a list as text
- * inside a script element, between {@see self::begin()} and {@see self::end()}, each row followed by
+ * inside a script element of the type `text/plain`, which names the list's limit in `data-long-list`, the
+ * element of a row whose text wraps in `data-text`, and the rows with the longest value of each column in
+ * `data-wide`. It writes the rows between {@see self::begin()} and {@see self::end()}, each followed by
  * `END`, and `app/subtitle-step-rows` makes elements of the rows near the screen alone. A shorter list
  * is written as rows, so the browser's own search finds every one of them.
  *
@@ -56,20 +58,10 @@ final class LongList
     /** The rows written since the last whole one. */
     private string $rest = '';
 
-    private function __construct(private string $start) {}
-
-    /**
-     * Starts a long list's text, after the element its rows go into, which is marked `data-long-body`.
-     *
-     * @param int $whole The longest list the page keeps whole, which a filter can leave of a long one.
-     * @param string $text The selector of the element in a row whose text wraps.
-     * @param list<int> $wide The rows with the longest value of each column, which the page keeps drawn so no column changes its width.
-     */
-    public static function begin(int $whole, string $text, array $wide = []): void
+    /** Starts a long list's rows, inside its script element. */
+    public static function begin(): void
     {
-        $list = new self('<script type="text/plain" data-long-list="' . $whole . '" data-text="' . ViewEscape::escape($text) . '"'
-            . ($wide === [] ? '' : ' data-wide="' . ViewEscape::escape(implode(' ', $wide)) . '"') . '>');
-        ob_start($list->packed(...), self::CHUNK_BYTES);
+        ob_start((new self())->packed(...), self::CHUNK_BYTES);
     }
 
     public static function end(): void
@@ -78,9 +70,8 @@ final class LongList
     }
 
     /** The buffer's output with its repeated tags written once. */
-    private function packed(string $written, int $phase): string
+    private function packed(string $written): string
     {
-        $isLast = ($phase & PHP_OUTPUT_HANDLER_FINAL) !== 0;
         $rows = $this->rest . $written;
         $whole = strrpos($rows, self::END);
         $whole = $whole === false ? 0 : $whole + strlen(self::END);
@@ -95,10 +86,8 @@ final class LongList
             $unknown = array_filter($unknown, fn(string $text): bool => !isset($this->tags[$text]));
         }
         $packed = $this->replaced($rows, [self::TAG_RUN, self::ONE_TAG, self::ATTRIBUTE]);
-        $start = $this->start;
-        $this->start = '';
 
-        return $start . ($learned === '' ? '' : $learned . self::END) . substr($packed, strlen(self::END)) . ($isLast ? '</script>' : '');
+        return ($learned === '' ? '' : $learned . self::END) . substr($packed, strlen(self::END));
     }
 
     /**

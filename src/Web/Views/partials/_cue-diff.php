@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Web\Presenters\Diff\CueDiff;
 use App\Web\Presenters\Diff\CueDiffCue;
@@ -37,6 +38,7 @@ use App\Web\Presenters\ViewEscape;
  * @var int $lineNumber
  * @var string $line One line of a cue's text.
  * @var string $iconHtml The icon of a row's kind, as `Icon` draws it.
+ * @var string|null $cspNonce
  */
 
 $choiceAction = $diffView['choiceAction'] ?? '';
@@ -72,7 +74,7 @@ $openRun = 0;
         <span>Before (<?= ViewEscape::escape(CountFormatter::withNoun($diff->beforeCount, 'cue', 'cues')) ?>)</span>
         <span>After (<?= ViewEscape::escape(CountFormatter::withNoun($diff->afterCount, 'cue', 'cues')) ?>)</span>
     </div>
-    <?php if ($long): ?><div data-long-body></div><?php LongList::begin(LongList::DIFF_ROWS, '.cue-diff__x'); ?><?php endif; ?>
+    <?php if ($long): ?><div data-long-body></div><script nonce="<?= ViewEscape::escape(Cast::toString($cspNonce ?? '')) ?>" type="text/plain" data-long-list="<?= (int) LongList::DIFF_ROWS ?>" data-text="<?= ViewEscape::escape('.cue-diff__x') ?>"><?php LongList::begin(); ?><?php endif; ?>
     <?php foreach ($diff->each() as $row):
         $classes = 'diff-view__row diff-view__row--' . $row->tone->value
             . ($row->dashed ? ' diff-view__row--dashed' : '')
@@ -115,5 +117,5 @@ $openRun = 0;
                 </div>
             <?php endif; ?>
         </div><?= $long ? LongList::END : '' ?>
-    <?php endforeach; ?><?= $openRun !== 0 ? $foldHtml($openRun) : '' ?><?php if ($long): ?><?php LongList::end(); ?><?php endif; ?>
+    <?php endforeach; ?><?= $openRun !== 0 ? $foldHtml($openRun) : '' ?><?php if ($long): ?><?php LongList::end(); ?></script><?php endif; ?>
 </div>

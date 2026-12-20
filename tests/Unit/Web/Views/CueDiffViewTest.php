@@ -119,7 +119,7 @@ final class CueDiffViewTest extends TestCase
         self::assertStringNotContainsString('data-long-list', $short);
         self::assertSame(LongList::DIFF_ROWS, substr_count($short, 'data-pos="'));
         self::assertSame(intdiv(LongList::DIFF_ROWS, 5), substr_count($short, '<div class="diff-view__fold"'));
-        self::assertStringContainsString('<div data-long-body></div><script type="text/plain" data-long-list="' . LongList::DIFF_ROWS . '"', $long);
+        self::assertStringContainsString('<div data-long-body></div><script nonce="" type="text/plain" data-long-list="' . LongList::DIFF_ROWS . '"', $long);
         self::assertSame(LongList::DIFF_ROWS + 1, substr_count($long, 'data-pos="'));
         self::assertSame(intdiv(LongList::DIFF_ROWS, 5), preg_match_all('#data-fold="\d+" hidden>#', $long));
         self::assertStringContainsString('data-size="5 4|5 4"', $long, 'The page works the height of a row it never drew out from its lines.');
