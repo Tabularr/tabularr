@@ -268,8 +268,8 @@ async function startPlayer(column, state, host, subtitlesPromise, consent) {
     audio.index = startingAudio(state.videoId, tracks, subtitleLanguage(String(column.dataset.source || "")), playback.audioIndex);
     state.audio = audio;
     state.player = mountVideoPlayer(host, {
-        mediaFileId: state.videoId,
-        serveUrl: "/ui/files/" + state.videoId + "/serve",
+        mediaFileId: info?.data?.media_file_id ?? state.videoId,
+        serveUrl: "/ui/files/" + (info?.data?.media_file_id ?? state.videoId) + "/serve",
         canDirectPlay: playback.canDirectPlay,
         videoCodecParam: playback.videoCodecParam,
         audioIndex: audio.index,

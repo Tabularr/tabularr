@@ -66,12 +66,16 @@ final readonly class SubtitleEditFit
             $held = $selection->holdsEdits();
             // The size and the time tell a video's tracks, whose text is kept under them, and not a small
             // file's, whose text can change within a second and keep its size.
-            if ($selection->readText === null || (!($held && $source->isExternal()) && self::isDatedNow($selection, $source))) {
+            if (!($held && $source->isExternal()) && self::isDatedNow($selection, $source)) {
                 $selections[] = $selection;
                 continue;
             }
-            if (!$held && ($source->isExternal() || !$applies)) {
-                $selections[] = $source->isExternal() ? $selection : $selection->datedBy(null);
+            if (!$held && !$applies) {
+                $selections[] = $selection->datedBy(null);
+                continue;
+            }
+            if ($selection->readText === null || (!$held && $source->isExternal())) {
+                $selections[] = $selection;
                 continue;
             }
             $read = $this->textReader->read($video, $source);

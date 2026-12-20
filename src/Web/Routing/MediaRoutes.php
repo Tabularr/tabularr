@@ -19,6 +19,7 @@ use App\Web\Controllers\TitleHistoryController;
 use App\Web\Controllers\ValueCatalogController;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
+use App\Web\Services\Files\CurrentFile;
 use App\Web\Setup\NewInstallLanding;
 
 final class MediaRoutes
@@ -39,6 +40,7 @@ final class MediaRoutes
         PresetBrowserController $presetBrowserController,
         PresetFlowController $presetFlowController,
         NewInstallLanding $newInstallLanding,
+        CurrentFile $current,
     ): void {
         // A new install's home page is Setup's Welcome, and /media always opens the table.
         $router->get('/', fn(Request $request): Response => $newInstallLanding->redirect($request) ?? $controller->index($request));
@@ -51,7 +53,7 @@ final class MediaRoutes
         $router->get('/ui/media/tree/rows', fn(Request $request): Response => $mediaTreeController->treeRows($request));
         $router->get('/ui/media/tree/expand', fn(Request $request): Response => $mediaTreeController->treeExpand($request));
         $router->get('/media/search', fn(Request $request): Response => $controller->searchSuggestions($request));
-        $router->get('/media/{id}/detail', fn(Request $request): Response => $mediaDetailController->titleDetailFromMediaFileId($request));
+        $router->get('/media/{id}/detail', fn(Request $request): Response => $mediaDetailController->titleDetailFromMediaFileId($current->routed($request, 'id')));
         $router->get('/partials/history/file/{id}', fn(Request $request): Response => $mediaDetailController->fileHistory($request));
         $router->get('/partials/history/file/{id}/tasks', fn(Request $request): Response => $mediaDetailController->fileHistoryTasks($request));
         $router->get('/partials/history/folder', fn(Request $request): Response => $mediaDetailController->folderHistory($request));
@@ -96,7 +98,7 @@ final class MediaRoutes
         $router->post('/ui/media/title-folders', fn(Request $request): Response => $controller->titleFolders($request));
         $router->post('/ui/media/disk-check', fn(Request $request): Response => $controller->diskCheck($request));
         $router->get('/ui/media/search', fn(Request $request): Response => $controller->searchSuggestions($request));
-        $router->get('/ui/media/{id}/detail', fn(Request $request): Response => $mediaDetailController->titleDetailFromMediaFileId($request));
+        $router->get('/ui/media/{id}/detail', fn(Request $request): Response => $mediaDetailController->titleDetailFromMediaFileId($current->routed($request, 'id')));
         $router->get('/ui/media/{id}/file-history', fn(Request $request): Response => $mediaDetailController->fileHistoryJson($request));
         $router->get('/ui/media/folder-history', fn(Request $request): Response => $mediaDetailController->folderHistoryJson($request));
         $router->post('/ui/media/column-presets/save', fn(Request $request): Response => $presetController->saveColumnPreset($request));

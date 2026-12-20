@@ -397,8 +397,8 @@ async function mount(host, consent = {}) {
     const audioIndex = wantedAudio(host, state);
     state.audio = audioIndex;
     state.player = mountVideoPlayer(host, {
-        mediaFileId: videoId,
-        serveUrl: `/ui/files/${videoId}/serve`,
+        mediaFileId: info?.data?.media_file_id ?? videoId,
+        serveUrl: `/ui/files/${info?.data?.media_file_id ?? videoId}/serve`,
         canDirectPlay: playback.canDirectPlay,
         videoCodecParam: playback.videoCodecParam,
         audioIndex,

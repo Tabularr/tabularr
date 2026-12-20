@@ -218,7 +218,7 @@ final readonly class SubtitleFixStep
             return self::unreadable('The subtitle cannot be read.');
         }
 
-        return ['state' => 'ready', 'reason' => '', 'text' => $text, 'name' => SubtitleApplyGates::extractedTrackName($source, 'srt'), 'fingerprint' => $source->fingerprint];
+        return ['state' => 'ready', 'reason' => '', 'text' => $text, 'name' => SubtitleApplyGates::extractedTrackName($source, 'srt'), 'fingerprint' => $source->fingerprint?->ofText($text, strtolower(pathinfo($content->textPath, PATHINFO_EXTENSION)))];
     }
 
     /**

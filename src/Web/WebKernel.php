@@ -1909,6 +1909,7 @@ class WebKernel
             $this->resolve($container, \App\Web\Setup\NewInstallLanding::class),
             $this->resolve($container, \App\Web\Controllers\NewSubtitlesController::class),
             $this->resolve($container, \App\Web\Controllers\TopbarController::class),
+            $this->resolve($container, \App\Web\Services\Files\CurrentFile::class),
         );
 
         $this->cachedRouter = $router;

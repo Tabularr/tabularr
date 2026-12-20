@@ -15,6 +15,7 @@ use App\Web\Controllers\TitleActionController;
 use App\Web\Controllers\UploadController;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
+use App\Web\Services\Files\CurrentFile;
 
 final class FileActionRoutes
 {
@@ -31,6 +32,7 @@ final class FileActionRoutes
         \App\Web\Controllers\TrackEditorController $trackEditorController,
         \App\Web\Controllers\TrackPresetController $trackPresetController,
         ReleaseInfoController $releaseInfoController,
+        CurrentFile $current,
     ): void {
         // Import, which brings files from outside the library in through the desktop
         // shell's drag-in.
@@ -78,7 +80,7 @@ final class FileActionRoutes
 
         // The ctx-dialog HTMX partial and JSON endpoints for Edit Tracks, which authors a
         // track-edit plan by hand.
-        $router->getWithPostedQuery('/partials/ctx-dialog/edit-tracks', fn(Request $request): Response => $trackEditorController->editTracksDialogPartial($request), '/partials/ctx-dialog/edit-tracks/open');
+        $router->getWithPostedQuery('/partials/ctx-dialog/edit-tracks', fn(Request $request): Response => $trackEditorController->editTracksDialogPartial($current->selected($request)), '/partials/ctx-dialog/edit-tracks/open');
         $router->post('/partials/ctx-dialog/edit-tracks/preview', fn(Request $request): Response => $trackEditorController->editTracksPreview($request));
         $router->post('/partials/ctx-dialog/edit-tracks/analyze', fn(Request $request): Response => $trackEditorController->editTracksIssues($request, true));
         $router->post('/partials/ctx-dialog/edit-tracks/issues', fn(Request $request): Response => $trackEditorController->editTracksIssues($request));
@@ -109,9 +111,9 @@ final class FileActionRoutes
         $router->get('/partials/folder-picker/children', fn(Request $request): Response => $folderPickerController->childrenPartial($request));
 
         // CLI viewer HTMX partials for MediaInfo, mkvmerge, and FFprobe
-        $router->get('/partials/cli-viewer/{mediaFileId}', fn(Request $request): Response => $mediainfoController->cliViewerPartial($request));
+        $router->get('/partials/cli-viewer/{mediaFileId}', fn(Request $request): Response => $mediainfoController->cliViewerPartial($current->routed($request)));
 
         // Internal XML viewer partial
-        $router->get('/partials/internal-xml/{mediaFileId}', fn(Request $request): Response => $mediainfoController->internalXmlPartial($request));
+        $router->get('/partials/internal-xml/{mediaFileId}', fn(Request $request): Response => $mediainfoController->internalXmlPartial($current->routed($request)));
     }
 }
