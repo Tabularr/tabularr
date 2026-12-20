@@ -124,7 +124,7 @@ class MediaRowEnrichmentRepository
     public function fetchEpisodesOfSeveral(array $mediaFileIds): Result
     {
         if ($mediaFileIds === []) {
-            return Result::successWithArray([], 'No ids to read the episodes of.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return Result::successWithArray([], 'No files to read the episodes of.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         $fetched = $this->sqliteStatementRunner->fetchAll(
             'SELECT /* bulk-read-allow: the episodes of the files of one page */ mf.id, mvo.number AS volume, me.number AS entry
