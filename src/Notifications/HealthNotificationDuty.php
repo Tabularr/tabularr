@@ -78,10 +78,15 @@ final class HealthNotificationDuty implements BackgroundDuty
 
         $present = [];
         foreach ($this->health->issues() as $issue) {
+            $before = $previously[$issue->key] ?? null;
+            if ($issue->newestNumber && $before !== null && (int) $issue->fingerprint <= (int) $before) {
+                $present[$issue->key] = $before;
+                continue;
+            }
             $present[$issue->key] = $issue->fingerprint;
             if ($issue->parts !== null) {
                 $present += $this->announceParts($issue, $issue->parts, $previously);
-            } elseif (($previously[$issue->key] ?? null) !== $issue->fingerprint) {
+            } elseif ($before !== $issue->fingerprint) {
                 $this->outbox->raise(NotificationEvent::healthAlert($issue));
             }
         }

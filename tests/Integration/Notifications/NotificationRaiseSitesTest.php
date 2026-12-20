@@ -297,6 +297,17 @@ final class NotificationRaiseSitesTest extends ControllerDatabaseTest
             ['tool.ffmpeg', 'tasks.failed', 'tasks.failed'],
             array_map(fn(NotificationDelivery $d): mixed => $this->field($d, 'data', 'issue', 'key'), $deliveries),
         );
+
+        // The newest run left the count, as one does once Status names the connection it met, and nothing new failed.
+        $runs = static fn(string $newest): array => [new HealthIssue('tasks.failed', HealthSeverity::Warning, 'A task failed', 'Open the task.', dismissable: true, fingerprint: $newest, newestNumber: true)];
+        foreach (['100', '99', '100'] as $newest) {
+            $check->issues = $runs($newest);
+            $pass();
+        }
+        self::assertCount(4, $this->deliveries(), 'Run 100 alone is new.');
+        $check->issues = $runs('101');
+        $pass();
+        self::assertCount(5, $this->deliveries());
         self::assertSame(SettingsPath::Status->value . ' lists an issue: FFmpeg is missing.', $this->field($deliveries[0], 'message'));
     }
 

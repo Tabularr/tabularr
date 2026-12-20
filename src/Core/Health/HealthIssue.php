@@ -46,6 +46,9 @@ final readonly class HealthIssue
      *                             only the fault. Empty for none.
      * @param HealthIssueParts|null $parts The things the issue names where each has an alert of its
      *                             own, or null for an issue that is one fault.
+     * @param bool   $newestNumber Whether $fingerprint is the number of the newest thing the issue
+     *                             counts, so a lower one says that something left the count and
+     *                             nothing new joined it, which is no reason for another alert.
      */
     public function __construct(
         public string         $key,
@@ -61,6 +64,7 @@ final readonly class HealthIssue
         public string         $helpTitle = '',
         public array          $help = [],
         public ?HealthIssueParts $parts = null,
+        public bool           $newestNumber = false,
     ) {}
 
     /**

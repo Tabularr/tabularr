@@ -152,7 +152,8 @@ fingerprint for its key matches. `FailedTaskHealthCheck` uses the highest failed
 its fingerprint and counts only jobs newer than the stored one. Dismissing "3 tasks failed"
 therefore hides those three, and the next failure shows as one new failure. The dismiss
 request sends only the key, and the service reads the current fingerprint itself, so a
-request cannot dismiss future occurrences.
+request cannot dismiss future occurrences. The issue sets `newestNumber`, so a Health Alert
+takes a lower ID, which is what is left when the newest runs leave the count, for nothing new.
 
 A run whose only problem is a connection that the monitor holds unavailable is not among them,
 because `ConnectionAvailabilityHealthCheck` already names that connection, and the run counted as a
