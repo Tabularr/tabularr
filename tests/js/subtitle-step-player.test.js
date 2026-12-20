@@ -32,11 +32,11 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('the optional video of step 2', () => {
     beforeAll(() => installActionDelegation());
-    /** @type {{destroy: ReturnType<typeof vi.fn>, seek: ReturnType<typeof vi.fn>, play: ReturnType<typeof vi.fn>, setSubtitles: ReturnType<typeof vi.fn>, video: {pause: ReturnType<typeof vi.fn>}}} */
+    /** @type {{destroy: ReturnType<typeof vi.fn>, seek: ReturnType<typeof vi.fn>, play: ReturnType<typeof vi.fn>, setSubtitles: ReturnType<typeof vi.fn>, video: EventTarget & {pause: ReturnType<typeof vi.fn>}}} */
     let player;
 
     beforeEach(() => {
-        player = {destroy: vi.fn(), seek: vi.fn(), play: vi.fn(), setSubtitles: vi.fn().mockResolvedValue(undefined), video: {pause: vi.fn()}};
+        player = {destroy: vi.fn(), seek: vi.fn(), play: vi.fn(), setSubtitles: vi.fn().mockResolvedValue(undefined), video: Object.assign(new EventTarget(), {pause: vi.fn()})};
         vi.mocked(mountVideoPlayer).mockReturnValue(/** @type {any} */ (player));
         vi.mocked(decideVideoPlayback).mockResolvedValue(/** @type {any} */ ({outcome: 'play', canDirectPlay: true, videoCodecParam: '', audioIndex: 0}));
         vi.stubGlobal('fetch', vi.fn((url) => Promise.resolve(String(url).includes('source-file')
