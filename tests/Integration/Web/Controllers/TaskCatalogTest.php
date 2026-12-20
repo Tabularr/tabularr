@@ -88,7 +88,6 @@ final class TaskCatalogTest extends ControllerDatabaseTest
             $this->service(\App\Web\Controllers\PresetBrowserController::class),
             $this->service(\App\Web\Controllers\PresetFlowController::class),
             $this->service(\App\Web\Setup\NewInstallLanding::class),
-            $this->service(\App\Web\Services\Files\CurrentFile::class),
         );
         $response = $router->dispatch($request);
         self::assertNotNull($response);
