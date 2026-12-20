@@ -229,6 +229,15 @@ enum SubtitleFormat: string
         return $this === self::Srt || $this === self::Ass;
     }
 
+    /**
+     * Whether the Edit step of Edit Subtitles opens a subtitle in this format and Save writes it back:
+     * every text format, with the text track of an MP4 read and written as SRT cues.
+     */
+    public function canEdit(): bool
+    {
+        return $this->isText();
+    }
+
     /** Allows duration trimming to process a sidecar in this format. */
     public function canTrim(): bool
     {

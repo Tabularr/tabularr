@@ -8,6 +8,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\CueTime;
+use App\MediaProcessing\Subtitles\Cues\WebVttCueText;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 
 /**
@@ -51,9 +52,6 @@ final class SubtitleRetimer
      */
     private const string TIMING_LINE = '/^(?|(\D*?)(' . CueTime::PATTERN . ')([ \t]*-->[ \t]*)(' . CueTime::PATTERN . ')(.*)'
         . '|()(' . CueTime::PATTERN . ')([ \t]*~[ \t]*)(' . CueTime::PATTERN . ')([ \t]*))$/';
-
-    /** A timestamp inside a WebVTT cue's text, which shows the words after it from that time on. */
-    private const string VTT_TIMESTAMP = '/<((?:\d+:)?\d{2}:\d{2}\.\d{3})>/';
 
     private const string CUE_NUMBER = '/^(\s*)\d+(\s*)$/';
 
@@ -198,7 +196,7 @@ final class SubtitleRetimer
             [$start, $finish] = $times[$number];
             $clamped += $change->timeOf(self::readTime($match[2]), $number) < 0 ? 1 : 0;
             $lines[$index] = [
-                $match[1] . self::writeTime($start, $match[2], $srt) . $match[3] . self::writeTime($finish, $match[4], $srt) . $match[5],
+                $match[1] . CueTime::like($match[2], $start, $srt) . $match[3] . CueTime::like($match[4], $finish, $srt) . $match[5],
                 $lines[$index][1],
             ];
             for ($text = $index + 1; !$srt && $text <= $last; $text++) {
@@ -392,11 +390,7 @@ final class SubtitleRetimer
     /** One line of a WebVTT cue's text with its timestamps retimed by the cue's part, none of them before zero. */
     private static function retimeVttText(string $line, SubtitleSyncChange $change, int $cue): string
     {
-        return preg_replace_callback(
-            self::VTT_TIMESTAMP,
-            static fn(array $match): string => '<' . self::writeTime(max(0, (int) $change->timeOf(self::readTime($match[1]), $cue)), $match[1], false) . '>',
-            $line,
-        ) ?? $line;
+        return WebVttCueText::withTimes($line, static fn(int $ms): int => max(0, (int) $change->timeOf($ms, $cue)));
     }
 
     /**
@@ -540,8 +534,8 @@ final class SubtitleRetimer
     private static function writeEvent(array $read, array $times, float $factor): string
     {
         $parts = $read['parts'];
-        $parts[$read['startAt']] = $read['start'][1] . self::assTime(intdiv($times[0], 10)) . $read['start'][3];
-        $parts[$read['endAt']] = $read['end'][1] . self::assTime(intdiv($times[1], 10)) . $read['end'][3];
+        $parts[$read['startAt']] = $read['start'][1] . CueTime::ofEvent(intdiv($times[0], 10)) . $read['start'][3];
+        $parts[$read['endAt']] = $read['end'][1] . CueTime::ofEvent(intdiv($times[1], 10)) . $read['end'][3];
         $textAt = $read['textAt'];
         // An event at zero, as an ASS template comment is, stays there with its text.
         if ($textAt !== false && isset($parts[$textAt]) && $times[1] > 0) {
@@ -610,31 +604,6 @@ final class SubtitleRetimer
         }
 
         return implode(',', $parts);
-    }
-
-    /** A time as `H:MM:SS.cc`, from hundredths of a second. */
-    private static function assTime(int $centiseconds): string
-    {
-        return sprintf(
-            '%d:%02d:%02d.%02d',
-            intdiv($centiseconds, 360_000),
-            intdiv($centiseconds, 6_000) % 60,
-            intdiv($centiseconds, 100) % 60,
-            $centiseconds % 100,
-        );
-    }
-
-    /**
-     * A time as SRT or WebVTT writes it, with the fraction separator `$was` used. SRT always
-     * writes the hours, and WebVTT writes them when `$was` had them or the time needs them.
-     */
-    private static function writeTime(int $ms, string $was, bool $srt): string
-    {
-        $separator = str_contains($was, ',') ? ',' : '.';
-        $hours = intdiv($ms, 3_600_000);
-        $rest = sprintf('%02d:%02d%s%03d', intdiv($ms, 60_000) % 60, intdiv($ms, 1000) % 60, $separator, $ms % 1000);
-
-        return $srt || $hours > 0 || substr_count($was, ':') === 2 ? sprintf('%02d:', $hours) . $rest : $rest;
     }
 
     /** A time in milliseconds, from `H:MM:SS,mmm`, `MM:SS.mmm` or a shorter fraction, where `,50` is 500 ms. */
