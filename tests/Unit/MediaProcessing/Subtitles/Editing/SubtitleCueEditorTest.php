@@ -8,6 +8,7 @@ use App\Core\Utils\Json;
 use App\MediaProcessing\Subtitles\Cues\EditedCue;
 use App\MediaProcessing\Subtitles\Editing\SubtitleCueEditor;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Subtitles\SubtitleCleanerFactory;
 
@@ -49,6 +50,37 @@ final class SubtitleCueEditorTest extends TestCase
         self::assertSame(4500, $cues[1]['end']);
         self::assertSame("Visit ads.example for more.\nI'll be right back.", $cues[1]['text']);
         self::assertStringStartsWith('3000:', $cues[1]['key']);
+    }
+
+    /**
+     * The Edit step reads a subtitle of up to 100,000 cues in a web request, whose memory is 256 MB by
+     * default, so a cue takes little more than its own values.
+     */
+    #[DataProvider('longSubtitles')]
+    public function testTheCuesOfALongSubtitleTakeLittleMemory(string $name, string $head, callable $cue): void
+    {
+        $text = $head;
+        for ($at = 0; $at < 20_000; $at++) {
+            $text .= $cue($at);
+        }
+        gc_collect_cycles();
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+
+        $cues = $this->editor()->cues($text, $name)->getValue();
+
+        self::assertCount(20_000, $cues);
+        self::assertLessThan(40, (memory_get_peak_usage() - $before) / 1_000_000, 'in megabytes');
+    }
+
+    /** @return iterable<string, array{string, string, callable(int): string}> */
+    public static function longSubtitles(): iterable
+    {
+        $time = static fn(int $at, string $point): string => gmdate('H:i:s', $at) . $point . '000';
+        $text = 'The harbor lamp was lit long before the boats came home to the quay';
+        yield 'SRT' => ['a.srt', '', static fn(int $at): string => ($at + 1) . "\n" . $time($at, ',') . ' --> ' . $time($at + 1, ',') . "\n{$text} {$at}\n\n"];
+        yield 'WebVTT' => ['a.vtt', "WEBVTT\n\n", static fn(int $at): string => $time($at, '.') . ' --> ' . $time($at + 1, '.') . "\n{$text} {$at}\n\n"];
+        yield 'ASS' => ['a.ass', "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n", static fn(int $at): string => 'Dialogue: 0,' . substr($time($at, '.'), 1, 10) . ',' . substr($time($at + 1, '.'), 1, 10) . ",Default,,0,0,0,,{$text} {$at}\n"];
     }
 
     public function testTheListAsItWasChangesNothing(): void
