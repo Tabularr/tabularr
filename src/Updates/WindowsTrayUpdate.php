@@ -25,13 +25,14 @@ use Closure;
  * write.
  *
  * Each tray that sees the request writes an answer file: `asked` while it checks and asks, `waiting`
- * while another person's tray asks or while nobody is at its session's screen, `prompted` once its
+ * while another person's tray asks or while nobody can see its session's screen, `prompted` once its
  * person clicked and Windows asks to allow the installer, and then `no`, `failed` with the reason, or
- * `started`. The trays ask one at a time, the first holding a claim file, so two Setups never start. One whose session leaves
- * its screen before its person's click goes back from `asked` to `waiting` and removes the claim, so the
- * next tray on a screen asks. A tray checks the file against the signed update feed itself before it
- * asks, through deploy/windows/check-update-file.php, and trusts nothing this process wrote but the names
- * it looks up.
+ * `started`. Windows reports a question it closed because nobody answered as a No, so `no` covers
+ * both. The trays ask one at a time, the first holding a claim file, so two Setups never start. One
+ * whose session leaves its screen or is locked before its person's click goes back from `asked` to
+ * `waiting` and lets the claim go, so the next tray on a screen asks. A tray checks the file against
+ * the signed update feed itself before it asks, through deploy/windows/check-update-file.php, and
+ * trusts nothing this process wrote but the names it looks up.
  *
  * docs/SECURITY.md "Updates from a service that is not an administrator" describes both halves.
  */
@@ -207,7 +208,7 @@ final readonly class WindowsTrayUpdate
         $account = $answer['account'] !== '' ? $answer['account'] : 'An account';
 
         return match ($answer['state']) {
-            'no'     => $account . NameMark::fromStars(' answered *No* when Windows asked to allow the installer.'),
+            'no'     => $account . ' did not allow the installer when Windows asked.',
             'failed' => 'The tray icon of ' . $account . ' did not start the installer. ' . $answer['detail'],
             'prompted' => $account . ' did not answer when Windows asked to allow the installer. Allowing it there still installs the update.',
             default  => sprintf('%s did not answer within %d minutes.', $account, intdiv($this->answerSeconds, 60)),
