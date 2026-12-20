@@ -552,7 +552,8 @@ class WatchPutBackService
      * The series of a save whose libraries showed them in two episode orders when it was made: a file
      * held a mark under one key in one library and under another key in another. The save holds only
      * what was watched, so this is the sign it can show, and it is the one that matters, because
-     * those two marks would meet on the file. A save made before the key and the library of each mark
+     * those two marks would meet on the file. A server that keeps a state of its own for each item, as
+     * Emby does, has no such marks. A save made before the key and the library of each mark
      * were kept, as one 0.2.0 made, tells neither. The library of each item it names is read from
      * the server where the item is still there, because an item stays in its library, and the
      * episode is told by the mark's label, the series title, the number, and the episode title the
@@ -573,7 +574,8 @@ class WatchPutBackService
         $unkept = [];
         $read = $this->store->readMarks($save, static function (SavedWatchMark $mark) use (&$keys, &$seriesOf, &$unkept): void {
             $key = $mark->stateKey !== '' ? $mark->stateKey : $mark->label;
-            if ($mark->seriesId === '' || $key === '') {
+            // A key that is the item's own id, as Emby's, is another in each library for any series.
+            if ($mark->seriesId === '' || $key === '' || $key === $mark->remoteId) {
                 return;
             }
             if ($mark->libraryId === '') {
@@ -592,6 +594,9 @@ class WatchPutBackService
             return [];
         }
         foreach ($this->itemsNow($history, $connection, $baseUrl, $accounts, array_map(strval(...), array_keys($unkept))) as $item) {
+            if ($item->stateKey === $item->remoteId) {
+                continue;
+            }
             foreach ($unkept[$item->remoteId] ?? [] as $mark) {
                 foreach ($mark['paths'] as $path) {
                     $keys[$path][$item->libraryId][$mark['key']] = true;
@@ -998,8 +1003,8 @@ class WatchPutBackService
     }
 
     /**
-     * Whether a server that a ledger waits for now lists every file where it is, so a task can put its
-     * marks back. It makes one look and changes nothing. A server that is away, paused, or held
+     * Whether a server that a ledger waits for now lists every file where it is and, in no library, under
+     * a name it left, so a task can put its marks back. It makes one look and changes nothing. A server that is away, paused, or held
      * unavailable is looked at another time, and one whose connection or save is gone has nothing left
      * to wait for, so the task says so.
      */
@@ -1029,7 +1034,8 @@ class WatchPutBackService
                 ...$this->seriesAtTitles($history, $connection, $baseUrl, $accounts->getValue()->accounts, $contents->titlePaths, $mapper),
             ]));
             $seen = self::seen($history, $connection, $baseUrl, $accounts->getValue()->accounts, $seriesIds);
-            if ($seen->isSuccess() && array_diff($part->expected(), self::paths(array_merge(...array_values($seen->getValue())), $mapper)) === []) {
+            $listed = $seen->isSuccess() ? self::paths(array_merge(...array_values($seen->getValue())), $mapper) : [];
+            if ($seen->isSuccess() && array_diff($part->expected(), $listed) === [] && array_intersect($part->left(), $listed) === []) {
                 return true;
             }
         }

@@ -347,6 +347,54 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
     }
 
     /**
+     * Emby keeps a state of its own for each item, so the one file of a series that two libraries hold
+     * stands under another key in each, which says nothing about their episode orders. Its marks go back
+     * by file in both libraries (Emby 4.9.5, guest 1572, 2026-12-20).
+     */
+    public function testASeriesInTwoLibrariesThatEachKeepTheirOwnStateIsPutBackByFile(): void
+    {
+        foreach (['5101' => 'S01E01', '5102' => 'S01E02', '5201' => 'S02E01'] as $key => $name) {
+            $this->server->add('6' . substr((string) $key, 1), '/data/Some Show/' . $name . '.mkv', (int) $name[2], (int) $name[5], 'Episode', series: '901', library: '2');
+        }
+        $this->server->mark('1', '5201', new WatchState(true, 2, 100));
+        $this->server->mark('1', '6201', new WatchState(true, 3, 100));
+        $begun = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show', '901' => 'Some Show']], 'Rename Files to Episode Order');
+        self::assertTrue($begun->isSuccess(), $begun->getMessage());
+        $ledger = $begun->getValue()->ledger;
+        self::assertNotNull($ledger);
+        $ledger->moving(self::SHOW . '/S02E01.mkv', $this->real('S01E05.mkv'));
+        $ledger->release();
+        unset($this->server->items['5201'], $this->server->items['6201']);
+        $this->server->add('5105', '/data/Some Show/S01E05.mkv', 1, 5, 'Renamed');
+        $this->server->add('6105', '/data/Some Show/S01E05.mkv', 1, 5, 'Renamed', series: '901', library: '2');
+
+        $outcome = $this->putBack();
+
+        self::assertSame([[], false], [$outcome->problems, $outcome->again]);
+        self::assertSame(0, $outcome->reports[0]['report']->total('not_found'));
+        self::assertSame([2, 3], [$this->server->states['1']['5105']->plays, $this->server->states['1']['6105']->plays]);
+    }
+
+    /**
+     * A server of which one library lists the new names and another still the old ones has not read the
+     * rename to its end, so the task is not started for it again (Plex, guest 1572, 2026-12-20).
+     */
+    public function testAServerWhoseOtherLibraryStillListsTheOldNamesIsWaitedForOn(): void
+    {
+        $this->server->mark('1', '5201', new WatchState(true, 1, 100));
+        $ledger = $this->begun();
+        $ledger->moving(self::SHOW . '/S02E01.mkv', self::SHOW . '/S01E05.mkv');
+        $ledger->release();
+        $this->answering([self::SHOW => LibraryScanAnswer::WholeLibrary]);
+        self::assertCount(1, $this->putBack(moved: true)->problems);
+
+        $this->server->add('5105', '/data/Some Show/S01E05.mkv', 1, 5, 'Renamed');
+        self::assertFalse($this->service()->listsWhatItWaitedFor($this->parked()));
+        unset($this->server->items['5201']);
+        self::assertTrue($this->service()->listsWhatItWaitedFor($this->parked()));
+    }
+
+    /**
      * Of two series of one run, one in a folder the server is asked to scan and one it is not, the
      * first is waited for and put back, and the second alone is kept. A later run puts back the second
      * alone, so a mark a person took away from the first since then stays away.
