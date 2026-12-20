@@ -18,6 +18,7 @@ use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
+use App\Library\Files\DeleteReason;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Files\MediaWriteTransaction;
@@ -30,11 +31,13 @@ use App\Library\Identity\UntitledFileAdopter;
 use App\Library\Models\MediaFile;
 use App\Library\Release\MediaFileReleaseRepository;
 use App\Library\Scanner\EdgeHashReader;
+use App\Library\Scanner\FileChangeClassifier;
 use App\Library\Scanner\ScannedFile;
 use App\Library\Scanner\TitleMetadataParser;
 use App\Library\ValueObjects\MovedEpisodes;
 use App\Library\ValueObjects\RegisteredFileRow;
 use App\Library\ValueObjects\TitleResolution;
+use App\MediaInfo\Database\MediaInfoRepository;
 use Throwable;
 
 /**
@@ -76,6 +79,8 @@ class LiveFileRegistrar
         private readonly ?LooseSideFileTitles        $looseSideFileTitles = null,
         private readonly ?MovedTitleClaims           $movedTitleClaims = null,
         private readonly ?LeftTitleRepository        $leftTitles = null,
+        private readonly ?FileChangeClassifier       $fileChanges = null,
+        private readonly ?MediaInfoRepository        $mediaInfo = null,
     ) {}
 
     /**
@@ -398,7 +403,7 @@ class LiveFileRegistrar
                 $scanned = $this->buildScannedFile($filePath, $titlePath);
                 $inserted = $scanned === null
                     ? Result::databaseFailure('The film of the side file was not answered, so the file is not registered now.')->withCategory(LogCategory::forClass(self::class))
-                    : $this->insertNewFileRow($scanned, startsLine: $startsLine);
+                    : $this->followGoneFile($scanned) ?? $this->insertNewFileRow($scanned, startsLine: $startsLine);
                 $this->resultHandler->log($inserted, __METHOD__);
                 if ($inserted->isFailure()) {
                     return $inserted;
@@ -436,6 +441,55 @@ class LiveFileRegistrar
         }
 
         return $result;
+    }
+
+    /**
+     * Takes `$scanned` as the file the library lists elsewhere, when that file is gone and has the same
+     * size and bytes, as a library scan takes a file it finds renamed or moved, and gives the row it
+     * wrote, or null when no such file is gone and the file is new.
+     *
+     * A task can be handed a file that was renamed or moved after the last library scan, and taking it
+     * as new would give it a second live row beside the one at its old path, with a line of its own and
+     * no history, until the next library scan. The old row is set aside as renamed or moved, the new
+     * row continues its line, and its release facts and MediaInfo follow it, because its bytes did not
+     * change. It runs in the caller's write.
+     *
+     * @return Result<RegisteredFileRow>|null
+     */
+    private function followGoneFile(ScannedFile $scanned): ?Result
+    {
+        $read = $this->fileChanges?->goneSourceOf($scanned)->log($this->resultHandler, __METHOD__);
+        /** @var array{media_file_id: int, file_path: string}|null $source */
+        $source = $read?->isSuccess() === true ? $read->getValue() : null;
+        if ($source === null) {
+            return $read?->isFailure() === true ? $read : null;
+        }
+        \assert($scanned->now !== null);
+        $oldId = (int) $source['media_file_id'];
+        $reason = PathNormalizer::sameFolder($source['file_path'], $scanned->filePath) ? DeleteReason::RENAMED : DeleteReason::MOVED;
+        $deleted = $this->mediaFileLifecycleRepository->softDeleteFile($oldId, $scanned->now, $reason);
+        if ($deleted->isFailure()) {
+            return $deleted;
+        }
+        $inserted = $this->insertNewFileRow($scanned, ownFileId: $oldId);
+        if ($inserted->isFailure()) {
+            return $inserted;
+        }
+        $newId = $inserted->getValue()->mediaFileId;
+        $this->mediaFileReleaseRepository?->carryOverAndMerge($oldId, $newId, basename($source['file_path']), $scanned->filename, $scanned->now)->log($this->resultHandler, __METHOD__);
+        $relinked = $this->mediaInfo?->relinkMediaFileId($oldId, $newId);
+        if ($relinked?->isFailure() === true) {
+            return $relinked;
+        }
+        $this->logger->info(sprintf(
+            'The file at %s is the file the library listed at %s, which is gone, so it keeps its line (old=%d new=%d).',
+            LogText::path($scanned->filePath),
+            LogText::path($source['file_path']),
+            $oldId,
+            $newId,
+        ), LogCategory::forClass(self::class));
+
+        return $inserted;
     }
 
     /**
