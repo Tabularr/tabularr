@@ -1354,7 +1354,8 @@ All notable changes to this project are documented here. The format follows
 - **Connections — Restore Watch History After Renames puts back the marks of a series that two Emby
   libraries hold.** The task took such a series for one that the two libraries show in two episode
   orders, looked for its old items, which Emby had replaced, and said that the marks were left out
-  because their files were not found. It now puts each mark back on its own file in both libraries.
+  because their files were not found. It now puts each mark back on its own file in both libraries,
+  also where one of the two still listed the file names from before an earlier rename.
 - **Connections — Plex stops listing a title at the folder it left.** When Tabularr renamed or
   moved a title folder and one of its videos had an identical copy elsewhere in the library, Plex
   listed that video at its new path and went on listing it at the old one, and Restore Watch

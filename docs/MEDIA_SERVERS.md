@@ -1473,7 +1473,9 @@ items.
   every one of these cases.
 - Emby names no key of a mark, so each item's mark is kept under the item's own ID, and a file of a
   series that two of its libraries hold stands under another key in each. That is no sign of two episode
-  orders, so the marks go back by file in both libraries (Emby 4.9.5, 2026-12-20).
+  orders, so the marks go back by file in both libraries (Emby 4.9.5, 2026-12-20). Where one of the two
+  still listed the names before an earlier rename when the marks were saved, a file was one item then and is
+  two now, and each mark goes to the file's item in its own library.
 - The marks of a title the server was not asked about stay owed. `WatchPutBackLedger::parked()` writes
   the saves and the titles down with the reason, the run's closing line names the server, the titles, the
   reason, and what to do, and the ledger stays. A parked ledger counts as no try and refuses no other run
