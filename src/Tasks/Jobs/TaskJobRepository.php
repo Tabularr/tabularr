@@ -69,7 +69,25 @@ class TaskJobRepository
         . ' ELSE target_paths_json END AS target_paths_json';
 
     /** Every stored column used to build a TaskJob, with the target paths as {@see TARGET_PATHS_COLUMN} and the options as {@see OPTIONS_COLUMN} read them. */
-    public const string JOB_COLUMNS = 'id, task_key, status, percent, ' . self::TARGET_PATHS_COLUMN . ', trigger_source, origin, writer_handover, not_before, target_summary, latest_log_line, error_message, scope_file_count, result_total, result_evaluated, result_failed, result_skipped, result_deferred, result_changed, result_matched, result_would_change, ' . self::OPTIONS_COLUMN . ', plan_json, result_columns_json, result_snapshot_json, worker_pid, worker_start_mark, cancel_requested_at, canceled_at, queued_at, started_at, finished_at, created_at, updated_at, deadline_clock, deadline_reason, reviewed_at, review_source, retry_of_job_id, current_media_file_id, real_run_of_job_id, report_unit, unit_counts_json, options_version, message_is_failure_count';
+    public const string JOB_COLUMNS = self::COLUMNS_BEFORE_THE_PLAN . 'plan_json' . self::COLUMNS_AFTER_THE_PLAN;
+
+    /**
+     * The same columns with the plan's entries left out, which every read of a list of jobs takes.
+     *
+     * A plan has an entry for each file, so the plan of a move of 50,000 files is 17 to 21 MB of text,
+     * and a page of such runs does not fit in the memory of the process that reads it. A list shows
+     * only what the plan says of the whole run. {@see TaskJob::plan()} of a listed job has an empty
+     * list of entries, so it still tells a run that has a plan from one that has none, and a reader
+     * of the entries reads the job by its id. A plan that is no JSON is passed on as it is, so
+     * {@see TaskJob::fromRow()} names the problem.
+     */
+    public const string LISTED_JOB_COLUMNS = self::COLUMNS_BEFORE_THE_PLAN
+        . "CASE WHEN json_valid(plan_json) THEN json_replace(plan_json, '$.entries', json('[]')) ELSE plan_json END AS plan_json"
+        . self::COLUMNS_AFTER_THE_PLAN;
+
+    private const string COLUMNS_BEFORE_THE_PLAN = 'id, task_key, status, percent, ' . self::TARGET_PATHS_COLUMN . ', trigger_source, origin, writer_handover, not_before, target_summary, latest_log_line, error_message, scope_file_count, result_total, result_evaluated, result_failed, result_skipped, result_deferred, result_changed, result_matched, result_would_change, ' . self::OPTIONS_COLUMN . ', ';
+
+    private const string COLUMNS_AFTER_THE_PLAN = ', result_columns_json, result_snapshot_json, worker_pid, worker_start_mark, cancel_requested_at, canceled_at, queued_at, started_at, finished_at, created_at, updated_at, deadline_clock, deadline_reason, reviewed_at, review_source, retry_of_job_id, current_media_file_id, real_run_of_job_id, report_unit, unit_counts_json, options_version, message_is_failure_count';
 
     /**
      * @param float $cutoff A reading of the steady clock the deadlines are stored on.
@@ -78,7 +96,7 @@ class TaskJobRepository
     public function pastDeadlines(float $cutoff): Result
     {
         $rows = $this->sqliteStatementRunner->fetchAll(
-            'SELECT ' . self::JOB_COLUMNS . " FROM jobs WHERE status = 'running' AND deadline_clock < :cutoff
+            'SELECT ' . self::LISTED_JOB_COLUMNS . " FROM jobs WHERE status = 'running' AND deadline_clock < :cutoff
              AND worker_pid > 0",
             [':cutoff' => [$cutoff, SQLITE3_FLOAT]],
             'pastDeadlines',
@@ -106,7 +124,7 @@ class TaskJobRepository
     public function quietRunningJobs(string $before): Result
     {
         $rows = $this->sqliteStatementRunner->fetchAll(
-            'SELECT ' . self::JOB_COLUMNS . " FROM jobs WHERE status = 'running' AND worker_pid > 0 AND updated_at <= :before",
+            'SELECT ' . self::LISTED_JOB_COLUMNS . " FROM jobs WHERE status = 'running' AND worker_pid > 0 AND updated_at <= :before",
             [':before' => [$before, SQLITE3_TEXT]],
             'quietRunningJobs',
             LogCategory::forClass(self::class),
@@ -396,14 +414,14 @@ class TaskJobRepository
     public function listHistory(TaskHistoryFilter $filter, int $limit = 50, int $offset = 0): Result
     {
         $startedAt = $this->monotonicClock->now();
-        $sql = 'SELECT ' . self::JOB_COLUMNS . ' FROM "jobs"';
         $where = [];
         $params = [];
         $this->addHistoryFilter($where, $params, $filter);
-        if ($where !== []) {
-            $sql .= ' WHERE ' . implode(' AND ', $where);
-        }
-        $sql .= ' ORDER BY updated_at DESC, id DESC LIMIT :limit OFFSET :offset';
+        // The page is found by its ids alone, because a sort of whole rows reads the plan and the
+        // paths of every run in the history, 7 s with 30 runs of 50,000 files in it.
+        $page = 'SELECT id FROM "jobs"' . ($where !== [] ? ' WHERE ' . implode(' AND ', $where) : '')
+            . ' ORDER BY updated_at DESC, id DESC LIMIT :limit OFFSET :offset';
+        $sql = 'SELECT ' . self::LISTED_JOB_COLUMNS . ' FROM "jobs" WHERE id IN (' . $page . ') ORDER BY updated_at DESC, id DESC';
         $params[':limit'] = [max(1, $limit), SQLITE3_INTEGER];
         $params[':offset'] = [max(0, $offset), SQLITE3_INTEGER];
 
@@ -437,7 +455,7 @@ class TaskJobRepository
      */
     public function listBeforeId(TaskHistoryFilter $filter, ?int $beforeId, int $limit): Result
     {
-        $sql = 'SELECT ' . self::JOB_COLUMNS . ' FROM "jobs"';
+        $sql = 'SELECT ' . self::LISTED_JOB_COLUMNS . ' FROM "jobs"';
         $where = [];
         $params = [];
         $this->addHistoryFilter($where, $params, $filter);
@@ -524,7 +542,7 @@ class TaskJobRepository
     {
         /* sql-identifier: lifecycle values come from JobLifecycle enum cases */
         return $this->fetchJobs(
-            'SELECT ' . self::JOB_COLUMNS . ' FROM "jobs" WHERE status IN (' . self::activeStatusList() . ') ORDER BY id DESC LIMIT :limit',
+            'SELECT ' . self::LISTED_JOB_COLUMNS . ' FROM "jobs" WHERE status IN (' . self::activeStatusList() . ') ORDER BY id DESC LIMIT :limit',
             [':limit' => [max(1, $limit), SQLITE3_INTEGER]],
             'listActiveJobs',
         );
@@ -570,7 +588,7 @@ class TaskJobRepository
     private static function runsDueNowListSql(): string
     {
         /* sql-identifier: lifecycle values come from JobLifecycle enum cases, and the wait condition from StartTimeWait */
-        return 'SELECT ' . self::JOB_COLUMNS . ' FROM "jobs" INDEXED BY idx_jobs_status WHERE status IN (' . self::activeStatusList() . ') AND '
+        return 'SELECT ' . self::LISTED_JOB_COLUMNS . ' FROM "jobs" INDEXED BY idx_jobs_status WHERE status IN (' . self::activeStatusList() . ') AND '
             . StartTimeWait::dueSql() . ' ORDER BY id DESC LIMIT :limit';
     }
 
@@ -585,7 +603,7 @@ class TaskJobRepository
     {
         /* sql-identifier: the wait condition comes from StartTimeWait */
         return $this->fetchJobs(
-            'SELECT ' . self::JOB_COLUMNS . ' FROM "jobs" WHERE ' . StartTimeWait::aheadSql() . ' ORDER BY not_before, id LIMIT :limit',
+            'SELECT ' . self::LISTED_JOB_COLUMNS . ' FROM "jobs" WHERE ' . StartTimeWait::aheadSql() . ' ORDER BY not_before, id LIMIT :limit',
             [':limit' => [max(1, $limit), SQLITE3_INTEGER]],
             'listStartTimeWaits',
         );
@@ -602,7 +620,7 @@ class TaskJobRepository
     {
         /* sql-identifier: lifecycle values come from JobLifecycle enum cases */
         return $this->fetchJobs(
-            'SELECT ' . self::JOB_COLUMNS . ' FROM "jobs" WHERE finished_at IS NOT NULL AND finished_at >= :since AND status NOT IN (' . self::activeStatusList() . ') ORDER BY id DESC LIMIT :limit',
+            'SELECT ' . self::LISTED_JOB_COLUMNS . ' FROM "jobs" WHERE finished_at IS NOT NULL AND finished_at >= :since AND status NOT IN (' . self::activeStatusList() . ') ORDER BY id DESC LIMIT :limit',
             [':since' => [$since, SQLITE3_TEXT], ':limit' => [max(1, $limit), SQLITE3_INTEGER]],
             'listJobsEndedSince',
         );
@@ -630,7 +648,7 @@ class TaskJobRepository
 
         /* sql-identifier: lifecycle values come from JobLifecycle enum cases, and the sources are a run of named placeholders */
         return $this->fetchJobs(
-            'SELECT ' . self::JOB_COLUMNS . ' FROM "jobs" WHERE status IN (' . self::activeStatusList() . ')' . $others . ' ORDER BY id DESC',
+            'SELECT ' . self::LISTED_JOB_COLUMNS . ' FROM "jobs" WHERE status IN (' . self::activeStatusList() . ')' . $others . ' ORDER BY id DESC',
             $params,
             'listActiveJobsNotTriggeredBy',
         );
@@ -1462,7 +1480,7 @@ class TaskJobRepository
         }
         $in = SqlFragment::placeholders($scanKeys, new SqlPlaceholderAllocator(), SQLITE3_TEXT);
         $fetched = $this->sqliteStatementRunner->fetchAll(
-            'SELECT ' . self::JOB_COLUMNS . ' FROM "jobs"
+            'SELECT ' . self::LISTED_JOB_COLUMNS . ' FROM "jobs"
               WHERE status IN (:failed, :canceled, :with_errors)
                 AND task_key IN (' . $in->sql . ')
                 AND finished_at >= :since
@@ -2208,7 +2226,7 @@ class TaskJobRepository
                        WHERE jf.job_id = j.id
                          AND (jf.matched = 1 OR jf.data_group_id IS NOT NULL OR jf.data_json IS NOT NULL)
                    ))
-             ) SELECT " . self::JOB_COLUMNS . " FROM jobs
+             ) SELECT " . self::LISTED_JOB_COLUMNS . " FROM jobs
              WHERE id IN (SELECT id FROM ranked WHERE run_rank <= :limit)
              ORDER BY finished_at DESC, id DESC",
             $finders->bindings + [':limit' => [max(1, min($limit, 100)), SQLITE3_INTEGER]],

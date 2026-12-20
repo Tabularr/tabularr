@@ -1585,12 +1585,50 @@ class MediaInfoRepository
         }, 'deleteByMediaFileIds');
     }
 
-    /** @return Result<int> */
+    /**
+     * Gives the stored MediaInfo of a file that moved to the file's new row, and answers with how
+     * many rows describe the file there. Zero says that none does, so the file has to be read.
+     *
+     * Two reads do not follow, and {@see readFollowsTheFile()} names them. A library scan or the
+     * folder watcher may have read the file through its new row already, because the write of the
+     * move and this one are two transactions. The better of the two reads then stays, and the
+     * other goes, so the file never ends with two reads or with a write the database refuses.
+     *
+     * @return Result<int>
+     */
     public function relinkMediaFileId(int $oldMediaFileId, int $newMediaFileId): Result
     {
         return $this->transactions->runSavepoint(function () use ($oldMediaFileId, $newMediaFileId): Result {
             if ($oldMediaFileId === $newMediaFileId) {
                 return Result::successWithInt(0);
+            }
+
+            $stored = $this->findGeneralByMediaFileId($oldMediaFileId);
+            if ($stored->isFailure()) {
+                return $stored;
+            }
+            $read = $stored->getValue();
+            $follows = $read instanceof MediaInfoGeneral ? $this->readFollowsTheFile($read, $newMediaFileId) : Result::successWithBool(false, '', LogLevel::Debug);
+            if ($follows->isFailure()) {
+                return $follows;
+            }
+            if (!$read instanceof MediaInfoGeneral || !$follows->getValue()) {
+                return Result::successWithInt(0);
+            }
+
+            $there = $this->findGeneralByMediaFileId($newMediaFileId);
+            if ($there->isFailure()) {
+                return $there;
+            }
+            $newer = $there->getValue();
+            if ($newer instanceof MediaInfoGeneral) {
+                if (self::isBetterRead($newer, $read)) {
+                    return Result::successWithInt(1);
+                }
+                $cleared = $this->deleteByMediaFileId($newMediaFileId);
+                if ($cleared->isFailure()) {
+                    return $cleared;
+                }
             }
 
             $this->logger->debug(sprintf(
@@ -1619,6 +1657,55 @@ class MediaInfoRepository
 
             return Result::successWithInt($total);
         }, 'relinkMediaFileId');
+    }
+
+    /**
+     * Whether the read of a file still describes it at the path of its new row.
+     *
+     * MediaInfo reports the extension and whether it fits the format, so a name with another
+     * extension has another answer. Reads that timed out say how the drive or the share answered
+     * and nothing about the file, so in another folder, which may be on another drive, the file is
+     * read again. Everything else comes from the bytes, which a move keeps.
+     *
+     * @return Result<bool>
+     */
+    private function readFollowsTheFile(MediaInfoGeneral $read, int $newMediaFileId): Result
+    {
+        $paths = $this->runner->fetchOne(
+            'SELECT o.file_path AS old_path, n.file_path AS new_path
+               FROM media_files o JOIN media_files n ON n.id = :new_id
+              WHERE o.id = :old_id',
+            [':old_id' => [$read->mediaFileId, SQLITE3_INTEGER], ':new_id' => [$newMediaFileId, SQLITE3_INTEGER]],
+            'readFollowsTheFile',
+            LogCategory::forClass(self::class),
+        );
+        if ($paths->isFailure()) {
+            return Result::databaseFailure('readFollowsTheFile: ' . $paths->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+        $row = $paths->getValue();
+        $old = RowCast::string($row['old_path'] ?? null);
+        $new = RowCast::string($row['new_path'] ?? null);
+
+        return Result::successWithBool(
+            pathinfo($old, PATHINFO_EXTENSION) === pathinfo($new, PATHINFO_EXTENSION)
+                && !($read->readsTimedOut() && dirname($old) !== dirname($new)),
+            '',
+            LogLevel::Debug,
+        );
+    }
+
+    /**
+     * Whether the read the new row holds already is worth more than the one the old row hands over.
+     * A read of another size or time never is, because the file has the ones of the read handed
+     * over, which every caller checks first. Neither is a read that found no content, nor a fast
+     * one while the other is detailed.
+     */
+    private static function isBetterRead(MediaInfoGeneral $there, MediaInfoGeneral $handedOver): bool
+    {
+        return $there->sourceSize === $handedOver->sourceSize
+            && $there->sourceMtime === $handedOver->sourceMtime
+            && !$there->describesNoContent()
+            && (!$there->isFastRead() || $handedOver->isFastRead());
     }
 
     /**

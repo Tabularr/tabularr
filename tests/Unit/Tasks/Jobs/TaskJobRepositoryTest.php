@@ -133,6 +133,24 @@ final class TaskJobRepositoryTest extends TestCase
         $this->repo = new TaskJobRepository(new \App\Core\Utils\SystemMonotonicClock(), $libraryDb, $sqliteRunnerFactory, $logger, taskRegistry: new TaskRegistry(), resultHandler: new \App\Core\Utils\ResultHandler($logger), );
     }
 
+    /**
+     * A page of runs shows what a plan says of its whole run, and a plan names every file. One run
+     * read by its id has them all, and a plan that is no JSON stays the problem the read names.
+     */
+    public function testAListedRunLeavesTheEntriesOfItsPlanBehind(): void
+    {
+        $plan = ['mode' => 'move', 'entries' => [['media_file_id' => 3, 'path' => '/media/a.mkv']], 'renumbers' => true];
+        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, plan_json) VALUES (2, 'move', 'completed', '" . json_encode($plan, JSON_THROW_ON_ERROR) . "'), (3, 'move', 'completed', '{\"entries\": ['), (4, 'move', 'completed', NULL)");
+
+        $listed = array_column(array_map(static fn(TaskJob $job): array => [$job->id, $job->plan()], self::assertSucceeded($this->repo->listJobs())), 1, 0);
+
+        self::assertSame(['mode' => 'move', 'entries' => [], 'renumbers' => true], $listed[2]);
+        self::assertSame([], $listed[3]);
+        self::assertSame([], $listed[4]);
+        self::assertSame($plan, self::assertSucceeded($this->repo->getById(2))->plan());
+    }
+
+
     protected function tearDown(): void
     {
         if (isset($this->db)) {

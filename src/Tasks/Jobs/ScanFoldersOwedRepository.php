@@ -889,7 +889,7 @@ class ScanFoldersOwedRepository
         }
         /* sql-identifier: the trigger source clause is a literal, with its value bound */
         $rows = $this->runner->fetchAll(
-            'SELECT ' . TaskJobRepository::JOB_COLUMNS . ' FROM jobs'
+            'SELECT ' . TaskJobRepository::LISTED_JOB_COLUMNS . ' FROM jobs'
             . ' WHERE status = :status AND task_key = :task_key' . $sourceClause . ' ORDER BY id ASC LIMIT 500',
             $params,
             $operation,
@@ -1032,7 +1032,7 @@ class ScanFoldersOwedRepository
         $in = SqlFragment::placeholders($jobIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
         /* sql-identifier: a run of named placeholders, one per bound job id */
         $rows = $this->runner->fetchAll(
-            'SELECT ' . TaskJobRepository::JOB_COLUMNS . ' FROM jobs WHERE id IN (' . $in->sql . ')',
+            'SELECT ' . TaskJobRepository::LISTED_JOB_COLUMNS . ' FROM jobs WHERE id IN (' . $in->sql . ')',
             $in->bindings,
             $operation,
             LogCategory::forClass(self::class),

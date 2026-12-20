@@ -104,6 +104,9 @@ final readonly class TaskJob
      */
     public string $origin;
 
+    /** The plan, shared by every copy of the job, so one read decodes it for all of them. */
+    private StoredPlan $storedPlan;
+
     /** @param list<string> $targetPaths decoded from target_paths_json */
     public function __construct(
         public int     $id,
@@ -123,7 +126,7 @@ final readonly class TaskJob
         /** @var array<string, mixed> per-run option overrides decoded from options_json */
         public array   $options,
         /** @var array<string, mixed>|string the structured per-file plan, or the text of plan_json, which {@see plan()} decodes */
-        private array|string $plan,
+        array|string   $plan,
         public ?int    $workerPid,
         public ?string $cancelRequestedAt,
         public ?string $canceledAt,
@@ -197,6 +200,7 @@ final readonly class TaskJob
         public bool $messageIsFailureCount = false,
     ) {
         $this->origin = $origin !== '' ? $origin : $triggerSource;
+        $this->storedPlan = new StoredPlan($plan);
     }
 
     /**
@@ -225,12 +229,15 @@ final readonly class TaskJob
      * A run read from its row keeps the plan's text and decodes it here, because most readers of a run
      * never ask for it. The plan of a move of 50,000 files is 21 MB of text and takes 48 MB more once
      * decoded, and the background runner, which reads the running jobs again and again, has 128 MB in all.
+     * The first call decodes it and lets go of the text, and every later call answers with the same array.
+     *
+     * A job read in a list has no entries in its plan, see {@see TaskJobRepository::LISTED_JOB_COLUMNS}.
      *
      * @return array<string, mixed>
      */
     public function plan(): array
     {
-        return is_array($this->plan) ? $this->plan : self::decodeOptions($this->plan, $problem);
+        return $this->storedPlan->decoded();
     }
 
     /**
@@ -707,7 +714,7 @@ final readonly class TaskJob
      *
      * @return array<string, mixed>
      */
-    private static function decodeOptions(mixed $value, ?string &$problem): array
+    public static function decodeOptions(mixed $value, ?string &$problem): array
     {
         $problem = null;
         $s = is_scalar($value) ? (string) $value : '';
