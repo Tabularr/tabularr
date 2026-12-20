@@ -734,6 +734,17 @@ The restore compares the modified time too, and a disk that keeps times to two s
 formatted as exFAT, hands a file back with another time. The bytes are known to be the same, so
 `takeBack()` sets the time the row holds first.
 
+A newer file can have continued the line while the file was away, and the restore then gives the line back
+to the file, as it does for a scan. `LiveFileRegistrar::lineOfReturnedFile()` takes a line that the newer
+file had taken to another title to the title of the file's folder, and it gives a file whose title was
+deleted meanwhile the title and the line that a new file there would get. Subtitles that were checked on
+the video are checked again through `SubtitleChecks::videoCameBack()`.
+
+A run that is canceled can end between the move of a file and the write of its row, so the file is back on
+the disk and the library does not list it. A library scan of its folder opens the row again, and so does the
+next Undo Move of the same run, because `RenameUndoLauncher` asks `StoppedMoveLibraryRows::follow()` about
+each file it finds back at its old path.
+
 ### A title that left every library comes back with its files
 
 Move Files points the title of a folder moved out of every library at the folder outside, because a

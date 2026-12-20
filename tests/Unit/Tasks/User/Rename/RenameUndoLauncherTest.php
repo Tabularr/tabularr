@@ -11,6 +11,9 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
+use App\Tasks\Batch\Processors\StoppedMoveLibraryRows;
+use App\Tasks\Batch\Processors\StoppedMoveUpdates;
+use App\Tasks\Batch\Results\MediaMutationFact;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJob;
@@ -437,6 +440,28 @@ final class RenameUndoLauncherTest extends TestCase
         self::assertSame('The files that task #9 moved are already back where they were.', $undone->getMessage());
     }
 
+    /**
+     * An undo that was stopped after it moved a file and before it wrote that down left the file back on
+     * the disk with no library row. The next Undo Move gives it its row, and open tables show it.
+     */
+    public function testAFileThatAStoppedUndoBroughtBackIsListedAgain(): void
+    {
+        $path = str_replace('\\', '/', __FILE__);
+        $handler = $this->createMock(TaskHandler::class);
+        $handler->expects(self::never())->method('launch');
+        $fact = MediaMutationFact::independentAdded(41);
+        $rows = $this->createMock(StoppedMoveLibraryRows::class);
+        $rows->expects(self::once())->method('follow')->with($path . '.gone', $path)->willReturn($fact);
+        $updates = $this->createMock(StoppedMoveUpdates::class);
+        $updates->expects(self::once())->method('send')->with([['kind' => 'file', 'oldPath' => $path . '.gone', 'newPath' => $path]], [$fact], true, 9);
+        $job = $this->job(['task_key' => TaskKeys::of(MoveFiles::class), 'options_json' => '{"ask_connections_to_rescan":true}']);
+
+        $undone = $this->launcher($job, [RenameMoveList::LIST_KEY => [['old_path' => $path, 'new_path' => $path . '.gone']]], self::createStub(MediaFileRepository::class), $handler, [], $rows, $updates)->launch(9);
+
+        self::assertTrue($undone->isFailure());
+        self::assertSame('The files that task #9 moved are already back where they were.', $undone->getMessage());
+    }
+
     public function testAnUndoOfMoveFilesWithoutAnyRecordSaysWhyItCannot(): void
     {
         $files = self::createStub(MediaFileRepository::class);
@@ -645,6 +670,8 @@ final class RenameUndoLauncherTest extends TestCase
             new ResultHandler(self::createStub(LoggerInterface::class)),
             self::createStub(LoggerInterface::class),
             new TaskRegistry(),
+            self::createStub(StoppedMoveLibraryRows::class),
+            self::createStub(StoppedMoveUpdates::class),
         ))->launch(9);
 
         self::assertTrue($result->isFileNotFoundFailure());
@@ -660,7 +687,7 @@ final class RenameUndoLauncherTest extends TestCase
      * @param array<string, mixed> $groupValues The job's groups.
      * @param list<array{job_id: int, index: int, item: array<string, mixed>, since: ?int}>|Result<mixed> $later The moves of later jobs that hold `sidecar_of`, or their read's failure.
      */
-    private function launcher(TaskJob $job, array $groupValues, MediaFileRepository $files, TaskHandler $handler, array|Result $later = []): RenameUndoLauncher
+    private function launcher(TaskJob $job, array $groupValues, MediaFileRepository $files, TaskHandler $handler, array|Result $later = [], ?StoppedMoveLibraryRows $rows = null, ?StoppedMoveUpdates $updates = null): RenameUndoLauncher
     {
         $jobs = self::createStub(TaskJobRepository::class);
         $jobs->method('getById')->willReturn(Result::successWithObject($job));
@@ -676,6 +703,8 @@ final class RenameUndoLauncherTest extends TestCase
             new ResultHandler(self::createStub(LoggerInterface::class)),
             self::createStub(LoggerInterface::class),
             new TaskRegistry(),
+            $rows ?? self::createStub(StoppedMoveLibraryRows::class),
+            $updates ?? self::createStub(StoppedMoveUpdates::class),
         );
     }
 

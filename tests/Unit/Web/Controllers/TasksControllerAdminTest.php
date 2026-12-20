@@ -122,6 +122,8 @@ final class TasksControllerAdminTest extends TestCase
                 self::createStub(ResultHandler::class),
                 self::createStub(LoggerInterface::class),
                 new TaskRegistry(),
+                self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class),
+                self::createStub(\App\Tasks\Batch\Processors\StoppedMoveUpdates::class),
             ),
             $this->historyFilterResolver($this->taskRegistry),
             self::createStub(JobFolderProgressRepository::class),

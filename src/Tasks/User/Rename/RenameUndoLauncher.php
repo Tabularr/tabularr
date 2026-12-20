@@ -15,6 +15,8 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface;
+use App\Tasks\Batch\Processors\StoppedMoveLibraryRows;
+use App\Tasks\Batch\Processors\StoppedMoveUpdates;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
@@ -53,6 +55,8 @@ final readonly class RenameUndoLauncher
         private ResultHandler        $resultHandler,
         private LoggerInterface      $logger,
         private TaskRegistry         $taskRegistry,
+        private StoppedMoveLibraryRows $stoppedMoveLibraryRows,
+        private StoppedMoveUpdates   $stoppedMoveUpdates,
     ) {}
 
     /**
@@ -231,10 +235,13 @@ final readonly class RenameUndoLauncher
      * Launches the undo of a Move Files or Import Files run as a Move Files run that moves each file
      * back to the folder it came from, newest move first, in another title folder or library, or
      * outside the library for a file an import brought in. A file the run moved out of every library
-     * comes back as the file it was, see {@see \App\Library\Services\ReturningFiles}. The run takes every check a move takes, each
-     * video's subtitles follow it back by their names as they followed it there, a folder the run
-     * moved whole goes back whole, so Sonarr, Radarr, and Lidarr follow it, and only the folders the
-     * run made are removed once they are empty.
+     * comes back as the file it was, see {@see \App\Library\Services\ReturningFiles}. The run takes
+     * every check a move takes, each video's subtitles follow it back by their names as they followed
+     * it there, a folder the run moved whole goes back whole, so Sonarr, Radarr, and Lidarr follow it,
+     * and only the folders the run made are removed once they are empty.
+     *
+     * A file that an earlier undo brought back needs no move. Where that undo was stopped before it
+     * wrote the file's library row, the file gets it here, see {@see StoppedMoveLibraryRows::follow()}.
      *
      * @param list<array{old_path: string, new_path: string, sidecar_of?: string, item_id?: int, plexmatch?: array<string, string>}> $moves
      * @param list<string> $madeFolders
@@ -255,12 +262,18 @@ final readonly class RenameUndoLauncher
         }
         $entries = [];
         $unrecorded = 0;
+        $followed = [];
         foreach (array_reverse($moves) as $move) {
-            if (isset($move['sidecar_of'])) {
+            if (self::neverHappened($move['old_path'], $move['new_path'])) {
+                // An undo that was stopped after it moved the file wrote down no library row for it.
+                $fact = $this->stoppedMoveLibraryRows->follow($move['new_path'], $move['old_path']);
+                if ($fact !== null) {
+                    $followed[] = [['kind' => 'file', 'oldPath' => $move['new_path'], 'newPath' => $move['old_path']], $fact];
+                }
+                $this->logger->info('Undo of task #' . $job->id . ' finds ' . LogText::path($move['old_path']) . ' where it was, because the run ended before its move or it went back since.', LogCategory::forClass(self::class));
                 continue;
             }
-            if (self::neverHappened($move['old_path'], $move['new_path'])) {
-                $this->logger->info('Undo of task #' . $job->id . ' finds ' . LogText::path($move['old_path']) . ' where it was, because the run ended before its move or it went back since.', LogCategory::forClass(self::class));
+            if (isset($move['sidecar_of'])) {
                 continue;
             }
             $identity = $this->mediaFileRepository->findMediaFileIdentityByPath($move['new_path']);
@@ -288,6 +301,10 @@ final readonly class RenameUndoLauncher
             }
             $entries[] = $entry;
         }
+        $asks = $this->choices($job, $asked)['ask_connections_to_rescan'];
+        if ($followed !== []) {
+            $this->stoppedMoveUpdates->send(array_column($followed, 0), array_column($followed, 1), $asks, $job->id);
+        }
         if ($entries === []) {
             return Result::invalidArgumentFailure(
                 $unrecorded === 0
@@ -302,7 +319,7 @@ final readonly class RenameUndoLauncher
             'plan'           => [
                 'version'                   => 1,
                 'destination_dir'           => dirname($entries[0]['new_path']),
-                'ask_connections_to_rescan' => $this->choices($job, $asked)['ask_connections_to_rescan'],
+                'ask_connections_to_rescan' => $asks,
                 'take_sidecars'             => true,
                 'entries'                   => $entries,
                 'prune_roots'               => array_column($movedFolders, 'new_path'),
