@@ -589,7 +589,7 @@ final class EmptiedTitleHandoverTest extends TestCase
     private function owedRows(): array
     {
         return $this->column("SELECT subject_id || '>' || subject_path || '@' || source || 'x' || detail FROM scan_owed_work_items
-            WHERE reason = '" . \App\Library\Owed\OwedWorkLedger::ITEM_HANDOVER . "' ORDER BY subject_id, CAST(subject_path AS INTEGER), source");
+            WHERE reason = '" . \App\Library\Owed\OwedWorkLedger::TITLE_HANDOVER . "' ORDER BY subject_id, CAST(subject_path AS INTEGER), source");
     }
 
     private function owed(): OwedHandoverRepository

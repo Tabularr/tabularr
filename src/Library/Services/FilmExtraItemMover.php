@@ -249,9 +249,7 @@ class FilmExtraItemMover
                 $firstLine[$file['key']] ??= $file['item'];
                 continue;
             }
-            $line = isset($firstLine[$file['key']])
-                ? $this->mediaIdentityRepository->newLineForExtra($titleId, $file['key'], $now)
-                : $this->mediaIdentityRepository->lineForExtra($titleId, $file['key'], $now);
+            $line = $this->mediaIdentityRepository->lineOf(FilePlace::extra($titleId, $file['key']), $now, startsLine: isset($firstLine[$file['key']]));
             if ($line->isFailure()) {
                 return $line;
             }

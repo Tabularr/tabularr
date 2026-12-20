@@ -1065,6 +1065,47 @@ class SubtitleChecks
     }
 
     /**
+     * Reports a video that is back after it was gone. A subtitle of its line that was checked on this
+     * very video, and that waits because another video had taken its place meanwhile, is checked again,
+     * with the time of that check, because the video and the subtitle are the ones a person checked.
+     *
+     * @return Result<int> How many subtitles are checked again.
+     */
+    public function videoCameBack(int $videoFileId): Result
+    {
+        $read = $this->repository->file($videoFileId);
+        $video = $read->isFailure() ? null : $read->getValue();
+        if ($video === null || !$video->live || $video->mediaItemId === null || !self::isVideo($video)) {
+            return $read->isFailure() ? $read : Result::successWithInt(0, 'The file is no live video of a media item.', LogLevel::Debug)->withCategory(self::category());
+        }
+        $rows = $this->repository->newSubtitlesOfItem($video->mediaItemId);
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $checked = 0;
+        $waiting = array_filter($rows->getValue(), static fn(NewSubtitle $row): bool => $row->isWaiting() && $row->fileLive && $row->reason === NewSubtitleReason::VideoChanged);
+        foreach ($waiting as $row) {
+            $check = $this->repository->findCheck($row->subtitleHash, $row->isTrack(), (string) $video->edgeHash, $video->size);
+            $own = $check->isFailure() || $check->getValue() === null || $check->getValue()->mediaItemId === $row->mediaItemId
+                ? $check
+                : $this->repository->followCheck($check->getValue()->id, $row->mediaItemId);
+            if ($own->isFailure()) {
+                return $own;
+            }
+            if ($check->getValue() === null) {
+                continue;
+            }
+            $saved = $this->repository->updateNewSubtitle($row->id, NewSubtitleRow::of($row)->checked($own === $check ? $check->getValue()->id : RowCast::int($own->getValue()), $check->getValue()->checkedAt));
+            if ($saved->isFailure()) {
+                return $saved;
+            }
+            $checked++;
+        }
+
+        return Result::successWithInt($checked, $checked . ' subtitle(s) are checked again, because their video is back.', LogLevel::Debug)->withCategory(self::category());
+    }
+
+    /**
      * Reports that Tabularr embedded a subtitle file into a new video as a track, so the file's
      * row and its check move into the track. `$trackHash` is the key the embedded tracks give the
      * new track's content.

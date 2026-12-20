@@ -14,13 +14,16 @@ namespace App\Library\Scanner;
 final readonly class FileClassification
 {
     /**
-     * @param array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int, edge_hash?: string}|null $matchedLive
+     * @param array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int, edge_hash?: string, replaced?: bool}|null $matchedLive
+     * @param array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int, edge_hash?: string, replaced?: bool}|null $cameFrom
      */
     private function __construct(
         public FileClass    $class,
         public ?ScannedFile $scannedFile = null,
         public ?array       $matchedLive = null,
         public ?int         $restoredId = null,
+        /** The row the file had at another path, where a changed file at this one is that file. */
+        public ?array       $cameFrom = null,
         public string       $reason = '',
     ) {}
 
@@ -50,7 +53,7 @@ final readonly class FileClassification
     }
 
     /**
-     * @param array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int, edge_hash?: string} $matchedLive
+     * @param array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int, edge_hash?: string, replaced?: bool} $matchedLive
      */
     public static function renamed(ScannedFile $scannedFile, array $matchedLive): self
     {
@@ -58,7 +61,7 @@ final readonly class FileClassification
     }
 
     /**
-     * @param array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int, edge_hash?: string} $matchedLive
+     * @param array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int, edge_hash?: string, replaced?: bool} $matchedLive
      */
     public static function moved(ScannedFile $scannedFile, array $matchedLive): self
     {
@@ -69,7 +72,7 @@ final readonly class FileClassification
      * The same file path and the same file on disk, where only the resolved title_path
      * changed, as a title_depth fix does. It relinks media_item_id and soft-deletes nothing.
      *
-     * @param array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int, edge_hash?: string} $matchedLive
+     * @param array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int, edge_hash?: string, replaced?: bool} $matchedLive
      */
     public static function relinked(ScannedFile $scannedFile, array $matchedLive): self
     {
@@ -78,13 +81,16 @@ final readonly class FileClassification
 
     /**
      * The same path as a live row, where the file's size or modification time changed. The row
-     * is soft-deleted as changed and the file gets a new row, which is the next version.
+     * is soft-deleted as changed and the file gets a new row, which is the next version. Where the
+     * bytes are those of a file that was at another path, as after two files swapped their names, the
+     * file is that one, whose row is `$cameFrom`, and it goes on with its own versions.
      *
-     * @param array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int, edge_hash?: string} $matchedLive
+     * @param array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int, edge_hash?: string, replaced?: bool} $matchedLive
+     * @param array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int, edge_hash?: string, replaced?: bool}|null $cameFrom
      */
-    public static function changed(ScannedFile $scannedFile, array $matchedLive): self
+    public static function changed(ScannedFile $scannedFile, array $matchedLive, ?array $cameFrom = null): self
     {
-        return new self(FileClass::Changed, $scannedFile, $matchedLive);
+        return new self(FileClass::Changed, $scannedFile, $matchedLive, cameFrom: $cameFrom);
     }
 
     public static function newFile(ScannedFile $scannedFile): self

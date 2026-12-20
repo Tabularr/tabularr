@@ -20,7 +20,9 @@ use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
+use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Libraries\LibraryPathAffinitySql;
+use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Models\MediaFile;
 use App\Library\Release\MediaFileReleaseRepository;
 
@@ -48,6 +50,7 @@ class MediaFileLifecycleRepository
         private readonly MediaFileRepository $mediaFileRepository,
         ?VolumeIdentity $volumes = null,
         private readonly ?MediaFileReleaseRepository $mediaFileReleaseRepository = null,
+        private readonly ?MediaIdentityRepository $lines = null,
     ) {
         $this->volumes = $volumes ?? new VolumeIdentity();
         $this->db = $mainDatabase->getDb();
@@ -72,7 +75,9 @@ class MediaFileLifecycleRepository
      * everywhere a restore is offered.
      *
      * The ordering inside the transaction matters, because the successor is retired first, so the
-     * path is never momentarily claimed by two live rows.
+     * path is never momentarily claimed by two live rows. Where another file continued the version's
+     * line meanwhile, the line goes back to the version's file, see
+     * {@see MediaIdentityRepository::fileCameBack()}.
      *
      * @param int|null $supersededId The live row the restore displaced, or null when the restored
      *     version's path was free, which is a plain un-trash with no successor.
@@ -113,9 +118,11 @@ class MediaFileLifecycleRepository
                 return Result::databaseFailure('restoreTrashedVersion prepare failed: ' . $this->db->lastErrorMsg());
             }
             $stmt->bindValue(':id', $versionId, SQLITE3_INTEGER);
-            $write = $this->sqliteStatementRunner->executePreparedWrite($stmt, 'restoreTrashedVersion(undelete)', LogCategory::forClass(self::class));
-            if ($write->isFailure()) {
-                return $write;
+            $goneSince = $this->goneSince($versionId);
+            $write = $goneSince->isFailure() ? $goneSince : $this->sqliteStatementRunner->executePreparedWrite($stmt, 'restoreTrashedVersion(undelete)', LogCategory::forClass(self::class));
+            $line = $write->isFailure() ? $write : $this->takeLineBack($versionId, $goneSince->getValue(), $now);
+            if ($line->isFailure()) {
+                return $line;
             }
 
             $released = $this->fillReleaseFacts($versionId, $now, $supersededId);
@@ -501,9 +508,11 @@ class MediaFileLifecycleRepository
             }
             $stmt->bindValue(':restored_reason', 'restored_from_missing', SQLITE3_TEXT);
             $stmt->bindValue(':id', $mediaFileId, SQLITE3_INTEGER);
-            $write = $this->sqliteStatementRunner->executePreparedWrite($stmt, 'tryRestoreDeletedFile', $category);
-            if ($write->isFailure()) {
-                return $write;
+            $goneSince = $this->goneSince($mediaFileId);
+            $write = $goneSince->isFailure() ? $goneSince : $this->sqliteStatementRunner->executePreparedWrite($stmt, 'tryRestoreDeletedFile', $category);
+            $line = $write->isFailure() ? $write : $this->takeLineBack($mediaFileId, $goneSince->getValue(), DbClock::now());
+            if ($line->isFailure()) {
+                return $line;
             }
             $released = $this->fillReleaseFacts($mediaFileId, DbClock::now());
             if ($released->isFailure()) {
@@ -990,7 +999,7 @@ class MediaFileLifecycleRepository
      * the move's transaction, so an item it creates commits or rolls back with the move.
      *
      * @param \Closure(string): ?string $edgeHashOf
-     * @param (\Closure(MediaFile, string): int)|null $itemOf The item for the source row at the
+     * @param (\Closure(MediaFile, string): int)|null $itemOf The line for the source row at the
      *     new path. An answer below 1 keeps the source row's item.
      * @return array<string, mixed>
      */
@@ -1105,6 +1114,46 @@ class MediaFileLifecycleRepository
         ), LogCategory::forClass(self::class));
 
         return Result::success();
+    }
+
+    /**
+     * When a removed row was removed, or an empty text for a live one.
+     *
+     * @return Result<string>
+     */
+    private function goneSince(int $mediaFileId): Result
+    {
+        $row = $this->sqliteStatementRunner->fetchOne(
+            'SELECT deleted_at FROM media_files WHERE id = :id',
+            [':id' => [$mediaFileId, SQLITE3_INTEGER]],
+            'goneSince',
+            LogCategory::forClass(self::class),
+        );
+
+        return $row->isFailure() ? Result::databaseFailure($row->getMessage()) : Result::successWithString(RowCast::string($row->getValue()['deleted_at'] ?? null));
+    }
+
+    /** @return Result<null> */
+    private function takeLineBack(int $mediaFileId, string $goneSince, string $now): Result
+    {
+        return $this->lines === null || $goneSince === ''
+            ? Result::success('', LogLevel::Debug)
+            : $this->lines->fileCameBack($mediaFileId, $goneSince, $now);
+    }
+
+    /**
+     * Gives a replaced row the reason its file left its path, once a scan finds the file at another one.
+     *
+     * @return Result<int> The rows written, 0 or 1.
+     */
+    public function replacedFileWasMoved(int $mediaFileId, string $reason): Result
+    {
+        return $this->sqliteStatementRunner->execute(
+            'UPDATE media_files SET deleted_reason = :reason WHERE id = :id AND deleted_reason = :changed',
+            [':reason' => [$reason, SQLITE3_TEXT], ':id' => [$mediaFileId, SQLITE3_INTEGER], ':changed' => [DeleteReason::CHANGED, SQLITE3_TEXT]],
+            'replacedFileWasMoved',
+            LogCategory::forClass(self::class),
+        );
     }
 
     private function resolveLibraryIdByPath(string $filePath): ?int

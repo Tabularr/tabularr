@@ -391,6 +391,10 @@ final class CurrentSchema
             )',
         );
 
+        foreach (self::movedLineStatements() as $movedLineSql) {
+            /* sql-identifier: movedLineStatements() returns only literal DDL */
+            $this->db->exec($movedLineSql);
+        }
         foreach (self::currentAddedDateStatements() as $addedDateSql) {
             /* sql-identifier: currentAddedDateStatements() returns only literal DDL */
             $this->db->exec($addedDateSql);
@@ -2375,6 +2379,48 @@ SQL;
     BEGIN
         ' . $advanceItemFiles('OLD.id') . '
     END',
+        ];
+    }
+
+    /**
+     * What a file's line needs to go along with its file to another title, and the index a library scan
+     * finds a replaced file by.
+     *
+     * A line that changes its title takes its files there with one write to `media_items`, which no
+     * trigger of `media_files` sees, so two triggers of its own advance the generation of the libraries
+     * of its live files and work out the added date of both titles again. The date is worked out only
+     * where a file of the line can move it, as the triggers of {@see currentAddedDateStatements()} do.
+     *
+     * A file that another file replaced at its own path and that stands at another path now, as two files
+     * that swapped their names do, is found by its size and edge hash among the replaced rows alone,
+     * which are few, see {@see \App\Library\Files\MediaFileRepository::findReplacedFileByEdgeHashAndSize()}.
+     *
+     * @return list<string>
+     */
+    public static function movedLineStatements(): array
+    {
+        $date = self::titleAddedDateSql();
+
+        return [
+            "CREATE INDEX IF NOT EXISTS idx_media_files_edge_replaced ON media_files(edge_hash, file_size) WHERE deleted_reason = 'changed'",
+            "CREATE TRIGGER IF NOT EXISTS media_items_generation_title
+    AFTER UPDATE OF media_title_id ON media_items
+    WHEN OLD.media_title_id IS NOT NEW.media_title_id
+    BEGIN
+        INSERT INTO library_file_generations (library_id, generation)
+        SELECT DISTINCT COALESCE(library_id, 0), 1 FROM media_files WHERE media_item_id = NEW.id AND deleted_at IS NULL
+        ON CONFLICT(library_id) DO UPDATE SET generation = generation + 1;
+    END",
+            "CREATE TRIGGER IF NOT EXISTS media_items_title_added_moved
+    AFTER UPDATE OF media_title_id ON media_items
+    WHEN OLD.media_title_id IS NOT NEW.media_title_id
+     AND EXISTS (SELECT 1 FROM media_files mf WHERE mf.media_item_id = NEW.id AND " . self::countsTowardTitleDateSql('mf') . "
+                    AND (mf.file_mtime <= IFNULL((SELECT mt.added_at FROM media_titles mt WHERE mt.id = OLD.media_title_id), mf.file_mtime)
+                      OR mf.file_mtime < IFNULL((SELECT mt.added_at FROM media_titles mt WHERE mt.id = NEW.media_title_id), mf.file_mtime + 1)))
+    BEGIN
+        UPDATE media_titles SET added_at = {$date}
+         WHERE id IN (OLD.media_title_id, NEW.media_title_id) AND added_at IS NOT {$date};
+    END",
         ];
     }
 

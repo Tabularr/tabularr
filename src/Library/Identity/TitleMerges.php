@@ -48,6 +48,7 @@ class TitleMerges
     public function __construct(
         private readonly TitleMergeRepository      $merges,
         private readonly TitleMerge                $merge,
+        private readonly LeftTitleRepository       $leftTitles,
         private readonly MediaIdentityRepository   $identity,
         private readonly AudioVideoExtensions      $audioVideoExtensions,
         private readonly TitleFolderName           $folderName,
@@ -80,16 +81,20 @@ class TitleMerges
         }
         $since = self::windowBefore($now);
         $emptied = $this->merges->findEmptiedSince($since);
-        if ($emptied->isFailure()) {
-            return $emptied;
+        $left = $emptied->isFailure() ? $emptied : $this->leftTitles->findEmptiedSince($since);
+        $forgotten = $left->isFailure() ? $left : $this->leftTitles->forgetBefore($since);
+        if ($forgotten->isFailure()) {
+            return $forgotten;
         }
+        $titleIds = array_values(array_unique([...$emptied->getValue(), ...$left->getValue()]));
+        sort($titleIds);
         $awayTitles = $this->awayTitles($awayMatches);
         if ($awayTitles->isFailure()) {
             return $awayTitles;
         }
 
         $kept = $split->getValue();
-        foreach ($emptied->getValue() as $titleId) {
+        foreach ($titleIds as $titleId) {
             $target = $this->targetOf($titleId, $awayTitles->getValue());
             if ($target === null) {
                 continue;
@@ -169,10 +174,11 @@ class TitleMerges
     private function targetOf(int $titleId, array $awayTitles): ?array
     {
         $files = $this->merges->findLastFiles($titleId)->log($this->resultHandler, __METHOD__);
-        if (!$files->isSuccess()) {
+        $left = $this->leftTitles->findFilesThatLeft($titleId)->log($this->resultHandler, __METHOD__);
+        if (!$files->isSuccess() || !$left->isSuccess()) {
             return null;
         }
-        $media = array_values(array_filter($files->getValue(), fn(array $file): bool => $this->audioVideoExtensions->contains($file['extension'])));
+        $media = array_values(array_filter([...$files->getValue(), ...$left->getValue()], fn(array $file): bool => $this->audioVideoExtensions->contains($file['extension'])));
         if ($media === []) {
             return null;
         }

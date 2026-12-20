@@ -74,12 +74,19 @@ final class OwedWorkLedger
     public const string TRASH_RECORD = 'trash-record';
 
     /**
-     * The files a scan's relinks moved from one item to another, which the hand-over of an emptied
-     * title's matches works. Source: the time the scan started. Subject: the item the files left.
-     * Path: the id of the item the files went to, as text, because the pair of items is the subject.
+     * The files a scan's relinks moved from one title to another, which the hand-over of an emptied
+     * title's matches works. Source: the time the scan started. Subject: the title the files left.
+     * Path: the id of the line that holds the files now, as text, because the pair is the subject.
      * Detail: the number of files.
      */
-    public const string ITEM_HANDOVER = 'item-handover';
+    public const string TITLE_HANDOVER = 'title-handover';
+
+    /**
+     * The titles that files left for another title, which tell a later scan that a title moved to
+     * another folder with all of its files. Subject: the title a file left. Path: the id of the file's
+     * line, as text. Written at: when the file left. See {@see \App\Library\Identity\LeftTitleRepository}.
+     */
+    public const string TITLE_LEFT = 'title-left';
 
     /**
      * The title folders whose file set a scan changed and whose media manager has not yet listed

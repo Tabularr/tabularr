@@ -31,13 +31,17 @@ use App\Library\Scanner\MediaPartParser;
  */
 class FilmPartStacks
 {
+    private readonly PartsReadAgain $partsReadAgain;
+
     public function __construct(
         private readonly MediaIdentityRepository $mediaIdentityRepository,
         private readonly FilmFileRoleParser      $filmFileRoleParser,
         private readonly MediaPartParser         $mediaPartParser,
         private readonly LoggerInterface         $logger,
         private readonly ?StackedFilmName        $stackedFilmName = null,
-    ) {}
+    ) {
+        $this->partsReadAgain = new PartsReadAgain($mediaIdentityRepository, $mediaPartParser, $logger);
+    }
 
     /**
      * The part a movie file on its title's item is, after renumbering the items its arrival
@@ -114,11 +118,9 @@ class FilmPartStacks
     }
 
     /**
-     * Renumbers each title item whose features now stack to another part, and returns how many.
-     *
-     * $arrivingPath names a feature about to be added, which counts as a sibling. An item whose
-     * live features stack to different parts, such as a version beside a part, is left as it
-     * is, because renumbering it would carry the other file along.
+     * Gives each feature of a title the part its name stacks to, and returns how many parts changed.
+     * $arrivingPath names a feature about to be added, which counts as a sibling. See
+     * {@see PartsReadAgain}.
      *
      * @param list<array{id: int, file_path: string, file_extension: string, media_item_id: int, item_kind: string, item_linked: bool, item_part: int}> $liveRows
      * @return Result<int>
@@ -129,9 +131,7 @@ class FilmPartStacks
         if ($arrivingPath !== null) {
             $names[dirname($arrivingPath)][] = basename($arrivingPath);
         }
-
-        $partsByItem = [];
-        $storedPart = [];
+        $parts = [];
         foreach ($liveRows as $row) {
             if (!$this->isFeature($row, $titlePath)) {
                 continue;
@@ -143,52 +143,13 @@ class FilmPartStacks
             if ($own !== false) {
                 unset($siblings[$own]);
             }
-            $part = $this->mediaPartParser->stackPart($basename, array_values($siblings), MediaKind::Movie);
-            $partsByItem[$row['media_item_id']][$part] = true;
-            $storedPart[$row['media_item_id']] = $row['item_part'];
+            $parts[$row['media_item_id']] = [
+                'held' => $row['item_part'],
+                'read' => $this->mediaPartParser->stackPart($basename, array_values($siblings), MediaKind::Movie),
+            ];
         }
 
-        $target = [];
-        foreach ($partsByItem as $itemId => $parts) {
-            if (count($parts) === 1) {
-                $target[$itemId] = (int) array_key_first($parts);
-                continue;
-            }
-            $this->logger->verbose('Left item ' . $itemId . ' on part ' . $storedPart[$itemId] . ', because its films stack to different parts.', LogCategory::forClass(self::class));
-        }
-
-        $renumbered = 0;
-        foreach ($target as $itemId => $part) {
-            if ($part === $storedPart[$itemId] || $this->isLeaving($part, $itemId, $storedPart, $target)) {
-                continue;
-            }
-            $moved = $this->mediaIdentityRepository->renumberTitleItem($titleId, $itemId, $part, $now);
-            if ($moved->isFailure()) {
-                return Result::databaseFailure($moved->getMessage());
-            }
-            $this->logger->verbose(sprintf('Renumbered item %d of title %d from part %d to part %d.', $itemId, $titleId, $storedPart[$itemId], $part), LogCategory::forClass(self::class));
-            $renumbered++;
-        }
-
-        return Result::successWithInt($renumbered);
-    }
-
-    /**
-     * Whether another item now on $part is itself leaving it. Moving onto that item would merge
-     * two films' histories, so the renumbering waits for a later run.
-     *
-     * @param array<int, int> $storedPart
-     * @param array<int, int> $target
-     */
-    private function isLeaving(int $part, int $itemId, array $storedPart, array $target): bool
-    {
-        foreach ($storedPart as $otherId => $otherPart) {
-            if ($otherId !== $itemId && $otherPart === $part && ($target[$otherId] ?? $otherPart) !== $part) {
-                return true;
-            }
-        }
-
-        return false;
+        return $this->partsReadAgain->renumber($titleId, $parts, MediaKind::Movie, $now);
     }
 
     /**
