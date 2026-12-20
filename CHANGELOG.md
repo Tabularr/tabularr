@@ -1436,7 +1436,8 @@ All notable changes to this project are documented here. The format follows
   within about a minute, at the next start or while Tabularr runs, and your media servers get a
   library scan of the folder. A library scan of Tabularr that runs in between leaves those files as
   they are. When the task cannot finish, such as while the disk is away, the Status page names the
-  file, the folder it waits in, and what you can do, and Tabularr tries again by itself.
+  file, the folder it waits in, and what you can do, and Tabularr tries again by itself. This also
+  holds after the computer lost its power.
 - **Tasks — A task stopped in the middle of a move on an NFS share is followed up right.** An NFS
   share can show a file under its old name for more than a minute after the task that renamed it was
   killed. In that time, Undo Rename left the file with its new name, Restore said the file could not

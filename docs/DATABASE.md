@@ -94,9 +94,10 @@ Events page's buffer between requests wait `EVENTS_FLUSH_WAIT_MS`, see LOGGING.m
 
 At `synchronous = NORMAL` a power cut can lose the last commits, while a file the app moved and
 synced stays moved. A record that must be on disk before a file changes, as the owed trash
-record before a move, is written inside `SqliteConnection::withSyncedCommits()`, which commits at
-`FULL` and puts the level back. Inside a caller's open transaction the level cannot change, and
-that transaction's commit decides.
+record before a move and the rows of a trade of file names and of the files beside a video, is
+written inside `SqliteConnection::withSyncedCommits()`, which commits at `FULL` and puts the level
+back. Inside a caller's open transaction the level cannot change, and that transaction's commit
+decides.
 
 ### `Pdo\Sqlite` behind a `SQLite3` surface
 

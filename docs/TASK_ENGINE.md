@@ -509,7 +509,10 @@ emptied or put right by hand.
 Files that trade names wait in a hidden folder while the others are renamed, see
 [MEDIA_MANAGERS.md](MEDIA_MANAGERS.md), and a run can end there as well. `NameTrades` writes the
 members of a ring, each file it puts aside, and each place it gives one back to in a `name-trade` row of the
-owed work ledger before it makes the move. `StoppedNameTrades`, which `StoppedSidecarMoves` runs in the same
+owed work ledger before it makes the move. Each of these writes, and the write of a `sidecar-move` row,
+goes through `SqliteConnection::withSyncedCommits()`, because a computer that loses its power keeps the
+files where they were moved and can lose the last commits, and then nothing would know of the hidden
+folder. `StoppedNameTrades`, which `StoppedSidecarMoves` runs in the same
 pass, reads from the names on the disk how far the trade came: where no file of the ring was
 renamed yet, the one that waits goes back to its name, and otherwise the rest of the ring is
 finished on the disk. The sidecars go with their videos, the library rows follow all at once, the hidden
