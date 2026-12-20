@@ -247,6 +247,8 @@ final class ViewEchoScanner
         // A name in an element of text alone escapes the name with the isolating marks around it.
         'ViewEscape::textName' => \App\Web\Presenters\ViewEscape::class,
         'ViewEscape::jsonAttribute' => \App\Web\Presenters\ViewEscape::class,
+        // A Settings dropdown's config, with its setting's default added, through ViewEscape::jsonAttribute().
+        'SettingsDropdown::attribute' => \App\Web\Presenters\SettingsDropdown::class,
         // A choice's effect and a permission's sentence are fixed words around the names they
         // mark through OptionName::html(), and their one argument is an enum case.
         'OpeningRuleText::choiceEffectHtml' => \App\Web\Presenters\OpeningRuleText::class,

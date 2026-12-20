@@ -1020,7 +1020,7 @@ function fitAllColumnsToContent() {
 
 /**
  * Fits each Auto and Fit Content column of a new canvas grid to its header and the grid's
- * first rows, an Auto column up to its maximum, while Auto-expand Columns is on. It runs once
+ * first rows, an Auto column up to its maximum, while Auto-Expand Columns is on. It runs once
  * as the grid is built, before its first frame, so the columns never draw at another width
  * first. A width the session set by hand is kept. The grid then widens its columns to each
  * block of rows that arrives, a page the scroll reaches or a tree folder's files, because the
@@ -1128,7 +1128,7 @@ function setFittedWidths(grid, fits) {
 
 /**
  * Widens a tree view's Auto and Fit Content columns to the files a folder just listed, while
- * Auto-expand Columns is on, so they fit as the table's first rows do. A column only grows, up
+ * Auto-Expand Columns is on, so they fit as the table's first rows do. A column only grows, up
  * to its maximum, so opening a folder never narrows what is shown. It reads only the rows that
  * arrived.
  *
@@ -1142,7 +1142,7 @@ function growColumnsToRows(grid, rows) {
 }
 
 /**
- * Widens a grid's Auto and Fit Content columns to the given rows while Auto-expand Columns is
+ * Widens a grid's Auto and Fit Content columns to the given rows while Auto-Expand Columns is
  * on, a column only growing and up to its maximum: each block of a paged grid as it arrives, a
  * tree folder's files as growColumnsToRows() hands them, or the Folder view's folder rows whose
  * values just arrived, because a folder's value, such as its size, can be wider than every file's.
@@ -1434,7 +1434,7 @@ function updateTableWidth(frame) {
             const heading = Math.max(headingWidth(headerByKey.get(key)), parseFloat(String(col.dataset.headerWidth || "0")) || 0);
             // A column a fit measured keeps the width that shows the cells it measured, as Fit
             // Column to Content shows them, so the window narrows only the widths a fit did not
-            // measure, such as a preset's own while Auto-expand Columns is off.
+            // measure, such as a preset's own while Auto-Expand Columns is off.
             const fitted = Math.min(px, parseFloat(String(col.dataset.fittedWidth || "0")) || 0);
             const floor = Math.max(heading, fitted);
             const scaled = Math.max(scaleAutoWidth(px, windowWidth, parseFloat(String(col.dataset.headerWidth || "0")) || 0), floor);

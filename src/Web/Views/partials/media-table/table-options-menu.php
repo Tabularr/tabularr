@@ -129,7 +129,7 @@ $rowStyleTips = [
         </div>
         <div class="menu-item table-options-row table-options-row--stepper" data-tooltip="Applies the next time a title folder opens.">
             <span class="menu-item-slot" aria-hidden="true"></span>
-            <span id="table-options-depth-label" class="table-options-label">Title Folder Auto-expand Depth</span>
+            <span id="table-options-depth-label" class="table-options-label">Title Folder Auto-Expand Depth</span>
             <span class="table-options-stepper">
                 <button type="button" class="table-options-step" data-action="table-options.step-depth"
                         data-step="-1" aria-label="Decrease depth">−</button>
@@ -245,7 +245,7 @@ $rowStyleTips = [
                                data-default="<?= $default('ui.table_auto_expand_columns') ?>"
                                data-wrapper-attribute="data-auto-expand-columns"
                                data-refresh-table="1"<?= $autoExpandColumns ? ' checked' : '' ?>>
-                        <span>Auto-expand Columns</span>
+                        <span>Auto-Expand Columns</span>
                     </label>
                     <label class="menu-item table-options-row" data-tooltip="Pinned columns stay in place while the table scrolls sideways.">
                         <input type="checkbox" data-action-change="table-options.save-flag"

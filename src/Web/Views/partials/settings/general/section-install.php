@@ -5,6 +5,7 @@ use App\Web\Config\Icon;
 use App\Web\Config\SettingsDestination;
 use App\Web\Presenters\AppLink;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\SettingsDropdown;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -53,7 +54,7 @@ $channelChoices = is_array($channelChoices ?? null) ? array_values($channelChoic
             </div>
             <div class="settings-row-value">
                 <div id="updates-channel"
-                     data-combo="<?= ViewEscape::jsonAttribute(['name' => 'updates.channel', 'options' => $channelChoices, 'value' => Cast::toString($val('updates.channel') ?? $def('updates.channel')), 'ariaLabel' => 'Update Channel']) ?>"></div>
+                     data-combo="<?= SettingsDropdown::attribute(['name' => 'updates.channel', 'options' => $channelChoices, 'value' => Cast::toString($val('updates.channel') ?? $def('updates.channel')), 'ariaLabel' => 'Update Channel']) ?>"></div>
             </div>
         </div>
         <?php endif; ?>

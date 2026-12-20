@@ -6,6 +6,7 @@ use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\OptionLines;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\SettingsDropdown;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -47,7 +48,7 @@ use App\Web\Presenters\ViewEscape;
             </div>
             <div class="settings-row-value">
                 <div id="authentication_method"
-                     data-combo="<?= ViewEscape::jsonAttribute($methodComboConfig) ?>"></div>
+                     data-combo="<?= SettingsDropdown::attribute($methodComboConfig, 'security_authentication_method') ?>"></div>
             </div>
         </div>
 

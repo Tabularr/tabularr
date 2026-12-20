@@ -1409,7 +1409,7 @@ A field carries two kinds of text, and they differ in what they talk about.
 
 | Text | What it says | Example | Where it sits |
 |---|---|---|---|
-| Description | What the field does, or what each option means, which [Option lines](#option-lines) puts on a line per option. Its wording follows CODING_STANDARDS "Prose — text the user reads". | "Read only prevents file changes under this path." | Under the label |
+| Description | What the field does. What each option of a dropdown means is said in its open menu, under each option's name, and [Option lines](#option-lines) puts it on a line per option for a choice that is no dropdown. Its wording follows CODING_STANDARDS "Prose — text the user reads". | "Read only prevents file changes under this path." | Under the label |
 | Value hint | Something about the value in the control: its format, its stored state, a limit on editing it, a live readout, or an error. | "A key is saved. Leave this blank to keep it." | Under the control |
 
 A row may carry both, each in its own place. What a blank value does is part of the
@@ -1535,7 +1535,12 @@ do, and on the media toolbar the box's fill takes `--accent-highlight-wash` of t
 as well, the amount the top bar's current page takes. `setMark()` draws the same with a badge after the value, for a state no option names, as
 the toolbar's Columns does while the preset has unsaved changes. An option's `badge` says what it is,
 as Removes Tracks on a track preset, and its `mark` draws a state of the moment before it, as Modified
-in Edit Tracks. `searchable` gives the list a
+in Edit Tracks. A Settings dropdown passes `defaultValues`, which `SettingsDropdown` reads from
+SettingsRegistry, and the option it names shows a Default badge in place of its own, because an
+option shows one badge, so Recommended stays only on an option Tabularr recommends that is not the
+default. Such a dropdown draws a described option's badge at the end of its name's line, in a
+`combobox-option__name-line`, so the description under the name keeps the menu's whole width, while
+every other menu keeps its badges at the end of the row. `searchable` gives the list a
 search box, and `searchAbove` shows it only while the list holds more options than that, which
 is 10 for a list of the user's presets. An option's `group` puts it under a heading, as the
 builders' lists put hidden presets under Hidden, and `outsideAll` keeps a multi-select that
@@ -2412,7 +2417,8 @@ that it lists only its first videos, so a status note that says how an action we
 | Widget | Carries | Usual length | Markup source |
 |---|---|---|---|
 | Description | What a field does, under its label | One or two sentences, or more when the reader needs them | The layouts of [Where a field's text goes](#where-a-fields-text-goes) |
-| Option lines | What each option of a field does | A sentence per option | `OptionLines` |
+| Option description | What each option of a dropdown does, under its name in the open menu, on every option or on none | A short sentence that leads with the effect | An option's `description` in the combobox config |
+| Option lines | What each option of a choice that is no dropdown does | A sentence per option | `OptionLines` |
 | Value hint | Something about the value in the control | One or two sentences, or more when the reader needs them | The layouts of [Where a field's text goes](#where-a-fields-text-goes) |
 | Placeholder | What to write in a field, or what a blank one does | A few words, or a sentence | `placeholder` |
 | Control hover | What a control or one option of a menu does, where its row has no description slot | Up to `HelpIcon::MAX_HOVER_LENGTH`, 100 characters. A longer text becomes a help icon or visible text, with its words kept | `data-tooltip` on the label that holds the control, on the box around a label and its field, or on the option |
@@ -3952,8 +3958,11 @@ parts it from the description, and no space parts it from its caveat.
 ### Option lines
 
 Stylesheet `option-lines.css`, and one markup source, `App\Web\Presenters\OptionLines`. A
-description that explains two or more options gives each option a bullet, under an optional
-lead sentence that says what the field does. A bullet opens with the
+description that explains two or more options of a choice that is no dropdown, such as a
+segmented control or a choice in a dialog, gives each option a bullet, under an optional lead
+sentence that says what the field does. A dropdown on a Settings page says what each option does
+in its open menu instead, under the option's name, because a person then reads it at the moment of
+choosing. A bullet opens with the
 option's name, an `option-name`, and the bullet sets the name to the right of the row's bold
 title, so the two are told apart. It sits inside a `settings-row-desc`, a `modal-form-desc`, an
 `option-row-desc`, or a hint, takes that text's size and color, and writes only phrasing

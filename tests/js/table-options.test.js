@@ -62,7 +62,7 @@ const markup = `
                     data-refresh-table="0"><span>Tree Guide Lines</span></label>
                 <label><input id="auto-expand" type="checkbox" checked data-action-change="table-options.save-flag"
                     data-setting-key="ui.table_auto_expand_columns" data-default="0" data-wrapper-attribute="data-auto-expand-columns"
-                    data-refresh-table="1"><span>Auto-expand Columns</span></label>
+                    data-refresh-table="1"><span>Auto-Expand Columns</span></label>
                 <label><input id="thin-scrollbars" type="checkbox" checked data-action-change="table-options.save-flag"
                     data-setting-key="ui.table_thin_scrollbars" data-default="1" data-wrapper-attribute="data-table-thin-scrollbars"
                     data-refresh-table="0"><span>Slim Table Scrollbars</span></label>
@@ -115,7 +115,7 @@ describe('setting controls', () => {
         await flush();
         expect(el('auto-expand').checked).toBe(true);
         expect(el('media-table-wrapper').getAttribute('data-auto-expand-columns')).toBe('1');
-        expect(toast.error).toHaveBeenCalledWith('Could not save Auto-expand Columns.');
+        expect(toast.error).toHaveBeenCalledWith('Could not save Auto-Expand Columns.');
     });
 
     it('refreshes the table only after the saved flag succeeds', async () => {
@@ -413,7 +413,7 @@ describe('reset', () => {
         expect(el('table-options-reset').disabled).toBe(true);
     });
 
-    it('turns Auto-expand Columns back on, its default, when it was stored off', async () => {
+    it('turns Auto-Expand Columns back on, its default, when it was stored off', async () => {
         el('auto-expand').dataset.default = '1';
         el('auto-expand').checked = false;
         el('media-table-wrapper').setAttribute('data-auto-expand-columns', '0');

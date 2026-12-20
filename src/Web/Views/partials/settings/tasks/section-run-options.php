@@ -5,6 +5,7 @@ use App\Config\Cli\FinishedOutput;
 use App\Core\Utils\Cast;
 use App\Tasks\Execution\Models\MasterOptions;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\SettingsDropdown;
 use App\Web\Presenters\SettingsUnitChip;
 use App\Web\Presenters\TaskOptionValues;
 use App\Web\Presenters\ViewEscape;
@@ -78,7 +79,7 @@ use App\Web\Presenters\ViewEscape;
                 <?php include __DIR__ . '/task-option-values.php'; ?>
             </div>
             <div class="settings-row-value">
-                <div data-combo="<?= ViewEscape::jsonAttribute([
+                <div data-combo="<?= SettingsDropdown::attribute([
                         "name" => "tasks.default_finished_output",
                         "options" => FinishedOutput::CHOICES,
                         "value" => $finishedOutput->value,
@@ -141,7 +142,7 @@ use App\Web\Presenters\ViewEscape;
                 <span class="settings-row-desc">A hard-linked file has more than one name, such as the copy a download client seeds, and an edit made in place changes the file under every name. Edit a Copy gives the file its own copy first, so the other names keep the original. A Windows host reading a Samba share cannot see hard links, so those files are edited in place.</span>
             </div>
             <div class="settings-row-value">
-                <div data-combo="<?= ViewEscape::jsonAttribute([
+                <div data-combo="<?= SettingsDropdown::attribute([
                         "name" => "tasks.hard_link_policy",
                         "options" => [
                                 ["value" => "copy", "label" => "Edit a Copy"],

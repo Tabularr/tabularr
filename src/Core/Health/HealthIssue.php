@@ -36,6 +36,11 @@ final readonly class HealthIssue
      * @param list<string> $commands Shell commands the fix runs, one per line, which Settings,
      *                             Status shows under the message for copying.
      * @param HealthAction|null $button What the user can do about it there, or null.
+     * @param string       $helpTitle  The title of the row's help, a noun phrase in title case.
+     * @param list<string> $help       What a person may ask about the issue, such as what fails
+     *                             until it clears, one sentence per line, which Settings, Status
+     *                             opens from a help icon after the message, so the message holds
+     *                             only the fault. Empty for none.
      */
     public function __construct(
         public string         $key,
@@ -48,6 +53,8 @@ final readonly class HealthIssue
         public string         $fingerprint = '',
         public array          $commands = [],
         public ?HealthAction  $button = null,
+        public string         $helpTitle = '',
+        public array          $help = [],
     ) {}
 
     /**

@@ -511,7 +511,7 @@ final class SettingsSearchIndex
                     'keys' => $keys,
                     'section' => self::landingSection(self::openingTag($row), $sectionId),
                     'label' => $label,
-                    'description' => self::firstText($row, self::ROW_DESCRIPTION),
+                    'description' => trim(self::firstText($row, self::ROW_DESCRIPTION) . ' ' . self::optionDescriptionsOf($row)),
                     'unit' => preg_match('/SettingsUnitChip::html\(\'([a-z%\/ ]*)\'/i', $row, $unit) === 1
                         ? $unit[1]
                         : '',
@@ -570,6 +570,39 @@ final class SettingsSearchIndex
         }
 
         return $options;
+    }
+
+    /**
+     * The descriptions the options of a row's dropdown show in its open menu, each after its
+     * option's name, as in "Brackets writes [TBv1].", so the search finds a row by the words a menu
+     * says about its options as it finds it by its description, and the text reads as the option
+     * lines under the row read before. A description is read when it is a single-quoted literal,
+     * the app's name or initials, or a concatenation of them, and one built from anything else,
+     * such as what Automatic picks on this computer, reads as nothing.
+     */
+    private static function optionDescriptionsOf(string $row): string
+    {
+        if (preg_match_all('~data-combo="<\?=(.*?)\?>"~s', $row, $combos) === false) {
+            return '';
+        }
+        $label = '["\']label["\']\s*=>\s*(?:"((?:[^"\\\\]|\\\\.)*)"|\'((?:[^\'\\\\]|\\\\.)*)\')\s*,\s*';
+        $description = '["\']description["\']\s*=>\s*((?:\'(?:[^\'\\\\]|\\\\.)*\'|AppVersion::(?:NAME|INITIALS)\b|\s*\.\s*)+)(?=\s*[,\]])';
+        $texts = [];
+        foreach ($combos[1] as $combo) {
+            preg_match_all('~' . $label . $description . '~s', $combo, $options, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL);
+            foreach ($options as $option) {
+                $pieces = self::literalPieces((string) $option[3]);
+                if ($pieces === null) {
+                    continue;
+                }
+                $text = implode('', array_column($pieces, 'text'));
+                // The effect reads on from the name, so its opening verb takes a small letter.
+                $text = preg_match('/^[A-Z][a-z]+\s/', $text) === 1 && !str_starts_with($text, AppVersion::NAME . ' ') ? lcfirst($text) : $text;
+                $texts[] = stripslashes((string) ($option[1] ?? $option[2])) . ' ' . $text;
+            }
+        }
+
+        return implode(' ', $texts);
     }
 
     /** An enum case's value or a class constant, or null when it names neither a string nor a number. */

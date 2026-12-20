@@ -2,8 +2,8 @@
 declare(strict_types=1);
 
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\SettingsDropdown;
 use App\Web\Presenters\ToggleSwitch;
-use App\Web\Presenters\ViewEscape;
 
 /**
  * Metadata Providers section of the Metadata settings page: the language and the country that
@@ -35,7 +35,7 @@ $country = is_array($metadata_country_choice ?? null) ? $metadata_country_choice
                 </span>
             </div>
             <div class="settings-row-value settings-row-value--stack">
-                <div id="metadata-provider-language" data-combo="<?= ViewEscape::jsonAttribute([
+                <div id="metadata-provider-language" data-combo="<?= SettingsDropdown::attribute([
                     'name'       => 'metadata.provider_language',
                     'options'    => $language['options'],
                     'value'      => $language['value'],
@@ -53,7 +53,7 @@ $country = is_array($metadata_country_choice ?? null) ? $metadata_country_choice
                 </span>
             </div>
             <div class="settings-row-value settings-row-value--stack">
-                <div id="metadata-certification-country" data-combo="<?= ViewEscape::jsonAttribute([
+                <div id="metadata-certification-country" data-combo="<?= SettingsDropdown::attribute([
                     'name'       => 'metadata.certification_country',
                     'options'    => $country['options'],
                     'value'      => $country['value'],

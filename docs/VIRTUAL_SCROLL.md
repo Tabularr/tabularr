@@ -237,7 +237,7 @@ row arrives present and unchanged, so no block waits on a share. Check Files on 
 ## Column widths
 
 The grid draws each column where its header cell stands, and the header's `col` widths are what
-`app/table-layout` sets. The fits below run only while Auto-expand Columns
+`app/table-layout` sets. The fits below run only while Auto-Expand Columns
 (`ui.table_auto_expand_columns`, on by default) is on, and while it is off every column keeps the
 width its column preset sets, and an Auto column the width it opens at. That is the width of its
 level in `MediaColumnReferenceCatalog`, or the narrower one `openingWidth()` gives a field of short

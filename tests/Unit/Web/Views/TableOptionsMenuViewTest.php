@@ -147,7 +147,7 @@ final class TableOptionsMenuViewTest extends TestCase
             self::assertStringNotContainsString($action, $display, $action);
         }
         self::assertMatchesRegularExpression(
-            '/<span>Grid Lines<\/span>.*?<span>Auto-expand Columns<\/span>.*?<span>Slim Table Scrollbars<\/span>.*?<span>Check Files on Disk<\/span>/s',
+            '/<span>Grid Lines<\/span>.*?<span>Auto-Expand Columns<\/span>.*?<span>Slim Table Scrollbars<\/span>.*?<span>Check Files on Disk<\/span>/s',
             $display,
         );
     }

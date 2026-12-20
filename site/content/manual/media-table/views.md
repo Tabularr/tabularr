@@ -92,7 +92,7 @@ A value a [style](styles.md) marks keeps the style's look under each of them. Fi
 
 ![The Media Table in *Tree View*, with a library open on its title folders and one title open on its season's files](shot:table-tree "Tree View. A library opens on its title folders, and each loads its own when you expand it."){.narrow}
 
-In *Tree View*, double-clicking a folder makes it the table's new root. With *Double Click Navigates into Folder* off, under *Display* in the table options, a double click expands or collapses the folder instead. *Title Folder Auto-expand Depth* sets how many levels of a title folder open along with it, and 0 opens none.
+In *Tree View*, double-clicking a folder makes it the table's new root. With *Double Click Navigates into Folder* off, under *Display* in the table options, a double click expands or collapses the folder instead. *Title Folder Auto-Expand Depth* sets how many levels of a title folder open along with it, and 0 opens none.
 
 *Expand All* in the table options opens every folder of the tree, and *Expand All* in a folder's right-click menu opens that folder and every folder inside it. The folders open from the top down until the rows reach {setting:ui.tree_expand_all_rows}, which is 5,000 rows unless you raise it to 10,000, 25,000, or 50,000 in the *Tree View* group of the table options or on {page:Settings.MediaTable}. A higher limit opens more folders and takes longer, because the rows arrive in parts of 5,000, one after another. While the parts arrive, a message shows how many rows are open, and Escape, the message's *Stop* button, or *Collapse All* stops the expansion and keeps the rows that arrived. At the limit, the expansion stops at the first folder that would pass it and says so. A folder that holds more than 5,000 files of its own never opens this way. *Folder View* lists every file with no such limit. *Collapse All* closes every folder.
 
@@ -222,11 +222,11 @@ The table options button at the left end of the header row opens a menu of group
 | Group | Holds |
 |---|---|
 | *Selection* | The selection tools in the table above |
-| *Tree View* | *Expand All* and *Collapse All*, *Expand All Row Limit*, and *Title Folder Auto-expand Depth*. The last two each have a minus and a plus button that step through their choices. The group shows in *Tree View* |
+| *Tree View* | *Expand All* and *Collapse All*, *Expand All Row Limit*, and *Title Folder Auto-Expand Depth*. The last two each have a minus and a plus button that step through their choices. The group shows in *Tree View* |
 | *Folder View* | *Expand All*, *Collapse All*, and {setting:ui.folder_values}. The group shows in *Folder View* |
 | *Column Widths* | *Fit All Columns to Content* |
 | *Columns* | *Show Comparison Columns* while a filter compares two fields, and *Show Current Values* while the table shows a task's results, as [Columns](columns.md#columns-the-table-adds-for-a-moment) describes |
-| *Display* | The settings that change how the table looks: *Folder Row Style*, *Tree Guide Lines*, *Grid Lines*, *Auto-expand Columns*, *Pinned Columns*, *Slim Table Scrollbars*, *Natural Sorting*, *Check Files on Disk*, and *Double Click Navigates into Folder* |
+| *Display* | The settings that change how the table looks: *Folder Row Style*, *Tree Guide Lines*, *Grid Lines*, *Auto-Expand Columns*, *Pinned Columns*, *Slim Table Scrollbars*, *Natural Sorting*, *Check Files on Disk*, and *Double Click Navigates into Folder* |
 
 Point at *Display* or press the Right Arrow on it to open it, and the Left Arrow goes back. In *Posters View* the menu also holds *Poster Size*.
 

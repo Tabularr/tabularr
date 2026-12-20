@@ -78,7 +78,7 @@ final class ExtensionGroupUsageFinderTest extends TestCase
         ]);
 
         self::assertSame(
-            [NameMark::fromStars('*Exclude Extensions* under *Indexing Scope*'), NameMark::fromStars('*Exclude Extensions* under *Metadata Enrichment*'), NameMark::fromStars('*Only These Extensions* under *Metadata Enrichment*')],
+            [NameMark::fromStars('*Exclude Extensions* under *Indexing Scope*'), NameMark::fromStars('*Exclude Extensions* under *MediaInfo and Matching*'), NameMark::fromStars('*Only These Extensions* under *MediaInfo and Matching*')],
             $this->finder->describeUsage('video'),
         );
     }

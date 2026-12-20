@@ -55,6 +55,11 @@
  * the `<select>` the combobox stands in for. A combobox with a `name` needs none, because its
  * hidden input's own `change` bubbles through the container.
  *
+ * `defaultValues` names the default of the setting a Settings dropdown stands for, as SettingsRegistry
+ * holds it, and each option it names shows a Default badge in place of its own, because an option
+ * shows one badge. It also marks the dropdown as a setting's, whose described options draw their
+ * badge on the line of their name, so the description keeps the menu's whole width.
+ *
  * `emptyMessageHtml` is what the menu says while the list holds no options at all, such as
  * where to add the first one, because an empty strip reads as a list that failed to load. The
  * caller escapes it and may mark a name in it. A filter that matches nothing says No matches.
@@ -153,6 +158,7 @@ function headerBoundary(wrapper) {
  *   searchAbove?: number,
  *   searchPlaceholder?: string,
  *   emptyMessageHtml?: string,
+ *   defaultValues?: string[] | null,
  *   note?: ComboboxNote | null,
  *   changeEvent?: boolean,
  *   form?: string,
@@ -484,12 +490,15 @@ export function createComboBox(config) {
         searchAbove = 0,
         searchPlaceholder = "Search",
         emptyMessageHtml = "",
+        defaultValues = null,
         note = null,
         changeEvent = false,
         form = "",
     } = config;
 
     const isMulti = Boolean(multiSelect);
+    // The values the setting's default names, or null for a dropdown that stands for no setting.
+    const settingDefaults = Array.isArray(defaultValues) ? defaultValues.map(String) : null;
     const hasCheckmark = Boolean(checkmark) || isMulti;
     const separatorValues = Array.isArray(separators) ? separators.slice() : [];
     const sentinelClearValue = String(clearValue || "");
@@ -886,9 +895,14 @@ export function createComboBox(config) {
         const optionHintHtml = opt.hint
             ? `<span class="menu-item-meta menu-item-meta--value"${valueTitleHtml(opt.hint)} data-option-hint>${escapeHtml(opt.hint)}</span>`
             : "";
-        const optionBadgeHtml = opt.badge
-            ? badgeHtml(opt.badge, {small: true, tone: opt.badgeTone, extra: "combobox-option__badge"})
-            : "";
+        // The setting's default shows Default in place of the option's own badge, because an
+        // option shows one badge.
+        const isSettingDefault = settingDefaults !== null && settingDefaults.includes(opt.value);
+        const optionBadgeHtml = isSettingDefault
+            ? badgeHtml("Default", {small: true, extra: "combobox-option__badge"})
+            : opt.badge
+                ? badgeHtml(opt.badge, {small: true, tone: opt.badgeTone, extra: "combobox-option__badge"})
+                : "";
 
         const iconHtml = typeof opt.icon === "string"
             ? `<i class="${escapeHtml(opt.icon)} menu-item-icon"${opt.iconTitle ? ` data-tooltip="${escapeHtml(opt.iconTitle)}"` : ""} aria-hidden="true"></i>`
@@ -917,6 +931,12 @@ export function createComboBox(config) {
         const descriptionHtml = descriptionShown
             ? `<span class="menu-item-description">${escapeHtml(String(opt.description))}</span>`
             : "";
+        // A setting's described option draws its badge on its name's line, so the badge takes no
+        // column the height of the option and the description keeps the menu's whole width.
+        const badgeOnNameLine = descriptionShown && settingDefaults !== null && optionBadgeHtml !== "";
+        const labelHtml = badgeOnNameLine
+            ? `<span class="combobox-option__name-line">${nameHtml(opt.label)}${optionBadgeHtml}</span>${descriptionHtml}`
+            : `${nameHtml(opt.label)}${descriptionHtml}`;
 
         // An unavailable choice. `disabled` on the real <button> does the work, because a
         // disabled button dispatches no click, and the attribute and aria-disabled carry it
@@ -926,7 +946,7 @@ export function createComboBox(config) {
         const isDisabled = Boolean(opt.disabled) && !isParent;
         const disabledAttrs = isDisabled ? ' disabled aria-disabled="true"' : "";
 
-        return `<button class="menu-item combobox-option${parentClass}${described}${sel}${hl}${parentActive}${optClass}" type="button" data-value="${escapeHtml(opt.value)}"${tooltipAttr}${parentAttrs}${disabledAttrs} role="option"${sel ? ' aria-selected="true"' : ' aria-selected="false"'}>${checkHtml}${iconHtml}<span class="menu-item-label">${nameHtml(opt.label)}${descriptionHtml}</span>${optionHintHtml}${optionMarkHtml}${optionBadgeHtml}${arrowHtml}</button>`;
+        return `<button class="menu-item combobox-option${parentClass}${described}${sel}${hl}${parentActive}${optClass}" type="button" data-value="${escapeHtml(opt.value)}"${tooltipAttr}${parentAttrs}${disabledAttrs} role="option"${sel ? ' aria-selected="true"' : ' aria-selected="false"'}>${checkHtml}${iconHtml}<span class="menu-item-label">${labelHtml}</span>${optionHintHtml}${optionMarkHtml}${badgeOnNameLine ? "" : optionBadgeHtml}${arrowHtml}</button>`;
     }
 
     /**
@@ -2404,7 +2424,8 @@ export function initComboboxAuto() {
             : ((/** @type {HTMLElement} */ (el)).getAttribute("data-combo") || "{}");
         /** @type {{
          *   name?: string,
-         *   options?: Array<{value: string, label: string, optClass?: string, badge?: string, icon?: string | ComboboxImageIcon, iconTitle?: string, title?: string}>,
+         *   options?: Array<{value: string, label: string, optClass?: string, badge?: string, icon?: string | ComboboxImageIcon, iconTitle?: string, title?: string, description?: string}>,
+         *   defaultValues?: string[],
          *   value?: string | string[],
          *   className?: string,
          *   multiSelect?: boolean,
@@ -2466,6 +2487,7 @@ export function initComboboxAuto() {
             searchAbove: cfg.searchAbove || 0,
             searchPlaceholder: cfg.searchPlaceholder || "Search",
             note: cfg.note || null,
+            defaultValues: Array.isArray(cfg.defaultValues) ? cfg.defaultValues : null,
             changeEvent: cfg.changeEvent || false,
             disabled: cfg.disabled || false,
             form: cfg.form || "",

@@ -121,7 +121,7 @@ A bar's *Bar Form* is one of six, and the *Show As* popover says under the choic
 | *Before Number* | A bar in the style's color in front of the number |
 | *Behind Number* | A soft fill of the style's color in a box behind the number |
 | *Tint Behind Number* | A light tint in a box behind the number, with a line of the style's full color along the bottom of the box |
-| *Under Number* | A thin bar in the style's full color under the number, which keeps the row's own text color. In a column narrower than the bar, the bar is as wide as the cell, so no part of it is cut off. A *File Size* column whose width is *Auto* is at least 120 pixels wide, and its bars are as long as the column less a small gap at its end. Another column whose width is *Auto*, such as *Overall Bit Rate*, fits its widest number while *Auto-expand Columns* is on, and its bars are then as wide as that number |
+| *Under Number* | A thin bar in the style's full color under the number, which keeps the row's own text color. In a column narrower than the bar, the bar is as wide as the cell, so no part of it is cut off. A *File Size* column whose width is *Auto* is at least 120 pixels wide, and its bars are as long as the column less a small gap at its end. Another column whose width is *Auto*, such as *Overall Bit Rate*, fits its widest number while *Auto-Expand Columns* is on, and its bars are then as wide as that number |
 | *Wide Under Number* | The same thin bar across the whole width of the cell, so a small value still shows a bar you can see |
 | *Above Number* | A thin bar in the style's full color above the number, as wide as *Under Number* is |
 
