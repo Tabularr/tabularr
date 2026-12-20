@@ -88,12 +88,15 @@ final class StyleWhenQueryBuilderTest extends TestCase
     #[DataProvider('comparisons')]
     public function testAComparisonOfTwoRollupsGroupsEachOnce(string $operator, array $percent): void
     {
-        $plan = $this->plan([['values' => [], 'compare_to' => ['source' => 'calc_title', 'field' => 'item_count']] + $percent + self::rule('calc_title', 'file_count', $operator, '')]);
+        $rules = [['values' => [], 'compare_to' => ['source' => 'calc_title', 'field' => 'item_count']] + $percent + self::rule('calc_title', 'file_count', $operator, '')];
+        $plan = $this->plan($rules);
         $groups = array_values(array_filter($plan, static fn(string $step): bool => str_starts_with($step, 'MATERIALIZE') && !str_ends_with($step, ' calc_page')));
         sort($groups);
 
         self::assertSame(['MATERIALIZE calc_page_title_files', 'MATERIALIZE calc_page_title_items'], $groups);
-        self::assertSame([], array_filter($plan, static fn(string $step): bool => str_starts_with($step, 'CORRELATED')));
+        self::assertSame([], $this->repeatedForEachFile($rules));
+        // The lines of the page's titles and their episodes are searched by key, not read for the whole library.
+        self::assertSame([], array_values(array_filter($plan, static fn(string $step): bool => str_starts_with($step, 'SCAN _sk_'))));
     }
 
     public function testARollupCountsEveryFileOfATitleThePageHoldsOneFileOf(): void
@@ -146,6 +149,30 @@ final class StyleWhenQueryBuilderTest extends TestCase
             static fn(array $row): string => RowCast::string($row['detail'] ?? null),
             $this->rows('EXPLAIN QUERY PLAN ', $rules, [1, 2, 3]),
         );
+    }
+
+    /**
+     * The correlated steps outside a rollup, which SQLite runs again for each file of the page. One
+     * inside a rollup runs while the rollup is built once, such as the search of a line's own episodes
+     * that tells its identity.
+     *
+     * @param list<array<string, mixed>> $rules
+     * @return list<string>
+     */
+    private function repeatedForEachFile(array $rules): array
+    {
+        $inRollup = [];
+        $repeated = [];
+        foreach ($this->rows('EXPLAIN QUERY PLAN ', $rules, [1, 2, 3]) as $row) {
+            $step = RowCast::string($row['detail'] ?? null);
+            $inside = str_starts_with($step, 'MATERIALIZE calc_page_') || ($inRollup[RowCast::int($row['parent'] ?? null)] ?? false);
+            $inRollup[RowCast::int($row['id'] ?? null)] = $inside;
+            if (!$inside && str_starts_with($step, 'CORRELATED')) {
+                $repeated[] = $step;
+            }
+        }
+
+        return $repeated;
     }
 
     /**
