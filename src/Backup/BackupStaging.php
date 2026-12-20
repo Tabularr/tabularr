@@ -112,7 +112,9 @@ final readonly class BackupStaging
                     )->withCategory(LogCategory::forClass(self::class));
                 }
 
-                return Result::runtimeFailure('Failed to decompress backup: ' . LogText::path($backupPath))->withCategory(LogCategory::forClass(self::class));
+                return Result::runtimeFailure(
+                    LogText::name(basename($backupPath)) . ' was not restored, because it could not be unpacked. The file may be damaged or incomplete. Nothing was changed.',
+                )->withCategory(LogCategory::forClass(self::class));
             }
 
             return Result::success('Backup expanded for restore.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));

@@ -324,7 +324,10 @@ rows ffprobe wrote stay empty. The partial index `idx_mediainfo_general_tracks_f
 the rows stamped `0`, which are the files Read Detailed MediaInfo has left to read and the files
 `DetailedMediaInfoCheck` asks about.
 
-A task that renames or replaces a file gives the file a new row, and `OutputFileReconciler` has
-that row read at the level the old row had, so a file whose MediaInfo was read in detail is
-read in detail again and never goes back to a fast read because a task acted on it. A file
-that changes outside Tabularr is a new file to the next scan, which reads it at the scan's level.
+A task that renames, moves, or replaces a file gives the file a new row. A rename or a move
+changes nothing inside the file, so `OutputFileReconciler` gives the new row the MediaInfo the
+old row had, level included, while the file still has the size and the modified time that
+MediaInfo was read at. Otherwise it has the new row read at the level the old row had, so a file
+whose MediaInfo was read in detail is read in detail again and never goes back to a fast read
+because a task acted on it. A file that changes outside Tabularr is a new file to the next scan,
+which reads it at the scan's level.

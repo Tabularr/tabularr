@@ -850,7 +850,8 @@ applies to the worker before the task runs, to `bin/run.php` before a batch task
 to `bin/library-scan.php` before the scan it starts, which takes the limit of the scan task it
 runs as, because no install's php.ini sets a limit for a command line run.
 A task that declares none gets `SettingsRegistry::TASK_WORKER_MEMORY_LIMIT_DEFAULT_MB`, not
-the CLI php.ini's limit, which is often 128 MB. The Caddyfile's `memory_limit`
+the CLI php.ini's limit, which is often 128 MB. A worker takes that default before it reads its
+job, because the plan of a move of 50,000 files does not fit in 128 MB. The Caddyfile's `memory_limit`
 reaches only the web workers. A scan logs its memory at each phase boundary on the
 `ScanMemory` channel at info, so an out-of-memory failure names the phase that held the heap.
 

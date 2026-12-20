@@ -146,12 +146,11 @@ $when = static function (string $utc) use ($dateFormatter): string {
                 <div class="field">
                     <label>Backup's Configuration File</label>
                     <span class="field-help">
-                        The backup's libraries, connections, path mappings, and preferences
-                        replace the ones in this machine's <code>config.json</code>, which keeps its
-                        own folders, tool paths, server, and security settings. The backup's whole
-                        file differs, and a copy is saved as
+                        The backup's path mappings and preferences replace the ones in this machine's
+                        <code>config.json</code>, which keeps its own folders, tool paths, server, and
+                        security settings. The backup's whole file differs, and a copy is saved as
                         <code><?= ViewEscape::shownPath($outcome->configRecoveredPath) ?></code>. It holds
-                        every API key, so delete it once you no longer need it.
+                        secret keys, so delete it once you no longer need it.
                     </span>
                 </div>
             <?php endif; ?>

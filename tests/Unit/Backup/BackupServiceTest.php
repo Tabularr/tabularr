@@ -2125,7 +2125,7 @@ final class BackupServiceTest extends TestCase
         $result = $this->createServiceWithSettings([], $this->backupDir, $livePath)->restoreBackup($backupId);
 
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString('decompress', $result->getMessage());
+        self::assertStringContainsString('could not be unpacked', $result->getMessage());
         self::assertSame('stale live db bytes', (string) file_get_contents($livePath));
         $this->assertNoScratchFilesLeftBehind();
     }
@@ -3777,7 +3777,7 @@ final class BackupServiceTest extends TestCase
         $message = match ($problem) {
             'old' => 'The backup is at schema v80, and this version of Tabularr updates databases from schema v81 onward. Choose a backup taken at v81 or newer.',
             'new' => 'The backup was made by a newer version of Tabularr, at schema v9999, and this version reads schemas up to v' . SchemaMigrator::SCHEMA_VERSION . '. Update Tabularr before you restore it.',
-            default => 'Failed to decompress backup: ' . PathNormalizer::forDisplay($archive),
+            default => basename($archive) . ' was not restored, because it could not be unpacked. The file may be damaged or incomplete. Nothing was changed.',
         };
         self::assertSame([true, $message, 'original', true, [], 1], [
             $result->isFailure(), $result->getMessage(), file_get_contents($livePath), is_file($archive),

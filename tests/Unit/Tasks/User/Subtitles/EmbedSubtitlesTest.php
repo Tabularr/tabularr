@@ -1028,6 +1028,39 @@ final class EmbedSubtitlesTest extends TestCase
         ], self::detailTexts($outcome));
     }
 
+    /**
+     * A file the video already carries beside one that cannot be embedded counts both, because the
+     * run left the second one out for a cause a person can mend. With languages named, the reason is
+     * the one the files of those languages give.
+     *
+     * @param list<string> $languages
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith([[], '2 subtitle files beside the video were not embedded, for 2 different reasons', true])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['en'], 'The video already carries every subtitle this run would embed', false])]
+    public function testACarriedFileDoesNotHideOneThatCannotBeEmbedded(array $languages, string $summary, bool $blocked): void
+    {
+        $this->videoTextTracks = [new MediaInfoText(format: 'UTF-8', codecId: 'S_TEXT/UTF8', elementCount: 3, title: 'English', language: 'en', forced: false)];
+
+        $run = $this->embedRun(['keep_subtitle_files' => true, 'subtitle_extensions' => ['srt', 'idx'], 'languages' => $languages], ['Movie.en.srt', 'Movie.fr.idx'], contents: ['Movie.en.srt' => self::THREE_CUES]);
+
+        $outcome = self::outcome($run['result']);
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame($summary, $outcome->report?->summary);
+        self::assertSame($blocked, \App\Tasks\Batch\Results\BlockedReasons::contain(EmbedSubtitles::class, $summary));
+        self::assertSame(
+            ['Already embedded: Movie.en.srt', ...($blocked ? ['Movie.fr.idx has no .sub file of the same name beside it.'] : [])],
+            self::detailTexts($outcome),
+        );
+    }
+
+    /** An MP4 whose only subtitle file is a text file in another language is not told that it takes text alone. */
+    public function testAnMp4WhoseTextFileIsInAnotherLanguageNamesTheLanguage(): void
+    {
+        $run = $this->embedRun(['convert_to_mkv' => false, 'subtitle_extensions' => ['srt'], 'languages' => ['en']], ['Movie.fr.srt'], 'mp4');
+
+        self::assertSame('No subtitle file beside the video is named for en. The language goes in the name, such as Movie.en.srt', self::outcome($run['result'])->report?->summary);
+    }
+
     /** Files left for different causes count the files and the causes, with a line for each file. */
     public function testAVideoWhoseFilesAreLeftForDifferentCausesCountsThem(): void
     {

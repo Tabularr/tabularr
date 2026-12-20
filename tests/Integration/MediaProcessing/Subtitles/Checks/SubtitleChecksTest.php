@@ -147,6 +147,26 @@ final class SubtitleChecksTest extends TestCase
         );
     }
 
+    /** The page holds a file when a row names it, or names a subtitle of the same media item, checked or not. */
+    public function testThePageHoldsTheFilesOfTheItemsItLists(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+        $subtitle = $this->subtitle('Show - S01E01.en.srt', self::cues('Hello'));
+        $ask = fn(int ...$files): mixed => $this->checks()->holdsAnyOf(array_values($files))->getValue();
+        self::assertFalse($ask($video, $subtitle), 'The page holds nothing yet.');
+
+        $arrival = $this->arrive($subtitle);
+        $this->itemId = $this->itemOfAnotherTitle();
+        $other = $this->video('Other.mkv', 'video two');
+
+        self::assertTrue($ask($subtitle));
+        self::assertTrue($ask($other, $video), 'The video of a listed subtitle changes what its row shows.');
+        self::assertFalse($ask($other));
+        $this->markRow($arrival);
+        self::assertTrue($ask($video), 'A checked row can wait again.');
+        self::assertFalse($ask());
+    }
+
     public function testANewSubtitleWaitsForACheck(): void
     {
         $this->video('Show - S01E01.mkv', 'video one');

@@ -18,10 +18,12 @@ use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackProvider;
 use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
 use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Batch\Results\BlockedReasons;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ItemResolution;
 use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\User\Check\CheckSubtitleLanguages;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Subtitles\BuildsMislabeledSubtitleTask;
@@ -368,13 +370,27 @@ final class CheckSubtitleLanguagesTest extends TestCase
         );
     }
 
-    /** A file none of whose subtitles could be judged says so, rather than that every one matches. */
-    public function testAFileNoneOfWhoseSubtitlesCouldBeJudgedSaysSo(): void
+    /**
+     * A file none of whose subtitles could be judged names the cause they share, or counts them and
+     * their causes, with a line for each, and is blocked either way.
+     *
+     * @param list<array{string, string}> $tagsAndTexts
+     * @param list<string> $lines
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith([[['fre', self::SHORT_TEXT]], 'The language of the text could not be told', ['Track 2: Tagged French, but the language of the text could not be told']])]
+    #[\PHPUnit\Framework\Attributes\TestWith([[['swa', self::SHORT_TEXT], ['swa', self::SHORT_TEXT]], 'The tag names a language the check cannot read', ['Track 2: Tagged Swahili, a language the check cannot read', 'Track 3: Tagged Swahili, a language the check cannot read']])]
+    #[\PHPUnit\Framework\Attributes\TestWith([[['swa', self::SHORT_TEXT], ['fre', self::SHORT_TEXT]], '2 subtitles could not be judged, for 2 different reasons', ['Track 2: Tagged Swahili, a language the check cannot read', 'Track 3: Tagged French, but the language of the text could not be told']])]
+    public function testAFileNoneOfWhoseSubtitlesCouldBeJudgedNamesEveryCause(array $tagsAndTexts, string $summary, array $lines): void
     {
-        $outcome = $this->runOne($this->task(['languages' => []], [$this->track(2, 'fre', self::SHORT_TEXT)]), $this->file('Movie.mkv'));
+        $tracks = [];
+        foreach ($tagsAndTexts as $index => [$tag, $text]) {
+            $tracks[] = $this->track($index + 2, $tag, $text);
+        }
+        $outcome = $this->runOne($this->task(['languages' => []], $tracks), $this->file('Movie.mkv'));
 
-        self::assertSame('The check could not judge the language of any subtitle', $outcome?->report?->summary);
-        self::assertSame(['Track 2: Tagged French, but the language of the text could not be told'], array_map(static fn($detail): string => $detail->text, $outcome->report->details));
+        self::assertSame($summary, $outcome?->report?->summary);
+        self::assertSame($lines, self::lines($outcome));
+        self::assertTrue(BlockedReasons::contain(CheckSubtitleLanguages::class, $summary));
     }
 
     /** A video with one unreadable track among readable ones says so beside its verdict. */
@@ -768,14 +784,14 @@ final class CheckSubtitleLanguagesTest extends TestCase
         self::assertSame(['Track 3: ' . self::BLANK], self::lines($outcome));
     }
 
-    /** A blank subtitle beside one the check could not judge leaves that answer as it is. */
+    /** A blank subtitle beside one the check could not judge leaves that answer as it is, with a line of its own. */
     public function testABlankSubtitleBesideOneTheCheckCouldNotJudgeLeavesThatAnswer(): void
     {
         $tracks = [$this->track(2, 'fre', self::SHORT_TEXT), $this->track(3, 'eng', BlankSubtitleFormat::Srt->contents())];
 
         $outcome = $this->runOne($this->task(['languages' => []], $tracks), $this->file('Movie.mkv'));
 
-        self::assertSame('The check could not judge the language of any subtitle', $outcome?->report?->summary);
+        self::assertSame('The language of the text could not be told', $outcome?->report?->summary);
         self::assertSame(['Track 2: Tagged French, but the language of the text could not be told', 'Track 3: ' . self::BLANK], self::lines($outcome));
     }
 }

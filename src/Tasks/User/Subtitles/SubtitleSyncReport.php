@@ -63,13 +63,23 @@ final class SubtitleSyncReport
     {
         $kept = [];
         foreach ($left as ['track' => $track, 'reason' => $reason]) {
-            $kept[$reason][] = SubtitleFixReport::tag($track);
+            $kept[$reason][] = $track;
         }
         $details = [];
         foreach ($kept as $reason => $tracks) {
-            $details[] = FileReportDetail::tags((string) $reason, $tracks, FileReportTagTone::Kept);
+            $details[] = self::leftDetail((string) $reason, $tracks);
         }
 
         return $details;
+    }
+
+    /**
+     * The tracks a sync left for one reason, as a row of tags under it.
+     *
+     * @param list<SubtitleTrackSummary> $tracks
+     */
+    public static function leftDetail(string $reason, array $tracks): FileReportDetail
+    {
+        return FileReportDetail::tags($reason, array_map(SubtitleFixReport::tag(...), $tracks), FileReportTagTone::Kept);
     }
 }

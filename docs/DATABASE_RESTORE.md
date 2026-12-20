@@ -919,7 +919,8 @@ A restore runs under `DatabaseRecoveryLock` and looks at the files again first, 
    its name, kept rather than deleted, as a parked restore keeps the database it could not copy;
 5. when `config.json` is newer, moves it aside too and writes the backup's settings file in its
    place, exactly as it was, so the next start converts it. A settings file this version reads
-   stays, because it holds the libraries and connections as they are now.
+   stays. The libraries and the connections go back to the ones of the backup, because the
+   database holds them.
 
 Nothing is deleted, and `runtime.db` starts empty, because a newer version's runtime tables may not
 be this version's. A restore stopped at any rename of the swap, by a power cut or a killed

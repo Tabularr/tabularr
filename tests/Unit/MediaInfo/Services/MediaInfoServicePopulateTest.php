@@ -25,6 +25,7 @@ use App\MediaInfo\Services\FfprobeFallbackProber;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaInfo\Worker\MediaInfoReadPool;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
@@ -296,6 +297,43 @@ final class MediaInfoServicePopulateTest extends TestCase
             ['processed' => 1, 'skipped' => 1, 'refreshed' => 0, 'failed' => 0, 'gone' => 0],
             $this->service->populateForMediaFileIds([1]),
         );
+    }
+
+    /**
+     * A move changes no byte, so the stored read goes to the moved file's new row and the tool never
+     * runs. It stays behind when it no longer describes the file, or when there is none.
+     *
+     * @return iterable<string, array{int|null, int, bool}>
+     */
+    public static function storedReadsOfAMovedFile(): iterable
+    {
+        yield 'a read of the file as it is' => [0, 0, true];
+        yield 'the size differs' => [1, 0, false];
+        yield 'the modified time differs' => [0, -60, false];
+        yield 'the file was never read' => [null, 0, false];
+    }
+
+    #[DataProvider('storedReadsOfAMovedFile')]
+    public function testTheStoredReadFollowsAMovedFileWhileItDescribesIt(?int $sizeOff, int $mtimeOff, bool $follows): void
+    {
+        $path = $this->file(1);
+        if ($sizeOff !== null) {
+            $this->cachedGeneral(1, (int) filesize($path) + $sizeOff, (int) filemtime($path) + $mtimeOff);
+        }
+        $this->commandRunner->expects($this->never())->method('runWithTimeout');
+        $this->repository->expects($follows ? $this->once() : $this->never())->method('relinkMediaFileId')
+            ->with(1, 2)->willReturn(Result::successWithInt(3));
+
+        self::assertSame($follows, $this->service->followMovedFile(1, 2, $path));
+    }
+
+    /** A link whose target moves later in the same run points at nothing for a moment. */
+    public function testTheStoredReadWaitsForAFileThatIsNotThere(): void
+    {
+        $this->cachedGeneral(1, 5, 5);
+        $this->repository->expects($this->never())->method('relinkMediaFileId');
+
+        self::assertFalse($this->service->followMovedFile(1, 2, $this->tempDir . '/gone.mkv'));
     }
 
     /**

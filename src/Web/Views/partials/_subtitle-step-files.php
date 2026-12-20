@@ -75,7 +75,7 @@ $outcomeLabel = $panel['action'] === 'extract' ? 'Saved as' : ($panel['action'] 
                 <?php foreach ($group['notes'] as $note): ?>
                     <tr class="sm-ftable-note<?= $note['warn'] ? ' is-warning' : '' ?>">
                         <td></td>
-                        <td colspan="3"><?= $note['warn'] ? Icon::StatusWarning->html() : Icon::StatusInfo->html() ?> <?= ViewEscape::escape($note['text']) ?></td>
+                        <td colspan="3"><?= $note['warn'] ? Icon::StatusWarning->html() : Icon::StatusInfo->html() ?> <?= OptionName::marked($note['text']) ?></td>
                     </tr>
                 <?php endforeach; ?>
             <?php endforeach; ?>

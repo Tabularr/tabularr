@@ -184,6 +184,7 @@ final class TaskHandlerPathConflictTest extends TestCase
     public function testALaunchWithNoPathConflictNeverLooksForAQueuedDuplicate(): void
     {
         $this->queueRepo->method('hasActiveJobForPath')->willReturn(Result::successWithBool(false));
+        $this->queueRepo->method('hasActiveJobForAnyPath')->willReturn(Result::successWithBool(false));
         $this->queueRepo->expects($this->never())->method('findQueuedJobForPath');
 
         $result = $this->handler()->launch([
@@ -203,7 +204,12 @@ final class TaskHandlerPathConflictTest extends TestCase
  */
     public function testAMultiPathBatchIsNeverCollapsedEvenWithAConflict(): void
     {
-        $this->queueRepo->method('hasActiveJobForPath')->willReturn(Result::successWithBool(true));
+        // The batch asks once for all of its files, because a move of 50,000 files that asked once
+        // for each took over two minutes to start.
+        $this->queueRepo->expects($this->never())->method('hasActiveJobForPath');
+        $this->queueRepo->expects($this->once())->method('hasActiveJobForAnyPath')
+            ->with([self::PATH, '/media/Movies/Arrival (2016)/Arrival.mkv'], self::callback(static fn(array $keys): bool => in_array(TaskKeys::of(ConvertToMkv::class), $keys, true)))
+            ->willReturn(Result::successWithBool(true));
         $this->queueRepo->expects($this->never())->method('findQueuedJobForPath');
 
         $result = $this->handler()->launch([
@@ -248,6 +254,7 @@ final class TaskHandlerPathConflictTest extends TestCase
         $this->repo = $repo;
 
         $this->queueRepo->method('hasActiveJobForPath')->willReturn(Result::successWithBool(false));
+        $this->queueRepo->method('hasActiveJobForAnyPath')->willReturn(Result::successWithBool(false));
         $this->queueRepo->expects($this->never())->method('findQueuedJobForPath');
 
         $result = $this->handler()->launch([

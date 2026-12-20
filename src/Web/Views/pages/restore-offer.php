@@ -149,8 +149,9 @@ $files = match (true) {
                             what <?= $name ?> can make again, such as the logs of past tasks, starts
                             empty.</li>
                         <?php if ($newer->configSchema === 0): ?>
-                            <li>The settings file stays as it is, so your libraries and connections
-                                stay as they are now.</li>
+                            <li>Your libraries and connections go back to what they were when the
+                                backup was made, because the database holds them. The settings file
+                                stays as it is.</li>
                         <?php endif; ?>
                     </ul>
                     <p class="gate-hint">
