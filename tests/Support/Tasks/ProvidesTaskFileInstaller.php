@@ -17,7 +17,6 @@ use App\MediaProcessing\Metadata\VersionTagStyle;
 use App\MediaProcessing\Metadata\VersionTagStyleFactory;
 use App\MediaProcessing\Metadata\VersionTagWrap;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
-use App\Streaming\HlsSessionStopper;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\LedgeredOutputTempPaths;
 
@@ -40,7 +39,7 @@ trait ProvidesTaskFileInstaller
         $sidecars = self::createStub(SidecarFiles::class);
         $sidecars->method('renameWith')->willReturn(Result::successWithArray([]));
         $sidecars->method('writeDown')->willReturn(Result::successWithInt(0));
-        $installer = new FileInstaller($sidecars, $trash, $editor, $style, $options, $logger, new ResultHandler($logger), $transfer, $temps, FixedLongNameConfig::policy(), self::createStub(HlsSessionStopper::class));
+        $installer = new FileInstaller($sidecars, $trash, $editor, $style, $options, $logger, new ResultHandler($logger), $transfer, $temps, FixedLongNameConfig::policy());
 
         return $this->temporaryInstaller($installer, $destination, $trashPath);
     }

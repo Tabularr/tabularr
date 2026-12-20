@@ -7,6 +7,7 @@ namespace App\Streaming;
 use App\Config\Config;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\Cast;
+use App\Core\Utils\PathNormalizer;
 
 /**
  * Ends HLS sessions: one session when its player closes, every session at Stop All, and every
@@ -19,8 +20,9 @@ use App\Core\Utils\Cast;
  *
  * A staged output is the file that goes away: Accept moves it into the library and Reject
  * deletes it, so {@see stopSubjects()} ends its conversions first, and no session of an output
- * outlives it or holds it open while it moves. A library video that a task replaces is the other
- * one, and {@see freeForReplacement()} ends its conversions on Windows alone.
+ * outlives it or holds it open while it moves. A library video that a task moves, renames, replaces,
+ * or takes to the trash is the other one, and {@see freeForReplacement()} ends its conversions on
+ * Windows alone.
  */
 class HlsSessionStopper
 {
@@ -31,16 +33,26 @@ class HlsSessionStopper
     ) {}
 
     /**
-     * Ends the conversions that read a library file which is about to go to the trash for its new
-     * version. Windows refuses to move a file while ffmpeg reads it, so a video that plays in
-     * Tabularr's own player, as the one in step 2 of Edit Subtitles does, could not be replaced.
-     * Every other system moves the file, and the player goes on with the bytes it opened, so
-     * nothing is ended there.
+     * Ends the conversions that read a file which is about to move, or every file inside a folder
+     * which is. Windows refuses to move a file while ffmpeg reads it, so a video that plays in
+     * Tabularr's own player, as the one in step 2 of Edit Subtitles does, could not be renamed,
+     * replaced, or taken to the trash. Every other system moves the file, and the player goes on
+     * with the bytes it opened, so nothing is ended there.
+     *
+     * {@see \App\Core\Files\FileTransfer} asks for it through {@see TabularrFileReaders} right
+     * before the move itself, so a run that is refused, that skips the file, or that only shows what
+     * it would do ends nothing.
      */
-    public function freeForReplacement(int $mediaFileId): void
+    public function freeForReplacement(string $path): void
     {
-        if (($this->host ?? HostPlatform::current())->isWindows()) {
-            $this->stopSubjects([HlsSubject::mediaFileKey($mediaFileId)]);
+        if (!($this->host ?? HostPlatform::current())->isWindows()) {
+            return;
+        }
+        foreach ($this->sessionDirs() as $sessionDir) {
+            $read = (string) @file_get_contents($sessionDir . DIRECTORY_SEPARATOR . HlsSessionManager::SOURCE_PATH_FILE);
+            if ($read !== '' && PathNormalizer::isAncestorOrEqualOnDisk($path, $read)) {
+                $this->stop($sessionDir);
+            }
         }
     }
 
@@ -134,7 +146,7 @@ class HlsSessionStopper
             }
             @unlink($path);
         }
-        foreach ([HlsSessionManager::LAYOUT_FILE, HlsSessionManager::DURATION_FILE, HlsOutputDuty::LIMIT_FILE, HlsSessionManager::RUN_LIST_FILE, HlsSessionManager::RESTART_FILE, HlsSessionManager::SERVED_PLAYLIST_FILE, HlsSessionManager::SOURCE_FILE, HlsSessionManager::SOURCE_STAMP_FILE] as $dotFile) {
+        foreach ([HlsSessionManager::LAYOUT_FILE, HlsSessionManager::DURATION_FILE, HlsOutputDuty::LIMIT_FILE, HlsSessionManager::RUN_LIST_FILE, HlsSessionManager::RESTART_FILE, HlsSessionManager::SERVED_PLAYLIST_FILE, HlsSessionManager::SOURCE_FILE, HlsSessionManager::SOURCE_PATH_FILE, HlsSessionManager::SOURCE_STAMP_FILE] as $dotFile) {
             @unlink($sessionDir . DIRECTORY_SEPARATOR . $dotFile);
         }
     }

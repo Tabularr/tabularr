@@ -15,6 +15,7 @@ use App\MediaProcessing\Subtitles\Speech\SpeechAudioTrack;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileReader;
 use App\Streaming\SourceProbe;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\PageReadsFactory;
 use Tests\Support\ToolPaths;
 
 /**
@@ -34,7 +35,7 @@ final class SpeechProfileReaderTest extends TestCase
 
             return Result::success();
         });
-        $reader = new SpeechProfileReader($runner, ToolPaths::offPath(), $this->createStub(FfprobeClient::class), new LanguageUtils(), new ResultHandler($this->createStub(LoggerInterface::class)), $this->sourceProbe('{"format":{"start_time":"0.000000"}}'));
+        $reader = new SpeechProfileReader($runner, ToolPaths::offPath(), $this->createStub(FfprobeClient::class), new LanguageUtils(), new ResultHandler($this->createStub(LoggerInterface::class)), $this->sourceProbe('{"format":{"start_time":"0.000000"}}'), PageReadsFactory::none());
         $heard = [];
 
         $read = $reader->read('/videos/film.mkv', new SpeechAudioTrack(0, 'eac3', 6, '5.1(side)', 'EN', ''), static fn(): bool => false, static function (float $seconds) use (&$heard): void {
@@ -60,7 +61,7 @@ final class SpeechProfileReaderTest extends TestCase
 
                 return Result::success();
             });
-            $reader = new SpeechProfileReader($runner, ToolPaths::offPath(), $this->createStub(FfprobeClient::class), new LanguageUtils(), new ResultHandler($this->createStub(LoggerInterface::class)), $this->sourceProbe('{"format":{"start_time":"' . $start . '"}}'));
+            $reader = new SpeechProfileReader($runner, ToolPaths::offPath(), $this->createStub(FfprobeClient::class), new LanguageUtils(), new ResultHandler($this->createStub(LoggerInterface::class)), $this->sourceProbe('{"format":{"start_time":"' . $start . '"}}'), PageReadsFactory::none());
 
             self::assertTrue($reader->read('/videos/rec.ts', new SpeechAudioTrack(0, 'ac3', 2, 'stereo', 'EN', ''), static fn(): bool => false)->isSuccess());
             self::assertSame($shifted, in_array('-start_at_zero', $argv, true), (string) $start);

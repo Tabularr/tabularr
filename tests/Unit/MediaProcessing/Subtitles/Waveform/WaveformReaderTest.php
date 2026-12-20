@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Waveform;
 
+use App\Core\Files\PageReads;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
@@ -16,6 +17,7 @@ use App\MediaProcessing\Subtitles\Waveform\Waveform;
 use App\MediaProcessing\Subtitles\Waveform\WaveformReader;
 use App\Streaming\SourceProbe;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\PageReadsFactory;
 use Tests\Support\ToolPaths;
 
 /**
@@ -106,7 +108,7 @@ final class WaveformReaderTest extends TestCase
     }
 
     /** @param list<SpeechAudioTrack> $tracks */
-    private function reader(CommandRunner $runner, array $tracks): WaveformReader
+    private function reader(CommandRunner $runner, array $tracks, ?PageReads $reads = null): WaveformReader
     {
         $speech = $this->createStub(SpeechProfileReader::class);
         $speech->method('tracks')->willReturn(Result::successWithArray($tracks));
@@ -115,6 +117,6 @@ final class WaveformReaderTest extends TestCase
         $probeRunner->method('output')->willReturn('{"format":{"start_time":"0.000000"}}');
         $logger = $this->createStub(LoggerInterface::class);
 
-        return new WaveformReader($runner, ToolPaths::offPath(), $speech, new SourceProbe($logger, ToolPaths::offPath(), $probeRunner), new ResultHandler($logger));
+        return new WaveformReader($runner, ToolPaths::offPath(), $speech, new SourceProbe($logger, ToolPaths::offPath(), $probeRunner), new ResultHandler($logger), $reads ?? PageReadsFactory::none());
     }
 }

@@ -77,6 +77,7 @@ use App\Core\Files\NativeFilePermissions;
 use App\Core\Files\NativeHeldFileProbe;
 use App\Core\Files\OrphanedOutputTempSweeper;
 use App\Core\Files\OutputTempPathProvider;
+use App\Core\Files\OwnFileReaders;
 use App\Core\Files\PathAnswerPoller;
 use App\Core\Files\PathAnswerProbe;
 use App\Core\Files\PathAnswerProbeFactory;
@@ -147,6 +148,7 @@ use App\Notifications\Webhook\WebhookTargetModule;
 use App\Realtime\Mercure\MercureFlushedEventsAnnouncer;
 use App\Scheduling\RunnerMemoryReleaseDuty;
 use App\Scheduling\SchedulingDuty;
+use App\Streaming\TabularrFileReaders;
 use App\Tasks\Execution\FailedTaskHealthCheck;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Staging\StagedOutputRepository;
@@ -304,7 +306,10 @@ final class CoreDefinitions
             // FileTransfer's two closure parameters are optional so PHP-DI leaves them
             // alone, which is what gives production the real fwrite and sleep.
             DeviceIdentity::class   => autowire(),
-            FileTransfer::class     => autowire(),
+            // An optional parameter stays null under PHP-DI unless it is named, and without this one no
+            // video that plays in Tabularr could be moved on Windows.
+            FileTransfer::class     => autowire()->constructorParameter('readers', get(OwnFileReaders::class)),
+            OwnFileReaders::class   => autowire(TabularrFileReaders::class),
             FolderTimes::class      => autowire(),
             // The `library.long_names` setting applied to a name a task writes.
             LongNamePolicy::class   => autowire(),

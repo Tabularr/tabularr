@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Speech;
 
+use App\Core\Files\PageReadEnd;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -85,7 +86,8 @@ class SpeechProfileFileRead
             return Result::successWithObject(new SpeechProfileRead(SpeechProfileRead::STOPPED), '', LogLevel::Debug);
         }
         if ($profile->isFailure()) {
-            return $this->refuse($ask, SpeechProfileRefusal::ReadFailed);
+            // A file that a task moved while FFmpeg read it is sound, and the next scan records where it is.
+            return $this->refuse($ask, $profile->getFailureReason() === PageReadEnd::FileMoves ? SpeechProfileRefusal::FileChanged : SpeechProfileRefusal::ReadFailed);
         }
         $notAsScanned = self::notAsScanned($ask, $path);
         if ($notAsScanned !== null) {

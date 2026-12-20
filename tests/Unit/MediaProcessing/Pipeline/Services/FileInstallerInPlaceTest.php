@@ -19,7 +19,6 @@ use App\MediaProcessing\Metadata\VersionTagStyleFactory;
 use App\MediaProcessing\Metadata\VersionTagWrap;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
-use App\Streaming\HlsSessionStopper;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
@@ -93,7 +92,6 @@ final class FileInstallerInPlaceTest extends TestCase
             $this->fileTransfer,
             OutputTempPaths::alwaysReturning('unused'),
             FixedLongNameConfig::policy(),
-            self::createStub(HlsSessionStopper::class),
         );
 
         $this->tempDir = $this->createTemporaryDirectory('fileinstaller-inplace');

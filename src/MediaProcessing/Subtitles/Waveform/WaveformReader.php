@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Waveform;
 
+use App\Core\Files\PageReadEnd;
+use App\Core\Files\PageReads;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
@@ -39,6 +41,7 @@ class WaveformReader
         private readonly SpeechProfileReader $tracks,
         private readonly SourceProbe $sourceProbe,
         private readonly ResultHandler $resultHandler,
+        private readonly PageReads $pageReads,
     ) {}
 
     /**
@@ -86,7 +89,7 @@ class WaveformReader
 
     /**
      * The waveform of this audio track of the file. It answers a no-op when `$shouldStop` said yes
-     * while FFmpeg ran, which ends FFmpeg. FFmpeg writes a value for each hundredth of a second
+     * while FFmpeg ran, and a failure when a task moves the file on Windows, and both end FFmpeg. FFmpeg writes a value for each hundredth of a second
      * from time 0 as it reads, so the values that arrived say how far the read has got, which
      * `$onRead` hears each time more arrive.
      *
@@ -98,19 +101,27 @@ class WaveformReader
     {
         $encoder = new WaveformEncoder();
         $command = WaveformCommand::build($this->toolPaths->commandLine(ExternalTool::Ffmpeg), $path, $track, $this->sourceProbe->read($path)->shift());
-        $ran = $this->runner->runWatched(
-            $command,
-            null,
-            static function (string $stdout) use ($encoder, $onRead): void {
-                $encoder->add($stdout);
-                if ($onRead !== null) {
-                    $onRead(strlen($encoder->bytes()) / WaveformCommand::VALUES_PER_SECOND);
-                }
-            },
-            $shouldStop,
-            priority: ProcessPriority::Low,
-        )->log($this->resultHandler, __METHOD__);
+        $moved = false;
+        $ran = $this->pageReads->during($path, function (Closure $moves) use ($command, $encoder, $shouldStop, $onRead, &$moved): Result {
+            return $this->runner->runWatched(
+                $command,
+                null,
+                static function (string $stdout) use ($encoder, $onRead): void {
+                    $encoder->add($stdout);
+                    if ($onRead !== null) {
+                        $onRead(strlen($encoder->bytes()) / WaveformCommand::VALUES_PER_SECOND);
+                    }
+                },
+                static function () use ($shouldStop, $moves, &$moved): bool {
+                    return ($moved = $moves()) || $shouldStop();
+                },
+                priority: ProcessPriority::Low,
+            );
+        })->log($this->resultHandler, __METHOD__);
         $this->runner->clearOutput();
+        if ($moved) {
+            return Result::fileSystemFailure('A task moved ' . LogText::path($path) . ' while its sound was read.', LogLevel::Notice)->withFailureReason(PageReadEnd::FileMoves)->withCategory(self::category());
+        }
         if ($ran->isNoOp()) {
             return Result::noOp('The waveform read of ' . LogText::path($path) . ' was stopped.', LogLevel::Info)->withCategory(self::category());
         }

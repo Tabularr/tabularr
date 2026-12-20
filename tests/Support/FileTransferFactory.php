@@ -16,6 +16,7 @@ use App\Core\Files\NativeFilePermissions;
 use App\Core\Files\NetworkShareLookup;
 use App\Core\Files\NfoWriteGate;
 use App\Core\Files\OutputRoom;
+use App\Core\Files\OwnFileReaders;
 use App\Core\Files\TempFileRegistry;
 use App\Core\Files\TransferOptions;
 use App\Core\Files\WritePolicy;
@@ -195,6 +196,25 @@ final class FileTransferFactory
             self::inheritedPermissions(),
             $maker,
             holdingShare: $share ?? self::noShares(),
+        );
+    }
+
+    /** An engine that asks these readers of Tabularr's own to let go of a file before it takes the file away. */
+    public static function withReaders(OwnFileReaders $readers, bool $sameDevice = true, ?WritePolicy $writePolicy = null): FileTransfer
+    {
+        return new FileTransfer(
+            self::device($sameDevice),
+            new FrozenClock(),
+            self::silentLogger(),
+            self::config(),
+            self::tempFiles(),
+            $writePolicy ?? FixedWritePolicy::readAndWrite(),
+            self::inheritedPermissions(),
+            new DirectoryMaker(),
+            null,
+            static function (int $seconds): void {},
+            holdingShare: self::noShares(),
+            readers: $readers,
         );
     }
 

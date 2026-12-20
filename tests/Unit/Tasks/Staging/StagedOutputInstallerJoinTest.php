@@ -20,7 +20,6 @@ use App\MediaProcessing\Metadata\VersionTagStyleFactory;
 use App\MediaProcessing\Metadata\VersionTagWrap;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
-use App\Streaming\HlsSessionStopper;
 use App\Tasks\Batch\Results\OutputFile;
 use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
@@ -394,7 +393,6 @@ final class StagedOutputInstallerJoinTest extends TestCase
                 }
             },
             $policy,
-            self::createStub(HlsSessionStopper::class),
         );
 
         return new StagedOutputInstaller($transfer, OutputTempPaths::alwaysReturning('/unused'), $resultHandler, $logger, $fileInstaller, $policy, new JoinedInstallUndo($transfer, $policy, $resultHandler, $logger));
