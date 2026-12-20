@@ -1471,11 +1471,15 @@ items.
   series is for a series whose folder is a library of its own, no library of the server holds the
   folder, the title's folder is gone, or the server refused the request. A server that lists every file already gets its marks in
   every one of these cases.
+- Emby names no key of a mark, so each item's mark is kept under the item's own ID, and a file of a
+  series that two of its libraries hold stands under another key in each. That is no sign of two episode
+  orders, so the marks go back by file in both libraries (Emby 4.9.5, 2026-12-20).
 - The marks of a title the server was not asked about stay owed. `WatchPutBackLedger::parked()` writes
   the saves and the titles down with the reason, the run's closing line names the server, the titles, the
   reason, and what to do, and the ledger stays. A parked ledger counts as no try and refuses no other run
   of the series. `WatchPutBackDuty` looks at once, and then no more often than every 15 minutes, whether the
-  server lists the files by now, and queues the task when it does.
+  server lists every file where it is now and no library of it lists an old name, and then queues the
+  task.
 - A server that goes by an NFO file with the old number may show two files as one episode and list one
   of them. After `WATCH_PUT_BACK_PARTIAL_SECONDS` it is enough that it lists some of the files, and
   the marks of a file it does not list are counted as not found. Seen on Emby on 2026-11-25.

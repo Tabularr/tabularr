@@ -552,8 +552,8 @@ class WatchPutBackService
      * The series of a save whose libraries showed them in two episode orders when it was made: a file
      * held a mark under one key in one library and under another key in another. The save holds only
      * what was watched, so this is the sign it can show, and it is the one that matters, because
-     * those two marks would meet on the file. A server that keeps a state of its own for each item, as
-     * Emby does, has no such marks. A save made before the key and the library of each mark
+     * those two marks would meet on the file. Emby names no key, so each of its items stands under its
+     * own id, which tells nothing of an order. A save made before the key and the library of each mark
      * were kept, as one 0.2.0 made, tells neither. The library of each item it names is read from
      * the server where the item is still there, because an item stays in its library, and the
      * episode is told by the mark's label, the series title, the number, and the episode title the

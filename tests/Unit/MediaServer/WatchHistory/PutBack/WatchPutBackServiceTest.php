@@ -347,8 +347,8 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
     }
 
     /**
-     * Emby keeps a state of its own for each item, so the one file of a series that two libraries hold
-     * stands under another key in each, which says nothing about their episode orders. Its marks go back
+     * Emby names no key of a mark, so each item stands under its own id, and the one file of a series
+     * that two libraries hold stands under another key in each, which says nothing about their episode orders. Its marks go back
      * by file in both libraries (Emby 4.9.5, guest 1572, 2026-12-20).
      */
     public function testASeriesInTwoLibrariesThatEachKeepTheirOwnStateIsPutBackByFile(): void
