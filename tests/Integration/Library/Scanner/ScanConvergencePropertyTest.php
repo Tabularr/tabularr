@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace Tests\Integration\Library\Scanner;
 
 use App\Core\Process\ProcessEnvironment;
+use App\Core\Process\ProcessIdentity;
+use App\Core\Process\ProcessPresence;
 use App\Core\Utils\Cast;
 use App\Core\Utils\PathNormalizer;
-use App\Core\Utils\ProcessUtils;
 use App\Library\Watch\WatchEventMapper;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -389,20 +390,24 @@ final class ScanConvergencePropertyTest extends TestCase
         $this->awaitLaunchedJobs($dataRoot);
     }
 
-    /** A scan that adds a title queues Update Library Statistics, which holds the database until it ends. */
+    /**
+     * A scan that adds a title queues Update Library Statistics, which holds the database until it ends.
+     * Each worker is asked for by its start mark too, because Windows soon gives the number of one that
+     * ended to another process.
+     */
     private function awaitLaunchedJobs(string $dataRoot): void
     {
         $deadline = microtime(true) + 60;
         do {
             $database = $this->open($dataRoot);
             $running = $database->querySingle('SELECT COUNT(*) FROM jobs WHERE finished_at IS NULL');
-            $pids = $database->query('SELECT worker_pid FROM jobs WHERE worker_pid IS NOT NULL');
-            self::assertNotFalse($pids);
+            $workers = $database->query('SELECT worker_pid, worker_start_mark FROM jobs WHERE worker_pid IS NOT NULL');
+            self::assertNotFalse($workers);
             $alive = false;
-            while (($row = $pids->fetchArray(SQLITE3_NUM)) !== false) {
-                $alive = $alive || ProcessUtils::isAlive(Cast::toInt($row[0]));
+            while (($row = $workers->fetchArray(SQLITE3_NUM)) !== false) {
+                $alive = $alive || (new ProcessIdentity(Cast::toInt($row[0]), Cast::toString($row[1])))->presence() !== ProcessPresence::Gone;
             }
-            $pids->finalize();
+            $workers->finalize();
             $database->close();
             if ($running === 0 && !$alive) {
                 return;

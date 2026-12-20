@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\TitleTags\State;
 
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionInUseSql;
 use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionRole;
@@ -97,10 +98,13 @@ final class TitleTagSender
      * titles that one item answers for, or a connection that undoes a send at once, never keep a
      * drain going.
      *
+     * `$unanswered`, when given, is told of each connection sends failed for, and whether they met no
+     * answer.
+     *
      * @param (callable(int, int): void)|null $onBatch
      * @return Result<array{sent: int, failed: int, held: int}>
      */
-    public function drainAll(int $batchSize = SettingsRegistry::TITLE_TAG_PUSH_TASK_BATCH_SIZE, ?callable $onBatch = null): Result
+    public function drainAll(int $batchSize = SettingsRegistry::TITLE_TAG_PUSH_TASK_BATCH_SIZE, ?callable $onBatch = null, ?UnansweredSends $unanswered = null): Result
     {
         $sent = 0;
         $failed = 0;
@@ -129,7 +133,7 @@ final class TitleTagSender
             foreach ($rows as $row) {
                 $claimed[$row['id']] = ($claimed[$row['id']] ?? 0) + 1;
             }
-            $batch = $this->send($rows);
+            $batch = $this->send($rows, $unanswered);
             if ($batch->isFailure()) {
                 return $batch;
             }
@@ -440,7 +444,7 @@ final class TitleTagSender
      * @param list<array{id: int, mapping_id: int, media_title_id: int, operation: string}> $ready
      * @return Result<array{sent: int, failed: int, held: int}>
      */
-    private function send(array $ready): Result
+    private function send(array $ready, ?UnansweredSends $unanswered = null): Result
     {
         $mappings = $this->mappingsById();
         if ($mappings->isFailure()) {
@@ -470,7 +474,7 @@ final class TitleTagSender
                 if ($rows === []) {
                     continue;
                 }
-                $outcome = $this->sendOne($mapping, $operation, $rows);
+                $outcome = $this->sendOne($mapping, $operation, $rows, $unanswered);
                 $sent += $outcome['sent'];
                 $failed += $outcome['failed'];
                 $held += $outcome['held'];
@@ -485,9 +489,10 @@ final class TitleTagSender
      * @param array<int, int> $rows media_title_id to the send's row id
      * @return array{sent: int, failed: int, held: int}
      */
-    private function sendOne(array $mapping, RemoteTagOperation $operation, array $rows): array
+    private function sendOne(array $mapping, RemoteTagOperation $operation, array $rows, ?UnansweredSends $unanswered): array
     {
         $mappingId = RowCast::int($mapping['id'] ?? null);
+        $connectionId = RowCast::int($mapping['connection_id'] ?? null);
         $provider = RowCast::string($mapping['provider'] ?? null);
         $gateway = $this->gateways->forProvider($provider);
         if ($gateway === null) {
@@ -535,6 +540,7 @@ final class TitleTagSender
         $identity->log($this->resultHandler, __METHOD__);
         if ($identity->isFailure()) {
             $this->sends->markFailed(array_values($rows), ReaderMessage::of($identity))->log($this->resultHandler, __METHOD__);
+            $unanswered?->note($connectionId, ConnectionFailure::saysItGaveNothing($identity));
 
             return ['sent' => 0, 'failed' => count($rows), 'held' => 0];
         }
@@ -568,9 +574,11 @@ final class TitleTagSender
         $noItem = array_diff_key($rows, $byTitle);
         if ($noItem !== []) {
             $this->sends->markFailed(array_values($noItem), 'The connection has no item of this title to tag.')->log($this->resultHandler, __METHOD__);
+            $unanswered?->note($connectionId, false);
         }
 
         $errors = [];
+        $gaveNothing = true;
         $accepted = [];
         $reported = [];
         $copies = [];
@@ -579,12 +587,14 @@ final class TitleTagSender
             $applied->log($this->resultHandler, __METHOD__);
             if ($applied->isFailure()) {
                 $errors[] = ReaderMessage::of($applied);
+                $gaveNothing = $gaveNothing && ConnectionFailure::saysItGaveNothing($applied);
                 continue;
             }
             /** @var RemoteTagApplyOutcome $outcome */
             $outcome = $applied->getValue();
             if ($outcome->error !== null) {
                 $errors[] = $outcome->error;
+                $gaveNothing = $gaveNothing && $outcome->unanswered;
             }
             foreach ($outcome->heldElsewhere as $mediaTitleId => $reason) {
                 $copies[$mediaTitleId] = $reason;
@@ -614,6 +624,7 @@ final class TitleTagSender
         }
         if ($failedIds !== []) {
             $this->sends->markFailed($failedIds, implode(' ', $errors) ?: 'The connection accepted nothing.')->log($this->resultHandler, __METHOD__);
+            $unanswered?->note($connectionId, $errors !== [] && $gaveNothing);
         }
         if ($copies !== []) {
             $this->keepCopies($rows, $copies, $target, $tag, $operation);

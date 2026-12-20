@@ -169,7 +169,7 @@ class TitleFolderTemplateRename
             if (FileTransfer::isTakenByAnother($titlePath, $newTitlePath)) {
                 return TitleFolderTemplatePlan::keeps($titlePath, TitleFolderTemplateState::TargetExists, 'A folder or file named ' . LogText::name($plan->newName ?? '') . ' is already beside the title folder.');
             }
-            $standing = $this->libraryHoldsAt($titlePath, $newTitlePath, 'title folder');
+            $standing = $this->libraryHoldsAt($titlePath, $titlePath, $newTitlePath, 'title folder');
             if ($standing !== null) {
                 return $standing;
             }
@@ -328,7 +328,7 @@ class TitleFolderTemplateRename
             if ($taken) {
                 return TitleFolderTemplatePlan::keeps($titlePath, TitleFolderTemplateState::TargetExists, 'The season folder ' . LogText::name($entry) . ' would take the name ' . LogText::name($name) . ', which a folder or file in the title folder already has.');
             }
-            $standing = FileTransfer::isCaseOnlyRename($titlePath . '/' . $entry, $titlePath . '/' . $name) ? null : $this->libraryHoldsAt($titlePath, $titlePath . '/' . $name, 'season folder');
+            $standing = FileTransfer::isCaseOnlyRename($titlePath . '/' . $entry, $titlePath . '/' . $name) ? null : $this->libraryHoldsAt($titlePath, $titlePath . '/' . $entry, $titlePath . '/' . $name, 'season folder');
             if ($standing !== null) {
                 return $standing;
             }
@@ -343,11 +343,13 @@ class TitleFolderTemplateRename
      * path at `$newPath`, or null when it holds none there. The folder must not move then, because
      * its stored paths could not follow it, and the next library scan would find its files missing
      * at the old folder and new at the new one. Such rows stand where a folder was once and is gone
-     * from the disk, because a scan never deletes a title. `$what` names the folder, as "title folder".
+     * from the disk, because a scan never deletes a title. A title merged into this one that still has
+     * the new name does not count, because it is the same title and gives the folder back. `$what`
+     * names the folder at `$oldPath`, as "title folder".
      */
-    private function libraryHoldsAt(string $titlePath, string $newPath, string $what): ?TitleFolderTemplatePlan
+    private function libraryHoldsAt(string $titlePath, string $oldPath, string $newPath, string $what): ?TitleFolderTemplatePlan
     {
-        $conflicts = $this->storedPaths->conflictsUnder($newPath)->log($this->resultHandler, __METHOD__);
+        $conflicts = $this->storedPaths->conflictsUnder($newPath, $oldPath)->log($this->resultHandler, __METHOD__);
         if ($conflicts->isFailure()) {
             return TitleFolderTemplatePlan::keeps($titlePath, TitleFolderTemplateState::LibraryUnread, 'The library could not be read to check that it holds nothing at the new ' . $what . ' name ' . LogText::name(basename($newPath)) . '.');
         }

@@ -14,9 +14,15 @@ final class CleanCueIdentity
      */
     public static function forLine(SubtitleLine $line): string
     {
-        $startMilliseconds = (int) round(($line->getStartTime() ?? 0.0) * 1000);
-        $text = $line->getCleanerData()->getTextBeforeCorrections() ?? $line->getText();
+        return self::of(
+            (int) round(($line->getStartTime() ?? 0.0) * 1000),
+            $line->getCleanerData()->getTextBeforeCorrections() ?? $line->getText(),
+        );
+    }
 
-        return $startMilliseconds . ':' . hash('sha256', $text);
+    /** Identifies a cue by its start in milliseconds and its text. */
+    public static function of(int $startMs, string $text): string
+    {
+        return $startMs . ':' . hash('sha256', $text);
     }
 }

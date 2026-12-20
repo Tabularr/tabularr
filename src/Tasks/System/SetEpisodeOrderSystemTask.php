@@ -219,7 +219,7 @@ final readonly class SetEpisodeOrderSystemTask implements ExecutableTask
         $what = $dryRun ? self::NOT_READ_DRY_RUN : self::NOT_READ;
         $message = $notRead->sentences($what, $what);
 
-        return Result::successWithObject(new SystemTaskOutcome($message, false, true, onlyUnavailableConnections: $this->reach->namesOnlyUnavailable($notRead)), $message)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithObject(new SystemTaskOutcome($message, false, true, onlyOutages: $this->reach->onlyOutages($notRead)), $message)->withCategory(LogCategory::forClass(self::class));
     }
 
     /** Why the run may not go on: its connection was changed or turned off, or its permission is gone. Read from the settings as they are now. */

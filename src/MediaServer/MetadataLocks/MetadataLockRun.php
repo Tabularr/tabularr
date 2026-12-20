@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionChange;
 use App\Connections\Registry\ConnectionsNotRead;
 use App\Connections\Registry\ConnectionTypeCatalog;
+use App\Connections\Registry\OnlyConnectionOutages;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -47,10 +48,10 @@ class MetadataLockRun
         return $this->servers->notRead();
     }
 
-    /** Whether the servers the run could not read are all ones the connection monitor holds unavailable. */
-    public function namesOnlyUnavailable(): bool
+    /** The run's problem when it is only servers it could not read, as {@see LockServers::onlyOutages()} answers it. */
+    public function onlyOutages(): ?OnlyConnectionOutages
     {
-        return $this->servers->namesOnlyUnavailable();
+        return $this->servers->onlyOutages();
     }
 
     /** Why the run ended early, '' while it goes on. */

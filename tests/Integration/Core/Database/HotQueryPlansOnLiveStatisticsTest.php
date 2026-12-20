@@ -193,7 +193,8 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         $moves = $this->service(MediaLocationMoveRepository::class);
         $shortened = $this->service(ShortenedFileNameRepository::class);
 
-        $plans = $this->plansOfWhatRuns(static fn(): bool => $moves->conflictsUnder('/tv/Some Show')->isSuccess()
+        $plans = $this->plansOfWhatRuns(static fn(): bool => $moves->conflictsUnder('/tv/Some Show', '/tv/Some Show X')->isSuccess()
+            && $moves->keptTitlesOfMergedAt(['/tv/Some Show'])->isSuccess()
             && $shortened->shortenedAmong(['/tv/Some Show/a.mkv'])->isSuccess());
 
         self::assertStringContainsString('idx_media_files_sort_file_path', $this->naming($plans, 'media_files'));

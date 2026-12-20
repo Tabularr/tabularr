@@ -146,13 +146,13 @@ class MediaLocationMover
             $refusals[] = sprintf('No library path is at or under %s.', $move->oldPrefix);
         }
 
-        $conflictsResult = $this->repository->conflictsUnder($move->newPrefix)->log($this->resultHandler, __METHOD__);
+        $conflictsResult = $this->repository->conflictsUnder($move->newPrefix, $move->oldPrefix)->log($this->resultHandler, __METHOD__);
         if ($conflictsResult->isFailure()) {
             return $conflictsResult;
         }
         $conflicts = $conflictsResult->getValue();
         if ($conflicts['live_files'] > 0 || $conflicts['titles'] > 0 || $conflicts['library_paths'] > 0) {
-            $examplesResult = $this->repository->conflictExamples($move->newPrefix, self::LISTED_CONFLICTS)->log($this->resultHandler, __METHOD__);
+            $examplesResult = $this->repository->conflictExamples($move->newPrefix, self::LISTED_CONFLICTS, $move->oldPrefix)->log($this->resultHandler, __METHOD__);
             if ($examplesResult->isFailure()) {
                 return $examplesResult;
             }

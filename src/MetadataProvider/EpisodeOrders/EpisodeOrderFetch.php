@@ -107,14 +107,14 @@ readonly class EpisodeOrderFetch
             }
             $asked = true;
             $connection = $this->connectionFor($provider['scheme']);
-            if ($connection !== null && $notRead?->has($connection->name) === true) {
+            if ($connection !== null && $notRead?->has($connection->id) === true) {
                 continue;
             }
             $done = $this->fetchFrom($provider['scheme'], $providerId, $titleId, $locale, $notRead);
             if ($done->isFailure() && $done->isDatabaseFailure()) {
                 return $done;
             }
-            if ($done->isFailure() && $connection !== null && $notRead?->has($connection->name) === true) {
+            if ($done->isFailure() && $connection !== null && $notRead?->has($connection->id) === true) {
                 continue;
             }
             if ($done->isFailure()) {

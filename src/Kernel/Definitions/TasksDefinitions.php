@@ -78,6 +78,7 @@ final class TasksDefinitions
             \App\Tasks\Execution\RunWait::class => autowire(),
             // The connection monitor hears no other observer of a connection that answers.
             \App\Connections\Registry\ConnectionAnswerObserver::class => autowire(\App\Tasks\System\OwedRecentChangesReadLauncher::class),
+            \App\Connections\Registry\ConnectionCheckObserver::class => get(\App\Tasks\Execution\AwaitedOutages::class),
             \App\Tasks\Execution\JobDeadlineDuty::class => autowire()->constructorParameter('clock', get(\App\Core\Utils\AwakeClock::class)),
             // The sanctioned container wrapper, on the NoServiceLocatorInjectionRule
             // allowlist. Autowiring cannot pick the implementation for the interface, so

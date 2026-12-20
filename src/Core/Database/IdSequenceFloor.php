@@ -39,6 +39,7 @@ final class IdSequenceFloor
     public const array RUNTIME_REFERENCES = [
         'jobs' => [
             'events'                            => ['job_id'],
+            'job_awaited_outages'               => ['job_id'],
             'job_data_groups'                   => ['job_id'],
             'job_data_group_items'              => ['job_id'],
             'job_file_reasons'                  => ['job_id'],

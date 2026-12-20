@@ -23,7 +23,8 @@ use App\Web\Presenters\ViewEscape;
  * @param bool $oob When true, add hx-swap-oob so this fragment replaces the layout node.
  *
  * Either node fetches itself again on `health-may-have-changed`, which mercure.js raises when
- * a run ends failed or the runs change, so a failure shows while the page stays open. The
+ * a run ends failed or the runs change, and on `health-changed`, which it raises when the
+ * connection monitor's check changed what Status shows, so both show while the page stays open. The
  * explicit trigger keeps a click on the badge a plain link.
  */
 
@@ -33,7 +34,7 @@ $issues = array_values(array_filter(
         static fn(mixed $i): bool => $i instanceof HealthIssue,
 ));
 $oobAttr = !empty($oob) ? ' hx-swap-oob="true"' : '';
-$refreshAttr = ' hx-get="/partials/topbar-health" hx-trigger="health-may-have-changed from:body delay:500ms, live-updates-opened from:body"'
+$refreshAttr = ' hx-get="/partials/topbar-health" hx-trigger="health-may-have-changed from:body delay:500ms, health-changed from:body delay:500ms, live-updates-opened from:body"'
         . ' hx-target="this" hx-swap="outerHTML" hx-sync="this:replace"';
 // A reminder, such as no password set, is no problem, and neither is a check that could not read
 // what it looks at, so the badge counts the problems and names the others beside them. With no

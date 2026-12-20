@@ -14,6 +14,10 @@ namespace Tabularr.Tray
         private const int CurrentSession = -1;
         private const int ConnectState = 8;
         private const int Active = 0;
+        private const int SessionInfoEx = 25;
+        // The place of SessionFlags in WTSINFOEXW, after the level, its padding, the session, and the state.
+        private const int SessionFlags = 16;
+        private const int FlagsLocked = 0;
 
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool SetDefaultDllDirectories(uint directories);
@@ -70,39 +74,47 @@ namespace Tabularr.Tray
 
         /// <summary>
         /// Whether somebody can see this session's screen: Windows reads it as active, which a remote
-        /// session that is connected is, or it is the session at the computer's own screen. A session that
-        /// is signed in but disconnected is not. When Windows does not say, the answer is yes, so a failed
-        /// question never leaves a person unasked.
+        /// session that is connected is, or it is the session at the computer's own screen, and it is not
+        /// locked. A session that is signed in but disconnected is not, and neither is a locked one, which
+        /// Windows reads as active while a notification passes unseen behind the lock screen. When Windows
+        /// does not say, the answer is yes, so a failed question never leaves a person unasked.
         /// </summary>
         internal static bool SessionIsOnAScreen()
         {
-            IntPtr buffer;
-            int bytes;
-            int state = -1;
-            if (WTSQuerySessionInformationW(IntPtr.Zero, CurrentSession, ConnectState, out buffer, out bytes))
-            {
-                try
-                {
-                    if (bytes >= 4)
-                    {
-                        state = Marshal.ReadInt32(buffer);
-                    }
-                }
-                finally
-                {
-                    WTSFreeMemory(buffer);
-                }
-            }
-            return IsOnAScreen(state, Process.GetCurrentProcess().SessionId, WTSGetActiveConsoleSessionId());
+            return IsOnAScreen(
+                SessionNumber(ConnectState, 0),
+                SessionNumber(SessionInfoEx, SessionFlags),
+                Process.GetCurrentProcess().SessionId,
+                WTSGetActiveConsoleSessionId());
         }
 
         /// <summary>
-        /// The rule of <see cref="SessionIsOnAScreen"/>: the connect state Windows gave, or -1 when it gave
-        /// none, the session's number, and the number of the session at the computer's own screen.
+        /// The rule of <see cref="SessionIsOnAScreen"/>: the connect state and the lock flags Windows gave,
+        /// each -1 when it gave none, the session's number, and the number of the session at the computer's
+        /// own screen.
         /// </summary>
-        internal static bool IsOnAScreen(int state, int session, uint console)
+        internal static bool IsOnAScreen(int state, int flags, int session, uint console)
         {
-            return state == Active || state < 0 || (uint)session == console;
+            return flags != FlagsLocked && (state == Active || state < 0 || (uint)session == console);
+        }
+
+        /// <summary>One number Windows holds about this session, or -1 when it does not say.</summary>
+        private static int SessionNumber(int what, int place)
+        {
+            IntPtr buffer;
+            int bytes;
+            if (!WTSQuerySessionInformationW(IntPtr.Zero, CurrentSession, what, out buffer, out bytes))
+            {
+                return -1;
+            }
+            try
+            {
+                return bytes >= place + 4 ? Marshal.ReadInt32(buffer, place) : -1;
+            }
+            finally
+            {
+                WTSFreeMemory(buffer);
+            }
         }
     }
 }

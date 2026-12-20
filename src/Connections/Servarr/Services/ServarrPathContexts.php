@@ -23,6 +23,7 @@ final readonly class ServarrPathContexts implements MediaManagerPathContexts
             $context->getType(),
             $context->getConnectionName(),
             $context->notifiesOnChanges(),
+            $context->getConnectionKey(),
         );
     }
 

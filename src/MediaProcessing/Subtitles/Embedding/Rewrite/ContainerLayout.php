@@ -232,14 +232,24 @@ final readonly class ContainerLayout
                 default: Cast::toBool($p['default_track'] ?? false),
                 enabled: Cast::toBool($p['enabled_track'] ?? true, true),
                 forced: Cast::toBool($p['forced_track'] ?? false),
-                hearingImpaired: Cast::toBool($p['flag_hearing_impaired'] ?? false),
-                visualImpaired: Cast::toBool($p['flag_visual_impaired'] ?? false),
-                textDescriptions: Cast::toBool($p['flag_text_descriptions'] ?? false),
-                original: Cast::toBool($p['flag_original'] ?? false),
-                commentary: Cast::toBool($p['flag_commentary'] ?? false),
+                hearingImpaired: self::flagIn($p, 'flag_hearing_impaired'),
+                visualImpaired: self::flagIn($p, 'flag_visual_impaired'),
+                textDescriptions: self::flagIn($p, 'flag_text_descriptions'),
+                original: self::flagIn($p, 'flag_original'),
+                commentary: self::flagIn($p, 'flag_commentary'),
             ),
             in_array('0', explode(',', Cast::toString($p['content_encoding_algorithms'] ?? '')), true),
         );
+    }
+
+    /**
+     * A flag a Matroska track may leave out, or null when it does.
+     *
+     * @param array<mixed> $properties
+     */
+    private static function flagIn(array $properties, string $flag): ?bool
+    {
+        return isset($properties[$flag]) ? Cast::toBool($properties[$flag]) : null;
     }
 
     /**

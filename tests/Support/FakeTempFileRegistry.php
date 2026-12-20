@@ -30,13 +30,19 @@ final class FakeTempFileRegistry extends TempFileRegistry
     /**
      * @noinspection PhpMissingParentConstructorInspection deliberate: no database here.
      * @param array<string, int> $issued What {@see issuedFor()} answers, as `path => pid`.
+     * @param bool $losesFolder Whether the first path it remembers loses its empty folder, as when
+     *                          another run that shares the `.tmp/` ends between its making and its use.
      */
-    public function __construct(private readonly array $issued = []) {}
+    public function __construct(private readonly array $issued = [], private bool $losesFolder = false) {}
 
     public function remember(string $path, string $sourcePath): Result
     {
         $this->remembered[] = $path;
         $this->sources[$path] = $sourcePath;
+        if ($this->losesFolder) {
+            $this->losesFolder = false;
+            rmdir(dirname($path));
+        }
 
         return Result::success('remembered');
     }

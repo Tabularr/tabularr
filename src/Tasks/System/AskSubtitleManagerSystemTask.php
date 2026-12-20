@@ -6,8 +6,8 @@ namespace App\Tasks\System;
 
 use App\Config\Cli\RunOptions;
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\OnlyConnectionOutages;
 use App\Core\Logging\LogCategory;
-use App\Core\Models\FailureCause;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -15,6 +15,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestRunner;
+use App\Tasks\Contracts\KeepsRunOutages;
 use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
@@ -49,7 +50,7 @@ use Override;
  * unavailable is not asked, and the message says since when.
  */
 #[ReadsConnections(through: [\App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestRunner::class])]
-final readonly class AskSubtitleManagerSystemTask implements ExecutableTask
+final class AskSubtitleManagerSystemTask implements ExecutableTask, KeepsRunOutages
 {
     /** The ids of the requests to send, separated by commas. */
     public const string OPTION_REQUESTS = 'requests';
@@ -60,13 +61,16 @@ final readonly class AskSubtitleManagerSystemTask implements ExecutableTask
     /** What the run did about several subtitle managers it could not reach, after "so". */
     public const string NOT_READ_MANY = 'the requests to them were not sent';
 
+    /** The problem of the last run when it failed only because it could not read the subtitle manager. */
+    private ?OnlyConnectionOutages $onlyOutages = null;
+
     public function __construct(
-        private SubtitleManagerRequestRunner $runner,
-        private ResultHandler $resultHandler,
-        private TaskDeadline $deadline,
-        private TaskRunOptions $taskRunOptions,
-        private TaskOptionApplier $optionApplier,
-        private RunOptions $runOptions,
+        private readonly SubtitleManagerRequestRunner $runner,
+        private readonly ResultHandler $resultHandler,
+        private readonly TaskDeadline $deadline,
+        private readonly TaskRunOptions $taskRunOptions,
+        private readonly TaskOptionApplier $optionApplier,
+        private readonly RunOptions $runOptions,
     ) {}
 
     /** @return Result<null> */
@@ -89,6 +93,7 @@ final readonly class AskSubtitleManagerSystemTask implements ExecutableTask
     #[Override]
     public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
     {
+        $this->onlyOutages = null;
         $applied = $this->optionApplier->apply([], $context->getConfig())->log($this->resultHandler, __METHOD__);
         if ($applied->isFailure()) {
             return $applied;
@@ -111,7 +116,7 @@ final readonly class AskSubtitleManagerSystemTask implements ExecutableTask
         if ($ran->isFailure()) {
             return $ran;
         }
-        ['done' => $done, 'failed' => $failed, 'declined' => $declined, 'stopped' => $stopped, 'notRead' => $notRead, 'onlyUnavailable' => $onlyUnavailable] = $ran->getValue();
+        ['done' => $done, 'failed' => $failed, 'declined' => $declined, 'stopped' => $stopped, 'notRead' => $notRead, 'onlyOutages' => $onlyOutages] = $ran->getValue();
         $message = trim($notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY) . ' ' . self::outcomeSentence($done, $failed, $declined));
         if ($stopped) {
             $limit = $this->deadline->runLimitFailure();
@@ -122,7 +127,10 @@ final readonly class AskSubtitleManagerSystemTask implements ExecutableTask
             return Result::noOp($message . ' The run was canceled.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
         if ($done === 0 && $failed > 0) {
-            return self::failedRun($message, $onlyUnavailable);
+            // The engine asks for it, so Settings → Status does not count the run beside the connection.
+            $this->onlyOutages = $onlyOutages;
+
+            return Result::dependencyFailure($message, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
 
         // A run whose every request was declined counts nothing, and its line says so whole.
@@ -133,17 +141,10 @@ final readonly class AskSubtitleManagerSystemTask implements ExecutableTask
         return Result::successWithObject($outcome, $outcome->terminalMessage(), $declined > 0 ? LogLevel::Warning : LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
     }
 
-    /**
-     * The failure of a run with no request done, which says when a connection the monitor holds
-     * unavailable is the only reason, so Settings → Status does not count the run beside it.
-     *
-     * @return Result<never>
-     */
-    private static function failedRun(string $message, bool $onlyUnavailable): Result
+    #[Override]
+    public function onlyOutages(): ?OnlyConnectionOutages
     {
-        return $onlyUnavailable
-            ? Result::dependencyFailure($message, LogLevel::Warning)->withFailureReason(FailureCause::UnavailableConnection)->withCategory(LogCategory::forClass(self::class))
-            : Result::dependencyFailure($message, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        return $this->onlyOutages;
     }
 
     /**

@@ -36,6 +36,7 @@
 import {registerActions} from "app/actions";
 import {postFormBeacon} from "app/csrf";
 import {watchDialogRemoval} from "app/dialog-removal";
+import {pushLayer} from "app/escape-layers";
 import {iconHtml} from "app/icons";
 import {requestJson} from "app/json-request";
 import {addMercureTopicsFromUrl, onMercureEvent, onMercureOpen, removeMercureTopics} from "app/mercure-stream";
@@ -78,15 +79,17 @@ const TELL_EVERY = 250;
  *   nudge: (root: HTMLElement, edge: string, by: number, total: number) => void,
  *   seek: (root: HTMLElement, ms: number) => void,
  * }} Handlers
- * @typedef {{key: string, video: number, language: string, host: HTMLElement, levels: Uint8Array | null, error: string,
+ * @typedef {{key: string, video: number, language: string, host: HTMLElement | null, levels: Uint8Array | null, error: string,
  *   stream: number | null, progress: {read: number, total: number | null} | null, early: Record<string, unknown>[],
- *   page: string, asks: Set<AbortController>, released: boolean, stop: () => void}} Sound
+ *   page: string, asks: Set<AbortController>, released: boolean, stop: () => void}} Sound `host` is the
+ *   strip that waits for the sound, and null once the sound came, so no closed dialog is kept with it
  * @typedef {{zoom: number, start: number}} View
  * @typedef {{from: number, to: number, total: number, span: number, width: number}} Track the stretch
  *   of time drawn, in milliseconds, with the time and the width in pixels of the view it was drawn for
  * @typedef {{index: number, edge: string, x: number, at: number, grabbed: number, start: number, end: number,
- *   moved: boolean, frame: number, now: number}} Drag where the pointer was pressed and is, the time
- *   it was pressed at, the cue's times then, and the frame that scrolls past the edge
+ *   moved: boolean, frame: number, now: number, hold: {again: () => void, stop: () => void}}} Drag where the
+ *   pointer was pressed and is, the time it was pressed at, the cue's times then, the frame that scrolls
+ *   past the edge, and the hold on the pointer
  * @typedef {{root: HTMLElement, key: string, cues: StripCue[], selected: Set<number>, playing: Set<number>, lanes: number[],
  *   track: Track | null, ms: number | null, aim: number | null, told: number, drag: Drag | null}} Strip
  *   `ms` is the video's time as the Edit step told it last, and `aim` where a following view aims
@@ -262,6 +265,8 @@ export function paintWave(root, key, cues, selected) {
     const lanes = known?.drag && known.lanes.length === cues.length ? known.lanes : cueRows(cues);
     const strip = {root, key, cues: cues.map((cue) => ({...cue})), selected, playing: known?.playing ?? new Set(), lanes, track: null, ms: known?.ms ?? null, aim: known?.aim ?? null, told: 0, drag: known?.drag ?? null};
     strips.set(host, strip);
+    // A step drawn again moves the strip in the page, which takes the pointer from a held box.
+    strip.drag?.hold.again();
     if (!shown) {
         return;
     }
@@ -341,6 +346,37 @@ export function paintWavePlaying(root, playing) {
 export function isDraggingBox(root) {
     const host = root.querySelector("[data-edit-wave]");
     return host instanceof HTMLElement && (strips.get(host)?.drag ?? null) !== null;
+}
+
+/**
+ * Keeps a box a person holds on its own cue when a change reaches the list during the drag, such as a
+ * typed time that is taken as its text box loses the focus to the strip. The Edit step tells it before
+ * it draws the rows again. A change that leaves no cue to hold, such as an undo, ends the drag, and the
+ * cue keeps the times the change gives it.
+ *
+ * @param {HTMLElement} root
+ * @param {StripCue[]} cues the cues after the change, sorted by start
+ * @param {Map<number, number> | null} moved the place each cue went to, or null when the cues are others now
+ */
+export function keepDraggedCue(root, cues, moved) {
+    const host = root.querySelector("[data-edit-wave]");
+    const strip = host instanceof HTMLElement ? strips.get(host) : undefined;
+    const drag = strip?.drag;
+    if (!(host instanceof HTMLElement) || !strip || !drag) {
+        return;
+    }
+    const index = moved?.get(drag.index);
+    if (moved === null || index === undefined || cues.length !== strip.cues.length) {
+        cancelDrag(host);
+        return;
+    }
+    const lanes = [...strip.lanes];
+    moved.forEach((to, from) => {
+        lanes[to] = strip.lanes[from];
+    });
+    strip.lanes = lanes;
+    strip.cues = cues.map((cue) => ({...cue}));
+    Object.assign(drag, {index, start: cues[index].start, end: cues[index].end});
 }
 
 /**
@@ -428,7 +464,8 @@ function paintToggle(toggle) {
 }
 
 /**
- * The sound of the strip's video, which it asks the server for once.
+ * The sound of the strip's video, which it asks the server for once. A strip that takes the place of
+ * the one that asked, such as of another subtitle of the same video, waits for the same answer.
  *
  * @param {HTMLElement} host
  * @returns {Sound}
@@ -439,12 +476,13 @@ function soundOf(host) {
     const key = `${video}:${language}`;
     const known = sounds.get(key);
     if (known) {
+        known.host = waits(known) ? host : null;
         return known;
     }
     /** @type {Sound} */
     const sound = {key, video, language, host, levels: null, error: "", stream: null, progress: null, early: [], page: waitName(), asks: new Set(), released: false, stop: () => {}};
     sounds.set(key, sound);
-    follow(sound);
+    follow(sound, host);
     void ask(sound);
     return sound;
 }
@@ -456,10 +494,11 @@ function soundOf(host) {
  * starts again. The page also stops waiting when its strip leaves the dialog.
  *
  * @param {Sound} sound
+ * @param {HTMLElement} host the strip that asks
  */
-function follow(sound) {
+function follow(sound, host) {
     const topicKey = `waveform:${sound.key}`;
-    const url = sound.host.dataset.mercureUrl ?? "";
+    const url = host.dataset.mercureUrl ?? "";
     if (url !== "") {
         addMercureTopicsFromUrl(topicKey, url);
     }
@@ -609,8 +648,8 @@ function release(sound) {
 
 /** @param {Sound} sound */
 function repaint(sound) {
-    const strip = strips.get(sound.host);
-    if (sound.host.isConnected && strip && sounds.get(sound.key) === sound) {
+    const strip = sound.host ? strips.get(sound.host) : undefined;
+    if (sound.host?.isConnected && strip && sounds.get(sound.key) === sound) {
         paintWave(strip.root, strip.key, strip.cues, strip.selected);
     }
 }
@@ -1118,6 +1157,131 @@ function scrollPast(host, drag) {
     drag.frame = requestAnimationFrame(step);
 }
 
+/** How far a wheel with Ctrl, or a pinch on a touchpad, goes for one step of the zoom, in pixels. */
+const ZOOM_STEP = 30;
+
+/** How long a pinch may rest before the next one counts from 0, in milliseconds. */
+const PINCH_PAUSE = 400;
+
+/**
+ * Follows the pointer that pressed a part of the strip until its main button is let go, wherever that
+ * happens. The page hears the pointer too, because the part loses it when the step is drawn again, and
+ * a move without the button is a release the page never heard of, such as one outside the window. Escape
+ * and a pointer the system takes away cancel the press, and Escape does nothing else.
+ *
+ * @param {HTMLElement} part
+ * @param {PointerEvent} pressed
+ * @param {{move: (event: PointerEvent) => void, end: (event: PointerEvent) => void, cancel: () => void}} on
+ * @returns {{again: () => void, stop: () => void}} takes the pointer again, and lets it go
+ */
+function holdPointer(part, pressed, on) {
+    const again = () => {
+        try {
+            part.setPointerCapture(pressed.pointerId);
+        } catch {
+            // The pointer was let go already, which its next move says.
+        }
+    };
+    const heard = (/** @type {Event} */ event) => {
+        if (event.type === "contextmenu") {
+            event.preventDefault();
+            return;
+        }
+        const pointer = /** @type {PointerEvent} */ (event);
+        if (pointer.pointerId !== pressed.pointerId) {
+            return;
+        }
+        const held = event.type === "pointermove" && (pointer.buttons & 1) === 1;
+        if (held && part.isConnected) {
+            on.move(pointer);
+            return;
+        }
+        stop();
+        if (event.type === "pointercancel" || !part.isConnected) {
+            on.cancel();
+        } else {
+            on.end(pointer);
+        }
+    };
+    const heardFor = ["pointermove", "pointerup", "pointercancel", "contextmenu"];
+    const layer = pushLayer({element: part, dismiss: () => {
+        stop();
+        on.cancel();
+    }});
+    const stop = () => {
+        layer.release();
+        heardFor.forEach((name) => document.removeEventListener(name, heard, true));
+    };
+    heardFor.forEach((name) => document.addEventListener(name, heard, true));
+    again();
+    return {again, stop};
+}
+
+/**
+ * Moves the held box with the pointer, from 3 pixels on, so a click with an unsteady hand moves nothing.
+ *
+ * @param {HTMLElement} host
+ * @param {HTMLElement} surface
+ * @param {PointerEvent} event
+ */
+function dragBox(host, surface, event) {
+    const strip = strips.get(host);
+    const drag = strip?.drag;
+    const levels = levelsOf(host);
+    if (!strip || !drag || !levels || (!drag.moved && Math.abs(event.clientX - drag.x) < 3)) {
+        return;
+    }
+    drag.moved = true;
+    drag.at = event.clientX;
+    dragTo(host, strip, drag, levels.length * 1000 / RATE);
+    if (pastEdge(surface, drag) !== 0) {
+        scrollPast(host, drag);
+    }
+}
+
+/**
+ * Takes the drag as one change when the box is let go, or selects the cue of a box that never moved.
+ *
+ * @param {HTMLElement} host
+ * @param {PointerEvent} event
+ */
+function drop(host, event) {
+    const strip = strips.get(host);
+    const drag = strip?.drag;
+    if (!strip || !drag) {
+        return;
+    }
+    strip.drag = null;
+    cancelAnimationFrame(drag.frame);
+    if (!drag.moved) {
+        handlers?.select(strip.root, drag.index, {ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey});
+        return;
+    }
+    const cue = strip.cues[drag.index];
+    handlers?.commit(strip.root, drag.index, cue.start, cue.end);
+}
+
+/**
+ * Ends a drag without a change: the box and the row show the cue's own times again.
+ *
+ * @param {HTMLElement} host
+ */
+function cancelDrag(host) {
+    const strip = strips.get(host);
+    const drag = strip?.drag;
+    if (!strip || !drag) {
+        return;
+    }
+    strip.drag = null;
+    cancelAnimationFrame(drag.frame);
+    drag.hold.stop();
+    if (drag.moved) {
+        strip.cues[drag.index] = {...strip.cues[drag.index], start: drag.start, end: drag.end};
+        paintBoxes(host, strip);
+        handlers?.preview(strip.root, drag.index, drag.start, drag.end);
+    }
+}
+
 /**
  * The listeners of one strip, which lives as long as its subtitle's step 2.
  *
@@ -1131,99 +1295,78 @@ function listen(host) {
     boxes.addEventListener("pointerdown", (event) => {
         const strip = strips.get(host);
         const box = /** @type {Element} */ (event.target).closest("[data-wave-cue]");
-        if (!strip || !(box instanceof HTMLElement) || event.button !== 0) {
+        if (!strip || strip.drag || !(box instanceof HTMLElement) || event.button !== 0) {
             return;
         }
         const index = Number(box.dataset.waveCue);
         const cue = strip.cues[index];
         const edge = /** @type {HTMLElement} */ (event.target).dataset.waveEdge ?? "";
-        strip.drag = {index, edge, x: event.clientX, at: event.clientX, grabbed: timeAt(host, event.clientX), start: cue.start, end: cue.end, moved: false, frame: 0, now: 0};
         // The boxes are drawn again as the drag goes, so their holder keeps the pointer.
-        boxes.setPointerCapture(event.pointerId);
+        const hold = holdPointer(boxes, event, {move: (to) => dragBox(host, surface, to), end: (at) => drop(host, at), cancel: () => cancelDrag(host)});
+        strip.drag = {index, edge, x: event.clientX, at: event.clientX, grabbed: timeAt(host, event.clientX), start: cue.start, end: cue.end, moved: false, frame: 0, now: 0, hold};
         event.preventDefault();
+        // The text box that loses the focus here gives the Edit step what a person typed in it, which can
+        // move this cue to another place, as `keepDraggedCue()` is told.
         surface.focus({preventScroll: true});
     });
-    boxes.addEventListener("pointermove", (event) => {
-        const strip = strips.get(host);
-        const drag = strip?.drag;
-        const levels = levelsOf(host);
-        if (!strip || !drag || !levels) {
-            return;
-        }
-        if (!drag.moved && Math.abs(event.clientX - drag.x) < 3) {
-            return;
-        }
-        drag.moved = true;
-        drag.at = event.clientX;
-        dragTo(host, strip, drag, levels.length * 1000 / RATE);
-        if (pastEdge(surface, drag) !== 0) {
-            scrollPast(host, drag);
-        }
-    });
-    const drop = (/** @type {PointerEvent} */ event) => {
-        const strip = strips.get(host);
-        const drag = strip?.drag;
-        if (!strip || !drag) {
-            return;
-        }
-        strip.drag = null;
-        cancelAnimationFrame(drag.frame);
-        if (!drag.moved) {
-            handlers?.select(strip.root, drag.index, {ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey});
-            return;
-        }
-        const cue = strip.cues[drag.index];
-        handlers?.commit(strip.root, drag.index, cue.start, cue.end);
-    };
-    boxes.addEventListener("pointerup", drop);
-    boxes.addEventListener("pointercancel", drop);
 
+    // A press on a box and its click are the box's own, wherever the pointer was let go, so only a press
+    // on the sound moves the video. The browser gives the click of a held pointer to what holds it.
+    let onBox = false;
+    surface.addEventListener("pointerdown", (event) => {
+        onBox = /** @type {Element} */ (event.target).closest("[data-wave-cue]") !== null;
+    }, true);
     surface.addEventListener("click", (event) => {
         const strip = strips.get(host);
-        if (!strip || /** @type {Element} */ (event.target).closest("[data-wave-cue]")) {
+        if (!strip || onBox || /** @type {Element} */ (event.target).closest("[data-wave-cue]")) {
             return;
         }
         handlers?.seek(strip.root, Math.max(0, Math.round(timeAt(host, event.clientX))));
     });
+    let pinched = {by: 0, at: 0};
     surface.addEventListener("wheel", (event) => {
         if (!levelsOf(host)) {
             return;
         }
         event.preventDefault();
         if (event.ctrlKey || event.metaKey) {
-            zoom(host, event.deltaY > 0 ? 1 : -1, timeAt(host, event.clientX));
+            // A pinch on a touchpad sends many small steps, where a wheel sends one large one.
+            const on = event.timeStamp - pinched.at < PINCH_PAUSE && Math.sign(event.deltaY) === Math.sign(pinched.by);
+            pinched = {by: (on ? pinched.by : 0) + event.deltaY, at: event.timeStamp};
+            if (Math.abs(pinched.by) >= ZOOM_STEP) {
+                zoom(host, Math.sign(pinched.by), timeAt(host, event.clientX));
+                pinched.by = 0;
+            }
             return;
         }
-        scroll(host, (event.deltaX !== 0 ? event.deltaX : event.deltaY) / Math.max(1, surface.clientWidth));
+        // Two fingers never move straight up or straight to a side, so the larger of the two counts.
+        const by = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+        scroll(host, by / Math.max(1, surface.clientWidth));
     }, {passive: false});
     surface.addEventListener("keydown", (event) => keys(host, event));
 
-    let pan = null;
     over.addEventListener("pointerdown", (event) => {
         const strip = strips.get(host);
         const levels = levelsOf(host);
-        if (!strip || !levels) {
+        if (!strip || !levels || event.button !== 0) {
             return;
         }
         const total = levels.length * 1000 / RATE;
         const at = viewOf(strip, total);
         const span = spanAt(at.zoom, total);
         const box = over.getBoundingClientRect();
+        const first = at.start;
+        const go = (/** @type {number} */ start) => {
+            const now = strips.get(host);
+            if (now) {
+                moveView(host, now, start, spanAt(viewOf(now, total).zoom, total), total);
+            }
+        };
         if (!/** @type {Element} */ (event.target).closest("[data-wave-window]")) {
-            moveView(host, strip, (event.clientX - box.left) / box.width * total - span / 2, span, total);
+            go((event.clientX - box.left) / box.width * total - span / 2);
         }
-        pan = {x: event.clientX, start: at.start, total, width: box.width};
-        over.setPointerCapture(event.pointerId);
-    });
-    over.addEventListener("pointermove", (event) => {
-        const strip = strips.get(host);
-        if (!strip || !pan) {
-            return;
-        }
-        moveView(host, strip, pan.start + (event.clientX - pan.x) / pan.width * pan.total, spanAt(viewOf(strip, pan.total).zoom, pan.total), pan.total);
-    });
-    over.addEventListener("pointerup", () => {
-        pan = null;
+        const start = at.start;
+        holdPointer(over, event, {move: (to) => go(start + (to.clientX - event.clientX) / box.width * total), end: () => {}, cancel: () => go(first)});
     });
 }
 

@@ -50,7 +50,7 @@ $channelChoices = is_array($channelChoices ?? null) ? array_values($channelChoic
         <div class="settings-row" data-setting-key="updates.channel">
             <div class="settings-row-key">
                 <strong>Update Channel</strong>
-                <span class="settings-row-desc">Tabularr follows the named channel of the release feed, and the <?= AppLink::html(SettingsDestination::Status) ?> page says which release is the latest on it. Leave it on <?= OptionName::html('Automatic') ?> unless you mean to switch, because a channel you choose keeps pointing at that name after the publisher stops using it, and updates then stop or each check fails.</span>
+                <span class="settings-row-desc">Decides which releases Tabularr offers as updates. The <?= AppLink::html(SettingsDestination::Status) ?> page names the latest one. Keep <?= OptionName::html('Automatic') ?> unless you mean to switch, because a channel you choose stays chosen after its last release, and Tabularr then finds no more updates.</span>
             </div>
             <div class="settings-row-value">
                 <div id="updates-channel"

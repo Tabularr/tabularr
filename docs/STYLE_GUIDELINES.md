@@ -706,9 +706,12 @@ role offers gets a component token in `tokens.css`, never a mix in its own style
   Columns never take it, because they hide no rows. The edge is a 1px highlight line with no
   word beside it, a deliberate exception to the rule below, because the shorter list under it
   carries the meaning.
-- `--playhead` and `--playhead-content` mark where the video is in Edit Cues: the line on the
-  waveform, and the number and the box of the cue being spoken. They take the information blue,
-  because teal is the selection there and red says that something is wrong.
+- `--playhead`, `--playhead-bg`, and `--playhead-content` mark where the video is in Edit Subtitles:
+  the line on the waveform of Edit Cues with the number and the box of the cue being spoken, the row
+  of the cue being spoken in the preview panel, and the line of Sync to Audio the video plays from.
+  They take the information blue, because teal is the selection there and red says that something is
+  wrong. A mark that moves while the video plays changes colors alone, never a size or a weight of the
+  text, because a change of size lays out the whole table again, thousands of rows of it.
 - A media table row a task completed or updated shows its status badge as the solid
   highlight with `--accent-highlight-content`, because the reader's own run changed it.
 - `.filename-match` marks the top search's text terms in a media table filename, as a
@@ -1956,7 +1959,8 @@ form, a run of task options, or a list of steps reads as one block under its hea
 uppercase heading and an optional `.modal-form-section-note`. An empty one draws the rule
 alone, for a break that needs no name, as the tag editor's break before Color does. The
 first section of a described form draws no rule, because the dialog header's border sits
-above it.
+above it. `.modal-form-section--tight` is the same break in a narrow column whose own gap sets its
+sections apart, such as the groups of buttons beside the video in Edit Cues.
 
 A section is real when its rows answer a different question from the rows before it, such
 as Sync and Which tags in a tag sync dialog. A dialog with one kind of row, such as Add Path
@@ -4110,7 +4114,9 @@ value cell can grow, with a hint or more values under its field, sets `--shared-
   it to a screen reader always.
 - `shared-builder-header-main` keeps the preset, its menu, and its name on one line. The name is
   `--builder-name-width` wide, which is narrower than the preset's list beside it, because the
-  list shows a preset's name with its marks and the name field shows the name alone. The Tracks
+  list shows a preset's name with its marks and the name field shows the name alone. The description
+  of a preset, `shared-builder-header-description`, stands on the same line, both fields give way below
+  1200px, and below 960px the description takes a row of its own. The Tracks
   Preset Builder's Preset list takes the same `shared-builder-preset-select` width, its name field
   grows from `--builder-name-width` to the name it holds, and its Description field takes a row of
   its own below them, as wide as the header. A `shared-builder-header-field`

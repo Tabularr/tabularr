@@ -12,7 +12,7 @@
  * document, so a file of thousands of cues draws no listener per row.
  *
  * The page keeps the person's list in `app/subtitle-step-table`, which the Apply sends as the
- * subtitle's `cues`, and Edit Subtitle Files writes it. A list that is the file's own again is
+ * subtitle's `cues`, and the task for the subtitle's place writes it. A list that is the file's own again is
  * forgotten, so the Apply saves only the files a person changed. The table, its warnings, and
  * the video's subtitles are drawn here in the page, and step 2 is drawn again by the server only
  * when a file turns edited or unedited, so the list on the left and the Apply button count it.
@@ -20,6 +20,9 @@
  * Each change goes on the subtitle's undo list, which lasts while step 2 is open. A change in a
  * text box is one change when the box loses the focus or Enter is pressed, so the box's own undo
  * works while a person types, and Ctrl+Z and Ctrl+Y outside a box undo and redo whole changes.
+ *
+ * An MP4, M4V, or MOV video shows one cue at a time, so the cues of a track inside one carry a
+ * warning where a save ends a cue sooner or joins two into one, and the video shows them so.
  *
  * Show Waveform draws the video's sound above the table with a box for each cue, in
  * `app/subtitle-step-waveform`, whose clicks select rows as the rows do and whose drags are
@@ -41,18 +44,20 @@ import {stepPlayer, useSubtitles} from "app/subtitle-step-player";
 import {autoScroll, VIDEO_SIZE_EVENT} from "app/subtitle-step-layout";
 import {glideList, glideToRow, showRow} from "app/subtitle-step-cue-list";
 import {followVideo, isFollowing, movedByPerson, onFollow, videoMs} from "app/subtitle-step-follow";
-import {dragged, isDraggingBox, moveWave, onStrip, paintWave, paintWavePlaying, paintWaveSelection, showCue} from "app/subtitle-step-waveform";
+import {withMovedTimes, writtenText} from "app/subtitle-cue-text";
+import {dragged, isDraggingBox, keepDraggedCue, moveWave, onStrip, paintWave, paintWavePlaying, paintWaveSelection, showCue} from "app/subtitle-step-waveform";
 
 /**
- * A cue of the file as the server reads it, with the key Edit Subtitle Files finds it by.
+ * A cue of the file as the server reads it, with the key the task that writes it finds it by.
  *
  * `checked` is the selection, which the rows' checkboxes show, `anchor` the row a Shift-click
  * selects from, and `current` the cue a person is in, by a click on its row or the focus in one
- * of its boxes, which Split, Merge, and Insert act on. `shown` is the list the table draws.
+ * of its boxes, which Split, Merge, and Insert act on. `shown` is the list the table draws. `vtt`
+ * is whether the subtitle is a WebVTT one, and `single` whether its video shows one cue at a time.
  *
  * @typedef {{key: string, start: number, end: number, text: string}} FileCue
  * @typedef {import("app/subtitle-step-table").EditedCue} EditedCue
- * @typedef {{original: EditedCue[], undo: EditedCue[][], redo: EditedCue[][], checked: Set<number>, anchor: number, current: number, shown: EditedCue[]}} Model
+ * @typedef {{original: EditedCue[], undo: EditedCue[][], redo: EditedCue[][], checked: Set<number>, anchor: number, current: number, shown: EditedCue[], vtt: boolean, single: boolean}} Model
  * @typedef {{duration: string, gap: string, cps: string}} Tints the reason each measure is tinted, or ""
  * @typedef {{duration: number, gap: number | null, cps: number | null, tints: Tints}} Measures
  */
@@ -61,6 +66,8 @@ import {dragged, isDraggingBox, moveWave, onStrip, paintWave, paintWavePlaying, 
 export const INSERTED_LENGTH = 2000;
 
 export const WARN_OVERLAP = "This cue overlaps the next cue.";
+export const WARN_SHORTENED = "This cue overlaps the next cue, and the video shows one cue at a time, so saving ends this cue where the next one starts.";
+export const WARN_JOINED = "This cue starts at the same time as another cue, and the video shows one cue at a time, so saving joins them into one cue.";
 export const WARN_BACKWARDS = "This cue ends before it starts.";
 export const WARN_EMPTY = "This cue has no text, so saving leaves it out.";
 
@@ -93,7 +100,7 @@ const TIME_UNITS = [3600000, 60000, 1000, 1];
 /** @type {Map<string, Model>} each subtitle's list and its undo history, by the subtitle's key */
 const models = new Map();
 
-/** @type {{index: number, field: string} | null} the field to focus once the table is drawn again */
+/** @type {{index: number, field: string, show: boolean} | null} the field to focus once the table is drawn again, and whether to bring its row into view */
 let focusAfterPaint = null;
 
 /** How many changes were taken, so a redraw a later change overtook is left out. */
@@ -149,16 +156,31 @@ export function parseShift(text) {
 
 /**
  * The warnings of each cue: one that overlaps the next, one that ends before it starts, and one
- * with no text.
+ * with no text. In a video that shows one cue at a time, the first says what a save does, and a cue
+ * that starts with another says that the two are joined. A cue with no text is left out of a save,
+ * so there it neither shortens nor joins another.
  *
  * @param {EditedCue[]} cues in the order of their starts
+ * @param {boolean} [single] whether the video shows one cue at a time
  * @returns {string[][]}
  */
-export function cueWarnings(cues) {
+export function cueWarnings(cues, single = false) {
+    const saved = single ? cues.filter((cue) => cue.text.trim() !== "") : [];
+    const starts = [...new Set(saved.map((cue) => cue.start))];
+    const following = new Map(starts.map((start, index) => [start, starts[index + 1] ?? Infinity]));
+    const together = new Map();
+    saved.forEach((cue) => together.set(cue.start, (together.get(cue.start) ?? 0) + 1));
     return cues.map((cue, index) => {
         const warnings = [];
         const next = cues[index + 1];
-        if (next && cue.end > next.start) {
+        if (single && cue.text.trim() !== "") {
+            if (together.get(cue.start) > 1) {
+                warnings.push(WARN_JOINED);
+            }
+            if (cue.end > Number(following.get(cue.start))) {
+                warnings.push(WARN_SHORTENED);
+            }
+        } else if (!single && next && cue.end > next.start) {
             warnings.push(WARN_OVERLAP);
         }
         if (cue.end < cue.start) {
@@ -171,15 +193,48 @@ export function cueWarnings(cues) {
     });
 }
 
+const AT_TOP = "{\\an8}";
+
+/**
+ * The cues as a save writes them into a video that shows one cue at a time: cues that start together
+ * become one cue with the text of each, and a cue still on screen when the next one starts ends
+ * there. `OneCueAtATime` on the server saves them by the same rules, and puts the text of a cue at
+ * the top of the picture first, because the joined cue shows at the bottom.
+ *
+ * @param {EditedCue[]} cues in the order of their starts
+ * @returns {EditedCue[]}
+ */
+export function oneCueAtATime(cues) {
+    /** @type {EditedCue[]} */
+    const saved = [];
+    for (const cue of cues.filter(({text}) => text.trim() !== "")) {
+        const last = saved.at(-1);
+        if (!last || last.start !== cue.start) {
+            if (last && last.end > cue.start) {
+                last.end = cue.start;
+            }
+            saved.push({...cue});
+            continue;
+        }
+        const [lastTop, top] = [last.text.startsWith(AT_TOP), cue.text.startsWith(AT_TOP)];
+        const texts = (top && !lastTop ? [cue.text, last.text] : [last.text, cue.text]).map((text) => text.replaceAll(AT_TOP, "").trim());
+        last.text = (lastTop && top ? AT_TOP : "") + texts.join("\n");
+        last.end = Math.max(last.end, cue.end);
+    }
+    return saved;
+}
+
 /**
  * How many characters a viewer reads in a cue's text: spaces and punctuation count, and the
- * line breaks and the tags of SubRip and ASS, which a viewer never sees, do not.
+ * line breaks and the tags of SubRip, WebVTT, and ASS, which a viewer never sees, do not. A
+ * character reference counts as the one character it shows, and a direction mark as none.
  *
  * @param {string} text
  * @returns {number}
  */
 export function readingLength(text) {
-    const shown = text.replace(/\{[^}]*\}/g, "").replace(/<[^>]*>/g, "").replace(/\\[Nn]/g, "").replace(/\\h/g, " ").replace(/\r?\n/g, "");
+    const shown = text.replace(/\{[^}]*\}/g, "").replace(/<[^>]*>/g, "").replace(/\\[Nn]/g, "").replace(/\\h/g, " ").replace(/\r?\n/g, "")
+        .replace(/&(?:lrm|rlm);/g, "").replace(/&(?:amp|lt|gt|nbsp|#\w+);/g, " ");
     return [...shown].length;
 }
 
@@ -260,22 +315,22 @@ function partAt(parts, caret) {
 
 /**
  * Steps the unit of a time the caret is on, the hours, the minutes, the seconds, or the
- * milliseconds, by one, carrying into the next unit as a clock does and never below zero. The
- * time is written out whole, and the caret stays in its unit.
+ * milliseconds, carrying into the next unit as a clock does and never below zero. The time is
+ * written out whole, and the caret stays in its unit.
  *
  * @param {string} text the time in the box
  * @param {number} caret
- * @param {1 | -1} direction
+ * @param {number} by how many of the unit, below zero for an earlier time
  * @returns {{text: string, caret: number} | null} null for text that is not a time
  */
-export function stepTime(text, caret, direction) {
+export function stepTime(text, caret, by) {
     const ms = parseTime(text);
     if (ms === null) {
         return null;
     }
     const at = Math.min(Math.max(0, caret), text.length);
     const part = partAt(timeParts(text), at);
-    const written = formatTime(Math.max(0, ms + direction * TIME_UNITS[part.unit]));
+    const written = formatTime(Math.max(0, ms + by * TIME_UNITS[part.unit]));
     const target = timeParts(written)[part.unit];
     return {text: written, caret: Math.min(target.start + (at - part.start), target.end)};
 }
@@ -365,21 +420,36 @@ export function mergeCues(first, second) {
 }
 
 /**
+ * Gives a cue new times. A time inside the text of a WebVTT cue moves with the cue when the whole cue
+ * moves, so its words still show one after the other when they are spoken.
+ *
+ * @param {EditedCue} cue
+ * @param {{start: number, end: number}} times
+ * @param {boolean} vtt whether the subtitle is a WebVTT one
+ * @returns {EditedCue}
+ */
+function cueAt(cue, {start, end}, vtt) {
+    const by = start - cue.start;
+    return {...cue, start, end, text: vtt && by !== 0 && end - cue.end === by ? withMovedTimes(cue.text, by) : cue.text};
+}
+
+/**
  * Moves the cues at these indexes by a time, never to before the start of the video.
  *
  * @param {EditedCue[]} cues
  * @param {Iterable<number>} indexes
  * @param {number} ms
+ * @param {boolean} [vtt] whether the subtitle is a WebVTT one
  * @returns {EditedCue[]}
  */
-export function shiftCues(cues, indexes, ms) {
+export function shiftCues(cues, indexes, ms, vtt = false) {
     const moved = new Set(indexes);
     return cues.map((cue, index) => {
         if (!moved.has(index)) {
             return {...cue};
         }
         const by = Math.max(ms, -cue.start, -cue.end);
-        return {...cue, start: cue.start + by, end: cue.end + by};
+        return cueAt(cue, {start: cue.start + by, end: cue.end + by}, vtt);
     });
 }
 
@@ -419,6 +489,22 @@ export function srtOf(cues) {
 }
 
 /**
+ * The cues as the video shows them while a person edits, which is what a save writes: a WebVTT cue's
+ * text as the file holds it, and one cue at a time in a video that shows no more.
+ *
+ * @param {EditedCue[]} cues
+ * @param {Model} model
+ * @returns {string}
+ */
+function shownOnVideo(cues, model) {
+    if (model.vtt) {
+        const own = new Map(model.original.map((cue) => [cue.from, cue.text]));
+        return srtOf(cues.map((cue) => ({...cue, text: writtenText(cue.text, own.get(cue.from) ?? "")})));
+    }
+    return srtOf(model.single ? oneCueAtATime(cues) : cues);
+}
+
+/**
  * Whether the list is the file's own, so nothing would be saved.
  *
  * @param {EditedCue[]} cues
@@ -455,7 +541,7 @@ export function paintEdit(root, scrolled = 0) {
     const original = fileCues.map((cue) => ({start: cue.start, end: cue.end, text: cue.text, from: cue.key}));
     const known = models.get(key);
     if (!known || !sameAsFile(known.original, original)) {
-        models.set(key, {original, undo: [], redo: [], checked: new Set(), anchor: -1, current: 0, shown: []});
+        models.set(key, {original, undo: [], redo: [], checked: new Set(), anchor: -1, current: 0, shown: [], vtt: script.dataset.format === "vtt", single: script.dataset.oneCueAtATime !== undefined});
     }
     paintTable(root, key, scrolled);
 }
@@ -518,7 +604,7 @@ function paintTable(root, key, scrolled = 0) {
     }
     const cues = listOf(key);
     model.shown = cues;
-    const warnings = cueWarnings(cues);
+    const warnings = cueWarnings(cues, model.single);
     const measures = cueMeasures(cues);
     const drawn = host.querySelector(":scope > table.sm-edit-table");
     if (drawn instanceof HTMLTableElement && drawn.dataset.editKey === key && drawn.tBodies[0]) {
@@ -533,11 +619,11 @@ function paintTable(root, key, scrolled = 0) {
     paintWarnings(root, warnings);
     paintHistory(root, model);
     paintDownload(root, key);
-    useSubtitles(root, [{kind: "text", text: srtOf(cues)}]);
+    useSubtitles(root, [{kind: "text", text: shownOnVideo(cues, model)}]);
     paintWave(root, key, cues, model.checked);
     paintPlaying(root, playingAt(cues, videoMs(root) ?? -1), true);
     if (focusAfterPaint !== null) {
-        const {index, field} = focusAfterPaint;
+        const {index, field, show} = focusAfterPaint;
         focusAfterPaint = null;
         const button = field.startsWith("action:") ? root.querySelector(`[data-action="${field.slice(7)}"]:not(:disabled)`) : null;
         const target = button
@@ -545,11 +631,30 @@ function paintTable(root, key, scrolled = 0) {
             ?? host.querySelector(`[data-edit-row="${Math.max(0, model.current)}"] .sm-edit-play`);
         if (target instanceof HTMLElement) {
             target.focus({preventScroll: true});
-            // The focus a change gives back to a row never pulls the list away from the video.
-            if (target === button || !isFollowing(root)) {
+            const row = target.closest("[data-edit-row]");
+            if (!(row instanceof HTMLElement)) {
                 target.scrollIntoView({block: "nearest"});
+            } else if (show || !isFollowing(root)) {
+                // The cue a button made or changed takes the cursor, so its row comes into view, as the
+                // cue of a click does. The focus a change only gives back to a row never pulls the list
+                // away from the video.
+                revealRow(root, host, row);
             }
         }
+    }
+}
+
+/**
+ * Brings a row a person went to into view, which stops the list from following the video when it moves.
+ *
+ * @param {HTMLElement} root
+ * @param {HTMLElement} list
+ * @param {HTMLElement} row
+ * @param {"center" | "nearest"} [where]
+ */
+function revealRow(root, list, row, where = "nearest") {
+    if (showRow(list, row, where)) {
+        movedByPerson(root);
     }
 }
 
@@ -579,6 +684,10 @@ function paintPlaying(root, cues, drawn = false) {
         row.classList.remove("is-playing");
         row.removeAttribute("aria-current");
     });
+    if (drawn && cues.join() !== last.cues.join()) {
+        // The change moved the cue being spoken, so a list that follows goes to its row again.
+        last.follows = false;
+    }
     last.cues = cues;
     last.rows = cues.map((index) => rowAt(root, index)).filter((row) => row !== null);
     last.rows.forEach((row) => {
@@ -637,25 +746,20 @@ function tableOf(key, cues, warnings, measures) {
 function cueRow(cue, index, warnings, measures) {
     const row = document.createElement("tr");
     row.dataset.editRow = String(index);
-    row.classList.toggle("is-warned", warnings.length > 0);
     const number = index + 1;
     const check = row.insertCell();
     check.className = "data-table__select";
     check.append(checkbox(number));
     const play = row.insertCell();
     play.className = "data-table__num";
+    // The sign of a warning has a place of its own before the number, which a row with no warning
+    // keeps as well, so no number and no column moves when the first warning comes or the last goes.
+    const sign = document.createElement("span");
+    sign.className = "sm-edit-warn";
     const playButton = button(String(number), `Play cue ${number}`, "sm-edit-play");
     playButton.dataset.action = "subtitles.edit-play";
-    play.append(playButton);
-    if (warnings.length > 0) {
-        const mark = document.createElement("span");
-        mark.className = "sm-edit-warn";
-        mark.setAttribute("role", "img");
-        mark.setAttribute("aria-label", warnings.join(" "));
-        mark.dataset.tooltip = warnings.join(" ");
-        mark.innerHTML = iconHtml("status-warning");
-        play.append(mark);
-    }
+    play.append(sign, playButton);
+    paintSign(row, warnings);
     row.insertCell().append(timeField(cue.start, "start", number));
     row.insertCell().append(timeField(cue.end, "end", number));
     for (const measure of ["duration", "gap", "cps"]) {
@@ -678,8 +782,44 @@ function cueRow(cue, index, warnings, measures) {
 }
 
 /**
+ * Shows a row's warnings as a sign before its number, which its tooltip and a screen reader say in words.
+ *
+ * @param {HTMLTableRowElement} row
+ * @param {string[]} warnings
+ */
+function paintSign(row, warnings) {
+    const sign = row.querySelector(".sm-edit-warn");
+    row.classList.toggle("is-warned", warnings.length > 0);
+    if (!(sign instanceof HTMLElement)) {
+        return;
+    }
+    if (warnings.length === 0) {
+        ["role", "aria-label", "data-tooltip"].forEach((name) => sign.removeAttribute(name));
+        sign.replaceChildren();
+        return;
+    }
+    sign.setAttribute("role", "img");
+    sign.setAttribute("aria-label", warnings.join(" "));
+    sign.dataset.tooltip = warnings.join(" ");
+    sign.innerHTML = iconHtml("status-warning");
+}
+
+/**
+ * The start, the end, and the text a row's boxes hold now, or null where a person typed nothing since
+ * the row was drawn.
+ *
+ * @param {HTMLTableRowElement} row
+ * @returns {string | null}
+ */
+function typedIn(row) {
+    const boxes = [...row.querySelectorAll('[data-edit-field]:not([data-edit-field="check"])')].filter((box) => box instanceof HTMLInputElement || box instanceof HTMLTextAreaElement);
+    return boxes.every((box) => box.value === box.defaultValue) ? null : boxes.map((box) => box.value).join("\u0000");
+}
+
+/**
  * Brings the drawn rows to the list: a row that shows a cue as it is now stays, in its new place
- * and with its new number, and the rows of changed cues are drawn again.
+ * and with its new number, and the rows of changed cues are drawn again. A row whose boxes hold what a
+ * person just typed for its cue stays as well, so the box keeps the cursor and its own undo.
  *
  * @param {HTMLTableSectionElement} body
  * @param {EditedCue[]} cues
@@ -695,13 +835,25 @@ function patchRows(body, cues, warnings, measures) {
             kept.set(content, [...(kept.get(content) ?? []), row]);
         }
     }
+    const same = cues.map((cue, index) => {
+        const rows = kept.get(rowContent(cue, warnings[index]));
+        const found = rows?.findIndex((row) => holdsAsDrawn(row, cue)) ?? -1;
+        return rows && found >= 0 ? rows.splice(found, 1)[0] : null;
+    });
+    // Only a row no cue matched can hold what a person typed, which is a row or two of thousands.
+    /** @type {Map<string, HTMLTableRowElement>} */
+    const typed = new Map();
+    kept.forEach((rows) => rows.forEach((row) => {
+        const now = typedIn(row);
+        if (now !== null) {
+            typed.set(now, row);
+        }
+    }));
     const placed = cues.map((cue, index) => {
-        const same = kept.get(rowContent(cue, warnings[index]));
-        const found = same?.findIndex((row) => holdsAsDrawn(row, cue)) ?? -1;
-        if (!same || found < 0) {
+        const row = same[index] ?? takeTyped(typed, kept, cue, warnings[index]);
+        if (!row) {
             return cueRow(cue, index, warnings[index], measures[index]);
         }
-        const row = same.splice(found, 1)[0];
         if (Number(row.dataset.editRow) !== index) {
             numberRow(row, index);
         }
@@ -721,6 +873,37 @@ function patchRows(body, cues, warnings, measures) {
             body.insertBefore(row, at);
         }
     }
+}
+
+/**
+ * Takes the row in whose boxes a person typed this cue, and counts what they typed as drawn.
+ *
+ * @param {Map<string, HTMLTableRowElement>} typed the rows a person typed in, by what their boxes hold
+ * @param {Map<string, HTMLTableRowElement[]>} kept the rows no cue has taken, by what they were drawn with
+ * @param {EditedCue} cue
+ * @param {string[]} warnings
+ * @returns {HTMLTableRowElement | null}
+ */
+function takeTyped(typed, kept, cue, warnings) {
+    const key = [formatTime(cue.start), formatTime(cue.end), cue.text].join("\u0000");
+    const row = typed.get(key);
+    if (!row) {
+        return null;
+    }
+    typed.delete(key);
+    const rows = kept.get(drawnRows.get(row) ?? "");
+    rows?.splice(rows.indexOf(row), 1);
+    for (const box of row.querySelectorAll('[data-edit-field]:not([data-edit-field="check"])')) {
+        if (box instanceof HTMLTextAreaElement || box instanceof HTMLInputElement) {
+            box.defaultValue = box.value;
+        }
+        if (box instanceof HTMLTextAreaElement) {
+            box.rows = Math.max(1, cue.text.split("\n").length);
+        }
+    }
+    paintSign(row, warnings);
+    drawnRows.set(row, rowContent(cue, warnings));
+    return row;
 }
 
 /**
@@ -938,7 +1121,9 @@ function paintWarnings(root, warnings) {
     }
     const count = (/** @type {string} */ warning) => warnings.filter((list) => list.includes(warning)).length;
     const lines = [
-        [count(WARN_OVERLAP), "cue overlaps the cue after it", "cues overlap the cue after each"],
+        [count(WARN_OVERLAP), "cue overlaps the next cue", "cues overlap the next cue"],
+        [count(WARN_SHORTENED), "cue overlaps the next cue, and the video shows one cue at a time, so saving ends it where the next one starts", "cues overlap the next cue, and the video shows one cue at a time, so saving ends each where the next one starts"],
+        [count(WARN_JOINED), "cue starts at the same time as another cue, so saving joins them into one", "cues start at the same time as another cue, so saving joins them into one"],
         [count(WARN_BACKWARDS), "cue ends before it starts", "cues end before they start"],
         [count(WARN_EMPTY), "cue has no text, so saving leaves it out", "cues have no text, so saving leaves them out"],
     ].filter(([n]) => Number(n) > 0).map(([n, one, many]) => `${formatCount(Number(n))} ${countNoun(Number(n), String(one), String(many))}.`);
@@ -994,6 +1179,7 @@ function commit(root, next, focus, history = true) {
         return;
     }
     const before = listOf(key);
+    const sameCues = history && next.length === before.length;
     if (history) {
         model.undo.push(before);
         model.redo = [];
@@ -1002,6 +1188,11 @@ function commit(root, next, focus, history = true) {
     const moved = new Map(order.map((old, index) => [old, index]));
     model.checked = new Set(Array.from(model.checked).map((old) => moved.get(old)).filter((index) => index !== undefined));
     model.anchor = moved.get(model.anchor) ?? -1;
+    // The cue a person is in stays that cue in its new place, because Split, Merge, and Insert act on it
+    // whether or not the focus is in its row.
+    const current = sameCues ? moved.get(model.current) : sameCue(before[model.current], cues);
+    model.current = Math.max(0, Math.min(current ?? model.current, cues.length - 1));
+    keepDraggedCue(root, cues, sameCues ? moved : null);
     const wasOwn = sameAsFile(before, model.original);
     const isOwn = sameAsFile(cues, model.original);
     setCues(key, isOwn ? null : cues);
@@ -1015,15 +1206,15 @@ function commit(root, next, focus, history = true) {
         if (target !== null) {
             const index = target.index < 0 ? model.current : moved.get(target.index) ?? Math.min(target.index, cues.length - 1);
             model.current = Math.max(0, Math.min(index, cues.length - 1));
-            focusAfterPaint = {index: model.current, field: target.field};
-        }
-        // The list on the left and the Apply button count the files a person changed, which the
-        // server draws, so step 2 is drawn again when this file turns edited or unedited.
-        if (wasOwn !== isOwn) {
-            requestStepRender();
-            return;
+            focusAfterPaint = {index: model.current, field: target.field, show: focus !== null};
         }
         paintTable(root, key);
+        // The list on the left and the Apply button count the files a person changed, which the
+        // server draws, so step 2 is drawn again when this file turns edited or unedited. The table
+        // and the buttons stay in the page, so nothing a person does until the answer comes is lost.
+        if (wasOwn !== isOwn) {
+            requestStepRender();
+        }
     };
     // A box changes as it loses the focus, so the table is drawn again once the focus has moved,
     // and the redraw gives it back to where the person moved it.
@@ -1032,6 +1223,23 @@ function commit(root, next, focus, history = true) {
     } else {
         draw();
     }
+}
+
+/**
+ * Where a cue stands in a list that other cues joined or left, or an undo gave back: at the cue of the
+ * file it came from, with its own text where a split made two of it.
+ *
+ * @param {EditedCue | undefined} cue
+ * @param {EditedCue[]} cues
+ * @returns {number | undefined}
+ */
+function sameCue(cue, cues) {
+    if (!cue || cue.from === "") {
+        return undefined;
+    }
+    const found = cues.findIndex((other) => other.from === cue.from && other.text === cue.text);
+    const index = found >= 0 ? found : cues.findIndex((other) => other.from === cue.from);
+    return index < 0 ? undefined : index;
 }
 
 /**
@@ -1274,7 +1482,7 @@ registerActions({
             toast.info("Check the cues to shift first.");
             return;
         }
-        commit(at.root, shiftCues(at.cues, at.model.checked, ms), null);
+        commit(at.root, shiftCues(at.cues, at.model.checked, ms, at.model.vtt), null);
     },
     "subtitles.edit-find": (element) => {
         const at = context(element);
@@ -1288,9 +1496,11 @@ registerActions({
             if (at.cues[index].text.includes(box.value)) {
                 at.model.current = index;
                 const text = at.root.querySelector(`[data-edit-row="${index}"] [data-edit-field="text"]`);
-                if (text instanceof HTMLTextAreaElement) {
+                const list = at.root.querySelector("[data-edit-table]");
+                const row = rowAt(at.root, index);
+                if (text instanceof HTMLTextAreaElement && list instanceof HTMLElement && row) {
                     text.focus({preventScroll: true});
-                    text.scrollIntoView({block: "nearest"});
+                    revealRow(at.root, list, row);
                     const found = text.value.indexOf(box.value);
                     text.setSelectionRange(found, found + box.value.length);
                 }
@@ -1358,8 +1568,8 @@ onStrip({
         paintSelection(root, at.model);
         const list = root.querySelector("[data-edit-table]");
         const row = rowAt(root, index);
-        if (list instanceof HTMLElement && row && showRow(list, row, autoScroll(root) ? "center" : "nearest")) {
-            movedByPerson(root);
+        if (list instanceof HTMLElement && row) {
+            revealRow(root, list, row, autoScroll(root) ? "center" : "nearest");
         }
     },
     preview(root, index, start, end) {
@@ -1382,7 +1592,7 @@ onStrip({
         if (!at || !cue || (cue.start === start && cue.end === end)) {
             return;
         }
-        at.cues[index] = {...cue, start, end};
+        at.cues[index] = cueAt(cue, {start, end}, at.model.vtt);
         commit(root, at.cues, null);
     },
     nudge(root, edge, by, total) {
@@ -1399,7 +1609,7 @@ onStrip({
         if (cue.start === times.start && cue.end === times.end) {
             return;
         }
-        at.cues[index] = {...cue, ...times};
+        at.cues[index] = cueAt(cue, times, at.model.vtt);
         commit(root, at.cues, null);
     },
     seek(root, ms) {
@@ -1517,8 +1727,9 @@ document.addEventListener(VIDEO_SIZE_EVENT, (event) => {
 }, true);
 
 /**
- * Up and Down step the unit of a time the caret is on, and Left and Right move the caret to the
- * previous or the next unit. A box that holds no time keeps the keys' own meaning.
+ * Up and Down step the unit of a time the caret is on by one, or by ten with Shift, and Left and
+ * Right move the caret to the previous or the next unit. A box that holds no time keeps the keys' own
+ * meaning, and so do Left and Right with Shift, which select text.
  *
  * @param {KeyboardEvent} event
  * @param {HTMLInputElement} box
@@ -1527,7 +1738,7 @@ document.addEventListener(VIDEO_SIZE_EVENT, (event) => {
 function timeKey(event, box) {
     const caret = box.selectionStart ?? box.value.length;
     if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-        const stepped = stepTime(box.value, caret, event.key === "ArrowUp" ? 1 : -1);
+        const stepped = stepTime(box.value, caret, (event.key === "ArrowUp" ? 1 : -1) * (event.shiftKey ? 10 : 1));
         if (stepped === null) {
             return false;
         }
@@ -1553,12 +1764,13 @@ document.addEventListener("keydown", (event) => {
     if (!(target instanceof HTMLElement)) {
         return;
     }
-    // Set In and Set Out, which a person presses while the video plays, work wherever the focus
-    // is in the dialog while it shows the Edit step, a box included, because Alt with a letter
-    // types nothing there on Windows and Linux, and after a click on a row, which leaves the
-    // focus on the dialog itself.
-    const edit = document.querySelector("#subtitle-manager [data-step-action=\"edit\"]");
-    if (edit && (target === document.body || target.closest("#subtitle-manager") !== null) && event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
+    // The shortcuts work wherever the focus is in the dialog while it shows the Edit step, because a
+    // click on a row leaves the focus on the dialog itself.
+    const edit = /** @type {HTMLElement | null} */ (document.querySelector("#subtitle-manager [data-step-action=\"edit\"]"));
+    const here = edit !== null && (target === document.body || target.closest("#subtitle-manager") !== null);
+    // Set In and Set Out, which a person presses while the video plays, work in a box as well, because
+    // Alt with a letter types nothing there on Windows and Linux.
+    if (here && event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
         && (event.code === "KeyI" || event.code === "KeyO")) {
         event.preventDefault();
         const setter = edit.querySelector(`[data-action="subtitles.edit-set-${event.code === "KeyI" ? "in" : "out"}"]`);
@@ -1567,7 +1779,7 @@ document.addEventListener("keydown", (event) => {
         }
         return;
     }
-    if (target.closest("#subtitle-manager [data-step-action=\"edit\"]") === null) {
+    if (!here) {
         return;
     }
     if (event.key === "Enter" && !event.shiftKey && (target.matches("[data-edit-find]") || target.matches("[data-edit-shift]"))) {
@@ -1576,9 +1788,9 @@ document.addEventListener("keydown", (event) => {
         target.closest("#subtitle-manager")?.querySelector(`[data-action="${action}"]`)?.dispatchEvent(new MouseEvent("click", {bubbles: true}));
         return;
     }
-    const plain = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
+    const plain = !event.altKey && !event.ctrlKey && !event.metaKey;
     if (plain && target instanceof HTMLInputElement && target.matches('[data-edit-field="start"], [data-edit-field="end"]')
-        && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key) && timeKey(event, target)) {
+        && (event.shiftKey ? ["ArrowUp", "ArrowDown"] : ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]).includes(event.key) && timeKey(event, target)) {
         event.preventDefault();
         return;
     }
@@ -1594,6 +1806,6 @@ document.addEventListener("keydown", (event) => {
     const key = event.key.toLowerCase();
     if (key === "z" || key === "y") {
         event.preventDefault();
-        step(target, key === "y" || event.shiftKey);
+        step(edit, key === "y" || event.shiftKey);
     }
 });

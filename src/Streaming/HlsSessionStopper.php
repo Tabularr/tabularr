@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Streaming;
 
 use App\Config\Config;
+use App\Core\Platform\HostPlatform;
 use App\Core\Utils\Cast;
 
 /**
@@ -18,14 +19,30 @@ use App\Core\Utils\Cast;
  *
  * A staged output is the file that goes away: Accept moves it into the library and Reject
  * deletes it, so {@see stopSubjects()} ends its conversions first, and no session of an output
- * outlives it or holds it open while it moves.
+ * outlives it or holds it open while it moves. A library video that a task replaces is the other
+ * one, and {@see freeForReplacement()} ends its conversions on Windows alone.
  */
 class HlsSessionStopper
 {
     public function __construct(
         private readonly Config               $config,
         private readonly HlsProcessSupervisor $processSupervisor,
+        private readonly ?HostPlatform        $host = null,
     ) {}
+
+    /**
+     * Ends the conversions that read a library file which is about to go to the trash for its new
+     * version. Windows refuses to move a file while ffmpeg reads it, so a video that plays in
+     * Tabularr's own player, as the one in step 2 of Edit Subtitles does, could not be replaced.
+     * Every other system moves the file, and the player goes on with the bytes it opened, so
+     * nothing is ended there.
+     */
+    public function freeForReplacement(int $mediaFileId): void
+    {
+        if (($this->host ?? HostPlatform::current())->isWindows()) {
+            $this->stopSubjects([HlsSubject::mediaFileKey($mediaFileId)]);
+        }
+    }
 
     /** Ends one session and deletes its files, and says whether a running ffmpeg was stopped. */
     public function stop(string $sessionDir): bool

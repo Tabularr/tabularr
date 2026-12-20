@@ -35,16 +35,17 @@ for the reasoning.
   library or section, whoever starts it, a person's button included, because Plex turns `force=1`
   into a metadata refresh of every item in the section. A metadata refresh it sends is of a
   single item by its own ID, as Confirm on Metadata Matches sends for the one title a person
-  confirmed. Its library scans are of a changed title's folder, one per title per run, one more
-  of the folder a title left whole, for Plex alone and only while Plex lists each file it lists
-  there at the title's new folder too, one of the library's own folders holds both, and the old
-  folder is gone from the disk, and one library scan of a whole library per run only where no
-  folder scan reaches the change: past 25 folders in a run, for a file directly in a library's
-  own folder, for a deleted folder whose copy stays under another folder of the same Plex
-  library, or where the server reads its whole library for any folder it is asked about, as
-  Jellyfin and Emby do for a title folder that is new, renamed, or gone, Jellyfin for a movie's
-  folder, and Emby for a title folder that is another library's own folder. A call made outside a
-  run is a run of its own. Lidarr is asked to rescan a root folder once per run, however many
+  confirmed. Its library scans are of a changed title's folder, one per title per run in each
+  library that holds it, while a library whose own folder is the title's folder or lies in it is
+  sent that folder at the run's end, one more of the folder a title left whole, for Plex alone and
+  only while Plex lists each file it lists there at the title's new folder too, one of the
+  library's own folders holds both, and the old folder is gone from the disk, and one library scan
+  of a whole library per run only where no folder scan reaches the change: past 25 folders in a
+  run, for a file directly in a library's own folder, for a deleted folder whose copy stays under
+  another folder of the same Plex library, or where the server reads its whole library for any
+  folder it is asked about, as Jellyfin and Emby do for a title folder that is new, renamed, or
+  gone, Jellyfin for a movie's folder, and Emby for a title folder that is another library's own
+  folder. A call made outside a run is a run of its own. Lidarr is asked to rescan a root folder once per run, however many
   tracks loose in it the run changed. Name which of the two requests you mean in every sentence,
   comment, and test. A lab check of a request to another app uses a library of many titles and
   counts what else the app did, because with one title a request for a folder and a request for

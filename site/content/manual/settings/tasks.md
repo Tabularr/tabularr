@@ -93,7 +93,7 @@ These decide how {setting:tasks.default_check_file_use} tells that a file is in 
 
 | Setting | What it does |
 |---|---|
-| {setting:tasks.alert_on_failure} | A task that fails or finishes with errors raises a warning in the top bar and on {page:Settings.Status}. A run you marked reviewed doesn't, and a dismissed warning stays away until another task fails. On unless you turn it off. |
+| {setting:tasks.alert_on_failure} | A task that fails or finishes with errors raises a warning in the top bar and on {page:Settings.Status}. A run you marked reviewed doesn't, and neither does one whose only problem is a connection that the page already shows as unavailable. A dismissed warning stays away until another task fails. On unless you turn it off. |
 | {setting:tasks.health_dismiss_review} | What dismissing that warning does: *Mark Reviewed* marks the runs it counts as reviewed, *Dismiss Only* leaves them as they are, and *Ask* offers both each time. |
 | {setting:tasks.staged.size_warning_gb} | A warning shows on {page:Settings.Status} and in the top bar once the files waiting in [Staged Files](../tasks/staged-files.md) pass this size. 0, the default, turns it off. |
 

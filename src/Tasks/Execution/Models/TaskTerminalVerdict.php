@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution\Models;
 
+use App\Connections\Registry\OnlyConnectionOutages;
+use App\Connections\Registry\UnreadConnection;
 use App\Core\Models\FailureCause;
 
 /**
@@ -26,6 +28,8 @@ final readonly class TaskTerminalVerdict
         public ?FailureCause $cause = null,
         /** Whether the message is the failure count sentence alone, see {@see TaskRunSummary::messageIsFailureCount()}. */
         public bool          $messageIsFailureCount = false,
+        /** @var list<UnreadConnection> the connections the run waits for, see {@see OnlyConnectionOutages}. */
+        public array         $waitsFor = [],
     ) {}
 
     /**
@@ -55,18 +59,26 @@ final readonly class TaskTerminalVerdict
                 || $status === JobLifecycle::CompletedWithErrors->value
                 || $unfinished
                 || $scopeIncomplete,
-            $outcome?->failureCause(),
+            self::causeOf($outcome?->onlyOutages()),
             messageIsFailureCount: $outcome instanceof TaskRunSummary && $outcome->messageIsFailureCount(),
+            waitsFor: $outcome?->onlyOutages()->waiting ?? [],
         );
     }
 
     /**
      * A run that did not get to report an outcome, closed as failed with this sentence, and the
-     * cause when it lies outside this machine.
+     * cause when it lies outside this machine, or the run's problem when it was only connections it
+     * could not read.
      */
-    public static function failed(string $message, ?FailureCause $cause = null): self
+    public static function failed(string $message, ?FailureCause $cause = null, ?OnlyConnectionOutages $onlyOutages = null): self
     {
-        return new self(JobLifecycle::Failed->value, $message, true, $cause);
+        return new self(JobLifecycle::Failed->value, $message, true, $cause ?? self::causeOf($onlyOutages), waitsFor: $onlyOutages->waiting ?? []);
+    }
+
+    /** The cause of a run whose only problem is connections the connection monitor holds unavailable already. */
+    private static function causeOf(?OnlyConnectionOutages $onlyOutages): ?FailureCause
+    {
+        return $onlyOutages !== null && $onlyOutages->waiting === [] ? FailureCause::UnavailableConnection : null;
     }
 
     /** Whether the run failed, or a file of it did, which the command line's exit code says. */

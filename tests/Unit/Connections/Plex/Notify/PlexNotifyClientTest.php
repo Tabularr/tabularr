@@ -69,8 +69,8 @@ final class PlexNotifyClientTest extends TestCase
 
     /**
      * A folder that arrived is scanned plain like any other, because Plex turns `force=1` with a path
-     * into a refresh of every item in the section. One that is or holds the folder of any section is
-     * asked for in none, and one line says so.
+     * into a refresh of every item in the section. One that is the folder of a section is scanned in
+     * every other section that holds it, and waits for the end of the run in its own.
      */
     public function testAnArrivedFolderIsScannedPlain(): void
     {
@@ -84,10 +84,8 @@ final class PlexNotifyClientTest extends TestCase
             ['path' => '/srv/other/Film/', 'type' => MediaServerUpdateType::Created, 'arrived' => true],
         ]);
 
-        self::assertSame([['7', '/srv/media/Film'], ['8', '/srv/other/Film/']], $sent);
-        self::assertSame([
-            'Plex was not asked to scan /srv/media/Show/, because that folder is a library\'s folder or holds one, so the whole library would be scanned. The request came from a copy of files.',
-        ], $this->logger->messagesAt(LogLevel::Info));
+        self::assertSame([['7', '/srv/media/Show/'], ['7', '/srv/media/Film'], ['8', '/srv/other/Film/']], $sent);
+        self::assertSame([], $this->logger->messagesAt(LogLevel::Info));
     }
 
     /** One vacated folder is asked for in the sections that hold none of the folders its files went to. */
@@ -413,6 +411,77 @@ final class PlexNotifyClientTest extends TestCase
     }
 
     /**
+     * A title folder that is another library's own folder, as a library over one series beside the
+     * library over every series, is sent to every library that holds it below its own folder, and a
+     * library over a season folder inside it is sent its own folder. The library over the title folder
+     * itself gets the one library scan of its folder at the end of the run. A series and a movie are
+     * one case, and none is a metadata refresh.
+     */
+    public function testATitleFolderThatIsALibrarysOwnFolderReachesEveryLibraryThatHoldsTheTitle(): void
+    {
+        $sent = [];
+        $api = $this->sections([
+            '21' => ['/media/Series'],
+            '22' => ['/media/Series/Firefly (2002)/Season 01'],
+            '23' => ['/media/Series/Firefly (2002)'],
+            '24' => ['/media'],
+            '25' => ['/media/Other'],
+        ], $sent);
+
+        $requests = $this->client($api)->requests($this->connection(), 'http://plex', [
+            ['path' => '/media/Series/Firefly (2002)', 'type' => MediaServerUpdateType::Modified, 'title' => '/media/Series/Firefly (2002)'],
+        ], MediaServerSender::Renumber);
+        foreach ($requests->now as $request) {
+            $request();
+        }
+
+        self::assertFalse($requests->leftOut);
+        self::assertSame([
+            ['21', '/media/Series/Firefly (2002)'],
+            ['24', '/media/Series/Firefly (2002)'],
+            ['22', '/media/Series/Firefly (2002)/Season 01'],
+        ], $sent);
+        $sent = [];
+        foreach ($requests->atRunEnd as $request) {
+            $request();
+        }
+        self::assertSame([['23', '/media/Series/Firefly (2002)']], $sent);
+    }
+
+    /**
+     * The folder of a movie kept loose in one library's own folder is sent to another library that
+     * holds that folder, as it is where no other library is over it, because no folder below it
+     * reaches the movie there.
+     */
+    public function testTheFolderOfALooseMovieIsSentToALibraryThatHoldsIt(): void
+    {
+        $sent = [];
+        $requests = $this->client($this->sections(['21' => ['/media'], '22' => ['/media/Films']], $sent))->requests($this->connection(), 'http://plex', [
+            ['path' => '/media/Films', 'type' => MediaServerUpdateType::Modified],
+        ], MediaServerSender::MoveOrRename);
+        foreach ([...$requests->now, ...$requests->atRunEnd] as $request) {
+            $request();
+        }
+
+        self::assertSame([['21', '/media/Films'], ['22', '/media/Films']], $sent);
+        self::assertFalse($requests->leftOut);
+    }
+
+    /** A title deleted from a folder that is another library's own folder is dropped from every library that held it. */
+    public function testAGoneTitleFolderThatIsALibrarysOwnFolderReachesEveryLibraryThatHeldIt(): void
+    {
+        $sent = [];
+        $requests = $this->client($this->sections(['21' => ['/media/Films'], '22' => ['/media/Films/Heat (1995)']], $sent))->requests($this->connection(), 'http://plex', [
+            ['path' => '/media/Films/Heat (1995)', 'type' => MediaServerUpdateType::Deleted, 'title' => '/media/Films/Heat (1995)'],
+        ], MediaServerSender::Deletion);
+        foreach ([...$requests->now, ...$requests->atRunEnd] as $request) {
+            $request();
+        }
+
+        self::assertSame([['21', '/media/Films/Heat (1995)'], ['22', '/media/Films/Heat (1995)']], $sent);
+    }
+
+    /**
      * A changed file that lies in a library's own folder touches no folder inside it, so a library
      * over a season folder below is asked nothing, as on lab guest 1558, where it was sent a library
      * scan of its own folder for a video that changed beside the series folders (806).
@@ -528,6 +597,31 @@ final class PlexNotifyClientTest extends TestCase
         self::assertTrue($client->keepsLeftFolders());
         self::assertFalse($client->dropLeftFolder($this->connection(), 'http://plex', ['900'], '/srv/tv/Old', '/srv/tv/New')->serverAnswered);
         self::assertTrue($client->dropLeftFolder($this->connection(), 'http://plex', [], '/srv/tv/Old', '/srv/tv/New')->serverAnswered);
+    }
+
+    /**
+     * A Plex with these sections, each with its own folders, that notes each library scan it is sent.
+     *
+     * @param array<array-key, list<string>> $sections
+     * @param list<array{string, string}> $sent
+     */
+    private function sections(array $sections, array &$sent): PlexApiClient
+    {
+        $api = self::createStub(PlexApiClient::class);
+        $api->method('refreshSection')->willReturnCallback(static fn(): Result => self::fail('No whole section is scanned.'));
+        $api->method('refreshItem')->willReturnCallback(static fn(): Result => self::fail('No metadata refresh is sent.'));
+        $api->method('getSections')->willReturn(Result::successWithArray(array_map(
+            static fn(int|string $key, array $folders): array => ['key' => (string) $key, 'Location' => array_map(static fn(string $folder): array => ['path' => $folder], $folders)],
+            array_keys($sections),
+            $sections,
+        )));
+        $api->method('refreshSectionPath')->willReturnCallback(static function (string $baseUrl, string $token, string $sectionKey, string $path) use (&$sent): Result {
+            $sent[] = [$sectionKey, $path];
+
+            return Result::success();
+        });
+
+        return $api;
     }
 
     private function client(PlexApiClient $api): PlexNotifyClient

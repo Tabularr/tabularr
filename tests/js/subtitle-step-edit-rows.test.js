@@ -101,6 +101,15 @@ describe('the arrow keys in a time box', () => {
         expect(stepTime('1:00:00.000', 0, -1)).toEqual({text: '0:00:00.000', caret: 0});
     });
 
+    it('changes it by ten with Shift, carrying as a clock does', () => {
+        expect(stepTime('0:00:01.000', 6, 10)).toEqual({text: '0:00:11.000', caret: 6});
+        expect(stepTime('0:00:51.250', 6, 10)).toEqual({text: '0:01:01.250', caret: 6});
+        expect(stepTime('0:55:00.000', 3, 10)).toEqual({text: '1:05:00.000', caret: 3});
+        expect(stepTime('0:00:10.995', 9, 10)).toEqual({text: '0:00:11.005', caret: 9});
+        expect(stepTime('0:01:05.000', 6, -10)).toEqual({text: '0:00:55.000', caret: 6});
+        expect(stepTime('0:00:05.000', 6, -10)).toEqual({text: '0:00:00.000', caret: 6});
+    });
+
     it('never goes below zero', () => {
         expect(stepTime('0:00:00.400', 6, -1)).toEqual({text: '0:00:00.000', caret: 6});
     });
@@ -175,6 +184,31 @@ describe('the table', () => {
         expect(row(root, 2).querySelector('[data-edit-measure="gap"]').textContent).toBe('');
         expect(row(root, 0).querySelector('[data-edit-measure="cps"]').textContent).toBe('3.0');
         expect(root.querySelector('[data-action="subtitles.edit-set-time"]')).toBeNull();
+    });
+
+    it('keeps a place for the warning sign before the number of every row, so no number moves when a sign comes or goes', () => {
+        const root = panel([{key: 'a', start: 0, end: 4000, text: 'One'}, {key: 'b', start: 3000, end: 5000, text: 'Two'}, {key: 'c', start: 6000, end: 7000, text: 'Three'}]);
+
+        for (const index of [0, 1, 2]) {
+            const cell = row(root, index).cells[1];
+            expect([...cell.children].map((part) => part.className)).toEqual(['sm-edit-warn', 'sm-edit-play']);
+        }
+        const sign = (index) => row(root, index).querySelector('.sm-edit-warn');
+        expect(sign(0).getAttribute('role')).toBe('img');
+        expect(sign(0).getAttribute('aria-label')).toBe('This cue overlaps the next cue.');
+        expect(sign(0).dataset.tooltip).toBe('This cue overlaps the next cue.');
+        expect(sign(0).innerHTML).not.toBe('');
+        // A place with no sign says nothing to a screen reader and shows no tooltip.
+        expect(sign(1).getAttributeNames()).toEqual(['class']);
+        expect(sign(1).innerHTML).toBe('');
+    });
+
+    it('says how many cues overlap the next cue, in words for one and for more', () => {
+        const overlapping = (count) => Array.from({length: count + 1}, (_, i) => ({key: `k${i}`, start: i * 2000, end: i * 2000 + (i < count ? 3000 : 1000), text: 'Text'}));
+        expect(panel(overlapping(1)).querySelector('[data-edit-warnings]').textContent.replace(/\s+/g, ' ').trim()).toBe('1 cue overlaps the next cue.');
+        resetEdit();
+        document.body.replaceChildren();
+        expect(panel(overlapping(2)).querySelector('[data-edit-warnings]').textContent.replace(/\s+/g, ' ').trim()).toBe('2 cues overlap the next cue.');
     });
 
     it('tints a measure past its limit and says why in its tooltip', () => {
@@ -346,5 +380,50 @@ describe('the table', () => {
         paintEdit(root);
         root.querySelector('[data-action="subtitles.edit-undo"]').click();
         expect(applySources()[0].cues).toBeUndefined();
+    });
+
+    it('steps a time by ten with Shift and an arrow key, and leaves Shift with Left and Right to select text', () => {
+        const root = panel(three);
+        const end = row(root, 1).querySelector('[data-edit-field="end"]');
+        const press = (key) => {
+            const event = new KeyboardEvent('keydown', {key, shiftKey: true, bubbles: true, cancelable: true});
+            end.dispatchEvent(event);
+            return event.defaultPrevented;
+        };
+        end.focus();
+        end.setSelectionRange(6, 6);
+        const before = end.value;
+
+        expect(press('ArrowUp')).toBe(true);
+        expect(end.value).toBe(stepTime(before, 6, 10).text);
+        expect(press('ArrowDown')).toBe(true);
+        expect(end.value).toBe(before);
+        expect(press('ArrowLeft')).toBe(false);
+        expect(end.selectionStart).toBe(6);
+    });
+
+    it('undoes and redoes with Ctrl+Z and Ctrl+Y after a click on a row, which leaves the focus on the dialog, and never while a person types', () => {
+        const root = panel(three);
+        root.tabIndex = -1;
+        const start = () => row(root, 1).querySelector('[data-edit-field="start"]').value;
+        const first = start();
+        const press = (target, key) => {
+            const event = new KeyboardEvent('keydown', {key, ctrlKey: true, bubbles: true, cancelable: true});
+            target.dispatchEvent(event);
+            return event.defaultPrevented;
+        };
+        row(root, 1).cells[4].click();
+        player.video.currentTime = 4.2;
+        root.querySelector('[data-action="subtitles.edit-set-in"]').click();
+        paintEdit(root);
+        expect(start()).toBe('0:00:04.200');
+
+        expect(press(root, 'z')).toBe(true);
+        paintEdit(root);
+        expect(start()).toBe(first);
+        expect(press(document.body, 'y')).toBe(true);
+        paintEdit(root);
+        expect(start()).toBe('0:00:04.200');
+        expect(press(row(root, 0).querySelector('textarea'), 'z')).toBe(false);
     });
 });

@@ -34,7 +34,7 @@ final class ServerScanRequestsPassTheGuardTest extends TestCase
             'src/Connections/Plex/Notify/PlexNfoReader.php',
             'src/Connections/Plex/Notify/PlexNotifyClient.php',
         ]];
-        yield 'a Jellyfin or Emby library scan of a whole library' => ['->sendWholeLibrary(', [
+        yield 'a Jellyfin or Emby library scan of a library\'s own folders' => ['->sendLibraryFolders(', [
             'src/Connections/Jellyfin/Notify/JellyfinFamilyNfoReader.php',
             'src/Connections/Jellyfin/Notify/JellyfinFamilyNotifyClient.php',
         ]];

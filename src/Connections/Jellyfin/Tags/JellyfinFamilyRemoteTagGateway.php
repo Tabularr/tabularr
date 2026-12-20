@@ -8,6 +8,7 @@ use App\Config\Model\MediaKind;
 use App\Connections\Jellyfin\Clients\JellyfinFamilyApiClient;
 use App\Connections\Jellyfin\Services\JellyfinFamilySyncService;
 use App\Connections\Jellyfin\Support\JellyfinFamilyItemMapper;
+use App\Connections\Registry\ConnectionFailure;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
@@ -196,6 +197,7 @@ final class JellyfinFamilyRemoteTagGateway implements RemoteTagGateway
         $reported = [];
         $reverted = [];
         $errors = [];
+        $unanswered = true;
         $unaddressable = 0;
         foreach ($items as $item) {
             $remoteId = trim($item->remoteId);
@@ -206,6 +208,7 @@ final class JellyfinFamilyRemoteTagGateway implements RemoteTagGateway
             $written = $this->apiClient->updateItemTags($target->baseUrl, $target->credential, $emby, $userId, $remoteId, $spelling, $operation === RemoteTagOperation::Add);
             if ($written->isFailure()) {
                 $errors[] = $written->getMessage();
+                $unanswered = $unanswered && ConnectionFailure::saysItGaveNothing($written);
                 continue;
             }
             // The tags as the server holds them, with the pushed tag in the mapping's spelling.
@@ -220,7 +223,7 @@ final class JellyfinFamilyRemoteTagGateway implements RemoteTagGateway
             $errors[] = sprintf('%s got no tag, because Tabularr sends a tag only to a movie, a series, or an album with an item ID.', CountFormatter::withNoun($unaddressable, 'title', 'titles'));
         }
         $message = sprintf('%s the tag on %s item(s).', $operation === RemoteTagOperation::Add ? 'Added' : 'Removed', CountFormatter::format(count($accepted)));
-        $outcome = new RemoteTagApplyOutcome($accepted, $errors === [] ? null : implode(' ', $errors), $reported, $reverted);
+        $outcome = new RemoteTagApplyOutcome($accepted, $errors === [] ? null : implode(' ', $errors), $reported, $reverted, unanswered: $errors !== [] && $unaddressable === 0 && $unanswered);
 
         return $errors === []
             ? Result::successWithObject($outcome, $message, LogLevel::Debug)

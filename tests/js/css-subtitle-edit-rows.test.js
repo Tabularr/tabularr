@@ -26,3 +26,21 @@ it("gives the last column of Edit Cues the spare width, in a wide panel as in a 
     // A table keeps the full width of the list, which `.data-table` gives it.
     expect(table).toEqual([]);
 });
+
+/**
+ * The number of a cue stands at one place in every row: the sign of a warning has a width of its own
+ * before it in each row, the number ends at one edge however many digits it has, and the columns of
+ * the measures have room for the minus sign of an overlap from the start.
+ */
+it("keeps the number and the columns of Edit Cues where they are when a warning comes or goes", () => {
+    /** @type {Record<string, string>} */
+    const values = {};
+    postcss.parse(readFileSync("web/assets/css/app/subtitle-step.css", "utf8")).walkRules(/sm-edit-(warn|play|measure)$/, (rule) => rule.walkDecls((decl) => {
+        values[`${rule.selector} ${decl.prop}`] = decl.value;
+    }));
+
+    expect(values[".sm-edit-warn display"]).toBe("inline-block");
+    expect(values[".sm-edit-warn width"]).toBe("1.25em");
+    expect(values[".sm-edit-play text-align"]).toBe("end");
+    expect(values[".sm-edit-table .sm-edit-measure min-width"]).toMatch(/^calc\(7ch \+/);
+});

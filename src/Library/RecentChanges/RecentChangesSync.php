@@ -13,6 +13,7 @@ use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionRunWatch;
+use App\Connections\Registry\OnlyConnectionOutages;
 use App\Core\Http\TransferFailure;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -202,15 +203,15 @@ class RecentChangesSync
     }
 
     /**
-     * Whether the errors of the run are only connections the connection monitor holds unavailable.
-     * A title read that a media server did not answer is part of the same problem when the run
-     * names that server already.
+     * The run's problem when it is only connections that gave it nothing to read, as
+     * {@see ConnectionReach::onlyOutages()} answers it. A title read that a media server did not
+     * answer is part of the same problem when the run names that server already.
      */
-    public function namesOnlyUnavailable(RecentChangesOutcome $outcome): bool
+    public function onlyOutages(RecentChangesOutcome $outcome): ?OnlyConnectionOutages
     {
-        return $outcome->failed === []
-            && array_diff(array_map(strval(...), array_keys($outcome->unansweredTitleReads)), $outcome->notRead->names()) === []
-            && $this->reach->namesOnlyUnavailable($outcome->notRead);
+        return $outcome->failed === [] && array_all(array_keys($outcome->unansweredTitleReads), static fn(int|string $key): bool => $outcome->notRead->has((string) $key))
+            ? $this->reach->onlyOutages($outcome->notRead)
+            : null;
     }
 
     /**
@@ -230,7 +231,7 @@ class RecentChangesSync
      */
     private function oweUnread(array $feeds, RecentChangesOutcome $outcome): void
     {
-        $unread = array_values(array_filter($feeds, static fn(Connection $connection): bool => $outcome->notRead->didNotAnswer($connection->name !== '' ? $connection->name : $connection->id)));
+        $unread = array_values(array_filter($feeds, static fn(Connection $connection): bool => $outcome->notRead->didNotAnswer($connection->id)));
         if ($unread === []) {
             return;
         }

@@ -74,6 +74,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Processing — Edit Subtitles edits the subtitle tracks inside a video.** The Edit step opens an
+  SRT, ASS, SSA, or WebVTT track of an MKV, MP4, M4V, or MOV video, and saving writes your cues into
+  the track with the new Edit Embedded Subtitles. The track keeps its name, language, flags, and
+  place, every other track, attachment, and chapter stays as it was, and the original video goes to
+  the trash or stays in place while the new one waits in Staged Files, as Finished Output says. One
+  save writes every track you edited in one pass, and files, tracks, and waiting copies can be saved
+  together.
+- **Processing — Edit Subtitles edits WebVTT and SSA subtitles.** The Edit step opens them as files
+  beside a video, as tracks inside one, and where they wait in Staged Files. A subtitle keeps its
+  format, and everything you did not change stays as it was, such as the styles, the notes, and each
+  cue's position. An ampersand, a less-than sign, an arrow, or an empty line you type into a WebVTT
+  cue shows in the player as you typed it.
 - **Processing — A subtitle track in a copy that waits in Staged Files is edited before you accept
   it.** Edit on the track's row in Staged Files, or in the Files menu of its run in the task
   monitor, opens Edit Subtitles at the Edit step with the track's cues as the run left them. Saving
@@ -462,7 +474,10 @@ All notable changes to this project are documented here. The format follows
   and they follow again when you press Play or move the video. A click on a row brings its box into
   view on the waveform, and a click on a box brings its row into view in the table. The new Auto
   Scroll switch turns the scrolling off, and Tabularr remembers it. The buttons of Edit Cues stand
-  beside the video, so the waveform and the table have more of the dialog's height.
+  in named groups beside the video, so the waveform and the table have more of the dialog's height.
+- **UI — Shift with the up or down arrow key changes a cue's time by ten in Edit Cues.** In the Start
+  or the End of a cue, the arrow keys alone still change the hours, minutes, seconds, or milliseconds
+  the cursor is on by one. A tip above the table says so until you hide it.
 
 - **Tasks — A finished dry run runs for real on the files it found.** The task monitor of a dry
   run that found files offers Run for Real on 5 Files, which runs the task only on the files the dry
@@ -662,8 +677,9 @@ All notable changes to this project are documented here. The format follows
 - **Diagnostics — An Events row about something slow says what was slow.** "A page took longer than
   expected to respond." is now the name of the page, such as "The Staged Files page took longer than
   expected to respond.", or what a page was doing for you, such as "Starting the video player took
-  longer than expected." What nobody waits for, such as the request a closed player leaves behind,
-  stays in the log and is no longer an event.
+  longer than expected." A request that only starts a task says so, such as "Starting to empty the
+  trash took longer than expected." What nobody waits for, such as the request a closed player leaves
+  behind, stays in the log and is no longer an event.
 - **Settings — A dropdown on a Settings page says what each option does in its open menu, and its
   default option shows Default.** Time Display, Long Name Handling, Wrap, Default View Mode, Folder
   Row Style, Working File Location, and Update Channel describe each option under its name, as
@@ -718,6 +734,10 @@ All notable changes to this project are documented here. The format follows
 - **Processing — Most Space for Audio Readings holds the speech profiles and the waveforms
   together.** The setting is one space for both, and past it the least recently used of either is
   deleted first, where each had a space of that size of its own.
+
+- **UI — The preview panel of Edit Subtitles marks the cue being spoken in blue.** The line of Sync to
+  Audio that the video plays from has the same blue, which marks the place of the video in Edit Cues as
+  well, so it no longer looks like the teal of a selected cue.
 
 - **UI — A change in Edit Cues draws again only the rows it changed.** On a subtitle of 3,000
   cues, a change takes about a third of the time it took, because the other rows stay as they are.
@@ -1337,6 +1357,41 @@ All notable changes to this project are documented here. The format follows
   a new database takes them from the copy in libraries-and-connections.json. A backup that cannot
   be unpacked is now named with the reason, and the status lines of the Backups and Database pages
   show the name of a page or a button as a name.
+- **Connections — Plex, Jellyfin, and Emby hear of a change in a title whose folder is a library of
+  its own.** Where one library holds every series and another holds the folder of a single one of
+  them, Tabularr sent Jellyfin and Emby no library scan of that series' folder, and Plex one for
+  the smaller library alone, so after a rename they went on showing the old file names, and Restore
+  Watch History After Renames waited 30 minutes for them. Tabularr now sends the library scan of
+  such a folder to every library that holds it, for a series, for a movie, and for a library over a
+  single season. Emby can read that folder in the smaller library alone, so Emby is also sent one
+  library scan of the library that holds the series or movie among others, at the end of the run.
+  Where no other library holds the title, as with a library that has a single series, Jellyfin and
+  Emby are sent one library scan of its folder at the end of the run, where they were sent none.
+- **Tasks — Rename Title Folders from Template gives a folder back a name that the same title had
+  before.** When a person had renamed a title's folder by hand and a library scan had found it, the
+  task could not give the folder its old name back and failed with "The new folder name is taken",
+  because Tabularr still kept the old name for the same title. The folder now takes the name, the
+  title stays one title after the next library scan, Split Apart still gives both titles back, and
+  the Title History says what happened to each folder. Change Media Location likewise moves a
+  library back to a location whose names only its own titles had before.
+- **Processing — A cue you edit in a waiting MP4 no longer disappears when it overlaps another.** An
+  MP4, M4V, or MOV video shows one cue at a time, and when two cues started together, Edit Subtitle
+  Tracks in Staged Files wrote one of them with no time on screen. A cue that overlaps the next one
+  now ends where the next one starts, and cues that start together become one cue with both texts.
+  The Edit step says so on each such cue before you save, and the run says how many cues it
+  shortened and joined.
+- **Processing — A subtitle track that a task rewrites in an MKV no longer reads as a dubbed track.**
+  A rewrite wrote every flag the track never had as off, and a player takes an Original flag that is
+  off to mean a dub. A rewritten track now names only the flags it had.
+- **Processing — On Windows, a task replaces a video that plays in Tabularr's own player.** Windows
+  does not move a file that is being read, so fixing, retiming, or editing the subtitles of a video
+  could fail with "being used by another process" while its preview was converting. The preview now
+  stops just before the video is replaced.
+- **Processing — Two tasks that write into one folder at the same moment no longer fail each other.**
+  The task that finished first could remove the temporary folder that both use just before the other
+  wrote its file there, and the other then failed with "Failed to open stream".
+- **Library — A WebVTT track that FFmpeg wrote into an MKV or a WebM is listed as WebVTT.** Edit
+  Subtitles called its format Other and offered nothing for it.
 - **Connections — Jellyfin and Emby hear of a change in a title whose folder is a library of its
   own.** Where one library holds every series and another holds the folder of a single one of
   them, Tabularr sent Jellyfin and Emby no library scan of that series' folder, so after a rename
@@ -1344,13 +1399,12 @@ All notable changes to this project are documented here. The format follows
   minutes for them. Tabularr now sends the library scan of such a folder, for a series and for a
   movie. Emby can read that folder in the smaller library alone, so Emby is also sent one library
   scan of the library that holds the series or movie among others, at the end of the run.
-- **Tasks — Restore Watch History After Renames no longer waits 30 minutes for a media server
-  that Tabularr did not ask for a library scan.** A media server whose connection has Scan
-  Requests set to Off, whose library is the series' folder itself, or that refused the library
-  scan does not read a rename by itself, and the task waited for it three times. It now puts back
-  the marks on the other servers, and its closing line names the server it left out, the reason,
-  and what to do. The watch history stays saved, and Tabularr puts it back by itself after you
-  scan the library in that server.
+- **Tasks — Restore Watch History After Renames no longer waits 30 minutes for a media server that
+  Tabularr did not ask for a library scan.** A media server whose connection has Scan Requests set
+  to Off, or that refused the library scan, does not read a rename by itself, and the task waited
+  for it three times. It now puts back the marks on the other servers, and its closing line names
+  the server it left out, the reason, and what to do. The watch history stays saved, and Tabularr
+  puts it back by itself after you scan the library in that server.
 - **Connections — Restore Watch History After Renames puts back the marks of a series that two Emby
   libraries hold.** The task took such a series for one that the two libraries show in two episode
   orders, looked for its old items, which Emby had replaced, and said that the marks were left out
@@ -1388,21 +1442,41 @@ All notable changes to this project are documented here. The format follows
   earlier words again**, such as metadata enrichment and side panel.
 - **Deploy — On Windows, an update offered to someone who leaves the computer moves to the next
   person.** When Tabularr runs as a service and several people are signed in, its tray icon offers
-  Install Update to one of them. When that person switched to another account or disconnected without
-  answering, the offer stayed with them for up to 10 minutes, and the person at the screen was not
-  asked. The icon now takes its offer back, and the icon of the person at the screen offers the
-  update. The first person is offered it again if they come back before that.
+  Install Update to one of them. When that person switched to another account, locked the screen,
+  signed out, or disconnected without answering, the offer stayed with them for up to 10 minutes,
+  and the person at the screen was not asked. The icon now takes its offer back, and the icon of the
+  person at the screen offers the update. The first person is offered it again if they come back
+  before that. When somebody clicks Install Update in the last moments of the 10 minutes, the task
+  waits for their answer to Windows' question, so it no longer says that nobody answered while the
+  installer runs. Windows closes its own question after about two minutes, and the task then says
+  that the person did not allow the installer, where it said that they answered No.
 - **Diagnostics — A log no longer fills with the sound of a video.** At the Debug level, reading a
   video for its waveform or comparing its speech with a subtitle wrote the sound itself into the log
   as thousands of unreadable characters, and a task that reads an MKV file's tracks wrote mkvmerge's
   whole description of the file. The log now holds the command, how it ended, how many bytes it
   wrote, and what the program said about a problem.
+- **Diagnostics — The text of a subtitle stays out of the logs and messages when reading it fails.**
+  Tesseract, which reads the pictures of a PGS, VobSub, or DVB subtitle as text, prints that text,
+  and a run that failed partway wrote what it had read so far into the log and the Events row.
+- **Diagnostics — A script's message stays readable when it holds a control character or comes in
+  UTF-16.** One such character in the output of a program that a script task or a script notification
+  started made Tabularr take the whole output for data and leave it out of the log. The words are
+  now kept, and output that really is data, such as a picture, stays out.
 - **Diagnostics — A connection that is down no longer counts a second time as failed tasks.** While
   Sonarr, Plex, or another connection was unavailable, Settings → Status named it and also counted
   each scheduled run that could not reach it under failed tasks, where the count stayed after the
   connection was back. A run whose only problem is a connection that Status already names is no
-  longer counted there. The run, its message, and its notifications are as before. Runs from before
-  the update stay counted until you dismiss them.
+  longer counted there. A run that met the outage first, up to about five minutes before Status
+  names the connection, is taken off the count once Status names it. The run, its message, and its
+  notifications are as before. Runs from before the update stay counted until you dismiss them.
+- **Connections — A second connection that becomes unavailable sends an alert of its own.** A Health
+  Alert was sent for the first connection only, so a notification named Sonarr, and nothing was sent
+  when Plex went down too while Sonarr was still unavailable. Each connection that becomes
+  unavailable is now sent once. Nothing is sent when one comes back.
+- **Connections — Settings → Status says since when each connection has been unavailable.** The row
+  reads "Lidarr has been unavailable since 9:14 PM, and Bazarr since 9:20 PM.", and its help says
+  what fails until they are available again. A connection that answers and refuses its API key is
+  unavailable too, so the row no longer says that it has not answered.
 - **UI — Closing the video player no longer holds the server for up to half a second.** On Linux and
   macOS, Tabularr waited a fixed 200 ms after it asked FFmpeg to stop, and then deleted the converted
   parts of the video, 2 GB for a large film, before it answered. It now waits only until FFmpeg has
@@ -1412,8 +1486,7 @@ All notable changes to this project are documented here. The format follows
   such as a library over one season folder, kept Tabularr from sending either server the library
   scan of that series' folder, so a rename of the series' files reached neither server and Restore
   Watch History After Renames waited 30 minutes for them. Tabularr now sends the library scan of a
-  series folder that holds another library's folder, which these servers read as that one series,
-  and leaves out only a library scan of a library's own folder.
+  series folder that holds another library's folder, which these servers read as that one series.
 - **Connections — A change in a Jellyfin or Emby library's own folder no longer scans a library inside
   it.** When a run renamed a series folder directly in a library's own folder, Tabularr sent a library
   scan of the whole library to every library whose folder lies inside that folder too, such as a
@@ -1621,6 +1694,13 @@ All notable changes to this project are documented here. The format follows
   a link to a file outside every library, and showed no cues, and Save said the file was not in the
   library. The Edit step, the player, and Download now read it there, and Save writes it where it
   waits.
+- **UI — Another subtitle in a step of Edit Subtitles opens at its first cue.** A click on another
+  subtitle in the list on the left showed its cues scrolled as far as those of the subtitle before. Each
+  subtitle now keeps its own place, so you find the first one where you left it.
+- **UI — The Column, Filter, and Style Preset Builders keep their name and description inside the
+  window.** In a window 960 pixels wide or narrower, the end of the Description field was cut off at the
+  edge of the panel. It now gets narrower with the window and then takes a line of its own.
+
 - **UI — Edit Cues says that a cue ends before it starts.** The Duration of such a cue said it
   showed for less than 0.833 seconds.
 

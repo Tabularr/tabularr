@@ -59,7 +59,7 @@ final class SubtitleStepTextReaderTest extends TestCase
         $trackText = self::createMock(\App\MediaProcessing\Subtitles\Extraction\SubtitleTrackText::class);
         $trackText->expects(self::once())->method('read')->with($copy, 2, 'ass')->willReturn(\App\Core\Models\Result::successWithString('[Script Info]'));
 
-        $read = $this->stepTextReader($this->reader(), $this->library, $trackText)->readEditable($source);
+        $read = $this->stepTextReader($this->reader(), $this->library, $trackText)->readWaitingTrack($source);
 
         self::assertTrue($read->isRead(), $read->reason);
         self::assertSame(['[Script Info]', $copy, 'ass'], [$read->text, $read->path, $read->extension]);

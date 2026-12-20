@@ -28,12 +28,16 @@ final class ArtworkFetchDiagnostics
     public array $unreadable = [];
 
     /**
-     * The connections that gave no answer, by their ids in the configuration. A folder that gave none
-     * is no connection, so it stands in the errors alone.
+     * The connections that gave no answer, by their ids in the configuration, each with whether it
+     * reached nothing at all, rather than an answer that held no image. A folder that gave none is
+     * no connection, so it stands in the errors alone.
      *
-     * @var array<string, true>
+     * @var array<string, bool>
      */
     public array $unansweredConnections = [];
+
+    /** Whether an answer came back to a request that gave no image. */
+    public bool $answered = false;
 
     /**
      * Records transport and response errors without exposing upstream addresses or credentials.
@@ -46,6 +50,7 @@ final class ArtworkFetchDiagnostics
         if ($status === 304 || $status === 404 || $status === 406) {
             return;
         }
+        $this->answered = $this->answered || $status !== 0;
         if ($status < 200 || $status >= 300) {
             $this->errors[] = $status === 0 ? 'Artwork request failed' : 'Artwork request returned HTTP ' . $status;
             return;

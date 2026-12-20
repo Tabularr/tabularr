@@ -109,7 +109,7 @@ Tabularr also checks each subtitle Bazarr downloads against the audio of its vid
 
 Bazarr sends Tabularr no call after someone uploads a subtitle in Bazarr, so an uploaded subtitle reaches *New Subtitles* through the next scan, as one found by a scan. Its row still says "Uploaded in Bazarr" and offers *Ask Bazarr to Sync*, but shows *Delete and Blacklist* turned off, because a blacklist keeps nothing from coming back that came from no provider.
 
-While Bazarr does not answer, the *Health* list says so, and that *New Subtitles* gets no provider or score for a new subtitle and its requests to Bazarr fail until Bazarr answers again. Tabularr reads the provider and the score of those subtitles once Bazarr is back.
+While Bazarr is unavailable, because it does not answer or refuses its API key, the *Health* list says so, and that *New Subtitles* gets no provider or score for a new subtitle and its requests to Bazarr fail until Bazarr is available again. Tabularr reads the provider and the score of those subtitles once Bazarr is back.
 
 ## When Bazarr runs in a container
 
