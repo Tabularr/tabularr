@@ -316,6 +316,7 @@ final class NetworkAccessGuardTest extends TestCase
         self::assertStringContainsString('<title>Local Network Only</title>', $body);
         self::assertStringContainsString('Network Access to Anywhere in ' . SettingsPath::Security->value, $body);
         self::assertStringContainsString('<code>security_network_access</code>', $body);
+        self::assertDoesNotMatchRegularExpression('/[\x{2061}\x{2062}]/u', $body, 'The page has no stylesheet to draw a name, so it writes the words alone.');
         self::assertStringContainsString('SSH tunnel', $body);
     }
 

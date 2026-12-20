@@ -7,6 +7,7 @@ namespace App\Web\Runtime;
 use App\Config\SettingsRegistry;
 use App\Core\Diagnostics\WorkerActivity;
 use App\Core\Models\LogLevel;
+use App\Core\Utils\NameMark;
 use App\Web\Services\IconProxyUrls;
 
 /** Decides when a route is unexpectedly slow and how its Health event is worded. */
@@ -87,10 +88,10 @@ final class RequestTimingPolicy
     public static function eventMessage(string $path): string
     {
         if ($path === '/media') {
-            return 'The Media Table took longer than expected to respond.';
+            return NameMark::fromStars('The *Media Table* took longer than expected to respond.');
         }
         if (str_starts_with($path, '/settings')) {
-            return 'A Settings page took longer than expected to respond.';
+            return NameMark::fromStars('A *Settings* page took longer than expected to respond.');
         }
         return 'A page took longer than expected to respond.';
     }

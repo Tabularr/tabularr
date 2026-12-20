@@ -9,6 +9,7 @@ use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\MediaManager\MediaManagerUnlistedFileReason;
 use App\MediaTable\Fields\FieldValueNames;
 use App\Web\Repositories\TitleDetailsSummary;
@@ -190,7 +191,7 @@ final readonly class MediaDetailTitlePanel
         }
         $found = ($details['tmdb_id'] ?? null) !== null ? 'by the TMDB ID that ' . $managerLabel . ' holds' : 'by its name';
 
-        return $managerLabel . ' serves this series from another source than TVDB, so it holds no TVDB ID, and Tabularr finds the series on TMDB ' . $found . '.';
+        return $managerLabel . NameMark::fromStars(' serves this series from another source than TVDB, so it holds no *TVDB ID*, and Tabularr finds the series on TMDB ') . $found . '.';
     }
 
     /** `2h 55m`, `29m` or '' for none, the header's own duration style. */

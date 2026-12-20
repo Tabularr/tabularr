@@ -17,6 +17,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
@@ -76,7 +77,7 @@ class BackUpDatabaseSystemTask implements ExecutableTask
         $value = $result->getValue();
         $sizeBytes = Cast::toInt($value['backup_size_bytes'] ?? 0);
         $compressed = ($value['compressed'] ?? false) === true;
-        $summary = 'Back Up Database made a backup';
+        $summary = NameMark::fromStars('*Back Up Database* made a backup');
         if ($sizeBytes > 0) {
             $summary .= ' of ' . $this->byteFormatter->format($sizeBytes) . ($compressed ? ', compressed' : '');
         }

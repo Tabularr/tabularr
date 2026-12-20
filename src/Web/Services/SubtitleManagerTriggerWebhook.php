@@ -18,6 +18,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerWebhookSetups;
@@ -140,7 +141,7 @@ final readonly class SubtitleManagerTriggerWebhook
         return Result::successWithArray([
             'written' => true,
             'current' => '',
-            'message' => sprintf('%s now calls this trigger. Use Test Connection in %s to check that it reaches Tabularr.', $connection->name, $connection->name),
+            'message' => sprintf(NameMark::fromStars('%s now calls this trigger. Use *Test Connection* in %s to check that it reaches Tabularr.'), $connection->name, $connection->name),
         ], 'Webhook written.', LogLevel::Info);
     }
 

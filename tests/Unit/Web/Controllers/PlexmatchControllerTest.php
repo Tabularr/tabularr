@@ -107,7 +107,7 @@ final class PlexmatchControllerTest extends TestCase
 
         $body = $this->controller(null)->startRenameInSonarr(new Request('POST', '/ui/title/1/rename-in-sonarr', [], [], ['file_ids' => '102,999'], ['id' => '1']))->getBody();
 
-        self::assertStringContainsString('Rename Files in Media Manager is queued for 1 file.', $body);
+        self::assertStringContainsString('<span class="option-name">Rename Files in Media Manager</span> is queued for 1 file.', $body);
         self::assertStringContainsString('Tabularr left out 1 file of the list, because it changed in Sonarr since the list was drawn.', $body, 'The dialog never queues fewer files than it listed without saying so, because the list is no longer shown.');
         self::assertStringContainsString('modal-size--md', $body);
         self::assertStringNotContainsString('name-change', $body);
@@ -198,7 +198,7 @@ final class PlexmatchControllerTest extends TestCase
 
         self::assertStringContainsString('Write .plexmatch Files is queued for this series.', $plexmatch->getBody());
         self::assertStringContainsString('role="status"', $plexmatch->getBody());
-        self::assertStringContainsString('Rename Files to Episode Order is queued for this series.', $rename->getBody());
+        self::assertStringContainsString('<span class="option-name">Rename Files to Episode Order</span> is queued for this series.', $rename->getBody());
         $keys = new TaskRegistry();
         self::assertSame([
             ['task_key' => $keys->keyFor(WritePlexmatchFiles::class), 'target_paths' => ['/tv/Some Show'], 'trigger_source' => 'manual'],

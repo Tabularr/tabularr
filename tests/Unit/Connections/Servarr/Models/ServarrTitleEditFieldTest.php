@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Connections\Servarr\Models;
 
 use App\Connections\Servarr\Models\ServarrTitleEditField;
+use App\Core\Utils\NameMark;
 use App\MediaManager\Models\MediaManagerTitleFieldKind;
 use PHPUnit\Framework\TestCase;
 
@@ -60,7 +61,7 @@ final class ServarrTitleEditFieldTest extends TestCase
     public function testDescriptionsNameTheProductAndTheEntity(): void
     {
         self::assertSame('Radarr searches for this movie while it is monitored.', ServarrTitleEditField::Monitored->description('Radarr', 'movie'));
-        self::assertSame('Sonarr keeps this series in this folder. Move Title moves it.', ServarrTitleEditField::Path->description('Sonarr', 'series'));
+        self::assertSame(NameMark::fromStars('Sonarr keeps this series in this folder. *Move Title* moves it.'), ServarrTitleEditField::Path->description('Sonarr', 'series'));
         foreach (ServarrTitleEditField::cases() as $field) {
             self::assertStringEndsWith('.', $field->description('Sonarr', 'series'));
             self::assertNotSame('', $field->label());

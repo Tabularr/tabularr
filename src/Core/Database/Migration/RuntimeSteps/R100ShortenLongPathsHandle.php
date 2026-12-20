@@ -14,8 +14,8 @@ use App\Core\Models\Result;
 
 /**
  * Gives an event the handle Shorten Long Paths for Windows took when it was renamed from Shorten
- * Long Filenames, so the Events page's source filter finds the events from before the rename beside
- * the new ones. An event's message stays as it was written.
+ * Long Filenames, so the Events page shows the events from before the rename under the source the
+ * new ones carry. An event's message stays as it was written.
  */
 final class R100ShortenLongPathsHandle implements RuntimeMigrationStep
 {

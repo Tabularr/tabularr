@@ -6,6 +6,7 @@ namespace App\Web\Api\V1\Resources;
 
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
+use App\Core\Utils\NameMark;
 
 /**
  * The v1 JSON shape of the installation's health, `Health` in `api/openapi.yaml`.
@@ -73,8 +74,8 @@ final class HealthResource
         return [
             'key'      => $issue->key,
             'severity' => $issue->severity->value,
-            'title'    => $issue->title,
-            'message'  => $issue->message,
+            'title'    => NameMark::plain($issue->title),
+            'message'  => NameMark::plain($issue->message),
         ];
     }
 }

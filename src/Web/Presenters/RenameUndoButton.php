@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Core\Utils\NameMark;
+
 /**
  * The wording of the Undo Rename button, which the task history rows and the task
  * monitor's side panel both offer.
@@ -18,7 +20,7 @@ final class RenameUndoButton
     /** The button's name for a run whose Undo moves files back to the folders they came from, as for Move Episodes into Season Folders. */
     public const string MOVE_LABEL = 'Undo Move';
 
-    public const string PRUNED_HINT = 'Undo lasts as long as the list of the run\'s files, which Task Result Retention cleared.';
+    public const string PRUNED_HINT = 'Undo lasts as long as the list of the run\'s files, which ' . NameMark::OPEN . 'Task Result Retention' . NameMark::CLOSE . ' cleared.';
 
     /** The button's name: Undo Move for a run whose Undo moves files back to their folders, and Undo Rename for any other. */
     public static function label(bool $moves): string

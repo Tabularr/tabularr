@@ -6,6 +6,7 @@ namespace App\Tasks\Execution\Models;
 
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Library\FileUse\FileUseCause;
 use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Batch\Models\ReportUnit;
@@ -535,8 +536,8 @@ final readonly class TaskRunSummary implements TaskOutcome
         // the file's own row says.
         if (array_keys($this->deferredCauses) === [FileUseCause::DetailedMediaInfo->value]) {
             return $one
-                ? $files . ' waits for its Detailed MediaInfo. The row of the file in this run says what to do.'
-                : $files . ' wait for their Detailed MediaInfo. The row of each file in this run says what to do.';
+                ? $files . NameMark::fromStars(' waits for its *Detailed MediaInfo*. The row of the file in this run says what to do.')
+                : $files . NameMark::fromStars(' wait for their *Detailed MediaInfo*. The row of each file in this run says what to do.');
         }
         if (array_keys($this->deferredCauses) === [FileUseCause::StatisticsWriter->value]) {
             return $one
@@ -754,6 +755,24 @@ final readonly class TaskRunSummary implements TaskOutcome
     private function plainlySkipped(): int
     {
         return max(0, $this->skipped - $this->blockedSkipped);
+    }
+
+    /**
+     * The files the task monitor lists under Blocked, as "3 files were blocked" with the named
+     * parts of the count, or '' for a run that blocked none, so a sentence about the run names them
+     * rather than tell them as checked.
+     */
+    public function blockedFiles(): string
+    {
+        $blocked = $this->blocked();
+
+        return $blocked === 0 ? '' : CountFormatter::withNoun($blocked, 'file was', 'files were') . ' ' . $this->words->blockedWords() . $this->blockedReasons();
+    }
+
+    /** The files the run checked, without those the task monitor lists under Blocked. */
+    public function checkedFiles(): int
+    {
+        return $this->checked();
     }
 
     /** The files the task monitor lists under Blocked. */

@@ -16,6 +16,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashFailure;
 use App\Library\Cleanup\TrashFolder;
@@ -61,6 +62,7 @@ use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\Models\SubtitleCleaningTaskOption;
+use App\Tasks\Execution\TaskOptionHistory;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Plans\SubtitleFilePlan;
 use App\Tasks\Staging\StagedFile;
@@ -115,9 +117,15 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     // queue in TaskHandler::launch.
     allowDuplicateWhileRunning: true,
     defaults                  : [
-        'include_extensions'   => ['srt'],
+        'include_extensions'   => ['srt', 'vtt'],
         'skip_processed' => false,
         ...self::FIX_DEFAULTS,
+    ],
+    // Required Extensions was srt alone before version 1. A preset or schedule saved before then
+    // holds srt because the Run Task panel saves every value it shows, so it takes srt and vtt,
+    // while one that holds any other list keeps it.
+    sharedOptionEarlierDefaults: [
+        'include_extensions' => [['version' => 1, 'value' => ['srt'], 'saved' => TaskOptionHistory::FOLLOW]],
     ],
     // Sonarr and Radarr hand over the imported video path, which 'srt' rejects. Opting in
     // expands a video target to its adjacent sidecars, and include_extensions then selects them.
@@ -172,7 +180,7 @@ class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInte
         // live in SrtFile::initLines() and still apply. The description has to say so,
         // because it otherwise reads as an addition.
         ['key'         => 'only_merge_duplicate', 'type' => 'checkbox', 'label' => 'Merge Duplicates Only',
-            'description' => 'Only repeated lines are merged when Merge Duplicate Cues is on. Cleaning and text rewrites still apply; other fixes are skipped.',
+            'description' => 'Only repeated lines are merged when ' . NameMark::OPEN . 'Merge Duplicate Cues' . NameMark::CLOSE . ' is on. Cleaning and text rewrites still apply; other fixes are skipped.',
             'heading'     => 'Mode', 'folded' => true, 'depends_on' => 'merge_repeating_lines'],
         // The master of every merge and split, which SubFixerOptions enforces and
         // SubFixerTaskOptionsMapper::MASTER_SWITCHES lists. ModifyTimes is not under it, so it
@@ -184,7 +192,7 @@ class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInte
         // When this is off, the task never runs the cleaner, so it is the master of every
         // cleaning field.
         ['key'         => 'clean_first', 'type' => 'checkbox', 'label' => 'Subtitle Cleaning',
-            'description' => 'Each subtitle is also cleaned as Clean Subtitle Files cleans it, before any fix runs, which repairs broken text and, with Advertisements on, removes ads. When this is off, no subtitle is cleaned.',
+            'description' => 'Each subtitle is also cleaned as ' . NameMark::OPEN . 'Clean Subtitle Files' . NameMark::CLOSE . ' cleans it, before any fix runs, which repairs broken text and, with Advertisements on, removes ads. When this is off, no subtitle is cleaned.',
             'heading'     => 'Cleaning', 'folded' => true],
         // The gate belongs to that in-process Clean Subtitle Files run alone. Fixing timing and
         // formatting is language-neutral, and a non-English subtitle is still fixed.
@@ -196,23 +204,23 @@ class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInte
             'description' => 'Nearby lines that read too fast may be merged to give their text more time. Sentence endings and dialogue markers help avoid merging different speakers.',
             'heading'     => 'Merging', 'depends_on' => 'modify_lines'],
         ['key'         => 'merge_repeating_lines', 'type' => 'checkbox', 'label' => 'Merge Duplicate Cues',
-            'description' => 'Nearby repeated cues can become one longer cue. Merge Duplicates Only works only while this is on.',
+            'description' => 'Nearby repeated cues can become one longer cue. ' . NameMark::OPEN . 'Merge Duplicates Only' . NameMark::CLOSE . ' works only while this is on.',
             'heading'     => 'Merging', 'depends_on' => 'modify_lines'],
         ['key'         => 'merge_overlapping', 'type' => 'checkbox', 'label' => 'Merge Overlapping Cues',
             'description' => 'Overlapping dialogue lines are merged, with speaker dashes kept where needed. Lyrics, sound descriptions, and notes are left alone.',
             'heading'     => 'Merging', 'depends_on' => 'modify_lines'],
 
         ['key'         => 'break_long_lines', 'type' => 'checkbox', 'label' => 'Wrap Long Lines',
-            'description' => 'Long or uneven lines are wrapped at a natural break. The lines of a subtitle may be rebalanced unless Keep Line Breaks is on.',
+            'description' => 'Long or uneven lines are wrapped at a natural break. The lines of a subtitle may be rebalanced unless ' . NameMark::OPEN . 'Keep Line Breaks' . NameMark::CLOSE . ' is on.',
             'heading'     => 'Wrapping'],
         ['key'         => 'keep_line_breaks', 'type' => 'checkbox', 'label' => 'Keep Line Breaks',
-            'description' => 'A subtitle keeps its lines as written while each fits the Wrap Length Threshold. A longer line is still wrapped.',
+            'description' => 'A subtitle keeps its lines as written while each fits the ' . NameMark::OPEN . 'Wrap Length Threshold' . NameMark::CLOSE . '. A longer line is still wrapped.',
             'heading'     => 'Wrapping', 'folded' => true, 'depends_on' => 'break_long_lines'],
         ['key'         => 'join_short_lines', 'type' => 'checkbox', 'label' => 'Unwrap Short Lines',
             'description' => 'Short cues on several rows are joined unless the break separates dialogue, sound descriptions, or episode labels.',
             'heading'     => 'Wrapping', 'folded' => true],
         ['key'         => 'join_dialogue', 'type' => 'checkbox', 'label' => 'Join Dialogue Rows',
-            'description' => 'A short two-speaker cue is joined onto one row, so it covers a subtitle burned into the video. It works only when Unwrap Short Lines is on.',
+            'description' => 'A short two-speaker cue is joined onto one row, so it covers a subtitle burned into the video. It works only when ' . NameMark::OPEN . 'Unwrap Short Lines' . NameMark::CLOSE . ' is on.',
             'heading'     => 'Wrapping', 'folded' => true, 'depends_on' => 'join_short_lines'],
 
         ['key'         => 'split_long_lines', 'type' => 'checkbox', 'label' => 'Split Long Cues',
@@ -266,7 +274,7 @@ class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInte
         // SrtFile::initLines() removes the notes before the parenthesis-to-SDH rewrite runs,
         // so the two switches combine. TranslatorNoteRemovalTest pins that order.
         ['key'         => 'remove_translator_notes', 'type' => 'checkbox', 'label' => 'Remove Translator Notes',
-            'description' => 'Notes in parentheses that begin with T/N, such as (T/N: a pun), are removed. Removal runs before Treat Parentheses as SDH, so the two combine.',
+            'description' => 'Notes in parentheses that begin with T/N, such as (T/N: a pun), are removed. Removal runs before ' . NameMark::OPEN . 'Treat Parentheses as SDH' . NameMark::CLOSE . ', so the two combine.',
             'heading'     => 'Text Rewrites', 'folded' => true],
         ['key'         => 'remove_chinese_characters', 'type' => 'checkbox', 'label' => 'Remove Chinese Characters',
             'description' => 'Chinese characters are deleted from every line. Japanese kanji share the script and are deleted too.',
@@ -285,7 +293,7 @@ class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInte
     #[SkipReason(when: 'The file is empty, or its text has no cue, so there is nothing to fix.')]
     private const string NO_SUBTITLES = 'The file holds no subtitles';
 
-    #[SkipReason(when: 'The subtitle is neither an SRT nor a WebVTT file, such as an ASS file added to *Required Extensions*, and the fix works on those two alone. *Convert Subtitle Files* makes an SRT file of it.', blocked: true)]
+    #[SkipReason(when: 'The subtitle is neither an SRT nor a WebVTT file, such as an ASS file added to *Required Extensions*, and the fix works on those two alone. *Convert Subtitle Files* makes an SRT file of it.')]
     private const string NOT_SRT_OR_WEBVTT = '*Fix Subtitle Files* works on SRT and WebVTT files, so the {format} file was left as it is. *Convert Subtitle Files* makes an SRT file of it';
 
     public function __construct(

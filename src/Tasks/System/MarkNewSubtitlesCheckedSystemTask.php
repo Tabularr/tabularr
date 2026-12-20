@@ -11,6 +11,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleFilter;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleSelection;
@@ -64,7 +65,7 @@ final readonly class MarkNewSubtitlesCheckedSystemTask implements ExecutableTask
             return $applied;
         }
         if ($this->filterText() === '') {
-            return Result::invalidArgumentFailure('Mark New Subtitles as Checked runs from Mark as Checked on the New Subtitles page, which names the subtitles to mark.', LogLevel::Warning)
+            return Result::invalidArgumentFailure(NameMark::fromStars('*Mark New Subtitles as Checked* runs from *Mark as Checked* on the *New Subtitles* page, which names the subtitles to mark.'), LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -80,7 +81,7 @@ final readonly class MarkNewSubtitlesCheckedSystemTask implements ExecutableTask
             return $applied;
         }
         if ($this->runOptions->isDryRun()) {
-            return Result::dryRunNoOp('Mark New Subtitles as Checked marks nothing during a dry run.');
+            return Result::dryRunNoOp(NameMark::fromStars('*Mark New Subtitles as Checked* marks nothing during a dry run.'));
         }
         $selection = self::selection($this->filterText());
 
@@ -129,7 +130,7 @@ final readonly class MarkNewSubtitlesCheckedSystemTask implements ExecutableTask
     /** The closing line, in the words the page's own Mark as Checked line uses. */
     public static function outcomeSentence(int $marked): string
     {
-        return CountFormatter::withNoun($marked, 'subtitle is', 'subtitles are') . ' marked as checked, and New Subtitles lists ' . ($marked === 1 ? 'it' : 'them') . ' on Checked.';
+        return CountFormatter::withNoun($marked, 'subtitle is', 'subtitles are') . NameMark::fromStars(' marked as checked, and *New Subtitles* lists ') . ($marked === 1 ? 'it' : 'them') . NameMark::fromStars(' on *Checked*.');
     }
 
     /**

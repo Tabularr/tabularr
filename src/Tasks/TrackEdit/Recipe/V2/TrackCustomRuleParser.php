@@ -8,6 +8,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Tasks\TrackEdit\Recipe\TrackCondition;
 use App\Tasks\TrackEdit\Recipe\TrackConditionGroup;
 use App\Tasks\TrackEdit\Recipe\TrackEdits;
@@ -155,7 +156,7 @@ final class TrackCustomRuleParser
     private function parseGroup(mixed $raw, string $path, int $depth): Result
     {
         if ($depth > self::MAX_GROUP_DEPTH) {
-            return $this->fail("$path nests groups deeper than " . self::MAX_GROUP_DEPTH . ' levels.', 'holds too many groups in groups. Make the rule again in the Tracks Preset Builder.');
+            return $this->fail("$path nests groups deeper than " . self::MAX_GROUP_DEPTH . ' levels.', NameMark::fromStars('holds too many groups in groups. Make the rule again in the *Tracks Preset Builder*.'));
         }
         $object = $this->object($raw, $path, ['kind', 'combinator', 'negated', 'children']);
         if ($object->isFailure()) {
@@ -504,7 +505,7 @@ final class TrackCustomRuleParser
         }
         foreach (array_keys($raw) as $key) {
             if (!is_string($key) || !in_array($key, $allowed, true)) {
-                return $this->fail("$path.$key is not a known key.", 'holds a setting this version does not know. Set it again in the Tracks Preset Builder.');
+                return $this->fail("$path.$key is not a known key.", NameMark::fromStars('holds a setting this version does not know. Set it again in the *Tracks Preset Builder*.'));
             }
         }
         /** @var array<string, mixed> $raw */

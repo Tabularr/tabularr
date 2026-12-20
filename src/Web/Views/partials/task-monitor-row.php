@@ -15,6 +15,7 @@ use App\Tasks\Batch\Results\FileUseCheckReport;
 use App\Tasks\Execution\History\JobFileState;
 use App\Tasks\Execution\Models\TaskResultProfile;
 use App\Tasks\Execution\Models\TaskResultWording;
+use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\User\Manage\MoveFiles;
 use App\Tasks\User\Manage\SplitMultiEpisodeFile;
 use App\Tasks\User\Rename\RenameReport;
@@ -555,8 +556,11 @@ foreach ($stagedOutputs as $stagedOutput) {
         break;
     }
 }
+// A track the run rewrote in its place compares with the same track of the video the run read: the
+// library's video while the output waits, and the original's copy in the trash once it was replaced.
+$readsSource = $stagedVideoIndex >= 0 || ($originalTrashedPath !== '' && is_file(WindowsLongPath::forPhp($originalTrashedPath)));
 $subtitleOutputControls = $report !== null && !in_array($group, ['queued', 'processing'], true)
-    ? SubtitleOutputControls::for($report->subtitleOutputs, $stagedVideoIndex >= 0 ? $stagedOutputId : 0, $stagedVideoIndex, $newFileId > 0 ? $newFileId : $origFileId)
+    ? SubtitleOutputControls::for($report->subtitleOutputs, $stagedVideoIndex >= 0 ? $stagedOutputId : 0, $stagedVideoIndex, $newFileId > 0 ? $newFileId : $origFileId, $readsSource ? $origFileId : 0)
     : [];
 
 // Compare opens the run's Before and After in the compare dialog, over the monitor, or the
@@ -575,6 +579,14 @@ $compareUrl = $origFileId > 0 && $compareAfter > 0 && $compareAfter !== $origFil
     ? '/partials/files/' . $origFileId . '/compare/' . $compareAfter
     : '';
 $compareTitle = 'Compare before and after';
+// A subtitle file that waits in Staged Files compares with the output that waits to be written in
+// its place, the diff the Changes panel of Staged Files shows.
+foreach ($compareUrl === '' ? $stagedOutputs : [] as $stagedOutput) {
+    if ($stagedOutput['role'] === StagedFileRole::InPlace->value && CueListLoader::canRead($stagedOutput['ext'])) {
+        $compareUrl = '/partials/staged/' . $stagedOutputId . '/compare';
+        break;
+    }
+}
 // A dry run that writes NFO files compares the file as it is with the one it would write.
 if ($compareUrl === '' && $report?->code === FileReport::CODE_NFO_COMPARE && $filePath !== '') {
     $compareUrl = '/partials/tasks/' . $jobId . '/nfo-compare?path=' . rawurlencode($filePath);
@@ -760,7 +772,7 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
                         <?php $viewTitle = 'View the subtitle track the run wrote: ' . $control['name']; ?>
                         <button class="menu-item tmr-files-item--new" type="button" role="menuitem"
                                 data-tooltip="<?= ViewEscape::escape($viewTitle) ?>" aria-label="<?= ViewEscape::escape($viewTitle) ?>"
-                                data-action="preview.open-subtitle-track" data-url="<?= ViewEscape::escape($control['viewUrl']) ?>" data-label="<?= ViewEscape::escape($control['name']) ?>">
+                                data-action="preview.open-subtitle-track" data-url="<?= ViewEscape::escape($control['viewUrl']) ?>" data-format="<?= ViewEscape::escape($control['format']) ?>" data-label="<?= ViewEscape::escape($control['name']) ?>">
                             <i class="<?= Icon::previewControl(false)->classes() ?> tmr-files-icon" aria-hidden="true"></i>
                             <span class="menu-item-label tmr-files-role">View <span class="tmr-files-state"><?= ViewEscape::name($control['name']) ?></span></span>
                         </button>
@@ -771,19 +783,15 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
                                 <span class="menu-item-label">Compare with Original Track</span>
                             </button>
                         <?php endif; ?>
-                        <?php if ($control['editFileId'] > 0): ?>
-                            <button class="menu-item" type="button" role="menuitem"
-                                    data-action="subtitle-output.edit" data-file-id="<?= (int) $control['editFileId'] ?>">
-                                <?= Icon::EditSubtitles->html('tmr-files-icon') ?>
-                                <span class="menu-item-label tmr-files-role">Edit <span class="tmr-files-state">in Edit Subtitles</span></span>
-                            </button>
-                        <?php else: ?>
-                            <button class="menu-item" type="button" role="menuitem" aria-disabled="true"
-                                    data-tooltip="<?= ViewEscape::escape($control['editRefusal']) ?>">
-                                <?= Icon::EditSubtitles->html('tmr-files-icon') ?>
-                                <span class="menu-item-label tmr-files-role">Edit <span class="tmr-files-state">in Edit Subtitles</span></span>
-                            </button>
-                        <?php endif; ?>
+                        <?php // A track of a copy that waits in Staged Files opens at the Edit step on the track itself.?>
+                        <?php $editTarget = $control['editStagedId'] > 0
+                            ? 'data-staged-id="' . (int) $control['editStagedId'] . '" data-track="' . (int) $control['editTrack'] . '"'
+                            : 'data-file-id="' . (int) $control['editFileId'] . '"'; ?>
+                        <button class="menu-item" type="button" role="menuitem"
+                                data-action="subtitle-output.edit" <?= $editTarget ?>>
+                            <?= Icon::EditSubtitles->html('tmr-files-icon') ?>
+                            <span class="menu-item-label tmr-files-role">Edit <span class="tmr-files-state">in Edit Subtitles</span></span>
+                        </button>
                     <?php endforeach; ?>
                     <?php if ($compareUrl !== ''): ?>
                         <div class="menu-sep" role="separator"></div>

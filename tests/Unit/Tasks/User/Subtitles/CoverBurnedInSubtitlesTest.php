@@ -11,6 +11,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\DisplayUtils;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Metadata\VersionTagEditor;
 use App\MediaProcessing\Metadata\VersionTagStyleFactory;
@@ -325,7 +326,7 @@ final class CoverBurnedInSubtitlesTest extends TestCase
         self::assertTrue($this->task([CoverTaskOptions::TEXT_COLOR => 'white'])->prepareDiscovery()->isFailure());
         self::assertTrue($this->task([CoverTaskOptions::FONT => 'Arial,Bold'])->prepareDiscovery()->isFailure());
         self::assertSame(
-            'A box option has a value the cover cannot write. Font Name takes letters, digits, spaces, dots, dashes, and underscores, and Box Color and Text Color are each written as #RRGGBB.',
+            NameMark::fromStars('A box option has a value the cover cannot write. *Font Name* takes letters, digits, spaces, dots, dashes, and underscores, and *Box Color* and *Text Color* are each written as #RRGGBB.'),
             $this->task([CoverTaskOptions::FONT => 'Arial,Bold'])->prepareDiscovery()->getMessage(),
             'The refusal names each option as the options panel labels it.',
         );

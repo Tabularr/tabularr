@@ -7,6 +7,7 @@ namespace App\Library\Health;
 use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\OwedRefreshes\OwedRefreshReader;
@@ -47,8 +48,8 @@ final class OwedRefreshHealthCheck implements HealthCheck
                 severity   : HealthSeverity::Warning,
                 title      : 'Refreshes are suggested after an upgrade',
                 message    : 'An upgrade of Tabularr or of a connected service left data that a scan fills in.'
-                    . ' The ' . SettingsPath::Libraries->value . ' page says what each refresh is for, with a Run button that starts it'
-                    . ' and a Dismiss button for a refresh whose data you do not need.',
+                    . ' The ' . NameMark::of(SettingsPath::Libraries->value) . NameMark::fromStars(' page says what each refresh is for, with a *Run* button that starts it')
+                    . NameMark::fromStars(' and a *Dismiss* button for a refresh whose data you do not need.'),
                 actionUrl  : '/settings/libraries',
                 actionLabel: 'Open Libraries Settings',
             ),

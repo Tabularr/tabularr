@@ -18,6 +18,7 @@ use App\Core\Process\ToolPathResolver;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MediaInfo\Database\MediaInfoRepository;
@@ -151,7 +152,7 @@ final class FileStreamController
             $message = sprintf(
                 'The transcode folder cannot be written: %s%s Playback that needs converting '
                 . 'cannot start. Check ownership and permissions on it, or set a different '
-                . 'transcode folder in ' . SettingsPath::MediaTable->value . '.',
+                . 'transcode folder in ' . NameMark::of(SettingsPath::MediaTable->value) . '.',
                 $transcodeDir,
                 $notWritable === '' ? '.' : '. ' . $notWritable . '.',
             );

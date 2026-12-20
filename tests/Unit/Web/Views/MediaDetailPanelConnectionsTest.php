@@ -10,6 +10,7 @@ use App\Connections\Registry\ConnectionTypeDescriptor;
 use App\Connections\Registry\ConnectionTypes;
 use App\Connections\Registry\ScanRequests;
 use App\Core\Utils\DateFormatter;
+use App\Core\Utils\NameMark;
 use App\Kernel\Definitions\ConnectionsDefinitions;
 use App\Web\Presenters\MediaDetailFilePanels;
 use App\Web\Presenters\MediaFolderSummary;
@@ -97,7 +98,9 @@ final class MediaDetailPanelConnectionsTest extends TestCase
             return json_decode(html_entity_decode($match[1] ?? '', ENT_QUOTES), true);
         };
 
-        self::assertSame($place->toArray(), $read($this->renderDetail(['id' => 12, 'title' => 'Show', 'kind' => 'series'], titleEpisodeOrders: true, titleEpisodeMatching: $place->toArray())));
+        // An attribute holds the words alone, so the tooltip's name reads without its mark.
+        $plain = array_map(static fn(mixed $value): mixed => is_string($value) ? NameMark::plain($value) : $value, $place->toArray());
+        self::assertSame($plain, $read($this->renderDetail(['id' => 12, 'title' => 'Show', 'kind' => 'series'], titleEpisodeOrders: true, titleEpisodeMatching: $place->toArray())));
         self::assertSame(['why' => \App\Web\Presenters\EpisodeMatchingPlace::NOT_LISTED], $read($this->renderDetail(['id' => 12, 'title' => 'Show', 'kind' => 'series'], titleEpisodeOrders: true, titleEpisodeMatching: $why->toArray())));
         self::assertStringNotContainsString('data-title-episode-matching', $this->renderDetail(['id' => 12, 'title' => 'Show', 'kind' => 'series']));
     }

@@ -10,6 +10,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 
 /**
  * Whether Fetch Other Orders owes the library its one run after an update.
@@ -61,7 +62,7 @@ class FetchOtherOrdersOwed
 
         return $marked->isFailure()
             ? $marked
-            : Result::successWithBool(true, 'Fetch Other Orders runs once, because version ' . $lastSeen . ' did not fetch every episode order in its scans.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+            : Result::successWithBool(true, NameMark::fromStars('*Fetch Other Orders* runs once, because version ') . $lastSeen . ' did not fetch every episode order in its scans.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
     }
 
     /** @return Result<bool> whether the run is owed */

@@ -15,6 +15,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Files\MediaFileRepository;
@@ -81,14 +82,14 @@ use App\Tasks\User\Manage\MovedAlong;
             'key'         => self::OPTION_RENAME_SEASONS,
             'type'        => 'checkbox',
             'label'       => 'Rename Season Folders',
-            'description' => 'Each numbered season folder in a series folder is renamed with the Season Folder Format too. A Specials folder keeps its name.',
+            'description' => 'Each numbered season folder in a series folder is renamed with the ' . NameMark::OPEN . 'Season Folder Format' . NameMark::CLOSE . ' too. A Specials folder keeps its name.',
             'folded'      => true,
         ],
         [
             'key'         => self::OPTION_RENAME_KEPT,
             'type'        => 'checkbox',
             'label'       => 'Rename Kept Folder Names',
-            'description' => 'Folders whose folder names you kept on purpose in Find Renamed Title Folders are renamed too, and so are folders whose folder names Shorten Long Paths for Windows, Replace Special Characters, or Shorten Long Titles gave them.',
+            'description' => 'Folders whose folder names you kept on purpose in ' . NameMark::OPEN . 'Find Renamed Title Folders' . NameMark::CLOSE . ' are renamed too, and so are folders whose folder names ' . NameMark::OPEN . 'Shorten Long Paths for Windows' . NameMark::CLOSE . ', ' . NameMark::OPEN . 'Replace Special Characters' . NameMark::CLOSE . ', or ' . NameMark::OPEN . 'Shorten Long Titles' . NameMark::CLOSE . ' gave them.',
             'folded'      => true,
         ],
         [
@@ -125,13 +126,13 @@ class RenameTitleFoldersFromTemplate extends AbstractBatchProcessor implements R
     public const string SAVE_WATCH_HISTORY = 'save_watch_history';
 
     #[SkipReason(when: 'A Sonarr or Radarr root folder holds the title, and Tabularr never moves the folder of a title a media manager manages, because the media manager would lose the title.')]
-    private const string MANAGED = '{manager} manages this title, so Rename Title Folders to Match Media Manager renames its folder';
+    private const string MANAGED = '{manager} manages this title, so *Rename Title Folders to Match Media Manager* renames its folder';
 
-    #[SkipReason(when: 'The folder still has the name you kept on purpose in Find Renamed Title Folders, and *Rename Kept Folder Names* is off.')]
+    #[SkipReason(when: 'The folder still has the name you kept on purpose in *Find Renamed Title Folders*, and *Rename Kept Folder Names* is off.')]
     private const string KEPT = 'The folder name is kept on purpose';
 
     #[SkipReason(when: 'The folder still has the shorter name *Shorten Long Paths for Windows* gave it so that its files fit a Windows path, and *Rename Kept Folder Names* is off.')]
-    private const string SHORTENED = 'Shorten Long Paths for Windows shortened the folder name, which is kept on purpose';
+    private const string SHORTENED = '*Shorten Long Paths for Windows* shortened the folder name, which is kept on purpose';
 
     #[SkipReason(when: 'The folder still has the folder name that *Replace Special Characters* or *Shorten Long Titles* gave it in an earlier run, and this run has that option and *Rename Kept Folder Names* off.')]
     private const string GIVEN_BY_OPTION = '{option} gave the folder name, which is kept on purpose';

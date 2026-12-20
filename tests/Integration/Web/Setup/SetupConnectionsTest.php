@@ -21,6 +21,7 @@ use App\Core\Http\HttpClient;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Kernel\Definitions\ConnectionsDefinitions;
 use App\Library\Services\LibrariesAndConnectionsSave;
@@ -220,7 +221,7 @@ final class SetupConnectionsTest extends SettingsControllerFixture
         [$status, $body] = $this->save(['metadata.provider_language' => 'xx-Nowhere']);
 
         self::assertSame(400, $status);
-        self::assertSame('Choose a Provider Language from the list.', $this->arrayValue($body)['error'] ?? null);
+        self::assertSame(NameMark::fromStars('Choose a *Provider Language* from the list.'), $this->arrayValue($body)['error'] ?? null);
         self::assertSame('fr-FR', $this->storedLanguage());
     }
 

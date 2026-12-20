@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Meta;
 
 use App\Core\AppAddress;
+use App\Core\Utils\NameMark;
 use App\Web\Config\SettingsSearchKeywords;
 use PHPUnit\Framework\TestCase;
 
@@ -77,8 +78,8 @@ final class TabularrAddressNameTest extends TestCase
     /** The messages that refuse a value name the setting. */
     public function testTheRefusalsNameTabularrAddress(): void
     {
-        self::assertSame('Tabularr Address must start with http:// or https:// and name a host.', AppAddress::problem('tabularr.lan'));
-        self::assertSame('Tabularr Address takes no user name, query, or fragment.', AppAddress::problem('http://tabularr.lan/?a=1'));
+        self::assertSame(NameMark::fromStars('*Tabularr Address* must start with http:// or https:// and name a host.'), AppAddress::problem('tabularr.lan'));
+        self::assertSame(NameMark::fromStars('*Tabularr Address* takes no user name, query, or fragment.'), AppAddress::problem('http://tabularr.lan/?a=1'));
     }
 
     /** @return list<string> */

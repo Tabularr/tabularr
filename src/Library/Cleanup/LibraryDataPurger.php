@@ -12,6 +12,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileEventRepository;
 use App\Library\Files\MediaFileLifecycleRepository;
@@ -263,7 +264,7 @@ class LibraryDataPurger
         $titleIds = array_values(array_diff($candidates, $kept));
         if ($kept !== []) {
             $this->logger->info(sprintf(
-                'Remove Empty Titles keeps %s that hold tags or choices a person made.',
+                NameMark::fromStars('*Remove Empty Titles* keeps %s that hold tags or choices a person made.'),
                 CountFormatter::withNoun(count($kept), 'title', 'titles'),
             ), LogCategory::forClass(self::class));
         }

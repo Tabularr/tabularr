@@ -11,6 +11,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaWriteTransaction;
 use App\MediaTable\Presets\TemplateRecord;
@@ -188,7 +189,7 @@ final readonly class TrackTemplateCopyFollow
             return $noted;
         }
         $this->logger->info(sprintf(
-            'The Edit Tracks preset "%s" was an unchanged copy of the template "%s", so it now has the template\'s present order and description%s.',
+            NameMark::fromStars('The *Edit Tracks* preset "%s" was an unchanged copy of the template "%s", so it now has the template\'s present order and description%s.'),
             LogText::name($copy['name']),
             LogText::name($written['name']),
             $name->getValue() === $copy['name'] ? '' : ', and its present name',

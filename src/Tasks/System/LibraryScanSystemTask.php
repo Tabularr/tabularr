@@ -15,6 +15,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Progress\StageSnapshot;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -117,7 +118,7 @@ class LibraryScanSystemTask implements ExecutableTask
         $libraryIds = $this->normalizeLibraryIds($config['library_ids'] ?? []);
 
         if (!$runAll && !$hasTargetPaths && $libraryIds === []) {
-            return Result::invalidArgumentFailure('This scan covers nothing. Add a path under Target Paths, or turn on Include All Libraries.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure(NameMark::fromStars('This scan covers nothing. Add a path under *Target Paths*, or turn on *Include All Libraries*.'), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::success('Input validated.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -482,14 +483,14 @@ class LibraryScanSystemTask implements ExecutableTask
             if (array_intersect($named, $ids) === []) {
                 return count($named) === 1
                     ? 'Nothing to scan. The library this scan covers has been removed, so no file was indexed.'
-                        . ' Make what starts the scan name a library in ' . SettingsPath::Libraries->value . ', then scan again.'
+                        . ' Make what starts the scan name a library in ' . NameMark::of(SettingsPath::Libraries->value) . ', then scan again.'
                     : 'Nothing to scan. The libraries this scan covers have been removed, so no file was indexed.'
-                        . ' Make what starts the scan name libraries in ' . SettingsPath::Libraries->value . ', then scan again.';
+                        . ' Make what starts the scan name libraries in ' . NameMark::of(SettingsPath::Libraries->value) . ', then scan again.';
             }
         }
 
         return 'Nothing to scan. No library folder is set up for this scan, so no file was'
-            . ' indexed and nothing was removed. Add a library in ' . SettingsPath::Libraries->value . ', then scan again.';
+            . ' indexed and nothing was removed. Add a library in ' . NameMark::of(SettingsPath::Libraries->value) . ', then scan again.';
     }
 
     /** @return list<int> */

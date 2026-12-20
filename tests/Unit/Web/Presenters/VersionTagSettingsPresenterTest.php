@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Presenters;
 
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaProcessing\Metadata\VersionTagEditor;
@@ -15,6 +16,7 @@ use App\MediaProcessing\Metadata\VersionTagStyle;
 use App\MediaProcessing\Metadata\VersionTagStyleFactory;
 use App\MediaProcessing\Metadata\VersionTagWrap;
 use App\Web\Config\Icon;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\VersionTagSettingsPresenter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -38,7 +40,7 @@ final class VersionTagSettingsPresenterTest extends TestCase
     public static function warnings(): iterable
     {
         $enabled = ['tasks.version_tag.enabled' => ' YES ', 'tasks.version_tag.prefix' => ' AB ', 'tasks.version_tag.servarr_format_count' => '2'];
-        $warning = 'Sonarr and Radarr remove ABv1 at their next rename unless matching custom formats exist. Create ABv1 to ABv2 under Custom Formats.';
+        $warning = NameMark::fromStars('Sonarr and Radarr remove ABv1 at their next rename unless matching custom formats exist. Create ABv1 to ABv2 under *Custom Formats*.');
         yield 'missing formats on Sonarr' => [$enabled, [], ['sonarr'], $warning];
         yield 'missing formats on Radarr' => [$enabled, [], ['radarr'], $warning];
         yield 'disabled' => [array_replace($enabled, ['tasks.version_tag.enabled' => '0']), [], ['sonarr'], ''];
@@ -59,7 +61,7 @@ final class VersionTagSettingsPresenterTest extends TestCase
         $presenter = $this->presenter($names, $types);
         $data = $presenter->viewData($values);
         $callout = $warning === '' ? '' : '<div class="callout callout--warning callout--sm">'
-            . Icon::StatusWarning->html() . '<span>' . $warning . '</span></div>';
+            . Icon::StatusWarning->html() . '<span>' . OptionName::marked($warning) . '</span></div>';
         self::assertSame([
             'previewHtml' => $presenter->renderPreviewLines((new VersionTagPreview(new VersionTagEditor()))->lines($this->style()), $this->style()),
             'sampleHtml' => $presenter->renderPreviewLines((new VersionTagPreview(new VersionTagEditor()))->lines($this->style(), 1), $this->style()),
@@ -76,7 +78,7 @@ final class VersionTagSettingsPresenterTest extends TestCase
         $presenter = $this->presenter([], ['sonarr'], true);
         $expected = '<div class="callout callout--warning callout--sm">' . Icon::StatusWarning->html()
             . '<span>Sonarr and Radarr remove ABv1 at their next rename unless matching custom formats exist. '
-            . 'Create ABv1 to ABv1 under Custom Formats.</span></div>';
+            . 'Create ABv1 to ABv1 under <span class="option-name">Custom Formats</span>.</span></div>';
         $values = ['tasks.version_tag.enabled' => 'on', 'tasks.version_tag.prefix' => 'AB', 'tasks.version_tag.servarr_format_count' => '0'];
         self::assertSame(
             [$expected, $expected],

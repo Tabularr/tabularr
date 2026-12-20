@@ -14,6 +14,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Subtitles\Cues\EditedCue;
@@ -25,6 +26,7 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleOrigin;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
 use App\MediaProcessing\Subtitles\Inventory\VideoSubtitles;
 use App\MediaProcessing\Subtitles\Inventory\WaitingSubtitleFile;
+use App\MediaProcessing\Subtitles\Inventory\WaitingVideoTrack;
 use App\MediaProcessing\Subtitles\Naming\NameAndLanguagePreview;
 use App\MediaProcessing\Subtitles\Naming\SubtitleNameChange;
 use App\MediaProcessing\Subtitles\Naming\SubtitleNameOutcome;
@@ -33,6 +35,7 @@ use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJob;
+use App\Tasks\Plans\StagedTrackEditPlan;
 use App\Tasks\User\Subtitles\EmbedSubtitles;
 use App\Tasks\User\Subtitles\SubtitleSyncTaskOption;
 
@@ -64,10 +67,10 @@ readonly class SubtitleApplyRouter
 
     public const string REASON_UNREADABLE = 'This subtitle could not be read.';
 
-    public const string REASON_LINE_CHOICES = 'Cue choices apply only to Clean, and kept lines only to Sync to Audio.';
+    public const string REASON_LINE_CHOICES = 'Cue choices apply only to Clean, and kept lines only to ' . NameMark::OPEN . 'Sync to Audio' . NameMark::CLOSE . '.';
     public const string REASON_CUE_EDITS = 'Cues edited by hand apply only to Clean and Fix.';
     public const string REASON_UNDONE_CHANGES = 'Changes left out apply only to Fix.';
-    public const string REASON_EDITED_CUES = 'A whole list of cues applies only to Edit.';
+    public const string REASON_EDITED_CUES = 'A whole list of cues applies only to ' . NameMark::OPEN . 'Edit' . NameMark::CLOSE . '.';
 
     public const string REASON_UNKNOWN_LANGUAGE = 'This language is not one Tabularr knows.';
 
@@ -75,7 +78,7 @@ readonly class SubtitleApplyRouter
 
     public const string REASON_MIXED_VIDEO_FORMATS = 'Convert ASS and WebVTT tracks of this video in separate Applies.';
 
-    public const string REASON_SAME_TARGET = 'Another subtitle of this Apply converts to the same name.';
+    public const string REASON_SAME_TARGET = 'Another subtitle of this ' . NameMark::OPEN . 'Apply' . NameMark::CLOSE . ' converts to the same name.';
 
     public function __construct(
         private SubtitleInventoryService $inventory,
@@ -158,7 +161,7 @@ readonly class SubtitleApplyRouter
         $targets = [];
         foreach ($request->selections as $selection) {
             $source = $listed->find($selection->key);
-            $taskKey = $source === null ? '' : $this->taskRegistry->keyFor($action->taskClass($source->origin, $source->format));
+            $taskKey = $source === null ? '' : $this->taskRegistry->keyFor($action->taskClassFor($source));
             if ($taskKey !== '' && !array_key_exists($taskKey, $definitions)) {
                 $definitions[$taskKey] = $this->taskRegistry->get($taskKey);
             }
@@ -242,6 +245,7 @@ readonly class SubtitleApplyRouter
         foreach ($entries as $taskKey => $taskEntries) {
             $external = $kinds[$taskKey] === SubtitleOrigin::External;
             $route = match (true) {
+                $definitions[$taskKey]?->getPlanClass() === StagedTrackEditPlan::class => $this->stagedTrackRoute($taskKey, $definitions[$taskKey], $taskEntries),
                 $action === SubtitleApplyAction::Trash && $external => $this->trashRoute($taskKey, $definitions[$taskKey], $taskEntries),
                 $action === SubtitleApplyAction::Trash => $this->trackRemovalRoute($taskKey, $definitions[$taskKey], $taskEntries, $refused),
                 $action === SubtitleApplyAction::Embed => $this->embedRoute($taskKey, $definitions[$taskKey], $taskEntries, $videos, $request->options),
@@ -305,7 +309,7 @@ readonly class SubtitleApplyRouter
         string                 $videoPath,
     ): ?string {
         if ($source->isWaiting() && $action !== SubtitleApplyAction::Edit) {
-            return WaitingSubtitleFile::ONLY_EDIT;
+            return $source->isWaitingTrack() ? NameMark::fromStars(WaitingVideoTrack::ONLY_EDIT) : WaitingSubtitleFile::ONLY_EDIT;
         }
         if ($selection->lineOverrides !== [] && !$action->acceptsLineOverrides() && !self::keepsLinesOfASync($action, $selection, $options)) {
             return self::REASON_LINE_CHOICES;
@@ -344,6 +348,10 @@ readonly class SubtitleApplyRouter
      */
     private function fingerprint(SubtitleSource $source, SubtitleApplySelection $selection, bool $read): ?SourceFingerprint
     {
+        // A track of a copy that waits in Staged Files is dated by the copy as the Edit step read it.
+        if ($source->isWaitingTrack()) {
+            return $selection->fingerprint() ?? $source->fingerprint;
+        }
         if (!$source->isExternal()) {
             return $source->fingerprint;
         }
@@ -412,6 +420,37 @@ readonly class SubtitleApplyRouter
         }
 
         return $this->newRoute($taskKey, $definition, SubtitleOrigin::Embedded, $keys, count($videos), array_values($videos), 1);
+    }
+
+    /**
+     * One plan entry per copy that waits in Staged Files, holding every track of it whose cues a
+     * person edited, so Edit Subtitle Tracks in Staged Files writes a copy once however many of its
+     * tracks change. Each track is named by its place in the copy and the format its text was read
+     * in, as {@see StagedTrackEditPlan} takes it.
+     *
+     * @param list<array{SubtitleSource, SubtitleApplySelection, ?SourceFingerprint}> $entries
+     */
+    private function stagedTrackRoute(string $taskKey, ?TaskDefinition $definition, array $entries): SubtitleApplyRoute
+    {
+        $copies = [];
+        $keys = [];
+        foreach ($entries as [$source, $selection, $fingerprint]) {
+            $copies[$source->path] ??= [
+                'staged_id' => $source->stagedId,
+                'video_id' => $source->videoId,
+                'path' => $source->path,
+                'fingerprint' => self::fingerprintArray($fingerprint),
+                'tracks' => [],
+            ];
+            $copies[$source->path]['tracks'][] = [
+                'track' => $source->stagedTrack,
+                'format' => $source->format->sidecarExtension(),
+                'cues' => array_map(static fn(EditedCue $cue): array => $cue->toArray(), $selection->editedCues),
+            ];
+            $keys[] = $selection->key;
+        }
+
+        return $this->newRoute($taskKey, $definition, SubtitleOrigin::Embedded, $keys, count($copies), array_values($copies), 1);
     }
 
     /**
@@ -540,7 +579,7 @@ readonly class SubtitleApplyRouter
         foreach ($videos as $videoId => $video) {
             $entry = $this->trackEditPlanner->removal($videoId, $video['path'], $video['orders'])->log($this->resultHandler, __METHOD__);
             if ($entry->isFailure()) {
-                $this->logger->warning('Move to Trash could not plan the tracks of video ' . $videoId . ': ' . $entry->getMessage(), LogChannel::SUBTITLE_APPLY);
+                $this->logger->warning(NameMark::fromStars('*Move to Trash* could not plan the tracks of video ') . $videoId . ': ' . $entry->getMessage(), LogChannel::SUBTITLE_APPLY);
                 foreach ($video['keys'] as $key) {
                     $refused[] = ['key' => $key, 'reason' => self::REASON_TRACKS_UNREADABLE];
                 }

@@ -20,6 +20,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -127,7 +128,7 @@ use App\Tasks\Execution\TaskRunOptions;
             'key'         => self::OPTION_LEAVE_OUT,
             'type'        => 'select',
             'label'       => 'Provider to Leave Out',
-            'description' => 'Values from this provider are left out of every file. The next source in Metadata Priority, on the ' . SettingsPath::Metadata->value . ' page, gives each value instead, and files that Tabularr wrote before are written again without the provider.',
+            'description' => 'Values from this provider are left out of every file. The next source in ' . NameMark::OPEN . 'Metadata Priority' . NameMark::CLOSE . ', on the ' . NameMark::OPEN . SettingsPath::Metadata->value . NameMark::CLOSE . ' page, gives each value instead, and files that Tabularr wrote before are written again without the provider.',
             'options'     => [
                 ['value' => self::LEAVE_OUT_NONE, 'label' => 'None'],
                 ['value' => 'tmdb', 'label' => 'TMDB'],
@@ -204,7 +205,7 @@ final class WriteNfoFiles extends AbstractBatchProcessor implements SettlesFound
     #[SkipReason(when: 'No source and no file name gives the title or the episode a name.', blocked: true)]
     private const string NO_VALUES = 'Nothing names it';
 
-    #[SkipReason(when: 'Another app or a person wrote the file, or changed it since Tabularr did, and *Files Written by Others* is Leave Alone.', blocked: true)]
+    #[SkipReason(when: 'Another app or a person wrote the file, or changed it since Tabularr did, and *Files Written by Others* is *Leave Alone*.', blocked: true)]
     private const string SOMEONE_ELSES = 'Its NFO file was written by someone else';
 
     #[SkipReason(when: 'Another Tabularr installation, such as a server on the same share, wrote the file and nobody changed it since. *Files Written by Others* decides, as for any other app.', blocked: true)]
@@ -640,7 +641,7 @@ final class WriteNfoFiles extends AbstractBatchProcessor implements SettlesFound
             $report = $report->withDetail(FileReportDetail::text('A kept tag is one no source gives now, and its own does not answer'));
         }
         if ($plan->keptPins() !== []) {
-            $report = $report->withDetail(FileReportDetail::text('An ID changed since the file was first written, and the file keeps the one Plex knows. Write Changed IDs replaces it'));
+            $report = $report->withDetail(FileReportDetail::text(NameMark::fromStars('An ID changed since the file was first written, and the file keeps the one Plex knows. *Write Changed IDs* replaces it')));
         }
         if (in_array($plan->kind, [NfoPlanKind::Replace, NfoPlanKind::Fill], true) && !$dryRun) {
             $report = $report->withDetail(FileReportDetail::text('The file it took the place of is in the trash'));
@@ -684,7 +685,7 @@ final class WriteNfoFiles extends AbstractBatchProcessor implements SettlesFound
         $skip = match ($plan->kind) {
             NfoPlanKind::Same         => TaskSkip::of(self::SAME),
             NfoPlanKind::SomeoneElses => ($plan->byAnotherInstallation ? TaskSkip::of(self::ANOTHER_INSTALLATION) : TaskSkip::of(self::SOMEONE_ELSES))
-                ->withDetail(FileReportDetail::text('Fill Missing Tags, under Files Written by Others, adds the tags it lacks, and Replace writes another. Either sends it to the trash first')),
+                ->withDetail(FileReportDetail::text(NameMark::fromStars('*Fill Missing Tags*, under *Files Written by Others*, adds the tags it lacks, and *Replace* writes another. Either sends it to the trash first'))),
             NfoPlanKind::Locked       => TaskSkip::of(self::LOCKED),
             NfoPlanKind::NotAFile     => TaskSkip::of(self::NOT_A_FILE),
             NfoPlanKind::NotOwn       => $plan->byAnotherInstallation ? TaskSkip::of(self::ANOTHER_INSTALLATION) : TaskSkip::of(self::NOT_OWN),

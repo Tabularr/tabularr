@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Core\Utils\DisplayUtils;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SubtitleLanguageFromName;
 use App\Library\Cleanup\TrashFileMover;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
@@ -106,7 +107,7 @@ final class SubtitleApplyGatesTest extends TestCase
     public function testAFileTheTasksExtensionsExcludeIsRefusedWithTheList(): void
     {
         self::assertSame('Clean Subtitle Files works on SRT and ASS files.', $this->clean(self::external('/tv/Show/Show - S01E04.en.vtt', SubtitleFormat::WebVtt)));
-        self::assertSame('Fix Subtitle Files works on SRT files.', $this->fix(self::external('/tv/Show/Show - S01E04.en.ass', SubtitleFormat::Ass)));
+        self::assertSame('Fix Subtitle Files works on SRT and WebVTT files.', $this->fix(self::external('/tv/Show/Show - S01E04.en.ass', SubtitleFormat::Ass)));
         self::assertNull($this->fix(self::external('/tv/Show/Show - S01E04.en.srt')));
         self::assertSame(
             'Clean Subtitle Files works on ASS files.',
@@ -306,15 +307,15 @@ final class SubtitleApplyGatesTest extends TestCase
         self::assertSucceeded($store->writeManifest(EmbeddedTextManifest::fromExtraction($key, [$track], 1)));
 
         self::assertSame(
-            'The track uses ASS effects SRT has no form for. Convert Styled ASS Tracks is off.',
+            NameMark::fromStars('The track uses ASS effects SRT has no form for. *Convert Styled ASS Tracks* is off.'),
             $this->gates->refusal(SubtitleApplyAction::Convert, $source, $task, []),
         );
         self::assertNull($this->gates->refusal(SubtitleApplyAction::Convert, $source, $task, ['convert_styled' => true]));
         $defaults = new TaskDefinition(TaskKeys::of(ConvertAssToSrt::class), '', 'Convert Embedded ASS to SRT', '', true, false, 1, 'files', [], ['convert_styled' => true], planClass: VideoSubtitlePlan::class);
         self::assertNull($this->gates->refusal(SubtitleApplyAction::Convert, $source, $defaults, []));
         $withoutDefault = new TaskDefinition(TaskKeys::of(ConvertAssToSrt::class), '', 'Convert Embedded ASS to SRT', '', true, false, 1, 'files', [], [], planClass: VideoSubtitlePlan::class);
-        self::assertSame('The track uses ASS effects SRT has no form for. Convert Styled ASS Tracks is off.', $this->gates->refusal(SubtitleApplyAction::Convert, $source, $withoutDefault, []));
-        self::assertSame('The track uses ASS effects SRT has no form for. Convert Styled ASS Tracks is off.', $this->gates->refusal(SubtitleApplyAction::Convert, $source, $defaults, ['convert_styled' => []]));
+        self::assertSame(NameMark::fromStars('The track uses ASS effects SRT has no form for. *Convert Styled ASS Tracks* is off.'), $this->gates->refusal(SubtitleApplyAction::Convert, $source, $withoutDefault, []));
+        self::assertSame(NameMark::fromStars('The track uses ASS effects SRT has no form for. *Convert Styled ASS Tracks* is off.'), $this->gates->refusal(SubtitleApplyAction::Convert, $source, $defaults, ['convert_styled' => []]));
         self::assertNull(
             $this->gates->refusal(SubtitleApplyAction::Clean, $source, $this->videoTaskTakingAPlan(), ['subtitle_formats' => ['ass']]),
             'Only Convert skips a styled track.',
@@ -349,7 +350,7 @@ final class SubtitleApplyGatesTest extends TestCase
         self::assertSame(SubtitleApplyGates::EMBED_MP4_IMAGE, $this->gates->refusal(SubtitleApplyAction::Embed, $sup, $embed, [], $mp4));
         self::assertNull($this->gates->refusal(SubtitleApplyAction::Embed, $sup, $embed, ['convert_to_mkv' => true], $mp4), 'Convert to MKV takes an image file.');
         self::assertSame(
-            'Only MKV and MP4 keep their container. Turn on Convert Video to MKV to embed into this video.',
+            NameMark::fromStars('Only MKV and MP4 keep their container. Turn on *Convert Video to MKV* to embed into this video.'),
             $this->gates->refusal(SubtitleApplyAction::Embed, self::external('/tv/Show/Show - S01E04.en.srt'), $embed, [], '/tv/Show/Show - S01E04.avi'),
         );
         self::assertNull(
@@ -357,7 +358,7 @@ final class SubtitleApplyGatesTest extends TestCase
             'Convert to MKV takes an AVI.',
         );
         self::assertSame(
-            'Embed Subtitles works on SRT, ASS, SSA, VTT, SUP, IDX, and USF files.',
+            'Embed Subtitles works on SRT, ASS, SSA, WebVTT, SUP, IDX, and USF files.',
             $this->gates->refusal(SubtitleApplyAction::Embed, self::external('/tv/Show/Show - S01E04.en.smi', SubtitleFormat::Other), $embed, [], $mkv),
         );
     }

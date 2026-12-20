@@ -8,6 +8,7 @@ use App\MediaServer\WatchHistory\WatchRestorePreview;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\LineParts;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -57,7 +58,7 @@ $changes = $preview?->report()->total('changed') ?? 0;
             <td class="data-table__num<?= $of === null ? ' data-table__blank' : '' ?>" data-label="Already So"><?= ViewEscape::escape($number($of['same'] ?? null)) ?></td>
             <td class="data-table__num<?= $of === null ? ' data-table__blank' : '' ?>" data-label="Would Change"><?= ViewEscape::escape($number($of['changed'] ?? null)) ?></td>
             <td class="data-table__num<?= $of === null ? ' data-table__blank' : '' ?>" data-label="Left Alone"><?= ViewEscape::escape($number($of === null ? null : $of['played_since'] + $of['already_more'] + $of['outside'] + $of['failed'])) ?></td>
-            <td class="data-table__whole<?= $gone === null ? ' data-table__blank' : '' ?>"><?= $gone !== null ? '<span class="parts">' . LineParts::htmlOf([Badge::html('Cannot be read', BadgeTone::Warning, small: true), ViewEscape::escape($gone->reason)]) . '</span>' : '' ?></td>
+            <td class="data-table__whole<?= $gone === null ? ' data-table__blank' : '' ?>"><?= $gone !== null ? '<span class="parts">' . LineParts::htmlOf([Badge::html('Cannot be read', BadgeTone::Warning, small: true), OptionName::marked($gone->reason)]) . '</span>' : '' ?></td>
         </tr>
     <?php endforeach; ?>
     </tbody>

@@ -7,6 +7,7 @@ namespace Tests\Unit\Web\Controllers;
 use App\Config\Config;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Libraries\WorkFolderSummary;
@@ -50,7 +51,7 @@ final class WorkFolderControllerTest extends TestCase
         $answer = self::json($this->controller(allowed: false, service: $service)->check(self::checkRequest(self::FOLDER)));
 
         self::assertFalse($answer['ok']);
-        self::assertSame('Tasks Outside Libraries is Refused in ' . SettingsPath::General->value . '.', $answer['message']);
+        self::assertSame(NameMark::fromStars('*Tasks Outside Libraries* is *Refused* in ') . NameMark::of(SettingsPath::General->value) . '.', $answer['message']);
     }
 
     /** Each status is one sentence naming what the launch would run in. */
@@ -137,7 +138,7 @@ final class WorkFolderControllerTest extends TestCase
         $response = $this->controller(allowed: true, service: $service, tasks: $tasks)->remove(self::removeRequest('dirty'));
 
         self::assertSame(200, $response->getStatusCode());
-        self::assertSame(['ok' => true, 'message' => 'Purge Scanned Data queued.', 'data' => ['job_id' => 41]], self::json($response));
+        self::assertSame(['ok' => true, 'message' => NameMark::fromStars('*Purge Scanned Data* queued.'), 'data' => ['job_id' => 41]], self::json($response));
     }
 
     public function testAFailedRemovalSaysSo(): void

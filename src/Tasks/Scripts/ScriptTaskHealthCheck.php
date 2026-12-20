@@ -9,6 +9,7 @@ use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 
 /**
@@ -68,8 +69,8 @@ final class ScriptTaskHealthCheck implements HealthCheck
                 self::KEY_FAILED,
                 count($failed) === 1 ? 'A script task failed' : CountFormatter::format(count($failed)) . ' script tasks failed',
                 count($failed) === 1
-                    ? $failed[0] . ' cannot run. ' . SettingsPath::ScriptTasks->value . ' shows why.'
-                    : ListWords::joined($failed) . ' cannot run. ' . SettingsPath::ScriptTasks->value . ' shows why.',
+                    ? $failed[0] . ' cannot run. ' . NameMark::of(SettingsPath::ScriptTasks->value) . ' shows why.'
+                    : ListWords::joined($failed) . ' cannot run. ' . NameMark::of(SettingsPath::ScriptTasks->value) . ' shows why.',
             );
         }
 

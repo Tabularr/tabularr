@@ -9,6 +9,7 @@ use App\Core\Files\UnreachableRootGuard;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Cleanup\TrashPathProvider;
 use App\Library\Rename\SidecarFiles;
@@ -46,7 +47,7 @@ use App\Web\Config\Icon;
  *
  * @phpstan-type StagedSubtitleView array{name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, size: string, missing: bool}
  * @phpstan-type StagedOutputView array{index: int, name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, answered: bool, placed: bool, editCues: bool, subtitles: list<StagedSubtitleView>}
- * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{added: bool, original: string, output: string, percent: string, diff: string, state: string, fill: float, tip: string}, acceptTip: string, outputs: list<StagedOutputView>, subtitleOutputs: list<array{name: string, viewUrl: string, compareUrl: string, editFileId: int, editRefusal: string}>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool}
+ * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{added: bool, original: string, output: string, percent: string, diff: string, state: string, fill: float, tip: string}, acceptTip: string, outputs: list<StagedOutputView>, subtitleOutputs: list<array{name: string, format: string, viewUrl: string, compareUrl: string, editFileId: int, editStagedId: int, editTrack: int}>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool}
  * @phpstan-type StagedPageView array{
  *     totals: array{count: int, originals: string, outputs: string, change: string, state: string, replaces: bool, added: string},
  *     pills: list<array{taskKey: string, label: string, icon: string, count: int}>,
@@ -297,7 +298,7 @@ final class StagedFilesPresenter
             ],
             'acceptTip'    => $row->removesOriginal() ? 'Install the output over its original' : self::acceptBesideTip(count($outputs)),
             'outputs'      => $outputs,
-            'subtitleOutputs' => $accepting || $installing || $videoIndex < 0 ? [] : SubtitleOutputControls::for($row->report->subtitleOutputs ?? [], $row->id, $videoIndex, 0),
+            'subtitleOutputs' => $accepting || $installing || $videoIndex < 0 ? [] : SubtitleOutputControls::for($row->report->subtitleOutputs ?? [], $row->id, $videoIndex, 0, $row->mediaFileId),
             'cuts'         => $parts > 1 ? $this->cuts($outputs) : [],
             'subtitlesTrashedWhole' => $parts > 1 ? self::notNamedIn(StagedChangesPresenter::subtitlesTrashedWhole($row), $installing ? null : $row->reviewReason) : [],
             'hasChanges'   => $probed || $reportDetails !== [] || $hasSubtitleText,
@@ -354,8 +355,8 @@ final class StagedFilesPresenter
                     : 'Move, add, or remove the ' . $declared->text('marks') . ' on the timeline of the original, and run ' . $definition->getLabel() . ' again',
                 StagedAdjustmentKind::ChooseItems => 'Choose the ' . $declared->text('items') . ' to keep' . ($declared->flag('orders') ? ' and their order' : '') . ', and run ' . $definition->getLabel() . ' again',
                 default => $declared->text('editor') === 'track-editor'
-                    ? 'Open the original in Edit Tracks with the presets and edits of this run, and run Edit Tracks again from there'
-                    : 'Open the original in Edit Subtitles with the options of this run, and run ' . $definition->getLabel() . ' again from there',
+                    ? NameMark::fromStars('Open the original in *Edit Tracks* with the presets and edits of this run, and run *Edit Tracks* again from there')
+                    : NameMark::fromStars('Open the original in *Edit Subtitles* with the options of this run, and run ') . $definition->getLabel() . ' again from there',
             },
             'kind' => $declared->kind->value,
             'editor' => $declared->text('editor'),

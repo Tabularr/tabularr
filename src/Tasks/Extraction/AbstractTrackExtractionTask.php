@@ -9,6 +9,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
@@ -32,7 +33,7 @@ abstract class AbstractTrackExtractionTask extends AbstractBatchProcessor
     public const array DEFAULT_AUDIO_CODECS = [];
 
     /** What a name with a leading dot costs, which each task that writes one says in its options. */
-    public const string HIDDEN_OUTPUT_WARNING = 'The files are left out of the Media Table and of scans while Skip Hidden Paths is on.';
+    public const string HIDDEN_OUTPUT_WARNING = 'The files are left out of the ' . NameMark::OPEN . 'Media Table' . NameMark::CLOSE . ' and of scans while ' . NameMark::OPEN . 'Skip Hidden Paths' . NameMark::CLOSE . ' is on.';
 
     public const array DESTINATION_FIELD = ['key' => 'destination_folder', 'type' => 'folder', 'label' => 'Destination Folder', 'description' => 'Extracted files are written to this folder, which must be outside every library. Leave blank to write beside the video.'];
     public const array OVERWRITE_FIELD = ['key' => 'overwrite_existing', 'type' => 'checkbox', 'label' => 'Replace Existing Output Files', 'description' => "A file that holds an extracted file's name moves to the trash. When the option is off, that file stays, and the track is skipped and reported.", 'folded' => true];
@@ -46,10 +47,10 @@ abstract class AbstractTrackExtractionTask extends AbstractBatchProcessor
     #[SkipReason(when: 'mkvmerge reads other tracks than the MediaInfo the library holds, as when the file changed after its last scan.', blocked: true)]
     private const string TRACKS_DIFFER = "The file's tracks differ from its MediaInfo. Rescan the file, then run the task again";
 
-    #[SkipReason(when: 'A file already holds every output name, and Replace Existing Output Files is off.')]
+    #[SkipReason(when: 'A file already holds every output name, and *Replace Existing Output Files* is off.')]
     private const string ALREADY_EXTRACTED = 'Already extracted';
 
-    #[SkipReason(when: 'An earlier file of the same run writes to an output name this file needs, as two videos of one name in different folders do when Destination Folder gathers them.', blocked: true)]
+    #[SkipReason(when: 'An earlier file of the same run writes to an output name this file needs, as two videos of one name in different folders do when *Destination Folder* gathers them.', blocked: true)]
     private const string TAKEN_IN_RUN = 'Name taken by another file in this run';
 
     protected const bool VIDEO = false;

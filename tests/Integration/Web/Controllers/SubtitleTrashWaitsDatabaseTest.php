@@ -6,6 +6,7 @@ namespace Tests\Integration\Web\Controllers;
 
 use App\Config\SettingsRegistry;
 use App\Core\Utils\DateFormatter;
+use App\Core\Utils\NameMark;
 use App\Library\FileUse\FileUseCause;
 use App\Library\FileUse\FileUseVerdict;
 use App\Library\FileUse\Probes\MtimeRecencyProbe;
@@ -35,7 +36,7 @@ final class SubtitleTrashWaitsDatabaseTest extends ControllerDatabaseTest
         $time = $this->service(DateFormatter::class)->dateAndTime((int) filemtime($fresh) + SettingsRegistry::FILE_USE_HOT_WINDOW_SECONDS)['time'] ?? '';
         self::assertNotSame('', $time);
         self::assertSame(
-            'Move to Trash left episode.en.srt where it is, because a program wrote it less than 2 minutes before, and Tabularr waits until a file has not changed for 2 minutes in case it is still being written. It can move to the trash from ' . $time . ', so apply Move to Trash to it again then.',
+            NameMark::fromStars('*Move to Trash* left episode.en.srt where it is, because a program wrote it less than 2 minutes before, and Tabularr waits until a file has not changed for 2 minutes in case it is still being written. It can move to the trash from ') . $time . NameMark::fromStars(', so apply *Move to Trash* to it again then.'),
             $sentence,
         );
     }
@@ -64,7 +65,7 @@ final class SubtitleTrashWaitsDatabaseTest extends ControllerDatabaseTest
 
         $time = $this->service(DateFormatter::class)->dateAndTime((int) filemtime($first) + SettingsRegistry::FILE_USE_HOT_WINDOW_SECONDS)['time'] ?? '';
         self::assertSame(
-            'Move to Trash left 2 files where they are, because a program wrote them less than 2 minutes before, and Tabularr waits until a file has not changed for 2 minutes in case it is still being written. They can move to the trash at these times, so apply Move to Trash to them again then: episode.en.srt from ' . $time . ', episode.fr.srt now.',
+            NameMark::fromStars('*Move to Trash* left 2 files where they are, because a program wrote them less than 2 minutes before, and Tabularr waits until a file has not changed for 2 minutes in case it is still being written. They can move to the trash at these times, so apply *Move to Trash* to them again then: episode.en.srt from ') . $time . ', episode.fr.srt now.',
             $sentence,
         );
         self::assertFileExists($second);

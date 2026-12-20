@@ -14,6 +14,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Process\ProcessLeaseRepository;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\MercureSettings;
 use App\Scheduling\AutomaticScheduleInterval;
@@ -449,7 +450,7 @@ final class ScheduleControllerTest extends TestCase
         ]));
 
         self::assertSame(
-            'Extract Subtitles cannot run on a schedule with Replace Existing Output Files on, because each run extracts every subtitle again and moves the last copy to the trash.',
+            NameMark::fromStars('*Extract Subtitles* cannot run on a schedule with *Replace Existing Output Files* on, because each run extracts every subtitle again and moves the last copy to the trash.'),
             $this->listError($response),
         );
     }
@@ -571,7 +572,7 @@ final class ScheduleControllerTest extends TestCase
 
         $response = $this->controller()->toggle($this->post(['id' => '12', 'enabled' => '1']));
 
-        self::assertStringStartsWith('Convert to MKV cannot run on a schedule with mkv in Required Extensions', $this->rowError($response));
+        self::assertStringStartsWith(NameMark::of('Convert to MKV') . ' cannot run on a schedule with mkv in ' . NameMark::of('Required Extensions'), $this->rowError($response));
     }
 
     /** @return array<string, mixed> An Edit Tracks recipe that removes the audio track marked Default and marks the first audio track as the default. */
@@ -631,7 +632,7 @@ final class ScheduleControllerTest extends TestCase
             'schedule_name' => 'X', 'task_key' => '', 'preset_ids' => ['1', '2'],
         ]));
 
-        self::assertSame('Only Edit Tracks schedules may use multiple presets.', $this->listError($response));
+        self::assertSame(NameMark::fromStars('Only *Edit Tracks* schedules may use multiple presets.'), $this->listError($response));
     }
 
     public function testUpsertRequiresNameAndTaskForANewSchedule(): void

@@ -104,7 +104,7 @@ trait BuildsSubtitleCleanStep
     }
 
     /** The step text reader over the given preview reader, reading external files under one library root. */
-    private function stepTextReader(SubtitlePreviewReader $reader, string $libraryRoot): SubtitleStepTextReader
+    private function stepTextReader(SubtitlePreviewReader $reader, string $libraryRoot, ?\App\MediaProcessing\Subtitles\Extraction\SubtitleTrackText $trackText = null): SubtitleStepTextReader
     {
         $logger = FileTransferFactory::silentLogger();
         $resultHandler = new ResultHandler($logger);
@@ -113,6 +113,7 @@ trait BuildsSubtitleCleanStep
             $reader,
             new ExternalSubtitleReader(ProbeGuardFactory::probesEverything(), CueListLoaderFactory::real(), new SubtitleInventoryFactory(), $resultHandler),
             new \App\Web\Services\Subtitles\SubtitleFileLocator($this->sidecarLocator($libraryRoot), new WaitingFiles(), self::createStub(\App\Tasks\Staging\StagedOutputLocator::class)),
+            $trackText ?? self::createStub(\App\MediaProcessing\Subtitles\Extraction\SubtitleTrackText::class),
             $resultHandler,
             $logger,
         );
@@ -157,6 +158,7 @@ trait BuildsSubtitleCleanStep
             new \App\Web\Services\Subtitles\SubtitleFileLocator($this->sidecarLocator(dirname($cacheDirectory)), new WaitingFiles(), self::createStub(\App\Tasks\Staging\StagedOutputLocator::class)),
             new EmbeddedTextCache(new EmbeddedTextStore($cacheDirectory), self::createStub(EmbeddedTextExtractionLauncher::class), $resultHandler, $logger),
             EmbeddedTextCueReaderFactory::real(),
+            self::createStub(\App\MediaProcessing\Subtitles\Extraction\SubtitleTrackText::class),
             $resultHandler,
             $logger,
         );

@@ -10,6 +10,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\Remote\TitleTagSatelliteMirror;
@@ -54,7 +55,7 @@ final readonly class MediaManagerTitleEditService
     public function connections(int $mediaTitleId): Result
     {
         if ($mediaTitleId < 1) {
-            return Result::successWithArray([], 'No title, so no Edit Title connections.', LogLevel::Debug);
+            return Result::successWithArray([], NameMark::fromStars('No title, so no *Edit Title* connections.'), LogLevel::Debug);
         }
         $found = $this->titles->findEditConnections($mediaTitleId);
         if ($found->isFailure()) {
@@ -66,7 +67,7 @@ final readonly class MediaManagerTitleEditService
                 $found->getValue(),
                 fn(MediaManagerTitleEditConnection $connection): bool => $this->editors->forType($connection->type) !== null,
             )),
-            sprintf('Listed the Edit Title connections of title %d.', $mediaTitleId),
+            sprintf(NameMark::fromStars('Listed the *Edit Title* connections of title %d.'), $mediaTitleId),
             LogLevel::Debug,
         );
     }
@@ -167,10 +168,10 @@ final readonly class MediaManagerTitleEditService
         }
         $editor = $this->editors->forType($target->type);
         if ($editor === null) {
-            return Result::invalidArgumentFailure(sprintf('%s has no Edit Title.', LogText::name($target->connectionName)));
+            return Result::invalidArgumentFailure(sprintf(NameMark::fromStars('%s has no *Edit Title*.'), LogText::name($target->connectionName)));
         }
 
-        return Result::successWithArray(['target' => $target, 'editor' => $editor], 'Resolved the Edit Title target.', LogLevel::Debug);
+        return Result::successWithArray(['target' => $target, 'editor' => $editor], NameMark::fromStars('Resolved the *Edit Title* target.'), LogLevel::Debug);
     }
 
     /**
@@ -184,7 +185,7 @@ final readonly class MediaManagerTitleEditService
         $now = DbClock::now();
         $updated = $this->mediaWriteTransaction->run(
             fn(): Result => $this->titles->updateEditedFields($target->connectionId, $target->remoteId, $state, $now),
-        ) ?? Result::databaseFailure('The Edit Title satellite update transaction failed.');
+        ) ?? Result::databaseFailure(NameMark::fromStars('The *Edit Title* satellite update transaction failed.'));
         $updated->log($this->resultHandler, __METHOD__);
 
         if ($state->tagIds === $target->tagIds) {
@@ -193,7 +194,7 @@ final readonly class MediaManagerTitleEditService
         $tags = array_map(intval(...), $state->tagIds);
         $mirrored = $this->mediaWriteTransaction->run(
             fn(): Result => $this->mirror->writeMediaManagerTags($target->connectionId, [$target->remoteId => $tags]),
-        ) ?? Result::databaseFailure('The Edit Title tag mirror transaction failed.');
+        ) ?? Result::databaseFailure(NameMark::fromStars('The *Edit Title* tag mirror transaction failed.'));
         $mirrored->log($this->resultHandler, __METHOD__);
         if ($mirrored->isFailure()) {
             return;

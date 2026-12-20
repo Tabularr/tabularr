@@ -13,6 +13,7 @@ use App\Connections\Servarr\Updates\ServarrCommandProcessor;
 use App\Connections\Servarr\Updates\ServarrFileRenameProcessor;
 use App\Connections\Servarr\Updates\ServarrProcessor;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -257,7 +258,7 @@ final class RenameTemporaryEpisodeNamesTest extends TestCase
         self::assertFileExists($written);
         self::assertFileDoesNotExist($source);
         self::assertSame(
-            'Name shortened to fit ' . SettingsPath::FileNaming->then('Long Name Handling') . ': ' . basename($suggested) . ' became ' . basename($written),
+            'Name shortened to fit ' . NameMark::of(SettingsPath::FileNaming->then('Long Name Handling')) . ': ' . basename($suggested) . ' became ' . basename($written),
             $outcome->report?->details[0]->text,
         );
     }

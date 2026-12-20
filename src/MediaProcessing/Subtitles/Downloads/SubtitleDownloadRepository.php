@@ -15,6 +15,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\RowCast;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleSource;
 
@@ -56,7 +57,7 @@ class SubtitleDownloadRepository
                LEFT JOIN connections c ON c.id = d.connection_id
               WHERE d.subtitle_hash IN (SELECT value FROM json_each(:hashes))',
             [':hashes' => [$hashList, SQLITE3_TEXT]],
-            'Read the subtitle downloads of New Subtitles rows',
+            NameMark::fromStars('Read the subtitle downloads of *New Subtitles* rows'),
             self::category(),
         );
         if ($rows->isFailure()) {
@@ -90,7 +91,7 @@ class SubtitleDownloadRepository
             'SELECT n.id AS new_subtitle_id, n.subtitle_hash AS row_hash FROM media_new_subtitles n
               WHERE n.id IN (SELECT value FROM json_each(:ids)) AND n.subtitle_hash IS NOT NULL AND n.subtitle_hash <> \'\'',
             [':ids' => [$idList, SQLITE3_TEXT]],
-            'Read the subtitle hashes of New Subtitles rows',
+            NameMark::fromStars('Read the subtitle hashes of *New Subtitles* rows'),
             self::category(),
         );
         if ($rows->isFailure()) {

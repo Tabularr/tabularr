@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Triggers;
 
+use App\Core\Utils\NameMark;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\Models\TaskPreset;
 use App\Tasks\Execution\TaskRegistry;
@@ -47,8 +48,8 @@ final class TriggerTaskRefusalTest extends TestCase
      */
     public static function presetsThatPickATrackByPositionAlone(): iterable
     {
-        yield 'Remove Audio Tracks by position alone' => ['57ce6efd', [TrackTaskOption::POSITIONS => ['2']], 'Remove Audio Tracks cannot be started by a trigger with Audio Positions to Remove as its only rule, because another app calls a trigger again for the same video, and each call removes the audio track that moved into that position.'];
-        yield 'Remove Subtitle Tracks by position alone' => ['8ee24614', [TrackTaskOption::POSITIONS => ['last']], 'Remove Subtitle Tracks cannot be started by a trigger with Subtitle Positions to Remove as its only rule, because another app calls a trigger again for the same video, and each call removes the subtitle track that moved into that position.'];
+        yield 'Remove Audio Tracks by position alone' => ['57ce6efd', [TrackTaskOption::POSITIONS => ['2']], NameMark::fromStars('*Remove Audio Tracks* cannot be started by a trigger with *Audio Positions to Remove* as its only rule, because another app calls a trigger again for the same video, and each call removes the audio track that moved into that position.')];
+        yield 'Remove Subtitle Tracks by position alone' => ['8ee24614', [TrackTaskOption::POSITIONS => ['last']], NameMark::fromStars('*Remove Subtitle Tracks* cannot be started by a trigger with *Subtitle Positions to Remove* as its only rule, because another app calls a trigger again for the same video, and each call removes the subtitle track that moved into that position.')];
     }
 
     /**
@@ -79,7 +80,7 @@ final class TriggerTaskRefusalTest extends TestCase
      */
     public static function presetsThatAddToTheVideoAtEachCall(): iterable
     {
-        yield 'Add Blank Forced Subtitle Tracks over a forced track' => ['e14e526a', ['skip_existing_forced' => false], 'Add Blank Forced Subtitle Tracks cannot be started by a trigger with Skip Already Forced Files off, because another app calls a trigger again for the same video, and each call adds another blank forced track to it.'];
+        yield 'Add Blank Forced Subtitle Tracks over a forced track' => ['e14e526a', ['skip_existing_forced' => false], NameMark::fromStars('*Add Blank Forced Subtitle Tracks* cannot be started by a trigger with *Skip Already Forced Files* off, because another app calls a trigger again for the same video, and each call adds another blank forced track to it.')];
         yield 'Embed Subtitles keeping the files' => ['22da6dcb', ['keep_subtitle_files' => true], 'Embed Subtitles cannot be started by a trigger with Keep Embedded Subtitle Files on, unless Keep Existing Subtitle Tracks and Convert Video to MKV are on too, because another app calls a trigger again for the same video, and each call embeds the kept subtitle files in it again.'];
         yield 'Embed Subtitles keeping the files and replacing the tracks' => ['22da6dcb', ['keep_subtitle_files' => true, 'keep_existing_subtitles' => false, 'convert_to_mkv' => true], 'Embed Subtitles cannot be started by a trigger with Keep Embedded Subtitle Files on, unless Keep Existing Subtitle Tracks and Convert Video to MKV are on too, because another app calls a trigger again for the same video, and each call embeds the kept subtitle files in it again.'];
     }

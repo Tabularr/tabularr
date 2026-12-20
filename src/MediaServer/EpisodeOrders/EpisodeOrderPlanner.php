@@ -10,6 +10,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SentenceEnd;
@@ -30,7 +31,7 @@ use App\MetadataProvider\Models\ExternalIdScheme;
 final class EpisodeOrderPlanner
 {
     /** Why Undo leaves a series whose order the app set on another server than the connection reaches now. */
-    public const string ELSEWHERE = 'Tabularr set its order on another media server than the one at this address now, as the server\'s own ID says. Undo works once that server answers here again. When it will not come back, Forget Earlier Server in ' . SettingsPath::Connections->value . ' forgets the change.';
+    public const string ELSEWHERE = 'Tabularr set its order on another media server than the one at this address now, as the server\'s own ID says. Undo works once that server answers here again. When it will not come back, ' . NameMark::OPEN . 'Forget Earlier Server' . NameMark::CLOSE . ' in ' . NameMark::OPEN . SettingsPath::Connections->value . NameMark::CLOSE . ' forgets the change.';
 
     public function __construct(
         private readonly HeldEpisodeRepository $held,

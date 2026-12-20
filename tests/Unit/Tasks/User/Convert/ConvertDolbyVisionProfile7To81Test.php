@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\User\Convert;
 
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoVideo;
 use App\MediaProcessing\DolbyVision\DoviToolSummary;
@@ -41,7 +42,7 @@ final class ConvertDolbyVisionProfile7To81Test extends DolbyVisionTaskHarness
         $outcome = $this->outcome(self::profile7(), null, options: ['full_enhancement_layer' => 'skip'], fullLayer: true);
 
         self::assertSame(
-            ['It has a full enhancement layer, and Files with a Full Enhancement Layer is Skip Them', []],
+            [NameMark::fromStars('It has a full enhancement layer, and *Files with a Full Enhancement Layer* is *Skip Them*'), []],
             [$outcome->report?->summary, $this->installed],
         );
     }
@@ -62,7 +63,7 @@ final class ConvertDolbyVisionProfile7To81Test extends DolbyVisionTaskHarness
         $outcome = $this->outcome(self::profile7(), self::converted(), converted: self::rewritten(fullLayer: true));
 
         self::assertSame(
-            ['Finished Output is Wait When Unsure, and the file had a full enhancement layer, whose picture detail profile 8.1 cannot hold, so the converted file waits in Staged Files.', [self::OUTPUT]],
+            [NameMark::fromStars('*Finished Output* is *Wait When Unsure*, and the file had a full enhancement layer, whose picture detail profile 8.1 cannot hold, so the converted file waits in *Staged Files*.'), [self::OUTPUT]],
             [$outcome->reviewReason, $this->installed],
         );
     }

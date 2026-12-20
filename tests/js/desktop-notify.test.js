@@ -339,6 +339,10 @@ describe('notificationFor', () => {
      * The task's own closing sentence is the body when it wrote one: it says what happened,
      * which a status word cannot.
      */
+    it('writes a name the closing sentence marks as its words alone', () => {
+        expect(notificationFor(finished({message: '1 file waits in \u2061Staged Files\u2062.'})).body).toBe('1 file waits in Staged Files.');
+    });
+
     it('prefers the task closing sentence to a generic line', () => {
         expect(notificationFor(finished()).body).toBe('Imported 12 files.');
         expect(notificationFor(finished({message: '   '})).body).toBe('Tabularr');

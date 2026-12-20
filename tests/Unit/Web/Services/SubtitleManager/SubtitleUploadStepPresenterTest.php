@@ -8,6 +8,7 @@ use App\Config\AppDataRoot;
 use App\Core\Files\UploadStaging;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
 use App\Library\Files\MediaFileRepository;
@@ -64,7 +65,7 @@ final class SubtitleUploadStepPresenterTest extends TestCase
         $step = $view->getValue()['step'];
         self::assertSame(1, $step['applyCount']);
         self::assertSame('Upload 1 file', $step['applyLabel']);
-        self::assertSame('Runs Upload Subtitles on 1 file.', $step['footerNote']);
+        self::assertSame(NameMark::fromStars('Runs *Upload Subtitles* on 1 file.'), $step['footerNote']);
         self::assertSame('S01E01', $step['panel']['rows'][0]['videoName']);
         self::assertSame('Incoming.1x01.ass', $step['panel']['rows'][0]['name']);
         self::assertSame('Harbor Lights - S01E01 - Pilot Light.en.sdh.srt', $step['panel']['rows'][0]['targetName']);
@@ -119,7 +120,7 @@ final class SubtitleUploadStepPresenterTest extends TestCase
         $step = $view->getValue()['step'];
         self::assertSame(0, $step['applyCount']);
         self::assertSame([], $step['uploadPlan']['entries']);
-        self::assertSame('Choose Replace, Keep Both, or Skip for Incoming.1x01.en.srt.', $step['footerNote']);
+        self::assertSame(NameMark::fromStars('Choose *Replace*, *Keep Both*, or *Skip* for Incoming.1x01.en.srt.'), $step['footerNote']);
         self::assertSame([['text' => 'Decide', 'kind' => 'warn']], $step['groups'][0]['rows'][0]['chips']);
         self::assertSame('', $step['panel']['rows'][0]['conflict']);
         self::assertTrue($step['panel']['hasTaken']);
@@ -138,7 +139,7 @@ final class SubtitleUploadStepPresenterTest extends TestCase
         self::assertTrue($view->isSuccess(), $view->getMessage());
         $step = $view->getValue()['step'];
         self::assertSame(1, $step['applyCount']);
-        self::assertSame('Runs Upload Subtitles on 1 file. The skipped file stays received.', $step['footerNote']);
+        self::assertSame(NameMark::fromStars('Runs *Upload Subtitles* on 1 file. The skipped file stays received.'), $step['footerNote']);
         self::assertCount(1, $step['uploadPlan']['entries']);
         self::assertSame($free['id'], $step['uploadPlan']['entries'][0]['received_id']);
         self::assertSame('keep_both', $step['uploadPlan']['entries'][0]['on_conflict']);

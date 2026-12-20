@@ -15,6 +15,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Files\MediaFileScopeRepository;
@@ -394,7 +395,7 @@ final class FileDialogControllerTest extends TestCase
         self::assertIsArray($loaded);
         self::assertArrayNotHasKey('held', Cast::toStringKeyedArray($loaded['7'] ?? []));
         self::assertSame(
-            'The title\'s TMDB match must be confirmed first. Confirm it in Metadata Matches, in the Edit menu of the title\'s right-click menu.',
+            NameMark::fromStars('The title\'s TMDB match must be confirmed first. Confirm it in *Metadata Matches*, in the *Edit* menu of the title\'s right-click menu.'),
             Cast::toStringKeyedArray($loaded['8'] ?? [])['held'] ?? null,
         );
     }
@@ -780,7 +781,7 @@ final class FileDialogControllerTest extends TestCase
         self::assertSame('', $fitted['names'][1]['refusal']);
         self::assertSame('short.mkv', $refused['names'][0]['fitted']);
         self::assertSame('', $refused['names'][1]['fitted']);
-        self::assertStringEndsWith('the Long Name Handling option of this task.', $refused['names'][1]['refusal']);
+        self::assertStringEndsWith(NameMark::fromStars('the *Long Name Handling* option of this task.'), $refused['names'][1]['refusal']);
     }
 
     /**
@@ -1453,7 +1454,7 @@ final class FileDialogControllerTest extends TestCase
             ]),
         );
 
-        self::assertStringContainsString('Open Bulk Rename again because the folder changed', $response->getBody());
+        self::assertStringContainsString('Open <span class="option-name">Bulk Rename</span> again because the folder changed', $response->getBody());
         self::assertNull($this->rendered);
     }
 

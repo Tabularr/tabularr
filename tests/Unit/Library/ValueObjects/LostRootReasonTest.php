@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Library\ValueObjects;
 
+use App\Core\Utils\NameMark;
 use App\Library\ValueObjects\LostRootReason;
 use PHPUnit\Framework\TestCase;
 
@@ -85,7 +86,7 @@ final class LostRootReasonTest extends TestCase
     public function testRetireAdviceForALibraryPathSaysToRemoveThePathAndNeverToDeleteIt(): void
     {
         $libraries = ['/m/a', '/m/b'];
-        $settings = "Settings\u{00A0}→\u{00A0}Libraries";
+        $settings = NameMark::fromStars("*Settings\u{00A0}→\u{00A0}Libraries*");
         $recorded = LostRootReason::RecordedUnmounted;
 
         self::assertSame(

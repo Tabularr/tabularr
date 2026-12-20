@@ -33,20 +33,30 @@ final class NameMark
      */
     private const string STARRED = '/(?<![\p{L}\p{N}*])\*([\p{Lu}\p{N}](?:[^*\n]*[^\s*])?)\*(?![\p{L}\p{N}*])/u';
 
-    /** The name with its mark. */
+    /**
+     * The name with its mark.
+     *
+     * @return non-empty-string
+     */
     public static function of(string $name): string
     {
         return self::OPEN . $name . self::CLOSE;
     }
 
-    /** The text with each name written between asterisks carried in its mark instead. */
+    /**
+     * The text with each name written between asterisks carried in its mark instead. A mark takes
+     * the place of the two asterisks around a name, so a text that holds words still does.
+     *
+     * @return ($text is non-empty-string ? non-empty-string : string)
+     */
     public static function fromStars(string $text): string
     {
         if (!str_contains($text, '*')) {
             return $text;
         }
 
-        return (string) preg_replace(self::STARRED, self::OPEN . '$1' . self::CLOSE, $text);
+        // A pattern that fails on the text leaves it as it is.
+        return preg_replace(self::STARRED, self::OPEN . '$1' . self::CLOSE, $text) ?? $text;
     }
 
     /** The words of the text as a reader of plain text reads them, without the marks. */

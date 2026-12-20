@@ -16,6 +16,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\RowCast;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 
@@ -213,6 +214,6 @@ class MediaRowEnrichmentRepository
             }
         }
 
-        return Result::successWithArray($matches + $tracks, 'Only When matches fetched.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($matches + $tracks, NameMark::fromStars('*Only When* matches fetched.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 }

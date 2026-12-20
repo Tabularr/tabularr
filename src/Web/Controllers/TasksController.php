@@ -14,6 +14,7 @@ use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Libraries\LibraryRepository;
@@ -532,8 +533,8 @@ class TasksController
         }
         $source = $loaded->getValue();
         if ($source->taskKey === $this->taskRegistry->keyFor(EditTracks::class)) {
-            $this->logger->notice('duplicatePreset refused an Edit Tracks preset presetId=' . $presetId, LogCategory::forClass(self::class));
-            return Response::json(['ok' => false, 'error' => 'An Edit Tracks preset is duplicated from its recipe builder.'], 400);
+            $this->logger->notice(NameMark::fromStars('duplicatePreset refused an *Edit Tracks* preset presetId=') . $presetId, LogCategory::forClass(self::class));
+            return Response::json(['ok' => false, 'error' => NameMark::fromStars('An *Edit Tracks* preset is duplicated from its recipe builder.')], 400);
         }
         $name = $this->taskPresetRepository->copyName($source->presetName, $source->taskKey)->log($this->resultHandler, __METHOD__);
         if ($name->isFailure()) {
@@ -735,7 +736,7 @@ class TasksController
     private function missingExport(Request $request, int $id): Response
     {
         $this->logger->notice('exportDownload: run ' . $id . ' has no export file.', LogCategory::forClass(self::class));
-        $message = 'Run ' . $id . ' saved no CSV file, or its file was deleted. Run Export Table View as CSV again to save a new one.';
+        $message = 'Run ' . $id . NameMark::fromStars(' saved no CSV file, or its file was deleted. Run *Export Table View as CSV* again to save a new one.');
         if ($request->wantsJson()) {
             return ApiResponder::error($message, 404, 'not_found');
         }
@@ -759,7 +760,7 @@ class TasksController
         $foundFiles = Cast::toBool($request->getBodyParam('found_files', false));
         $result = $this->taskLifecycleService->runForReal($id, $foundFiles)->asAnswer()->log($this->resultHandler, __METHOD__);
         if ($result->isFailureOrNoOp()) {
-            $this->logger->notice('Run for Real failed id=' . $id . ' error=' . $result->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->notice(NameMark::fromStars('*Run for Real* failed id=') . $id . ' error=' . $result->getMessage(), LogCategory::forClass(self::class));
             return ApiResponder::error(
                 ReaderMessage::of($result),
                 $result->isFileNotFoundFailure() ? 404 : 400,
@@ -832,7 +833,7 @@ class TasksController
             Cast::toBool($request->getBodyParam(TaskFirstScanGate::ACKNOWLEDGED_INPUT, false)),
         )->asAnswer()->log($this->resultHandler, __METHOD__);
         if ($result->isFailureOrNoOp()) {
-            $this->logger->notice('Edit Options launch failed id=' . $id . ' error=' . $result->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->notice(NameMark::fromStars('*Edit Options* launch failed id=') . $id . ' error=' . $result->getMessage(), LogCategory::forClass(self::class));
             return ApiResponder::error(ReaderMessage::of($result), $result->isFileNotFoundFailure() ? 404 : 400, 'task_run_failed');
         }
 
@@ -857,7 +858,7 @@ class TasksController
         $result = $this->renameUndoLauncher->launch($id)->asAnswer()
             ->log($this->resultHandler, __METHOD__);
         if ($result->isFailureOrNoOp()) {
-            $this->logger->notice('Undo Rename failed id=' . $id . ' error=' . $result->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->notice(NameMark::fromStars('*Undo Rename* failed id=') . $id . ' error=' . $result->getMessage(), LogCategory::forClass(self::class));
             return ApiResponder::error(
                 ReaderMessage::of($result),
                 match (true) {

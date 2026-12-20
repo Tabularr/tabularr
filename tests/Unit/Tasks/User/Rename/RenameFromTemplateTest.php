@@ -11,6 +11,7 @@ use App\Config\Model\SonarrSeriesType;
 use App\Core\Files\EpisodeTitles;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Library\FileUse\FileUseVerdict;
@@ -299,7 +300,7 @@ final class RenameFromTemplateTest extends TestCase
         $result = $this->task(['preset_id' => '3'], preset: $preset)->prepareDiscovery();
 
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString('Rules preset', $result->getMessage());
+        self::assertStringContainsString(NameMark::fromStars('*Rules* preset'), $result->getMessage());
     }
 
     public function testAnUnknownPresetIsRejected(): void

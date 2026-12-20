@@ -17,6 +17,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Merge\MediaTitleOwedMerges;
@@ -109,7 +110,7 @@ class ConnectionDataClearSystemTask implements ExecutableTask
         }
 
         return $this->ended(sprintf(
-            'Cleared %s. The space returns to the disk after Optimize, in ' . SettingsPath::Database->value . '.',
+            NameMark::fromStars('Cleared %s. The space returns to the disk after *Optimize*, in ') . NameMark::of(SettingsPath::Database->value) . '.',
             ListWords::joined($names),
         ), true, LogLevel::Info, $count);
     }

@@ -12,6 +12,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\FileUseCause;
 use App\MediaProcessing\Pipeline\Models\HardLinkPolicy;
@@ -66,7 +67,7 @@ class HardLinkGuard
         $policy = HardLinkPolicy::fromStored($this->config->settingString(self::SETTING));
         if ($policy === HardLinkPolicy::Skip) {
             return Result::fileInUseNoOp(sprintf(
-                'Skipping "%s": it has %d hard links, and Hard-Linked Files is set to Skip.',
+                NameMark::fromStars('Skipping "%s": it has %d hard links, and *Hard-Linked Files* is set to *Skip*.'),
                 LogText::path($path),
                 $links,
             ))->withFailureReason(FileUseCause::HardLink)->withCategory(LogCategory::forClass(self::class));
@@ -91,7 +92,7 @@ class HardLinkGuard
      */
     public static function deferral(Result $skipped): Result
     {
-        return Result::fileInUseNoOp('The hard-linked file was skipped, because Hard-Linked Files is set to Skip.')
+        return Result::fileInUseNoOp(NameMark::fromStars('The hard-linked file was skipped, because *Hard-Linked Files* is set to *Skip*.'))
             ->withFailureReason(FileUseCause::HardLink)
             ->withCause($skipped)
             ->withCategory(LogCategory::forClass(self::class));

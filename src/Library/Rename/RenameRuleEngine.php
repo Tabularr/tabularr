@@ -6,6 +6,7 @@ namespace App\Library\Rename;
 
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\InvalidUtf8;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\TitleCase;
 use App\Library\Release\MediaTokenSpellings;
 
@@ -203,7 +204,7 @@ final class RenameRuleEngine
             $used = $this->wildcardCount($rules->replaceWith);
             if ($used > $made) {
                 return sprintf(
-                    'With uses %s and Find has %s. Remove the extra ones from With.',
+                    NameMark::fromStars('With uses %s and *Find* has %s. Remove the extra ones from With.'),
                     CountFormatter::withNoun($used, 'wildcard', 'wildcards'),
                     CountFormatter::format($made),
                 );

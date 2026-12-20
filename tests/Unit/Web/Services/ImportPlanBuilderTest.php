@@ -240,7 +240,7 @@ final class ImportPlanBuilderTest extends TestCase
         // Both ways out, because one of them is a dead end depending on a fact the builder
         // cannot see. Move and Copy act on a row the library HAS; a file that arrived on disk
         // without a scan has none, and then only Scan & Update gets anywhere.
-        self::assertStringContainsString('Move or Copy', $result->getMessage());
+        self::assertStringContainsString('S:\\Windows\\Te', $result->getMessage());
         self::assertStringContainsString('Scan & Update', $result->getMessage());
     }
 

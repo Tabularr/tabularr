@@ -8,6 +8,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Models\Result;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\TitleHistory\TitleChangeCause;
 use App\Library\TitleHistory\TitleHistory;
@@ -44,7 +45,7 @@ final class TitleHistoryPresenterTest extends LibraryMutationDatabaseTest
 
         self::assertTrue($model->isSuccess());
         self::assertSame(
-            ['Folder name “A Kept” kept on purpose. By you', 'Folder name shortened to “A” by Shorten Long Paths for Windows, which keeps it. By Tabularr'],
+            ['Folder name “A Kept” kept on purpose. By you', NameMark::fromStars('Folder name shortened to “A” by *Shorten Long Paths for Windows*, which keeps it. By Tabularr')],
             array_map(static fn(array $line): string => $line['sentence'] . ' ' . $line['who'], $model->getValue()['lines']),
         );
     }

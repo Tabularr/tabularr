@@ -22,6 +22,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Services\LibrariesAndConnectionsSave;
 use App\MetadataProvider\RequiredProviderChoices;
@@ -232,13 +233,13 @@ final readonly class SetupConnections
             $language = $this->languageChoice()['value'];
         }
         if (!in_array($language, array_column($this->languageChoice()['options'], 'value'), true)) {
-            return Result::invalidArgumentFailure('Choose a Provider Language from the list.', LogLevel::Notice)
+            return Result::invalidArgumentFailure(NameMark::fromStars('Choose a *Provider Language* from the list.'), LogLevel::Notice)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $options = $this->requiredChoices->options();
         foreach (self::REQUIRED_PROVIDERS as $key) {
             if (isset($settings[$key]) && !isset($options[$settings[$key]])) {
-                return Result::invalidArgumentFailure('Choose Series Matching and Movie Matching from their choices.', LogLevel::Notice)
+                return Result::invalidArgumentFailure(NameMark::fromStars('Choose *Series Matching* and *Movie Matching* from their choices.'), LogLevel::Notice)
                     ->withCategory(LogCategory::forClass(self::class));
             }
         }

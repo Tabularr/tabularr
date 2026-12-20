@@ -8,6 +8,7 @@ use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionChange;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\MediaServer\MetadataLocks\LockField;
 use App\MediaServer\MetadataLocks\LockResult;
 use App\MediaServer\MetadataLocks\MetadataLockRun;
@@ -41,7 +42,7 @@ use App\Tasks\Execution\TaskPresetOptionsValidator;
     schedulable  : Schedulable::UndoesAChoice,
     triggerable  : Triggerable::UndoesAChoice,
     changesConnectedApps: true,
-    description  : 'Titles and summaries are unlocked in Plex, Jellyfin, and Emby, whose next metadata refresh fetches them again. Only the locks that Tabularr set are taken away, unless Keep Other Locks is off.',
+    description  : 'Titles and summaries are unlocked in Plex, Jellyfin, and Emby, whose next metadata refresh fetches them again. Only the locks that Tabularr set are taken away, unless ' . NameMark::OPEN . 'Keep Other Locks' . NameMark::CLOSE . ' is off.',
     icon         : 'fa-lock-open',
     category     : 'metadata',
     defaults     : [
@@ -83,7 +84,7 @@ use App\Tasks\Execution\TaskPresetOptionsValidator;
             'key'         => self::OPTION_UNDO_OF,
             'type'        => 'number',
             'label'       => 'Undone Run',
-            'description' => 'Only what this run locked is unlocked, whatever the other options say. The Undo Lock button fills it in, and 0 means an ordinary run.',
+            'description' => 'Only what this run locked is unlocked, whatever the other options say. The ' . NameMark::OPEN . 'Undo Lock' . NameMark::CLOSE . ' button fills it in, and 0 means an ordinary run.',
             'min'         => 0,
             'showInTaskPicker' => false,
             TaskPresetOptionsValidator::OF_ONE_RUN => true,
@@ -115,7 +116,7 @@ final class UnlockMetadataInPlex extends AbstractMetadataLockTask implements Tas
     {
         return Cast::toBool($options[self::OPTION_TITLES] ?? false) || Cast::toBool($options[self::OPTION_SUMMARIES] ?? false)
             ? null
-            : 'Unlock Titles and Unlock Summaries are both off, so there is nothing to do.';
+            : NameMark::fromStars('*Unlock Titles* and *Unlock Summaries* are both off, so there is nothing to do.');
     }
 
     #[\Override]

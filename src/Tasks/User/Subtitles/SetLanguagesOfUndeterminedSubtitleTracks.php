@@ -140,7 +140,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor im
     public const string PICTURE_TRACK = 'An undetermined PGS, VobSub, or DVB track';
 
     /** Where a person installs Tesseract, which comes from the system rather than from Tabularr. */
-    private const string INSTALL_TESSERACT = 'The Tesseract line on *' . SettingsPath::Tools->value . '* says how to install it.';
+    private const string INSTALL_TESSERACT = 'The Tesseract line on ' . NameMark::OPEN . SettingsPath::Tools->value . NameMark::CLOSE . ' says how to install it.';
 
     /** The key of the English model an image-based subtitle waits for, see {@see missingNeeds()}. */
     private const string MODEL_NEED = 'tesseract-english';
@@ -168,13 +168,13 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor im
     #[SkipReason(when: 'The undetermined subtitle tracks are left for different reasons, such as one Tabularr is not sure of and an image-based subtitle that waits for Tesseract. A line for each track says which. Where every track gives the same reason, that reason is the result instead.', blocked: true)]
     private const string LEFT_FOR_REASONS = '{count} undetermined subtitle tracks were left, for {reasons} different reasons';
 
-    #[SkipReason(when: 'Each undetermined subtitle track is an image-based subtitle, which Tabularr reads with Tesseract, and Tesseract is not installed. Its line on *' . SettingsPath::Tools->value . '* says how to install it, and *Edit Tracks* sets a language by hand.', blocked: true)]
+    #[SkipReason(when: 'Each undetermined subtitle track is an image-based subtitle, which Tabularr reads with Tesseract, and Tesseract is not installed. Its line on ' . NameMark::OPEN . SettingsPath::Tools->value . NameMark::CLOSE . ' says how to install it, and *Edit Tracks* sets a language by hand.', blocked: true)]
     private const string TESSERACT_NOT_INSTALLED = 'Tesseract is not installed';
 
     #[SkipReason(when: 'Each undetermined subtitle track is an image-based subtitle, which Tabularr reads with Tesseract, and Tesseract cannot run, such as when no program is at the path set for it. The result says why.', blocked: true)]
     private const string TESSERACT_CANNOT_RUN = 'Tesseract cannot run';
 
-    #[SkipReason(when: 'Each undetermined subtitle track is an image-based subtitle, which Tesseract reads with a language model, and no model is installed. *Install* beside *Tesseract* on *' . SettingsPath::Tools->value . '* installs the English one.', blocked: true)]
+    #[SkipReason(when: 'Each undetermined subtitle track is an image-based subtitle, which Tesseract reads with a language model, and no model is installed. *Install* beside *Tesseract* on ' . NameMark::OPEN . SettingsPath::Tools->value . NameMark::CLOSE . ' installs the English one.', blocked: true)]
     private const string MODEL_NOT_INSTALLED = "Tesseract's English model is not installed";
 
     #[SkipReason(when: 'Each undetermined subtitle track is an image-based subtitle of a format that holds no text Tesseract can read. *Edit Tracks* sets its language by hand.', blocked: true)]
@@ -184,7 +184,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor im
     private const string NONE_SURE = 'Tabularr is not sure of the language of any undetermined subtitle track';
 
     #[SkipReason(when: 'Each undetermined text track reads as a language that *Languages to Set* leaves out.')]
-    private const string NONE_CHOSEN = 'No undetermined subtitle track reads as a language in Languages to Set';
+    private const string NONE_CHOSEN = 'No undetermined subtitle track reads as a language in *Languages to Set*';
 
     public function __construct(
         Config                                          $config,
@@ -479,7 +479,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor im
                 continue;
             }
             if ($chosen !== [] && !$this->languageMatcher->matches($code, $chosen)) {
-                $leftOut[] = self::trackName($track) . ' reads as ' . $this->languageName($code) . ', which is not in Languages to Set.';
+                $leftOut[] = self::trackName($track) . ' reads as ' . $this->languageName($code) . NameMark::fromStars(', which is not in *Languages to Set*.');
                 continue;
             }
             $this->logger->verbose(self::trackName($track) . ' reads as ' . $this->languageName($code) . ', confidence ' . (int) round($detection->confidence * 100) . '%.', LogCategory::forClass(self::CATEGORY));

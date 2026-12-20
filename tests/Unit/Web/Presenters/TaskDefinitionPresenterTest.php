@@ -195,7 +195,11 @@ final class TaskDefinitionPresenterTest extends TestCase
         $payload = $presenter->present($convert);
         self::assertSame('No executable exists at the path configured for Tesseract (' . $missingPath . ')', $payload['tool_refusal']);
         self::assertSame(ToolAvailability::FIX_HINT, $payload['tool_fix'], 'A path set to nothing is mended where it is set.');
-        self::assertSame('', $payload['needs_notice'], 'A tool that keeps the task from launching is not named twice.');
+        self::assertSame(
+            "Tesseract's English model is not installed. " . OcrModelSet::English->installStep(),
+            $payload['needs_notice'],
+            'The model is named beside the tool that keeps the task from launching, so one visit to Media Tools mends both, and the tool is not named twice.',
+        );
         self::assertSame('', $presenter->present($other)['tool_refusal']);
         self::assertContains('tool_refusal', array_keys($presenter->presentSummaries([$convert])[0]));
     }

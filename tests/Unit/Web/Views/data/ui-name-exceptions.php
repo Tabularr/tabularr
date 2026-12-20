@@ -210,9 +210,14 @@ return [
         'why' => 'The words list the categories of Run Task, and Convert is no name of the list, so the page writes the list plain rather than mark four of its five names.',
     ],
     [
-        'name' => ['Audio', 'Subtitles'],
+        'name' => ['Audio and Subtitles'],
         'sentence' => 'Video Quality, Audio and Subtitles, and Collection Health',
         'why' => 'Audio and Subtitles is the name of a style that Tabularr ships, which a person can rename, so its words name no control.',
+    ],
+    [
+        'name' => 'Subtitle Files',
+        'sentence' => 'Video Files, Audio Files, and Subtitle Files',
+        'why' => 'Subtitle Files is the name of a filter preset that Tabularr ships, which a person can rename, so its words name no control.',
     ],
     [
         'name' => ['Flags', 'Titles'],

@@ -62,6 +62,45 @@ final class ContainerLayoutReaderTest extends TestCase
         );
     }
 
+    /**
+     * A caller that writes with ffmpeg gets the layout ffprobe reads of a Matroska file mkvmerge
+     * cannot read whole, with every track in its order, and each attachment, chapter, and file tag,
+     * in place of the refusal.
+     */
+    public function testAMatroskaFileMkvMergeCannotReadWholeIsReadWithFfprobeForAWriterThatUsesFfmpeg(): void
+    {
+        $runner = $this->createMock(CommandRunner::class);
+        $commands = [];
+        $runner->expects($this->exactly(3))->method('run')->willReturnCallback(static function (CommandLine $command) use (&$commands): Result {
+            $commands[] = $command->argv();
+
+            return Result::success();
+        });
+        $runner->method('output')->willReturnOnConsecutiveCalls(
+            TrackRewriteFixtures::text('mkv-interleaved.before'),
+            self::streams(['video', 'subtitle', 'subtitle', 'audio', 'audio', 'subtitle', 'subtitle']),
+            TrackRewriteFixtures::text('mkv-dvb-ffprobe.before'),
+        );
+
+        $result = self::reader($runner)->read('/media/film.mkv', ContainerFormat::Matroska, ffmpegWrites: true);
+
+        $this->assertTrue($result->isSuccess(), $result->getMessage());
+        $layout = $result->getValue();
+        $this->assertTrue($layout->readWithFfprobe);
+        $this->assertSame(
+            [[0, 'video', 'hevc'], [1, 'subtitles', 'dvb_subtitle'], [2, 'subtitles', 'hdmv_pgs_subtitle'], [3, 'subtitles', 'ass'], [4, 'audio', 'aac']],
+            array_map(static fn($track): array => [$track->index, $track->kind->value, $track->codecId], $layout->tracks),
+        );
+        $this->assertSame(['ger', 'Deutsch', true], [$layout->tracks[1]->isoLanguage, $layout->tracks[1]->properties->name, $layout->tracks[1]->properties->forced]);
+        $this->assertSame(['CUSTOM' => 'kept', 'language' => 'eng'], $layout->tracks[3]->tags, 'A count of the old track is no tag the new one keeps.');
+        $this->assertSame(['Font.ttf (font/ttf)', 'cover.jpg (image/jpeg)'], $layout->attachments);
+        $this->assertSame([5], $layout->attachmentStreams);
+        $this->assertSame([['index' => 6, 'name' => 'cover.jpg', 'mimetype' => 'image/jpeg']], $layout->covers, 'A cover is attached again from a file, because ffmpeg writes a mapped cover as a track.');
+        $this->assertSame(['0.000000 Opening', '30.000000 Harbor'], $layout->chapters);
+        $this->assertSame(['COMMENT' => 'Made in the lab', 'title' => 'Harbor Lights'], $layout->tags);
+        $this->assertSame(['ffprobe', '-v', 'error', '-show_streams', '-show_chapters', '-show_format', '-of', 'json', '/media/film.mkv'], $commands[2]);
+    }
+
     public function testACoverPictureAndAnAttachedFontAreNoTracks(): void
     {
         $runner = self::sequence(

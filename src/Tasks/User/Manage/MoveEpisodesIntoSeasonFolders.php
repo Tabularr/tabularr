@@ -16,6 +16,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\MediaTypeClassifier;
@@ -386,7 +387,7 @@ class MoveEpisodesIntoSeasonFolders extends AbstractBatchProcessor implements Ca
         $render = FilenameTemplateEngine::render($format, TemplateContext::fromArray(['season' => $season] + $values, MediaKind::Series));
         $name = $render->isSkip() ? '' : rtrim(FilenameTemplateEngine::cleanFileName($render->stem ?? ''), ' .');
         if ($name === '' || $name === '.' || $name === '..' || PathNormalizer::holdsASeparator($name)) {
-            return Result::invalidArgumentFailure("The Season Folder Format on the File Naming page gives no folder name for the season\n"
+            return Result::invalidArgumentFailure(NameMark::fromStars("The *Season Folder Format* on the *File Naming* page gives no folder name for the season\n")
                 . 'Season ' . $season . ($render->isSkip() ? ': ' . ($render->skipReason ?? 'a field it names has no value') : ''))
                 ->withCategory(LogCategory::forClass(self::class));
         }

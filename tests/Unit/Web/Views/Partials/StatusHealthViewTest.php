@@ -7,6 +7,7 @@ namespace Tests\Unit\Web\Views\Partials;
 use App\Core\Health\HealthAction;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
+use App\Core\Utils\NameMark;
 use App\Tasks\Execution\FailedTaskHealthCheck;
 use App\Tasks\Execution\HealthDismissReview;
 use DOMDocument;
@@ -53,6 +54,17 @@ final class StatusHealthViewTest extends TestCase
         self::assertSame(1, $this->queryCount($alone, $row . '//button[contains(@class, "status-health-dismiss")][@aria-label="Dismiss this reminder"]'));
         self::assertSame('Nothing needs attention. 1 reminder is listed below.', trim($this->text($alone, $description)));
         self::assertStringStartsWith('1 item needs attention, and 1 reminder is listed below.', $this->text($this->xpath($this->render([$this->warning(), $reminder])), $description));
+    }
+
+    /** A name the message marks is drawn as a name, and the rest of the message is escaped. */
+    public function testANameTheMessageMarksIsDrawnAsAName(): void
+    {
+        $reminder = new HealthIssue('security.authentication_off', HealthSeverity::Reminder, 'No password is set', NameMark::fromStars('Set a <b>password</b> on the *Security* page.'), dismissable: true);
+
+        self::assertStringContainsString(
+            '<span class="status-health-message">Set a &lt;b&gt;password&lt;/b&gt; on the <span class="option-name">Security</span> page.</span>',
+            $this->render([$reminder]),
+        );
     }
 
     public function testHealthyStateRendersAsOneGreenLine(): void

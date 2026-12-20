@@ -4,6 +4,7 @@ use App\Core\Utils\DateFormatter;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\TaskFileCard;
 use App\Web\Presenters\ViewEscape;
 
@@ -39,7 +40,7 @@ $cardDates = ($dateFormatter ?? null) instanceof DateFormatter ? $dateFormatter 
     </p>
     <p class="task-outcome__said"><?= ViewEscape::escape($card->said) ?></p>
     <?php if ($card->reason !== ''): ?>
-        <p class="task-outcome__reason"><?= ViewEscape::escape($card->reason) ?></p>
+        <p class="task-outcome__reason"><?= OptionName::marked($card->reason) ?></p>
     <?php endif; ?>
     <?php if ($card->oldName !== '' || $card->details !== []): ?>
         <dl class="task-outcome__facts">

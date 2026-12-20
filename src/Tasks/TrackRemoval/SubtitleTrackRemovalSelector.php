@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\TrackRemoval;
 
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\TrackEdit\StreamKind;
@@ -75,19 +76,19 @@ final class SubtitleTrackRemovalSelector
     {
         $because = [];
         if (TrackRemovalLanguages::isUntagged($track->rawLanguage)) {
-            $because[] = 'it has no language, and Remove Undetermined Subtitles is off';
+            $because[] = NameMark::fromStars('it has no language, and *Remove Undetermined Subtitles* is off');
         } elseif ($options->keepForced && $this->roles->isForced($track) && (
             ($options->languagesToKeep !== [] && !$this->languages->matches($track->rawLanguage, $options->languagesToKeep, $original))
             || $this->languages->matches($track->rawLanguage, $options->languagesToRemove, $original)
         )) {
-            $because[] = 'it is a forced track, and Keep Forced Subtitles is on';
+            $because[] = NameMark::fromStars('it is a forced track, and *Keep Forced Subtitles* is on');
         } elseif ($options->languagesToKeep !== []) {
             $name = $this->selector->languageName($track->rawLanguage);
             $because[] = $this->languages->keptBy($track->rawLanguage, $name !== '' ? $name : trim($track->rawLanguage), $options->languagesToKeep, $original, 'Subtitle Languages to Keep');
         }
         $format = SubtitleFormat::fromMediaInfo($track->format, $track->codecId)->value;
         if ($options->formatsToKeep !== [] && in_array($format, $options->formatsToKeep, true)) {
-            $because[] = 'its format, ' . strtoupper($format) . ', is in Subtitle Formats to Keep';
+            $because[] = 'its format, ' . strtoupper($format) . NameMark::fromStars(', is in *Subtitle Formats to Keep*');
         }
         $because = array_values(array_filter($because, static fn(?string $clause): bool => $clause !== null));
 
@@ -112,9 +113,9 @@ final class SubtitleTrackRemovalSelector
             in_array($format, $options->formatsToRemove, true) => ['In Subtitle Formats to Remove', $formatIs . 'in Subtitle Formats to Remove'],
             $languageApplies && $options->languagesToKeep !== [] && !$this->languages->matches($track->rawLanguage, $options->languagesToKeep, $original) => ['Not in Subtitle Languages to Keep', $language . 'not in Subtitle Languages to Keep'],
             $options->formatsToKeep !== [] && !in_array($format, $options->formatsToKeep, true) => ['Not in Subtitle Formats to Keep', $formatIs . 'not in Subtitle Formats to Keep'],
-            $options->removeSdh && $this->roles->isSdh($track) => ['SDH', 'it is an SDH track, which Remove SDH Subtitles removes'],
-            $options->removeCommentary && $this->roles->isCommentary($track) => ['Commentary', 'it is a commentary track, which Remove Commentary Subtitles removes'],
-            $options->removeUntagged && TrackRemovalLanguages::isUntagged($track->rawLanguage) => ['Undetermined', 'it has no language, and Remove Undetermined Subtitles is on'],
+            $options->removeSdh && $this->roles->isSdh($track) => ['SDH', NameMark::fromStars('it is an SDH track, which *Remove SDH Subtitles* removes')],
+            $options->removeCommentary && $this->roles->isCommentary($track) => ['Commentary', NameMark::fromStars('it is a commentary track, which *Remove Commentary Subtitles* removes')],
+            $options->removeUntagged && TrackRemovalLanguages::isUntagged($track->rawLanguage) => ['Undetermined', NameMark::fromStars('it has no language, and *Remove Undetermined Subtitles* is on')],
             default => null,
         };
     }

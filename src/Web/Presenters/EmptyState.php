@@ -81,7 +81,7 @@ final readonly class EmptyState
     /**
      * One line where a list would be, with an optional icon before it.
      *
-     * @param string                     $text       The line.
+     * @param string                     $text       The line, whose marked names it draws as names.
      * @param Icon|null                  $icon       The icon before the line.
      * @param bool                       $error      The tone of content that failed to load.
      * @param bool                       $fill       Fill the free space of a flex parent.
@@ -98,7 +98,7 @@ final readonly class EmptyState
     ): string {
         return self::open(small: true, error: $error, fill: $fill, attributes: $attributes, extra: $extra)
             . ($icon === null ? '' : $icon->html('empty-state__icon'))
-            . '<span>' . ViewEscape::escape($text) . '</span></div>';
+            . '<span>' . OptionName::marked($text) . '</span></div>';
     }
 
     /**

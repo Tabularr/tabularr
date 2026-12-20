@@ -11,6 +11,7 @@ use App\Connections\Servarr\Updates\ServarrProcessor;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\ValueCatalog;
 use App\Library\Release\ReleaseFactsParser;
@@ -308,7 +309,7 @@ final class FilenameTagTasksTest extends TestCase
     #[DataProvider('emptyTagLists')]
     public function testEmptyTagListsRefuseALaunch(array $options): void
     {
-        foreach ([AddReleaseGroupTags::class => 'Add Release Group Tags requires Release Groups to Tag.', AddStreamingServiceTags::class => 'Add Streaming Service Tags requires Streaming Services to Tag.'] as $class => $refusal) {
+        foreach ([AddReleaseGroupTags::class => NameMark::fromStars('*Add Release Group Tags* requires *Release Groups to Tag*.'), AddStreamingServiceTags::class => NameMark::fromStars('*Add Streaming Service Tags* requires *Streaming Services to Tag*.')] as $class => $refusal) {
             $definition = (new TaskRegistry())->get(TaskKeys::of($class));
             self::assertNotNull($definition);
             self::assertSame($refusal, TaskOptionRequirements::refusal($definition, $options));

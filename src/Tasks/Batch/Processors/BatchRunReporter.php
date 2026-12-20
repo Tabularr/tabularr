@@ -14,6 +14,7 @@ use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Library\FileUse\FileUseCause;
 use App\Tasks\Batch\Models\FileSource;
 use App\Tasks\Batch\Models\ProcessState;
@@ -99,7 +100,7 @@ class BatchRunReporter
 
         $this->logger->info($this->sourceLine($source));
         if (!$this->runOptions->isRemoveTempTracks()) {
-            $this->logger->info('Remove Temporary Tracks: false');
+            $this->logger->info(NameMark::fromStars('*Remove Temporary Tracks*: false'));
         }
         if ($this->runOptions->isIgnoreErrors()) {
             $this->logger->info('Ignore Errors: true');
@@ -108,7 +109,7 @@ class BatchRunReporter
             $this->logger->info('Skip Hidden: false');
         }
         if (!$this->runOptions->isWriteLogFile()) {
-            $this->logger->info('Write to Log File: false');
+            $this->logger->info(NameMark::fromStars('*Write to Log File*: false'));
         }
         $this->logger->info('-------------------------------');
     }

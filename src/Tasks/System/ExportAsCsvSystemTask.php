@@ -14,6 +14,7 @@ use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\CsvWriter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
@@ -59,7 +60,7 @@ final readonly class ExportAsCsvSystemTask implements ExecutableTask
     public function validate(TaskExecutionContext $context): Result
     {
         if (self::view($context) === '') {
-            return Result::invalidArgumentFailure('Export Table View as CSV runs from Run Task on the Media Table, which names the view to export.', LogLevel::Warning)
+            return Result::invalidArgumentFailure(NameMark::fromStars('*Export Table View as CSV* runs from *Run Task* on the *Media Table*, which names the view to export.'), LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -72,7 +73,7 @@ final readonly class ExportAsCsvSystemTask implements ExecutableTask
     {
         $view = self::view($context);
         if ($view === '') {
-            return Result::invalidArgumentFailure('Export Table View as CSV needs the view to export.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure(NameMark::fromStars('*Export Table View as CSV* needs the view to export.'), LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
         }
         $dir = AppDataRoot::exportsDir();
         if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
@@ -111,7 +112,7 @@ final readonly class ExportAsCsvSystemTask implements ExecutableTask
                 return $stopped;
             }
             $failure = $written->isFailure() ? $written : $finished;
-            return Result::runtimeFailure('Export Table View as CSV stopped: ' . ReaderMessage::of($failure))->withCause($failure)->withCategory(LogCategory::forClass(self::class));
+            return Result::runtimeFailure(NameMark::fromStars('*Export Table View as CSV* stopped: ') . ReaderMessage::of($failure))->withCause($failure)->withCategory(LogCategory::forClass(self::class));
         }
 
         $counts = $written->getValue();
@@ -128,7 +129,7 @@ final readonly class ExportAsCsvSystemTask implements ExecutableTask
     {
         // The rows saved are the run's count, which the results bar shows.
         return sprintf(
-            'Wrote %s, %s.%s Download it from this run\'s Task Monitor.',
+            NameMark::fromStars('Wrote %s, %s.%s *Download* it from this run\'s *Task Monitor*.'),
             $fileName,
             $byteFormatter->format($bytes),
             $counts->purged === 0 ? '' : ' ' . CountFormatter::withNoun($counts->purged, 'file was', 'files were') . ' purged during the run and left out.',

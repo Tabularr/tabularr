@@ -11,6 +11,7 @@ use App\Core\Files\OutputTempPathProvider;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\FileUseCause;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
@@ -637,7 +638,7 @@ final class SyncSubtitlesTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertTrue($result->getValue()->isStaged());
         self::assertSame(
-            'Finished Output is Wait When Unsure, and the lines fit the place Tabularr found in the audio only 3.2 times better than anywhere else, where a sure match fits 5 times better, so the synced subtitle waits in Staged Files.',
+            NameMark::fromStars('*Finished Output* is *Wait When Unsure*, and the lines fit the place Tabularr found in the audio only 3.2 times better than anywhere else, where a sure match fits 5 times better, so the synced subtitle waits in *Staged Files*.'),
             $result->getValue()->reviewReason,
         );
         self::assertSame(self::SRT, file_get_contents($path));
@@ -780,7 +781,7 @@ final class SyncSubtitlesTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertTrue($heldAtInstall);
         self::assertSame(
-            'Finished Output is Wait When Unsure, and in track 3, the lines fit the place Tabularr found in the audio only 3.2 times better than anywhere else, where a sure match fits 5 times better, so the synced file waits in Staged Files.',
+            NameMark::fromStars('*Finished Output* is *Wait When Unsure*, and in track 3, the lines fit the place Tabularr found in the audio only 3.2 times better than anywhere else, where a sure match fits 5 times better, so the synced file waits in *Staged Files*.'),
             $result->getValue()->reviewReason,
         );
     }

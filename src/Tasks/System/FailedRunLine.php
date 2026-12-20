@@ -6,6 +6,7 @@ namespace App\Tasks\System;
 
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 
 /**
  * The line a failed system task shows in the task monitor and on the page that started it, which
@@ -35,9 +36,9 @@ final class FailedRunLine
             return $what . ' failed, because a disk was full, so ' . $result . '. Free some space, then run ' . $task . ' again.';
         }
         if ($failure->isFileSystemFailure()) {
-            return $what . ' failed, because Tabularr could not use a folder or a file it needs, so ' . $result . ". The run's Run Info names it.";
+            return $what . ' failed, because Tabularr could not use a folder or a file it needs, so ' . $result . NameMark::fromStars(". The run's *Run Info* names it.");
         }
 
-        return $what . ' failed, so ' . $result . ". The run's Run Info says why.";
+        return $what . ' failed, so ' . $result . NameMark::fromStars(". The run's *Run Info* says why.");
     }
 }

@@ -12,6 +12,7 @@ use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\ModalArt;
 use App\Web\Presenters\ModalChrome;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\OrderPreview;
 use App\Web\Presenters\ServerShowsWrongRow;
 use App\Web\Presenters\ValueTitle;
@@ -176,7 +177,7 @@ $same = Badge::html('Same', BadgeTone::Muted, small: true, attributes: ['data-sa
                     <?= Callout::html(ViewEscape::escape($scan), CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-server-shows-not-on-disk' => '']) ?>
                 <?php endif; ?>
                 <?php if ($renamed): ?>
-                    <?= Callout::html(ViewEscape::escape(ServerShowsWrongRow::OUT_OF_DATE), CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-server-shows-renamed' => ''], trailing: '<button type="button" class="btn btn--sm" hx-get="/partials/title/' . (int) $preview->titleId . '/rename-in-sonarr" hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Shows the file names Sonarr would give the files named for other episodes">Rename in Sonarr…</button>') ?>
+                    <?= Callout::html(OptionName::marked(ServerShowsWrongRow::OUT_OF_DATE), CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-server-shows-renamed' => ''], trailing: '<button type="button" class="btn btn--sm" hx-get="/partials/title/' . (int) $preview->titleId . '/rename-in-sonarr" hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Shows the file names Sonarr would give the files named for other episodes">Rename in Sonarr…</button>') ?>
                 <?php endif; ?>
                 <?php if ($toCheck !== []): ?>
                     <?= Callout::html(ViewEscape::escape('Tabularr is not sure which episode ' . ($renamed ? 'some other files' : 'some of these files') . ' hold, so it cannot check which episode ' . $typeLabel . ' shows for them.'), CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-server-shows-to-check' => ''], trailing: $chooseButton($toCheck)) ?>

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Library\TitleTags\Sync;
 
+use App\Core\Utils\NameMark;
 use App\Library\TitleTags\Models\TagGroup;
 use App\Library\TitleTags\Sync\TagGroupJoinMatcher;
 use PHPUnit\Framework\TestCase;
@@ -51,7 +52,7 @@ final class TagGroupJoinMatcherTest extends TestCase
 
         self::assertTrue($matcher->isFailure());
         self::assertSame(
-            'The group Release Groups has an invalid join filter. Filter 1 has an unsupported Name operator.',
+            NameMark::fromStars('The group Release Groups has an invalid join filter. Filter 1 has an unsupported *Name* operator.'),
             $matcher->getMessage(),
         );
     }

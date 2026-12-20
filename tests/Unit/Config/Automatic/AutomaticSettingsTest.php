@@ -10,6 +10,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Diagnostics\HostResources;
 use App\Core\Files\LongNameMode;
 use App\Core\Platform\HostPlatform;
+use App\Core\Utils\NameMark;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\DeclaredCatalogs;
@@ -213,7 +214,7 @@ final class AutomaticSettingsTest extends TestCase
         $this->writeMemInfo(2048);
 
         self::assertSame(
-            'because a larger cache did not make Folder View any faster',
+            NameMark::fromStars('because a larger cache did not make *Folder View* any faster'),
             $this->settingsForCpus(8)->libraryCacheSizeMb()->derivation,
         );
     }
@@ -541,7 +542,7 @@ final class AutomaticSettingsTest extends TestCase
         $resolved = (new AutomaticSettings(platform: HostPlatform::Windows))->longNames();
 
         self::assertSame(LongNameMode::FitWindowsPaths->value, $resolved->value);
-        self::assertSame('Fit Windows Paths, because Tabularr runs on Windows', $resolved->derivation);
+        self::assertSame(NameMark::fromStars('*Fit Windows Paths*, because Tabularr runs on Windows'), $resolved->derivation);
     }
 
     public function testLongNamesFitFileNamesOnEveryOtherHost(): void
@@ -550,8 +551,8 @@ final class AutomaticSettingsTest extends TestCase
         $mac = (new AutomaticSettings(platform: HostPlatform::MacOs))->longNames();
 
         self::assertSame(LongNameMode::FitFileNames->value, $linux->value);
-        self::assertSame('Fit File Names, because Tabularr runs on Linux', $linux->derivation);
-        self::assertSame('Fit File Names, because Tabularr runs on macOS', $mac->derivation);
+        self::assertSame(NameMark::fromStars('*Fit File Names*, because Tabularr runs on Linux'), $linux->derivation);
+        self::assertSame(NameMark::fromStars('*Fit File Names*, because Tabularr runs on macOS'), $mac->derivation);
     }
 
     public function testLongNamesResolvesThroughForKey(): void

@@ -57,7 +57,7 @@ Pick some platforms when only those matter to you. A file from a platform you di
 
 ### Ignore Unknown Streaming Platforms
 
-The option starts on, because a name with no platform code is most often a Blu-ray or DVD rip, which comes from no streaming platform at all. Such a file is left out of the comparison and listed as *Skipped*, with the line "No streaming platform in the filename, so Ignore Unknown Streaming Platforms leaves the file out of the comparison".
+The option starts on, because a name with no platform code is most often a Blu-ray or DVD rip, which comes from no streaming platform at all. Such a file is left out of the comparison and listed as *Skipped*, with the line "No streaming platform in the filename, so *Ignore Unknown Streaming Platforms* leaves the file out of the comparison".
 
 A season in which no file name gives a streaming platform has nothing to compare, so it reads the same with the option on or off: each file is listed as *Not a match*, with the line "The season's episodes have no streaming platform in their filenames".
 
@@ -104,4 +104,4 @@ A season of Netflix episodes and one Blu-ray episode, with *Ignore Unknown Strea
 | File | Result | Its line in the task monitor |
 |---|---|---|
 | `Show.2019.S02E01.1080p.NF.WEB-DL.x264-GRP.mkv` | *Not a match* | The season's known streaming platforms are all NF |
-| `Show.2019.S02E02.1080p.BluRay.x264-GRP.mkv` | *Skipped* | No streaming platform in the filename, so Ignore Unknown Streaming Platforms leaves the file out of the comparison |
+| `Show.2019.S02E02.1080p.BluRay.x264-GRP.mkv` | *Skipped* | No streaming platform in the filename, so *Ignore Unknown Streaming Platforms* leaves the file out of the comparison |

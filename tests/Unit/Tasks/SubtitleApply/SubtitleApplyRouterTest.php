@@ -8,8 +8,10 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Inventory\EpisodeEvidenceParser;
+use App\MediaProcessing\Subtitles\Inventory\SourceFingerprint;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFolderLister;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryFactory;
@@ -18,6 +20,7 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser;
 use App\MediaProcessing\Subtitles\Inventory\VideoMatcher;
 use App\MediaProcessing\Subtitles\Inventory\VobSubLanguages;
+use App\MediaProcessing\Subtitles\Inventory\WaitingVideoTrack;
 use App\MediaProcessing\Subtitles\Naming\SubtitleNameConflict;
 use App\Tasks\Plans\SubtitleEmbedPlan;
 use App\Tasks\Plans\SubtitleFilePlan;
@@ -35,6 +38,7 @@ use App\Tasks\User\Subtitles\CleanEmbeddedSubtitles;
 use App\Tasks\User\Subtitles\CleanSubtitleFiles;
 use App\Tasks\User\Subtitles\ConvertAssToSrt;
 use App\Tasks\User\Subtitles\ConvertSubtitles;
+use App\Tasks\User\Subtitles\EditSubtitleTracksInStagedFiles;
 use App\Tasks\User\Subtitles\EmbedSubtitles;
 use App\Tasks\User\Subtitles\ExtractSubtitles;
 use App\Tasks\User\Subtitles\FixEmbeddedSubtitles;
@@ -75,6 +79,8 @@ final class SubtitleApplyRouterTest extends TestCase
     private array $launches = [];
     /** @var list<Result<mixed>> */
     private array $launchResults = [];
+    /** @var list<WaitingVideoTrack> the tracks of copies that wait in Staged Files */
+    private array $waitingTracks = [];
 
     protected function setUp(): void
     {
@@ -228,7 +234,7 @@ final class SubtitleApplyRouterTest extends TestCase
         self::assertSame([], $routing->routes);
         self::assertSame([
             ['key' => $this->key($this->pilot, '.en.srt'), 'reason' => SubtitleApplyRouter::REASON_LINE_CHOICES],
-            ['key' => $this->key($this->tideTable, '.en.ass'), 'reason' => 'Fix Subtitle Files works on SRT files.'],
+            ['key' => $this->key($this->tideTable, '.en.ass'), 'reason' => 'Fix Subtitle Files works on SRT and WebVTT files.'],
         ], $routing->refused);
     }
 
@@ -780,6 +786,35 @@ Hello.
         self::assertSame([[], [['key' => $key, 'reason' => 'The target subtitle already exists.']]], [$routing->routes, $routing->refused]);
     }
 
+    /**
+     * An Edit of a track a run wrote into a copy that waits in Staged Files goes to Edit Subtitle
+     * Tracks in Staged Files, with the copy dated as the Edit step read it and the track named by its
+     * place in the copy, and every other step leaves the track with the reason it gives.
+     */
+    public function testAnEditOfATrackInAWaitingCopyWritesIntoTheCopyAndNoOtherStepTakesIt(): void
+    {
+        $copy = $this->season . '/.tmp/Harbor Lights - S01E04 - The Tide Table.mkv';
+        $this->waitingTracks = [new WaitingVideoTrack(41, $this->tideTable, $this->season . '/Harbor Lights - S01E04 - The Tide Table.mkv', $copy, 1, 'Signs', 'eng', 'en', 'ass', false, false, new SourceFingerprint(2048, 1_790_000_100))];
+        $key = 'staged:' . $this->tideTable . ':41:track:1';
+        $cues = [['start' => 1000, 'end' => 2500, 'text' => 'The lamp is lit, friend.', 'from' => 'c1']];
+
+        $routing = $this->apply(SubtitleApplyAction::Edit, [['key' => $key, 'fingerprint' => ['size' => 2048, 'mtime' => 1_790_000_100], 'cues' => $cues]]);
+
+        self::assertSame([], $routing->refused);
+        self::assertSame(TaskKeys::of(EditSubtitleTracksInStagedFiles::class), $routing->routes[0]->taskKey);
+        self::assertSame(['version' => 1, 'entries' => [[
+            'staged_id' => 41,
+            'video_id' => $this->tideTable,
+            'path' => $copy,
+            'fingerprint' => ['size' => 2048, 'mtime' => 1_790_000_100],
+            'tracks' => [['track' => 1, 'format' => 'ass', 'cues' => $cues]],
+        ]]], $this->launched(0, 'plan'));
+
+        foreach ([SubtitleApplyAction::Clean, SubtitleApplyAction::Fix, SubtitleApplyAction::Sync] as $action) {
+            self::assertSame([['key' => $key, 'reason' => NameMark::fromStars(WaitingVideoTrack::ONLY_EDIT)]], $this->route($action, [['key' => $key]])->refused, $action->value);
+        }
+    }
+
     // helpers
 
     /**
@@ -889,6 +924,7 @@ Hello.
             $logger,
             new VobSubLanguages(new LanguageUtils()),
             new \Tests\Support\Subtitles\WaitingFiles(),
+            new \Tests\Support\Subtitles\WaitingTracks($this->waitingTracks),
         );
     }
 }

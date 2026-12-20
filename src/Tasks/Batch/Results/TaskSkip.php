@@ -53,7 +53,9 @@ final readonly class TaskSkip
      * converted" over a cause the person can act on puts the cause where it is not read. Where the
      * notes give different causes, the reason is `$declared`, which says how many parts were left
      * and for how many causes through its `{count}` and `{reasons}` placeholders, followed by each
-     * note's line and then each step once.
+     * note's line and then each step once. A note may stand for several parts, such as every track
+     * left for one cause, and the task then passes the number of parts as `count`, which `{count}`
+     * shows in place of the number of notes.
      *
      * @param list<SkipNote> $notes
      */
@@ -80,7 +82,7 @@ final readonly class TaskSkip
             return new self($cause->reason, [...array_values($details), ...array_values($steps)], $cause->code, $cause->adjustment);
         }
 
-        return new self(self::filled($declared, [...$values, 'count' => \count($notes), 'reasons' => \count($causes)]), SkipNote::details($notes));
+        return new self(self::filled($declared, ['count' => \count($notes), ...$values, 'reasons' => \count($causes)]), SkipNote::details($notes));
     }
 
     /**

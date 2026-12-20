@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\Scripts;
 
 use App\Core\DataFolder\HandFilledFolder;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Tasks\Contracts\Task;
@@ -135,7 +136,7 @@ final class ScriptTaskLoaderTest extends TestCase
         $built = $this->loader()->instantiate($definition);
 
         self::assertTrue($built->isFailure());
-        self::assertSame('Fixture Task is a script task that is switched off. Switch it on in ' . SettingsPath::ScriptTasks->value . '.', $built->getMessage());
+        self::assertSame('Fixture Task is a script task that is switched off. Switch it on in ' . NameMark::of(SettingsPath::ScriptTasks->value) . '.', $built->getMessage());
         self::assertFalse(class_exists($this->className, false));
         self::assertSame(ScriptTaskState::New, $this->state());
     }

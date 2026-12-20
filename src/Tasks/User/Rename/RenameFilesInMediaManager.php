@@ -13,6 +13,7 @@ use App\Core\Files\LongNameMode;
 use App\Core\Files\RemoteRenameWait;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Identity\RenumberedItems;
 use App\Library\Paths\TitlePathResolver;
@@ -97,7 +98,7 @@ use App\Tasks\Execution\TaskRunOptions;
             'key'         => self::OPTION_CHOSEN_EPISODES,
             'type'        => 'text',
             'label'       => 'Chosen Episodes',
-            'description' => 'Sonarr moves each file to the episode chosen for it before the files are renamed, and files chosen as the parts of one episode get part endings. Reorder Files fills it in, and empty means an ordinary run.',
+            'description' => 'Sonarr moves each file to the episode chosen for it before the files are renamed, and files chosen as the parts of one episode get part endings. ' . NameMark::OPEN . 'Reorder Files' . NameMark::CLOSE . ' fills it in, and empty means an ordinary run.',
             'showInTaskPicker' => false,
             TaskPresetOptionsValidator::OF_ONE_RUN => true,
         ],
@@ -117,7 +118,7 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
     /** The episodes and parts Reorder Files chose, see {@see ChosenEpisodes}. */
     public const string OPTION_CHOSEN_EPISODES = 'chosen_episodes';
 
-    #[SkipReason(when: 'Reorder Files only: Sonarr did not move the files to the episodes chosen for them, so no file of the series is renamed. Its answer follows the reason.', blocked: true)]
+    #[SkipReason(when: '*Reorder Files* only: Sonarr did not move the files to the episodes chosen for them, so no file of the series is renamed. Its answer follows the reason.', blocked: true)]
     private const string NOT_MOVED = 'Sonarr did not move the files to the episodes chosen for them';
 
     #[SkipReason(when: 'Reorder Files only: Sonarr moved the file to the episode chosen for it and gives it no new name, because the name already is the one Sonarr gives that episode or Rename Episodes is unchecked in Sonarr\'s Media Management settings.')]
@@ -132,7 +133,7 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
     public const bool DEFAULT_RENAME_SHORTENED = false;
 
     #[SkipReason(when: 'The file has the shorter name *Shorten Long Paths for Windows* gave it, and *Rename Shortened Files* is off, so Sonarr or Radarr is not asked to rename it.')]
-    private const string SHORTENED = 'Shorten Long Paths for Windows gave the file its name, which is kept';
+    private const string SHORTENED = '*Shorten Long Paths for Windows* gave the file its name, which is kept';
 
     /** @var array<string, string> The files of this title that keep the name Shorten Long Paths for Windows gave them, by path. */
     private array $shortened = [];
@@ -256,7 +257,7 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
     {
         $from = $this->shortened[$taskRunFile->getRealPath()] ?? null;
 
-        return $from === null ? null : TaskSkip::of(self::SHORTENED)->withDetail(FileReportDetail::text('Its name was ' . $from . ' before Shorten Long Paths for Windows shortened it.'));
+        return $from === null ? null : TaskSkip::of(self::SHORTENED)->withDetail(FileReportDetail::text('Its name was ' . $from . NameMark::fromStars(' before *Shorten Long Paths for Windows* shortened it.')));
     }
 
     /**

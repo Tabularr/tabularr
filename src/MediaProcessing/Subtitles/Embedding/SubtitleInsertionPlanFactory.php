@@ -59,7 +59,7 @@ final class SubtitleInsertionPlanFactory
         $planned = [];
         foreach ($additions as $addition) {
             $source = $addition->after->resolve($layout);
-            $refusal = $source === null ? 'The video has no ' . $addition->after->describe() . '.' : self::refusal($source, $addition);
+            $refusal = $source === null ? 'The video has no ' . $addition->after->describe() . '.' : self::refusal($source, $addition, $layout->readWithFfprobe);
             if ($refusal !== null || $source === null) {
                 return Result::invalidArgumentFailure((string) $refusal, LogLevel::Error);
             }
@@ -97,13 +97,16 @@ final class SubtitleInsertionPlanFactory
         return Result::successWithObject(new SubtitleInsertionPlan($planned, $tracks));
     }
 
-    /** Why a track cannot have a track added beside it, or null when it can. */
-    private static function refusal(ContainerTrack $source, SubtitleTrackAddition $addition): ?string
+    /**
+     * Why a track cannot have a track added beside it, or null when it can. ffprobe reads no UID, so
+     * a track of a layout it read is checked by its index and the file's fingerprint alone.
+     */
+    private static function refusal(ContainerTrack $source, SubtitleTrackAddition $addition, bool $readWithFfprobe): ?string
     {
         if (!$source->isSubtitle()) {
             return ucfirst($addition->after->describe()) . ' is not a subtitle track: ' . $source->describe() . '.';
         }
-        if ($addition->after->expectedUid !== '' && $addition->after->expectedUid !== $source->uid) {
+        if ($addition->after->expectedUid !== '' && !$readWithFfprobe && $addition->after->expectedUid !== $source->uid) {
             return ucfirst($addition->after->describe()) . ' has UID ' . $source->uid . ', and the new track was made for UID ' . $addition->after->expectedUid . '.';
         }
 

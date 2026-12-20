@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Config;
 
+use App\Core\Utils\NameMark;
+
 /**
  * The views of the Title Tags page that the settings search lands on, with the words the nav and
  * the pane show for each. The nav, the pane, and the search read them here, so they say the same.
@@ -20,7 +22,7 @@ final class TitleTagViews
         'sets' => [
             'key' => 'tags.view.sets',
             'label' => 'Tag Sets',
-            'description' => 'Tags with their groups and looks, and the Auto Tagging rules that fill them. A set adds its rules turned off and sends nothing to an app.',
+            'description' => 'Tags with their groups and looks, and the ' . NameMark::OPEN . 'Auto Tagging' . NameMark::CLOSE . ' rules that fill them. A set adds its rules turned off and sends nothing to an app.',
         ],
     ];
 

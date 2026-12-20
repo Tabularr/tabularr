@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution\Models;
 
+use App\Core\Utils\NameMark;
+
 /**
  * What a task does to the files and apps it is given, as its label in Run Task names it.
  *
@@ -40,7 +42,7 @@ enum TaskEffect: string
         return match ($this) {
             self::Irreversible  => 'Changes each file where it stands, keeps no copy of the original, and has no undo.',
             self::Renames       => 'Changes file or folder names and leaves their contents as they are.',
-            self::Modifies      => 'Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History.',
+            self::Modifies      => NameMark::fromStars('Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in *File History*.'),
             self::AddsFiles     => 'Writes new files and leaves the files it reads as they are.',
             self::ConnectedApps => 'Changes Sonarr, Radarr, Lidarr, or a media server, and no file.',
             self::LibraryData   => 'Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file.',

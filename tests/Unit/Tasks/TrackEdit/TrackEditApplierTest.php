@@ -8,6 +8,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoGeneral;
@@ -356,7 +357,7 @@ final class TrackEditApplierTest extends TestCase
         $result = $this->applier()->apply($item, $entry, $this->sourceRecord(), false);
         self::assertTrue($result->isSuccess());
         self::assertSame(\App\Tasks\TrackEdit\TrackEditDisposition::Skipped, $result->getValue());
-        $this->assertNormalResult($result, 'Edit Tracks cannot write the tracks of a file in the "avi" container.');
+        $this->assertNormalResult($result, NameMark::fromStars('*Edit Tracks* cannot write the tracks of a file in the "avi" container.'));
     }
 
     public function testAChangedMp4RoutesToFfmpeg(): void
@@ -652,7 +653,7 @@ final class TrackEditApplierTest extends TestCase
         self::assertTrue($result->isSuccess());
         self::assertSame(\App\Tasks\TrackEdit\TrackEditDisposition::Skipped, $result->getValue());
         self::assertStringContainsString('Convert Unsupported Videos to MKV', $result->getMessage());
-        $this->assertNormalResult($result, 'An MP4 cannot hold this edit, because it needs a Default audio track. Turn on Convert Unsupported Videos to MKV to edit it.');
+        $this->assertNormalResult($result, NameMark::fromStars('An MP4 cannot hold this edit, because it needs a *Default* audio track. Turn on *Convert Unsupported Videos to MKV* to edit it.'));
     }
 
     public function testReorderedMp4PlanPassesDefaultsInOutputOrder(): void

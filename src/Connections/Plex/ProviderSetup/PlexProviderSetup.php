@@ -10,6 +10,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MediaServer\ProviderSetup\MediaServerProviderSetup;
@@ -263,7 +264,7 @@ final class PlexProviderSetup implements MediaServerProviderSetup
                 return $added;
             }
         } elseif ($known['uri'] !== $provider->uri) {
-            return self::refusal('Plex knows this provider under another host. Delete it in Plex under ' . SettingsPath::of('Settings', 'Metadata Agents') . ' first, or choose Replace Address here.');
+            return self::refusal('Plex knows this provider under another host. Delete it in Plex under ' . SettingsPath::of('Settings', 'Metadata Agents') . NameMark::fromStars(' first, or choose *Replace Address* here.'));
         } elseif ($known['title'] !== $kind['agent']) {
             // Plex keeps the name the address served when the provider was added, so a provider that an
             // earlier Add to Plex added under a former name is read again in place. One that Plex does
@@ -299,7 +300,7 @@ final class PlexProviderSetup implements MediaServerProviderSetup
             return self::refusal(
                 'Tabularr could not confirm that no provider but Tabularr stands above ' . $primary . ' in the agent ' . $agent->title . ', so no library was changed. '
                 . 'In that agent, Tabularr may stand above or below ' . $primary . ', and every other provider has to stand below ' . $primary . '. '
-                . 'Check the agent in Plex under ' . SettingsPath::of('Settings', 'Metadata Agents') . ', move any other provider below ' . $primary . ', then use the Add to Plex button again.',
+                . 'Check the agent in Plex under ' . SettingsPath::of('Settings', 'Metadata Agents') . ', move any other provider below ' . $primary . NameMark::fromStars(', then use the *Add to Plex* button again.'),
             );
         }
         // A provider a person dragged above Plex Series keeps its place, because that changes only the
@@ -336,7 +337,7 @@ final class PlexProviderSetup implements MediaServerProviderSetup
             : self::refusal(
                 'Tabularr could not confirm that Plex kept the order it asked for in the agent ' . $agent->title . ', so no library was changed. '
                 . 'In that agent, no provider but Tabularr may stand above ' . $kind['name'] . ', and Tabularr may stand above or below ' . $kind['name'] . '. '
-                . 'Check the agent in Plex under ' . SettingsPath::of('Settings', 'Metadata Agents') . ', then use the Add to Plex button again.',
+                . 'Check the agent in Plex under ' . SettingsPath::of('Settings', 'Metadata Agents') . NameMark::fromStars(', then use the *Add to Plex* button again.'),
             );
     }
 

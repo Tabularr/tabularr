@@ -12,6 +12,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteConnectionFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\RowCast;
 use App\MediaManager\MediaManagerTitleEditors;
 use App\MediaManager\MediaManagerTitleEditService;
@@ -236,7 +237,7 @@ final class MediaManagerTitleEditServiceTest extends TestCase
         self::assertTrue($off->isFailure());
         self::assertSame('The connection is off or does not hold this title.', $off->getMessage());
         self::assertTrue($lidarr->isFailure());
-        self::assertSame('Lidarr has no Edit Title.', $lidarr->getMessage());
+        self::assertSame(NameMark::fromStars('Lidarr has no *Edit Title*.'), $lidarr->getMessage());
         self::assertTrue($missing->isFailure());
         self::assertSame([], $this->editor->refs);
     }

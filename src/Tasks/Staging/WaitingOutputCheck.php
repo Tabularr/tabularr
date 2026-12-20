@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Staging;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Restore\WaitingOutputs;
 use App\Tasks\Execution\TaskRegistry;
@@ -20,7 +21,7 @@ use App\Tasks\Execution\TaskRegistry;
 class WaitingOutputCheck implements WaitingOutputs
 {
     /** The refusal, with the name of the task whose output waits. */
-    public const string REFUSAL = 'The output of %s is waiting in Staged Files for this file, so accept or reject it first. Nothing was restored.';
+    public const string REFUSAL = 'The output of %s is waiting in ' . NameMark::OPEN . 'Staged Files' . NameMark::CLOSE . ' for this file, so accept or reject it first. Nothing was restored.';
 
     public function __construct(
         private readonly StagedOutputRepository $stagedOutputs,

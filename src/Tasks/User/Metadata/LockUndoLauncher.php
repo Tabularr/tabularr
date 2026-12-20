@@ -8,6 +8,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\MetadataLocks\FieldLockRepository;
 use App\MediaServer\MetadataLocks\LockedCounts;
@@ -50,7 +51,7 @@ readonly class LockUndoLauncher
             return $folders;
         }
         if (!($counts->getValue()[$jobId] ?? null) instanceof LockedCounts) {
-            return self::refused('Task #' . $jobId . ' has no locks to undo. Unlock Titles and Summaries in Media Servers takes away any it left.');
+            return self::refused('Task #' . $jobId . NameMark::fromStars(' has no locks to undo. *Unlock Titles and Summaries in Media Servers* takes away any it left.'));
         }
         if ($folders->getValue() === []) {
             return self::refused('No series or movie task #' . $jobId . ' locked is in the library.');

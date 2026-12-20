@@ -20,6 +20,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Artwork\PosterSavesOwed;
@@ -2683,7 +2684,7 @@ class ScanEnrichmentRunner
     {
         $left = count($state->getPendingMediaInfoIds());
         $this->logger->info(sprintf(
-            'Read MediaInfo in Library Scans is off, so this scan read no MediaInfo, and %s found or changed %s for Read Missing MediaInfo or a later scan.',
+            NameMark::fromStars('*Read MediaInfo in Library Scans* is off, so this scan read no MediaInfo, and %s found or changed %s for *Read Missing MediaInfo* or a later scan.'),
             CountFormatter::withNoun($left, 'file it', 'files it'),
             $left === 1 ? 'waits' : 'wait',
         ), LogChannel::LIBRARY_SCAN);

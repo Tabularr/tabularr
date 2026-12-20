@@ -18,6 +18,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\GzipFile;
+use App\Core\Utils\NameMark;
 use App\Library\Libraries\Location\MediaLocationMoveRepository;
 
 /**
@@ -266,7 +267,7 @@ final readonly class BackupStaging
             return Result::invalidArgumentFailure(
                 LogText::name(basename($backupPath)) . ' is damaged and was not restored ('
                 . Cast::toString($integrity) . '). A copy taken while Tabularr was writing can end up like '
-                . 'this; use a backup made from the Backups page. Nothing was changed.',
+                . NameMark::fromStars('this; use a backup made from the *Backups* page. Nothing was changed.'),
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }

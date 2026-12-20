@@ -129,7 +129,7 @@ final readonly class SubtitleApplyRequest
         $key = Cast::toString($raw['key'] ?? '');
         $parts = explode(':', $key, 3);
         $videoId = Cast::toPositiveIntOrNull($parts[1] ?? null);
-        if (count($parts) !== 3 || !in_array($parts[0], ['external', 'embedded'], true) || $videoId === null || $parts[2] === '') {
+        if (count($parts) !== 3 || !in_array($parts[0], ['external', 'embedded', 'staged'], true) || $videoId === null || $parts[2] === '') {
             return SubtitlePlanValidation::refuse('The ' . $at . ' has no valid subtitle key.');
         }
 

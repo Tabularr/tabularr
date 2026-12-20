@@ -10,6 +10,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Paths\TitlePathResolver;
@@ -92,7 +93,7 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
     #[SkipReason(when: 'Each file that needs a line would take the episode number of another file, which keeps that number because its file name has it, because Plex already shows it right, or because it gets no line itself. Plex takes two files at one number for two versions of one episode.')]
     private const string NO_LINES_TAKEN = 'No .plexmatch file was written, because each line would give a file an episode number that another file already has';
 
-    #[SkipReason(when: 'Tabularr is not sure which episode each file holds that is not right by its file name. Compare, on the Order tab of the series, is where you say which it is.')]
+    #[SkipReason(when: 'Tabularr is not sure which episode each file holds that is not right by its file name. Compare, on the *Order* tab of the series, is where you say which it is.')]
     private const string NO_LINES_UNSURE = 'No .plexmatch file was written. Each file that is not right by its file name has no sure episode in {order}';
 
     #[SkipReason(when: 'Each file that would need a line holds several episodes, and a line names only one.')]
@@ -110,7 +111,7 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
     #[SkipReason(when: '*Keep Watch History* is on, and the Plex connection does not permit writing watch history, so nothing could be put back.', blocked: true)]
     private const string WATCH_HISTORY_NOT_ALLOWED = "Allow Writing Watch History is off in Tabularr's {server} connection";
 
-    #[SkipReason(when: 'Set Episode Order in Media Servers, Rename Files to Episode Order, or the other .plexmatch task works on the series, or its watch history is being put back. Which one follows the reason.', blocked: true)]
+    #[SkipReason(when: '*Set Episode Order in Media Servers*, *Rename Files to Episode Order*, or the other .plexmatch task works on the series, or its watch history is being put back. Which one follows the reason.', blocked: true)]
     private const string BUSY = 'Another task is working on the series';
 
     #[SkipReason(when: 'The file Tabularr wrote holds these lines already.')]
@@ -290,13 +291,13 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
             PlexmatchRefusal::NotInPlex              => TaskSkip::of(self::NOT_IN_PLEX),
             PlexmatchRefusal::ReadsNfo               => TaskSkip::of(self::READS_NFO),
             PlexmatchRefusal::OrderFits              => TaskSkip::of(self::EVERY_FILE_AT_ITS_NUMBER, order: $result->orderName),
-            PlexmatchRefusal::NotKnown               => TaskSkip::of(self::FILES_NOT_KNOWN, order: $result->orderName)->withDetail(FileReportDetail::text('Choose the episode of each such file in Choose Episodes, which the Choose Episodes button on the series\' card under Episode Matching opens.')),
+            PlexmatchRefusal::NotKnown               => TaskSkip::of(self::FILES_NOT_KNOWN, order: $result->orderName)->withDetail(FileReportDetail::text(NameMark::fromStars('Choose the episode of each such file in *Choose Episodes*, which the *Choose Episodes* button on the series\' card under Episode Matching opens.'))),
             PlexmatchRefusal::NotTmdbOrder           => TaskSkip::of(self::NOT_TMDB_ORDER, order: $result->orderName !== '' ? $result->orderName : 'no order'),
             PlexmatchRefusal::OrdersDiffer           => TaskSkip::of(self::ORDERS_DIFFER),
-            PlexmatchRefusal::OrdersUnread           => TaskSkip::of(self::ORDERS_UNREAD)->withDetail(FileReportDetail::text('Run Get Latest from TMDB, or choose Fetch Other Orders on the card of the series under Episode Matching.')),
+            PlexmatchRefusal::OrdersUnread           => TaskSkip::of(self::ORDERS_UNREAD)->withDetail(FileReportDetail::text(NameMark::fromStars('Run *Get Latest from TMDB*, or choose *Fetch Other Orders* on the card of the series under Episode Matching.'))),
             PlexmatchRefusal::NoLines                => $result->noLine === null ? TaskSkip::of(self::NO_LINES) : self::noLineSkip($result->noLine, $result->orderName),
             PlexmatchRefusal::SomeoneElses           => TaskSkip::of(self::SOMEONE_ELSES),
-            PlexmatchRefusal::WatchHistoryNotAllowed => TaskSkip::of(self::WATCH_HISTORY_NOT_ALLOWED, server: $result->orderName)->withDetail(FileReportDetail::text(sprintf('Open %s on the %s page of Settings and turn on %s under Plex Permissions, or turn Keep Watch History off.', $result->orderName, SettingsPath::Connections->page(), ConnectionChange::WatchHistory->label()))),
+            PlexmatchRefusal::WatchHistoryNotAllowed => TaskSkip::of(self::WATCH_HISTORY_NOT_ALLOWED, server: $result->orderName)->withDetail(FileReportDetail::text(sprintf(NameMark::fromStars('Open %s on the %s page of *Settings* and turn on %s under Plex Permissions, or turn *Keep Watch History* off.'), $result->orderName, SettingsPath::Connections->page(), ConnectionChange::WatchHistory->label()))),
             PlexmatchRefusal::Busy                   => TaskSkip::of(self::BUSY),
             PlexmatchRefusal::Current                => TaskSkip::of(self::CURRENT),
             PlexmatchRefusal::NoneWritten            => TaskSkip::of(self::NONE_WRITTEN),

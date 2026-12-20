@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\User\Convert;
 
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoVideo;
 use App\MediaProcessing\DolbyVision\DolbyVisionRewriter;
@@ -71,7 +72,7 @@ final class RemoveDolbyVisionLayerTest extends DolbyVisionTaskHarness
         $outcome = $this->outcome(self::profile7(), self::video('HEVC', 'SMPTE ST 2086', null, null, 'HDR10'), removed: self::removed());
 
         self::assertSame(
-            'Finished Output is Wait When Unsure, and the file had a profile 7 enhancement layer, which the removal dropped with any picture detail it held, so the new file waits in Staged Files.',
+            NameMark::fromStars('*Finished Output* is *Wait When Unsure*, and the file had a profile 7 enhancement layer, which the removal dropped with any picture detail it held, so the new file waits in *Staged Files*.'),
             $outcome->reviewReason,
         );
     }

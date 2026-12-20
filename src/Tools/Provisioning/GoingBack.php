@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tools\Provisioning;
 
 use App\Core\AppVersion;
+use App\Core\Utils\NameMark;
 
 /**
  * How each kind of install goes back to an older version of Tabularr, for the page of an update
@@ -69,7 +70,7 @@ enum GoingBack: string
             self::Rpm => ['lead' => 'Download the .rpm package of Tabularr <version> from ' . $from . ' into an empty folder, and in that folder run', 'commands' => ['sudo dnf downgrade ./tabularr-<package version>-*.rpm'], 'after' => ''],
             self::OpenSuse => ['lead' => 'Download the .rpm package of Tabularr <version> from ' . $from . ' into an empty folder, and in that folder run', 'commands' => ['sudo zypper install --oldpackage ./tabularr-<package version>-*.rpm'], 'after' => ''],
             self::Arch => ['lead' => 'Download the package of Tabularr <version> from ' . $from . ' into an empty folder, and in that folder run', 'commands' => ['sudo pacman -U ./tabularr-<package version>-*.pkg.tar.zst'], 'after' => ''],
-            self::Windows => ['lead' => 'Download the installer of Tabularr <version> from ' . $from . ' and run it. Setup says that a newer version changed the data and names the backup the older version can go back to, so choose Yes.', 'commands' => [], 'after' => ''],
+            self::Windows => ['lead' => 'Download the installer of Tabularr <version> from ' . $from . NameMark::fromStars(' and run it. Setup says that a newer version changed the data and names the backup the older version can go back to, so choose *Yes*.'), 'commands' => [], 'after' => ''],
             self::MacApp => ['lead' => 'Quit Tabularr from its menu bar icon, download the disk image of Tabularr <version> from ' . $from . ', open it, and drag Tabularr onto Applications.', 'commands' => [], 'after' => ''],
             self::Homebrew => ['lead' => 'Homebrew installs only the newest version, so stop its server with', 'commands' => ['brew services stop tabularr'], 'after' => 'Then download the Mac app of Tabularr <version> from ' . $from . ', which uses the same data folder, open its disk image, and drag Tabularr onto Applications.'],
             self::Docker => ['lead' => 'In compose.yaml, change the tag of the image to <version>, and in the folder that holds compose.yaml run', 'commands' => ['docker compose up -d'], 'after' => ''],

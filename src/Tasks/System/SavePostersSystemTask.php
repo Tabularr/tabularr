@@ -15,6 +15,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\ImageCache\ArtworkCacheStore;
 use App\Library\Artwork\ArtworkFrom;
@@ -108,7 +109,7 @@ final class SavePostersSystemTask implements ExecutableTask
     public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
     {
         if ($this->runOptions->isDryRun()) {
-            return Result::dryRunNoOp('Save Posters saves nothing during a dry run.');
+            return Result::dryRunNoOp(NameMark::fromStars('*Save Posters* saves nothing during a dry run.'));
         }
         $this->connections = $this->unanswered = $this->down = $this->askedMonitor = [];
         $notRead = $this->reach->notRead();
@@ -218,7 +219,7 @@ final class SavePostersSystemTask implements ExecutableTask
     {
         if ($total === 0) {
             return match ($stopped) {
-                'canceled' => 'Save Posters was stopped before it saved a poster.',
+                'canceled' => NameMark::fromStars('*Save Posters* was stopped before it saved a poster.'),
                 'scan'     => 'Paused for a library scan before it saved a poster. The next run starts after the scan.',
                 default    => '',
             };
@@ -234,12 +235,12 @@ final class SavePostersSystemTask implements ExecutableTask
             $counts['none'] === 0 ? '' : 'No source has a poster for ' . CountFormatter::withNoun($counts['none'], 'title', 'titles') . '.',
             $counts['unanswered'] === 0 || $lead !== '' ? '' : ($counts['unanswered'] === 1 ? 'The poster that could not be fetched now loads when a page first shows it.' : 'The posters that could not be fetched now load when a page first shows them.'),
             match ($stopped) {
-                'canceled' => 'Save Posters was stopped. ' . $rest,
+                'canceled' => NameMark::fromStars('*Save Posters* was stopped. ') . $rest,
                 'scan'     => 'Paused for a library scan. The next run goes on after the scan.',
-                'room'     => 'Save Posters stopped because the space Tabularr keeps for artwork is full, which then keeps pictures only for the '
+                'room'     => NameMark::fromStars('*Save Posters* stopped because the space Tabularr keeps for artwork is full, which then keeps pictures only for the ')
                     . CountFormatter::format(SettingsRegistry::SAVE_POSTERS_ALWAYS_TITLES) . ' newest titles. ' . $rest,
-                'disk'     => 'Save Posters stopped because the disk that holds the data of Tabularr is nearly full. ' . $rest,
-                'kept'     => 'Save Posters stopped because Tabularr could not write to its artwork folder. ' . $rest,
+                'disk'     => NameMark::fromStars('*Save Posters* stopped because the disk that holds the data of Tabularr is nearly full. ') . $rest,
+                'kept'     => NameMark::fromStars('*Save Posters* stopped because Tabularr could not write to its artwork folder. ') . $rest,
                 default    => '',
             },
         ], static fn(string $sentence): bool => $sentence !== ''));

@@ -8,6 +8,7 @@ use App\Config\Model\MetadataSource;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Merge\MediaTitleOwedMerges;
@@ -66,7 +67,7 @@ final class RebuildFileAddedDatesSystemTaskTest extends LibraryMutationDatabaseT
 
         $result = $this->runTask(self::reporter(static fn(): bool => false));
 
-        self::assertSame('3 File Added dates changed.', self::closingLine($result));
+        self::assertSame(NameMark::fromStars('3 *File Added* dates changed.'), self::closingLine($result));
         self::assertSame($this->fresh(), $this->stored());
         self::assertSame([], $this->owed());
         self::assertSame('running', $this->events[0][0]);
@@ -82,12 +83,12 @@ final class RebuildFileAddedDatesSystemTaskTest extends LibraryMutationDatabaseT
 
         self::assertTrue($stopped->isNoOp(), $stopped->getMessage());
         self::assertSame([2 => SettingsRegistry::FILE_ADDED_DATES_IDS_PER_BATCH], $this->owed(), 'The place is the end of the first range.');
-        self::assertSame(['canceled', 100, 'Rebuild File Added Dates was stopped after the File Added date of 1 file changed, and the next run goes on from there.'], $this->lastEvent());
+        self::assertSame(['canceled', 100, NameMark::fromStars('*Rebuild File Added Dates* was stopped after the File Added date of 1 file changed, and the next run goes on from there.')], $this->lastEvent());
         self::assertNotSame($this->fresh(), $this->stored(), 'The files past the place keep their date until a run reaches them.');
 
         $finished = $this->runTask(self::reporter(static fn(): bool => false));
 
-        self::assertSame('2 File Added dates changed.', self::closingLine($finished));
+        self::assertSame(NameMark::fromStars('2 *File Added* dates changed.'), self::closingLine($finished));
         self::assertSame($this->fresh(), $this->stored());
         self::assertSame([], $this->owed());
     }

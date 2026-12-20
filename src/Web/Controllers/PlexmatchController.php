@@ -9,6 +9,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\Plexmatch\PlexmatchDecider;
 use App\MediaServer\Plexmatch\PlexmatchSeries;
@@ -88,7 +89,7 @@ final class PlexmatchController
         $titleId = $request->getRouteId();
         [$taskClass, $queued] = match (EpisodeOrderPanelAction::tryFrom(Cast::toString($request->getRouteParam('action', '')))) {
             EpisodeOrderPanelAction::WritePlexmatch => [WritePlexmatchFiles::class, 'Write .plexmatch Files is queued for this series.'],
-            EpisodeOrderPanelAction::Rename => [RenameToEpisodeOrder::class, 'Rename Files to Episode Order is queued for this series.'],
+            EpisodeOrderPanelAction::Rename => [RenameToEpisodeOrder::class, NameMark::fromStars('*Rename Files to Episode Order* is queued for this series.')],
             default => ['', ''],
         };
         if ($titleId === null || $taskClass === '') {
@@ -151,11 +152,11 @@ final class PlexmatchController
             return Response::html($this->viewRenderer->render('partials/rename-in-sonarr-modal.php', [
                 'titleId' => $titleId,
                 'preview' => RenameInSonarrPreview::none(),
-                'queued'  => 'Rename Files in Media Manager is queued for ' . CountFormatter::withNoun($queued, 'file', 'files') . '.'
+                'queued'  => NameMark::fromStars('*Rename Files in Media Manager* is queued for ') . CountFormatter::withNoun($queued, 'file', 'files') . '.'
                     . ($left > 0 ? ' Tabularr left out ' . CountFormatter::withNoun($left, 'file', 'files') . ' of the list, because ' . ($left === 1 ? 'it' : 'they') . ' changed in Sonarr since the list was drawn.' : ''),
             ]));
         }
-        $this->logger->notice('Rename in Sonarr was not queued title=' . $titleId . ' error=' . $started->getMessage(), LogCategory::forClass(self::class));
+        $this->logger->notice(NameMark::fromStars('*Rename in Sonarr* was not queued title=') . $titleId . ' error=' . $started->getMessage(), LogCategory::forClass(self::class));
         $preview = $this->renameInSonarr->preview($titleId)->log($this->resultHandler, __METHOD__);
 
         return Response::html($this->viewRenderer->render('partials/rename-in-sonarr-modal.php', [
@@ -239,7 +240,7 @@ final class PlexmatchController
             $value = $value->withOnlyChoices($value->choicesStillMeant($chosen, $seen));
         }
         if ($started->isFailure()) {
-            $this->logger->notice('Reorder Files queued nothing title=' . $titleId . ' error=' . $started->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->notice(NameMark::fromStars('*Reorder Files* queued nothing title=') . $titleId . ' error=' . $started->getMessage(), LogCategory::forClass(self::class));
         }
 
         return Response::html($this->viewRenderer->render('partials/reorder-files-modal.php', [

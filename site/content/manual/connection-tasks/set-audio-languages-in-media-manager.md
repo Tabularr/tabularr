@@ -101,5 +101,5 @@ A title in Sonarr whose files had their tracks edited. In the last two rows Sona
 |---|---|---|
 | Japanese, English | English | Set the language to Japanese, English in Sonarr |
 | English | English | Sonarr already has English |
-| Japanese, Welsh | English | Skipped: Sonarr has no name for Welsh, so nothing is set while Allow Partial Language Updates is off |
+| Japanese, Welsh | English | Skipped: Sonarr has no name for Welsh, so nothing is set while *Allow Partial Language Updates* is off |
 | Japanese, Welsh | Japanese | Sonarr already has Japanese |

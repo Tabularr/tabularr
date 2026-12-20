@@ -6,6 +6,7 @@ namespace App\Tasks\SubtitleApply;
 
 use App\Core\Utils\Cast;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SubtitleLanguageFromName;
 use App\Library\Cleanup\TrashFileMover;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
@@ -15,8 +16,10 @@ use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaner;
 use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaningOptions;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
+use App\MediaProcessing\Subtitles\Inventory\WaitingVideoTrack;
 use App\Tasks\Execution\Models\SubtitleCleaningTaskOption;
 use App\Tasks\Execution\Models\TaskDefinition;
+use App\Tasks\Plans\StagedTrackEditPlan;
 use App\Tasks\Plans\VideoSubtitlePlan;
 use App\Tasks\TrackEdit\TrackEditConversion;
 use App\Tasks\User\Subtitles\CleanEmbeddedSubtitles;
@@ -34,19 +37,19 @@ final readonly class SubtitleApplyGates
 {
     public const string IMAGE_BASED = 'Image-based subtitles have no text.';
 
-    public const string TRACK_EDIT_CONTAINER = 'Edit Tracks changes MKV, MP4, and M4V files only.';
+    public const string TRACK_EDIT_CONTAINER = NameMark::OPEN . 'Edit Tracks' . NameMark::CLOSE . ' changes MKV, MP4, and M4V files only.';
 
     public const string EXTRACT_EXTERNAL = 'Only embedded tracks can be extracted.';
 
-    public const string EXTRACT_CONTAINER = 'Extract Subtitles reads tracks from MKV videos only.';
+    public const string EXTRACT_CONTAINER = NameMark::OPEN . 'Extract Subtitles' . NameMark::CLOSE . ' reads tracks from MKV videos only.';
 
     public const string EXTRACT_FORMAT = 'This track\'s format cannot be written to a file.';
 
     public const string EMBED_EMBEDDED = 'This track is already in its video.';
 
-    public const string EMBED_MP4_IMAGE = 'MP4 takes text subtitles only. Turn on Convert Video to MKV to embed this file.';
+    public const string EMBED_MP4_IMAGE = 'MP4 takes text subtitles only. Turn on ' . NameMark::OPEN . 'Convert Video to MKV' . NameMark::CLOSE . ' to embed this file.';
 
-    public const string EMBED_CONTAINER = 'Only MKV and MP4 keep their container. Turn on Convert Video to MKV to embed into this video.';
+    public const string EMBED_CONTAINER = 'Only MKV and MP4 keep their container. Turn on ' . NameMark::OPEN . 'Convert Video to MKV' . NameMark::CLOSE . ' to embed into this video.';
 
     /** Convert Embedded ASS to SRT's option that converts a styled track too. */
     private const string CONVERT_STYLED = 'convert_styled';
@@ -93,6 +96,15 @@ final readonly class SubtitleApplyGates
         }
         if ($source->isImageBased()) {
             return self::IMAGE_BASED;
+        }
+        // A track of a copy that waits in Staged Files is changed by Edit alone, through its own task.
+        if ($source->isWaitingTrack()) {
+            return match (true) {
+                $action !== SubtitleApplyAction::Edit => NameMark::fromStars(WaitingVideoTrack::ONLY_EDIT),
+                $definition === null || $definition->getPlanClass() !== StagedTrackEditPlan::class => 'This task is not available.',
+                !$source->format->canClean() => 'Edit reads SRT and ASS tracks only.',
+                default => null,
+            };
         }
         if ($definition === null || (!$source->isExternal() && $definition->getPlanClass() !== VideoSubtitlePlan::class)) {
             return 'Embedded tracks can\'t be ' . $action->pastParticiple() . ' here yet.';
@@ -172,7 +184,7 @@ final readonly class SubtitleApplyGates
 
         return $styling === null || !$styling->isStyled()
             ? null
-            : $styling->description() . ' ' . ConvertAssToSrt::STYLED_OPTION_LABEL . ' is off.';
+            : $styling->description() . ' ' . NameMark::of(ConvertAssToSrt::STYLED_OPTION_LABEL) . ' is off.';
     }
 
     /**
@@ -355,9 +367,19 @@ final readonly class SubtitleApplyGates
         return $formats === [] ? CleanEmbeddedSubtitles::DEFAULT_SUBTITLE_FORMATS : $formats;
     }
 
-    /** @param list<string> $extensions */
+    /**
+     * Lists the extensions by the names a person reads elsewhere, so a text subtitle format is
+     * called by its format's name, WebVTT for `vtt`, and any other extension, a video's included,
+     * by its extension in capitals.
+     *
+     * @param list<string> $extensions
+     */
     private static function extensionList(array $extensions): string
     {
-        return ListWords::joined(array_map('strtoupper', $extensions));
+        return ListWords::joined(array_map(static function (string $extension): string {
+            $format = SubtitleFormat::fromExtension($extension);
+
+            return $format->isText() ? $format->label() : strtoupper($extension);
+        }, $extensions));
     }
 }

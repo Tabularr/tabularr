@@ -12,6 +12,7 @@ use App\Core\Events\EventType;
 use App\Core\Models\LogLevel;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Library\Paths\TitlePathResolver;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
@@ -49,7 +50,7 @@ class TaskRunEventRecorder
      */
     private const array TRIGGER_SENTENCES = [
         'watch'            => 'The file watcher started this run after files changed.',
-        'recent-changes'   => 'Get Recent Changes from Managers and Servers started this run after a connection reported a change.',
+        'recent-changes'   => NameMark::OPEN . 'Get Recent Changes from Managers and Servers' . NameMark::CLOSE . ' started this run after a connection reported a change.',
         'schedule'         => 'A schedule started this run.',
         'schedule-catchup' => 'A schedule started this run to catch up a missed time.',
         'auto'             => 'Tabularr started this run on its own.',

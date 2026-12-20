@@ -22,6 +22,7 @@ use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MountMapResolver;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
@@ -746,9 +747,9 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
                 $withShowCut->showTitle,
             ),
             match (true) {
-                $plan !== null && !$plan->changes() => sprintf('Shorten the Title Folder leaves the folder "%s" as it is, because %s.', $plan->oldName(), $plan->reason),
+                $plan !== null && !$plan->changes() => sprintf(NameMark::fromStars('*Shorten the Title Folder* leaves the folder "%s" as it is, because %s.'), $plan->oldName(), $plan->reason),
                 $this->shortensTitleFolder()       => 'To keep the show\'s title whole, give the series a shorter folder name in Sonarr.',
-                default                             => 'To keep the show\'s title whole, turn on Shorten the Title Folder, or give the series a shorter folder name in Sonarr.',
+                default                             => NameMark::fromStars('To keep the show\'s title whole, turn on *Shorten the Title Folder*, or give the series a shorter folder name in Sonarr.'),
             },
             ...$this->folderAdvice($realPath, $fit),
         ];
@@ -780,7 +781,7 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
                 ),
             $fitsBack
                 ? 'To make the names match, rename the file in Sonarr, which gives it its whole name, and run this task again.'
-                : 'To make the names match, make room with Shorten the Title Folder or a shorter folder name for the series in Sonarr, then rename the file in Sonarr, which gives it its whole name, and run this task again.',
+                : NameMark::fromStars('To make the names match, make room with *Shorten the Title Folder* or a shorter folder name for the series in Sonarr, then rename the file in Sonarr, which gives it its whole name, and run this task again.'),
         ];
 
         return self::failed($this->runOptions->isDryRun() ? self::WOULD_BE_SHOW_TITLE_CUT_EARLIER : self::SHOW_TITLE_CUT_EARLIER, $lines);
@@ -1060,13 +1061,13 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
         } elseif ($fit->titleCharacters > 0 && !$fit->titleCanBeCut()) {
             $lines[] = $fit->titleCharacters <= $rules->fewestTitleCharacters
                 ? sprintf(
-                    '%s has %s, no more than the %d of Fewest Characters Kept in the Title, so it is never cut.',
+                    NameMark::fromStars('%s has %s, no more than the %d of *Fewest Characters Kept in the Title*, so it is never cut.'),
                     ucfirst($title),
                     CountFormatter::withNoun($fit->titleCharacters, 'character', 'characters'),
                     $rules->fewestTitleCharacters,
                 )
                 : sprintf(
-                    '%s has %s, and a cut after a whole word that keeps the %d of Fewest Characters Kept in the Title would keep every word, so it is never cut.',
+                    NameMark::fromStars('%s has %s, and a cut after a whole word that keeps the %d of *Fewest Characters Kept in the Title* would keep every word, so it is never cut.'),
                     ucfirst($title),
                     CountFormatter::withNoun($fit->titleCharacters, 'character', 'characters'),
                     $rules->fewestTitleCharacters,
@@ -1087,20 +1088,20 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
             $withShow = $this->renamedNameFitter->shorten($realPath, $targetLength, $rules->withShowTitleCut());
             if ($withShow->fits()) {
                 $lines[] = sprintf(
-                    'With Shorten the Show\'s Title turned on, the name would fit, because the show\'s title would keep %d of its %s.',
+                    NameMark::fromStars('With *Shorten the Show\'s Title* turned on, the name would fit, because the show\'s title would keep %d of its %s.'),
                     $withShow->showCharactersKept,
                     CountFormatter::withNoun($withShow->showCharacters, 'character', 'characters'),
                 );
             } elseif (!$withShow->pastNameLimit() && $withShow->lossAtFloors() < $fit->lossAtFloors()) {
                 $lines[] = sprintf(
-                    'With Shorten the Show\'s Title turned on, the show\'s title could lose words too, and the folder would then have to lose only %s.',
+                    NameMark::fromStars('With *Shorten the Show\'s Title* turned on, the show\'s title could lose words too, and the folder would then have to lose only %s.'),
                     CountFormatter::withNoun($withShow->lossAtFloors(), 'character', 'characters'),
                 );
             }
         }
 
         if ($plan !== null && !$plan->changes()) {
-            $lines[] = sprintf('Shorten the Title Folder leaves the folder "%s" as it is, because %s.', $plan->oldName(), $plan->reason);
+            $lines[] = sprintf(NameMark::fromStars('*Shorten the Title Folder* leaves the folder "%s" as it is, because %s.'), $plan->oldName(), $plan->reason);
         }
 
         return self::failed($this->runOptions->isDryRun() ? self::WOULD_BE_TOO_LONG : self::TOO_LONG, $lines);

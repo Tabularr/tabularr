@@ -30,8 +30,10 @@ use App\MediaProcessing\Subtitles\SubtitleHelper;
 use App\MediaProcessing\Subtitles\SubtitlesWorkflow;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Results\BlockedReasons;
 use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
+use App\Tasks\Batch\Results\SkipNote;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
@@ -111,8 +113,8 @@ class CleanEmbeddedSubtitles extends AbstractBatchProcessor
     #[SkipReason(when: 'The video holds no subtitle track, as mkvmerge reads a Matroska file or ffprobe reads any other container.')]
     private const string NO_SUBTITLE_TRACK = 'No subtitle track';
 
-    #[SkipReason(when: 'No track of the video passes the *Tracks* options, or a run from Edit Subtitles planned none. The details list why each track was left out.')]
-    private const string NO_TRACK_MATCHES = 'No subtitle track matches the Tracks options';
+    #[SkipReason(when: 'No track of the video passes the *Tracks* options, or a run from *Edit Subtitles* planned none. The details list why each track was left out.')]
+    private const string NO_TRACK_MATCHES = 'No subtitle track matches the *Tracks* options';
 
     #[SkipReason(when: 'A run outside Query mode finds no selected track in a language of *Subtitle Languages to Clean* and of a type in *Subtitle Formats to Clean*. The reason names them, such as English SRT or ASS.')]
     private const string NO_TRACK_IN_SCOPE = 'No {tracks} subtitle';
@@ -139,16 +141,22 @@ class CleanEmbeddedSubtitles extends AbstractBatchProcessor
     private const string TRACKS_SAME_AS_VIDEO = '{count} subtitles are the same as in the video';
 
     #[SkipReason(when: 'No selected track changes, and the language tag of one is outside *Subtitle Languages to Clean*. The details name each track and why it stays.')]
-    private const string TRACK_OUTSIDE_LANGUAGES = '1 subtitle is outside Subtitle Languages to Clean';
+    private const string TRACK_OUTSIDE_LANGUAGES = '1 subtitle is outside *Subtitle Languages to Clean*';
 
     #[SkipReason(when: 'No selected track changes, and the language tags of this many are outside *Subtitle Languages to Clean*. The details name each track and why it stays.')]
-    private const string TRACKS_OUTSIDE_LANGUAGES = '{count} subtitles are outside Subtitle Languages to Clean';
+    private const string TRACKS_OUTSIDE_LANGUAGES = '{count} subtitles are outside *Subtitle Languages to Clean*';
 
     #[SkipReason(when: 'Cleaning the one selected track removes no cue and corrects no text. A change only to line endings or the byte order mark does not count.')]
     private const string TRACK_ALREADY_CLEAN = '1 subtitle is already clean';
 
     #[SkipReason(when: 'Cleaning removes no cue and corrects no text in any selected track. A change only to line endings or the byte order mark does not count.')]
     private const string TRACKS_ALREADY_CLEAN = '{count} subtitles are already clean';
+
+    #[SkipReason(when: 'No selected track changes, and the tracks were left for different reasons, such as one that is empty and one that is already clean. A row of tags for each reason names its tracks. Where every track gives the same reason, that reason is the result instead.')]
+    private const string LEFT_FOR_REASONS = '{count} subtitles were left as they were, for {reasons} different reasons';
+
+    #[SkipReason(when: 'No selected track changes, the tracks were left for different reasons, and cleaning would delete every cue of one of them, which a person looks at. A row of tags for each reason names its tracks. Where every track gives the same reason, that reason is the result instead.', blocked: true)]
+    private const string LEFT_NEEDING_A_LOOK = '{count} subtitles were left as they were, for {reasons} different reasons, and some need a look';
 
     private readonly SubtitlesWorkflow $subtitlesWorkflow;
 
@@ -341,18 +349,15 @@ class CleanEmbeddedSubtitles extends AbstractBatchProcessor
     }
 
     /**
-     * The reason a video whose selected tracks all stay as they were is left alone. The first
-     * reason in the conversion report's order wins, and the details name every track under
-     * its own reason.
+     * The reason a video whose selected tracks all stay as they were is left alone. Where every
+     * track left gives the same cause, that cause is the reason, with the tracks as its tags, and
+     * where the tracks give different causes, the reason counts the tracks and the causes, with a
+     * row of tags for each cause. A file with a track of ads alone stays blocked under the count,
+     * because a person looks at it.
      */
     private function nothingCleaned(SubtitleConversionOutcome $outcome, string $scope): TaskSkip
     {
-        $first = SubtitleConversionReport::firstLeft($outcome);
-        if ($first === null) {
-            return TaskSkip::of(self::NOTHING_TO_CLEAN, tracks: $scope);
-        }
-        $count = $first['count'];
-        $skip = match ($first['reason']) {
+        $notes = SubtitleConversionReport::leftNotes($outcome, static fn(TrackLeftReason $reason, int $count): TaskSkip => match ($reason) {
             TrackLeftReason::EveryCueIsAnAd => $count === 1 ? TaskSkip::of(self::TRACK_EVERY_CUE_AN_AD) : TaskSkip::of(self::TRACKS_EVERY_CUE_AN_AD, count: $count),
             TrackLeftReason::Empty => $count === 1 ? TaskSkip::of(self::TRACK_EMPTY) : TaskSkip::of(self::TRACKS_EMPTY, count: $count),
             TrackLeftReason::SameAsVideo => $count === 1 ? TaskSkip::of(self::TRACK_SAME_AS_VIDEO) : TaskSkip::of(self::TRACKS_SAME_AS_VIDEO, count: $count),
@@ -360,12 +365,14 @@ class CleanEmbeddedSubtitles extends AbstractBatchProcessor
             // A clean converts and adds nothing, so the conversion reasons never reach this task.
             TrackLeftReason::AlreadyClean, TrackLeftReason::ConversionFailed, TrackLeftReason::Styled, TrackLeftReason::AlreadyAdded
                 => $count === 1 ? TaskSkip::of(self::TRACK_ALREADY_CLEAN) : TaskSkip::of(self::TRACKS_ALREADY_CLEAN, count: $count),
-        };
-        foreach (SubtitleConversionReport::leftDetails($outcome) as $detail) {
-            $skip = $skip->withDetail($detail);
+        });
+        if ($notes === []) {
+            return TaskSkip::of(self::NOTHING_TO_CLEAN, tracks: $scope);
         }
 
-        return $skip;
+        return array_any($notes, static fn(SkipNote $note): bool => BlockedReasons::contain(self::class, $note->cause->reason))
+            ? TaskSkip::fromNotes(self::LEFT_NEEDING_A_LOOK, $notes, count: count($outcome->left))
+            : TaskSkip::fromNotes(self::LEFT_FOR_REASONS, $notes, count: count($outcome->left));
     }
 
     #[\Override]

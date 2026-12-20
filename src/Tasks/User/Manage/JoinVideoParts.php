@@ -22,6 +22,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashFolder;
@@ -118,7 +119,7 @@ use App\Tasks\Staging\StagedOutputInstaller;
     ],
     planClass            : ChosenItemsPlan::class,
     notice               : [
-        'message' => 'A join waits in Staged Files for review, whatever Finished Output says, when mkvmerge warned about it, when it left out an audio or subtitle track, or when its parts differ in an audio or subtitle language.',
+        'message' => 'A join waits in ' . NameMark::OPEN . 'Staged Files' . NameMark::CLOSE . ' for review, whatever ' . NameMark::OPEN . 'Finished Output' . NameMark::CLOSE . ' says, when mkvmerge warned about it, when it left out an audio or subtitle track, or when its parts differ in an audio or subtitle language.',
         'type' => 'info',
     ],
     movesFiles: true,
@@ -384,7 +385,7 @@ class JoinVideoParts extends AbstractBatchProcessor
             $planned = $this->plannedReport('Would join', $parts, $installedPath, array_values($subtitlePaths), $labels);
 
             return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()
-                ->report($languageReason === '' ? $planned : $planned->withDetail(FileReportDetail::text('Would wait in Staged Files. ' . $languageReason)))->build());
+                ->report($languageReason === '' ? $planned : $planned->withDetail(FileReportDetail::text(NameMark::fromStars('Would wait in *Staged Files*. ') . $languageReason)))->build());
         }
 
         // The join reads every part from here and then sends the later parts and every part's
@@ -430,7 +431,7 @@ class JoinVideoParts extends AbstractBatchProcessor
         $reasons = [...$languageReason === '' ? [] : [$languageReason], ...$joined->warnings === [] ? [] : ['mkvmerge warned: ' . implode(' ', $joined->warnings)], ...$joined->leftOut === '' ? [] : [$joined->leftOut]];
         if ($reasons !== []) {
             $reason = implode(' ', $reasons);
-            $this->logger->info('Join completed. The joined file waits in Staged Files for a look. ' . $reason);
+            $this->logger->info(NameMark::fromStars('Join completed. The joined file waits in *Staged Files* for a look. ') . $reason);
 
             return Result::successWithObject(ProcessOutcome::staged(...$files)
                 ->withReport(self::waiting($report)->withDetail(FileReportDetail::text($reason)))->needingALook($reason));
@@ -443,7 +444,7 @@ class JoinVideoParts extends AbstractBatchProcessor
                 ->withReport(self::waiting($report)->withDetail(FileReportDetail::text($unsure)))->needingALook($unsure));
         }
         if ($taskRunFile->holdsOutput()) {
-            $this->logger->info('Join completed. Finished Output is Always Wait, so the joined file waits in Staged Files.');
+            $this->logger->info(NameMark::fromStars('Join completed. *Finished Output* is *Always Wait*, so the joined file waits in *Staged Files*.'));
 
             return Result::successWithObject(ProcessOutcome::staged(...$files)->withReport(self::waiting($report)));
         }
@@ -462,7 +463,7 @@ class JoinVideoParts extends AbstractBatchProcessor
         if ($installed->isFailure()) {
             if ($recorded !== null && StagedOutputInstaller::placedAny($files)) {
                 $this->stagedOutputHolder->keepUnfinished($recorded);
-                return Result::fileSystemFailure('Could not put every part of the join back, so it waits in Staged Files, where Accept finishes it and Reject puts the parts back')->withCause($installed);
+                return Result::fileSystemFailure(NameMark::fromStars('Could not put every part of the join back, so it waits in *Staged Files*, where *Accept* finishes it and *Reject* puts the parts back'))->withCause($installed);
             }
             if ($recorded !== null) {
                 $this->stagedOutputHolder->forget($recorded);
@@ -697,7 +698,7 @@ class JoinVideoParts extends AbstractBatchProcessor
             $cut[] = DurationFormatter::position($at) . ' to ' . DurationFormatter::position($joined->durationSeconds);
         }
         if ($cut !== []) {
-            $report = $report->withDetail(FileReportDetail::text('Trim at the Joins cut out ' . ListWords::joined($cut) . ' of the parts joined whole.'));
+            $report = $report->withDetail(FileReportDetail::text(NameMark::fromStars('*Trim at the Joins* cut out ') . ListWords::joined($cut) . ' of the parts joined whole.'));
         }
 
         return self::withCommonDetails($report, $subtitles, $labels);
@@ -729,7 +730,7 @@ class JoinVideoParts extends AbstractBatchProcessor
     /** The report of a join that waits for Accept. */
     private static function waiting(FileReport $report): FileReport
     {
-        return (new FileReport($report->summary . ', waiting in Staged Files', $report->details))->withAdjustment($report->adjustment);
+        return (new FileReport($report->summary . NameMark::fromStars(', waiting in *Staged Files*'), $report->details))->withAdjustment($report->adjustment);
     }
 
     /**

@@ -89,6 +89,7 @@ final class ReceivedSubtitleControllerActionsTest extends TestCase
             $logger,
             new VobSubLanguages(new LanguageUtils()),
             new \Tests\Support\Subtitles\WaitingFiles(),
+            new \Tests\Support\Subtitles\WaitingTracks(),
         );
         $libraries = self::createStub(LibraryRepository::class);
         $libraries->method('listPathStrings')->willReturn(\App\Core\Models\Result::successWithArray([$this->root . '/library']));

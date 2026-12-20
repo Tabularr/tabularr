@@ -14,8 +14,8 @@ use App\Core\Models\Result;
 
 /**
  * Gives an event the handle its task took when the two lock tasks dropped "Episode" from their
- * names, so the Events page's source filter finds the events from before the rename beside the new
- * ones. An event's message stays as it was written.
+ * names, so the Events page shows the events from before the rename under the source the new ones
+ * carry. An event's message stays as it was written.
  */
 final class R78LockTaskHandles implements RuntimeMigrationStep
 {

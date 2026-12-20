@@ -92,7 +92,7 @@ class SyncSubtitleFiles extends AbstractBatchProcessor
 
     public const array DEFAULT_EXTENSIONS = ['srt', 'vtt', 'ass', 'ssa'];
 
-    #[SkipReason(when: 'The *Subtitle Time Offset* is 0 and the *Subtitle Speed Change* is No Change, so every cue would stay where it is.')]
+    #[SkipReason(when: 'The *Subtitle Time Offset* is 0 and the *Subtitle Speed Change* is *No Change*, so every cue would stay where it is.')]
     private const string NO_CHANGE = 'No timing change';
 
     #[SkipReason(when: 'The file holds no line the task reads as a cue time, such as an empty file or one in another format than its extension says.')]
@@ -101,13 +101,13 @@ class SyncSubtitleFiles extends AbstractBatchProcessor
     #[SkipReason(when: 'The *Sync Method* is Against the Audio, and the audio does not line the subtitle up clearly, the subtitle has too few spoken lines, or the video has no audio track in the film\'s original language. The file is left as it was, and nobody knows whether it is in sync.', blocked: true)]
     private const string NOT_SYNCED_TO_SPEECH = 'Not synced to the audio, because {reason}';
 
-    #[SkipReason(when: 'The *Sync Method* is Against the Audio, and the lines already start with the speech.')]
+    #[SkipReason(when: 'The *Sync Method* is *Against the Audio*, and the lines already start with the speech.')]
     private const string IN_SYNC_WITH_SPEECH = 'Already in sync with the audio';
 
-    #[SkipReason(when: 'The *Sync Method* is Against the Audio, and Tabularr holds no video for the subtitle file to listen to, or could not read which video it belongs to.', blocked: true)]
+    #[SkipReason(when: 'The *Sync Method* is *Against the Audio*, and Tabularr holds no video for the subtitle file to listen to, or could not read which video it belongs to.', blocked: true)]
     private const string NO_VIDEO = 'No video to listen to';
 
-    #[SkipReason(when: 'The *Sync Method* is Against the Audio, and the run was stopped, or a library scan started, while Tabularr read the audio of the video.', blocked: true)]
+    #[SkipReason(when: 'The *Sync Method* is *Against the Audio*, and the run was stopped, or a library scan started, while Tabularr read the audio of the video.', blocked: true)]
     private const string SPEECH_READ_STOPPED = 'The read of the audio was stopped';
 
     public function __construct(

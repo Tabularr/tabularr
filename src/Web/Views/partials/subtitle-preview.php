@@ -7,6 +7,7 @@ use App\Web\Presenters\DataTable;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\FileIcon;
 use App\Web\Presenters\FileNameText;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\SearchField;
 use App\Web\Presenters\Spinner;
 use App\Web\Presenters\SubtitleCoverage;
@@ -194,7 +195,7 @@ $state = $preview['state'] ?? 'missing';
 <?php else: ?>
 <?php if ($state === 'failed'): ?>
             <?= EmptyState::open(small: true) ?>
-                <?= Icon::StatusWarning->html('empty-state__icon') ?><span><?= ViewEscape::escape($preview['reason']) ?></span>
+                <?= Icon::StatusWarning->html('empty-state__icon') ?><span><?= OptionName::marked($preview['reason']) ?></span>
                 <button type="button" class="btn btn--sm" data-recheck="subtitle-preview" data-action="subtitle-preview.refresh"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Try Again</button>
             <?= EmptyState::close() ?>
 <?php else: ?>

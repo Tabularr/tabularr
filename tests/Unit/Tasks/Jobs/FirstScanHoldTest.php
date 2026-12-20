@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\Jobs;
 
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\LibraryFirstScans;
 use App\Tasks\Execution\TaskRegistry;
@@ -165,7 +166,7 @@ final class FirstScanHoldTest extends TestCase
     public function testTheHeldMessageNamesTheLibrary(): void
     {
         self::assertSame(
-            'No scan was queued, because the first scan of Movies has not started. Start it on the Media Table or on the Libraries page in Settings.',
+            NameMark::fromStars('No scan was queued, because the first scan of Movies has not started. Start it on the *Media Table* or on the *Libraries* page in *Settings*.'),
             $this->hold([self::MOVIES])->heldMessage(['/media/Movies/Film/film.mkv']),
         );
     }
@@ -173,7 +174,7 @@ final class FirstScanHoldTest extends TestCase
     public function testTheHeldMessageOfAScheduleNamesItsTaskAndTheButton(): void
     {
         self::assertSame(
-            'Skipped a scheduled run of Library Scan, because the first scan of Movies has not started. A scheduled scan waits until you press Start First Scan on the Media Table or on the Libraries page in Settings.',
+            NameMark::fromStars('Skipped a scheduled run of Library Scan, because the first scan of Movies has not started. A scheduled scan waits until you press *Start First Scan* on the *Media Table* or on the *Libraries* page in *Settings*.'),
             $this->hold([self::MOVIES])->heldMessage(['/media/Movies'], 'schedule', 'Library Scan'),
         );
     }

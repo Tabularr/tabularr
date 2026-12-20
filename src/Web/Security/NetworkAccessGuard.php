@@ -9,6 +9,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Net\IpRange;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
@@ -119,7 +120,7 @@ final readonly class NetworkAccessGuard
         if ($request->isHtmx() || $request->wantsJson() || str_starts_with($request->getPath(), '/api/') || str_starts_with($request->getPath(), '/ui/')) {
             return Response::json([
                 'ok'    => false,
-                'error' => $decision->reason,
+                'error' => NameMark::plain($decision->reason),
                 'code'  => $decision->code,
             ], 403)->withHeader('Cache-Control', 'no-store');
         }
@@ -188,7 +189,10 @@ final readonly class NetworkAccessGuard
         return NetworkAccessDecision::refuseWithoutPassword();
     }
 
-    /** The plain refusal page, which names the setting and the config.json key that change the answer. */
+    /**
+     * The plain refusal page, which names the setting and the config.json key that change the answer.
+     * It has no stylesheet to draw a name in, so its sentences give the words alone.
+     */
     private static function pageHtml(NetworkAccessDecision $decision): string
     {
         $needsPassword = $decision->code === NetworkAccessDecision::REMOTE_ACCESS_NEEDS_PASSWORD;
@@ -196,11 +200,11 @@ final readonly class NetworkAccessGuard
         $paragraphs = $needsPassword
             ? [
                 $decision->reason,
-                'Set a password in ' . SettingsPath::Security->value . ' from a device on the local network, or through an SSH tunnel to the server.',
+                'Set a password in ' . NameMark::of(SettingsPath::Security->value) . ' from a device on the local network, or through an SSH tunnel to the server.',
             ]
             : [
                 $decision->reason,
-                'To allow other networks, set a password and set Network Access to Anywhere in ' . SettingsPath::Security->value . '.',
+                NameMark::fromStars('To allow other networks, set a password and set *Network Access* to *Anywhere* in ') . NameMark::of(SettingsPath::Security->value) . '.',
                 'From outside the local network, connect through an SSH tunnel to the server, '
                 . 'or set <code>security_network_access</code> to <code>anywhere</code> in config.json when a password is set.',
             ];
@@ -209,7 +213,7 @@ final readonly class NetworkAccessGuard
             . '<meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<meta name="robots" content="noindex">'
             . '<title>' . $title . '</title></head><body>'
-            . '<h1>' . $title . '</h1><p>' . implode('</p><p>', $paragraphs) . '</p>'
+            . '<h1>' . $title . '</h1><p>' . implode('</p><p>', array_map(NameMark::plain(...), $paragraphs)) . '</p>'
             . '</body></html>';
     }
 }

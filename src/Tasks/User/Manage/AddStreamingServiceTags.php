@@ -8,6 +8,7 @@ use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\ValueCatalog;
 use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
@@ -64,7 +65,7 @@ class AddStreamingServiceTags extends AbstractFilenameTagTask
     public static function optionRefusal(array $options): ?string
     {
         if (!TaskOptionRequirements::isSet($options['streaming_services'] ?? null)) {
-            return 'Add Streaming Service Tags requires Streaming Services to Tag.';
+            return NameMark::fromStars('*Add Streaming Service Tags* requires *Streaming Services to Tag*.');
         }
 
         return null;

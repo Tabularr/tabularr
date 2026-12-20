@@ -6,6 +6,7 @@ namespace App\Tasks\User\Rename;
 
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 
 /**
  * The closing sentence of a run of Shorten Long Paths for Windows: which title folders Shorten
@@ -75,7 +76,7 @@ final class ShortenClosingNote
             $count === 1                => sprintf('The file %s %s, because an earlier run cut its show\'s title differently from the other episodes in its folder.', self::quoted($names), $verb),
             $count <= ListWords::LISTED => sprintf('The files %s %s, because an earlier run cut their show\'s titles differently from the other episodes in their folders.', self::quoted($names), $verb),
             default                     => sprintf(
-                '%s files %s, such as %s, because an earlier run cut their show\'s titles differently from the other episodes in their folders; Run Info lists each one.',
+                NameMark::fromStars('%s files %s, such as %s, because an earlier run cut their show\'s titles differently from the other episodes in their folders; *Run Info* lists each one.'),
                 CountFormatter::format($count),
                 $verb,
                 self::quoted(array_slice($names, 0, ListWords::LISTED)),
@@ -105,7 +106,7 @@ final class ShortenClosingNote
         $files = CountFormatter::withNoun(array_sum(array_map(static fn(TitleFolderPlan $plan): int => count($plan->fitted), $plans)), 'file', 'files');
 
         return [sprintf(
-            '%s title folders %s through %s, such as %s, which %s %s of this run fit; Run Info lists each one.',
+            NameMark::fromStars('%s title folders %s through %s, such as %s, which %s %s of this run fit; *Run Info* lists each one.'),
             CountFormatter::format(count($plans)),
             $dryRun ? 'would be renamed' : 'were renamed',
             ListWords::bounded(array_values(array_unique(array_map(static fn(TitleFolderPlan $plan): string => $plan->manager, $plans)))),
@@ -147,7 +148,7 @@ final class ShortenClosingNote
                 ? '1 more title folder keeps its name for another reason.'
                 : CountFormatter::format($others) . ' more title folders keep their names for other reasons.';
         }
-        $sentences[] = 'Run Info lists each one.';
+        $sentences[] = NameMark::fromStars('*Run Info* lists each one.');
 
         return $sentences;
     }
@@ -183,7 +184,7 @@ final class ShortenClosingNote
             $count === 0                 => '',
             $count === 1                 => 'Shorten the name of the folder ' . ListWords::joined($byLoss) . '.',
             $count <= ListWords::LISTED  => 'Shorten the names of the folders ' . ListWords::joined($byLoss) . '.',
-            default                      => sprintf('Shorten the names of %s folders, such as %s; Run Info lists each one.', CountFormatter::format($count), ListWords::joined($byLoss)),
+            default                      => sprintf(NameMark::fromStars('Shorten the names of %s folders, such as %s; *Run Info* lists each one.'), CountFormatter::format($count), ListWords::joined($byLoss)),
         };
 
         $names = self::quoted(array_map(strval(...), array_keys(array_slice($notEnough, 0, ListWords::LISTED, true))));
@@ -195,7 +196,7 @@ final class ShortenClosingNote
                 count($notEnough) === 1 ? 'its' : 'their',
             ),
             default                                => sprintf(
-                'A shorter name does not make enough room on its own for %s folders, such as %s, because their file names are too long even with the fewest characters kept; Run Info lists each one.',
+                NameMark::fromStars('A shorter name does not make enough room on its own for %s folders, such as %s, because their file names are too long even with the fewest characters kept; *Run Info* lists each one.'),
                 CountFormatter::format(count($notEnough)),
                 $names,
             ),

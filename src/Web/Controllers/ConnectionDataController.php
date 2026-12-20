@@ -17,6 +17,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\EarlierServers\EarlierServer;
 use App\MediaServer\EarlierServers\EarlierServers;
@@ -96,7 +97,7 @@ final readonly class ConnectionDataController
         // A launch that fails is made again by ConnectionDataClearDuty.
         $this->launcher->launchIfOwed('manual')->log($this->resultHandler, __METHOD__);
 
-        return Response::json(['ok' => true, 'message' => sprintf('Clear Connection Data is queued for %s.', $connection->name)]);
+        return Response::json(['ok' => true, 'message' => sprintf(NameMark::fromStars('*Clear Connection Data* is queued for %s.'), $connection->name)]);
     }
 
     /**

@@ -12,6 +12,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\LibraryFirstScans;
@@ -202,14 +203,14 @@ final readonly class FirstScanHold
         $names = $libraries === [] ? 'this library' : LibraryFirstScans::namesOf($libraries);
         if (self::isScheduledRun($triggerSource)) {
             return sprintf(
-                'Skipped a scheduled run of %s, because the first scan of %s has not started. A scheduled scan waits until you press Start First Scan on the Media Table or on the Libraries page in Settings.',
+                NameMark::fromStars('Skipped a scheduled run of %s, because the first scan of %s has not started. A scheduled scan waits until you press *Start First Scan* on the *Media Table* or on the *Libraries* page in *Settings*.'),
                 $taskLabel,
                 $names,
             );
         }
 
         return sprintf(
-            'No scan was queued, because the first scan of %s has not started. Start it on the Media Table or on the Libraries page in Settings.',
+            NameMark::fromStars('No scan was queued, because the first scan of %s has not started. Start it on the *Media Table* or on the *Libraries* page in *Settings*.'),
             $names,
         );
     }

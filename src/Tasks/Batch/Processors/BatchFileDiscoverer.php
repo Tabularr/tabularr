@@ -122,6 +122,7 @@ class BatchFileDiscoverer
 
         $relocated = [];
         $missing = [];
+        $this->spellFoldersAsStored();
         if ($this->source($processor, $effectiveSearchMode, $prefilter) === SearchMode::FILESYSTEM) {
             $this->fileSearch->search();
             $pagesFailure = $this->runOptions->getNamedFilePages()?->failure();
@@ -138,7 +139,6 @@ class BatchFileDiscoverer
             $missing = $listsGoneFiles ? array_values(array_diff($this->fileSearch->getMissingFiles(), $relocated)) : [];
             $this->processState->setUnseenFiles(array_values(array_diff($unseen, $relocated, $missing)));
         } else {
-            $this->spellFoldersAsStored();
             $directories = $this->runOptions->getDirectories();
             $queryScopeFileCount = $this->liveFileSnapshotRepository->getLiveFileCount($directories);
             $query = $this->libraryQuery($processor, $effectiveSearchMode, $prefilter, $allocator);
@@ -219,6 +219,7 @@ class BatchFileDiscoverer
 
         $relocated = [];
         $missing = [];
+        $this->spellFoldersAsStored();
         if ($this->source($processor, $effectiveSearchMode, $prefilter) === SearchMode::FILESYSTEM) {
             $this->fileSearch->searchInto($keep);
             $pagesFailure = $this->runOptions->getNamedFilePages()?->failure();
@@ -250,7 +251,6 @@ class BatchFileDiscoverer
                 $scope = $counted->getValue() + count($relocated);
             }
         } else {
-            $this->spellFoldersAsStored();
             $directories = $this->runOptions->getDirectories();
             $queryScopeFileCount = $this->liveFileSnapshotRepository->getLiveFileCount($directories);
             $query = $this->libraryQuery($processor, $effectiveSearchMode, $prefilter, $allocator);
@@ -414,10 +414,12 @@ class BatchFileDiscoverer
     }
 
     /**
-     * Give each named folder a library holds the spelling its rows carry, so the queries that
-     * scope by the run's folders read the files a walk of them would. On Windows and macOS a
-     * folder named in another case or Unicode form is the same folder on disk, and another
-     * range of the path index. See {@see LibraryPathSpelling::storedFolder()}.
+     * Give each named folder a library holds the spelling its rows carry, before the run walks
+     * the folder or reads the library, so a walk gives each file the path of its row and the
+     * queries that scope by the run's folders read the files a walk of them would. On Windows,
+     * on macOS, and on a Linux disk that finds names in any case, a folder named in another case
+     * is the same folder on disk, and another range of the path index. See
+     * {@see LibraryPathSpelling::storedFolder()}.
      */
     private function spellFoldersAsStored(): void
     {

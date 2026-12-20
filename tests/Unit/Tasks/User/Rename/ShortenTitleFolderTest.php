@@ -13,6 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\MountMapResolver;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaWriteTransaction;
@@ -550,7 +551,7 @@ final class ShortenTitleFolderTest extends TestCase
         $this->runTask($batch, false, ['shorten_title_folder' => true], manager: null);
 
         self::assertTrue($batch->getOutcome($one)?->isFailed());
-        self::assertStringContainsString('Shorten the Title Folder leaves the folder "' . self::FOLDER . '" as it is, because no Sonarr or Radarr holds its title.', $this->text($batch, $one));
+        self::assertStringContainsString(NameMark::fromStars('*Shorten the Title Folder* leaves the folder "') . self::FOLDER . '" as it is, because no Sonarr or Radarr holds its title.', $this->text($batch, $one));
         self::assertDirectoryExists($this->root . '/' . self::FOLDER);
         self::assertSame([], $this->asked);
     }
@@ -652,7 +653,7 @@ final class ShortenTitleFolderTest extends TestCase
             $this->runTask($batch, $dryRun, ['shorten_title_folder' => true]);
 
             self::assertTrue($batch->getOutcome($one)?->isFailed());
-            self::assertStringContainsString('Shorten the Title Folder leaves the folder "' . self::FOLDER . '" as it is, because a folder or file named "' . self::SHORTER . '" is already beside it, and Main would move the files into that folder and replace any file of the same name.', $this->text($batch, $one));
+            self::assertStringContainsString(NameMark::fromStars('*Shorten the Title Folder* leaves the folder "') . self::FOLDER . '" as it is, because a folder or file named "' . self::SHORTER . '" is already beside it, and Main would move the files into that folder and replace any file of the same name.', $this->text($batch, $one));
             self::assertSame([], $this->asked, 'nothing is kept or asked');
             self::assertSame('a file a person keeps', file_get_contents($kept));
             self::assertDirectoryExists($this->root . '/' . self::FOLDER);
@@ -692,7 +693,7 @@ final class ShortenTitleFolderTest extends TestCase
         $this->runTask($batch, true, ['shorten_title_folder' => true, 'fewest_folder_title_characters' => 40]);
 
         self::assertTrue($batch->getOutcome($one)?->isFailed());
-        self::assertStringContainsString('its files need it to lose 11 characters, and its title would then keep fewer characters than the 40 of Fewest Characters Kept in the Folder\'s Title.', $this->text($batch, $one));
+        self::assertStringContainsString(NameMark::fromStars('its files need it to lose 11 characters, and its title would then keep fewer characters than the 40 of *Fewest Characters Kept in the Folder\'s Title*.'), $this->text($batch, $one));
         self::assertSame([], $this->asked);
     }
 }

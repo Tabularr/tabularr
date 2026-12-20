@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services\TrackEditor;
 
+use App\Core\Utils\NameMark;
 use App\Tasks\TrackEdit\Recipe\V2\TrackRecipeRefusal;
 
 /**
@@ -35,7 +36,7 @@ final class TrackPresetLabels
         'keep_forced' => 'Keep Forced Tracks in Any Language',
         'remove_commentary' => 'Also Remove All Commentary Tracks',
         'remove_sdh' => 'Also Remove All SDH Tracks',
-        'remove_no_language' => 'Also Remove Tracks with No Language',
+        'remove_no_language' => 'Also ' . NameMark::OPEN . 'Remove Tracks' . NameMark::CLOSE . ' with ' . NameMark::OPEN . 'No Language' . NameMark::CLOSE,
         'one_per_language' => 'Also Remove Extra Tracks of One Language',
     ];
 

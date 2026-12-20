@@ -11,6 +11,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\MediaServer\MetadataLocks\LockField;
 use App\MediaServer\MetadataLocks\LockOptions;
 use App\MediaServer\MetadataLocks\LockResult;
@@ -76,7 +77,7 @@ use App\Tasks\Execution\Models\TaskResultProfile;
             'key'         => self::OPTION_PARENTS,
             'type'        => 'checkbox',
             'label'       => 'Lock Seasons and Series',
-            'description' => 'Applies the lock to the seasons and the series as well as their episodes, for the fields that Lock Titles and Lock Summaries choose. A movie has neither.',
+            'description' => 'Applies the lock to the seasons and the series as well as their episodes, for the fields that ' . NameMark::OPEN . 'Lock Titles' . NameMark::CLOSE . ' and ' . NameMark::OPEN . 'Lock Summaries' . NameMark::CLOSE . ' choose. A movie has neither.',
         ],
         [
             'key'         => self::OPTION_SKIP_WRONG,
@@ -119,7 +120,7 @@ final class LockMetadataInPlex extends AbstractMetadataLockTask implements TaskO
     {
         return Cast::toBool($options[self::OPTION_TITLES] ?? false) || Cast::toBool($options[self::OPTION_SUMMARIES] ?? false)
             ? null
-            : 'Lock Titles and Lock Summaries are both off, so there is nothing to do.';
+            : NameMark::fromStars('*Lock Titles* and *Lock Summaries* are both off, so there is nothing to do.');
     }
 
     #[\Override]

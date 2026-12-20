@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 use App\Core\Utils\DateFormatter;
+use App\Core\Utils\NameMark;
 
 /**
  * The sentence under the dialog of the files a media server shows wrong, such as Files Jellyfin
@@ -74,7 +75,7 @@ final readonly class ServerShowsRightSentence
 
     private static function renameText(string $files, string $type): string
     {
-        return 'Rename Files to Episode Order renames ' . $files . ' to the episode numbers of the order Tabularr uses, so ' . $type . ' shows them right.';
+        return NameMark::fromStars('*Rename Files to Episode Order* renames ') . $files . ' to the episode numbers of the order Tabularr uses, so ' . $type . ' shows them right.';
     }
 
     /** Whether the card's .plexmatch panel offers Write .plexmatch Files on the order the server shows now. */

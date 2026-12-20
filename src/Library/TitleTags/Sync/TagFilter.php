@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\UnicodeLower;
 
 /** A validated name or title-count filter for one remote tag. */
@@ -40,10 +41,10 @@ final readonly class TagFilter
 
         if ($field === 'name') {
             if (!in_array($operator, ['is', 'contains', 'starts_with', 'ends_with', 'matches'], true)) {
-                return Result::invalidArgumentFailure(LogText::name($name) . " has an unsupported Name operator.");
+                return Result::invalidArgumentFailure(LogText::name($name) . NameMark::fromStars(" has an unsupported *Name* operator."));
             }
             if (!is_string($value) || trim($value) === '') {
-                return Result::invalidArgumentFailure(LogText::name($name) . " needs a Name value.");
+                return Result::invalidArgumentFailure(LogText::name($name) . NameMark::fromStars(" needs a *Name* value."));
             }
             $value = trim($value);
             if ($operator !== 'matches') {
@@ -74,11 +75,11 @@ final readonly class TagFilter
             return Result::invalidArgumentFailure(LogText::name($name) . " has an unsupported field or operator.");
         }
         if (!is_int($value) && (!is_string($value) || $value === '' || !ctype_digit($value))) {
-            return Result::invalidArgumentFailure(LogText::name($name) . " needs a nonnegative Titles count.");
+            return Result::invalidArgumentFailure(LogText::name($name) . NameMark::fromStars(" needs a nonnegative *Titles* count."));
         }
         $count = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
         if ($count === false) {
-            return Result::invalidArgumentFailure(LogText::name($name) . " needs a nonnegative Titles count.");
+            return Result::invalidArgumentFailure(LogText::name($name) . NameMark::fromStars(" needs a nonnegative *Titles* count."));
         }
 
         return Result::successWithObject(new self($field, $operator, $count, null));

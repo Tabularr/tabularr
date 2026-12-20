@@ -92,7 +92,7 @@
       "itemOutcomes": [
         {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group NTb, one of 2 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}},
         {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group OTHER, one of 2 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "OTHER", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}},
-        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No release group in the filename, so Ignore Unknown Release Groups leaves the file out of the comparison", "details": []}}
+        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No release group in the filename, so *Ignore Unknown Release Groups* leaves the file out of the comparison", "details": []}}
       ],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
@@ -114,7 +114,7 @@
       "batchOutcomes": [
         {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group NTb, one of 2 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}},
         {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group OTHER, one of 2 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "OTHER", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}},
-        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No release group in the filename, so Ignore Unknown Release Groups leaves the file out of the comparison", "details": []}}
+        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No release group in the filename, so *Ignore Unknown Release Groups* leaves the file out of the comparison", "details": []}}
       ],
       "itemOutcomes": [],
       "logs": [
@@ -188,11 +188,11 @@
       ],
       "batchOutcomes": [
         {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's known release groups are all NTb", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}], "tone": "fact"}]}},
-        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No release group in the filename, so Ignore Unknown Release Groups leaves the file out of the comparison", "details": []}}
+        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No release group in the filename, so *Ignore Unknown Release Groups* leaves the file out of the comparison", "details": []}}
       ],
       "itemOutcomes": [
         {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's known release groups are all NTb", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}], "tone": "fact"}]}},
-        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No release group in the filename, so Ignore Unknown Release Groups leaves the file out of the comparison", "details": []}}
+        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No release group in the filename, so *Ignore Unknown Release Groups* leaves the file out of the comparison", "details": []}}
       ],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
@@ -206,7 +206,7 @@
       "rows": [],
       "batchOutcomes": [
         {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's known release groups are all NTb", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}], "tone": "fact"}]}},
-        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No release group in the filename, so Ignore Unknown Release Groups leaves the file out of the comparison", "details": []}}
+        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No release group in the filename, so *Ignore Unknown Release Groups* leaves the file out of the comparison", "details": []}}
       ],
       "itemOutcomes": [],
       "logs": []

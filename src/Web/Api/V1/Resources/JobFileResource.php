@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Api\V1\Resources;
 
+use App\Core\Utils\NameMark;
 use App\Tasks\Execution\History\JobFileState;
 use App\Web\Api\V1\Http\Timestamp;
 use App\Web\Api\V1\Queries\JobFileRecord;
@@ -39,7 +40,7 @@ final class JobFileResource
             'fileId'       => $file->fileId,
             'outputFileId' => $file->outputFileId,
             'path'         => $file->path === null ? null : $path($file->path),
-            'summary'      => $file->summary,
+            'summary'      => $file->summary === null ? null : NameMark::plain($file->summary),
             'resolvedAt'   => Timestamp::fromDb($file->resolvedAt),
             'hasLog'       => $file->hasLog,
         ];

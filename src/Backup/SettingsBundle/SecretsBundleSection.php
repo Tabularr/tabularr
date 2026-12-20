@@ -19,6 +19,7 @@ use App\Core\Models\MessageAudience;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Services\LibrariesAndConnectionsSave;
@@ -330,7 +331,7 @@ class SecretsBundleSection
                 continue;
             }
             if (!ApiTokenService::hasCurrentPrefix($token)) {
-                $skipped[] = 'API token "' . $label . '" was left out, because a token made before tbr_ no longer works. Make a new one under ' . SettingsPath::Security->value . '.';
+                $skipped[] = 'API token "' . $label . '" was left out, because a token made before tbr_ no longer works. Make a new one under ' . NameMark::of(SettingsPath::Security->value) . '.';
                 continue;
             }
             $existing = $this->tokens->findByToken($token)->log($this->resultHandler, __METHOD__);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Staging;
 
+use App\Core\Utils\NameMark;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ProcessOutcome;
@@ -20,7 +21,7 @@ final class StagedDecisionReport
 {
     public const string ACCEPTED = 'Accepted in Staged Files';
     public const string REJECTED = 'Rejected in Staged Files';
-    public const string REJECTED_AND_SKIPPED = 'Rejected in Staged Files, and skipped on later runs';
+    public const string REJECTED_AND_SKIPPED = 'Rejected in ' . NameMark::OPEN . 'Staged Files' . NameMark::CLOSE . ', and skipped on later runs';
     public const string INSTALLED = 'Installed the staged output';
     public const string REPLACED = 'Replaced by the output of a later run';
 

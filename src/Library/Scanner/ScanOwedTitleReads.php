@@ -8,6 +8,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\ValueObjects\ScanScope;
@@ -68,7 +69,7 @@ class ScanOwedTitleReads
         }
         if ($taken !== []) {
             $this->logger->verbose(sprintf(
-                'Reading %s from the media managers and the media servers, because Read Missing MediaInfo changed them after the scan that found them.',
+                NameMark::fromStars('Reading %s from the media managers and the media servers, because *Read Missing MediaInfo* changed them after the scan that found them.'),
                 CountFormatter::withNoun(count($taken), 'title', 'titles'),
             ), LogCategory::forClass(self::class));
         }

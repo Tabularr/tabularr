@@ -34,6 +34,15 @@ final class TrackRewriteFixtures
 
     public static function layout(string $name): ContainerLayout
     {
+        if (str_starts_with($name, 'mkv-dvb-ffprobe')) {
+            $result = ContainerLayout::fromFfprobeMatroskaJson(self::json($name));
+            if (!$result->isSuccess()) {
+                Assert::fail('The listing is not a layout: ' . $result->getMessage());
+            }
+
+            return $result->getValue();
+        }
+
         return self::parse(self::json($name), str_starts_with($name, 'mp4'));
     }
 

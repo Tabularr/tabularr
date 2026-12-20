@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 use App\Config\Model\MediaKind;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\TitleYear;
 
 /**
@@ -83,7 +84,7 @@ final readonly class CompareTitleRow
         return match (true) {
             $markedNotOn    => 'You marked it as not on ' . $lacks . '.',
             $namedId !== '' && $namedGone => 'Search ' . $lacks . ' for the title it was merged into rather than adding this title again. '
-                . $inManager . ' Search Match below changes only Tabularr\'s match.',
+                . $inManager . NameMark::fromStars(' *Search Match* below changes only Tabularr\'s match.'),
             $namedId !== '' => $namedBy . ' names ' . $lacks . ' ' . $namedId . ', so ' . $lacks . ' may list it under another name.',
             default         => 'A search of ' . $lacks . ' found nothing.',
         };

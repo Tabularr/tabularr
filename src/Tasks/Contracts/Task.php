@@ -371,5 +371,12 @@ class Task
         // kinds. See docs/TASK_ENGINE.md "Adjusting a staged output".
         /** @var StagedAdjustment|list<StagedAdjustment>|null */
         public readonly StagedAdjustment|array|null $stagedAdjustment = null,
+        // sharedOptionEarlierDefaults: each default this task had for a master option, by key, in
+        // the shape of an option's `earlier_defaults`, as `['include_extensions' => [['version' =>
+        // 1, 'value' => ['srt'], 'saved' => TaskOptionHistory::FOLLOW]]]`. It is for a task that
+        // changed its own default of a master option in `defaults`, because the master option
+        // itself kept its default, so the change is the task's to declare. See TaskOptionHistory.
+        /** @var array<string, list<array{version: int, value: mixed, saved: string}>> */
+        public readonly array              $sharedOptionEarlierDefaults = [],
     ) {}
 }

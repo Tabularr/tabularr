@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Files\MediaFileScopeRepository;
@@ -129,7 +130,7 @@ final class TrackRecipeV2CompilerAgreementTest extends TestCase
         $result = $this->resultPanel($skip);
 
         self::assertTrue($launch->isFailure(), 'A launch that every file skips is refused.');
-        self::assertStringContainsString('No audio track matches Tracks to Keep, so the file is skipped.', $launch->getMessage());
+        self::assertStringContainsString(NameMark::fromStars('No audio track matches *Tracks to Keep*, so the file is skipped.'), $launch->getMessage());
         self::assertTrue($preview->isSuccess(), $preview->getMessage());
         self::assertSame([], $preview->getValue()['plan']['entries']);
         self::assertTrue($result['skipped']);

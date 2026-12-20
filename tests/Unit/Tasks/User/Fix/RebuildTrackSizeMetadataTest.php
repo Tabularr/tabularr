@@ -8,6 +8,7 @@ use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
@@ -352,7 +353,7 @@ final class RebuildTrackSizeMetadataTest extends TestCase
     public static function reportCases(): iterable
     {
         yield 'unchanged' => ['unchanged', 'The track sizes are already right', false, false, false, false];
-        yield 'skip' => ['skip', 'Only an MKV is repaired in place. Turn on Rebuild File Container to repair this video', false, false, false, true];
+        yield 'skip' => ['skip', NameMark::fromStars('Only an MKV is repaired in place. Turn on *Rebuild File Container* to repair this video'), false, false, false, true];
         yield 'dry props' => ['dry props', 'Would rebuild the track sizes with mkvpropedit', false, false, true, false];
         yield 'dry remux' => ['dry remux', 'Would rebuild the track sizes by remuxing', false, false, true, false];
         yield 'changed props' => ['changed props', 'Rebuilt the track sizes with mkvpropedit', false, true, false, false];

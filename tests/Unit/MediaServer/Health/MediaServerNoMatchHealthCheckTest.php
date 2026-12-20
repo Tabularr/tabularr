@@ -18,6 +18,7 @@ use App\Core\Health\HealthSeverity;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Libraries\LibraryPathCache;
@@ -72,7 +73,7 @@ final class MediaServerNoMatchHealthCheckTest extends TestCase
         self::assertSame('Plex Main matched no files', $issues[0]->title);
         self::assertStringStartsWith('Plex Main lists its libraries, but none of its files matched', $issues[0]->message);
         self::assertStringContainsString('path mappings', $issues[0]->message);
-        self::assertStringContainsString('edit each of those library paths on the ' . SettingsPath::Libraries->value . ' page and uncheck the server under Media Servers.', $issues[0]->message);
+        self::assertStringContainsString('edit each of those library paths on the ' . NameMark::of(SettingsPath::Libraries->value) . NameMark::fromStars(' page and uncheck the server under *Media Servers*.'), $issues[0]->message);
         self::assertSame('/settings/connections', $issues[0]->actionUrl);
         self::assertTrue($issues[0]->dismissable);
         self::assertSame('plex_main', $issues[0]->fingerprint);

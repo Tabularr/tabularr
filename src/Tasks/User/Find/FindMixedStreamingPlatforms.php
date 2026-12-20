@@ -101,7 +101,7 @@ class FindMixedStreamingPlatforms extends AbstractSeasonValueFinder
     private const string MAJORITY = '{platform}, the most common streaming platform in the season';
 
     #[SkipReason(when: '*Ignore Unknown Streaming Platforms* is on and the file name gives no platform, so the season is compared without the file, which is listed as *Skipped*.')]
-    private const string IGNORED_UNKNOWN = 'No streaming platform in the filename, so Ignore Unknown Streaming Platforms leaves the file out of the comparison';
+    private const string IGNORED_UNKNOWN = 'No streaming platform in the filename, so *Ignore Unknown Streaming Platforms* leaves the file out of the comparison';
 
     public function __construct(
         Config          $config,

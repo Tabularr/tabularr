@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Core\Files\PathAnswerWait;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -69,7 +70,7 @@ final class MeasureFolderSizesSystemTaskTest extends TestCase
 
         self::assertTrue($result->isRuntimeFailure());
         self::assertSame('Report write refused.', $result->getMessage());
-        self::assertSame(['failed', 100, "Measuring the data folders failed, because Tabularr could not use a folder or a file it needs, so no folder size was updated. The run's Run Info names it.", null, 'error'], end($events));
+        self::assertSame(['failed', 100, NameMark::fromStars('Measuring the data folders failed, because Tabularr could not use a folder or a file it needs, so no folder size was updated. The run\'s *Run Info* names it.'), null, 'error'], end($events));
     }
 
     /** A trash folder on a share that does not answer is waited for, and the wait is the run's line. */

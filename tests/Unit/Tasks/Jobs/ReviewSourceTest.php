@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\Jobs;
 
 use App\Core\Utils\DateFormatter;
+use App\Core\Utils\NameMark;
 use App\Tasks\Jobs\ReviewSource;
 use PHPUnit\Framework\TestCase;
 
@@ -33,6 +34,6 @@ final class ReviewSourceTest extends TestCase
 
     public function testAHealthDismissalSaysSo(): void
     {
-        self::assertSame('Reviewed when the Health alert was dismissed', ReviewSource::Health->badgeTitle('2026-10-16 12:30:00', null));
+        self::assertSame(NameMark::fromStars('Reviewed when the *Health* alert was dismissed'), ReviewSource::Health->badgeTitle('2026-10-16 12:30:00', null));
     }
 }

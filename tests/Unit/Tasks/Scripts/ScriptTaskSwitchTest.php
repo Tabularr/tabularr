@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Scripts;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Scripts\ScriptTaskChangeNotifier;
@@ -23,7 +24,7 @@ final class ScriptTaskSwitchTest extends TestCase
 {
     use UsesScriptTaskDatabase;
 
-    private const string REFUSAL = 'Find Sample Files is a script task that is switched off. Switch it on in ' . SettingsPath::ScriptTasks->value . '.';
+    private const string REFUSAL = 'Find Sample Files is a script task that is switched off. Switch it on in ' . NameMark::OPEN . SettingsPath::ScriptTasks->value . NameMark::CLOSE . '.';
 
     protected function setUp(): void
     {

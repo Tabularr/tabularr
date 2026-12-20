@@ -13,6 +13,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
@@ -358,7 +359,7 @@ class LiveFileRegistrar
             return null;
         }
         if (TempDirectoryNames::isInsideOutputTemp($filePath)) {
-            $this->logger->verbose('Not registered, an output that waits in Staged Files: ' . LogText::path($filePath), LogCategory::forClass(self::class));
+            $this->logger->verbose(NameMark::fromStars('Not registered, an output that waits in *Staged Files*: ') . LogText::path($filePath), LogCategory::forClass(self::class));
             return null;
         }
 

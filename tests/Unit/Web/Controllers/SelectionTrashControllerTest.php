@@ -15,6 +15,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Files\MediaFileScopeRepository;
@@ -422,7 +423,7 @@ final class SelectionTrashControllerTest extends TestCase
             'remove_from_media_manager' => '1',
         ]));
 
-        self::assertSame('Check Confirm Removal to remove the titles from Sonarr.', $this->at('errorMessage'));
+        self::assertSame(NameMark::fromStars('Check *Confirm Removal* to remove the titles from Sonarr.'), $this->at('errorMessage'));
         self::assertSame('titles', $this->at('description', 'mode'));
         self::assertTrue($this->at('choices', 'remove_from_media_manager'));
     }

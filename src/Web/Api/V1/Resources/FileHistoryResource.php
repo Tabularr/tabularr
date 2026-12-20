@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Api\V1\Resources;
 
+use App\Core\Utils\NameMark;
 use App\Web\Api\V1\Http\Timestamp;
 use App\Web\Repositories\FileHistoryIdentities;
 
@@ -50,7 +51,7 @@ final class FileHistoryResource
                 'state'     => self::state($run['result_status']),
                 'fileId'    => $run['media_file_id'],
                 'newFileId' => $run['new_media_file_id'] > 0 ? $run['new_media_file_id'] : null,
-                'summary'   => $run['report_summary'] === '' ? null : $run['report_summary'],
+                'summary'   => $run['report_summary'] === '' ? null : NameMark::plain($run['report_summary']),
                 'ranAt'     => Timestamp::fromDb($run['created_at']),
             ], $history['task_rows']),
         ];

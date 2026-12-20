@@ -17,6 +17,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
 use App\Core\Utils\DateFormatterFactory;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\UnbrokenTimes;
@@ -92,8 +93,8 @@ final class ConnectionAvailabilityHealthCheckTest extends TestCase
 
         self::assertSame(
             UnbrokenTimes::in('The connection "Lab Bazarr" has been unavailable since 2026-10-11 14:32:05. Sonarr unreachable: HTTP 404. ')
-            . 'New Subtitles gets no provider or score for a subtitle Bazarr downloads, and Delete and Blacklist and '
-            . 'Ask Bazarr to Sync fail, until Bazarr answers again, and this clears when it does.',
+            . NameMark::fromStars('*New Subtitles* gets no provider or score for a subtitle Bazarr downloads, and *Delete and Blacklist* and ')
+            . NameMark::fromStars('*Ask* Bazarr to Sync fail, until Bazarr answers again, and this clears when it does.'),
             $this->check([$bazarr])->issues()[0]->message,
         );
     }
@@ -106,8 +107,8 @@ final class ConnectionAvailabilityHealthCheckTest extends TestCase
         }
 
         self::assertStringEndsWith(
-            'Syncs and updates that need "Lab Sonarr" fail until it is available again. New Subtitles gets no provider '
-            . 'or score for a subtitle Bazarr downloads, and Delete and Blacklist and Ask Bazarr to Sync fail, until '
+            NameMark::fromStars('Syncs and updates that need "Lab Sonarr" fail until it is available again. *New Subtitles* gets no provider ')
+            . NameMark::fromStars('or score for a subtitle Bazarr downloads, and *Delete and Blacklist* and *Ask* Bazarr to Sync fail, until ')
             . 'Bazarr answers again. This clears when every connection answers.',
             $this->check($connections)->issues()[0]->message,
         );

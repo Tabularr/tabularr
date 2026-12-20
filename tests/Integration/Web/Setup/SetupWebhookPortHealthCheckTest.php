@@ -6,6 +6,7 @@ namespace Tests\Integration\Web\Setup;
 
 use App\Config\Deployment\PortChangeNotice;
 use App\Connections\Registry\ConnectionRegistry;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Triggers\TriggerRepository;
 use App\Tasks\User\Subtitles\CleanSubtitleFiles;
@@ -56,7 +57,7 @@ final class SetupWebhookPortHealthCheckTest extends SettingsControllerFixture
         self::assertCount(1, $issues);
         self::assertSame(SetupWebhookPortHealthCheck::KEY, $issues[0]->key);
         self::assertSame('Webhooks may still call the old port', $issues[0]->title);
-        self::assertStringContainsString("Tabularr's port is now 7677, and the webhook that Setup's Automation step added to Sonarr may still call port 7676", $issues[0]->message);
+        self::assertStringContainsString(NameMark::fromStars('Tabularr\'s port is now 7677, and the webhook that *Setup*\'s Automation step added to Sonarr may still call port 7676'), $issues[0]->message);
         self::assertTrue($issues[0]->dismissable);
         self::assertSame('2026-12-01T12:00:00+00:00', $issues[0]->fingerprint, 'a later change shows again after a dismissal');
         self::assertSame(SetupWebhookPortMove::URL, $issues[0]->button?->url);
@@ -88,10 +89,10 @@ final class SetupWebhookPortHealthCheckTest extends SettingsControllerFixture
         $issues = $this->check()->issues();
 
         self::assertCount(1, $issues);
-        self::assertStringContainsString("the webhook that Setup's Automation step added to Sonarr may still call port 7676", $issues[0]->message);
+        self::assertStringContainsString(NameMark::fromStars('the webhook that *Setup*\'s Automation step added to Sonarr may still call port 7676'), $issues[0]->message);
         self::assertStringNotContainsString('Radarr', $issues[0]->message . $issues[0]->button?->detail . $issues[0]->button?->workingNote);
-        self::assertStringContainsString('Update Webhooks asks Sonarr and moves only the webhook Setup added to port 7677.', $issues[0]->message);
-        self::assertSame('Move the webhook Setup added to port 7677?', $issues[0]->button?->confirm);
+        self::assertStringContainsString(NameMark::fromStars('*Update Webhooks* asks Sonarr and moves only the webhook *Setup* added to port 7677.'), $issues[0]->message);
+        self::assertSame(NameMark::fromStars('Move the webhook *Setup* added to port 7677?'), $issues[0]->button?->confirm);
         self::assertStringContainsString('Tabularr asks Sonarr for the webhook', $issues[0]->button->detail);
         self::assertStringContainsString('Sonarr gets a new token for it, and every other webhook stays as it is.', $issues[0]->button->detail);
         self::assertSame(
@@ -131,9 +132,9 @@ final class SetupWebhookPortHealthCheckTest extends SettingsControllerFixture
 
         self::assertCount(1, $issues);
         self::assertSame(
-            "Tabularr's port is now 7677, and the webhook that Setup's Automation step added to Radarr may still call port 7676, where Tabularr no longer answers. "
-            . 'The connection to Radarr is turned off on ' . \App\Core\Utils\SettingsPath::Connections->value . ', so Tabularr does not ask Radarr. '
-            . 'Once the connection is turned on again, this item offers Update Webhooks, which moves the webhook to port 7677. '
+            NameMark::fromStars("Tabularr's port is now 7677, and the webhook that *Setup*'s Automation step added to Radarr may still call port 7676, where Tabularr no longer answers. ")
+            . 'The connection to Radarr is turned off on ' . NameMark::of(\App\Core\Utils\SettingsPath::Connections->value) . ', so Tabularr does not ask Radarr. '
+            . NameMark::fromStars('Once the connection is turned on again, this item offers *Update Webhooks*, which moves the webhook to port 7677. ')
             . 'If Tabularr no longer uses Radarr, removing its connection there ends this item.',
             $issues[0]->message,
         );

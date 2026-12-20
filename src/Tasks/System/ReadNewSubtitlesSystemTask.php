@@ -11,6 +11,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertRepository;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleReads;
@@ -88,7 +89,7 @@ final readonly class ReadNewSubtitlesSystemTask implements ExecutableTask
     public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
     {
         if ($this->runOptions->isDryRun()) {
-            return Result::dryRunNoOp('Read New Subtitles reads nothing during a dry run.');
+            return Result::dryRunNoOp(NameMark::fromStars('*Read New Subtitles* reads nothing during a dry run.'));
         }
         $rulesKey = $this->facts->rulesKey();
         $this->alerts->forgetStale($rulesKey)->log($this->resultHandler, __METHOD__);
@@ -140,7 +141,7 @@ final readonly class ReadNewSubtitlesSystemTask implements ExecutableTask
 
         $counts = CountFormatter::withNoun($read, 'new subtitle', 'new subtitles');
         if ($stopped === 'canceled') {
-            return Result::noOp('Read New Subtitles was canceled after ' . $counts . '. The next run reads the rest.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+            return Result::noOp(NameMark::fromStars('*Read New Subtitles* was canceled after ') . $counts . '. The next run reads the rest.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
         // The subtitles read are the run's count, which the results bar shows, so the line says only
         // what else happened: a pause, the VobSub languages named, and the files that did not open.

@@ -9,6 +9,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\FailureCause;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
+use App\Core\Utils\NameMark;
 use App\Tools\Provisioning\DownloadFailure;
 use App\Tools\Provisioning\OcrModelCatalog;
 use App\Tools\Provisioning\OcrModelInstaller;
@@ -87,7 +88,7 @@ final class OcrModelsTest extends TestCase
 
         self::assertTrue($installed->isFailure());
         self::assertSame(
-            'The downloaded English model is not the file Tabularr expects, so it was not kept. Press Install again, and if the same happens, the model has changed where Tabularr downloads it.',
+            NameMark::fromStars('The downloaded English model is not the file Tabularr expects, so it was not kept. Press *Install* again, and if the same happens, the model has changed where Tabularr downloads it.'),
             $installed->getMessage(),
         );
         self::assertFileDoesNotExist(OcrModels::directory() . '/eng.traineddata');
@@ -103,7 +104,7 @@ final class OcrModelsTest extends TestCase
 
         self::assertTrue($installed->isFailure());
         self::assertSame(
-            'The downloaded English model is 7 bytes, and Tabularr expects 19, so it was not kept. The download may have stopped early, so press Install again.',
+            NameMark::fromStars('The downloaded English model is 7 bytes, and Tabularr expects 19, so it was not kept. The download may have stopped early, so press *Install* again.'),
             $installed->getMessage(),
         );
         self::assertSame([], $models->installedCodes());
@@ -125,7 +126,7 @@ final class OcrModelsTest extends TestCase
 
         self::assertTrue($installed->isFailure());
         self::assertSame(
-            'The Spanish model was not downloaded, because the download server cannot be reached. Check that this computer reaches the internet, then press Install again.',
+            NameMark::fromStars('The Spanish model was not downloaded, because the download server cannot be reached. Check that this computer reaches the internet, then press *Install* again.'),
             $installed->getMessage(),
         );
         self::assertSame(FailureCause::Internet, $installed->getFailureReason());
@@ -151,7 +152,7 @@ final class OcrModelsTest extends TestCase
         self::assertTrue($installed->isFailure());
         self::assertSame(
             'The Spanish model was not downloaded, because the certificate of the download server could not be checked. '
-            . 'Update the list of certificate authorities on this computer, then press Install again.',
+            . 'Update the list of certificate authorities on this computer, then press ' . NameMark::of('Install') . ' again.',
             $installed->getMessage(),
         );
         self::assertSame(DownloadFailure::CertificateNotChecked, $installed->getFailureReason());
@@ -168,7 +169,7 @@ final class OcrModelsTest extends TestCase
 
         self::assertTrue($installed->isFileSystemFailure());
         self::assertSame(
-            'The English model was downloaded, but Tabularr could not put it in ' . LogText::path(OcrModels::directory()) . ', so it was not installed. Check that the account Tabularr runs as can write to that folder, then press Install again.',
+            'The English model was downloaded, but Tabularr could not put it in ' . LogText::path(OcrModels::directory()) . ', so it was not installed. Check that the account Tabularr runs as can write to that folder, then press ' . NameMark::of('Install') . ' again.',
             $installed->getMessage(),
         );
     }
@@ -184,7 +185,7 @@ final class OcrModelsTest extends TestCase
 
         self::assertTrue($installed->isFileSystemFailure());
         self::assertSame(
-            'Tabularr could not create the folder ' . LogText::path(OcrModels::directory()) . ' for the models, so nothing was downloaded. Check that the account Tabularr runs as can write to its data folder, then press Install again.',
+            'Tabularr could not create the folder ' . LogText::path(OcrModels::directory()) . ' for the models, so nothing was downloaded. Check that the account Tabularr runs as can write to its data folder, then press ' . NameMark::of('Install') . ' again.',
             $installed->getMessage(),
         );
     }

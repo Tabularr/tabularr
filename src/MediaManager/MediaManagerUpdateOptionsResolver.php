@@ -6,6 +6,7 @@ namespace App\MediaManager;
 
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypeCatalog;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\SettingsPath;
 use App\Library\Paths\TitlePathResolver;
@@ -211,7 +212,7 @@ final class MediaManagerUpdateOptionsResolver
         }
 
         if ($types === [] && $optedOut !== '') {
-            return $unavailable($optedOut . ' has Scan Requests set to Off (' . SettingsPath::Connections->value . ').');
+            return $unavailable($optedOut . NameMark::fromStars(' has *Scan Requests* set to *Off* (') . NameMark::of(SettingsPath::Connections->value) . ').');
         }
         if ($types === []) {
             return $unavailable('This selection has no path to match against a media manager root folder.');

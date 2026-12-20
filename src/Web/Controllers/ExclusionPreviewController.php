@@ -6,6 +6,7 @@ namespace App\Web\Controllers;
 
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Exclusions\ExcludedFileCountRepository;
 use App\Library\Exclusions\ScanExclusionPolicy;
@@ -79,7 +80,7 @@ final class ExclusionPreviewController
         return $this->answer(
             $this->policyFactory->withExtensionGroup($name, $extensions),
             'Save Extension Group',
-            'With this list, the rules under Indexing Scope take ',
+            NameMark::fromStars('With this list, the rules under *Indexing Scope* take '),
             $rules,
         );
     }
@@ -102,8 +103,8 @@ final class ExclusionPreviewController
             $this->policyFactory->withoutExtensionGroup($name),
             '',
             array_key_exists($name, ExtensionGroupDefaults::BUILT_IN_GROUPS)
-                ? 'With the built-in list, the rules under Indexing Scope take '
-                : 'Without the group, the rules under Indexing Scope take ',
+                ? NameMark::fromStars('With the built-in list, the rules under *Indexing Scope* take ')
+                : NameMark::fromStars('Without the group, the rules under *Indexing Scope* take '),
             $rules,
         );
     }
@@ -151,7 +152,7 @@ final class ExclusionPreviewController
             }
             $named = $this->usageFinder->titleTagRulesNaming($group)->log($this->resultHandler, __METHOD__);
             if ($named->isFailure()) {
-                return ApiResponder::error('The Auto Tagging rules that name the group could not be read.', 500, 'exclusion_preview_failed');
+                return ApiResponder::error(NameMark::fromStars('The *Auto Tagging* rules that name the group could not be read.'), 500, 'exclusion_preview_failed');
             }
             $names = $named->getValue();
             if ($names === []) {
@@ -166,7 +167,7 @@ final class ExclusionPreviewController
                     ? self::rulesWords($names, '@' . $group) . ' ' . (count($names) === 1
                         ? 'leaves every title it looks at undecided until you change the extensions in its sentence'
                         : 'leave every title they look at undecided until you change the extensions in their sentences')
-                        . ' on the Title Tags page in Settings.'
+                        . NameMark::fromStars(' on the *Title Tags* page in *Settings*.')
                     : self::rulesWords($names, '@' . $group) . ' ' . (count($names) === 1 ? 'no longer looks' : 'no longer look')
                         . ' at files with the ' . CountFormatter::noun(count($dropped), 'extension ', 'extensions ') . self::listed($dropped) . '.',
                 'lead'     => $deleted ? 'Without the group' : $lead,
@@ -186,8 +187,8 @@ final class ExclusionPreviewController
         $quoted = array_map(static fn(string $name): string => '“' . $name . '”', $names);
 
         return count($names) === 1
-            ? 'the Auto Tagging rule ' . $quoted[0] . ', which names ' . $group . ','
-            : 'the Auto Tagging rules ' . self::listed($quoted) . ', which name ' . $group . ',';
+            ? NameMark::fromStars('the *Auto Tagging* rule ') . $quoted[0] . ', which names ' . $group . ','
+            : NameMark::fromStars('the *Auto Tagging* rules ') . self::listed($quoted) . ', which name ' . $group . ',';
     }
 
     /** @param list<string> $items */
@@ -211,8 +212,8 @@ final class ExclusionPreviewController
             'message'   => $rules['lead'] . ', ' . $rules['sentence'],
             'detail'    => $rules['deleted']
                 ? 'The tags ' . ($one ? 'this rule' : 'these rules') . ' gave stay on their titles while the titles are undecided.'
-                : 'A rule set to Maintain takes its tag off a title whose files it no longer looks at, at the next Sync Title Tags run.',
-            'listLabel' => ($one ? 'The Auto Tagging rule that names ' : 'The Auto Tagging rules that name ') . $rules['group'] . ':',
+                : NameMark::fromStars('A rule set to Maintain takes its tag off a title whose files it no longer looks at, at the next *Sync Title Tags* run.'),
+            'listLabel' => ($one ? NameMark::fromStars('The *Auto Tagging* rule that names ') : NameMark::fromStars('The *Auto Tagging* rules that name ')) . $rules['group'] . ':',
             'list'      => $rules['names'],
             'variant'   => 'warning',
             'okLabel'   => 'Save',

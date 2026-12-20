@@ -27,9 +27,9 @@ use App\MediaInfo\Models\MediaInfoText;
 final readonly class SubtitleInventoryService
 {
     /** Titles that mark a track for the hearing impaired when its flag is not stored. */
-    private const string HEARING_IMPAIRED_TITLE = '/\b(?:sdh|cc|hi|hearing[ -]impaired)\b/i';
+    public const string HEARING_IMPAIRED_TITLE = '/\b(?:sdh|cc|hi|hearing[ -]impaired)\b/i';
 
-    private const string COMMENTARY_TITLE = '/\bcomment(?:ary|aire|ario|ar)?\b/i';
+    public const string COMMENTARY_TITLE = '/\bcomment(?:ary|aire|ario|ar)?\b/i';
 
     public function __construct(
         private SubtitleInventoryRepository $repository,
@@ -43,6 +43,7 @@ final readonly class SubtitleInventoryService
         private LoggerInterface $logger,
         private VobSubLanguages $vobSubLanguages,
         private WaitingSubtitleFiles $waitingFiles,
+        private WaitingVideoTracks $waitingTracks,
     ) {}
 
     /**
@@ -160,6 +161,7 @@ final readonly class SubtitleInventoryService
         }
 
         $waiting = $this->waitingFiles->forVideos($ids);
+        $waitingTracks = $this->waitingTracks->forVideos($ids);
         $videos = [];
         foreach ($rows as $row) {
             $videos[] = $this->factory->video(
@@ -168,7 +170,7 @@ final readonly class SubtitleInventoryService
                 episodes: $identity[$row->id]['episodes'],
                 entryTitle: $identity[$row->id]['name'],
                 runtimeSeconds: $runtimes->getValue()[$row->id] ?? null,
-                sources: [...self::sortedExternals($externals[$row->id] ?? []), ...$this->waiting($row, $waiting[$row->id] ?? []), ...$this->embedded($row, $tracks->getValue()[$row->id] ?? [])],
+                sources: [...self::sortedExternals($externals[$row->id] ?? []), ...$this->waiting($row, $waiting[$row->id] ?? []), ...array_map($this->factory->waitingTrack(...), $waitingTracks[$row->id] ?? []), ...$this->embedded($row, $tracks->getValue()[$row->id] ?? [])],
                 videoListed: in_array($row->folder(), $unlisted, true) ? null : isset($listedKeys[PathNormalizer::onDiskKey($row->filePath)]),
             );
         }

@@ -14,6 +14,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MediaServer\WatchHistory\UnreadWatchAccount;
@@ -141,7 +142,7 @@ final class PlexmatchWatchHistory
         }
         $restored = $this->restorer->restore($save->limitedTo([$seriesId]), $connection, new WatchRestoreRequest(titleIds: [$titleId], exact: true))->log($this->resultHandler, __METHOD__);
         if ($restored->isFailure()) {
-            return 'Watch history was saved and could not be put back. ' . ReaderMessage::of($restored) . ' Restore Watch History puts it back.';
+            return 'Watch history was saved and could not be put back. ' . ReaderMessage::of($restored) . NameMark::fromStars(' *Restore Watch History* puts it back.');
         }
 
         return self::sentence($restored->getValue());
@@ -157,7 +158,7 @@ final class PlexmatchWatchHistory
         }
         $left = $report->total('failed') + $report->total('not_found') + $report->total('outside');
         if ($left > 0) {
-            $sentences[] = sprintf('%s not put back. The save is listed in ' . SettingsPath::Backups->value . '.', CountFormatter::withNoun($left, 'mark was', 'marks were'));
+            $sentences[] = sprintf('%s not put back. The save is listed in ' . NameMark::of(SettingsPath::Backups->value) . '.', CountFormatter::withNoun($left, 'mark was', 'marks were'));
         }
         foreach ($report->unread() as $account) {
             $sentences[] = $account->name . ' was left out. ' . $account->reason;

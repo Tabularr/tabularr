@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Presenters;
 
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagVerdict;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertKind;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleReason;
@@ -195,15 +196,15 @@ final class NewSubtitleAlertsTest extends TestCase
         ))->alerts[0];
 
         $long = $byLabel['Long lines'];
-        self::assertStringContainsString('. Fix in Edit Subtitles wraps them when Wrap Long Lines is on.', $long->sentence);
+        self::assertStringContainsString(NameMark::fromStars('. Fix in Edit Subtitles wraps them when *Wrap Long Lines* is on.'), $long->sentence);
         self::assertTrue(str_ends_with($long->sentence, ' ' . self::comparison(0)->sentence()), 'The comparison\'s sentence closes the row\'s sentence.');
         self::assertSame(str_replace('Fix in Edit Subtitles wraps', 'Fix wraps', $long->sentence), $long->sentenceInEditSubtitles());
         self::assertSame(
-            '1 cue holds a text error, such as a character that a wrong encoding broke, a letter that OCR misread, an escape code, or the timing line of another cue, as in "Fish and chips.". Fix in Edit Subtitles repairs it when Repair Text Errors and Subtitle Cleaning are on.',
+            NameMark::fromStars('1 cue holds a text error, such as a character that a wrong encoding broke, a letter that OCR misread, an escape code, or the timing line of another cue, as in "Fish and chips.". Fix in Edit Subtitles repairs it when *Repair Text Errors* and *Subtitle Cleaning* are on.'),
             $byLabel['Text errors']->sentence,
         );
         self::assertSame(
-            '1 cue holds a text error, such as a character that a wrong encoding broke, a letter that OCR misread, an escape code, or the timing line of another cue, as in "Fish and chips.". Fix repairs it when Repair Text Errors and Subtitle Cleaning are on.',
+            NameMark::fromStars('1 cue holds a text error, such as a character that a wrong encoding broke, a letter that OCR misread, an escape code, or the timing line of another cue, as in "Fish and chips.". Fix repairs it when *Repair Text Errors* and *Subtitle Cleaning* are on.'),
             $byLabel['Text errors']->sentenceInEditSubtitles(),
         );
         self::assertSame('May be forced', $forced->label);
@@ -219,7 +220,7 @@ final class NewSubtitleAlertsTest extends TestCase
         $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, SubtitleRowFacts::describe($content, self::EPISODE_MS, 23.976, language: SubtitleTextLanguages::english()), self::inSync());
 
         self::assertSame(
-            [['Long lines', '3 cues hold a line that is longer than the wrap length as Fix measures it, leaving out brackets, quotation marks, and music notes, such as "A line that runs on and on.". Fix in Edit Subtitles wraps them when Wrap Long Lines is on.', BadgeTone::Info, null]],
+            [['Long lines', NameMark::fromStars('3 cues hold a line that is longer than the wrap length as Fix measures it, leaving out brackets, quotation marks, and music notes, such as "A line that runs on and on.". Fix in Edit Subtitles wraps them when *Wrap Long Lines* is on.'), BadgeTone::Info, null]],
             self::shown($alerts),
         );
     }
@@ -380,7 +381,7 @@ final class NewSubtitleAlertsTest extends TestCase
 
         self::assertSame([[
             'No sync found',
-            'Tabularr found no sync it can trust, because the audio lines the subtitle up in parts that cross one another, so 26,421 of its 28,193 lines would start before lines that come earlier in the subtitle. It moved no line, and you can still move the lines yourself with Basic Sync.',
+            NameMark::fromStars('Tabularr found no sync it can trust, because the audio lines the subtitle up in parts that cross one another, so 26,421 of its 28,193 lines would start before lines that come earlier in the subtitle. It moved no line, and you can still move the lines yourself with *Basic Sync*.'),
             BadgeTone::Neutral,
             null,
         ]], self::shown($alerts));
@@ -395,7 +396,7 @@ final class NewSubtitleAlertsTest extends TestCase
      */
     public function testTheGreenCheckSaysSyncToAudioLeavesLinesLessThanAQuarterOfASecondEarly(): void
     {
-        $leaves = 'Sync to Audio leaves lines less than a quarter of a second early as they are.';
+        $leaves = NameMark::fromStars('*Sync to Audio* leaves lines less than a quarter of a second early as they are.');
         $inSync = NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(self::EPISODE_MS, 0), self::inSync());
         self::assertTrue($inSync->isQuiet());
         self::assertStringEndsWith($leaves, $inSync->measured);
@@ -410,7 +411,7 @@ final class NewSubtitleAlertsTest extends TestCase
     {
         $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(2_522_000, 0), SpeechCheckExamples::refused());
 
-        self::assertSame([['No sync found', 'Tabularr found no place in the audio to move the lines to, because the audio does not line the subtitle up clearly. It moved no line, and you can still move the lines yourself with Basic Sync.', BadgeTone::Neutral, null]], self::shown($alerts));
+        self::assertSame([['No sync found', NameMark::fromStars('Tabularr found no place in the audio to move the lines to, because the audio does not line the subtitle up clearly. It moved no line, and you can still move the lines yourself with *Basic Sync*.'), BadgeTone::Neutral, null]], self::shown($alerts));
         self::assertSame(SubtitleAction::SpeechSync, $alerts->alerts[0]->step);
         self::assertFalse($alerts->isQuiet());
         self::assertSame([NewSubtitleAlertKind::Speech], NewSubtitleAlertKind::fromMask($alerts->kinds));
@@ -496,8 +497,8 @@ final class NewSubtitleAlertsTest extends TestCase
     public function testARowTheAudioHasNotCheckedShowsTheLabelAndNoGreenCheck(): void
     {
         $sentences = [
-            'asked' => 'Tabularr checks a subtitle against the audio when you ask, because Check New Subtitles Against the Audio is When Asked.',
-            'off' => 'Tabularr does not check new subtitles against the audio, because Check New Subtitles Against the Audio is Off.',
+            'asked' => NameMark::fromStars('Tabularr checks a subtitle against the audio when you ask, because *Check New Subtitles Against the Audio* is When Asked.'),
+            'off' => NameMark::fromStars('Tabularr does not check new subtitles against the audio, because *Check New Subtitles Against the Audio* is *Off*.'),
             'every' => 'Tabularr has not checked this subtitle against the audio yet, and checks it in the background.',
         ];
         foreach ($sentences as $setting => $sentence) {

@@ -16,6 +16,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Streaming\MatroskaKeyframeFrames;
@@ -55,7 +56,7 @@ use App\Tasks\Facts\LiveFileQuery;
     writesFiles  : false,
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
-    description  : 'Lists HEVC MKV files whose stream in Plex Web skips parts of the video in Chrome, Edge, and Brave more times than the Stream Skip Limit allows.',
+    description  : 'Lists HEVC MKV files whose stream in Plex Web skips parts of the video in Chrome, Edge, and Brave more times than the ' . NameMark::OPEN . 'Stream Skip Limit' . NameMark::CLOSE . ' allows.',
     icon         : 'fa-forward',
     category     : 'check',
     defaults     : [

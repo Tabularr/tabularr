@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Confirm;
 
+use App\Core\Utils\NameMark;
+
 /** What Delete Runs takes, as its dialog lists it. */
 enum DeletedRun implements Consequence
 {
@@ -17,12 +19,12 @@ enum DeletedRun implements Consequence
     public function text(): string
     {
         return match ($this) {
-            self::Run => 'The runs, from the Tasks page and every report of past runs, and the file each Export Table View as CSV run saved',
-            self::FileResults => 'Their result for each file, and with it Undo Rename',
+            self::Run => NameMark::fromStars('The runs, from the *Tasks* page and every report of past runs, and the file each *Export Table View as CSV* run saved'),
+            self::FileResults => NameMark::fromStars('Their result for each file, and with it *Undo Rename*'),
             self::Log => 'Their logs',
             self::Settings => 'The options and presets they ran with',
-            self::Links => 'The link to them from file history, Title History, schedules, and other runs',
-            self::Locks => 'Undo Lock of what they locked in Plex, which stays locked',
+            self::Links => NameMark::fromStars('The link to them from file history, *Title History*, schedules, and other runs'),
+            self::Locks => NameMark::fromStars('*Undo Lock* of what they locked in Plex, which stays locked'),
         };
     }
 
@@ -30,7 +32,7 @@ enum DeletedRun implements Consequence
     {
         return match ($this) {
             self::Run => ['jobs'],
-            self::FileResults => ['runtime.job_data_groups', 'runtime.job_listed_files', 'runtime.job_file_reasons', 'runtime.job_files'],
+            self::FileResults => ['runtime.job_data_groups', 'runtime.job_data_group_items', 'runtime.job_listed_files', 'runtime.job_file_reasons', 'runtime.job_files'],
             self::Log => ['runtime.job_logs'],
             self::Settings => ['job_preset_snapshots', 'job_settings'],
             self::Locks => ['mediaserver_field_locks.job_id'],

@@ -12,6 +12,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\ScriptTaskApi;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ProcessUtils;
 use App\Core\Utils\ResultHandler;
@@ -294,8 +295,8 @@ class OutputTempPathProvider
             // install would put the people who never opened this setting back on the
             // cross-device path without telling them.
             return Result::invalidArgumentFailure(
-                'Working File Location is Custom Folder, and Temp Folder is empty. Choose a Temp Folder in '
-                . SettingsPath::Tasks->value . ', or set Working File Location back to Beside the File.',
+                NameMark::fromStars('*Working File Location* is *Custom Folder*, and *Temp Folder* is empty. Choose a *Temp Folder* in ')
+                . NameMark::of(SettingsPath::Tasks->value) . NameMark::fromStars(', or set *Working File Location* back to *Beside the File*.'),
                 LogLevel::Error,
             )->withCategory(LogCategory::forClass(self::class));
         }
@@ -310,7 +311,7 @@ class OutputTempPathProvider
         if ($detail !== null) {
             return Result::fileSystemFailure(sprintf(
                 'The working folder cannot be written: %s%s A task that produces a file has '
-                . 'nowhere to put it. %s, or set a different folder in ' . SettingsPath::Tasks->value . '.',
+                . 'nowhere to put it. %s, or set a different folder in ' . NameMark::of(SettingsPath::Tasks->value) . '.',
                 $custom,
                 $detail === '' ? '.' : '. ' . $detail . '.',
                 FolderWriteAdvice::forDetail($detail),

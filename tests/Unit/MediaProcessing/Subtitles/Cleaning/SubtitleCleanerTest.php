@@ -17,6 +17,7 @@ use App\Core\Models\ResultSubtype;
 use App\Core\Utils\DisplayUtils;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SubtitleLanguageFromName;
 use App\MediaProcessing\Subtitles\Cleaning\CleanFailure;
@@ -202,7 +203,7 @@ final class SubtitleCleanerTest extends TestCase
 
         self::assertTrue($result->isNoOp());
         self::assertSame(
-            'Show S01E01.hr.srt: skipped, this subtitle is Croatian and its language is outside Subtitle Languages to Clean.',
+            NameMark::fromStars('Show S01E01.hr.srt: skipped, this subtitle is Croatian and its language is outside *Subtitle Languages to Clean*.'),
             $result->getMessage(),
         );
         self::assertSame(
@@ -221,7 +222,7 @@ final class SubtitleCleanerTest extends TestCase
 
         self::assertTrue($result->isNoOp());
         self::assertSame(
-            'Show S01E01.enm.srt: skipped, this subtitle is Middle English and its language is outside Subtitle Languages to Clean.',
+            NameMark::fromStars('Show S01E01.enm.srt: skipped, this subtitle is Middle English and its language is outside *Subtitle Languages to Clean*.'),
             $result->getMessage(),
         );
     }

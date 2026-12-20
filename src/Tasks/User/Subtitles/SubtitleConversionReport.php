@@ -13,8 +13,8 @@ use App\MediaProcessing\Subtitles\Conversion\TrackLeftReason;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
-use App\Tasks\Batch\Results\SubtitleOutput;
-use App\Tasks\Batch\Results\SubtitleOutputName;
+use App\Tasks\Batch\Results\SkipNote;
+use App\Tasks\Batch\Results\TaskSkip;
 
 /**
  * What a subtitle conversion did to a video, for the task monitor: "Converted 2 ASS
@@ -22,7 +22,7 @@ use App\Tasks\Batch\Results\SubtitleOutputName;
  * track left as it was under the reason.
  *
  * A dry run words the same report as what a real run would do. A task words a video the
- * workflow left as it was from {@see firstLeft()} and {@see leftDetails()}.
+ * workflow left as it was from {@see leftNotes()}.
  */
 final class SubtitleConversionReport
 {
@@ -78,14 +78,7 @@ final class SubtitleConversionReport
         if ($outcome->converted !== []) {
             $report = $report->withDetail(FileReportDetail::tags($dryRun ? 'Would convert from' : 'Converted from', self::tags($outcome->converted), FileReportTagTone::Changed));
         }
-        $outputs = array_map(static fn(array $added): SubtitleOutput => new SubtitleOutput(
-            $added['ordinal'],
-            SubtitleOutputName::of($added['ordinal'], $added['name']),
-            $added['sourceOrdinal'],
-            $added['sourceFormat'],
-        ), $outcome->addedTracks);
-
-        return self::withLeftTags($report, $outcome)->withSubtitleOutputs($outputs);
+        return self::withLeftTags($report, $outcome);
     }
 
     /**
@@ -143,6 +136,27 @@ final class SubtitleConversionReport
         }
 
         return $details;
+    }
+
+    /**
+     * One note for each cause the workflow left tracks for, in the report's order. The note's cause
+     * is the task's reason for that many tracks and carries their tags, and its line is the same
+     * tags, so {@see TaskSkip::fromNotes()} heads the report with the cause where every track gives
+     * the same one, and counts the causes where they differ with a row of tags for each.
+     *
+     * @param \Closure(TrackLeftReason, int): TaskSkip $cause the task's reason for this many tracks left for this cause
+     * @return list<SkipNote>
+     */
+    public static function leftNotes(SubtitleConversionOutcome $outcome, \Closure $cause): array
+    {
+        $notes = [];
+        foreach (self::leftByReason($outcome) as $reason => $tracks) {
+            $left = TrackLeftReason::from($reason);
+            $tags = FileReportDetail::tags(self::reasonLabel($left), self::tags($tracks), FileReportTagTone::Kept);
+            $notes[] = new SkipNote($cause($left, count($tracks))->withDetail($tags), $tags);
+        }
+
+        return $notes;
     }
 
     private static function withLeftTags(FileReport $report, SubtitleConversionOutcome $outcome): FileReport

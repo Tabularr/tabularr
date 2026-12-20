@@ -137,7 +137,7 @@ class FindInterlacedVideos extends AbstractBatchProcessor implements ClosingNote
     private const string PROGRESSIVE_FORMAT = '{format} has no interlaced form, so the video is progressive';
 
     #[SkipReason(when: '*Include Mixed Videos* is off, and MediaInfo reads the main video stream as mixed, partly interlaced and partly progressive.')]
-    private const string MIXED_LEFT_OUT = 'The video is mixed, and Include Mixed Videos is off';
+    private const string MIXED_LEFT_OUT = 'The video is mixed, and *Include Mixed Videos* is off';
 
     #[SkipReason(when: 'MediaInfo gave the main video stream no scan type, so nobody knows whether it is interlaced. MediaInfo gives an HEVC video none, an HEVC that is coded as interlaced fields included.', blocked: true)]
     private const string NO_SCAN_TYPE = 'MediaInfo gives the video no scan type';

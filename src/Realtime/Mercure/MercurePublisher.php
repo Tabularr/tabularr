@@ -7,6 +7,7 @@ namespace App\Realtime\Mercure;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Realtime\Mercure\Events\FileStatusEvent;
 use App\Realtime\Mercure\Events\MediaInfoReadEvent;
 use App\Realtime\Mercure\Events\NotificationDeliveredEvent;
@@ -278,7 +279,7 @@ class MercurePublisher
         // One presence check covers the whole burst. With no Media Table listening, none
         // of the chunks are published.
         if (!$this->presence->shouldPublish(MercureTopics::mediaRows(), PresenceTopicClass::Browser, PresencePolicy::FailOpen)) {
-            return Result::noOp('Suppressed add_remove_many (no Media Table).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return Result::noOp(NameMark::fromStars('Suppressed add_remove_many (no *Media Table*).'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
         // Every chunk is best-effort and RowMutationPublisher logs each Result. The last
@@ -307,7 +308,7 @@ class MercurePublisher
     public function publishRowMutation(RowMutationEvent $event): Result
     {
         if (!$this->presence->shouldPublish(MercureTopics::mediaRows(), PresenceTopicClass::Browser, PresencePolicy::FailOpen)) {
-            return Result::noOp('Suppressed row mutation (no Media Table).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return Result::noOp(NameMark::fromStars('Suppressed row mutation (no *Media Table*).'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
         return $this->rowMutationPublisher->publish($event, MercureTopics::mediaRows());

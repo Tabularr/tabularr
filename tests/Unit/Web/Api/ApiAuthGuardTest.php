@@ -17,6 +17,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Web\Api\ApiAuthGuard;
 use App\Web\Http\Request;
@@ -525,7 +526,7 @@ final class ApiAuthGuardTest extends TestCase
             "Of the refused calls, 6 asked for Tabularr's API, 3 asked for the address that Bazarr's Test button calls, "
             . 'and 1 asked for the address of a trigger of this Tabularr. '
             . 'A program at that address calls the API with a token that is invalid, revoked, or expired, '
-            . "so give it a token from the API Tokens section of Settings\u{00A0}→\u{00A0}Security.",
+            . 'so give it a token from the ' . NameMark::of('API Tokens') . ' section of ' . NameMark::of("Settings\u{00A0}→\u{00A0}Security") . '.',
             $this->warnings[0],
         );
     }

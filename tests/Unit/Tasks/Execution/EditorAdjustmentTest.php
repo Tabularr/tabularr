@@ -6,7 +6,9 @@ namespace Tests\Unit\Tasks\Execution;
 
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Inventory\SourceFingerprint;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService;
+use App\MediaProcessing\Subtitles\Inventory\WaitingVideoTrack;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Execution\EditDryRunOptions;
@@ -25,6 +27,7 @@ use App\Tasks\User\Subtitles\FixSubtitleFiles;
 use App\Tasks\User\Subtitles\SyncSubtitleFiles;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
+use Tests\Support\Subtitles\WaitingTracks;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
@@ -120,6 +123,23 @@ final class EditorAdjustmentTest extends TestCase
         self::assertSame('The run that staged this file, task run #3, is no longer recorded, so its options are not known.', $result->getMessage());
     }
 
+    /**
+     * A track a run wrote into a copy that waits in Staged Files opens Edit Subtitles at the Edit
+     * step with that track alone checked, on its video, and the Apply replaces no staged output,
+     * because it writes into the copy. A track the copy does not list, or a row that is gone, says why.
+     */
+    public function testATrackOfAWaitingCopyOpensAtTheEditStepOnItself(): void
+    {
+        $copy = '/tv/Show/Season 01/.tmp/Show S01E01.mkv';
+        $track = new WaitingVideoTrack(4, 40, '/tv/Show/Season 01/Show S01E01.mkv', $copy, 2, 'Signs', 'eng', 'en', 'ass', false, false, new SourceFingerprint(10, 1));
+        $adjustment = $this->adjustment($this->row(FixSubtitleFiles::class, '/tv/Show/Season 01/Show S01E01.mkv'), [], tracks: [$track]);
+
+        $opening = self::assertSucceeded($adjustment->forStagedTrack(4, 2));
+
+        self::assertSame(['edit', [40], ['staged:40:4:track:2'], [], '', false], [$opening['step'], $opening['video_ids'], $opening['opened_keys'], $opening['options'], $opening['folder'], $opening['replaces']]);
+        self::assertSame("This track is no longer in the copy that waits in \u{2061}Staged Files\u{2062}.", $adjustment->forStagedTrack(4, 3)->getMessage());
+    }
+
     /** @param class-string $task */
     private function row(string $task, string $source): StagedOutput
     {
@@ -130,8 +150,9 @@ final class EditorAdjustmentTest extends TestCase
      * @param array<string, mixed>|null $options the staging run's options, or null when the run is gone
      * @param array<string, mixed> $plan the staging run's plan
      * @param array{ids: list<int>, unmatched: int} $presets the Edit Tracks presets of the run
+     * @param list<WaitingVideoTrack> $tracks the tracks of copies that wait in Staged Files
      */
-    private function adjustment(StagedOutput $row, ?array $options, array $plan = [], array $presets = ['ids' => [], 'unmatched' => 0]): EditorAdjustment
+    private function adjustment(StagedOutput $row, ?array $options, array $plan = [], array $presets = ['ids' => [], 'unmatched' => 0], array $tracks = []): EditorAdjustment
     {
         $staged = self::createStub(StagedOutputRepository::class);
         $staged->method('find')->willReturn(Result::successWithNullableObject($row, StagedOutput::class));
@@ -150,6 +171,6 @@ final class EditorAdjustmentTest extends TestCase
         // reads the library database, is never asked here.
         $inventory = new \ReflectionClass(SubtitleInventoryService::class)->newInstanceWithoutConstructor();
 
-        return new EditorAdjustment($staged, $jobs, new TaskRegistry(), $inventory, $dryRunOptions, self::createStub(ResultHandler::class));
+        return new EditorAdjustment($staged, $jobs, new TaskRegistry(), $inventory, $dryRunOptions, self::createStub(ResultHandler::class), new WaitingTracks($tracks));
     }
 }

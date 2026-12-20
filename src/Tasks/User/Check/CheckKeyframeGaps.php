@@ -13,6 +13,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Streaming\MatroskaKeyframeFrames;
@@ -45,7 +46,7 @@ use App\Tasks\Execution\TaskRunOptions;
     writesFiles  : false,
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
-    description  : 'Lists MKV files whose keyframes sit further apart than the Keyframe Gap Limit.',
+    description  : 'Lists MKV files whose keyframes sit further apart than the ' . NameMark::OPEN . 'Keyframe Gap Limit' . NameMark::CLOSE . '.',
     icon         : 'fa-key',
     category     : 'check',
     defaults     : [

@@ -8,6 +8,7 @@ use App\Config\AppSettingsRepository;
 use App\Core\Health\HealthSeverity;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Health\LibrariesKeptAsideHealthCheck;
@@ -44,8 +45,8 @@ final class LibrariesKeptAsideHealthCheckTest extends TestCase
         self::assertSame(HealthSeverity::Warning, $issues[0]->severity);
         self::assertSame('The update kept the libraries the database held', $issues[0]->title);
         self::assertSame(
-            'The libraries in config.json would have taken 136,787 indexed files of 136,994 (99.8%) out of the Media Table, so Tabularr kept the libraries its database held. '
-            . 'Check them on the ' . SettingsPath::Libraries->value . ' page. config.json as it was before the update is kept in /var/lib/tabularr/config.before-one-store.json.',
+            NameMark::fromStars('The libraries in config.json would have taken 136,787 indexed files of 136,994 (99.8%) out of the *Media Table*, so Tabularr kept the libraries its database held. ')
+            . 'Check them on the ' . NameMark::of(SettingsPath::Libraries->value) . ' page. config.json as it was before the update is kept in /var/lib/tabularr/config.before-one-store.json.',
             $issues[0]->message,
         );
         self::assertSame('/settings/libraries', $issues[0]->actionUrl);

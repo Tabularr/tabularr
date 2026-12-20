@@ -12,6 +12,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\UnrecordedTrashFinder;
 use App\Tasks\Execution\Context\TaskExecutionContext;
@@ -59,7 +60,7 @@ final readonly class FindUnrecordedTrashSystemTask implements ExecutableTask
     public function validate(TaskExecutionContext $context): Result
     {
         if (!in_array(self::choice($context), [self::LIST, self::RECORD, self::DELETE], true)) {
-            return Result::invalidArgumentFailure('Found Files is List Only, Record in Trash, or Delete.', LogLevel::Warning)
+            return Result::invalidArgumentFailure(NameMark::fromStars('*Found Files* is *List Only*, *Record in Trash*, or *Delete*.'), LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -151,15 +152,15 @@ final readonly class FindUnrecordedTrashSystemTask implements ExecutableTask
         }
 
         return match ($choice) {
-            self::RECORD => 'None of them had a record before, and Trash lists them now.'
+            self::RECORD => NameMark::fromStars('None of them had a record before, and *Trash* lists them now.')
                 . ($restorable === 0 ? '' : sprintf(
-                    ' %s of them %s the trash copy of a library file, so Restore can put %s back.',
+                    NameMark::fromStars(' %s of them %s the trash copy of a library file, so *Restore* can put %s back.'),
                     CountFormatter::format($restorable),
                     $restorable === 1 ? 'is' : 'are',
                     $restorable === 1 ? 'it' : 'them',
                 )),
             self::DELETE => 'None of them had a record before.',
-            default => 'The log names each one. A run with Record in Trash lists them in Trash, and one with Delete removes them.',
+            default => NameMark::fromStars('The log names each one. A run with *Record in Trash* lists them in *Trash*, and one with *Delete* removes them.'),
         };
     }
 

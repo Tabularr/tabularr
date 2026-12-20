@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaServer\ProviderSetup;
 
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 
 /**
  * What Settings, Status, the Events page, Restore Watch History, and the Add to Plex dialog say about
@@ -20,7 +21,7 @@ final class ProviderPrimaryWords
     public const string WHERE_IN_PLEX = 'In Plex, choose Manage Library and then Edit Library in the library\'s menu, open Advanced, and set Agent to Plex Series, or to Plex Movie for a library of movies, or to the agent Tabularr Metadata Provider (TV Shows) or Tabularr Metadata Provider (Movies) that Add to Plex made, which has one of them as its primary provider.';
 
     /** What a library on such an agent loses until it is moved back. */
-    private const string COST = 'Until the library is moved back, chosen posters and the IMDb, TMDB, and TVDB IDs are gone, the same series in another library shows no watched marks, and Restore Watch History has to wait.';
+    private const string COST = 'Until the library is moved back, chosen posters and the IMDb, TMDB, and TVDB IDs are gone, the same series in another library shows no watched marks, and ' . NameMark::OPEN . 'Restore Watch History' . NameMark::CLOSE . ' has to wait.';
 
     /**
      * The title of the warning on Settings, Status.
@@ -82,7 +83,7 @@ final class ProviderPrimaryWords
     /** The line on the Events page once a library has Plex Series or Plex Movie as its primary provider again. */
     public static function movedBack(string $server, string $library): string
     {
-        return $library . ' on ' . $server . ' no longer has Tabularr as its primary provider, so Restore Watch History can run.';
+        return $library . ' on ' . $server . NameMark::fromStars(' no longer has Tabularr as its primary provider, so *Restore Watch History* can run.');
     }
 
     /** The warning beside a library in the Add to Plex dialog whose agent has Tabularr as its primary provider. */
@@ -98,7 +99,7 @@ final class ProviderPrimaryWords
     public static function draggedAbove(bool $movies): string
     {
         return $movies
-            ? 'Tabularr stands above Plex Movie in this agent, so the text that Tabularr sends replaces Plex\'s in this library. Nothing else changes.'
-            : 'Tabularr stands above Plex Series in this agent, so the text that Tabularr sends, and the still images of episodes, replace Plex\'s in this library. Nothing else changes.';
+            ? NameMark::fromStars('Tabularr stands above *Plex Movie* in this agent, so the text that Tabularr sends replaces Plex\'s in this library. Nothing else changes.')
+            : NameMark::fromStars('Tabularr stands above *Plex Series* in this agent, so the text that Tabularr sends, and the still images of episodes, replace Plex\'s in this library. Nothing else changes.');
     }
 }

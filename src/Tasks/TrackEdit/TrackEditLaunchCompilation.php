@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\TrackEdit;
 
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 
 /**
  * What {@see TrackEditLaunchPlanner} compiled for one launch: the plan the worker executes,
@@ -54,8 +55,8 @@ final readonly class TrackEditLaunchCompilation
         $left = count(array_unique(array_column($this->left, 'media_file_id')));
         if ($left > 0) {
             $sentences[] = $left === 1
-                ? 'Tracks to Keep leaves 1 file as it is, because its title has no original language on record.'
-                : sprintf('Tracks to Keep leaves %s files as they are, because their titles have no original language on record.', CountFormatter::format($left));
+                ? NameMark::fromStars('*Tracks to Keep* leaves 1 file as it is, because its title has no original language on record.')
+                : sprintf(NameMark::fromStars('*Tracks to Keep* leaves %s files as they are, because their titles have no original language on record.'), CountFormatter::format($left));
         }
 
         return implode(' ', $sentences);

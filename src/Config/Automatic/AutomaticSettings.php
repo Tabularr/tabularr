@@ -9,6 +9,7 @@ use App\Core\Diagnostics\HostResources;
 use App\Core\Files\LongNameMode;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 
 /**
  * The single owner of every Automatic formula, and the one place
@@ -235,7 +236,7 @@ final class AutomaticSettings
     {
         return new AutomaticValue(
             (string) SettingsRegistry::LIBRARY_CACHE_AUTO_MB,
-            'because a larger cache did not make Folder View any faster',
+            NameMark::fromStars('because a larger cache did not make *Folder View* any faster'),
         );
     }
 
@@ -308,8 +309,8 @@ final class AutomaticSettings
     public function longNames(): AutomaticValue
     {
         return $this->platform->isWindows()
-            ? new AutomaticValue(LongNameMode::FitWindowsPaths->value, 'Fit Windows Paths, because Tabularr runs on Windows')
-            : new AutomaticValue(LongNameMode::FitFileNames->value, sprintf('Fit File Names, because Tabularr runs on %s', $this->platform === HostPlatform::MacOs ? 'macOS' : $this->platform->familyName()));
+            ? new AutomaticValue(LongNameMode::FitWindowsPaths->value, NameMark::fromStars('*Fit Windows Paths*, because Tabularr runs on Windows'))
+            : new AutomaticValue(LongNameMode::FitFileNames->value, sprintf(NameMark::fromStars('*Fit File Names*, because Tabularr runs on %s'), $this->platform === HostPlatform::MacOs ? 'macOS' : $this->platform->familyName()));
     }
 
     /**

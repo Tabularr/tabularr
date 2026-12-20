@@ -22,7 +22,11 @@ use App\Core\Utils\LanguageUtils;
  * name, and `fileLanguages` are the codes a VobSub file with several languages names itself, as
  * {@see VobSubLanguages} reads them, or none. {@see SubtitleInventoryFactory} builds both kinds.
  * A file that waits in Staged Files is an external source whose path is where its bytes are now and
- * whose `stagedId` names its row, and its name is the one Accept gives it.
+ * whose `stagedId` names its row, and its name is the one Accept gives it. A track a run wrote into a
+ * copy of a video that waits in Staged Files is an embedded source whose path is the copy, whose
+ * `stagedId` names its row, and whose `stagedTrack` is its place among the copy's subtitle tracks,
+ * counted from 0, as {@see WaitingVideoTrack} lists it, with no unique id or stream order, so no
+ * track of the library's video is ever taken for it.
  * See docs/SUBTITLE_MANAGER.md "Sources and identity".
  */
 final readonly class SubtitleSource
@@ -54,12 +58,22 @@ final readonly class SubtitleSource
         public bool $original = false,
         public array $fileLanguages = [],
         public ?int $stagedId = null,
+        public ?int $stagedTrack = null,
     ) {}
 
-    /** Whether the source is a subtitle file that waits in Staged Files, which only the Edit step changes. */
+    /**
+     * Whether the source waits in Staged Files, as a subtitle file or as a track of a copy of its
+     * video, which only the Edit step changes.
+     */
     public function isWaiting(): bool
     {
         return $this->stagedId !== null;
+    }
+
+    /** Whether the source is a track of a copy of its video that waits in Staged Files. */
+    public function isWaitingTrack(): bool
+    {
+        return $this->stagedId !== null && $this->stagedTrack !== null && $this->origin !== SubtitleOrigin::External;
     }
 
     /**
@@ -90,6 +104,9 @@ final readonly class SubtitleSource
     {
         if ($this->origin === SubtitleOrigin::External) {
             return 'external:' . $this->videoId . ':' . $this->path;
+        }
+        if ($this->stagedId !== null && $this->stagedTrack !== null) {
+            return WaitingVideoTrack::keyOf($this->videoId, $this->stagedId, $this->stagedTrack);
         }
 
         return $this->uniqueId !== null

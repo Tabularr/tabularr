@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\About;
 
+use App\Core\Utils\NameMark;
+
 /**
  * The open source projects Tabularr is built on, and the ones it learned from.
  *
@@ -30,7 +32,7 @@ final class ProjectCredits
         return [
             new ProjectCredit('FFmpeg', 'https://ffmpeg.org', 'GNU LGPL 2.1 or later, GNU GPL in most builds', 'Converts, cuts, and remuxes video and audio, and finds the black screens a split cuts at.', homepage: true),
             new ProjectCredit('MKVToolNix', 'https://mkvtoolnix.download', 'GNU GPL 2.0', 'Edits Matroska tracks, flags, and tags in place, and extracts and merges tracks.', homepage: true),
-            new ProjectCredit('MediaInfo', 'https://mediaarea.net/MediaInfo', 'BSD 2-Clause', 'Reads the codec, language, and format of every track, which fills the Media Table.', homepage: true),
+            new ProjectCredit('MediaInfo', 'https://mediaarea.net/MediaInfo', 'BSD 2-Clause', NameMark::fromStars('Reads the codec, language, and format of every track, which fills the *Media Table*.'), homepage: true),
             new ProjectCredit('FrankenPHP', 'https://frankenphp.dev', 'MIT', 'Runs Tabularr, serves its pages, and keeps its PHP workers warm between requests.', homepage: true),
             new ProjectCredit('PHP', 'https://www.php.net', 'BSD 3-Clause', 'Runs every line of Tabularr\'s own code.', homepage: true),
             new ProjectCredit('Caddy', 'https://caddyserver.com', 'Apache 2.0', 'Serves Tabularr over HTTP and HTTPS from inside FrankenPHP, and compresses its responses.', homepage: true),
@@ -67,9 +69,9 @@ final class ProjectCredits
             new ProjectCredit('Plex', 'https://www.plex.tv', 'Proprietary', 'Started the media management Tabularr grew from: making each file play better in Plex.'),
             new ProjectCredit('Tdarr', 'https://tdarr.io', 'Proprietary', 'Transcodes and checks the video files of a whole library from a browser tab, with plugins and flows. Tabularr was inspired by Tdarr.'),
             new ProjectCredit('Directory Opus', 'https://www.gpsoft.com.au', 'Commercial', 'Shows how far columns, groups, and filters over a file list can take a library.'),
-            new ProjectCredit('ffmpeg-black-split', 'https://github.com/slhck/ffmpeg-black-split', 'MIT', 'Cuts a video at its black screens, written by Werner Robitza. The black-screen detection in Split Multi-Episode Files is a PHP port of it.'),
+            new ProjectCredit('ffmpeg-black-split', 'https://github.com/slhck/ffmpeg-black-split', 'MIT', NameMark::fromStars('Cuts a video at its black screens, written by Werner Robitza. The black-screen detection in *Split Multi-Episode Files* is a PHP port of it.')),
             new ProjectCredit('CuMediaExtenders', 'https://github.com/cy-gh/DOpus_CuMediaExtenders', 'CC BY-SA 4.0', 'Shows MediaInfo fields as file list columns in Directory Opus, by cuneytyilmaz.com. It showed what a library looks like with a column for every track fact.'),
-            new ProjectCredit('subcleaner', 'https://github.com/KBlixt/subcleaner', 'MIT', 'Removes ads from subtitle files, written in Python by KBlixt. Clean Subtitle Files began as a PHP port of its scoring and its English regex profile.'),
+            new ProjectCredit('subcleaner', 'https://github.com/KBlixt/subcleaner', 'MIT', NameMark::fromStars('Removes ads from subtitle files, written in Python by KBlixt. *Clean Subtitle Files* began as a PHP port of its scoring and its English regex profile.')),
         ];
     }
 }

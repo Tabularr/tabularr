@@ -13,6 +13,7 @@ use App\Core\Database\Changes\SharedCountSource;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\EpisodeOrders\MediaServerShowOrdersRegistry;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupSnapshot;
@@ -101,7 +102,7 @@ class MatchesOverview implements SharedCountSource
             tmdbOn: $this->titles->tmdbIsUsable(),
             plexConnected: $this->plexConnected(),
             serversNeeded: $this->providerAvailability->unmetSentence(ConnectionNeed::server()),
-        ), 'Metadata Matches counted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        ), NameMark::fromStars('*Metadata Matches* counted.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

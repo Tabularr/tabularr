@@ -18,6 +18,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 
 /**
@@ -94,7 +95,7 @@ final readonly class ViewCsvFileSweeper
 
         return Result::successWithInt(
             $deleted,
-            sprintf('Deleted %s that Export Table View as CSV saved for runs that are gone.', CountFormatter::withNoun($deleted, 'file', 'files')),
+            sprintf(NameMark::fromStars('Deleted %s that *Export Table View as CSV* saved for runs that are gone.'), CountFormatter::withNoun($deleted, 'file', 'files')),
             $deleted > 0 ? LogLevel::Info : LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }

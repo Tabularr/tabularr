@@ -141,10 +141,10 @@ class AddSrtTrackFromAssOrVtt extends AbstractBatchProcessor
     public const bool DEFAULT_MAKE_DEFAULT = false;
 
     #[SkipReason(when: 'No track gets an SRT track, and the one ASS track uses positioning, animation, or a style of its own, which SRT cannot keep, with *Convert Styled ASS Tracks* off.')]
-    private const string TRACK_STYLED = '1 ASS subtitle is styled; Convert Styled ASS Tracks is off';
+    private const string TRACK_STYLED = '1 ASS subtitle is styled; *Convert Styled ASS Tracks* is off';
 
     #[SkipReason(when: 'No track gets an SRT track, and this many ASS tracks use positioning, animation, or a style of their own, which SRT cannot keep, with *Convert Styled ASS Tracks* off.')]
-    private const string TRACKS_STYLED = '{count} ASS subtitles are styled; Convert Styled ASS Tracks is off';
+    private const string TRACKS_STYLED = '{count} ASS subtitles are styled; *Convert Styled ASS Tracks* is off';
 
     #[SkipReason(when: 'The one ASS or VTT track already has the SRT track an earlier run added beside it, an SRT track with the language and the title this run would give it.')]
     private const string TRACK_ALREADY_ADDED = '1 subtitle already has its SRT track';

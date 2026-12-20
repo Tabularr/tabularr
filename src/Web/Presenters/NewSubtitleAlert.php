@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 use App\Core\Utils\DurationFormatter;
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
 use App\MediaProcessing\Subtitles\Facts\SubtitleFixChecks;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
@@ -71,7 +72,7 @@ final readonly class NewSubtitleAlert
     /** The sentence a click on the alert ends its tooltip with, which names the step it opens, or empty when no step fixes it. */
     public function stepSentence(): string
     {
-        return $this->step === null ? '' : 'Click the alert to open ' . $this->step->label() . ' in Edit Subtitles.';
+        return $this->step === null ? '' : 'Click the alert to open ' . $this->step->label() . NameMark::fromStars(' in *Edit Subtitles*.');
     }
 
     /**
@@ -110,12 +111,12 @@ final readonly class NewSubtitleAlert
     public function basicSyncTooltip(): string
     {
         if ($this->offsetMs === null && $this->speed !== null) {
-            return 'Open Edit Subtitles on Basic Sync with the speed ' . $this->speed->label() . ' chosen.';
+            return NameMark::fromStars('Open *Edit Subtitles* on *Basic Sync* with the speed ') . $this->speed->label() . ' chosen.';
         }
         $offset = $this->offsetMs === null || $this->offsetMs === 0 ? '' : 'the lines moved ' . DurationFormatter::offsetWords($this->offsetMs) . ($this->offsetMs < 0 ? ' earlier' : ' later');
         $speed = $this->speed === null || $this->speed === SubtitleSpeed::None ? '' : 'the speed ' . $this->speed->label();
         $filled = implode(' and ', array_filter([$speed, $offset], static fn(string $part): bool => $part !== ''));
 
-        return 'Open Edit Subtitles on Basic Sync with ' . ($filled === '' ? 'no change' : $filled) . ' filled in.';
+        return NameMark::fromStars('Open *Edit Subtitles* on *Basic Sync* with ') . ($filled === '' ? 'no change' : $filled) . ' filled in.';
     }
 }

@@ -8,6 +8,7 @@ use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoGeneral;
@@ -323,7 +324,7 @@ final class RepairUnreadableContainersTest extends TestCase
     public static function reportCases(): iterable
     {
         yield 'unchanged' => ['unchanged', 'The file has audio and video tracks', false, false, false, false];
-        yield 'disabled' => ['disabled', 'The file is missing an audio or video track. Rebuild Unreadable Containers is off', false, false, false, false];
+        yield 'disabled' => ['disabled', NameMark::fromStars('The file is missing an audio or video track. *Rebuild Unreadable Containers* is off'), false, false, false, false];
         yield 'dry run' => ['dry run', 'Would rebuild the container', false, false, true, false];
         yield 'changed' => ['changed', 'Rebuilt the container', false, true, false, false];
         yield 'source' => ['source', 'Could not read the MediaInfo', true, false, false, false];

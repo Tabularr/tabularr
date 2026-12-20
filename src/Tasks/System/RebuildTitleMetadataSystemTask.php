@@ -12,6 +12,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Merge\MediaTitleOwedMerges;
 use App\Library\Merge\MetadataMergeService;
@@ -132,7 +133,7 @@ class RebuildTitleMetadataSystemTask implements ExecutableTask
         // The order is a list of every source, which the progress line above names, so the
         // closing line, which names at most three of a list, leaves it to Metadata Priority.
         // The titles changed are the run's count, which the results bar shows.
-        $outcome = new SystemTaskOutcome('The details were taken again in the order of Metadata Priority.', $mergeResult->getValue() > 0, count: SystemTaskCount::all($mergeResult->getValue(), 'title', 'titles', 'changed'));
+        $outcome = new SystemTaskOutcome(NameMark::fromStars('The details were taken again in the order of *Metadata Priority*.'), $mergeResult->getValue() > 0, count: SystemTaskCount::all($mergeResult->getValue(), 'title', 'titles', 'changed'));
         $message = $outcome->terminalMessage();
 
         $this->logger->debug($message, LogCategory::forClass(self::class));

@@ -14,6 +14,7 @@ use App\Connections\Servarr\Updates\ServarrFileRenameProcessor;
 use App\Connections\Servarr\Updates\ServarrProcessor;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -238,7 +239,7 @@ final class RenameFilesInMediaManagerTest extends TestCase
         $outcome = self::outcome($this->runBatch([$file]), $file);
 
         self::assertFalse($outcome->changed);
-        self::assertSame('Shorten Long Paths for Windows gave the file its name, which is kept', self::summary($outcome));
+        self::assertSame(NameMark::fromStars('*Shorten Long Paths for Windows* gave the file its name, which is kept'), self::summary($outcome));
         self::assertStringContainsString('Its name was Show - S01E01 - A Very Long Title That Goes On [x265].mkv before', $outcome->report?->toLogLine() ?? '');
         self::assertFileExists($file->getRealPath());
     }
@@ -715,7 +716,7 @@ final class RenameFilesInMediaManagerTest extends TestCase
         self::assertFileExists($written);
         self::assertFileDoesNotExist($file->getRealPath());
         self::assertSame(
-            'Name shortened to fit ' . SettingsPath::FileNaming->then('Long Name Handling') . ': ' . basename($suggested) . ' became ' . basename($written),
+            'Name shortened to fit ' . NameMark::of(SettingsPath::FileNaming->then('Long Name Handling')) . ': ' . basename($suggested) . ' became ' . basename($written),
             $outcome->report?->details[0]->text,
         );
     }
@@ -732,7 +733,7 @@ final class RenameFilesInMediaManagerTest extends TestCase
 
         self::assertTrue($outcome->isSkipped());
         self::assertSame('The new name is too long', $outcome->report?->summary);
-        self::assertStringEndsWith('the Long Name Handling option of this task.', $outcome->report->details[0]->text);
+        self::assertStringEndsWith(NameMark::fromStars('the *Long Name Handling* option of this task.'), $outcome->report->details[0]->text);
         self::assertFileExists($file->getRealPath());
     }
 

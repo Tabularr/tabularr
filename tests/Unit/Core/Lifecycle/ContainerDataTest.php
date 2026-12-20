@@ -8,6 +8,7 @@ use App\Config\AppDataRoot;
 use App\Core\Lifecycle\ContainerData;
 use App\Core\Lifecycle\ContainerRuntime;
 use App\Core\Lifecycle\StartedContainer;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -198,8 +199,8 @@ final class ContainerDataTest extends TestCase
             'docker compose up -d',
         ], ContainerData::Memory->moveCommands());
         $remedy = ContainerData::Memory->remedy();
-        self::assertStringContainsString('make a backup under ' . SettingsPath::Backups->value . ' first', $remedy);
-        self::assertStringContainsString('restore that backup under ' . SettingsPath::Backups->value, $remedy);
+        self::assertStringContainsString('make a backup under ' . NameMark::of(SettingsPath::Backups->value) . ' first', $remedy);
+        self::assertStringContainsString('restore that backup under ' . NameMark::of(SettingsPath::Backups->value), $remedy);
         self::assertStringNotContainsString('download', $remedy);
         self::assertStringContainsString('lost when this container stops', ContainerData::Memory->problem());
 

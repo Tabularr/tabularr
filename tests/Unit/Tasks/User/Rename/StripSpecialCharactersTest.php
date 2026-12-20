@@ -12,6 +12,7 @@ use App\Core\Logging\Logger;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogThreshold;
 use App\Core\Logging\TaskLogCapture;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -368,7 +369,7 @@ final class StripSpecialCharactersTest extends TestCase
         self::assertTrue($outcome->wouldChange);
         self::assertInstanceOf(FileReport::class, $outcome->report);
         $details = array_column($outcome->report->details, 'text');
-        self::assertCount(1, array_filter($details, static fn(string $text): bool => str_starts_with($text, 'Name shortened to fit ' . SettingsPath::FileNaming->then('Long Name Handling') . ': ')));
+        self::assertCount(1, array_filter($details, static fn(string $text): bool => str_starts_with($text, 'Name shortened to fit ' . NameMark::of(SettingsPath::FileNaming->then('Long Name Handling')) . ': ')));
         $tags = array_values(array_filter($outcome->report->details, static fn(FileReportDetail $detail): bool => $detail->label === 'New name'));
         $newName = $tags[0]->items[0]['text'] ?? '';
         self::assertStringEndsWith('... [WEBDL-1080p]-GRP.mkv', (string) $newName);
@@ -389,7 +390,7 @@ final class StripSpecialCharactersTest extends TestCase
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->isSkipped());
         self::assertSame('The new name is too long', $outcome->report?->summary);
-        self::assertStringEndsWith('the Long Name Handling option of this task.', (string) $outcome->report->details[0]->text);
+        self::assertStringEndsWith('the ' . NameMark::of('Long Name Handling') . ' option of this task.', (string) $outcome->report->details[0]->text);
     }
 
     // helpers

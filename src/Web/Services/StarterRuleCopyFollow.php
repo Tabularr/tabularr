@@ -10,6 +10,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\TitleTagFileScope;
@@ -199,7 +200,7 @@ final readonly class StarterRuleCopyFollow
             return $noted;
         }
         $this->logger->info(sprintf(
-            'The Auto Tagging rule "%s" was an unchanged copy of the starter rule "%s", so it now has the starter\'s present conditions, file extensions, and description%s.',
+            NameMark::fromStars('The *Auto Tagging* rule "%s" was an unchanged copy of the starter rule "%s", so it now has the starter\'s present conditions, file extensions, and description%s.'),
             LogText::name($copy['name']),
             LogText::name($starter['name']),
             $name->getValue() === $copy['name'] ? '' : ', and its present name',

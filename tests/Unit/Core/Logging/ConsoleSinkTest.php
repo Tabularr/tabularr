@@ -10,6 +10,7 @@ use App\Core\Logging\ConsoleSink;
 use App\Core\Logging\LogRecord;
 use App\Core\Models\LogLevel;
 use App\Core\Utils\DisplayUtils;
+use App\Core\Utils\NameMark;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\RunOptionsFactory;
 
@@ -25,6 +26,22 @@ final class ConsoleSinkTest extends TestCase
 
         // Longest level name is 7 chars (WARNING/VERBOSE); INFO is padded by 3 spaces.
         $this->assertSame('   [INFO] hello' . PHP_EOL, $output);
+    }
+
+    /**
+     * A terminal shows no mark, so a name a message marks is written as its words alone, on a
+     * leveled line, which a task run prints for each of its files, and on a raw line.
+     */
+    public function testAMarkedNameIsWrittenAsItsWordsAlone(): void
+    {
+        $sink = new ConsoleSink($this->makeRunOptions(true), true);
+
+        ob_start();
+        $sink->write($this->record(LogLevel::Error, NameMark::fromStars('Set its location under *Settings → Media Tools*.')));
+        $sink->writeRaw(NameMark::fromStars('Run *Optimize Databases* first.'));
+        $output = (string) ob_get_clean();
+
+        $this->assertSame('  [ERROR] Set its location under Settings → Media Tools.' . PHP_EOL . 'Run Optimize Databases first.' . PHP_EOL, $output);
     }
 
     /**

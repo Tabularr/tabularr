@@ -17,6 +17,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 
 /**
  * Gets a Jellyfin API key through Quick Connect, so nobody copies one.
@@ -110,7 +111,7 @@ final readonly class JellyfinQuickConnect implements SignInKeyAtSave
         }
         $response = $sent->getValue();
         if ($response['status'] === 404) {
-            return self::refusal('The Quick Connect code expired. Use Quick Connect again.');
+            return self::refusal(NameMark::fromStars('The Quick Connect code expired. *Use Quick Connect* again.'));
         }
         if (!Cast::toBool(ConnectionHttp::decode($response['body'])['Authenticated'] ?? false)) {
             return Result::successWithObject(

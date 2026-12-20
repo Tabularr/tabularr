@@ -50,7 +50,7 @@ const EXEMPT = {
     'task-picker-fields.js escapeHtml(name)': "The name is a tab of a task's options, such as Audio.",
     'task-picker-fields.js escapeHtml(title)': "The title names a group of a task's options, which Tabularr writes.",
     'task-picker-fields.js escapeHtml(group.title)': "The title names a group of a task's options, which Tabularr writes.",
-    'task-picker-fields.js linkSettingNames(markOptionNames(escapeHtml(warning), field.names))': 'The value is a warning sentence Tabularr writes.',
+    'task-picker-fields.js linkSettingNames(namedHtml(warning, field.names))': 'The value is a warning sentence Tabularr writes.',
     'task-picker-fields.js name': 'The name is the name of a Tabularr option inside a sentence Tabularr writes.',
     'task-picker.js escapeHtml(missingConnection)': 'The value is a sentence Tabularr writes about a connection a task needs.',
     'task-preset-name-dialog.js escapeHtml(item.name)': 'The name is the name of a Tabularr option a preset keeps.',

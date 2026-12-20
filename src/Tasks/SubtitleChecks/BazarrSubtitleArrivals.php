@@ -9,6 +9,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
@@ -84,7 +85,7 @@ class BazarrSubtitleArrivals
         $subtitlePath = PathNormalizer::collapseTraversal($subtitlePath);
         $extension = strtolower(pathinfo($subtitlePath, PATHINFO_EXTENSION));
         if (!in_array($extension, SubtitleChecks::subtitleExtensions(), true) || !$this->libraryGuard->isInsideLibrary($subtitlePath)) {
-            $this->logger->notice('A Bazarr hook named a subtitle that is no subtitle file inside a library, so New Subtitles does not list it.', LogCategory::forClass(self::class));
+            $this->logger->notice(NameMark::fromStars('A Bazarr hook named a subtitle that is no subtitle file inside a library, so *New Subtitles* does not list it.'), LogCategory::forClass(self::class));
 
             return null;
         }

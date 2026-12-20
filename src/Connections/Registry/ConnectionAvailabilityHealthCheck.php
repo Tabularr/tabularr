@@ -9,6 +9,7 @@ use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use Override;
 
@@ -128,7 +129,7 @@ final readonly class ConnectionAvailabilityHealthCheck implements HealthCheck
                 . ' fail until ' . (count($others) === 1 ? 'it is' : 'they are') . ' available again.';
         }
         foreach ($managers as $label) {
-            $sentences[] = 'New Subtitles gets no provider or score for a subtitle ' . $label . ' downloads, and Delete and Blacklist and Ask '
+            $sentences[] = NameMark::fromStars('*New Subtitles* gets no provider or score for a subtitle ') . $label . NameMark::fromStars(' downloads, and *Delete and Blacklist* and *Ask* ')
                 . $label . ' to Sync fail, until ' . $label . ' answers again' . ($others === [] && count($managers) === 1 ? ', and this clears when it does.' : '.');
         }
         if ($others !== [] || count($managers) > 1) {

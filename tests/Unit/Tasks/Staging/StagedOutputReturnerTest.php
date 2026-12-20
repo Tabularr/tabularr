@@ -16,6 +16,7 @@ use App\Core\Files\WritePolicy;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\DirectoryTools;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\TrashCopy;
@@ -122,7 +123,7 @@ final class StagedOutputReturnerTest extends TestCase
         self::assertTrue($this->staged->stage(12, self::TASK, 40, $this->source, 8, (int) filemtime($this->source), [], null, 1)->isSuccess());
 
         self::assertSame(
-            'Another output of this file waits in Staged Files. Accept or reject it first.',
+            NameMark::fromStars('Another output of this file waits in *Staged Files*. Accept or reject it first.'),
             $this->returner()->refusal($copies[0]),
         );
     }
@@ -134,7 +135,7 @@ final class StagedOutputReturnerTest extends TestCase
         self::assertTrue($this->staged->stage(12, self::TASK, 41, $this->source, 8, (int) filemtime($this->source), [], null, 1)->isSuccess());
 
         self::assertSame(
-            'Another output of this file waits in Staged Files. Accept or reject it first.',
+            NameMark::fromStars('Another output of this file waits in *Staged Files*. Accept or reject it first.'),
             $this->returner()->refusal($copies[0]),
         );
     }
@@ -181,7 +182,7 @@ final class StagedOutputReturnerTest extends TestCase
         $this->db->exec('DELETE FROM staged_output_rejections');
 
         self::assertSame(
-            'This rejected output kept no review record, so it cannot return to Staged Files.',
+            NameMark::fromStars('This rejected output kept no review record, so it cannot return to *Staged Files*.'),
             $this->returner()->refusal($copies[0]),
         );
     }

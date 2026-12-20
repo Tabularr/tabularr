@@ -9,6 +9,7 @@ use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Files\MediaFileRemovalRepository;
@@ -59,7 +60,7 @@ final class OutsideLibraryFilesHealthCheck implements HealthCheck
                 severity   : HealthSeverity::Warning,
                 title      : 'Files recorded outside every library',
                 message    : $files . ' recorded in folders that belong to no library, and no scan updates them.'
-                    . ' Purge Orphaned Files on ' . SettingsPath::Database->value . ' removes them along with older records of deleted files.',
+                    . NameMark::fromStars(' *Purge Orphaned Files* on ') . NameMark::of(SettingsPath::Database->value) . ' removes them along with older records of deleted files.',
                 actionUrl  : '/settings/database#maintenance',
                 actionLabel: 'Open Database Settings',
             ),

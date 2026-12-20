@@ -13,6 +13,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Merge\ChosenSourceOrders;
 use App\Library\Merge\MergeExplanation;
@@ -44,7 +45,7 @@ use App\Web\Repositories\MetadataChoiceTitleRepository;
  */
 final readonly class MetadataChoicePreview
 {
-    private const string LATER = 'Rename Files, Rename Title Folders to Match Media Manager, and templates use ';
+    private const string LATER = NameMark::OPEN . 'Rename Files' . NameMark::CLOSE . ', ' . NameMark::OPEN . 'Rename Title Folders to Match Media Manager' . NameMark::CLOSE . ', and templates use ';
 
     public function __construct(
         private MetadataChoiceTitleRepository $rows,

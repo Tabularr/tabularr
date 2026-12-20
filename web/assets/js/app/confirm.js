@@ -38,7 +38,7 @@
  */
 
 import {parsePayload} from "app/json-payload";
-import {escapeHtml, extractErrorMessage} from "app/core";
+import {escapeHtml, extractErrorMessage, markedHtml} from "app/core";
 import {countText} from "app/count-formatter";
 import {pushLayer} from "app/escape-layers";
 import {randomIllustration} from "app/illustrations";
@@ -1254,7 +1254,8 @@ function fillList(el, items) {
     }
     items.forEach((item) => {
         const li = document.createElement("li");
-        li.textContent = item;
+        // A line the server wrote may mark the names it holds, which are drawn as names.
+        li.innerHTML = markedHtml(item);
         el.appendChild(li);
     });
 }

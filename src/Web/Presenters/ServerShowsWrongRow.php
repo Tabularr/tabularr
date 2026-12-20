@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Library\EpisodeGuard\HeldEpisode;
 use App\MediaServer\EpisodeOrders\PlannedEpisode;
 use App\MediaServer\EpisodeOrders\ServerEpisode;
@@ -53,7 +54,7 @@ final readonly class ServerShowsWrongRow
     public const string NO_EPISODE = 'No episode';
 
     /** The sentence under the list where some files' names give other episode titles or numbers than Sonarr's, beside Rename in Sonarr. */
-    public const string OUT_OF_DATE = 'Some of these files have out-of-date file names, which give other episode titles or numbers than the ones Sonarr has for them. Rename in Sonarr gives each file the file name Sonarr gives its episode.';
+    public const string OUT_OF_DATE = 'Some of these files have out-of-date file names, which give other episode titles or numbers than the ones Sonarr has for them. ' . NameMark::OPEN . 'Rename in Sonarr' . NameMark::CLOSE . ' gives each file the file name Sonarr gives its episode.';
 
     /**
      * @param string $code The episode code of the file, such as S01E07.

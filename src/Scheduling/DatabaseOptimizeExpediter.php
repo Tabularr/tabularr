@@ -10,6 +10,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Scheduling\Models\ScheduleCadence;
 
@@ -72,7 +73,7 @@ class DatabaseOptimizeExpediter
             return $existsResult;
         }
         if (!$existsResult->getValue()) {
-            return $this->notMoved('There is no Optimize Databases schedule to bring forward yet.');
+            return $this->notMoved(NameMark::fromStars('There is no *Optimize Databases* schedule to bring forward yet.'));
         }
 
         $scheduleResult = $this->scheduleRepository->getBySystemKey(self::SYSTEM_KEY)
@@ -83,7 +84,7 @@ class DatabaseOptimizeExpediter
 
         $schedule = $scheduleResult->getValue();
         if (!$schedule->enabled) {
-            return $this->notMoved('The Optimize Databases schedule is disabled.');
+            return $this->notMoved(NameMark::fromStars('The *Optimize Databases* schedule is disabled.'));
         }
 
         // One day at the row's own anchor time, which is the next occurrence of the time of day
@@ -100,7 +101,7 @@ class DatabaseOptimizeExpediter
 
         if ($moveResult->getValue()) {
             $this->logger->verbose(sprintf(
-                'A schema upgrade left %s free inside the database, so Optimize Databases is '
+                NameMark::fromStars('A schema upgrade left %s free inside the database, so *Optimize Databases* is ')
                 . 'due at %s UTC instead of on its next regular day.',
                 $this->byteFormatter->format($freedBytes),
                 $nextDueAt,

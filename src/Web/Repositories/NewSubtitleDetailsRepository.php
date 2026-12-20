@@ -13,6 +13,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\RowCast;
 use App\Library\Rename\ArrMediaInfoFormatter;
 use App\Library\Rename\SidecarFiles;
@@ -67,7 +68,7 @@ class NewSubtitleDetailsRepository
               WHERE n.id IN (SELECT value FROM json_each(:ids))
               ORDER BY n.id, v.id DESC',
             [':ids' => [$idList, SQLITE3_TEXT], ':extensions' => [$extensionList, SQLITE3_TEXT]],
-            'Read the hashes and videos of New Subtitles rows',
+            NameMark::fromStars('Read the hashes and videos of *New Subtitles* rows'),
             self::category(),
         );
         if ($rows->isFailure()) {
@@ -159,7 +160,7 @@ class NewSubtitleDetailsRepository
                       ORDER BY t.stream_order, t.id LIMIT 1)
               WHERE mf.id IN (SELECT id FROM wanted UNION SELECT id FROM others)",
             [':ids' => [$idList, SQLITE3_TEXT], ':extensions' => [$extensionList, SQLITE3_TEXT]],
-            'Read the videos of New Subtitles rows',
+            NameMark::fromStars('Read the videos of *New Subtitles* rows'),
             self::category(),
         );
         if ($rows->isFailure()) {
@@ -241,7 +242,7 @@ class NewSubtitleDetailsRepository
               WHERE media_file_id IN (SELECT value FROM json_each(:ids)) AND stream_order IS NOT NULL
               ORDER BY media_file_id, stream_order, id',
             [':ids' => [$idList, SQLITE3_TEXT]],
-            'Read the lengths of the subtitle tracks of New Subtitles rows',
+            NameMark::fromStars('Read the lengths of the subtitle tracks of *New Subtitles* rows'),
             self::category(),
         );
         if ($rows->isFailure()) {
@@ -276,7 +277,7 @@ class NewSubtitleDetailsRepository
             'SELECT id FROM media_new_subtitles
               WHERE media_file_id IN (SELECT value FROM json_each(:ids)) AND track_number IS NULL',
             [':ids' => [$idList, SQLITE3_TEXT]],
-            'Find the New Subtitles rows of the files to delete',
+            NameMark::fromStars('Find the *New Subtitles* rows of the files to delete'),
             self::category(),
         );
         if ($rows->isFailure()) {

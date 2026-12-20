@@ -9,6 +9,7 @@ use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Cues\CueFactory;
 use App\MediaProcessing\Subtitles\Cues\CueList;
@@ -18,6 +19,7 @@ use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextCueReader;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextState;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextTrackKind;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\PgsTimingReader;
+use App\MediaProcessing\Subtitles\Extraction\SubtitleTrackText;
 use App\MediaProcessing\Subtitles\Inventory\ExternalSubtitleReader;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
 use App\MediaProcessing\Subtitles\SubtitleChangeReason;
@@ -32,8 +34,9 @@ use App\Web\Http\Response;
  * is known. {@see SubtitleFileLocator::locatePath()} holds it to the rule every file serve
  * follows, so a link to a file outside every library is not read, while an SRT file that waits
  * in Staged Files is read where its row says it waits. An embedded track comes from the embedded
- * text cache, which answers pending while the video is extracted. An external `.sup` reads as
- * timing, as a PGS track does.
+ * text cache, which answers pending while the video is extracted. A track of a copy that waits in
+ * Staged Files is read out of the copy at once by {@see SubtitleTrackText}, because that cache keeps
+ * the tracks of library files only. An external `.sup` reads as timing, as a PGS track does.
  */
 final readonly class SubtitlePreviewReader
 {
@@ -46,13 +49,18 @@ final readonly class SubtitlePreviewReader
         private SubtitleFileLocator $subtitleFiles,
         private EmbeddedTextCache $embeddedTextCache,
         private EmbeddedTextCueReader $embeddedTextCueReader,
+        private SubtitleTrackText $trackText,
         private ResultHandler $resultHandler,
         private LoggerInterface $logger,
     ) {}
 
     public function read(LocatedSubtitleSource $located): SubtitlePreviewContent
     {
-        return $located->source->isExternal() ? $this->readExternal($located->source) : $this->readEmbedded($located);
+        return match (true) {
+            $located->source->isExternal() => $this->readExternal($located->source),
+            $located->source->isWaitingTrack() => $this->readWaitingTrack($located->source),
+            default => $this->readEmbedded($located),
+        };
     }
 
     /**
@@ -72,6 +80,10 @@ final readonly class SubtitlePreviewReader
             $realPath = $this->subtitleFiles->locatePath($source->path, 'subtitleFile');
 
             return $realPath instanceof Response ? $realPath : new SubtitleSourceFile($realPath, $extension === 'sup', true);
+        }
+        // A track of a copy that waits in Staged Files is read whole each time, and kept nowhere.
+        if ($source->isWaitingTrack()) {
+            return null;
         }
 
         $videoPath = $this->subtitleFiles->locate($source->videoId, 'subtitleFile');
@@ -119,6 +131,21 @@ final readonly class SubtitlePreviewReader
         }
 
         return $isPgs ? $this->readPgsFile($realPath, $source->path, $bytes) : $this->readTextFile($source, $realPath, $extension, $bytes);
+    }
+
+    private function readWaitingTrack(SubtitleSource $source): SubtitlePreviewContent
+    {
+        $extension = $source->format->sidecarExtension();
+        $text = $this->trackText->read($source->path, (int) $source->stagedTrack, $extension)->log($this->resultHandler, __METHOD__);
+        if ($text->isFailure()) {
+            return SubtitlePreviewContent::failed(NameMark::fromStars('The track cannot be read out of the copy that waits in *Staged Files*.'));
+        }
+        $cues = $this->cueListLoader->fromText($text->getValue(), $extension, 'track.' . $extension)->log($this->resultHandler, __METHOD__);
+        if ($cues->isFailure()) {
+            return SubtitlePreviewContent::unreadable('The track does not read as ' . $source->format->label() . ' subtitles.');
+        }
+
+        return SubtitlePreviewContent::ready($cues->getValue(), null, null, strlen($text->getValue()));
     }
 
     private function readTextFile(SubtitleSource $source, string $realPath, string $extension, int $bytes): SubtitlePreviewContent

@@ -6,6 +6,7 @@ namespace Tests\Unit\Backup\SettingsBundle;
 
 use App\Backup\SettingsBundle\SettingsBundleService;
 use App\Config\SettingsRegistry;
+use App\Core\Utils\NameMark;
 use App\MediaTable\Presets\MediaControlRegistry;
 use App\Updates\UpdateStateRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -49,7 +50,7 @@ final class SettingsBundleServiceVocabularyTest extends TestCase
             'nothing landed'            => [[], 'Nothing was imported, because the file carries nothing Tabularr reads.'],
             'every row held back'       => [
                 ['triggers' => 0, 'skipped' => ['Trigger "Sonarr" was skipped. Its preset does not exist here.']],
-                'Nothing was imported. Import Notes says why.',
+                NameMark::fromStars('Nothing was imported. *Import Notes* says why.'),
             ],
             'every count zero'          => [
                 ['settings' => 0, 'task_presets' => 0, 'schedules' => 0, 'ui_presets' => 0, 'tags' => ''],

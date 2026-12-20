@@ -14,8 +14,9 @@ use App\Core\Models\Result;
 
 /**
  * Gives an event the handle Rename Temporary Episode Names took when it became Rename Temporary
- * Episode Titles in V316TemporaryEpisodeTitlesTaskName, so the Events page's source filter finds the
- * events from before the rename beside the new ones. An event's message stays as it was written.
+ * Episode Titles in V316TemporaryEpisodeTitlesTaskName, so the Events page shows the events from
+ * before the rename under the source the new ones carry. An event's message stays as it was
+ * written.
  */
 final class R110TemporaryEpisodeTitlesHandle implements RuntimeMigrationStep
 {

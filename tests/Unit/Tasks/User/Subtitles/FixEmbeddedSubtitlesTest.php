@@ -9,6 +9,7 @@ use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\DisplayUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
@@ -158,7 +159,7 @@ final class FixEmbeddedSubtitlesTest extends TestCase
 
         self::assertTrue($heldAtInstall, 'The install reads the hold.');
         self::assertSame(
-            'Finished Output is Wait When Unsure, and the cleaner removed the cue at 0:01 of track 2, eng, "www.example.com", whose score is exactly the Removal Score Threshold of 3 points, so the fixed file waits in Staged Files.',
+            NameMark::fromStars('*Finished Output* is *Wait When Unsure*, and the cleaner removed the cue at 0:01 of track 2, eng, "www.example.com", whose score is exactly the Removal Score Threshold of 3 points, so the fixed file waits in *Staged Files*.'),
             $outcome->reviewReason,
         );
     }
@@ -361,7 +362,7 @@ final class FixEmbeddedSubtitlesTest extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->isSkipped());
-        self::assertSame(basename($video) . ' changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again', $outcome->report?->summary);
+        self::assertSame(basename($video) . NameMark::fromStars(' changed after *Edit Subtitles* read it, so it was left as it is. Open it in *Edit Subtitles* again'), $outcome->report?->summary);
     }
 
     /** Without a plan the workflow fixes every SRT track, so no plan reaches it. */

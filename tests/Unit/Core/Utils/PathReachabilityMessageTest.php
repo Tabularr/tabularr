@@ -7,6 +7,7 @@ namespace Tests\Unit\Core\Utils;
 use App\Core\Lifecycle\InstallShape;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\MappedDrive;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\PathReachability;
 use App\Core\Utils\PathState;
@@ -117,7 +118,7 @@ final class PathReachabilityMessageTest extends TestCase
             . 'rather than this folder. A Windows drive letter belongs to the login session that '
             . 'mapped it, and Tabularr runs here as a Windows service, outside your sign-in. Point '
             . 'the library at the share itself instead, in UNC form: \\\\server\\share\\folder, or '
-            . 'run Setup again and choose In My Windows Account.',
+            . NameMark::fromStars('run Setup again and choose *In My Windows Account*.'),
             $verdict->message,
         );
     }
@@ -127,7 +128,7 @@ final class PathReachabilityMessageTest extends TestCase
     {
         $verdict = PathReachability::classify('Z:/Videos/Anime', $this->probe(), $this->resolver(null), true, InstallShape::Desktop);
 
-        self::assertStringNotContainsString('In My Windows Account', $verdict->message);
+        self::assertStringNotContainsString(NameMark::fromStars('*In My Windows Account*'), $verdict->message);
         self::assertStringEndsWith('in UNC form: \\\\server\\share\\folder.', $verdict->message);
     }
 
@@ -144,7 +145,7 @@ final class PathReachabilityMessageTest extends TestCase
 
         self::assertStringEndsWith(
             'under an account that can open it, or check that the share is online. Or run Setup '
-            . 'again and choose In My Windows Account, which opens the share as you.',
+            . NameMark::fromStars('again and choose *In My Windows Account*, which opens the share as you.'),
             $verdict->message,
         );
     }
@@ -207,7 +208,7 @@ final class PathReachabilityMessageTest extends TestCase
             . 'open that share either. The Windows service runs as a built-in Windows account unless '
             . 'it was told otherwise, and that account has no credentials for a share. Reinstall the '
             . 'service under an account that can open it, or check that the share is online. Or run Setup '
-            . 'again and choose In My Windows Account, which opens the share as you.',
+            . NameMark::fromStars('again and choose *In My Windows Account*, which opens the share as you.'),
             $verdict->message,
         );
         self::assertSame('', $verdict->suggestion);
@@ -705,7 +706,7 @@ final class PathReachabilityMessageTest extends TestCase
 
         self::assertStringStartsWith('No answer from this folder after 3 s, so it could not be checked.', $message);
         self::assertStringContainsString("macOS may be asking on this Mac's screen whether Tabularr can read it", $message);
-        self::assertStringContainsString('Choose Allow there, then Check Again.', $message);
+        self::assertStringContainsString(NameMark::fromStars('Choose Allow there, then *Check Again*.'), $message);
         self::assertStringEndsWith(' A share that is not answering looks the same.', $message);
     }
 
@@ -732,7 +733,7 @@ final class PathReachabilityMessageTest extends TestCase
             $message = PathReachability::silentMessage($path, 3.0, $platform);
 
             self::assertStringNotContainsString('macOS', $message, $path);
-            self::assertStringEndsWith('Its share may be asleep or not answering. Check Again once it is up.', $message, $path);
+            self::assertStringEndsWith(NameMark::fromStars('Its share may be asleep or not answering. *Check Again* once it is up.'), $message, $path);
         }
     }
 

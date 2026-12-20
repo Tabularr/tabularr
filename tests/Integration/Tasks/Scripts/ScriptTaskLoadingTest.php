@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration\Tasks\Scripts;
 
 use App\Config\AppDataRoot;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Tasks\Scripts\ScriptTaskLoader;
 use App\Tasks\Scripts\ScriptTaskProbe;
@@ -100,7 +101,7 @@ final class ScriptTaskLoadingTest extends TestCase
 
         self::assertSame(['failed', ScriptTaskLoader::CHANGED_ON_DISK], $this->job($changed, 'status, error_message'));
         self::assertSame(['changed'], $this->row("SELECT state FROM script_tasks WHERE file_name = 'FindSampleFiles.php'"));
-        self::assertSame(['failed', 'Find Sample Files is a script task that is switched off. Switch it on in ' . SettingsPath::ScriptTasks->value . '.'], $this->job($refused, 'status, error_message'));
+        self::assertSame(['failed', 'Find Sample Files is a script task that is switched off. Switch it on in ' . NameMark::of(SettingsPath::ScriptTasks->value) . '.'], $this->job($refused, 'status, error_message'));
     }
 
     /** A fatal error while the file loads ends its worker, and the shutdown guard names it on the job. */

@@ -12,6 +12,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
 use App\Library\Files\MediaFileRepository;
@@ -86,7 +87,7 @@ final readonly class UploadSubtitlesPreflight
 
         $definition = $this->taskRegistry->forClass(UploadSubtitles::class);
         if ($definition === null) {
-            return Result::dependencyFailure('Upload Subtitles is not available.')->withCategory(LogChannel::SUBTITLE_APPLY);
+            return Result::dependencyFailure(NameMark::fromStars('*Upload Subtitles* is not available.'))->withCategory(LogChannel::SUBTITLE_APPLY);
         }
         $route = new SubtitleApplyRoute(
             SubtitleOrigin::External,

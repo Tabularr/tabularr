@@ -12,6 +12,7 @@ use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\RegenerableFileDataCleaner;
 use App\Library\Files\MediaFileLifecycleRepository;
@@ -65,7 +66,7 @@ class ProcessedFileLineageService
     ): Result {
         if ($newPath === '' || !is_file(WindowsLongPath::forPhp($newPath))) {
             return Result::fileSystemFailure(
-                sprintf('New file does not exist: %s', LogText::path($newPath)),
+                sprintf(NameMark::fromStars('*New file* does not exist: %s'), LogText::path($newPath)),
             );
         }
 

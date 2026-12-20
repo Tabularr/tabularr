@@ -12,6 +12,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Results\FileReport;
@@ -131,7 +132,7 @@ class StagedOutputHolder
         }
 
         $this->logger->info(sprintf(
-            'Staged %s output file(s) for %s. Accept or reject them in Staged Files.',
+            NameMark::fromStars('Staged %s output file(s) for %s. Accept or reject them in *Staged Files*.'),
             CountFormatter::format($outputs),
             LogText::name(basename($sourcePath)),
         ), LogCategory::forClass(self::class));
@@ -265,7 +266,7 @@ class StagedOutputHolder
     public function keepUnfinished(int $stagedId): void
     {
         $this->logger->warning(sprintf(
-            'The install of staged output %d did not finish, so it waits in Staged Files, where Accept puts the rest in place.',
+            NameMark::fromStars('The install of staged output %d did not finish, so it waits in *Staged Files*, where *Accept* puts the rest in place.'),
             $stagedId,
         ), LogCategory::forClass(self::class));
         $this->notifier->changed();

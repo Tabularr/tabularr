@@ -13,6 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SentenceEnd;
 use App\MediaServer\MediaServerService;
@@ -247,7 +248,7 @@ final class EpisodeOrderRunner
 
         return $this->saver->save(
             $connection,
-            'Set Episode Order in Media Servers, before the change',
+            NameMark::fromStars('*Set Episode Order in Media Servers*, before the change'),
             [],
             $series,
             // The saver reports each account as it begins, with how many are done, so the account being read is the next one.

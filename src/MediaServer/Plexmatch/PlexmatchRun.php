@@ -10,6 +10,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Merge\MetadataMergeService;
 use App\MediaServer\SeriesWriters\SeriesWriters;
@@ -138,7 +139,7 @@ class PlexmatchRun
         }
         $done = PlexmatchResult::done(self::summary($plan, $before, $moves, false), $details, $text);
         if (!$this->options->refresh) {
-            return $done->withDetails(['Plex reads the file at its next scan.', ...($this->options->saveWatchHistory ? ['Watch history was saved, and Restore Watch History puts it back after that.'] : [])]);
+            return $done->withDetails(['Plex reads the file at its next scan.', ...($this->options->saveWatchHistory ? [NameMark::fromStars('Watch history was saved, and *Restore Watch History* puts it back after that.')] : [])]);
         }
 
         return $done->withDetails($this->settle($series, $places, $titlePath, $expected, $now));
@@ -423,7 +424,7 @@ class PlexmatchRun
             }, $onServer, $needsMatch);
             if (!$seen['placed']) {
                 $all = false;
-                $details[] = $place->connection->name . ' has not read the file yet. It reads it at its next scan.' . ($this->options->saveWatchHistory ? ' The watch history is saved, and Restore Watch History puts it back after that.' : '');
+                $details[] = $place->connection->name . ' has not read the file yet. It reads it at its next scan.' . ($this->options->saveWatchHistory ? NameMark::fromStars(' The watch history is saved, and *Restore Watch History* puts it back after that.') : '');
                 continue;
             }
             if ($needsMatch && $seen['unmatched'] > 0) {
@@ -432,7 +433,7 @@ class PlexmatchRun
             // A file at another number is another item of the server, which the app learns here.
             $stats = $this->sync->syncConnection($place->connection, new MediaServerSyncRequest(), [$titlePath]);
             if ($this->options->saveWatchHistory) {
-                $put = $stats->getPagesFailed() > 0 ? 'The watch history is saved, and Restore Watch History puts it back.' : $this->history->putBack($place->connection, $series->id, $place->show->remoteId);
+                $put = $stats->getPagesFailed() > 0 ? NameMark::fromStars('The watch history is saved, and *Restore Watch History* puts it back.') : $this->history->putBack($place->connection, $series->id, $place->show->remoteId);
                 $details = [...$details, ...($put === '' ? [] : [$put]), ...$this->history->leftOut($place->connection)];
             }
         }
@@ -506,7 +507,7 @@ class PlexmatchRun
             $details[] = sprintf('%s no line for holding several episodes, because a line can name only one. Plex shows them as before.', CountFormatter::withNoun($plan->doubles, 'file gets', 'files get'));
         }
         if ($plan->unsure > 0) {
-            $details[] = sprintf('%s no line for want of a sure episode in this order. Compare, on the Order tab, is where you say which it is.', CountFormatter::withNoun($plan->unsure, 'file gets', 'files get'));
+            $details[] = sprintf(NameMark::fromStars('%s no line for want of a sure episode in this order. Compare, on the *Order* tab, is where you say which it is.'), CountFormatter::withNoun($plan->unsure, 'file gets', 'files get'));
         }
         if ($plan->taken > 0) {
             $details[] = sprintf('%s no line, because another file has the number of the episode.', CountFormatter::withNoun($plan->taken, 'file gets', 'files get'));

@@ -9,6 +9,7 @@ use App\Config\Config;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileScopeRepository;
 use App\Library\Paths\TitlePathResolver;
@@ -949,7 +950,7 @@ final class SubtitleManagerControllerTest extends TestCase
 
         self::assertSame(
             [200, ['Content-Type' => 'application/json; charset=UTF-8'], '{"ok":true}',
-                400, ['Content-Type' => 'application/json; charset=UTF-8'], '{"ok":false,"error":"Edit Subtitles remembers no field named theme."}'],
+                400, ['Content-Type' => 'application/json; charset=UTF-8'], NameMark::fromStars('{"ok":false,"error":"*Edit Subtitles* remembers no field named theme."}')],
             [$saved->getStatusCode(), $saved->getHeaders(), $saved->getBody(), $refused->getStatusCode(), $refused->getHeaders(), $refused->getBody()],
         );
     }

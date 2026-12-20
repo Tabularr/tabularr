@@ -21,6 +21,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\Json;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathGuard;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
@@ -1183,8 +1184,8 @@ class MediaTableController
         $this->applyDefaultQueryParams($request, $queryParams);
         $state = MediaQueryState::fromRequest($request);
         if ($state->view !== 'folder') {
-            $this->logger->notice('A folder outline was asked for outside Folder View.', LogCategory::forClass(self::class));
-            return Response::json(['ok' => false, 'error' => 'Only Folder View lists its folders.'], 422);
+            $this->logger->notice(NameMark::fromStars('A folder outline was asked for outside *Folder View*.'), LogCategory::forClass(self::class));
+            return Response::json(['ok' => false, 'error' => NameMark::fromStars('Only *Folder View* lists its folders.')], 422);
         }
         $outline = $this->mediaTableService->folderOutline($state)->log($this->resultHandler, __METHOD__);
         if ($outline->isFailure()) {

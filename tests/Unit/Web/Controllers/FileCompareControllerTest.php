@@ -197,6 +197,27 @@ final class FileCompareControllerTest extends TestCase
         self::assertStringNotContainsString('Staged output', $html);
     }
 
+    /**
+     * A subtitle file that waits in Staged Files opens the diff its Changes panel shows, the file
+     * in the library beside the output that waits to replace it, which the Task Monitor's Files
+     * list offers as Compare Before and After.
+     */
+    public function testAWaitingSubtitleFileOpensTheDiffTheChangesPanelShows(): void
+    {
+        $folder = $this->createTemporaryDirectory('staged-subtitle-compare');
+        mkdir($folder . '/.tmp');
+        file_put_contents($folder . '/Episode.en.srt', "1\n00:00:01,000 --> 00:00:03,000\nl don't think so.\n");
+        file_put_contents($folder . '/.tmp/Episode.en.srt', "1\n00:00:01,000 --> 00:00:03,000\nI don't think so.\n");
+        $row = new StagedOutput(7, 3, TaskKeys::of(CleanSubtitleFiles::class), 2, $folder . '/Episode.en.srt', 71, 5, [new StagedFile($folder . '/.tmp/Episode.en.srt', $folder . '/Episode.en.srt', StagedFileRole::InPlace)], 70, '2026-01-01');
+
+        $html = $this->controller(staged: $row)->staged((new Request('GET', '/'))->withRouteParams(['id' => '7']))->getBody();
+
+        self::assertStringNotContainsString('This output has no video or audio file to compare.', $html);
+        self::assertStringContainsString('data-diff-key="staged-7"', $html);
+        self::assertStringContainsString('<del>l</del>', $html);
+        self::assertStringContainsString('<span>Staged output</span>', $html);
+    }
+
     private static function request(int $before, int $after): Request
     {
         return (new Request('GET', '/'))->withRouteParams(['beforeId' => (string) $before, 'afterId' => (string) $after]);
@@ -224,6 +245,29 @@ final class FileCompareControllerTest extends TestCase
 
         $same = (string) $this->controller()->subtitleTracks(self::trackCompare(['before' => '3', 'before_format' => 'ass', 'after' => '3']), PlaybackSource::StagedOutput)->getBody();
         self::assertStringContainsString('These two tracks are not a subtitle track and the track it was made from.', $same);
+    }
+
+    /**
+     * A track the run rewrote in its place is compared with the same track of the video the run
+     * read, which `before_file` names, and the new track is read in the format the run wrote.
+     */
+    public function testARewrittenTrackIsComparedWithTheSameTrackOfTheVideoTheRunRead(): void
+    {
+        $subjects = $this->createMock(PlaybackSubjects::class);
+        $subjects->expects($this->once())->method('resolve')->with(self::anything(), PlaybackSource::StagedOutput)
+            ->willReturn(HlsSubject::stagedOutput(8, 0, '/media/.tmp/Movie.mkv', static fn(): ?float => null));
+        $subjects->expects($this->once())->method('libraryFile')->with(940, self::anything())
+            ->willReturn(HlsSubject::mediaFile(940, '/media/Movie.mkv', static fn(): ?float => null));
+        $reader = $this->createMock(SubtitleOutputCompareReader::class);
+        $reader->expects($this->once())->method('compare')->with('/media/.tmp/Movie.mkv', 2, 'ass', 2, 'ass', '/media/Movie.mkv')
+            ->willReturn(Result::commandFailure('The Before track, subtitle 3 of the video, could not be read.'));
+
+        $body = (string) $this->controller(subjects: $subjects, outputCompare: $reader)
+            ->subtitleTracks(self::trackCompare(['before' => '2', 'before_format' => 'ass', 'after' => '2', 'after_format' => 'ass', 'before_file' => '940', 'name' => 'Subtitle 3, Signs']), PlaybackSource::StagedOutput)->getBody();
+
+        self::assertStringContainsString('Subtitle 3, Signs', $body);
+        self::assertStringContainsString('Before the run', $body);
+        self::assertStringContainsString('The Before track, subtitle 3 of the video, could not be read.', $body);
     }
 
     /**
@@ -428,6 +472,7 @@ final class FileCompareControllerTest extends TestCase
             $writtenFiles ?? self::createStub(\App\Web\Services\Files\WrittenFileReader::class),
             $subjects ?? self::createStub(PlaybackSubjects::class),
             $outputCompare ?? self::createStub(SubtitleOutputCompareReader::class),
+            new StagedChangesPresenter($languages, $bytes, $settings, \Tests\Support\Files\ProbeGuardFactory::probesEverything()),
         );
     }
 }

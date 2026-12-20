@@ -117,6 +117,19 @@ final class SubtitleInsertionPlanTest extends TestCase
         self::assertTrue($factory->besideSources($layout, [new SubtitleTrackAddition(TrackRewrite::atStreamIndex(9), '/temp/a.srt', 'x')])->isFailure());
     }
 
+    /**
+     * ffprobe reads no track UID, so a track of a Matroska file it read for ffmpeg takes a new track
+     * beside it by its index alone, as the rewrite plan does, rather than being refused for an empty UID.
+     */
+    public function testATrackOfAFileFfprobeReadTakesItsAdditionByItsIndexAlone(): void
+    {
+        $layout = TrackRewriteFixtures::layout('mkv-dvb-ffprobe.before');
+
+        $plan = (new SubtitleInsertionPlanFactory())->besideSources($layout, [new SubtitleTrackAddition(TrackRewrite::atStreamIndex(2, '11929234896988102601'), '/temp/a.srt', 'x')]);
+
+        self::assertTrue($plan->isSuccess(), $plan->getMessage());
+    }
+
     public function testAnMp4AdditionIsEncodedAsMovTextAfterItsSource(): void
     {
         $layout = TrackRewriteFixtures::layout('mp4-mov-text.before');

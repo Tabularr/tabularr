@@ -97,7 +97,7 @@ class UpdateMediaManagerFileLanguages extends AbstractBatchProcessor
     private const string NO_NAMEABLE_LANGUAGE = '{manager} has no name for {languages}';
 
     #[SkipReason(when: 'Sonarr or Radarr has a name for some of the file\'s audio languages but not all, the record lacks one it can name, and *Allow Partial Language Updates* is off.')]
-    private const string PARTIAL_REFUSED = '{manager} has no name for {languages}, so nothing is set while Allow Partial Language Updates is off';
+    private const string PARTIAL_REFUSED = '{manager} has no name for {languages}, so nothing is set while *Allow Partial Language Updates* is off';
 
     public function __construct(
         Config                $config,

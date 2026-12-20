@@ -25,7 +25,8 @@ use Closure;
  * write.
  *
  * Each tray that sees the request writes an answer file: `asked` while it checks and asks, `waiting`
- * while another person's tray asks, and then `no`, `failed` with the reason, or `started`. The trays
+ * while another person's tray asks or while nobody is at its session's screen, and then `no`, `failed`
+ * with the reason, or `started`. The trays
  * ask one at a time, the first holding a claim file, so two Setups never start. A tray checks the
  * file against the signed update feed itself before it asks, through deploy/windows/check-update-file.php, and
  * trusts nothing this process wrote but the names it looks up.

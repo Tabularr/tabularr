@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Staging;
 
+use App\Core\Utils\NameMark;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
@@ -33,7 +34,7 @@ final class StagedDecisionReportTest extends TestCase
     {
         $report = StagedDecisionReport::rejected($this->staged(), skipOnLaterRuns: true);
 
-        self::assertSame('Rejected in Staged Files, and skipped on later runs', $report->summary);
+        self::assertSame(NameMark::fromStars('Rejected in *Staged Files*, and skipped on later runs'), $report->summary);
         self::assertCount(1, $report->details);
         self::assertSame(FileReportDetail::TEXT, $report->details[0]->kind);
         self::assertSame('Staged change: Converted 1 ASS subtitle to SRT', $report->details[0]->text);

@@ -25,6 +25,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaManager\Models\MediaManagerTitleEditOutcome;
 use App\MediaManager\Models\MediaManagerTitleField;
@@ -607,7 +608,7 @@ final class ServarrTitleEditsTest extends TestCase
         $save = $editor->save($copy, new MediaManagerTitlePatch(['monitored' => false]));
 
         $message = 'Sonarr holds series 5 at "/tv/Show", which is another folder than "/media/Series-DUAL/Show".'
-            . ' Open Edit Title from the title in that folder.';
+            . NameMark::fromStars(' Open *Edit Title* from the title in that folder.');
         self::assertTrue($form->isInvalidArgumentFailure());
         self::assertSame($message, $form->getMessage());
         self::assertTrue($save->isInvalidArgumentFailure());

@@ -14,6 +14,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\WriterHandoverRegistry;
 use App\Library\TitleTags\TitleTagTaskScope;
@@ -139,7 +140,7 @@ final class BatchTaskAdapter implements ExecutableTask
 
         if (!$hasTargetPaths && !$runAll) {
             return Result::invalidArgumentFailure(
-                'This task needs a path. Add one under Target Paths.',
+                NameMark::fromStars('This task needs a path. Add one under *Target Paths*.'),
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }

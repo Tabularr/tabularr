@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Presenters;
 
 use App\Connections\Registry\ConnectionRole;
+use App\Core\Utils\NameMark;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\Models\TaskEffect;
@@ -127,11 +128,11 @@ final class TaskLabelsTest extends TestCase
      */
     public static function tasksThatWaitForDetailedMediaInfo(): iterable
     {
-        yield 'Edit Tracks' => [EditTracks::class, "Waits for a file's Detailed MediaInfo before it edits the file, because a recipe can pick a track by its codec, channels, bit rate, or HDR format, and a fast read can get those wrong."];
-        yield 'Rebuild Frame Count Metadata' => [RebuildFrameCountMetadata::class, "Waits for a file's Detailed MediaInfo before it rebuilds the file, because a fast read can leave the frame count empty for a file that has one."];
+        yield 'Edit Tracks' => [EditTracks::class, NameMark::fromStars("Waits for a file's *Detailed MediaInfo* before it edits the file, because a recipe can pick a track by its codec, channels, bit rate, or HDR format, and a fast read can get those wrong.")];
+        yield 'Rebuild Frame Count Metadata' => [RebuildFrameCountMetadata::class, NameMark::fromStars("Waits for a file's *Detailed MediaInfo* before it rebuilds the file, because a fast read can leave the frame count empty for a file that has one.")];
         yield 'Rename from Template' => [RenameFromTemplate::class, "Waits for a file's Detailed MediaInfo before it renames the file when the template has an audio codec, audio channels, or dynamic range token, because a fast read can get those wrong. A token that names a column, such as the frame rate, waits too."];
         yield 'Rename Files' => [RenameFiles::class, "Waits for a file's Detailed MediaInfo before it renames the file by a template that has an audio codec, audio channels, or dynamic range token, because a fast read can get those wrong. A token that names a column, such as the frame rate, waits too."];
-        yield 'Rename from MediaInfo' => [RenameFromMediaInfo::class, "Waits for a file's Detailed MediaInfo before it renames the file while Update Audio Tag is on, because a fast read can give DTS for a DTS-HD Master Audio track and TrueHD for a TrueHD track with Atmos."];
+        yield 'Rename from MediaInfo' => [RenameFromMediaInfo::class, NameMark::fromStars("Waits for a file's *Detailed MediaInfo* before it renames the file while *Update Audio Tag* is on, because a fast read can give DTS for a DTS-HD Master Audio track and TrueHD for a TrueHD track with Atmos.")];
     }
 
     /**

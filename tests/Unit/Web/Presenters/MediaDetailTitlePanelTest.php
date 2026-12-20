@@ -7,6 +7,7 @@ namespace Tests\Unit\Web\Presenters;
 use App\Config\Model\MediaKind;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Web\Presenters\MediaDetailTitlePanel;
 use App\Web\Repositories\TitleDetailsSummary;
 use PHPUnit\Framework\TestCase;
@@ -185,11 +186,11 @@ final class MediaDetailTitlePanelTest extends TestCase
     public function testASonarrSeriesWithNoTheTvdbIdSaysWhy(): void
     {
         self::assertSame(
-            'Sonarr serves this series from another source than TVDB, so it holds no TVDB ID, and Tabularr finds the series on TMDB by the TMDB ID that Sonarr holds.',
+            NameMark::fromStars('Sonarr serves this series from another source than TVDB, so it holds no *TVDB ID*, and Tabularr finds the series on TMDB by the TMDB ID that Sonarr holds.'),
             MediaDetailTitlePanel::managerTvdbNote(['title_id' => 7, 'tvdb_id' => null, 'tmdb_id' => 12345], MediaKind::Series, 'Sonarr'),
         );
         self::assertSame(
-            'Sonarr serves this series from another source than TVDB, so it holds no TVDB ID, and Tabularr finds the series on TMDB by its name.',
+            NameMark::fromStars('Sonarr serves this series from another source than TVDB, so it holds no *TVDB ID*, and Tabularr finds the series on TMDB by its name.'),
             MediaDetailTitlePanel::managerTvdbNote(['title_id' => 7, 'tvdb_id' => null, 'tmdb_id' => null], MediaKind::Series, 'Sonarr'),
         );
         self::assertSame('', MediaDetailTitlePanel::managerTvdbNote(['title_id' => 7, 'tvdb_id' => 81189, 'tmdb_id' => 1396], MediaKind::Series, 'Sonarr'));

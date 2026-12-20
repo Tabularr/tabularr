@@ -20,6 +20,7 @@ use App\Core\Process\ToolSource;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\Files\LibraryFileCount;
@@ -58,7 +59,7 @@ final class SetupChecklist
     public const string FIRST_SCAN_RUNNING = 'Running';
 
     /** What a step says first while it is not saved in Setup and the person made what it sets up elsewhere. */
-    public const string NOT_SAVED = 'Not saved in Setup.';
+    public const string NOT_SAVED = 'Not saved in ' . NameMark::OPEN . 'Setup' . NameMark::CLOSE . '.';
 
     /** The words a sentence starts with for a count from one to nine. */
     private const array COUNT_WORDS = [1 => 'One', 2 => 'Two', 3 => 'Three', 4 => 'Four', 5 => 'Five', 6 => 'Six', 7 => 'Seven', 8 => 'Eight', 9 => 'Nine'];
@@ -311,8 +312,8 @@ final class SetupChecklist
         // the line, as the Automation step shows what it needs in place of its interval.
         $recentText = match (true) {
             $recent !== null && $this->unschedulable->connectionReason($recent) !== '' => '',
-            $recent !== null && $recent->enabled => ', Get Recent Changes from Managers and Servers ' . lcfirst($recent->cadence()->describeInterval()),
-            default => ', Get Recent Changes from Managers and Servers off',
+            $recent !== null && $recent->enabled => NameMark::fromStars(', *Get Recent Changes from Managers and Servers* ') . lcfirst($recent->cadence()->describeInterval()),
+            default => NameMark::fromStars(', *Get Recent Changes from Managers and Servers* off'),
         };
 
         return new SetupLine(
@@ -442,9 +443,9 @@ final class SetupChecklist
         $detail = match (true) {
             $all && $feature === Feature::OnlinePresets => 'The preset builders offer the presets that people share on presets.tabularr.com',
             $all => rtrim($feature->lead(), '.'),
-            $feature === Feature::NewSubtitles => 'No subtitle is listed, and the top bar shows no link to New Subtitles',
+            $feature === Feature::NewSubtitles => NameMark::fromStars('No subtitle is listed, and the top bar shows no link to *New Subtitles*'),
             $feature === Feature::TitleMatching => 'No title is searched for by name, and the top bar shows Metadata Matches only while a title lacks a match it needs, a title was moved, a series waits for its episode order, or a media server shows a file as the wrong episode',
-            $feature === Feature::OnlinePresets => 'Tabularr asks presets.tabularr.com for nothing, except for a preset link that you paste into Import',
+            $feature === Feature::OnlinePresets => NameMark::fromStars('Tabularr asks presets.tabularr.com for nothing, except for a preset link that you paste into *Import*'),
             $on === [] => 'No file that a media server shows as the wrong episode is listed or named in notifications',
             $on[0]->key === ShownEpisodeKind::Another->setting() => 'Files that a media server shows as the wrong episode are listed, and files that it matched to no episode are not',
             default => 'Files that a media server matched to no episode are listed, and files that it shows as the wrong episode are not',

@@ -7,6 +7,7 @@ namespace Tests\Unit\Tools\Provisioning;
 use App\Core\Models\FailureCause;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ResultSubtype;
+use App\Core\Utils\NameMark;
 use App\Tools\Provisioning\CurlToolDownloader;
 use App\Tools\Provisioning\ToolDownload;
 use App\Tools\Provisioning\ToolPackage;
@@ -67,7 +68,7 @@ final class CurlToolDownloaderTest extends TestCase
 
         self::assertSame(
             'MKVToolNix cannot be installed because the certificate of the download server could not be checked. '
-            . 'Update the list of certificate authorities on this computer, then press Install again.',
+            . NameMark::fromStars('Update the list of certificate authorities on this computer, then press *Install* again.'),
             $method->invoke(null, ToolPackage::MkvToolNix, $errorNumber, 0),
         );
     }

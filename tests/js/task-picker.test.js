@@ -12,6 +12,7 @@ import {
     getTaskDefByKey,
     getEligibleTasks,
     buildTileHtml,
+    taskMatchesSearch,
     renderTaskTiles,
     setPickerCategory,
     getTaskPickerSelectionSubtitle,
@@ -101,6 +102,26 @@ describe('buildTileHtml()', () => {
         const def = { key: 'scan', label: 'Scan', icon: 'fa-search' };
         const html = buildTileHtml(def, new Set());
         expect(html).not.toContain('pinned');
+    });
+
+    it('draws a name the description marks as a name, and no mark as a character', () => {
+        const def = { key: 'rename', label: 'Rename Subtitles', icon: 'fa-pen', description: 'Subtitle files take the names chosen in \u2061Edit Subtitles\u2062.' };
+        const host = document.createElement('div');
+        host.innerHTML = buildTileHtml(def, new Set());
+        const desc = host.querySelector('.task-picker-tile-desc');
+
+        expect([...desc.querySelectorAll('.option-name')].map((span) => span.textContent)).toEqual(['Edit Subtitles']);
+        expect(desc.textContent).toBe('Subtitle files take the names chosen in Edit Subtitles.');
+    });
+});
+
+describe('the search of the task picker', () => {
+    it('finds words a mark stands between, as the reader sees them', () => {
+        const def = { key: 'rename', label: 'Rename Subtitles', description: 'Subtitle files take the names chosen in \u2061Edit Subtitles\u2062.' };
+
+        expect(taskMatchesSearch(def, 'chosen in edit')).toBe(true);
+        expect(taskMatchesSearch(def, 'subtitles.')).toBe(true);
+        expect(taskMatchesSearch(def, 'audio')).toBe(false);
     });
 });
 
@@ -359,6 +380,22 @@ describe('the Pinned view', () => {
     });
 
     /**
+     * A tool whose path is set wrong is named with the step that sets it, whose path starts at the
+     * Media Tools page: the page is its link and the rest of the path is a name.
+     */
+    it('links the Media Tools page of a marked path and draws the rest of the path as a name', () => {
+        window.appState.taskDefinitions = [...defs, {key: 'mkv', label: 'Clean', category: 'convert', task_picker_eligible: true, supports_multi_select: true,
+            tool_refusal: 'mkvmerge cannot run', tool_fix: 'Set its location under \u2061Settings\u00a0→\u00a0Media\u00a0Tools →\u00a0Custom\u00a0Executable\u00a0Paths\u2062.'}];
+        setPickerCategory('all');
+
+        const refusal = document.querySelector('.task-picker-tile[data-task-key="mkv"] .task-picker-tile-refusal');
+        expect(refusal?.textContent).toBe('mkvmerge cannot run. Set its location under Settings\u00a0→\u00a0Media\u00a0Tools →\u00a0Custom\u00a0Executable\u00a0Paths.');
+        expect(refusal?.querySelector('a')?.getAttribute('href')).toBe('/settings/tools');
+        expect(refusal?.querySelector('a')?.closest('.option-name')).toBeNull();
+        expect([...(refusal?.querySelectorAll('.option-name') ?? [])].map((name) => name.textContent)).toEqual([' →\u00a0Custom\u00a0Executable\u00a0Paths']);
+    });
+
+    /**
      * A model the task needs that is not installed is named on the tile with the button that installs
      * it, while the task stays launchable, because a run may hold no file that needs the model.
      */
@@ -378,6 +415,19 @@ describe('the Pinned view', () => {
     });
 
     /** A missing tool keeps its short reason after the task's name, as a missing connection does. */
+    it('names a missing model after the tool that keeps the task from launching', () => {
+        const notice = "Tesseract's English model is not installed. Press \u2061Install\u2062 beside \u2061Tesseract\u2062 on \u2061Settings\u00a0→\u00a0Media\u00a0Tools\u2062.";
+        window.appState.taskDefinitions = [...defs, {key: 'ocr', label: 'Convert', category: 'convert', task_picker_eligible: true, supports_multi_select: true,
+            tool_refusal: 'No executable exists at the path configured for Tesseract (/opt/none/tesseract)', tool_fix: 'Set its location under Settings\u00a0→\u00a0Media\u00a0Tools.', needs_notice: notice}];
+        setPickerCategory('all');
+
+        const tile = document.querySelector('.task-picker-tile[data-task-key="ocr"]');
+        expect(tile?.classList.contains('is-disabled')).toBe(true);
+        expect(tile?.querySelector('.task-picker-tile-refusal')?.textContent).toBe(
+            "No executable exists at the path configured for Tesseract (/opt/none/tesseract). Set its location under Settings\u00a0→\u00a0Media\u00a0Tools. Tesseract's English model is not installed. Press Install beside Tesseract on Settings\u00a0→\u00a0Media\u00a0Tools.",
+        );
+    });
+
     it('names the task before a missing tool when a pinned task is refused', () => {
         window.appState.taskDefinitions = [{key: 'ocr', label: 'Convert', category: 'convert', task_picker_eligible: true, supports_multi_select: true,
             tool_refusal: "Tesseract is not installed, or not on this machine's PATH"}];

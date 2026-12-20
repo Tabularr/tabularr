@@ -10,6 +10,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\OwedTrashRecord;
@@ -146,7 +147,7 @@ final class RecordTrashMovesSystemTask implements ExecutableTask
         }
         if ($recorded > 0) {
             $sentences[] = sprintf(
-                '%s ended before it recorded %s it had moved to the trash. %s recorded now, so Trash lists %s and Restore can put %s back.',
+                NameMark::fromStars('%s ended before it recorded %s it had moved to the trash. %s recorded now, so *Trash* lists %s and *Restore* can put %s back.'),
                 $name,
                 CountFormatter::withNoun($recorded, 'file', 'files'),
                 $recorded === 1 ? 'It is' : 'They are',

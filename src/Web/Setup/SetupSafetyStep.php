@@ -15,6 +15,7 @@ use App\Core\Cache\VersionedCache;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Services\LibrariesAndConnectionsSave;
 use App\Tools\Provisioning\HostDistribution;
@@ -189,8 +190,8 @@ final readonly class SetupSafetyStep
     {
         return match ($package) {
             ToolPackage::MediaInfo  => '',
-            ToolPackage::Ffmpeg     => 'With Library Access on Read Only, Tabularr still uses it to play files and to check them.',
-            ToolPackage::MkvToolNix => 'With Library Access on Read Only, Tabularr still uses it to read the subtitles and the track details of MKV files.',
+            ToolPackage::Ffmpeg     => NameMark::fromStars('With *Library Access* on *Read Only*, Tabularr still uses it to play files and to check them.'),
+            ToolPackage::MkvToolNix => NameMark::fromStars('With *Library Access* on *Read Only*, Tabularr still uses it to read the subtitles and the track details of MKV files.'),
             ToolPackage::DoviTool, ToolPackage::SpeechLanguageModel, ToolPackage::Tesseract => '',
         };
     }
@@ -249,7 +250,7 @@ final readonly class SetupSafetyStep
     {
         $connection = $this->connectionRegistry->getConnection($id);
         if ($connection === null || !self::scanRequestsAreOff($connection)) {
-            return Result::success('Scan Requests needs no change.', LogLevel::Debug);
+            return Result::success(NameMark::fromStars('*Scan Requests* needs no change.'), LogLevel::Debug);
         }
         $connections = [];
         foreach ($this->connectionRegistry->getConnections() as $each) {

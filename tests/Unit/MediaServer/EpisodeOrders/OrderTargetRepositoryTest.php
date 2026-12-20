@@ -9,6 +9,7 @@ use App\Connections\Jellyfin\Support\JellyfinFamilyItemMapper;
 use App\Connections\Plex\Support\PlexItemMapper;
 use App\Connections\Registry\Connection;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\RowCast;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
 use App\MediaServer\EpisodeOrders\OrderServer;
@@ -158,13 +159,13 @@ final class OrderTargetRepositoryTest extends EpisodeOrderDatabaseTest
         };
 
         self::assertSame(['1x1 tvdb://v1 First', '1x2 tvdb://v2 Second'], $listed($jellyfin, $show, ''), 'Jellyfin reads the series from TVDB.');
-        self::assertSame('Tabularr has no list of the episodes in TVDB\'s DVD order for this series, so it cannot tell which episode Jellyfin shows for each file in that order. Turn on TVDB on the Connections page of Settings, so Tabularr can fetch the list.', $listed($jellyfin, $show, 'dvd'), 'Only Aired is held.');
+        self::assertSame(NameMark::fromStars('Tabularr has no list of the episodes in TVDB\'s DVD order for this series, so it cannot tell which episode Jellyfin shows for each file in that order. Turn on TVDB on the *Connections* page of *Settings*, so Tabularr can fetch the list.'), $listed($jellyfin, $show, 'dvd'), 'Only Aired is held.');
 
         $this->exec("UPDATE mediaserver_entries SET tvdb_id = NULL, tmdb_id = 99 WHERE media_entry_id = 9001");
         self::assertSame(['1x1 tmdb://m1 First'], $listed($jellyfin, $show, ''), 'Read from TMDB, the listing is TMDB\'s.');
 
         $this->exec("UPDATE metadataprovider_titles SET episode_order = 'dvd' WHERE service = 'themoviedb'");
-        self::assertSame('Tabularr has no list of the episodes in TMDB\'s Aired order for this series, so it cannot tell which episode Jellyfin shows for each file in that order. Turn on TMDB on the Connections page of Settings, so Tabularr can fetch the list.', $listed($jellyfin, $show, ''), 'The episodes held are in another order.');
+        self::assertSame(NameMark::fromStars('Tabularr has no list of the episodes in TMDB\'s Aired order for this series, so it cannot tell which episode Jellyfin shows for each file in that order. Turn on TMDB on the *Connections* page of *Settings*, so Tabularr can fetch the list.'), $listed($jellyfin, $show, ''), 'The episodes held are in another order.');
 
         // 491-REVIEW-OWNER-BATCH m491e item 4: with TMDB on, its other orders were fetched and this one is not among them, so no fetch helps.
         $this->usable = ['themoviedb'];
@@ -256,7 +257,7 @@ final class OrderTargetRepositoryTest extends EpisodeOrderDatabaseTest
         self::assertSame('tvdb://v2', $fresh->of()[1]->then?->guid, 'S01E02 is counted from the order TVDB lists now.');
         self::assertSame(['S02E01', 'S02E02'], self::unlistedFiles($fresh));
         self::assertSame("Tabularr cannot tell where 2 files go in TVDB's DVD order, because TVDB lists no episode for them in that order."
-            . " Tabularr cannot check whether 2 files show the right episode in TVDB's DVD order, because Tabularr is not sure which episode they hold. The Choose Episodes button on the series' card under Episode Matching opens such files.", $fresh->unlistedText(), 'The two listed files have no match, so no ID was compared for them.');
+            . NameMark::fromStars(" Tabularr cannot check whether 2 files show the right episode in TVDB's DVD order, because Tabularr is not sure which episode they hold. The *Choose Episodes* button on the series' card under Episode Matching opens such files."), $fresh->unlistedText(), 'The two listed files have no match, so no ID was compared for them.');
     }
 
     /** An order Tabularr could not fetch again tells no file's place, whatever an older copy says, and says why. */

@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Models\ResultSubtype;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -198,13 +199,13 @@ final class CleanSubtitleFilesTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
-        self::assertSame('Middle English is outside Subtitle Languages to Clean', $outcome->report?->summary);
+        self::assertSame(NameMark::fromStars('Middle English is outside *Subtitle Languages to Clean*'), $outcome->report?->summary);
     }
 
     /** @return iterable<string, array{string, string, bool, bool, bool}> */
     public static function reportPaths(): iterable
     {
-        yield 'language' => ['language', 'French is outside Subtitle Languages to Clean', false, false, false];
+        yield 'language' => ['language', NameMark::fromStars('French is outside *Subtitle Languages to Clean*'), false, false, false];
         yield 'clean' => ['clean', 'The subtitle is already clean', false, false, false];
         yield 'changed' => ['changed', 'Cleaned the subtitle', true, false, false];
         yield 'dry' => ['dry', 'Would clean the subtitle', false, true, false];

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Web\Controllers;
 
+use App\Core\Utils\NameMark;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Execution\History\JobFileResult;
 use App\Tasks\Execution\History\JobListedFileRepository;
@@ -31,7 +32,7 @@ final class SubtitleChangedFilesDatabaseTest extends ControllerDatabaseTest
         ]);
 
         self::assertSame(
-            'The file episode.en.srt changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again.',
+            NameMark::fromStars('The file episode.en.srt changed after *Edit Subtitles* read it, so it was left as it is. Open it in *Edit Subtitles* again.'),
             $this->sentence(),
         );
     }
@@ -49,7 +50,7 @@ final class SubtitleChangedFilesDatabaseTest extends ControllerDatabaseTest
         ]);
 
         self::assertSame(
-            'The files episode.en.srt and episode.de.srt changed after Edit Subtitles read them, so they were left as they are. Open them in Edit Subtitles again.',
+            NameMark::fromStars('The files episode.en.srt and episode.de.srt changed after *Edit Subtitles* read them, so they were left as they are. Open them in *Edit Subtitles* again.'),
             $this->sentence(),
         );
 

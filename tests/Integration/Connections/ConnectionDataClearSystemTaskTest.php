@@ -10,6 +10,7 @@ use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Merge\MediaTitleOwedMerges;
 use App\Tasks\Execution\Context\TaskExecutionContext;
@@ -70,7 +71,7 @@ final class ConnectionDataClearSystemTaskTest extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertTrue($outcome->notable);
-        self::assertMatchesRegularExpression('/^Cleared Plex A and Plex B\. The space returns to the disk after Optimize/', $outcome->message);
+        self::assertMatchesRegularExpression('/^Cleared Plex A and Plex B\. The space returns to the disk after Optimize/', NameMark::plain($outcome->message));
         self::assertSame([], $this->owedClears($this->library, $this->logger));
         self::assertSame([3], $this->connectionsLeft());
         $messages = array_column($this->emits, 1);

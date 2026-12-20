@@ -11,6 +11,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
 use App\MediaProcessing\Subtitles\Facts\SubtitleFixChecks;
@@ -98,9 +99,14 @@ final class SubtitleManagerController
         // that staged it, with that run's options, and the run Apply starts replaces the output.
         $staged = null;
         $stagedId = $request->getIntQuery('staged_id');
+        $stagedTrack = $request->getIntQueryOrNull('track');
         if ($stagedId > 0) {
-            // A new subtitle file's own Edit Cues button names the file, which opens alone.
-            $opening = $this->editorAdjustment->forStaged($stagedId, $request->getIntQueryOrNull('file'))->log($this->resultHandler, __METHOD__);
+            // A new subtitle file's own Edit Cues button names the file, which opens alone, and a
+            // track a run wrote into the copy that waits names the track, which opens at the Edit
+            // step on itself, where Apply writes into the copy.
+            $opening = $stagedTrack !== null
+                ? $this->editorAdjustment->forStagedTrack($stagedId, $stagedTrack)->log($this->resultHandler, __METHOD__)
+                : $this->editorAdjustment->forStaged($stagedId, $request->getIntQueryOrNull('file'))->log($this->resultHandler, __METHOD__);
             if ($opening->isFailure()) {
                 return $this->dialogError(ReaderMessage::of($opening));
             }
@@ -131,7 +137,7 @@ final class SubtitleManagerController
             $scope = $scope->keepingOrder();
         }
         if ($scope->isEmpty()) {
-            $this->logger->notice('Edit Subtitles opened with no files and no folder.', LogChannel::SUBTITLE_MANAGER);
+            $this->logger->notice(NameMark::fromStars('*Edit Subtitles* opened with no files and no folder.'), LogChannel::SUBTITLE_MANAGER);
 
             return $this->dialogError('No files selected.');
         }
@@ -178,7 +184,7 @@ final class SubtitleManagerController
             'openOffset' => $offset,
             'openStep' => $step === null || !$step->hasStep() ? '' : $step->value,
             'openOptions' => $staged === null ? $stepOptions : $staged['options'],
-            'replacesStaged' => $staged === null ? 0 : $staged['staged_id'],
+            'replacesStaged' => $staged === null || ($staged['replaces'] ?? true) === false ? 0 : $staged['staged_id'],
             'openLabelValues' => $labelValues,
             'conversionsWait' => $this->stagedOutputNote->isOn(),
         ]));
@@ -225,7 +231,7 @@ final class SubtitleManagerController
     {
         $videoId = $request->getIntQuery('video_id');
         if ($videoId < 1) {
-            $this->logger->notice('Edit Subtitles asked for a file row with no video ID.', LogChannel::SUBTITLE_MANAGER);
+            $this->logger->notice(NameMark::fromStars('*Edit Subtitles* asked for a file row with no video ID.'), LogChannel::SUBTITLE_MANAGER);
 
             return Response::html('', 400);
         }
@@ -259,7 +265,7 @@ final class SubtitleManagerController
         // Sync to Audio runs Basic Sync's tasks with the method Against the Audio.
         $action = $stepAction === SubtitleAction::SpeechSync ? SubtitleApplyAction::Sync : SubtitleApplyAction::tryFrom($name);
         if ($stepAction === null || $action === null || !$stepAction->hasStep()) {
-            $this->logger->notice('Edit Subtitles asked for a step 2 that does not exist: ' . LogText::name($name), LogChannel::SUBTITLE_MANAGER);
+            $this->logger->notice(NameMark::fromStars('*Edit Subtitles* asked for a step 2 that does not exist: ') . LogText::name($name), LogChannel::SUBTITLE_MANAGER);
 
             return $this->stepError('This action is not available yet.', 404);
         }
@@ -267,7 +273,7 @@ final class SubtitleManagerController
         $body = $request->getBodyParams();
         $parsed = SubtitleApplyRequest::fromArray($body)->log($this->resultHandler, __METHOD__);
         if ($parsed->isFailure()) {
-            $this->logger->notice('Edit Subtitles refused a step 2 request: ' . $parsed->getMessage(), LogChannel::SUBTITLE_MANAGER);
+            $this->logger->notice(NameMark::fromStars('*Edit Subtitles* refused a step 2 request: ') . $parsed->getMessage(), LogChannel::SUBTITLE_MANAGER);
 
             return $this->stepError(ReaderMessage::of($parsed), 400);
         }
@@ -289,7 +295,7 @@ final class SubtitleManagerController
                 $inventory->getValue(),
             )->log($this->resultHandler, __METHOD__);
             if ($routed->isFailure()) {
-                $this->logger->error('Edit Subtitles could not route a ' . $action->value . ': ' . $routed->getMessage(), LogChannel::SUBTITLE_MANAGER);
+                $this->logger->error(NameMark::fromStars('*Edit Subtitles* could not route a ') . $action->value . ': ' . $routed->getMessage(), LogChannel::SUBTITLE_MANAGER);
 
                 return $this->stepError('The selected subtitles could not be read.', 500);
             }
@@ -396,7 +402,7 @@ final class SubtitleManagerController
         $body = $request->getBodyParams();
         $presented = $this->uploadStepPresenter->present($body, session_id() ?: '')->log($this->resultHandler, __METHOD__);
         if ($presented->isFailure()) {
-            $this->logger->notice('Edit Subtitles refused an Upload step: ' . $presented->getMessage(), LogChannel::SUBTITLE_MANAGER);
+            $this->logger->notice(NameMark::fromStars('*Edit Subtitles* refused an *Upload* step: ') . $presented->getMessage(), LogChannel::SUBTITLE_MANAGER);
 
             return $this->stepError(ReaderMessage::of($presented), 400);
         }
@@ -420,7 +426,7 @@ final class SubtitleManagerController
         $field = $request->getStringInput('field');
         $saved = $this->viewState->write($field, $request->getStringInput('value'))->log($this->resultHandler, __METHOD__);
         if ($saved->isFailure()) {
-            $this->logger->notice('Edit Subtitles could not remember ' . $field . ': ' . $saved->getMessage(), LogChannel::SUBTITLE_MANAGER);
+            $this->logger->notice(NameMark::fromStars('*Edit Subtitles* could not remember ') . $field . ': ' . $saved->getMessage(), LogChannel::SUBTITLE_MANAGER);
 
             return Response::json(['ok' => false, 'error' => ReaderMessage::of($saved)], 400);
         }

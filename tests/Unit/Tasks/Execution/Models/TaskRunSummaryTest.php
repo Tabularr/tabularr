@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Execution\Models;
 
+use App\Core\Utils\NameMark;
 use App\Library\FileUse\FileUseCause;
 use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Batch\Models\ReportUnit;
@@ -697,11 +698,11 @@ final class TaskRunSummaryTest extends TestCase
     public function testARunWhoseFilesAllWaitForDetailedMediaInfoSaysSo(): void
     {
         $one = new TaskRunSummary(1, 0, 0, 1, 0, deferred: 1, deferredCauses: ['detailed_mediainfo' => 1]);
-        self::assertSame('Nothing was processed: 1 file waits for its Detailed MediaInfo. The row of the file in this run says what to do.', $one->terminalMessage());
+        self::assertSame(NameMark::fromStars('Nothing was processed: 1 file waits for its *Detailed MediaInfo*. The row of the file in this run says what to do.'), $one->terminalMessage());
         $many = new TaskRunSummary(1200, 0, 0, 1200, 0, deferred: 1200, deferredCauses: ['detailed_mediainfo' => 1200], repeatsAutomatically: true);
-        self::assertSame('Nothing was processed: 1,200 files wait for their Detailed MediaInfo. The row of each file in this run says what to do.', $many->terminalMessage());
+        self::assertSame(NameMark::fromStars('Nothing was processed: 1,200 files wait for their *Detailed MediaInfo*. The row of each file in this run says what to do.'), $many->terminalMessage());
         $mixed = new TaskRunSummary(3, 1, 0, 2, 0, deferred: 2, deferredCauses: ['detailed_mediainfo' => 2]);
-        self::assertSame('Completed: 1 checked, 2 skipped (2 deferred: 2 waiting for Detailed MediaInfo) of 3.', $mixed->terminalMessage());
+        self::assertSame(NameMark::fromStars('Completed: 1 checked, 2 skipped (2 deferred: 2 waiting for *Detailed MediaInfo*) of 3.'), $mixed->terminalMessage());
     }
 
     /** 762 3: a file whose bitrate waits for the read of the program that wrote its statistics tags is free too. */
@@ -851,7 +852,7 @@ final class TaskRunSummaryTest extends TestCase
         self::assertSame('3 titles changed; 4 files deferred because they are recently modified. The next scheduled run retries them.', $many->terminalMessage());
 
         $waiting = new TaskRunSummary(2, 1, 0, 1, 1, deferred: 1, deferredCauses: [FileUseCause::DetailedMediaInfo->value => 1], units: (new OutcomeTally())->plus(TaskMonitorTab::Deferred)->plusAlsoChanged(), reportUnit: ReportUnit::Season);
-        self::assertSame('1 season changed; 1 file waits for its Detailed MediaInfo. The row of the file in this run says what to do.', $waiting->terminalMessage());
+        self::assertSame(NameMark::fromStars('1 season changed; 1 file waits for its *Detailed MediaInfo*. The row of the file in this run says what to do.'), $waiting->terminalMessage());
     }
 
     public function testATitleRunThatChangedNothingStillSaysNothingWasProcessed(): void

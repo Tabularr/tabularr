@@ -16,6 +16,7 @@ use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DirectoryMaker;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\PathReachability;
 use App\Core\Utils\ProcessUtils;
@@ -2998,7 +2999,7 @@ class FileTransfer
         error_clear_last();
         if (!@unlink($phpStaging) && !$this->isReallyGone($stagingPath)) {
             $this->logger->warning(sprintf(
-                'The staging name %s stayed after the copy took the name %s (%s). It is a second name of that file, and Clean Up Tabularr Data removes it.',
+                NameMark::fromStars('The staging name %s stayed after the copy took the name %s (%s). It is a second name of that file, and *Clean Up Tabularr Data* removes it.'),
                 LogText::path($stagingPath),
                 $destination,
                 $this->lastErrorMessage(),

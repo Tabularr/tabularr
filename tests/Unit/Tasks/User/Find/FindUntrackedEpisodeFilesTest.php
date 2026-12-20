@@ -16,6 +16,7 @@ use App\Core\Logging\LogThreshold;
 use App\Core\Logging\TaskLogCapture;
 use App\Core\Models\Result;
 use App\Core\Utils\DisplayUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Extensions\ExtensionGroupDefaults;
 use App\Library\Extensions\ExtensionGroupService;
@@ -325,7 +326,7 @@ final class FindUntrackedEpisodeFilesTest extends TestCase
     {
         yield 'tracked' => ['Season 01/Show S01E01.mkv', true, ItemResolution::Evaluated, 'Main tracks this file'];
         yield 'untracked' => ['Season 01/Show S01E99.mkv', true, ItemResolution::Evaluated, 'Main does not track this file'];
-        yield 'outside extensions' => ['Show.srt', true, ItemResolution::Skipped, 'The file is outside Extensions to Compare'];
+        yield 'outside extensions' => ['Show.srt', true, ItemResolution::Skipped, NameMark::fromStars('The file is outside *Extensions to Compare*')];
         yield 'outside series' => ['Movie.mkv', false, ItemResolution::Skipped, 'This task checks episode files only'];
     }
 

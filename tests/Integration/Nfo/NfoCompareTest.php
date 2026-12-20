@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration\Nfo;
 
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\ExternalIdScheme;
 use App\Nfo\Writing\NfoMark;
@@ -211,7 +212,7 @@ final class NfoCompareTest extends NfoWriterDatabaseTest
         $read = $this->reader($task, ['dry_run' => $dryRun])->read(6, $this->firstVideo());
 
         self::assertTrue($read->isFailure());
-        self::assertSame('Only a dry run of Write NFO Files can be compared', $read->getMessage());
+        self::assertSame(NameMark::fromStars('Only a dry run of *Write NFO Files* can be compared'), $read->getMessage());
     }
 
     public function testARunThatIsGoneIsRefused(): void

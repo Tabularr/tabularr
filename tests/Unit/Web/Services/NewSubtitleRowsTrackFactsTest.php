@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Services;
 
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleReason;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
 use App\MediaProcessing\Subtitles\Facts\SubtitleRowFacts;
@@ -55,10 +56,10 @@ final class NewSubtitleRowsTrackFactsTest extends TestCase
         self::assertContains(NewSubtitleRows::TRACK_READ_FAILED, $sentences);
         self::assertContains(NewSubtitleRows::TRACK_READ_FAILED_AGAIN, $sentences);
         self::assertSame(
-            'Tabularr could not read the text of this track from the video, so the cleaner, the checks for long lines and text errors, and the language check have not run on it. New Subtitles reads it again once 5 minutes have passed since the read failed.',
+            NameMark::fromStars('Tabularr could not read the text of this track from the video, so the cleaner, the checks for long lines and text errors, and the language check have not run on it. *New Subtitles* reads it again once 5 minutes have passed since the read failed.'),
             NewSubtitleRows::TRACK_READ_FAILED,
         );
-        self::assertSame('Tabularr could not read this track from the video. New Subtitles reads it again once 5 minutes have passed since the read failed.', NewSubtitleRows::TRACK_READ_FAILED_AGAIN);
+        self::assertSame(NameMark::fromStars('Tabularr could not read this track from the video. *New Subtitles* reads it again once 5 minutes have passed since the read failed.'), NewSubtitleRows::TRACK_READ_FAILED_AGAIN);
     }
 
     /** A track whose length MediaInfo does not know says that its read failed and when it is read again, rather than Not read yet. */

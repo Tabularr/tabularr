@@ -11,6 +11,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 use App\Library\Merge\MediaTitleOwedMerges;
 use App\MetadataProvider\Calibration\CalibrationAnswerRepository;
 use App\MetadataProvider\Calibration\CalibrationRunRepository;
@@ -83,7 +84,7 @@ class MetadataProviderExpiry
         }
         if ($review->getValue() > 0) {
             $this->logger->info(sprintf(
-                'Deleted %s waiting in Metadata Matches since more than %d days ago, to be searched again.',
+                NameMark::fromStars('Deleted %s waiting in *Metadata Matches* since more than %d days ago, to be searched again.'),
                 CountFormatter::withNoun($review->getValue(), 'title', 'titles'),
                 SettingsRegistry::METADATA_PROVIDER_KEEP_DAYS,
             ), LogCategory::forClass(self::class));

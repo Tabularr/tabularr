@@ -472,8 +472,8 @@ the task's events the handle of the new label.
 
 V303 names after the new label Rename Files to Episode Order the presets and triggers Tabularr named
 after Rename to Episode Order, and keeps every name a person gave. R101 gives the task's events the
-handle of the new label, so the Events page's source filter finds the events from before the rename
-beside the new ones.
+handle of the new label, so the Events page shows the events from before the rename under the source
+the new ones carry.
 
 R124 gives the events of Convert Embedded Picture Subtitles to SRT Files the handle of its new
 label, Convert Embedded Image-Based Subtitles to SRT Files. The task keeps its key, so its presets,

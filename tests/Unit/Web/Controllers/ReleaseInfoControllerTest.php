@@ -7,6 +7,7 @@ namespace Tests\Unit\Web\Controllers;
 use App\Connections\Servarr\Services\ServarrReleaseEditor;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Files\MediaFileScopeRepository;
@@ -528,7 +529,7 @@ final class ReleaseInfoControllerTest extends TestCase
 
         self::assertNotNull($this->rendered);
         self::assertSame(
-            'Local release info was saved. 1 file was updated in Sonarr or Radarr. Radarr is offline. Retry Update applies only to the files that failed.',
+            NameMark::fromStars('Local release info was saved. 1 file was updated in Sonarr or Radarr. Radarr is offline. *Retry Update* applies only to the files that failed.'),
             $this->rendered['data']['errorMessage'],
         );
         self::assertStringContainsString('"remoteUpdated":1', $response->getHeaders()['HX-Trigger-After-Swap'] ?? '');

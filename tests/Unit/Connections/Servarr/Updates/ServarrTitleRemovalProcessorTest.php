@@ -18,6 +18,7 @@ use App\Connections\Servarr\Updates\ServarrTitleRemovalProcessor;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
 use App\Core\Platform\HostPlatform;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Kernel\Definitions\ConnectionsDefinitions;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
@@ -143,7 +144,7 @@ final class ServarrTitleRemovalProcessorTest extends TestCase
 
         self::assertTrue($plan->isFailure());
         self::assertSame(
-            'Lidarr holds another album under ID 9 than the one Tabularr read there, so nothing was removed and the files stay in place. Run Scan & Update to read Lidarr again.',
+            NameMark::fromStars('Lidarr holds another album under ID 9 than the one Tabularr read there, so nothing was removed and the files stay in place. Run *Scan & Update* to read Lidarr again.'),
             $plan->getMessage(),
         );
     }

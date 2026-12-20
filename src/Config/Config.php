@@ -14,6 +14,7 @@ use App\Config\Model\MountMap;
 use App\Core\Logging\LogPaths;
 use App\Core\ScriptTaskApi;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 
 /**
  * The application's core configuration: global paths/directories, log level, and the
@@ -491,7 +492,7 @@ class Config
         $bounds = SettingsRegistry::intBounds($key);
         $count = max($bounds['min'] ?? 1, min($bounds['max'] ?? PHP_INT_MAX, Cast::toInt($stored)));
 
-        return [$count, 'set on the Scanning settings page'];
+        return [$count, NameMark::fromStars('set on the *Scanning* settings page')];
     }
 
     /**

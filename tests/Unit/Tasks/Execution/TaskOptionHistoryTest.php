@@ -77,7 +77,8 @@ final class TaskOptionHistoryTest extends TestCase
                     $fields[] = Cast::toStringKeyedArray($field);
                 }
             }
-            yield $definition->getLabel() => [...$fields, ...$master];
+            $masterFields = array_map(static fn(array $field): array => Cast::toStringKeyedArray($field), $definition->getDeclaredMasterOptionsSchema());
+            yield $definition->getLabel() => [...$fields, ...$masterFields];
         }
     }
 

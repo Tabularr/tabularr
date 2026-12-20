@@ -17,6 +17,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashFailure;
 use App\Library\Cleanup\TrashFolder;
@@ -81,7 +82,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     stagedAdjustment     : new StagedAdjustment(StagedAdjustmentKind::None, [
         'reason' => 'Its output is the cues a person edited by hand in the Edit step, which opens on a file as it is on disk and not on the cues of a staged run, so Open Editor would start the edits again from the original.',
     ]),
-    description          : 'Subtitle files are written with the cues edited in Edit Subtitles, and the originals are copied to the trash.',
+    description          : 'Subtitle files are written with the cues edited in ' . NameMark::OPEN . 'Edit Subtitles' . NameMark::CLOSE . ', and the originals are copied to the trash.',
     changeVerb           : 'edited',
     icon                 : 'fa-pen',
     category             : 'subtitles',
@@ -101,7 +102,7 @@ class EditSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInt
     use SkipsFilesOffThePlan;
     use RefusesPlannedLineChoices;
 
-    #[SkipReason(when: 'The Edit Subtitles plan holds the file but no cue list for it, or its cues are the cues the file holds.')]
+    #[SkipReason(when: 'The *Edit Subtitles* plan holds the file but no cue list for it, or its cues are the cues the file holds.')]
     private const string NO_EDIT = 'No cue of the subtitle was edited';
 
     public function __construct(
@@ -257,7 +258,7 @@ class EditSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInt
     private function writeWaiting(string $realPath, string $bytes, int $cues): Result
     {
         $verb = $this->runOptions->isDryRun() ? 'Would write ' : 'Wrote ';
-        $report = FileReport::summary($verb . CountFormatter::withNoun($cues, 'cue', 'cues') . ' as they were edited into the file that waits in Staged Files');
+        $report = FileReport::summary($verb . CountFormatter::withNoun($cues, 'cue', 'cues') . NameMark::fromStars(' as they were edited into the file that waits in *Staged Files*'));
         if ($this->runOptions->isDryRun()) {
             return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()->report($report)->build());
         }

@@ -28,6 +28,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Kernel\Definitions\ConnectionsDefinitions;
 use App\MediaManager\MediaManagerTrashUnmonitors;
@@ -314,7 +315,7 @@ final class ServarrTrashUnmonitorProcessorTest extends TestCase
 
         $plan = $this->processor()->plan('/tv/Show', $this->files([10 => 'S01E01.mkv']));
 
-        self::assertStringContainsString('Run Scan & Update', $plan->refusals[0]);
+        self::assertStringContainsString(NameMark::fromStars('Run *Scan & Update*'), $plan->refusals[0]);
     }
 
     public function testAReadThatFailedRefusesEveryFile(): void

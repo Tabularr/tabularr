@@ -17,6 +17,7 @@ use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\ValueCatalog;
 use App\MediaInfo\Models\MediaInfoText;
@@ -244,7 +245,7 @@ class RemoveNonEnglishSubtitles extends AbstractBatchProcessor
                 }
                 $non_english_subtitles[] = $untagged ? 'Undetermined' : strtoupper($trackLang);
                 $removedTracks[] = $track;
-                $becauses[] = $untagged ? 'it has no language tag and Remove Undetermined Subtitles is on' : 'its language is not in Subtitle Languages to Keep';
+                $becauses[] = $untagged ? NameMark::fromStars('it has no language tag and *Remove Undetermined Subtitles* is on') : NameMark::fromStars('its language is not in *Subtitle Languages to Keep*');
             }
         }
 

@@ -18,6 +18,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\TitleYear;
@@ -237,21 +238,21 @@ class ProviderMatchReview
             return Result::successWithArray(['chosen' => array_map(
                 fn(PersonOrderChoice $choice): array => ['choice' => $choice, 'provider' => self::label($choice->service), 'poster' => $posters[$choice->titleId] ?? ''],
                 $chosen->getValue(),
-            )] + $model, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            )] + $model, NameMark::fromStars('*Metadata Matches* read.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         if ($query->isOrders() && $query->orderGroup() === EpisodeOrderGroup::Changed) {
             $changes = $this->orders->changes($query->pageSize, $offset, $search);
 
             return $changes->isFailure()
                 ? $changes
-                : Result::successWithArray(['changes' => $changes->getValue()] + $model, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+                : Result::successWithArray(['changes' => $changes->getValue()] + $model, NameMark::fromStars('*Metadata Matches* read.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         if ($query->isOrders()) {
             $orders = $this->orders->page($query->orderGroup(), $query->pageSize, $offset, $search);
 
             return $orders->isFailure()
                 ? $orders
-                : Result::successWithArray(['orders' => $orders->getValue()] + $model, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+                : Result::successWithArray(['orders' => $orders->getValue()] + $model, NameMark::fromStars('*Metadata Matches* read.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         if ($query->isHiddenFiles()) {
             $files = $this->wrong->hiddenPage($query->pageSize, $offset, $search);
@@ -259,14 +260,14 @@ class ProviderMatchReview
 
             return $seriesFiles->isFailure()
                 ? $seriesFiles
-                : Result::successWithArray(['wrong' => $files->getValue(), 'seriesFiles' => $seriesFiles->getValue()] + $model, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+                : Result::successWithArray(['wrong' => $files->getValue(), 'seriesFiles' => $seriesFiles->getValue()] + $model, NameMark::fromStars('*Metadata Matches* read.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         if ($query->isWrong()) {
             $cards = $this->orders->serverPage($query->serverHalf(), $this->wrong->kinds(), $query->pageSize, $offset, $search, $query->titleId);
 
             return $cards->isFailure()
                 ? $cards
-                : Result::successWithArray(['orders' => $cards->getValue()['rows']] + $model, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+                : Result::successWithArray(['orders' => $cards->getValue()['rows']] + $model, NameMark::fromStars('*Metadata Matches* read.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         if ($query->isYours()) {
             $decisions = $this->choices->decisionsPage(array_keys($services), $query->kinds(), $query->pageSize, $offset, $search);
@@ -279,7 +280,7 @@ class ProviderMatchReview
             return Result::successWithArray(['yours' => array_map(
                 static fn(PersonDecision $decision): YourMatchRow => new YourMatchRow($decision, self::label($decision->service), $posters[$decision->titleId] ?? ''),
                 $decisions->getValue(),
-            )] + $model, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            )] + $model, NameMark::fromStars('*Metadata Matches* read.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         $missing = $query->missingProvider();
         $connectionIds = $missing === null ? null : ($services[$missing] ?? null);
@@ -302,7 +303,7 @@ class ProviderMatchReview
 
         return Result::successWithArray(
             ['rows' => $rows->getValue()] + $model,
-            'Metadata Matches read.',
+            NameMark::fromStars('*Metadata Matches* read.'),
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }
@@ -323,11 +324,11 @@ class ProviderMatchReview
             if ($type !== '' && $this->titlesRegistry->forType($type) !== null) {
                 $label = self::label($type);
 
-                return 'The address names the Title: ' . $name . $label . ' view, which is not there while ' . $label . ' is turned off, so ' . MatchesViewName::qualified(ReviewMatchesQuery::NOT_FOUND) . ' is shown in its place.';
+                return NameMark::fromStars('The address names the *Title*: ') . $name . $label . ' view, which is not there while ' . $label . ' is turned off, so ' . MatchesViewName::qualified(ReviewMatchesQuery::NOT_FOUND) . ' is shown in its place.';
             }
         }
 
-        return 'The address names a view that Metadata Matches does not have, so ' . MatchesViewName::qualified(ReviewMatchesQuery::NOT_FOUND) . ' is shown in its place.';
+        return NameMark::fromStars('The address names a view that *Metadata Matches* does not have, so ') . MatchesViewName::qualified(ReviewMatchesQuery::NOT_FOUND) . ' is shown in its place.';
     }
 
     /** The name of the view the query shows, as the Matches list names it. */
@@ -534,7 +535,7 @@ class ProviderMatchReview
         return Result::successWithArray([
             ReviewMatchesQuery::NO_MATCH_CANDIDATES => $figures->getValue()['toDecide'],
             ReviewMatchesQuery::NO_MATCH_NONE       => array_sum($figures->getValue()['notFound']),
-        ], 'Title: No Match counted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        ], NameMark::fromStars('Title: No *Match* counted.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -659,8 +660,8 @@ class ProviderMatchReview
             $state = $this->automaticState($titleId, $connectionIds, $entry);
             if ($hidden->getValue() !== [] && $state['state'] !== 'matched') {
                 $state['text'] = $state['state'] === 'review'
-                    ? 'Hidden in Metadata Matches. No candidate was close enough to accept.'
-                    : $state['text'] . ' Hidden in Metadata Matches.';
+                    ? NameMark::fromStars('Hidden in *Metadata Matches*. No candidate was close enough to accept.')
+                    : $state['text'] . NameMark::fromStars(' Hidden in *Metadata Matches*.');
             }
             $out[] = $state;
         }
@@ -848,9 +849,9 @@ class ProviderMatchReview
 
         return Result::successWithString(
             $hidden
-                ? 'Hidden. It stays under Hidden until you unhide it.'
-                : 'Unhidden. It is listed under Title: No Match or Title: Missing ' . self::label($service) . ' again.',
-            $hidden ? 'Title hidden from Metadata Matches.' : 'Title unhidden in Metadata Matches.',
+                ? NameMark::fromStars('Hidden. It stays under *Hidden* until you unhide it.')
+                : NameMark::fromStars('Unhidden. It is listed under *Title*: No *Match* or *Title*: Missing ') . self::label($service) . ' again.',
+            $hidden ? NameMark::fromStars('Title hidden from *Metadata Matches*.') : NameMark::fromStars('Title unhidden in *Metadata Matches*.'),
             LogLevel::Info,
         )->withCategory(LogCategory::forClass(self::class));
     }
@@ -879,7 +880,7 @@ class ProviderMatchReview
             $launch instanceof ScanLaunch && !$launch->deduplicated
                 ? 'Queued a search for what ' . $label . ' is missing. The counts follow when it ends.'
                 : 'A search for what ' . $label . ' is missing is already queued.',
-            'Search Missing queued.',
+            NameMark::fromStars('*Search Missing* queued.'),
             LogLevel::Info,
         )->withCategory(LogCategory::forClass(self::class));
     }
@@ -1180,7 +1181,7 @@ class ProviderMatchReview
             );
         }
 
-        return Result::successWithArray($rows, 'Metadata Matches rows built.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($rows, NameMark::fromStars('*Metadata Matches* rows built.'), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -1253,7 +1254,7 @@ class ProviderMatchReview
 
         return Result::successWithObject(
             new ReviewMatchDetails($service, self::label($service), $kind, $evidence->getValue()[$titleId] ?? new MatchEvidence(), $ids->getValue(), $this->idLabels(), $this->idColumn($service), $gone[$titleId] ?? [], $sources->getValue()[$titleId] ?? []),
-            'Metadata Matches details read.',
+            NameMark::fromStars('*Metadata Matches* details read.'),
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }
@@ -1372,7 +1373,7 @@ class ProviderMatchReview
                 $candidates = $this->matches->candidates($connectionId, [$titleId])->log($this->resultHandler, __METHOD__);
                 $entry['candidates'] = $candidates->isSuccess() ? ($candidates->getValue()[$titleId] ?? []) : [];
 
-                return ['state' => 'review', 'text' => 'Waits in Metadata Matches. No candidate was close enough to accept.'] + $entry;
+                return ['state' => 'review', 'text' => NameMark::fromStars('Waits in *Metadata Matches*. No candidate was close enough to accept.')] + $entry;
             }
             if ($last?->state === MetadataProviderMatchState::NotFound) {
                 return ['state' => 'not_found', 'text' => $label . ' found nothing for the folder name.'] + $entry;

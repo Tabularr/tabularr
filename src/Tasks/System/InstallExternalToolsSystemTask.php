@@ -17,6 +17,7 @@ use App\Core\Models\ResultStatus;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
@@ -310,7 +311,7 @@ class InstallExternalToolsSystemTask implements ExecutableTask
         }
 
         return $installed . ' of its ' . $models . ' models ' . ($installed === 1 ? 'was' : 'were')
-            . ' installed, and Install downloads ' . ($left === 1 ? 'the other' : 'the other ' . $left);
+            . NameMark::fromStars(' installed, and *Install* downloads ') . ($left === 1 ? 'the other' : 'the other ' . $left);
     }
 
     /**

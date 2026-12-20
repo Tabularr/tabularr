@@ -11,6 +11,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MetadataProvider\Matching\MatchCandidate;
 use App\MetadataProvider\MetadataProviderFailure;
@@ -92,7 +93,7 @@ final class ProviderMatchController
     {
         $area = MatchesArea::tryFrom(Cast::toString($request->getRouteParam('area')));
         if ($area === null) {
-            return Response::html(self::errorLine('Metadata Matches has no such area.'), 404);
+            return Response::html(self::errorLine(NameMark::fromStars('*Metadata Matches* has no such area.')), 404);
         }
         $read = $this->overview->page(null);
         $query = $this->query($request, $read === null ? [$area === MatchesArea::Compare ? ReviewMatchesQuery::COMPARE_TITLES : ReviewMatchesQuery::NOT_FOUND, ''] : $read['menu']->firstWaiting($area));

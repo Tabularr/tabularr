@@ -8,6 +8,7 @@ use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Library\Services\LibrariesKeptAside;
 use Override;
@@ -50,8 +51,8 @@ final class LibrariesKeptAsideHealthCheck implements HealthCheck
                 severity   : HealthSeverity::Warning,
                 title      : 'The update kept the libraries the database held',
                 message    : sprintf(
-                    'The libraries in config.json would have taken %s indexed files%s out of the Media Table, so Tabularr kept the libraries its database held. '
-                    . 'Check them on the ' . SettingsPath::Libraries->value . ' page. config.json as it was before the update is kept in %s.',
+                    NameMark::fromStars('The libraries in config.json would have taken %s indexed files%s out of the *Media Table*, so Tabularr kept the libraries its database held. ')
+                    . 'Check them on the ' . NameMark::of(SettingsPath::Libraries->value) . ' page. config.json as it was before the update is kept in %s.',
                     CountFormatter::format($record['affected']),
                     $share,
                     $record['file'],

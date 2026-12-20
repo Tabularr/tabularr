@@ -15,6 +15,7 @@ use App\Realtime\Mercure\MercurePublisher;
 use App\Web\Controllers\MetadataChoicesController;
 use App\Web\Http\Request;
 use App\Web\Presenters\MetadataChoicesChanges;
+use App\Web\Presenters\OptionName;
 use App\Web\Security\CsrfService;
 use App\Web\Services\MetadataChoiceEditor;
 use App\Web\Services\MetadataChoiceSaved;
@@ -73,7 +74,7 @@ final class MetadataChoicesControllerTest extends TestCase
             foreach (['changes', 'save'] as $route) {
                 $answer = $this->controller()->{$route}(new Request('POST', '/x', body: ['title_ids' => '3,3', 'episode_order' => $order]));
                 self::assertSame(400, $answer->getStatusCode(), $route . ' of ' . $order);
-                self::assertStringContainsString(MetadataChoicesController::ONE_ORDER_REFUSED, $answer->getBody());
+                self::assertStringContainsString(OptionName::marked(MetadataChoicesController::ONE_ORDER_REFUSED), $answer->getBody());
             }
         }
         self::assertCount(1, $this->asked, 'No refused post reached the editor.');

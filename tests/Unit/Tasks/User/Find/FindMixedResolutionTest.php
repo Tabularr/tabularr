@@ -12,6 +12,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogThreshold;
 use App\Core\Logging\TaskLogCapture;
 use App\Core\Utils\DisplayUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Release\ReleaseFactsParser;
@@ -165,12 +166,12 @@ final class FindMixedResolutionTest extends TestCase
         yield 'match' => [['Show S01E01 720p -NTb.mkv', 'Show S01E02 1080p -NTb.mkv'], [], true, false, '720p, one of 2 resolutions in the season', ['Resolution', 'Season resolutions'], [['720p'], ['720p', '1080p']]];
         yield 'uniform' => [['Show S01E01 1080p -NTb.mkv', 'Show S01E02 1080p -NTb.mkv'], [], false, false, "The season's episodes are all 1080p", ['Resolution', 'Season resolutions'], [['1080p'], ['1080p']]];
         yield 'unknown' => [['Show.S01E01.mkv', 'Show.S01E02.1080p.mkv'], [], true, false, 'Unknown, one of 2 resolutions in the season', ['Resolution', 'Season resolutions'], [['Unknown'], ['Unknown', '1080p']]];
-        yield 'ignored unknown' => [['Show.S01E01.mkv', 'Show.S01E02.1080p.mkv'], ['ignore_unknown' => true], false, true, 'No resolution in the filename, so Ignore Unknown Resolutions leaves the file out of the comparison', [], []];
+        yield 'ignored unknown' => [['Show.S01E01.mkv', 'Show.S01E02.1080p.mkv'], ['ignore_unknown' => true], false, true, NameMark::fromStars('No resolution in the filename, so *Ignore Unknown Resolutions* leaves the file out of the comparison'), [], []];
         yield 'all unknown' => [['Show.S01E01.mkv'], [], false, false, "The season's episodes have no resolution in their filenames", ['Resolution', 'Season resolutions'], [['Unknown'], ['Unknown']]];
         yield 'all unknown with unknown ignored' => [['Show.S01E01.mkv', 'Show.S01E02.mkv'], ['ignore_unknown' => true], false, false, "The season's episodes have no resolution in their filenames", ['Resolution', 'Season resolutions'], [['Unknown'], ['Unknown']]];
         yield 'uniform with unknown ignored and none unknown' => [['Show S01E01 1080p -NTb.mkv', 'Show S01E02 1080p -NTb.mkv'], ['ignore_unknown' => true], false, false, "The season's episodes are all 1080p", ['Resolution', 'Season resolutions'], [['1080p'], ['1080p']]];
         yield 'known with unknown ignored' => [['Show.S01E01.1080p.mkv', 'Show.S01E02.mkv'], ['ignore_unknown' => true], false, false, "The season's known resolutions are all 1080p", ['Resolution', 'Season resolutions'], [['1080p'], ['1080p']]];
-        yield 'mixed with unknown ignored' => [['Show.S01E01.mkv', 'Show.S01E02.1080p.mkv', 'Show.S01E03.720p.mkv'], ['ignore_unknown' => true], false, true, 'No resolution in the filename, so Ignore Unknown Resolutions leaves the file out of the comparison', [], []];
+        yield 'mixed with unknown ignored' => [['Show.S01E01.mkv', 'Show.S01E02.1080p.mkv', 'Show.S01E03.720p.mkv'], ['ignore_unknown' => true], false, true, NameMark::fromStars('No resolution in the filename, so *Ignore Unknown Resolutions* leaves the file out of the comparison'), [], []];
 
     }
 

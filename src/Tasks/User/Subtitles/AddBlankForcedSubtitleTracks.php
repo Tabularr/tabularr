@@ -16,6 +16,7 @@ use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
@@ -87,7 +88,7 @@ class AddBlankForcedSubtitleTracks extends AbstractBatchProcessor implements Sch
     {
         return Cast::toBool($options['skip_existing_forced'] ?? self::DEFAULT_SKIP_EXISTING_FORCED)
             ? null
-            : 'Add Blank Forced Subtitle Tracks cannot run on a schedule with Skip Already Forced Files off, because each run adds another blank forced track to every file.';
+            : NameMark::fromStars('*Add Blank Forced Subtitle Tracks* cannot run on a schedule with *Skip Already Forced Files* off, because each run adds another blank forced track to every file.');
     }
 
     /**
@@ -100,7 +101,7 @@ class AddBlankForcedSubtitleTracks extends AbstractBatchProcessor implements Sch
     {
         return Cast::toBool($options['skip_existing_forced'] ?? self::DEFAULT_SKIP_EXISTING_FORCED)
             ? null
-            : 'Add Blank Forced Subtitle Tracks cannot be started by a trigger with Skip Already Forced Files off, because another app calls a trigger again for the same video, and each call adds another blank forced track to it.';
+            : NameMark::fromStars('*Add Blank Forced Subtitle Tracks* cannot be started by a trigger with *Skip Already Forced Files* off, because another app calls a trigger again for the same video, and each call adds another blank forced track to it.');
     }
 
     public const string DEFAULT_SUBTITLE_FORMAT = 'auto';
@@ -205,7 +206,7 @@ class AddBlankForcedSubtitleTracks extends AbstractBatchProcessor implements Sch
         $format = BlankSubtitleFormat::tryFrom($this->formatOption());
         $languageKey = (string) $this->languageKey();
         $language = (string) $this->languages->iso639Code($languageKey);
-        $read = $this->layouts->read($taskRunFile->getRealPath(), $container)->log($this->resultHandler, __METHOD__);
+        $read = $this->layouts->read($taskRunFile->getRealPath(), $container, ffmpegWrites: true)->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
             return Result::dependencyFailure('Could not read the tracks')->withCause($read);
         }
@@ -259,11 +260,11 @@ class AddBlankForcedSubtitleTracks extends AbstractBatchProcessor implements Sch
     {
         $formatOption = $this->formatOption();
         if ($formatOption !== '' && $formatOption !== 'auto' && BlankSubtitleFormat::tryFrom($formatOption) === null) {
-            return Result::invalidArgumentFailure('New Track Format must be Automatic, SRT, ASS, SSA, or VTT.', LogLevel::Warning)
+            return Result::invalidArgumentFailure(NameMark::fromStars('*New Track Format* must be *Automatic*, SRT, ASS, SSA, or VTT.'), LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         if ($this->languages->iso639Code($this->languageKey()) === null) {
-            return Result::invalidArgumentFailure('New Track Language must be a recognized language code or name, such as en for English.', LogLevel::Warning)
+            return Result::invalidArgumentFailure(NameMark::fromStars('*New Track Language* must be a recognized language code or name, such as en for English.'), LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 

@@ -10,6 +10,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Tasks\Execution\Models\JobLifecycle;
@@ -176,8 +177,8 @@ class EditDryRunOptions
             // A second tab's launch meets a dry run the first tab's launch is stopping, so the
             // refusal says which reason holds.
             $refusal = match (true) {
-                !$job->isDryRun() => 'Task run #' . $job->id . ' is not a dry run, so it has no Edit Options.',
-                $definition === null || !$definition->isTaskPickerEligible() => 'Run Task does not start ' . ($definition?->getLabel() ?? 'this task') . ', so its dry run has no Edit Options.',
+                !$job->isDryRun() => 'Task run #' . $job->id . NameMark::fromStars(' is not a dry run, so it has no *Edit Options*.'),
+                $definition === null || !$definition->isTaskPickerEligible() => NameMark::fromStars('*Run Task* does not start ') . ($definition?->getLabel() ?? 'this task') . NameMark::fromStars(', so its dry run has no *Edit Options*.'),
                 default => 'Dry run #' . $job->id . ' is being stopped, so its options can be edited once it has stopped.',
             };
 

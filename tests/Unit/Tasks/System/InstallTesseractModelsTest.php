@@ -8,6 +8,7 @@ use App\Config\AppDataRoot;
 use App\Core\Cache\VersionedCache;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
@@ -106,7 +107,7 @@ final class InstallTesseractModelsTest extends TestCase
         self::assertTrue($result->isFailure());
         self::assertFileExists(OcrModels::directory() . '/spa.traineddata');
         self::assertSame(
-            ["The install of the Tesseract models of other subtitle languages failed, so 1 of its 2 models was installed, and Install downloads the other. The run's Run Info says why."],
+            [NameMark::fromStars('The install of the Tesseract models of other subtitle languages failed, so 1 of its 2 models was installed, and *Install* downloads the other. The run\'s *Run Info* says why.')],
             $lines,
         );
     }
@@ -125,7 +126,7 @@ final class InstallTesseractModelsTest extends TestCase
 
         self::assertTrue($result->isFailure());
 
-        self::assertSame(["The install of the Tesseract models of other subtitle languages failed, so no model changed. The run's Run Info says why."], $lines);
+        self::assertSame([NameMark::fromStars('The install of the Tesseract models of other subtitle languages failed, so no model changed. The run\'s *Run Info* says why.')], $lines);
     }
 
     private function task(?string $failing = null): InstallExternalToolsSystemTask

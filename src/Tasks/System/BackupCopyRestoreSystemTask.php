@@ -12,6 +12,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashFolder;
 use App\Library\Files\TrashCopy;
@@ -59,7 +60,7 @@ final class BackupCopyRestoreSystemTask implements ExecutableTask
         }
 
         if ($this->copyId() < 1 || $context->getPrimaryPath() === null) {
-            return Result::invalidArgumentFailure('Restore Backup Copy requires a backup copy and its path.', LogLevel::Error);
+            return Result::invalidArgumentFailure(NameMark::fromStars('*Restore Backup Copy* requires a backup copy and its path.'), LogLevel::Error);
         }
 
         return Result::success();
@@ -95,7 +96,7 @@ final class BackupCopyRestoreSystemTask implements ExecutableTask
         if ($returned->isFailure()) {
             return Result::fileSystemFailure(ReaderMessage::of($returned), LogLevel::Warning)->withCause($returned);
         }
-        $message = 'Returned the rejected output of ' . $returned->getValue() . ' to Staged Files.';
+        $message = 'Returned the rejected output of ' . $returned->getValue() . NameMark::fromStars(' to *Staged Files*.');
 
         return Result::successWithObject(new SystemTaskOutcome($message), $message, LogLevel::Verbose);
     }

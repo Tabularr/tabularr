@@ -8,6 +8,7 @@ use App\Core\AppVersion;
 use App\Core\Lifecycle\DesktopServer;
 use App\Core\Platform\HostPlatform;
 use App\Core\ReleaseFile;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Tools\Provisioning\AppInstall;
 use App\Tools\Provisioning\AppPackageRepository;
@@ -132,7 +133,7 @@ final class HostPackageManagerTest extends TestCase
             'The published image includes ffmpeg, mediainfo, and mkvtoolnix, so pull it again or add them to your own image',
             [],
         ];
-        yield 'Windows' => [HostDistribution::Windows, 'Install ffmpeg, mediainfo, and mkvtoolnix from ' . SettingsPath::Tools->value, []];
+        yield 'Windows' => [HostDistribution::Windows, 'Install ffmpeg, mediainfo, and mkvtoolnix from ' . NameMark::of(SettingsPath::Tools->value), []];
         yield 'EL10, not covered' => [
             HostDistribution::Uncovered,
             "Install ffmpeg, mediainfo, and mkvtoolnix with your system's package manager. Tabularr has no commands for " . self::ROCKY_10,

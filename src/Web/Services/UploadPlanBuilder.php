@@ -21,6 +21,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
@@ -360,9 +361,9 @@ final class UploadPlanBuilder
 
         if ($onConflict === UploadConflictPolicy::Stop) {
             return count($existing) === 1
-                ? 'One of the files is already in this folder. Choose Replace Existing Files or Keep Both Files to upload it.'
+                ? NameMark::fromStars('One of the files is already in this folder. Choose *Replace Existing Files* or *Keep Both Files* to upload it.')
                 : sprintf(
-                    '%s of the files are already in this folder. Choose Replace Existing Files or Keep Both Files to upload them.',
+                    NameMark::fromStars('%s of the files are already in this folder. Choose *Replace Existing Files* or *Keep Both Files* to upload them.'),
                     CountFormatter::format(count($existing)),
                 );
         }

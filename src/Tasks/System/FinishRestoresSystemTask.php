@@ -10,6 +10,7 @@ use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
@@ -55,7 +56,7 @@ final class FinishRestoresSystemTask implements ExecutableTask
         }
 
         if ($this->restoredFileId() < 1 || $context->getPrimaryPath() === null) {
-            return Result::invalidArgumentFailure('Finish Restores requires a file ID and its restored path.', LogLevel::Error);
+            return Result::invalidArgumentFailure(NameMark::fromStars('*Finish Restores* requires a file ID and its restored path.'), LogLevel::Error);
         }
 
         return Result::success();

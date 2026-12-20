@@ -23,6 +23,7 @@ use App\Core\Net\UrlRedactor;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\ProcessSwitch;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Library\Libraries\LibraryEditLock;
 use App\Library\Watch\WatcherCapability;
 use App\MediaManager\MediaManagerWebhookSetup;
@@ -833,7 +834,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
         $this->asked = [];
         $issues = $check->issues();
         self::assertCount(1, $issues);
-        self::assertStringContainsString("the webhook that Setup's Automation step added to Sonarr may still call port 7676", $issues[0]->message);
+        self::assertStringContainsString(NameMark::fromStars('the webhook that *Setup*\'s Automation step added to Sonarr may still call port 7676'), $issues[0]->message);
         self::assertStringNotContainsString('Radarr', $issues[0]->message . $issues[0]->button?->detail . $issues[0]->button?->workingNote);
         self::assertSame([], $this->asked, 'the item reads the record and asks no app');
 
@@ -1000,9 +1001,9 @@ final class SetupAutomationTest extends SettingsControllerFixture
 
         $before = $check->issues();
         self::assertCount(1, $before);
-        self::assertStringContainsString("the webhooks that Setup's Automation step added to Radarr and Sonarr may still call port 7676", $before[0]->message);
-        self::assertStringContainsString('Update Webhooks asks Sonarr and moves only the webhook Setup added to port 7677.', $before[0]->message);
-        self::assertStringContainsString("The connection to Radarr is turned off on {$connections}, so Update Webhooks does not ask Radarr until the connection is turned on again.", $before[0]->message);
+        self::assertStringContainsString(NameMark::fromStars('the webhooks that *Setup*\'s Automation step added to Radarr and Sonarr may still call port 7676'), $before[0]->message);
+        self::assertStringContainsString(NameMark::fromStars('*Update Webhooks* asks Sonarr and moves only the webhook *Setup* added to port 7677.'), $before[0]->message);
+        self::assertStringContainsString('The connection to Radarr is turned off on ' . NameMark::of($connections) . NameMark::fromStars(', so *Update Webhooks* does not ask Radarr until the connection is turned on again.'), $before[0]->message);
         self::assertNotNull($before[0]->button);
 
         $first = $this->click($move);
@@ -1014,8 +1015,8 @@ final class SetupAutomationTest extends SettingsControllerFixture
         self::assertSame(['sonarr'], $notice->read()['reached'] ?? null);
         $left = $check->issues();
         self::assertCount(1, $left);
-        self::assertStringContainsString("the webhook that Setup's Automation step added to Radarr may still call port 7676", $left[0]->message);
-        self::assertStringContainsString('Once the connection is turned on again, this item offers Update Webhooks, which moves the webhook to port 7677.', $left[0]->message);
+        self::assertStringContainsString(NameMark::fromStars('the webhook that *Setup*\'s Automation step added to Radarr may still call port 7676'), $left[0]->message);
+        self::assertStringContainsString(NameMark::fromStars('Once the connection is turned on again, this item offers *Update Webhooks*, which moves the webhook to port 7677.'), $left[0]->message);
         self::assertNull($left[0]->button, 'nothing to ask while the only app left is off');
 
         $this->setRadarrEnabled(true);
@@ -1273,7 +1274,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
 
             self::assertTrue($refused->isFailure(), $reach->value);
             self::assertSame(['check'], array_column($this->calls, 'kind'), 'only the check, with its code, reached the app');
-            self::assertStringContainsString('Sonarr tried http://192.168.1.10:7676 and ' . AppReachCheck::reachLabel($reach->value) . ', so Setup sent Sonarr no token', $refused->getMessage());
+            self::assertStringContainsString('Sonarr tried http://192.168.1.10:7676 and ' . AppReachCheck::reachLabel($reach->value) . NameMark::fromStars(', so *Setup* sent Sonarr no token'), $refused->getMessage());
             self::assertSame([], $this->service(TriggerRepository::class)->listAll()->getValue());
         }
         foreach ($this->service(ApiTokenRepository::class)->listAll()->getValue() as $token) {
@@ -1297,7 +1298,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
 
         self::assertTrue($refused->isFailure());
         self::assertSame(['check'], array_column($this->calls, 'kind'), 'only the check, with its code, reached the app');
-        self::assertStringContainsString('Sonarr tried http://192.168.1.10:7676 and ' . AppReachCheck::reachLabel(MediaManagerWebhookReach::Refused->value) . ', so Setup sent Sonarr no token', $refused->getMessage());
+        self::assertStringContainsString('Sonarr tried http://192.168.1.10:7676 and ' . AppReachCheck::reachLabel(MediaManagerWebhookReach::Refused->value) . NameMark::fromStars(', so *Setup* sent Sonarr no token'), $refused->getMessage());
         self::assertSame([], $this->service(TriggerRepository::class)->listAll()->getValue());
     }
 

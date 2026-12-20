@@ -114,22 +114,22 @@ class FindTracksLongerThanVideo extends AbstractBatchProcessor
     #[SkipReason(when: 'No video track of the file carries a duration, so there is nothing to compare.', blocked: true)]
     private const string NO_VIDEO_DURATION = 'The file has no video duration';
 
-    #[SkipReason(when: '*Tracks to Compare* is Audio, and the file has no audio track, so there is nothing to compare.', blocked: true)]
+    #[SkipReason(when: '*Tracks to Compare* is *Audio*, and the file has no audio track, so there is nothing to compare.', blocked: true)]
     private const string NO_AUDIO_TRACK = 'The file has no audio track';
 
-    #[SkipReason(when: '*Tracks to Compare* is Subtitles, and the file has no subtitle track, so there is nothing to compare.', blocked: true)]
+    #[SkipReason(when: '*Tracks to Compare* is *Subtitles*, and the file has no subtitle track, so there is nothing to compare.', blocked: true)]
     private const string NO_SUBTITLE_TRACK = 'The file has no subtitle track';
 
     #[SkipReason(when: 'No audio or subtitle track that *Tracks to Compare* names carries a duration, so there is nothing to compare.', blocked: true)]
     private const string NO_TRACK_DURATION = 'No track to compare has a duration';
 
-    #[SkipReason(when: '*Tracks to Compare* is Audio and Subtitles, and every audio and subtitle track carries a duration and ends within *Track Overrun Tolerance* of the longest video track.')]
+    #[SkipReason(when: '*Tracks to Compare* is *Audio and Subtitles*, and every audio and subtitle track carries a duration and ends within *Track Overrun Tolerance* of the longest video track.')]
     private const string WITHIN_BOTH = 'Every audio and subtitle track ends within {tolerance} of the video';
 
-    #[SkipReason(when: '*Tracks to Compare* is Audio, and every audio track carries a duration and ends within *Track Overrun Tolerance* of the longest video track.')]
+    #[SkipReason(when: '*Tracks to Compare* is *Audio*, and every audio track carries a duration and ends within *Track Overrun Tolerance* of the longest video track.')]
     private const string WITHIN_AUDIO = 'Every audio track ends within {tolerance} of the video';
 
-    #[SkipReason(when: '*Tracks to Compare* is Subtitles, and every subtitle track carries a duration and ends within *Track Overrun Tolerance* of the longest video track.')]
+    #[SkipReason(when: '*Tracks to Compare* is *Subtitles*, and every subtitle track carries a duration and ends within *Track Overrun Tolerance* of the longest video track.')]
     private const string WITHIN_SUBTITLES = 'Every subtitle track ends within {tolerance} of the video';
 
     #[SkipReason(when: 'No compared track runs past the video, but at least one of them carries no duration, so nobody knows where it ends. The details name those tracks.', blocked: true)]

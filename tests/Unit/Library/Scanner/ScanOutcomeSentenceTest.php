@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Library\Scanner;
 
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Library\Models\EnrichmentOutcome;
 use App\Library\Models\ScanStats;
@@ -122,9 +123,9 @@ final class ScanOutcomeSentenceTest extends TestCase
 
         self::assertSame(
             'No title checked against TVDB, 12 could not be checked, and the rest were not checked, because no answer '
-                . 'arrived from TVDB, so the next Deep Scan & Update checks them; '
+                . NameMark::fromStars('arrived from TVDB, so the next *Deep Scan & Update* checks them; ')
                 . '40 titles checked against TMDB, none corrected, and the rest were not checked, because TMDB still answered '
-                . 'that it had too many requests after every retry, so the next Deep Scan & Update checks them.',
+                . NameMark::fromStars('that it had too many requests after every retry, so the next *Deep Scan & Update* checks them.'),
             ScanOutcomeSentence::forStats($stats),
         );
 
@@ -132,7 +133,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         $empty->recordRecheck();
         $empty->addEnrichmentOutcome(new EnrichmentOutcome(ScanPhases::of('thetvdb'), 0, 0, 0, MetadataProviderFailure::Unreachable));
         self::assertSame(
-            'No title checked against TVDB, because no answer arrived from TVDB, so the next Deep Scan & Update checks its titles.',
+            NameMark::fromStars('No title checked against TVDB, because no answer arrived from TVDB, so the next *Deep Scan & Update* checks its titles.'),
             ScanOutcomeSentence::forStats($empty),
         );
     }
@@ -144,7 +145,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         $this->assertStringContainsString('942 files were not indexed', $sentence);
         $this->assertStringContainsString('no configured library path owns them', $sentence);
         // The fix, not just the symptom. A bare count is not something a user can act on.
-        $this->assertStringContainsString('Check the paths in ' . SettingsPath::Libraries->value, $sentence);
+        $this->assertStringContainsString('Check the paths in ' . NameMark::of(SettingsPath::Libraries->value), $sentence);
     }
 
     public function testASingleRefusalIsWordedInTheSingular(): void
@@ -334,7 +335,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         // before a user goes looking for what the scan deleted.
         self::assertStringContainsString('Nothing was removed', $sentence);
         // The action, not just the symptom, under the name its row on the page carries.
-        self::assertStringContainsString('Remove Empty Titles in ' . SettingsPath::Database->value, $sentence);
+        self::assertStringContainsString(NameMark::fromStars('*Remove Empty Titles* in ') . NameMark::of(SettingsPath::Database->value), $sentence);
         self::assertStringContainsString(
             '<strong>Remove Empty Titles</strong>',
             (string) file_get_contents(__DIR__ . '/../../../../src/Web/Views' . '/partials/settings/database/section-maintenance.php'),
@@ -352,7 +353,7 @@ final class ScanOutcomeSentenceTest extends TestCase
 
         self::assertSame(
             'The files this scan placed in another title left 3 titles with no file at all. Nothing was removed,'
-            . ' because a title outlives the files that leave it. Remove Empty Titles in ' . SettingsPath::Database->value
+            . NameMark::fromStars(' because a title outlives the files that leave it. *Remove Empty Titles* in ') . NameMark::of(SettingsPath::Database->value)
             . ' lists them before it removes anything.',
             ScanOutcomeSentence::forStats($stats),
         );
@@ -377,7 +378,7 @@ final class ScanOutcomeSentenceTest extends TestCase
 
         $label = (new \App\Web\Services\SettingsSearchIndex(__DIR__ . '/../../../../src/Web/Views'))->labelOf('library.bulk_delete_guard_percent');
         self::assertNotSame('library.bulk_delete_guard_percent', $label);
-        self::assertStringContainsString('raise ' . $label . ' in ' . SettingsPath::Scanning->value, (string) ScanOutcomeSentence::forStats($stats));
+        self::assertStringContainsString('raise ' . NameMark::of($label) . ' in ' . NameMark::of(SettingsPath::Scanning->value), (string) ScanOutcomeSentence::forStats($stats));
     }
 
     public function testASingleEmptiedTitleIsWordedInTheSingular(): void
@@ -1321,7 +1322,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         $this->assertSame(
             'Moving those files left 3 titles holding no files at all, and the files this scan placed in'
             . ' another title left 2 titles with no file at all. Nothing was removed, because a title and its episode'
-            . ' numbering outlive the files that arrive and leave. Remove Empty Titles in ' . SettingsPath::Database->value
+            . NameMark::fromStars(' numbering outlive the files that arrive and leave. *Remove Empty Titles* in ') . NameMark::of(SettingsPath::Database->value)
             . ' lists them before it removes anything.',
             ScanOutcomeSentence::forStats($stats),
         );

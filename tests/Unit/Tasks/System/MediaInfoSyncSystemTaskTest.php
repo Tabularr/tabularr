@@ -12,6 +12,7 @@ use App\Core\Models\ResultSubtype;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
 use App\Core\Process\PhpCliCommand;
+use App\Core\Utils\NameMark;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
@@ -105,12 +106,12 @@ final class MediaInfoSyncSystemTaskTest extends TestCase
         $run = $this->runTask($child);
 
         self::assertSame(
-            [ResultStatus::Success, null, 'Read Missing MediaInfo finished.', 'MediaInfoSyncSystemTask', false, [SystemTaskOutcome::class, 'Read Missing MediaInfo finished.']],
+            [ResultStatus::Success, null, NameMark::fromStars('*Read Missing MediaInfo* finished.'), 'MediaInfoSyncSystemTask', false, [SystemTaskOutcome::class, NameMark::fromStars('*Read Missing MediaInfo* finished.')]],
             $this->outcome($run['result'], $child),
         );
         self::assertSame([
             ['running', 10, 'Starting system task: MediaInfo sync.', null, 'info', []],
-            ['running', 99, 'Read Missing MediaInfo finished.', null, 'info', ['raw_output' => '']],
+            ['running', 99, NameMark::fromStars('*Read Missing MediaInfo* finished.'), null, 'info', ['raw_output' => '']],
         ], $run['emits']);
         self::assertTrue($run['cleared']);
     }
@@ -245,7 +246,7 @@ final class MediaInfoSyncSystemTaskTest extends TestCase
             $this->outcome($run['result'], $child),
         );
         self::assertSame(
-            ['failed', 0, "Reading MediaInfo failed, so it stopped before it finished. The run's Run Info says why.", null, 'error', ['raw_output' => $expectedOutput]],
+            ['failed', 0, NameMark::fromStars('Reading MediaInfo failed, so it stopped before it finished. The run\'s *Run Info* says why.'), null, 'error', ['raw_output' => $expectedOutput]],
             end($run['emits']),
         );
     }

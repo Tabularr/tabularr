@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\MediaServer\EpisodeOrders;
 
 use App\Connections\Jellyfin\Support\JellyfinFamilyItemMapper;
+use App\Core\Utils\NameMark;
 use App\Library\EpisodeGuard\HeldEpisode;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlanner;
@@ -185,7 +186,7 @@ final class EpisodeOrderPlanTest extends TestCase
 
         self::assertSame(
             'Tabularr cannot check whether 1 file shows the right episode in The Movie Database (Aired), because Tabularr is not sure which episode it holds.'
-            . " The Choose Episodes button on the series' card under Episode Matching opens such files.",
+            . NameMark::fromStars(" The *Choose Episodes* button on the series' card under Episode Matching opens such files."),
             $plan->unlistedText(),
         );
     }

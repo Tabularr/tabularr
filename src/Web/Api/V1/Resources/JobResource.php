@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Api\V1\Resources;
 
+use App\Core\Utils\NameMark;
 use App\Tasks\Execution\History\TaskMonitorTab;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJob;
@@ -59,8 +60,8 @@ final class JobResource
             ],
             'unit'              => $job->reportUnit->value,
             'unitCounts'        => $job->reportUnit->groupsFiles() ? self::unitCounts($job) : null,
-            'latestLogLine'     => $job->latestLogLine,
-            'errorMessage'      => $job->errorMessage,
+            'latestLogLine'     => $job->latestLogLine === null ? null : NameMark::plain($job->latestLogLine),
+            'errorMessage'      => $job->errorMessage === null ? null : NameMark::plain($job->errorMessage),
             'retryOfJobId'      => $job->retryOfJobId,
             'dryRunJobId'       => $job->realRunOfJobId,
             'queuedAt'          => Timestamp::fromDb($job->queuedAt),

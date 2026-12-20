@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\TrackEdit\Compiler;
 
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackDefaults;
 use App\Tasks\TrackEdit\Issues\TrackOutputProjectionFactory;
 use App\Tasks\TrackEdit\Issues\TrackSelectionGroupsFactory;
@@ -82,7 +83,7 @@ final class TrackRecipeV2Compiler
             $notes[] = new TrackCompilationNote(
                 TrackCompilationNoteCode::OriginalLanguageUnknown,
                 null,
-                'The title has no original language on record, so Original Language matches no track in this file.',
+                NameMark::fromStars('The title has no original language on record, so *Original Language* matches no track in this file.'),
             );
         }
         foreach ($settings as $typeSettings) {
@@ -412,7 +413,7 @@ final class TrackRecipeV2Compiler
                 $notes[] = new TrackCompilationNote(
                     TrackCompilationNoteCode::OriginalLanguageUnknown,
                     $settings->kind,
-                    sprintf('The title has no original language on record, so Tracks to Keep leaves every %s as it is.', self::TRACK_NOUNS[$settings->kind->value]),
+                    sprintf(NameMark::fromStars('The title has no original language on record, so *Tracks to Keep* leaves every %s as it is.'), self::TRACK_NOUNS[$settings->kind->value]),
                 );
             }
 
@@ -423,7 +424,7 @@ final class TrackRecipeV2Compiler
                 $notes[] = new TrackCompilationNote(
                     TrackCompilationNoteCode::KeepListEmpty,
                     $settings->kind,
-                    sprintf('Tracks to Keep lists no language, so every %s is kept.', self::TRACK_NOUNS[$settings->kind->value]),
+                    sprintf(NameMark::fromStars('*Tracks to Keep* lists no language, so every %s is kept.'), self::TRACK_NOUNS[$settings->kind->value]),
                 );
             }
 
@@ -438,7 +439,7 @@ final class TrackRecipeV2Compiler
             return null;
         }
         $noun = self::TRACK_NOUNS[$settings->kind->value];
-        $reason = $kept === [] ? sprintf('No %s matches Tracks to Keep', $noun) : sprintf('No %s but commentary matches Tracks to Keep', $noun);
+        $reason = $kept === [] ? sprintf(NameMark::fromStars('No %s matches *Tracks to Keep*'), $noun) : sprintf(NameMark::fromStars('No %s but commentary matches *Tracks to Keep*'), $noun);
         if ($ifNoneMatch === IfNoneMatch::SkipFile) {
             return new TrackCompilationNote(
                 TrackCompilationNoteCode::FileSkipped,

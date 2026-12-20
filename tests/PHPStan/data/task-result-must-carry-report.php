@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\PHPStan\data\TaskReport;
 
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
@@ -83,6 +84,8 @@ class FailureTask extends AbstractBatchProcessor
             'b'     => Result::commandFailure(self::CAUSE),
             'c'     => Result::commandFailure("Could not read the file\n" . $path),
             'd'     => Result::commandFailure(self::CAUSE . "\n" . $path),
+            'e'     => Result::commandFailure(NameMark::fromStars('*Clean Subtitles* could not read the file') . "\n" . $path),
+            'f'     => Result::commandFailure(NameMark::of($path) . ' could not be read'),
             default => Result::fileSystemFailure('Could not write the file'),
         };
     }

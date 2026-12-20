@@ -12,6 +12,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Identity\MediaIdentityRepository;
@@ -67,7 +68,7 @@ final class TitleActionController
         $titleId = $request->getIntRoute('id');
         $connectionId = $request->getIntQuery('connection_id');
         if ($titleId < 1 || $connectionId < 1) {
-            $this->logger->notice(sprintf('Edit Title dialog refused title=%d connection=%d.', $titleId, $connectionId), LogCategory::forClass(self::class));
+            $this->logger->notice(sprintf(NameMark::fromStars('*Edit Title* dialog refused title=%d connection=%d.'), $titleId, $connectionId), LogCategory::forClass(self::class));
             return Response::html(InlineStatus::error('Choose a title and a connection.'), 400);
         }
         $read = $this->mediaIdentityRepository->findTitleById($titleId)->log($this->resultHandler, __METHOD__);
@@ -76,7 +77,7 @@ final class TitleActionController
         }
         $title = $read->getValue();
         if ($title === null) {
-            $this->logger->notice(sprintf('Edit Title dialog found no title %d.', $titleId), LogCategory::forClass(self::class));
+            $this->logger->notice(sprintf(NameMark::fromStars('*Edit Title* dialog found no title %d.'), $titleId), LogCategory::forClass(self::class));
             return Response::html(InlineStatus::error('Title not found.'), 404);
         }
 
@@ -158,13 +159,13 @@ final class TitleActionController
             $values[$key] = $value;
         }
 
-        return Result::successWithObject(new MediaManagerTitlePatch($values), 'Read the Edit Title changes.');
+        return Result::successWithObject(new MediaManagerTitlePatch($values), NameMark::fromStars('Read the *Edit Title* changes.'));
     }
 
     /** An Edit Title Save that failed. htmx swaps no 4xx, so the dialog shows the reason in its footer. */
     private function editError(string $message): Response
     {
-        $this->logger->notice(sprintf('Edit Title save failed error="%s"', $message), LogCategory::forClass(self::class));
+        $this->logger->notice(sprintf(NameMark::fromStars('*Edit Title* save failed error="%s"'), $message), LogCategory::forClass(self::class));
 
         return Response::html(EmptyState::line($message, Icon::ErrorAlert, error: true), 422);
     }

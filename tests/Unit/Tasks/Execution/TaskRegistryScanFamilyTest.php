@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\Execution;
 
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionRole;
+use App\Core\Utils\NameMark;
 use App\Library\ValueObjects\ScanGates;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\TaskRegistry;
@@ -37,7 +38,7 @@ final class TaskRegistryScanFamilyTest extends TestCase
 
         self::assertSame('Include All Libraries', $scanAll);
         self::assertIsString($description);
-        self::assertStringContainsString('When this is empty and Include All Libraries is off', $description);
+        self::assertStringContainsString(NameMark::fromStars('When this is empty and *Include All Libraries* is off'), $description);
     }
 
     /**

@@ -10,6 +10,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\CssNamedColor;
 use App\Core\Utils\InvalidUtf8;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\UnicodeLower;
 use App\Library\Files\MediaWriteTransaction;
@@ -137,7 +138,7 @@ final class TitleTagService
             || !in_array($iconAction, ['keep', 'set', 'group', 'clear'], true)
             || !in_array($panelAction, ['keep', 'shown', 'hidden'], true)
             || ($colorAction === 'keep' && $iconAction === 'keep' && $panelAction === 'keep')) {
-            return Result::invalidArgumentFailure('Choose a color, icon, or Media Panel change.');
+            return Result::invalidArgumentFailure(NameMark::fromStars('Choose a color, icon, or *Media Panel* change.'));
         }
         if ($colorAction === 'set' && ($color === null || !self::isValidColor($color))) {
             return Result::invalidArgumentFailure('Choose a valid color.');

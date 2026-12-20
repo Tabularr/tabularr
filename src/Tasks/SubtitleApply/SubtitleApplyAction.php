@@ -6,6 +6,7 @@ namespace App\Tasks\SubtitleApply;
 
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleOrigin;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
 use App\Tasks\User\Convert\EditTracks;
 use App\Tasks\User\Manage\MoveToTrash;
 use App\Tasks\User\Subtitles\CleanEmbeddedSubtitles;
@@ -15,6 +16,7 @@ use App\Tasks\User\Subtitles\ConvertSubtitles;
 use App\Tasks\User\Subtitles\ConvertVttToSrt;
 use App\Tasks\User\Subtitles\CoverBurnedInSubtitles;
 use App\Tasks\User\Subtitles\EditSubtitleFiles;
+use App\Tasks\User\Subtitles\EditSubtitleTracksInStagedFiles;
 use App\Tasks\User\Subtitles\EmbedSubtitles;
 use App\Tasks\User\Subtitles\ExtractSubtitles;
 use App\Tasks\User\Subtitles\FixEmbeddedSubtitles;
@@ -70,6 +72,20 @@ enum SubtitleApplyAction: string
             self::Embed => EmbedSubtitles::class,
             self::Trash => $external ? MoveToTrash::class : EditTracks::class,
         };
+    }
+
+    /**
+     * The class of the task that applies this action to this source: {@see taskClass()} for its
+     * kind and format, and Edit Subtitle Tracks in Staged Files for an Edit of a track of a copy
+     * that waits in Staged Files, which no other action changes.
+     *
+     * @return class-string
+     */
+    public function taskClassFor(SubtitleSource $source): string
+    {
+        return $this === self::Edit && $source->isWaitingTrack()
+            ? EditSubtitleTracksInStagedFiles::class
+            : $this->taskClass($source->origin, $source->format);
     }
 
     /** Whether a plan entry of this action may carry Keep and Remove choices. */

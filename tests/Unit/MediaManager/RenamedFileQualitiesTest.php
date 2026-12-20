@@ -15,6 +15,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\MediaTypeClassifier;
 use App\Library\Release\ReleaseFacts;
@@ -54,7 +55,7 @@ final class RenamedFileQualitiesTest extends TestCase
 
         self::assertNotNull($plan);
         self::assertFalse($plan->settable());
-        self::assertStringContainsString('Allow Changing File Qualities is off', (string) $plan->refusal);
+        self::assertStringContainsString(NameMark::fromStars('*Allow Changing File Qualities* is off'), (string) $plan->refusal);
         self::assertFalse($this->qualities($editor, allowed: false)->set($plan)->isSuccess());
     }
 
@@ -73,7 +74,7 @@ final class RenamedFileQualitiesTest extends TestCase
         self::assertSame(['Sonarr', 'HDTV-720p', 'HDTV-720p'], [$kept->service, $kept->from, $kept->to]);
         // The sentence names the connection by the name the person gave it, and the page by its name.
         self::assertSame(
-            "The quality stays HDTV-720p in the file name, as Lab Sonarr holds it, because Allow Changing File Qualities is off in Tabularr's Lab Sonarr connection, and Lab Sonarr reads the quality from the file name when it reads the renamed file again. Open Lab Sonarr on the Connections page of Settings, and turn on Allow Changing File Qualities under Sonarr Permissions.",
+            NameMark::fromStars('The quality stays HDTV-720p in the file name, as Lab Sonarr holds it, because *Allow Changing File Qualities* is off in Tabularr\'s Lab Sonarr connection, and Lab Sonarr reads the quality from the file name when it reads the renamed file again. Open Lab Sonarr on the *Connections* page of *Settings*, and turn on *Allow Changing File Qualities* under *Sonarr Permissions*.'),
             $kept->refusal,
         );
         self::assertSame('Lab Sonarr', $kept->connection);
@@ -97,7 +98,7 @@ final class RenamedFileQualitiesTest extends TestCase
             self::assertNotNull($kept);
             self::assertSame(['WEBDL-1080p', 'WEBDL-720p', $name], [$kept->from, $kept->to, $kept->connection]);
             self::assertSame(
-                "The quality stays WEBDL-720p in the file name, because Allow Changing File Qualities is off in Tabularr's {$name} connection, and {$name} reads the quality from the file name when it reads the renamed file again. {$name} holds WEBDL-1080p, not the WEBDL-720p in the name, so its quality can change to WEBDL-720p when it reads the renamed file. Open {$name} on the Connections page of Settings, and turn on Allow Changing File Qualities under {$label} Permissions.",
+                NameMark::fromStars("The quality stays WEBDL-720p in the file name, because *Allow Changing File Qualities* is off in Tabularr's {$name} connection, and {$name} reads the quality from the file name when it reads the renamed file again. {$name} holds WEBDL-1080p, not the WEBDL-720p in the name, so its quality can change to WEBDL-720p when it reads the renamed file. Open {$name} on the *Connections* page of *Settings*, and turn on *Allow Changing File Qualities* under *{$label} Permissions*."),
                 $kept->refusal,
             );
         }
@@ -114,7 +115,7 @@ final class RenamedFileQualitiesTest extends TestCase
     {
         $editor = $this->createMock(MediaManagerReleaseEditor::class);
         $editor->expects(self::never())->method('inspect');
-        $pointer = 'Open Lab Sonarr on the Connections page of Settings, and turn on Allow Changing File Qualities under Sonarr Permissions.';
+        $pointer = NameMark::fromStars('Open Lab Sonarr on the *Connections* page of *Settings*, and turn on *Allow Changing File Qualities* under *Sonarr Permissions*.');
 
         $other = $this->qualities($editor, allowed: false, held: 'WEBDL-1080p', name: 'Lab Sonarr')->kept(self::FILE, 'WEBDL-720p');
         $same = $this->qualities($editor, allowed: false, name: 'Lab Sonarr')->kept(self::FILE, 'HDTV-720p');
@@ -122,11 +123,11 @@ final class RenamedFileQualitiesTest extends TestCase
         self::assertNotNull($same);
 
         self::assertSame(
-            "The file keeps its name, with WEBDL-720p in it, and Lab Sonarr keeps WEBDL-1080p, because Allow Changing File Qualities is off in Tabularr's Lab Sonarr connection. " . $pointer,
+            NameMark::fromStars("The file keeps its name, with WEBDL-720p in it, and Lab Sonarr keeps WEBDL-1080p, because *Allow Changing File Qualities* is off in Tabularr's Lab Sonarr connection. ") . $pointer,
             $other->nameKept,
         );
         self::assertSame(
-            "The file keeps its name, with HDTV-720p in it, and Lab Sonarr keeps HDTV-720p, because Allow Changing File Qualities is off in Tabularr's Lab Sonarr connection. " . $pointer,
+            NameMark::fromStars("The file keeps its name, with HDTV-720p in it, and Lab Sonarr keeps HDTV-720p, because *Allow Changing File Qualities* is off in Tabularr's Lab Sonarr connection. ") . $pointer,
             $same->nameKept,
         );
         self::assertStringNotContainsString('renamed', $other->nameKept);

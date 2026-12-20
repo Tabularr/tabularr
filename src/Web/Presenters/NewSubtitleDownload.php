@@ -6,6 +6,7 @@ namespace App\Web\Presenters;
 
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadAction;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadOutcome;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadRecord;
@@ -49,7 +50,7 @@ final readonly class NewSubtitleDownload
         $record = $this->record;
         if ($record->outcome === SubtitleDownloadOutcome::OtherIds) {
             return $this->service . ' lists this subtitle for a video whose IDs differ from those of the Sonarr or the Radarr connection that ' . $this->service
-                . ' follows on the Connections page, so ' . $this->service . ' follows another Sonarr or Radarr, and Tabularr shows no provider or score for the subtitle.';
+                . NameMark::fromStars(' follows on the *Connections* page, so ') . $this->service . ' follows another Sonarr or Radarr, and Tabularr shows no provider or score for the subtitle.';
         }
         if ($record->outcome !== SubtitleDownloadOutcome::Found) {
             return '';

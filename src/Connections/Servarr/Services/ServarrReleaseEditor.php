@@ -14,6 +14,7 @@ use App\Connections\Servarr\Models\ServarrReleaseTarget;
 use App\Connections\Servarr\Updates\ServarrFileEditorProcessor;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\MediaManager\Models\MediaManagerReleaseSelection;
@@ -42,7 +43,7 @@ class ServarrReleaseEditor
         foreach ($paths as $id => $path) {
             $row = $this->satellites->findFileByMediaFileId($id);
             if ($row === null || !in_array($row->service, ['sonarr', 'radarr'], true)) {
-                $unavailable[$id] = 'No Sonarr or Radarr file match. Run Scan & Update to refresh file matches.';
+                $unavailable[$id] = NameMark::fromStars('No Sonarr or Radarr file match. Run *Scan & Update* to refresh file matches.');
                 continue;
             }
             $resolved = $this->connections->resolveById($row->connectionId)->log($this->resultHandler, __METHOD__);
@@ -63,7 +64,7 @@ class ServarrReleaseEditor
             $context = $this->contexts->fromConnection($connection, $row->connectionId);
             $remoteId = Cast::toInt($row->remoteFileId);
             if ($context === null || $remoteId < 1 || $context->getDbId() !== $row->connectionId) {
-                $unavailable[$id] = 'The file match no longer fits its Sonarr or Radarr connection. Run Scan & Update to refresh file matches.';
+                $unavailable[$id] = NameMark::fromStars('The file match no longer fits its Sonarr or Radarr connection. Run *Scan & Update* to refresh file matches.');
                 continue;
             }
             $groups[$row->connectionId]['context'] = $context;
@@ -102,7 +103,7 @@ class ServarrReleaseEditor
                     }
                 }
                 if (!$matches || $file === null) {
-                    $unavailable[$id] = 'The remote file no longer matches this path. Run Scan & Update to refresh file matches.';
+                    $unavailable[$id] = NameMark::fromStars('The remote file no longer matches this path. Run *Scan & Update* to refresh file matches.');
                     continue;
                 }
                 $targets[$id] = $this->targets->create($id, $context, $file, $catalog->getValue());

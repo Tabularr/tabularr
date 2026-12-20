@@ -31,6 +31,7 @@ use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\BatchFileDiscoverer;
+use App\Tasks\Batch\Processors\RunList;
 use App\Tasks\Facts\LiveFileQuery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -501,6 +502,48 @@ final class BatchFileDiscovererCoverageTest extends TestCase
 
         self::assertSame([$expectedPaths, 3], $read($this->root . '/Library/Show é'));
         self::assertSame([$expectedPaths, 3], $read($this->root . "/LIBRARY/SHOW \u{00C9}"));
+    }
+
+    /**
+     * A walk of a folder named in another case walks the folder the library stores, so its files
+     * carry the paths of the library's rows. On a Linux disk that finds names in any case, such as
+     * an ext4 casefold folder or a CIFS share, a walk of the typed spelling gave each file a path
+     * no row holds, and the run listed it as a new file. The walk over every file and the walk
+     * by pages read the same folder.
+     */
+    public function testAWalkOfAFolderNamedInAnotherCaseWalksTheFolderTheLibraryStores(): void
+    {
+        $expected = [$this->root . '/Library/Show é/Season 01/one.mkv', $this->root . '/Library/Show é/Season 02/二.mp4', $this->root . '/Library/Show é/loose.mkv'];
+        $walk = function (bool $byPages): array {
+            $runOptions = RunOptionsFactory::with(['include_extensions' => ['mkv', 'mp4'], 'directories' => [$this->root . '/library/SHOW é']]);
+            [$discoverer] = $this->discoverer($runOptions, new ProcessState());
+            $processor = self::createStub(ProcessorInterface::class);
+            $processor->method('getDefaultSearchMode')->willReturn(SearchMode::FILESYSTEM);
+            self::assertSame(SearchMode::FILESYSTEM, $discoverer->source($processor, SearchMode::FILESYSTEM));
+            if (!$byPages) {
+                $found = $discoverer->discover($processor, SearchMode::FILESYSTEM);
+                sort($found);
+
+                return [$found, $runOptions->getDirectories()];
+            }
+            $found = [];
+            $list = self::createStub(RunList::class);
+            $list->method('found')->willReturnCallback(static function (string $path) use (&$found): Result {
+                $found[] = $path;
+
+                return Result::success('');
+            });
+            $list->method('forget')->willReturn(Result::success(''));
+            $list->method('scopeCount')->willReturn(Result::successWithInt(3));
+            self::assertTrue($discoverer->listInto($processor, SearchMode::FILESYSTEM, $list)->isSuccess());
+            sort($found);
+
+            return [$found, $runOptions->getDirectories()];
+        };
+        sort($expected);
+
+        self::assertSame([$expected, [$this->root . '/Library/Show é']], $walk(false));
+        self::assertSame([$expected, [$this->root . '/Library/Show é']], $walk(true));
     }
 
     /** @return iterable<string, array{string, list<array{paths: list<string>, mode: string, label: string, meta: array<string, string|null>}>}> */

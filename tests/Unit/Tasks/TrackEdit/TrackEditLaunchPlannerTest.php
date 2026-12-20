@@ -10,6 +10,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
@@ -195,7 +196,7 @@ final class TrackEditLaunchPlannerTest extends TestCase
         self::assertSame([[
             'media_file_id' => 2,
             'path' => $englishPath,
-            'reason' => 'No audio track matches Tracks to Keep, so the file is skipped.',
+            'reason' => NameMark::fromStars('No audio track matches *Tracks to Keep*, so the file is skipped.'),
         ]], $compilation->skipped);
         self::assertNotEmpty(array_filter(
             $logger->messagesAt(LogLevel::Info),
@@ -254,7 +255,7 @@ final class TrackEditLaunchPlannerTest extends TestCase
         self::assertSame([[
             'media_file_id' => 2,
             'path' => $path,
-            'reason' => 'The title has no original language on record, so Tracks to Keep leaves every audio track as it is.',
+            'reason' => NameMark::fromStars('The title has no original language on record, so *Tracks to Keep* leaves every audio track as it is.'),
         ]], $result->getValue()->left);
     }
 
@@ -291,7 +292,7 @@ final class TrackEditLaunchPlannerTest extends TestCase
 
         self::assertTrue($result->isInvalidArgumentFailure());
         self::assertSame(
-            'Every selected file is skipped. No audio track matches Tracks to Keep, so the file is skipped.',
+            NameMark::fromStars('Every selected file is skipped. No audio track matches *Tracks to Keep*, so the file is skipped.'),
             $result->getMessage(),
         );
     }
@@ -322,7 +323,7 @@ final class TrackEditLaunchPlannerTest extends TestCase
         $compilation = $result->getValue();
         self::assertInstanceOf(TrackEditLaunchCompilation::class, $compilation);
         self::assertSame([['code' => 'file_skipped', 'kind' => 'audio']], array_column($compilation->plan['entries'], 'preset_skip'));
-        self::assertSame(['No audio track matches Tracks to Keep, so the file is skipped.'], array_column($compilation->skipped, 'reason'));
+        self::assertSame([NameMark::fromStars('No audio track matches *Tracks to Keep*, so the file is skipped.')], array_column($compilation->skipped, 'reason'));
     }
 
     /**

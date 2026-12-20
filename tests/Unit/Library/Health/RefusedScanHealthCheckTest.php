@@ -9,6 +9,7 @@ use App\Config\Model\LibraryPath;
 use App\Core\Health\HealthSeverity;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Cleanup\MissingFilesGuard;
@@ -39,7 +40,7 @@ final class RefusedScanHealthCheckTest extends TestCase
         self::assertSame(
             'A scan of /data/movies stopped, because it would have marked 1,642 of 2,008 indexed files (81.8%) missing.'
             . ' Nothing was marked. If the files are there, check that every folder is mounted and spelled as this machine'
-            . ' sees it, and scan again. If they really are gone, raise Bulk Delete Guard on ' . SettingsPath::Scanning->value . ' and scan again.',
+            . NameMark::fromStars(' sees it, and scan again. If they really are gone, raise *Bulk Delete Guard* on ') . NameMark::of(SettingsPath::Scanning->value) . ' and scan again.',
             $issues[0]->message,
         );
         self::assertTrue($issues[0]->hasAction());
@@ -56,7 +57,7 @@ final class RefusedScanHealthCheckTest extends TestCase
             'A scan of /data/movies/Film stopped, because it would have marked 6 files missing. With the 30 that automatic'
             . ' scans marked in the 24 hours before it, that is 60.0% of 60 indexed files. Nothing was marked. If the files'
             . ' are there, check that every folder is mounted and spelled as this machine sees it, and scan again. If they'
-            . ' really are gone, scan your libraries yourself, and raise Bulk Delete Guard on ' . SettingsPath::Scanning->value . ' if that'
+            . NameMark::fromStars(' really are gone, scan your libraries yourself, and raise *Bulk Delete Guard* on ') . NameMark::of(SettingsPath::Scanning->value) . ' if that'
             . ' scan stops too.',
             $issues[0]->message,
         );
@@ -86,7 +87,7 @@ final class RefusedScanHealthCheckTest extends TestCase
         ])->issues();
 
         self::assertCount(1, $issues);
-        self::assertStringEndsWith('raise Bulk Delete Guard on ' . SettingsPath::Scanning->value . ' and scan again.', $issues[0]->message);
+        self::assertStringEndsWith(NameMark::fromStars('raise *Bulk Delete Guard* on ') . NameMark::of(SettingsPath::Scanning->value) . ' and scan again.', $issues[0]->message);
     }
 
     public function testAScanOfEveryLibraryIsNamedAsOne(): void

@@ -20,6 +20,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\BulkDeletionAssessment;
 use App\Library\Libraries\Location\MediaLocationMover;
@@ -174,7 +175,7 @@ final class LibrariesAndConnectionsStart
         if ($removal instanceof BulkDeletionAssessment) {
             $this->keptAside->record($removal, $this->keptAsidePath());
             $this->logger->warning(sprintf(
-                'The libraries in config.json would have taken %s out of the Media Table, so Tabularr kept the libraries its database held. config.json as it was is in %s.',
+                NameMark::fromStars('The libraries in config.json would have taken %s out of the *Media Table*, so Tabularr kept the libraries its database held. config.json as it was is in %s.'),
                 $removal->describe(),
                 LogText::path($this->keptAsidePath()),
             ), LogCategory::forClass(self::class));

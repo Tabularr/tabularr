@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Subtitles\Timing;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 
 /**
  * A timing change of a subtitle as a list of parts, each a list of its lines whose times are
@@ -71,7 +72,7 @@ final readonly class SubtitleSyncChange
         $offset = Cast::toInt($offsetMs);
         $chosen = SubtitleSpeed::tryFrom(strtolower(trim(Cast::toString($speed))));
         if ($chosen === null) {
-            return Result::invalidArgumentFailure('The speed is not one Basic Sync knows.');
+            return Result::invalidArgumentFailure(NameMark::fromStars('The speed is not one *Basic Sync* knows.'));
         }
         if (abs($offset) > self::MAX_OFFSET_MS) {
             return Result::invalidArgumentFailure('The offset is more than ten hours.');

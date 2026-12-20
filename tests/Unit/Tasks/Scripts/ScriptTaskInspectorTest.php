@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\Scripts;
 
 use App\Core\DataFolder\HandFilledFolder;
+use App\Core\Utils\NameMark;
 use App\Tasks\Execution\TaskOptionSchemaCheck;
 use App\Tasks\Scripts\ScriptTaskFileShape;
 use App\Tasks\Scripts\ScriptTaskInspector;
@@ -84,7 +85,7 @@ final class ScriptTaskInspectorTest extends TestCase
         yield 'an unknown category' => ['UnknownCategory', 'declares the category "general", which is none of audio, check, connections, convert, find, fix, manage, rename, report, subtitles'];
         yield 'a plan' => ['DeclaresAPlan', 'declares a plan, which only a built-in dialog can write'];
         yield 'built-in presets' => ['DeclaresBuiltInPresets', 'declares built-in presets, which are written at every boot of the web worker'];
-        yield 'a restore in File History' => ['DeclaresFileHistoryRestores', 'declares fileHistoryRestores, and only a built-in task records the track properties that File History writes back'];
+        yield 'a restore in File History' => ['DeclaresFileHistoryRestores', 'declares fileHistoryRestores, and only a built-in task records the track properties that ' . NameMark::of('File History') . ' writes back'];
         yield 'no attribute' => ['NoTaskAttribute', 'Tabularr\ScriptTasks\NoTaskAttribute carries no #[Task] attribute.'];
         yield 'an attribute that cannot be built' => ['MissingWritesFiles', 'The #[Task] attribute of Tabularr\ScriptTasks\MissingWritesFiles cannot be read'];
         yield 'a connections mark that cannot be built' => ['UnreadableConnectionMark', 'The #[ReadsConnections] attribute of Tabularr\\ScriptTasks\\UnreadableConnectionMark cannot be read'];

@@ -10,6 +10,7 @@ use App\Core\Logging\LogRecord;
 use App\Core\Logging\TaskLogCapture;
 use App\Core\Models\LogLevel;
 use App\Core\Utils\DisplayUtils;
+use App\Core\Utils\NameMark;
 use PHPUnit\Framework\TestCase;
 
 final class TaskLogCaptureTest extends TestCase
@@ -219,7 +220,7 @@ final class TaskLogCaptureTest extends TestCase
         self::assertStringContainsString('Cannot read file stats, skipping: /media/Patlabor.mkv', $lines[5000]);
         self::assertSame(
             '[10,002 lines are left out of this saved log before this line, and every warning and error is kept:'
-            . ' 10,002 "INFO [LibraryScanner] New file added". The task\'s log file has every line, unless Write to Log File was off for the run.]',
+            . NameMark::fromStars(' 10,002 "INFO [LibraryScanner] New file added". The task\'s log file has every line, unless *Write to Log File* was off for the run.]'),
             $lines[5001],
         );
         self::assertStringContainsString('Album 15002/01.flac', $lines[5002]);
@@ -254,7 +255,7 @@ final class TaskLogCaptureTest extends TestCase
         self::assertStringContainsString('could not read /media/Broken Album/Garbage.wav', $log);
         self::assertStringContainsString(
             '[2,000 lines are left out of this saved log, and warnings and errors are kept up to 1,000 of a kind and 10,000 in all:'
-            . ' 2,000 "WARNING [MercureDiag] Skipping publish". The task\'s log file has every line, unless Write to Log File was off for the run.]',
+            . NameMark::fromStars(' 2,000 "WARNING [MercureDiag] Skipping publish". The task\'s log file has every line, unless *Write to Log File* was off for the run.]'),
             $log,
         );
         self::assertStringEndsWith('Scan finished.', $log);

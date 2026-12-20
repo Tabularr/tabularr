@@ -16,6 +16,7 @@ use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\ValueCatalog;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -111,9 +112,9 @@ class SetLanguagesOfUndeterminedSubtitleFiles extends AbstractBatchProcessor imp
     private const string NOT_SURE = 'Tabularr is not sure which language the text is in, because {reason}';
 
     #[SkipReason(when: 'The text reads as a language that *Languages to Set* leaves out.')]
-    private const string NOT_CHOSEN = 'The text reads as {language}, which is not in Languages to Set';
+    private const string NOT_CHOSEN = 'The text reads as {language}, which is not in *Languages to Set*';
 
-    #[SkipReason(when: 'The text reads as one language, and another file in the folder already has the name the subtitle file would take. Edit Subtitles can keep both files or replace the other one.', blocked: true)]
+    #[SkipReason(when: 'The text reads as one language, and another file in the folder already has the name the subtitle file would take. *Edit Subtitles* can keep both files or replace the other one.', blocked: true)]
     private const string NAME_TAKEN = 'A file named {name} exists';
 
     /**
@@ -272,7 +273,7 @@ class SetLanguagesOfUndeterminedSubtitleFiles extends AbstractBatchProcessor imp
         if ($likely !== null) {
             $skip = $skip->withDetail(FileReportDetail::text('It reads most like ' . $this->languageName(strtolower($likely)) . '.'));
         }
-        $skip = $skip->withDetail(FileReportDetail::text('To choose its language, select the file and open Edit Subtitles.'));
+        $skip = $skip->withDetail(FileReportDetail::text(NameMark::fromStars('To choose its language, select the file and open *Edit Subtitles*.')));
 
         return ItemResult::skipped($skip, 'The language of the text is not sure.', LogLevel::Info);
     }

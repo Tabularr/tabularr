@@ -10,6 +10,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Task;
@@ -153,7 +154,7 @@ final class ScriptTaskInspector
             $task->stagesOutput => 'declares stagesOutput, and a script cannot stage its output until the public set holds the classes staging takes',
             $task->stagedAdjustment !== null => 'declares stagedAdjustment, which only a task that stages its output offers',
             $task->offersUndo => 'declares offersUndo, and only a built-in task has an undo',
-            $task->fileHistoryRestores => 'declares fileHistoryRestores, and only a built-in task records the track properties that File History writes back',
+            $task->fileHistoryRestores => NameMark::fromStars('declares fileHistoryRestores, and only a built-in task records the track properties that *File History* writes back'),
             default => null,
         };
     }

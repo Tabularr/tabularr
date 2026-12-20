@@ -2036,10 +2036,21 @@ reason and the step of a `SkipNote` or a `MissingNeed` are read for asterisks wh
 before a value is filled in, so a file name that holds an asterisk stays as it is. The page draws
 the marks through `OptionName::marked()` in a view and `markedHtml()` from `app/core` in a script.
 `ViewEscape::escape()`, `escapeHtml()`, and the log files read the marks as plain words, so an
-attribute, a tooltip, a toast, and a log line show the words alone. `UiNamesAreMarkedTest` reads
-every string literal under src/ outside the views that reads as a sentence, and the texts written
-before the rule wait in `tests/Unit/Web/Views/data/ui-names-not-yet-marked.php`, a list that may
-only lose texts.
+attribute, a tooltip, a toast, and a log line show the words alone. Every other reader of plain
+text gets the words alone through `NameMark::plain()`, or `plainText()` in a script: the command
+line, the sentences of the API, such as an event's message, a run's summary for a file, and a
+problem's detail, a notification's message, a desktop notification, and the files the site and
+the README are built from, while a path and a file name the API sends keep every character they
+hold. A name in its mark takes no asterisks around it, because `NameMark::fromStars()` pairs only
+asterisks around words and leaves the others as characters a person reads. `UiNamesAreMarkedTest`
+reads every string literal under src/ outside the views that reads as a sentence, and every text
+the code joins from pieces with `.`, whole, with the value of each constant, enum case, and
+`SettingsPath` it brings, so a name a piece brings is held as one a literal writes, and the path of
+a Settings page a sentence joins is held as a name wherever it stands. A joined text
+of the kinds the plain exceptions allow is listed in
+`tests/Unit/Web/Views/data/ui-name-joined-exceptions.php`, and
+`tests/Unit/Web/Views/data/ui-names-not-yet-marked.php`, where the texts written before the rule
+waited, is empty and may only stay so.
 Enforced: `UiNamesAreMarkedTest` fails when any text that can show markup writes a name of the
 list without its mark, except in a long text and in a step of an `<ol>` whose class names its
 steps, such as `modal-steps`, where choosing the names is the author's. A view's text that an `if`
@@ -2923,6 +2934,10 @@ declaration words `TaskOptionHistory` names:
   gives the old default to a set saved before the change that leaves the option out, so a saved
   preset or schedule goes on doing the work it did. A change that alters what a saved preset or
   schedule does when it runs is the maintainer's decision, made with the case before it is written.
+- A task that changes its own default of a master option in `defaults` declares the old default in
+  `sharedOptionEarlierDefaults` on its `#[Task]`, keyed by the master option, with the same version
+  and `FOLLOW` or `KEEP`, because the master option kept its default for every other task. Fix
+  Subtitle Files declares Required Extensions this way, `srt` before version 1.
 
 A run that started or finished is read with `asRan()`, which applies the earlier names and values
 and no changed default, so the Task Monitor and the history show the values it ran with. Every

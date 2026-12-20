@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\Execution;
 
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Library\ValueObjects\ScanGates;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\Models\TaskResultProfile;
@@ -277,7 +278,7 @@ final class TaskRegistryTest extends TestCase
         $plex = $registry->get(TaskKeys::sync('plex'));
         self::assertNotNull($plex);
         self::assertSame([
-            ['key' => 'check_files', 'type' => 'checkbox', 'label' => 'Check Files on Disk', 'description' => 'Plex checks the file of each item on disk, which fills the File Exists and File Accessible columns of its File group. This takes longer.'],
+            ['key' => 'check_files', 'type' => 'checkbox', 'label' => 'Check Files on Disk', 'description' => 'Plex checks the file of each item on disk, which fills the File Exists and File Accessible columns of its ' . NameMark::of('File') . ' group. This takes longer.'],
             ['key' => 'enrich_leaves', 'type' => 'checkbox', 'label' => 'Fetch Episode Details', 'description' => 'Tabularr asks for the full details of every matched episode or track, which fills the Has Intro Marker and Has Credits Marker columns and checks the file of each. This takes much longer, with one request for every 50 episodes.'],
             $limit,
         ], $plex->getOptionsSchema());
@@ -486,6 +487,7 @@ final class TaskRegistryTest extends TestCase
         CopyFiles::class                 => 'copied',
         DeleteTitle::class               => 'deleted',
         EditSubtitleFiles::class         => 'edited',
+        \App\Tasks\User\Subtitles\EditSubtitleTracksInStagedFiles::class => 'edited',
         EditTracks::class                => 'edited',
         EmbedSubtitles::class            => 'embedded',
         AddAc3TrackFromDtsOrTrueHd::class => 'edited',

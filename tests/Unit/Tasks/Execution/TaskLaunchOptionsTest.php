@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Execution;
 
+use App\Core\Utils\NameMark;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\Models\TaskPreset;
 use App\Tasks\Execution\TaskLaunchOptions;
@@ -50,7 +51,7 @@ final class TaskLaunchOptionsTest extends TestCase
         $resolved = TaskLaunchOptions::resolve($definition, $presets, $posted);
         self::assertSame($expected, $resolved->options);
         $refused = !$editTracks && ($expected['release_groups'] ?? []) === [];
-        self::assertSame($refused ? 'Add Release Group Tags requires Release Groups to Tag.' : null, $resolved->refusal);
+        self::assertSame($refused ? NameMark::fromStars('*Add Release Group Tags* requires *Release Groups to Tag*.') : null, $resolved->refusal);
     }
 
     public function testDefinitionDefaultsValidateWithoutBeingStoredAndExplicitClearsWin(): void
@@ -94,7 +95,7 @@ final class TaskLaunchOptionsTest extends TestCase
         self::assertNotNull($definition);
         $preset = new TaskPreset(1, 'Preset', $key, null, $presetOptions, '', '', null, null);
         $resolved = TaskLaunchOptions::resolve($definition, [$preset], $posted);
-        self::assertSame($allowed ? null : 'Set Language requires exactly one Language to Set.', $resolved->refusal);
+        self::assertSame($allowed ? null : NameMark::fromStars('*Set Language* requires exactly one *Language to Set*.'), $resolved->refusal);
         self::assertSame(array_merge($presetOptions, $posted), $resolved->options);
     }
 }

@@ -131,7 +131,7 @@ class RemoveReleaseLeftoverFiles extends AbstractBatchProcessor implements Narro
      */
     private const array READ_EXTENSIONS = ['nfo', 'xml', 'plexmatch', 'plexignore', 'ignore', 'lrc', 'cue', 'm3u', 'm3u8', 'pls', 'bif'];
 
-    #[SkipReason(when: 'A player, a media server, or a media manager reads this kind of file, such as an NFO file, a subtitle, a picture, or an audio file, so it stays whatever Required Extensions says.')]
+    #[SkipReason(when: 'A player, a media server, or a media manager reads this kind of file, such as an NFO file, a subtitle, a picture, or an audio file, so it stays whatever *Required Extensions* says.')]
     private const string READ_BY_AN_APP = 'Players and media managers read this kind of file';
 
     #[SkipReason(when: 'The file is named after a video or an audio file beside it, as the lyrics of a track are, so a player may read it.')]
@@ -146,8 +146,8 @@ class RemoveReleaseLeftoverFiles extends AbstractBatchProcessor implements Narro
     #[SkipReason(when: 'MediaInfo has not read the video yet, so its length cannot tell a sample from an episode or a movie.')]
     private const string LENGTH_UNKNOWN = 'The video\'s length is not read yet';
 
-    #[SkipReason(when: 'The video is longer than Longest Sample, so it may be an episode or a movie with the word sample in its name.')]
-    private const string TOO_LONG = 'The video is longer than Longest Sample';
+    #[SkipReason(when: 'The video is longer than *Longest Sample*, so it may be an episode or a movie with the word sample in its name.')]
+    private const string TOO_LONG = 'The video is longer than *Longest Sample*';
 
     /** @var array<string, true>|null The extensions of {@see READ_GROUPS} and {@see READ_EXTENSIONS}, built once a run. */
     private ?array $readExtensions = null;

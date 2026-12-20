@@ -20,6 +20,7 @@ use App\Connections\Servarr\Updates\ServarrTagProcessor;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\StringUtils;
 use App\Library\Paths\TitlePathResolver;
@@ -138,7 +139,7 @@ final class ServarrTitleResolverTest extends TestCase
         self::assertSame(0, $failures->count());
         if (!$success) {
             self::assertSame($path === ''
-                ? 'Main has not matched "/local/Title" yet. Scan & Update matches it by path, and a path mapping decides whether it can.'
+                ? NameMark::fromStars('Main has not matched "/local/Title" yet. *Scan & Update* matches it by path, and a path mapping decides whether it can.')
                 : 'Sonarr holds series 6 at "' . $path . '", which is another folder than "/local/Title". Nothing is sent to it from this title.', $resolved->getMessage());
             return;
         }
@@ -215,7 +216,7 @@ final class ServarrTitleResolverTest extends TestCase
         $resolved = $resolver->resolve($this->context(), '/local/Title');
 
         self::assertSame($failed, $resolved->isFailure());
-        self::assertSame($failed ? 'Main did not answer' : 'Main has not matched "/local/Title" yet. Scan & Update matches it by path, and a path mapping decides whether it can.', $resolved->getMessage());
+        self::assertSame($failed ? 'Main did not answer' : NameMark::fromStars('Main has not matched "/local/Title" yet. *Scan & Update* matches it by path, and a path mapping decides whether it can.'), $resolved->getMessage());
         self::assertSame($failed ? \App\Core\Models\ResultSubtype::RuntimeFailure : null, $resolved->getSubtype());
         self::assertSame(!$failed, $resolved->isNoOp());
     }
@@ -322,7 +323,7 @@ final class ServarrTitleResolverTest extends TestCase
 
         $resolved = $resolver->resolve($this->context(), '/local/Show/Season 01/Show - S01E01.mkv');
 
-        self::assertSame('Main has not matched "/local/Show" yet. Scan & Update matches it by path, and a path mapping decides whether it can.', $resolved->getMessage());
+        self::assertSame(NameMark::fromStars('Main has not matched "/local/Show" yet. *Scan & Update* matches it by path, and a path mapping decides whether it can.'), $resolved->getMessage());
         self::assertSame(\App\Core\Models\LogLevel::Info, $resolved->getLogLevel());
     }
 

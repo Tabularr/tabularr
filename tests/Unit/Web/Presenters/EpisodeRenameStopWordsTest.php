@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Presenters;
 
+use App\Core\Utils\NameMark;
 use App\MetadataProvider\EpisodeRename\EpisodeRenameFile;
 use App\MetadataProvider\EpisodeRename\EpisodeRenameState;
 use App\MetadataProvider\EpisodeRename\SeriesRenamePlan;
@@ -33,11 +34,11 @@ final class EpisodeRenameStopWordsTest extends TestCase
         self::assertSame('Sonarr manages this series and would rename the files back to its own episode numbers.', EpisodeRenameStopWords::of($plan(SeriesRenameStop::namedBy('Sonarr'))));
         self::assertSame('The series has no such order.', EpisodeRenameStopWords::of($plan(SeriesRenameStop::withoutOrder('The series has no such order'))));
         self::assertSame(
-            'The series\' TVDB and TMDB matches must be confirmed before its files are renamed. Confirm them in the Metadata Matches dialog, which the Edit menu of the series\' right-click menu in the Media Table opens.',
+            NameMark::fromStars('The series\' TVDB and TMDB matches must be confirmed before its files are renamed. Confirm them in the *Metadata Matches* dialog, which the *Edit* menu of the series\' right-click menu in the *Media Table* opens.'),
             EpisodeRenameStopWords::of($plan(SeriesRenameStop::matchNotConfirmed(['TVDB', 'TMDB']))),
         );
         self::assertSame(
-            'The series\' TMDB match must be confirmed before its files are renamed. Confirm it in the Metadata Matches dialog, which the Edit menu of the series\' right-click menu in the Media Table opens.',
+            NameMark::fromStars('The series\' TMDB match must be confirmed before its files are renamed. Confirm it in the *Metadata Matches* dialog, which the *Edit* menu of the series\' right-click menu in the *Media Table* opens.'),
             EpisodeRenameStopWords::of($plan(SeriesRenameStop::matchNotConfirmed(['TMDB']))),
         );
         foreach (EpisodeRenameState::cases() as $state) {
