@@ -46,6 +46,7 @@ use App\Library\Identity\MediaIdentityPurgeRepository;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MediaItemIdentityResolver;
 use App\Library\Identity\MovedTitleClaims;
+use App\Library\Identity\LeftTitleRepository;
 use App\Library\Identity\OwedHandoverRepository;
 use App\Library\Identity\TitleMakingFileRule;
 use App\Library\Identity\UntitledFileAdopter;
@@ -204,6 +205,7 @@ class ScannedFilePipeline
         private readonly ?SubtitleChecks $subtitleChecks = null,
         private readonly ?EmbeddedTrackChecks $embeddedTrackChecks = null,
         private readonly ?OwedHandoverRepository $owedHandovers = null,
+        private readonly ?LeftTitleRepository $leftTitles = null,
         private readonly ?FileNameIndexPause $fileNameIndexPause = null,
         private readonly ?RenumberedFileAnswers $renumberedAnswers = null,
         private readonly ?FileStillWritten $stillWritten = null,
@@ -1710,7 +1712,14 @@ class ScannedFilePipeline
         // A relink that takes the line to another title writes that down in the same transaction, so the
         // hand-over of an emptied title's matches finds it even when this scan is killed before it. See
         // EmptiedTitleHandover.
-        $relinkResult = $this->mediaWriteTransaction->run(function () use ($oldMediaFileId, $title, $fromTitle, $fromItem, $kept, $scanned, $state): Result {
+        // A run that was stopped recorded the moves of its files and never gave the title its new folder, so
+        // such a file lies outside the folder of its title, and that is written down too. See LeftTitleRepository.
+        $fromFolder = $fromTitle < 1 || $fromTitle === $title->id ? Result::successWithString('') : $this->mediaItemIdentityResolver->titlePathOfItem($fromItem)->log($this->resultHandler, __METHOD__);
+        if ($fromFolder->isFailure()) {
+            return;
+        }
+        $hasMoved = $fromFolder->getValue() !== '' && !PathNormalizer::isDescendantOrSelf($scanned->filePath, $fromFolder->getValue());
+        $relinkResult = $this->mediaWriteTransaction->run(function () use ($oldMediaFileId, $title, $fromTitle, $fromItem, $kept, $scanned, $state, $hasMoved): Result {
             $line = $this->mediaItemIdentityResolver->resolveItemIdForEntries(
                 $title->id,
                 $scanned->mediaKind,
@@ -1730,6 +1739,9 @@ class ScannedFilePipeline
             $noted = $relinked->isFailure() || $this->owedHandovers === null || $fromTitle < 1 || $fromTitle === $title->id
                 ? $relinked
                 : $this->owedHandovers->note($fromTitle, $line, $state->scanStartedAt());
+            if ($noted->isSuccess() && $hasMoved && $this->leftTitles !== null) {
+                $noted = $this->leftTitles->note($fromTitle, $line, $oldMediaFileId, (string) $scanned->now);
+            }
 
             return $noted->isFailure() ? $noted : Result::success((string) $line, LogLevel::Debug);
         }) ?? Result::databaseFailure('The relink transaction returned nothing.');

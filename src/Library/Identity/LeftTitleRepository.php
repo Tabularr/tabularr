@@ -39,7 +39,7 @@ class LeftTitleRepository
 
     /**
      * Writes down that line `$lineId` left title `$titleId` at `$now`, with the row `$fileId` the file had
-     * there last. A line that left the title before takes the new row and time.
+     * last then. A line that left the title before takes the new row and time.
      *
      * @return Result<int>
      */
@@ -86,8 +86,11 @@ class LeftTitleRepository
     }
 
     /**
-     * The last row each file had when it left title `$titleId`, with the title the file is in now. A file
-     * that came back to the title is left out.
+     * The last row each file had in the folder of title `$titleId`, which it left, with the title the file is
+     * in now. A file that came back to the title is left out, and so is one that is still in that folder,
+     * because its title changed there and it moved nowhere. The note names the row the file had when its line
+     * changed titles, and that is a row of the new folder already where a run recorded the move and was
+     * stopped before it gave the title its new folder.
      *
      * @return Result<list<array{id: int, extension: string, reason: string, deleted_at: string, successors: list<int>}>>
      */
@@ -96,8 +99,12 @@ class LeftTitleRepository
         $read = $this->runner->fetchAll(
             'SELECT mf.id, mf.file_extension, mf.deleted_reason, mf.deleted_at, mi.media_title_id
                FROM scan_owed_work_items o
+               JOIN media_titles t ON t.id = o.subject_id
                JOIN media_items mi ON mi.id = CAST(o.subject_path AS INTEGER) AND mi.media_title_id <> o.subject_id
-               JOIN media_files mf ON mf.id = CAST(o.detail AS INTEGER) AND mf.media_item_id = mi.id AND mf.deleted_at IS NOT NULL
+               JOIN media_files mf ON mf.id = (SELECT MAX(p.id) FROM media_files p
+                                                WHERE p.media_item_id = mi.id AND p.id <= CAST(o.detail AS INTEGER)
+                                                  AND (p.file_path = t.title_path OR substr(p.file_path, 1, length(t.title_path) + 1) = t.title_path || \'/\'))
+                                  AND mf.deleted_at IS NOT NULL
               WHERE o.reason = :reason AND o.subject_id = :title ORDER BY mf.id',
             [':reason' => [OwedWorkLedger::TITLE_LEFT, SQLITE3_TEXT], ':title' => [$titleId, SQLITE3_INTEGER]],
             'read the files that left a title',

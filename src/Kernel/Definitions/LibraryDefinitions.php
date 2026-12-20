@@ -195,6 +195,7 @@ final class LibraryDefinitions
                 ->constructorParameter('subtitleChecks', get(\App\MediaProcessing\Subtitles\Checks\SubtitleChecks::class))
                 ->constructorParameter('embeddedTrackChecks', get(\App\MediaProcessing\Subtitles\Checks\EmbeddedTrackChecks::class))
                 ->constructorParameter('owedHandovers', get(\App\Library\Identity\OwedHandoverRepository::class))
+                ->constructorParameter('leftTitles', get(\App\Library\Identity\LeftTitleRepository::class))
                 ->constructorParameter('fileNameIndexPause', get(\App\Library\Scanner\FileNameIndexPause::class))
                 ->constructorParameter('renumberedAnswers', get(\App\MetadataProvider\EpisodeMap\RenumberedFileAnswers::class))
                 ->constructorParameter('stillWritten', get(\App\Library\FileUse\FileStillWritten::class))

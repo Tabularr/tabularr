@@ -497,7 +497,9 @@ had and never which line its new episode has.
   keeps its seasons, episodes, and choices, and `LeftTitleRepository` writes the title and the line
   down in the owed work ledger in the same transaction, because nothing on the title says any more
   where its files went. `TitleMerges` reads the note to find a title that moved to another folder with
-  all of its files. When every file of a title was moved by hand into the folder of another title and
+  all of its files. A run that is stopped partway has recorded its files at the new folder and has not
+  given their title that folder, so the next library scan takes their lines to the title of the new
+  folder, writes the same note, and merges a title that moved whole. When every file of a title was moved by hand into the folder of another title and
   the two merged, the merge moves no row, so Split Apart gives the old title back without those files.
   Title History then says that every file it still had moved to the other title.
 - A file that is gone can have its line continued by the next file of its episode, as after an upgrade.

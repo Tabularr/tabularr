@@ -12,6 +12,7 @@ use App\Library\Scanner\LibraryScanner;
 use App\Library\Scanner\ScanOutcomeSentence;
 use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanStart;
+use App\Library\Services\ProcessedFileLineageService;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\RunFolderHold;
@@ -166,6 +167,34 @@ final class ScanLeavesARunningMoveAloneTest extends EpisodeLibraryTest
         // The run takes another file of the title it was done with, so the folder is held again.
         $this->transfer('Show A (2020)/Season 01/Show A - S01E02.mkv', 'Show A (2020)/Season 01/A 1x02.mkv');
         self::assertSame(1, $this->number("SELECT COUNT(*) FROM job_held_folders WHERE released = 0 AND folder LIKE '%/Show A (2020)'"));
+    }
+
+    /**
+     * A run that was stopped recorded the files it had moved, and its last step, which gives each title its
+     * new folder, never ran. The library scan of the folders it left ends with one title for each folder.
+     */
+    #[DataProvider('ends')]
+    public function testATitleAStoppedRunMovedWholeIsOneTitleAfterTheScan(string $status): void
+    {
+        $this->library();
+        $this->startRun();
+        foreach (['Show A - S01E01.mkv', 'Show A - S01E02.mkv'] as $name) {
+            $row = $this->number("SELECT id FROM media_files WHERE filename = '{$name}'");
+            $this->transfer('Show A (2020)/Season 01/' . $name, 'Show A (2020) {tvdb-1}/Season 01/' . $name);
+            $recorded = $this->service(ProcessedFileLineageService::class)->recordFileMoved($row, $this->series . '/Show A (2020) {tvdb-1}/Season 01/' . $name);
+            self::assertTrue($recorded->isSuccess(), $recorded->getMessage());
+        }
+        $this->scan();
+        $this->end($status);
+
+        $this->scan();
+        $titles = $this->rows("SELECT id, title_path, merged_into_id FROM media_titles WHERE title_path LIKE '%Show A%' ORDER BY id");
+        self::assertCount(2, $titles);
+        self::assertSame([$titles[1]['id'], null], array_column($titles, 'merged_into_id'));
+        self::assertSame($this->series . '/Show A (2020) {tvdb-1}', $titles[1]['title_path']);
+        self::assertSame([[$titles[1]['id'], 2]], array_map(array_values(...), $this->rows(
+            "SELECT i.media_title_id, COUNT(*) FROM media_files f JOIN media_items i ON i.id = f.media_item_id WHERE f.deleted_at IS NULL AND f.file_path LIKE '%Show A%' GROUP BY 1",
+        )));
     }
 
     /** A folder no scan passed is owed none, so a run costs no scan of its own. */
