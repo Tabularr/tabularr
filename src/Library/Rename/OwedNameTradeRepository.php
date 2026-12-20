@@ -22,8 +22,8 @@ use App\Library\Owed\OwedWorkLedger;
  * {@see OwedWorkLedger::NAME_TRADE} in the owed work ledger.
  *
  * {@see NameTrades} writes a trade here before it moves anything, writes each file it puts aside
- * before it does, and deletes the row once every file has a name of its own. A run that ends in
- * between leaves the row, and the next run of a task that writes files finishes the trade.
+ * before it does, and deletes the row once every file has a name of its own and the library lists it
+ * there. A run that ends in between leaves the row, and the trade is finished without it.
  */
 final class OwedNameTradeRepository
 {
@@ -39,12 +39,12 @@ final class OwedNameTradeRepository
     }
 
     /**
-     * Writes a trade of `$members` down, by the process `$writer`, and gives the row's id.
+     * Writes a trade of `$members` down, by the process `$writer` for the run `$jobId`, and gives the row's id.
      *
      * @param list<NameTradeMember> $members
      * @return Result<int>
      */
-    public function write(array $members, ProcessIdentity $writer, int $now): Result
+    public function write(array $members, ProcessIdentity $writer, int $now, int $jobId = 0): Result
     {
         $category = LogCategory::forClass(self::class);
         $json = Json::encodeStored(OwedNameTrade::stored($members, [], []) + [
@@ -52,6 +52,7 @@ final class OwedNameTradeRepository
             'worker_start_mark' => $writer->startMark,
             'written_at' => $now,
             'unfinished_since' => 0,
+            'job_id' => $jobId,
         ]);
         if ($json === null) {
             return Result::invalidJsonFailure('The trade of names could not be written as JSON: ' . json_last_error_msg())->withCategory($category);
@@ -112,6 +113,59 @@ final class OwedNameTradeRepository
         }
 
         return Result::success(count($asides) . ' files of the trade of row ' . $id . ' written down.', LogLevel::Debug)->withCategory($category);
+    }
+
+    /**
+     * Writes that the file of member `$place` is about to go to another folder, where a move can be a
+     * copy that a stop leaves at both ends.
+     *
+     * @return Result<null>
+     */
+    public function moving(int $id, int $place): Result
+    {
+        return $this->set($id, '$.moving', (string) $place, 'write down which file of a trade of names goes to another folder');
+    }
+
+    /**
+     * Writes where every file of the trade ended, so a stop before the library lists them there leaves
+     * that to the process that finishes the trade.
+     *
+     * @return Result<null>
+     */
+    public function ended(int $id, NameTradeEnd $end): Result
+    {
+        $json = Json::encodeStored(OwedNameTrade::storedEnd($end));
+
+        return $json === null
+            ? Result::invalidJsonFailure('Where the files of a trade of names ended could not be written as JSON: ' . json_last_error_msg())->withCategory(LogCategory::forClass(self::class))
+            : $this->set($id, '$.ended', $json, 'write down where the files of a trade of names ended');
+    }
+
+    /**
+     * Sets one value of a row's detail from its JSON text.
+     *
+     * @return Result<null>
+     */
+    private function set(int $id, string $path, string $json, string $what): Result
+    {
+        $changed = $this->runner->execute(
+            'UPDATE scan_owed_work_items SET detail = json_set(detail, :path, json(:json)) WHERE reason = :reason AND subject_id = :id',
+            [
+                ':path'   => [$path, SQLITE3_TEXT],
+                ':json'   => [$json, SQLITE3_TEXT],
+                ':reason' => [OwedWorkLedger::NAME_TRADE, SQLITE3_TEXT],
+                ':id'     => [$id, SQLITE3_INTEGER],
+            ],
+            $what,
+            LogCategory::forClass(self::class),
+        );
+        if ($changed->isFailure()) {
+            return $changed;
+        }
+
+        return $changed->getValue() === 1
+            ? Result::success('Row ' . $id . ' written down.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
+            : Result::databaseFailure('The trade of names of row ' . $id . ' is not in the ledger any more.')->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

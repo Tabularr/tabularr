@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Library\Rename;
 
+use App\Core\Files\FolderCase;
+use App\Core\Platform\HostPlatform;
 use App\Core\Utils\PathNormalizer;
 
 /**
@@ -12,7 +14,10 @@ use App\Core\Utils\PathNormalizer;
  *
  * A file whose new name another file of the run holds now goes after that file. Two names that differ
  * only in their extension count as one, because the subtitles and the other files beside a video go by
- * the name without its extension, so they would change hands although the two videos do not collide.
+ * the name without its extension, so they would change hands although the two videos do not collide. A
+ * file waits for the file that has exactly its new name before it waits for one with that name and
+ * another extension, so a video and a subtitle of one name that a run both renames each have a ring of
+ * their own.
  */
 final readonly class RenameTurns
 {
@@ -26,16 +31,28 @@ final readonly class RenameTurns
         public array $rings,
     ) {}
 
-    /** @param array<string, string> $moves The new path of each file, by its path now. */
-    public static function of(array $moves): self
+    /**
+     * @param array<string, string> $moves The new path of each file, by its path now.
+     * @param bool $withSidecars Whether the files beside a video follow it, so a name counts without its extension.
+     */
+    public static function of(array $moves, bool $withSidecars = true): self
     {
-        $byKey = [];
+        $folders = self::foldersIgnoringCase($moves);
+        $byName = [];
+        $byStem = [];
         foreach (array_keys($moves) as $path) {
-            $byKey[self::key((string) $path)] = (string) $path;
+            $path = (string) $path;
+            $byName[self::key($path, $folders)] = $path;
+            $stem = self::key(self::withoutExtension($path), $folders);
+            if (!isset($byStem[$stem]) || (SidecarFiles::isVideo(basename($path)) && !SidecarFiles::isVideo(basename($byStem[$stem])))) {
+                $byStem[$stem] = $path;
+            }
         }
         $waitsFor = [];
         foreach ($moves as $path => $newPath) {
-            $holder = $byKey[self::key($newPath)] ?? (string) $path;
+            $holder = $byName[self::key($newPath, $folders)]
+                ?? ($withSidecars ? $byStem[self::key(self::withoutExtension($newPath), $folders)] ?? null : null)
+                ?? (string) $path;
             if ($holder !== (string) $path) {
                 $waitsFor[(string) $path] = $holder;
             }
@@ -68,9 +85,45 @@ final readonly class RenameTurns
         return new self($order, $rings);
     }
 
-    /** What a name is compared by: its folder and its name without the extension, as the disk compares names. */
-    private static function key(string $path): string
+    /**
+     * Each folder the files are in, by its key, with whether it ignores letter case, which the folder
+     * itself answers.
+     *
+     * @param array<string, string> $moves
+     * @return array<string, bool>
+     */
+    private static function foldersIgnoringCase(array $moves): array
     {
-        return PathNormalizer::onDiskKey(PathNormalizer::join(dirname(PathNormalizer::normalize($path)), SidecarFiles::stem(basename($path))));
+        $names = [];
+        $spelled = [];
+        foreach (array_keys($moves) as $path) {
+            $folder = dirname(PathNormalizer::normalize((string) $path));
+            $key = PathNormalizer::onDiskKey($folder);
+            $spelled[$key] ??= $folder;
+            $names[$key][] = basename((string) $path);
+        }
+        $ignoring = [];
+        foreach ($names as $key => $inFolder) {
+            $ignoring[$key] = FolderCase::ignoresCase($spelled[$key], $inFolder);
+        }
+
+        return $ignoring;
+    }
+
+    /**
+     * What a path is compared by: its folder as the host compares it, and its name as the folder does.
+     *
+     * @param array<string, bool> $folders
+     */
+    private static function key(string $path, array $folders): string
+    {
+        $folder = PathNormalizer::onDiskKey(dirname(PathNormalizer::normalize($path)));
+
+        return $folder . '/' . FolderCase::key(basename($path), $folders[$folder] ?? HostPlatform::current()->hasCaseInsensitiveNames());
+    }
+
+    private static function withoutExtension(string $path): string
+    {
+        return PathNormalizer::join(dirname(PathNormalizer::normalize($path)), SidecarFiles::stem(basename($path)));
     }
 }
