@@ -146,15 +146,21 @@ final readonly class JellyfinFamilyNotifyClient implements MediaServerNotifyClie
     }
 
     /**
-     * The folders of each library the path reaches through its whole library: every library whose
-     * folder the path is or holds, or else the library that holds the path.
+     * The folders of each library the path reaches through its whole library: every library whose own
+     * folder the path is, or else the library that holds the path. A library whose folder lies inside
+     * the path is none of them, because the change lies in the library that holds that folder, as a
+     * series folder renamed in a library's folder lies outside a library over another series' season
+     * folder.
      *
      * @param list<non-empty-list<string>> $libraries
      * @return list<non-empty-list<string>>
      */
     private static function librariesReaching(string $path, array $libraries): array
     {
-        $at = array_values(array_filter($libraries, static fn(array $folders): bool => LibraryFolderGuard::folderAt($path, $folders) !== null));
+        $at = array_values(array_filter($libraries, static fn(array $folders): bool => array_any(
+            $folders,
+            static fn(string $folder): bool => LibraryFolderGuard::isFolder($path, $folder),
+        )));
         if ($at !== []) {
             return $at;
         }
