@@ -57,9 +57,11 @@ use App\MediaManager\MediaManagerWebhookSetup;
 use App\MediaManager\MediaManagerWebhookSetups;
 use App\MediaManager\PlexmatchConsumer;
 use App\MediaManager\PlexmatchConsumers;
-use DI\Container;
 
 use function DI\autowire;
+
+use DI\Container;
+
 use function DI\factory;
 use function DI\get;
 
