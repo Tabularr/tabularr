@@ -109,7 +109,7 @@ $styleAttr = $style === null ? '' : sprintf(
                 <div class="sm-vl-slot">
                     <?php // The player comes first, so a shown player hides the sample after it.?>
                     <div class="sm-step-player sm-cv-player" data-step-player data-step-poster data-video-id="<?= (int) $panel['videoId'] ?>" data-source="<?= ViewEscape::escape($panel['focus']) ?>"
-                         data-player-kind="<?= ViewEscape::escape($panel['playerKind']) ?>" data-step-keep="player:<?= ViewEscape::escape($panel['focus']) ?>" data-step-keep-always hidden></div>
+                         data-player-kind="<?= ViewEscape::escape($panel['playerKind']) ?>" data-step-keep="player:<?= (int) $panel['videoId'] ?>" data-step-keep-always hidden></div>
                     <div class="sm-cv-frame" aria-label="A cue as the video shows it">
                         <?php if ($sample !== null): ?>
                             <?php foreach (['before' => $sample['before'], 'after' => $sample['after']] as $side => $cue): ?>

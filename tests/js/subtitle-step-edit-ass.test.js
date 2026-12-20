@@ -75,13 +75,25 @@ describe('an unsaved ASS edit on the video', () => {
         expect(shown.at(-1).drawn).toBe(FILE.replace('Shop', 'Closed').replace('\n[Fonts]\nfontname: a.ttf\nABC\n', ''));
     });
 
+    it('is put together once for a file that holds no font', async () => {
+        file = FILE.replace('[Fonts]\nfontname: a.ttf\nABC\n\n', '');
+        const root = panel();
+        const join = vi.spyOn(Array.prototype, 'join');
+        await type(root, 2, '{\\pos(1,2)}Closed');
+        const joined = join.mock.results.filter(({value}) => String(value).includes('[Events]')).length;
+        join.mockRestore();
+
+        expect(shown.at(-1).drawn).toBe(shown.at(-1).text);
+        expect(shown.at(-1).text).toContain('Closed');
+        expect(joined).toBe(1);
+    });
+
     it('is the words alone where the file no longer holds the cues of the table', () => {
         file = FILE.replace('Shop', 'Bakery');
         panel('ssa');
 
         expect(shown.at(-1)).toBeNull();
-        expect(words.at(-1)).toEqual([{kind: 'text', text: expect.stringContaining('\nShop\n')}]);
-        expect(words.at(-1)[0].text).not.toContain('\\pos');
+        expect(words.at(-1)).toEqual([{kind: 'text', cues: expect.arrayContaining([expect.objectContaining({text: 'Shop'})])}]);
     });
 
     it('leaves an SRT subtitle as it was shown before', () => {

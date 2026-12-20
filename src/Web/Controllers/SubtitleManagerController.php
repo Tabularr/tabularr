@@ -252,7 +252,8 @@ final class SubtitleManagerController
      * The body is an Apply request, per {@see SubtitleApplyRequest}, plus `excluded`, the
      * subtitles unchecked on the left, `selected`, the rows selected in the panel, and for a
      * previewed action `focus`, the subtitle the panel previews, and `preset`, the preset
-     * the options came from. The answer holds three parts the modal places: the header's
+     * the options came from. Edit also sends `held_cues`, the subtitles whose file's cues the page
+     * holds, which are left out of the answer. The answer holds three parts the modal places: the header's
      * line, the body and the footer.
      */
     public function step(Request $request): Response
@@ -313,7 +314,7 @@ final class SubtitleManagerController
             ? $this->fixStep->panel($all, $routing, $inventory->getValue(), $excluded, Cast::toString($body['focus'] ?? ''), Cast::toString($body['preset'] ?? ''))
             : null;
         $edit = $action === SubtitleApplyAction::Edit
-            ? $this->editStep->panel($all, $routing, $inventory->getValue(), $excluded, Cast::toString($body['focus'] ?? ''))
+            ? $this->editStep->panel($all, $routing, $inventory->getValue(), $excluded, Cast::toString($body['focus'] ?? ''), Cast::toNonEmptyStringList($body['held_cues'] ?? []))
             : null;
         $sync = $action === SubtitleApplyAction::Sync && $stepAction !== SubtitleAction::SpeechSync
             ? $this->syncStep->panel($all, $routing, $inventory->getValue(), $excluded, Cast::toString($body['focus'] ?? ''), Cast::toString($body['preset'] ?? ''))

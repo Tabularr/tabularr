@@ -665,6 +665,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Edit Cues stays quick with a long subtitle, and a video keeps its place when you choose another
+  of its subtitles.** The table of cues draws only the rows near the screen, so opening it, scrolling,
+  typing, and the first edit no longer take longer the more cues a subtitle has. The buttons, the keys,
+  the waveform, and the warnings work on every cue as before, while the browser's own search finds only
+  the rows near the screen, so use Find Next to search the whole subtitle. In every step of Edit
+  Subtitles that shows a video, another subtitle of the same video now shows on the video where it
+  stands: it plays on if it played, with your volume, speed, and quality, and a video that is being
+  converted for the player is not converted again.
 - **Connections — The connection dialog says what each choice of Scan Requests and Details to Keep
   does in their open menus.** Each option is described under its name, for the connection's own type,
   and Off says what the app misses. The setting Preset Descriptions in Menus describes its options

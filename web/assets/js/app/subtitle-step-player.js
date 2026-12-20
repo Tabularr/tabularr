@@ -4,7 +4,8 @@
  * `data-step-poster` shows its panel's still frame until Play is pressed, and mounts then.
  *
  * The panel's player host keeps its element across the redraws of step 2 while it shows the
- * same subtitle, so a Keep or an option change never restarts the stream. A host that
+ * same video, so a Keep, an option change, or the choice of another subtitle of the video never
+ * restarts the stream, and {@link keepPlayer} gives the player the other subtitle. A host that
  * leaves the page takes its player with it, which stops the HLS sessions. Double-clicking a
  * cue in the diff plays the video from it. A video with more than one audio track gets the
  * audio track menu of `app/subtitle-audio` below it.
@@ -19,9 +20,13 @@ import {audioBar, audioPicked, drawAudioMenu, startingAudio, subtitleLanguage} f
 import {registerActions} from "app/actions";
 
 /**
- * @typedef {{kind: "ass" | "text", text: string}} StepSubtitle
+ * @typedef {{start: number, end: number, text: string}} StepCue a cue with its times in seconds
+ * @typedef {{kind: "ass" | "text", text?: string, cues?: StepCue[]}} StepSubtitle a text subtitle has its text or its cues
  * @typedef {{text: string, drawn: string}} EditedAss the whole ASS text, and the part of it the renderer needs when it drew the file before
- * @typedef {{abort: AbortController, player: ReturnType<typeof mountVideoPlayer> | null, source: StepSubtitle[], shown: StepSubtitle[] | null, tracks: Array<*>, audio: number | null}} Mount
+ * @typedef {{forceTranscodeConsent?: boolean, forceTranscodeResolution?: string, autoplay?: boolean}} Consent
+ * @typedef {{abort: AbortController, player: ReturnType<typeof mountVideoPlayer> | null, source: StepSubtitle[], shown: StepSubtitle[] | null, tracks: Array<*>, audio: number | null,
+ *   fallback: number, read: AbortController | null, reading: Promise<void>, refusal: string, resumes: boolean | null, consent: Consent}} Mount `fallback` is the
+ *   audio track playback would choose, `read` is set while the subtitle is read, `refusal` is why it cannot be, and `resumes` whether a held player played
  */
 
 /** @type {Map<HTMLElement, Mount>} */
@@ -60,8 +65,9 @@ export function useSubtitles(root, subtitles) {
 /**
  * Shows the panel's ASS file with a person's unsaved edits, which `write` puts in the file's own text,
  * and draws it in place of the text shown before, so the video plays on. A host not mounted yet
- * asks `write` once it has read the file. Where `write` gives no text, or the video's subtitle
- * could not be read, the panel shows what `fallback` gives.
+ * asks `write` once it has read the file, and so does one that is still reading it, which shows nothing
+ * until then. Where `write` gives no text, or the video's subtitle could not be read, the panel shows
+ * what `fallback` gives.
  *
  * @param {ParentNode} root
  * @param {(source: string) => EditedAss | null} write
@@ -77,7 +83,7 @@ export function useEditedAss(root, write, fallback) {
     const edited = source?.kind === "ass" ? write(source.text) : null;
     if (edited !== null) {
         replaceAss(root, edited.text, edited.drawn);
-    } else if (state?.player) {
+    } else if (state?.player && state.read === null) {
         useSubtitles(root, fallback());
     }
     edits.set(host, (text) => {
@@ -134,7 +140,19 @@ export function stepPlayer(root) {
  */
 function sameSubtitles(shown, wanted) {
     return shown !== null && shown.length === wanted.length
-        && wanted.every((subtitle, index) => subtitle.kind === shown[index].kind && subtitle.text === shown[index].text);
+        && wanted.every((subtitle, index) => subtitle.kind === shown[index].kind && subtitle.text === shown[index].text && sameCues(shown[index].cues, subtitle.cues));
+}
+
+/**
+ * @param {StepCue[] | undefined} shown
+ * @param {StepCue[] | undefined} wanted
+ * @returns {boolean}
+ */
+function sameCues(shown, wanted) {
+    return shown === wanted || (shown !== undefined && wanted !== undefined && shown.length === wanted.length && wanted.every((cue, index) => {
+        const other = shown[index];
+        return cue === other || (cue.start === other.start && cue.end === other.end && cue.text === other.text);
+    }));
 }
 
 /**
@@ -193,7 +211,11 @@ export function showVideo(root, on) {
     const poster = host.dataset.stepPoster !== undefined && !mounts.has(host);
     host.hidden = !on || poster;
     if (!on) {
-        mounts.get(host)?.player?.video.pause();
+        const state = mounts.get(host);
+        state?.player?.video.pause();
+        if (state && state.resumes !== null) {
+            state.resumes = false;
+        }
         return;
     }
     if (!poster && !mounts.has(host)) {
@@ -205,8 +227,7 @@ export function showVideo(root, on) {
 export function releaseDetached() {
     mounts.forEach((state, host) => {
         if (!host.isConnected) {
-            state.abort.abort();
-            state.player?.destroy();
+            release(state);
             mounts.delete(host);
         }
     });
@@ -238,12 +259,53 @@ async function subtitleAnswer(response) {
 }
 
 /**
+ * Reads the subtitle a host names now, and gives up one it was still reading, which another choice
+ * replaced. A person's edits of the subtitle are put in its text as soon as it is there.
+ *
+ * @param {HTMLElement} host
+ * @param {Mount} state
+ * @returns {Promise<void>}
+ */
+function readSubtitle(host, state) {
+    state.read?.abort();
+    const read = new AbortController();
+    state.read = read;
+    state.reading = (async () => {
+        const answer = await fetch("/ui/subtitles/source-file?" + new URLSearchParams({source: String(host.dataset.source || "")}).toString(), {credentials: "same-origin", signal: read.signal})
+            .then(subtitleAnswer).catch(() => null);
+        if (state.read !== read) {
+            return;
+        }
+        state.read = null;
+        state.refusal = answer !== null && typeof answer === "object" ? answer.tooLarge : "";
+        state.source = typeof answer === "string" ? [{kind: host.dataset.playerKind === "ass" ? "ass" : "text", text: answer}] : [];
+        if (typeof answer === "string") {
+            edits.get(host)?.(answer);
+        }
+    })();
+    return state.reading;
+}
+
+/**
+ * Waits until the subtitle the host names is read, the one chosen meanwhile too.
+ *
+ * @param {Mount} state
+ */
+async function subtitleRead(state) {
+    let last = null;
+    while (last !== state.reading) {
+        last = state.reading;
+        await last;
+    }
+}
+
+/**
  * Decides how the video plays, asking for conversion consent when it must, and mounts the
  * player with the focused subtitle. A subtitle too large to read shows the route's sentence
  * in the video's place instead.
  *
  * @param {HTMLElement} host
- * @param {{forceTranscodeConsent?: boolean, forceTranscodeResolution?: string, autoplay?: boolean}} [consent]
+ * @param {Consent} [consent]
  */
 async function mount(host, consent = {}) {
     const videoId = Number(host.dataset.videoId || 0);
@@ -256,25 +318,26 @@ async function mount(host, consent = {}) {
     // 1.43 to 1 on that black.
     host.dataset.theme = "dark";
     /** @type {Mount} */
-    const state = {abort: new AbortController(), player: null, source: [], shown: null, tracks: [], audio: null};
+    const state = {abort: new AbortController(), player: null, source: [], shown: null, tracks: [], audio: null, fallback: 0, read: null, reading: Promise.resolve(), refusal: "", resumes: null, consent};
     mounts.set(host, state);
-    const [info, text] = await Promise.all([
+    const [info] = await Promise.all([
         requestJson(`/ui/files/${videoId}/mediainfo`, {signal: state.abort.signal}).then((result) => {
             return result.ok ? result.data : null;
         }),
-        fetch("/ui/subtitles/source-file?" + new URLSearchParams({source: String(host.dataset.source || "")}).toString(), {credentials: "same-origin", signal: state.abort.signal})
-            .then(subtitleAnswer).catch(() => null),
+        readSubtitle(host, state),
     ]);
+    await subtitleRead(state);
     if (state.abort.signal.aborted) {
         return;
     }
-    if (text !== null && typeof text === "object") {
-        host.innerHTML = `<div class="sm-step-player-refusal">${emptyLineHtml(text.tooLarge, {icon: "error-alert", error: true})}</div>`;
+    if (state.refusal !== "") {
+        host.innerHTML = refusalHtml(state.refusal);
         return;
     }
     const playback = await decideVideoPlayback(host, state.abort, info?.data ?? null, {
         ...consent,
         onConvertOnce: (resolution) => {
+            release(state);
             mounts.delete(host);
             void mount(host, {forceTranscodeConsent: true, forceTranscodeResolution: resolution});
         },
@@ -283,15 +346,11 @@ async function mount(host, consent = {}) {
         return;
     }
     host.replaceChildren();
-    state.source = text === null ? [] : [{kind: host.dataset.playerKind === "ass" ? "ass" : "text", text}];
-    if (text !== null) {
-        edits.get(host)?.(text);
-    }
     const subtitles = chosen.get(host) ?? state.source;
     state.shown = subtitles;
-    const tracks = info?.data?.audio_tracks ?? [];
-    const audioIndex = startingAudio(videoId, tracks, subtitleLanguage(String(host.dataset.source || "")), playback.audioIndex, listenedAudio(host));
-    state.tracks = tracks;
+    state.tracks = info?.data?.audio_tracks ?? [];
+    state.fallback = playback.audioIndex;
+    const audioIndex = wantedAudio(host, state);
     state.audio = audioIndex;
     state.player = mountVideoPlayer(host, {
         mediaFileId: videoId,
@@ -302,9 +361,192 @@ async function mount(host, consent = {}) {
         subtitles,
         autoplay: consent.autoplay === true || consent.forceTranscodeConsent === true,
     });
-    drawAudioMenu(audioBar(host), videoId, tracks, audioIndex, state.player, (picked) => {
-        state.audio = picked;
-    });
+    drawAudio(host, state);
+    showRefusal(host, state);
+}
+
+/** @param {string} sentence @returns {string} */
+function refusalHtml(sentence) {
+    return `<div class="sm-step-player-refusal">${emptyLineHtml(sentence, {icon: "error-alert", error: true})}</div>`;
+}
+
+/**
+ * Shows the sentence about a subtitle too large to read over a player that stays, which pauses behind
+ * it, or takes the sentence away and has the player go on.
+ *
+ * @param {HTMLElement} host
+ * @param {Mount} state
+ */
+function showRefusal(host, state) {
+    host.querySelector(":scope > .sm-step-player-refusal")?.remove();
+    const isRefused = state.refusal !== "";
+    host.toggleAttribute("data-refused", isRefused);
+    if (isRefused) {
+        host.insertAdjacentHTML("afterbegin", refusalHtml(state.refusal));
+        hold(state);
+    } else {
+        goOn(state);
+    }
+}
+
+/** Pauses a player that no longer shows, and remembers whether it played. @param {Mount} state */
+function hold(state) {
+    if (state.player && state.resumes === null) {
+        state.resumes = state.player.isPlaying();
+        state.player.pause();
+    }
+}
+
+/** Has a player that shows again play on where it was held, if it played. @param {Mount} state */
+function goOn(state) {
+    const resumes = state.resumes;
+    state.resumes = null;
+    if (resumes) {
+        state.player?.play();
+    }
+}
+
+/**
+ * Gives a host that stays in the page while step 2 is drawn again the subtitle the new step shows. The
+ * host stays for as long as the step shows the same video, so the video keeps its place, its sound, its
+ * speed, and the conversion it plays from, whichever of its subtitles is chosen. Nothing of the subtitle
+ * before stays: not its text, not the text a panel showed in its place, and not a person's edits.
+ *
+ * @param {Element} host the one that stays, at its place in the page
+ * @param {Element} drawn the one the server drew
+ */
+export function keepPlayer(host, drawn) {
+    if (!(host instanceof HTMLElement) || !(drawn instanceof HTMLElement)) {
+        return;
+    }
+    const state = mounts.get(host);
+    if (host.dataset.stepPlayerParked !== undefined) {
+        delete host.dataset.stepPlayerParked;
+        host.dataset.stepPlayer = "";
+        if (state && state.refusal === "") {
+            goOn(state);
+        }
+    }
+    host.dataset.playerKind = String(drawn.dataset.playerKind || "");
+    if (host.dataset.source === drawn.dataset.source) {
+        return;
+    }
+    host.dataset.source = String(drawn.dataset.source || "");
+    delete host.dataset.fixMode;
+    edits.delete(host);
+    chosen.delete(host);
+    if (state) {
+        void changeSubtitle(host, state);
+    }
+}
+
+/**
+ * Takes the old subtitle off a mounted video at once, and shows the one its host names now, with the
+ * sound of its language, once it is read. A video that could not play, and one whose first subtitle was
+ * too large to read, is started anew.
+ *
+ * @param {HTMLElement} host
+ * @param {Mount} state
+ */
+async function changeSubtitle(host, state) {
+    if (state.player ? state.player.video.isConnected === false : state.refusal !== "") {
+        release(state);
+        host.replaceChildren();
+        await mount(host, state.consent);
+        return;
+    }
+    state.source = [];
+    showSubtitles(host, state);
+    if (state.player) {
+        switchAudio(host, state, wantedAudio(host, state));
+    }
+    const reading = readSubtitle(host, state);
+    await reading;
+    if (state.reading !== reading || !state.player || mounts.get(host) !== state) {
+        return;
+    }
+    showRefusal(host, state);
+    showSubtitles(host, state);
+}
+
+/**
+ * The audio track the video plays with the subtitle its host names: the one the person picked, else the
+ * one in the subtitle's language, as {@see startingAudio} chooses it.
+ *
+ * @param {HTMLElement} host
+ * @param {Mount} state
+ * @returns {number}
+ */
+function wantedAudio(host, state) {
+    return startingAudio(Number(host.dataset.videoId || 0), state.tracks, subtitleLanguage(String(host.dataset.source || "")), state.fallback, listenedAudio(host));
+}
+
+/** Draws the menu of the audio tracks on the one that plays. @param {HTMLElement} host @param {Mount} state */
+function drawAudio(host, state) {
+    if (state.player && state.audio !== null) {
+        drawAudioMenu(audioBar(host), Number(host.dataset.videoId || 0), state.tracks, state.audio, state.player, (picked) => {
+            state.audio = picked;
+        });
+    }
+}
+
+/**
+ * Plays another audio track at the same place in the video, unless it plays already.
+ *
+ * @param {HTMLElement} host
+ * @param {Mount} state
+ * @param {number} index
+ */
+function switchAudio(host, state, index) {
+    if (!state.player || state.audio === index) {
+        return;
+    }
+    state.audio = index;
+    drawAudio(host, state);
+    void state.player.setAudio(index);
+}
+
+/**
+ * Keeps the player of a video whose step has no place for it just now, as while a track is read out of
+ * the video or where a subtitle could not be read, so the video goes on where it was with the next
+ * subtitle. It is paused, and nothing in the step finds it until {@see keepPlayer} gives it back.
+ *
+ * @param {HTMLElement} root the dialog
+ * @param {HTMLElement} host
+ */
+export function parkPlayer(root, host) {
+    const state = mounts.get(host);
+    if (!state?.player) {
+        return;
+    }
+    hold(state);
+    delete host.dataset.stepPlayer;
+    host.dataset.stepPlayerParked = "";
+    const place = document.createElement("div");
+    place.hidden = true;
+    place.dataset.stepParked = "";
+    place.append(host);
+    dropParked(root);
+    root.append(place);
+}
+
+/** @param {ParentNode} root @returns {HTMLElement | null} the host whose player waits for its step to show the video again */
+export function parkedPlayer(root) {
+    const host = root.querySelector("[data-step-player-parked]");
+    return host instanceof HTMLElement ? host : null;
+}
+
+/** Takes the player that waits out of the page, for {@see releaseDetached} to destroy. @param {ParentNode} root */
+export function dropParked(root) {
+    root.querySelector("[data-step-parked]")?.remove();
+}
+
+/** Stops what a mount still does, and its player. @param {Mount} state */
+function release(state) {
+    state.abort.abort();
+    state.read?.abort();
+    state.read = null;
+    state.player?.destroy();
 }
 
 /**
@@ -335,15 +577,11 @@ export function listenTo(root, index) {
     const host = root.querySelector("[data-step-player]");
     const state = host instanceof HTMLElement ? mounts.get(host) : undefined;
     const videoId = host instanceof HTMLElement ? Number(host.dataset.videoId || 0) : 0;
-    if (!(host instanceof HTMLElement) || !state?.player || index === null || state.audio === index || audioPicked(videoId)
+    if (!(host instanceof HTMLElement) || !state?.player || index === null || audioPicked(videoId)
         || !state.tracks.some((track) => Number(track.index) === index)) {
         return;
     }
-    state.audio = index;
-    drawAudioMenu(audioBar(host), videoId, state.tracks, index, state.player, (picked) => {
-        state.audio = picked;
-    });
-    void state.player.setAudio(index);
+    switchAudio(host, state, index);
 }
 
 /**
