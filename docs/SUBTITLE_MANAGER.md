@@ -796,7 +796,9 @@ the trash until then.
 
 Every other page that names a file by its ID goes on in the same way: `CurrentFile` gives the routes of the
 file's player, download, MediaInfo, subtitles, command-line view, and Edit Tracks the file that took the place. The
-pages that show an old version on purpose, as File History, Compare, and the trash, keep the ID they were given.
+pages that show an old version on purpose, as File History, Compare, and the trash, keep the ID they were given. The
+detail panel asks `CurrentFile` only when the file it read is no longer live, because the panel is a request a person
+waits on, so the panel of a live file reads nothing more.
 
 ### The waveform of the Edit step
 
