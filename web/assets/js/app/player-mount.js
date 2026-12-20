@@ -996,6 +996,23 @@ export function mountVideoPlayer(host, options) {
                     throw err;
                 }
             }, note.nudge);
+            watchFilePlay(videoEl, {
+                url: serveUrl,
+                isFilePlayed: () => player === shakaPlayer && !destroyed && canDirectPlay && activeBurnTrack === null,
+                signal: sessionAbort.signal,
+                reload: async (wasPlaying) => {
+                    const load = beginLoad();
+                    if (whileLoading !== null) {
+                        whileLoading.play = wasPlaying;
+                    }
+                    if (await unloadFor(load)) {
+                        await loadStream(load, audioIndex, null, null, false);
+                    }
+                },
+                refused: (refusal) => {
+                    shakaHost.innerHTML = playbackErrorHtml(refusal);
+                },
+            });
             shakaPlayer.addEventListener("gapjumped", note.nudge);
             watchStreamEnd(shakaPlayer, videoEl, note.nudge);
             shakaUi = mountShakaControls(shaka, shakaPlayer, shakaHost, videoEl);
@@ -1490,6 +1507,90 @@ function watchStalls(player, videoEl, isCurrent, reload, nudged) {
 }
 
 /**
+ * The reason the server gave for refusing a stream or a file, or `fallback` when it gave none.
+ *
+ * @param {Response} response
+ * @param {string} fallback
+ * @returns {Promise<StreamRefusal>}
+ */
+async function refusalOf(response, fallback) {
+    const said = await response.json().catch(() => (/** @type {*} */ ({})));
+
+    return new StreamRefusal(extractErrorMessage(said, fallback), response.status);
+}
+
+/** How long a file that plays itself waits before each try to go on after a failed read, in milliseconds. */
+const FILE_PLAY_RETRY_MS = [500, 1500, 3000, 6000];
+
+const FILE_UNREADABLE = "The video can no longer be read.";
+
+/**
+ * Goes on with a file the browser plays itself after one of its reads failed.
+ *
+ * A media element gives up at the first part of the file it cannot read, with no word to the page,
+ * so a save that replaced the video left a stopped picture. The server answers the address of a
+ * replaced video with the version in the trash, so the player goes on where it was once the move is
+ * done. An address that stays refused shows the server's reason in the player's place.
+ *
+ * @param {HTMLVideoElement} videoEl
+ * @param {{
+ *   url: string,
+ *   isFilePlayed: () => boolean,
+ *   signal: AbortSignal,
+ *   reload: (wasPlaying: boolean) => Promise<void>,
+ *   refused: (refusal: StreamRefusal) => void,
+ * }} file
+ */
+export function watchFilePlay(videoEl, {url, isFilePlayed, signal, reload, refused}) {
+    let playing = false;
+    let recovering = false;
+    let tries = 0;
+    videoEl.addEventListener("play", () => {
+        playing = true;
+    });
+    // The browser pauses a video whose read failed, which nobody asked for.
+    videoEl.addEventListener("pause", () => {
+        playing = playing && videoEl.error !== null;
+    });
+    videoEl.addEventListener("timeupdate", () => {
+        tries = videoEl.error === null && !recovering ? 0 : tries;
+    });
+    videoEl.addEventListener("error", () => {
+        if (recovering || !isFilePlayed() || videoEl.error?.code !== MediaError.MEDIA_ERR_NETWORK) {
+            return;
+        }
+        recovering = true;
+        void (async () => {
+            let refusal = new StreamRefusal(FILE_UNREADABLE);
+            try {
+                while (tries < FILE_PLAY_RETRY_MS.length) {
+                    await new Promise((resolve) => {
+                        setTimeout(resolve, FILE_PLAY_RETRY_MS[tries]);
+                    });
+                    tries += 1;
+                    if (!isFilePlayed()) {
+                        return;
+                    }
+                    const answer = await fetch(playedUrl(url), {credentials: "same-origin", headers: {Range: "bytes=0-0"}, signal}).catch(() => null);
+                    if (answer?.ok) {
+                        await reload(playing);
+                        return;
+                    }
+                    refusal = answer === null ? refusal : await refusalOf(answer, FILE_UNREADABLE);
+                }
+                if (isFilePlayed()) {
+                    refused(refusal);
+                }
+            } catch (e) {
+                console.warn("[player] could not go on with the file:", e);
+            } finally {
+                recovering = false;
+            }
+        })();
+    });
+}
+
+/**
  * Asks the server to start the HLS encode and waits for its first segment, under a notice.
  *
  * The probe runs before the playlist reaches shaka, so shaka never makes parallel segment
@@ -1520,8 +1621,7 @@ async function probeStream(shakaHost, signal, probe) {
     try {
         const response = await fetch(probe.url, {credentials: "same-origin", signal});
         if (!response.ok) {
-            const errJson = await response.json().catch(() => (/** @type {*} */ ({})));
-            throw new StreamRefusal(extractErrorMessage(errJson, "Transcode failed (HTTP " + response.status + ")"), response.status);
+            throw await refusalOf(response, "Transcode failed (HTTP " + response.status + ")");
         }
     } catch (e) {
         settle();

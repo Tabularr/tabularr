@@ -741,6 +741,70 @@ describe("mountVideoPlayer()", () => {
         expect(players[0].destroyed).toBe(true);
     });
 
+    /** A read of the file that failed, as the browser reports it. @param {HTMLVideoElement} video @param {number} code */
+    const failRead = (video, code = 2) => {
+        Object.defineProperty(video, "error", {configurable: true, value: {code}});
+        video.dispatchEvent(new Event("error"));
+        video.dispatchEvent(new Event("pause"));
+    };
+
+    /** A save replaced the video while it played, and the server answers with the copy in the trash once the move is done. */
+    it("goes on where it was when a read of a file that plays itself fails", async () => {
+        vi.useFakeTimers();
+        vi.stubGlobal("MediaError", {MEDIA_ERR_NETWORK: 2});
+        const mounted = mountVideoPlayer(newHost(), {mediaFileId: 7, serveUrl: "/ui/files/7/serve", canDirectPlay: true});
+        await mounted.ready;
+        mounted.video.dispatchEvent(new Event("loadeddata"));
+        mounted.video.dispatchEvent(new Event("play"));
+        mounted.video.currentTime = 425;
+        vi.mocked(HTMLMediaElement.prototype.play).mockClear();
+        vi.mocked(fetch).mockResolvedValueOnce(/** @type {*} */ ({ok: false, status: 404, json: () => Promise.resolve({})}));
+
+        failRead(mounted.video);
+        await vi.advanceTimersByTimeAsync(600);
+        expect(players[0].loads).toHaveLength(1);
+        await vi.advanceTimersByTimeAsync(1600);
+        vi.useRealTimers();
+
+        expect(vi.mocked(fetch).mock.calls.at(-1)).toEqual(["/ui/files/7/serve?play=1", expect.objectContaining({headers: {Range: "bytes=0-0"}})]);
+        expect(players[0].loads.at(-1)).toEqual({url: "/ui/files/7/serve?play=1", start: 425, mime: undefined});
+        mounted.video.dispatchEvent(new Event("loadeddata"));
+        expect(HTMLMediaElement.prototype.play).toHaveBeenCalled();
+        mounted.destroy();
+    });
+
+    it("says why a file that plays itself can no longer be read", async () => {
+        vi.useFakeTimers();
+        vi.stubGlobal("MediaError", {MEDIA_ERR_NETWORK: 2});
+        const host = newHost();
+        const mounted = mountVideoPlayer(host, {mediaFileId: 7, serveUrl: "/ui/files/7/serve", canDirectPlay: true});
+        await mounted.ready;
+        const message = "The file was renamed after the player opened it. Open it again under its new name.";
+        vi.mocked(fetch).mockResolvedValue(/** @type {*} */ ({ok: false, status: 404, json: () => Promise.resolve({ok: false, error: {message}})}));
+
+        failRead(mounted.video);
+        await vi.advanceTimersByTimeAsync(5500);
+        expect(host.textContent).not.toContain(message);
+        await vi.advanceTimersByTimeAsync(6000);
+        vi.useRealTimers();
+
+        expect(host.querySelector(".preview-video-error")?.textContent).toContain(message);
+        expect(players[0].loads).toHaveLength(1);
+        mounted.destroy();
+    });
+
+    it("loads nothing again for a file whose picture the browser cannot decode", async () => {
+        vi.useFakeTimers();
+        vi.stubGlobal("MediaError", {MEDIA_ERR_NETWORK: 2});
+        const mounted = mountVideoPlayer(newHost(), {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: true});
+        await mounted.ready;
+        failRead(mounted.video, 3);
+        await vi.advanceTimersByTimeAsync(20000);
+        vi.useRealTimers();
+        expect(players[0].loads).toHaveLength(1);
+        mounted.destroy();
+    });
+
     /** A file with no library row plays converted through the route of its own kind. */
     it("addresses every HLS request through the file base it is given", async () => {
         const mounted = mountVideoPlayer(newHost(), {

@@ -217,6 +217,20 @@ final class FileServeControllerTest extends TestCase
         $this->assertApiError($this->controller()->serve($this->serveRequest(5)), 404, 'not_found');
     }
 
+    /** A task replaced the video while it played, so the player that opened it goes on from the copy in the trash. */
+    public function testAPlayerGetsTheFileItOpenedFromTheTrash(): void
+    {
+        file_put_contents($this->trashAudioFile, '0123456789');
+        $this->mediaFileRepository->method('findFileById')
+            ->willReturn(FileLookup::found($this->mediaFile($this->insideAudioFile, deletedAt: '2026-01-01 00:00:00', ext: '')));
+        $this->libraryRepository->method('listPathStrings')->willReturn(Result::successWithArray([$this->libDir]));
+        $this->mediainfoRepository->method('findRecordByMediaFileId')->willReturn(Result::success());
+
+        $response = $this->controller()->serve(new Request('GET', '/ui/files/5/serve', ['play' => '1'], ['range' => 'bytes=4-6'], [], ['mediaFileId' => 5]));
+
+        self::assertSame([206, '456'], [$response->getStatusCode(), $this->responseBytes($response)]);
+    }
+
     public function testServeReturnsNotFoundWhenPathNotOnDisk(): void
     {
         $this->mediaFileRepository->method('findFileById')

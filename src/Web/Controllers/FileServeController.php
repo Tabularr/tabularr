@@ -113,12 +113,14 @@ final class FileServeController
             return ApiResponder::error(ReaderMessage::of($read), 503, 'db_error');
         }
         $file = $read->getValue();
-        if ($file === null || $file->deletedAt !== null) {
+        // A player goes on with the file it opened after a task replaced it, from the copy in the trash.
+        $plays = $request->getStringQuery(PlayedFile::QUERY) === '1';
+        if ($file === null || ($file->deletedAt !== null && !$plays)) {
             $this->logger->notice('serve file not found media_file_id=' . $mediaFileId, LogCategory::forClass(self::class));
             return ApiResponder::error('File not found', 404, 'not_found');
         }
 
-        $located = $this->playableFileLocator->locateFile($file, 'serve', allowTrashedCopy: false);
+        $located = $this->playableFileLocator->locateFile($file, 'serve', allowTrashedCopy: $plays);
         if ($located instanceof Response) {
             return $located;
         }
