@@ -687,6 +687,7 @@ final class CoreDefinitions
                         self::resolve($container, \App\Library\Health\RefusedScanHealthCheck::class),
                         self::resolve($container, \App\Library\Health\OutsideLibraryFilesHealthCheck::class),
                         self::resolve($container, \App\Library\Health\StoppedRenamesHealthCheck::class),
+                        self::resolve($container, \App\MediaManager\Health\RenamedFileRecordsHealthCheck::class),
                         self::resolve($container, \App\Library\Health\OwedRefreshHealthCheck::class),
                         self::resolve($container, \App\Library\Health\TitleFoldersHoldTitlesHealthCheck::class),
                         self::resolve($container, \App\Library\Health\LibraryPathTitleDepthHealthCheck::class),

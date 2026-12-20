@@ -108,6 +108,15 @@ class LidarrUpdateProcessor
         return $this->rescanFolders($context, [$folder]);
     }
 
+    /** Rescans the folder and waits until Lidarr has read it. */
+    public function rescanAndWait(ServarrContext $context, string $folder): bool
+    {
+        $mapper = (new PathMapper($context->getPathMappings()))->withRefusalLog($this->resultHandler, __METHOD__);
+        $folders = array_values(array_unique(array_map(PathNormalizer::normalize(...), $mapper->toRemoteCandidates($folder))));
+
+        return $this->commandProcessor->rescanFoldersAndWait($context, $folders)->log($this->resultHandler, __METHOD__)->isSuccess();
+    }
+
     /** Whether the folder is a library folder a Lidarr connection covers, which Lidarr rescans whole. */
     private function isRootFolder(string $folder): bool
     {

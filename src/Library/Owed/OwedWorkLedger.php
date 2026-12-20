@@ -120,6 +120,16 @@ final class OwedWorkLedger
     public const string NAME_TRADE = 'name-trade';
 
     /**
+     * What a media manager recorded for a file before Tabularr renamed it, until the media manager has it
+     * again. Source: the title folder. Subject: the number of the ledger's write that made the row. Path:
+     * the file's path after the rename. Detail: a JSON object of `old_path`, `place`, `connection_id`,
+     * `item_id`, `file`, `own`, `known_id`, `former`, `worker_pid`, `worker_start_mark`, and what
+     * {@see \App\Library\Rename\OwedRenameNote} says of the run and of the attempts to finish the row,
+     * see {@see \App\MediaManager\FileRecords\OwedFileRecord}.
+     */
+    public const string FILE_RECORD = 'file-record';
+
+    /**
      * The videos whose speech profile something asked for and Read Audio for Subtitle Checks has
      * not read yet. Subject: the media file id. Written at: the time of the ask. Attempts: 1 when the
      * ask could not be read, 0 while it waits. Detail: a JSON object of `subtitle_language`,

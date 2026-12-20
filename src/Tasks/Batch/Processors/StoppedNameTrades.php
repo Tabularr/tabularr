@@ -20,6 +20,7 @@ use App\Library\Rename\ShortenedFileNameRepository;
 use App\Library\Rename\SidecarFiles;
 use App\Library\Rename\SidecarMove;
 use App\Library\Rename\StoppedRename;
+use App\MediaManager\FileRecords\KeptFileRecords;
 use App\MediaManager\UnfinishedManagerRenames;
 
 /**
@@ -46,6 +47,7 @@ class StoppedNameTrades
         private readonly UnfinishedManagerRenames    $managerRenames,
         private readonly StoppedRunRecord            $runRecord,
         private readonly ShortenedFileNameRepository $shortenedNames,
+        private readonly KeptFileRecords             $fileRecords,
         private readonly ResultHandler               $resultHandler,
         private readonly LoggerInterface             $logger,
         private readonly ?\Closure                   $presenceOf = null,
@@ -148,6 +150,7 @@ class StoppedNameTrades
                 $this->owedTrades->ended($trade->id, $end)->log($this->resultHandler, __METHOD__);
             }
             array_push($pass->facts, ...$this->libraryRows->followAll($moves));
+            $this->fileRecords->landed($videos);
             if ($trade->restores) {
                 $this->shortenedNames->putBackTogether($renamed)->log($this->resultHandler, __METHOD__);
             }

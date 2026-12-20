@@ -144,6 +144,8 @@ final class ConnectionsDefinitions
                 ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
             \App\Connections\Servarr\Updates\ServarrProcessor::class => autowire()
                 ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
+            \App\Connections\Servarr\Services\ServarrFileRecords::class => autowire()
+                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
             \App\Connections\Servarr\Services\LidarrFolderRescan::class => autowire()
                 ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
             \App\Connections\Servarr\Services\ServarrSyncService::class => autowire()

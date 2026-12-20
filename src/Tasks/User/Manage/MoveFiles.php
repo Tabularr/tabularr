@@ -24,6 +24,8 @@ use App\Library\Access\LibraryPathGuard;
 use App\Library\Paths\LinkedFolderTargets;
 use App\Library\Rename\SidecarMove;
 use App\Library\Scanner\FollowedLinkRecord;
+use App\MediaManager\FileRecords\KeptFileRecords;
+use App\MediaManager\FileRecords\RenamedFilePlace;
 use App\MediaManager\TitleMoveWatch;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
@@ -177,6 +179,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         private readonly FollowedLinkRecord $followedLinkRecord,
         private readonly FollowingSidecars $followingSidecars,
         private readonly PlexmatchCarry $plexmatchCarry,
+        private readonly KeptFileRecords $fileRecords,
     ) {
         parent::__construct($config, $logger, $resultHandler);
         $this->titleMoveWatch = TitleMoveWatch::none();
@@ -347,6 +350,13 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             return $claim;
         }
 
+        // What the media manager records for the file is written down, so it has it again at the new path.
+        $kept = $this->fileRecords->keep([$realPath => $newPath], RenamedFilePlace::Held)->log($this->resultHandler, __METHOD__);
+        if ($kept->isFailure()) {
+            $this->fileTransfer->removeCreatedFolders($folder->getValue());
+
+            return Result::fileSystemFailure('Could not move the file')->withCause($kept);
+        }
         // The sidecars are written down before the video moves, so a run stopped in between
         // leaves them for the next run to move rather than in a folder the video left.
         $owed = $this->followingSidecars->writeDown($realPath, $newPath, $sidecars)->log($this->resultHandler, __METHOD__);
@@ -446,6 +456,12 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             $this->fileTransfer->removeCreatedFolders($folder->getValue());
 
             return $claim;
+        }
+        $kept = $this->fileRecords->keep([$realPath => $newPath], RenamedFilePlace::Held)->log($this->resultHandler, __METHOD__);
+        if ($kept->isFailure()) {
+            $this->fileTransfer->removeCreatedFolders($folder->getValue());
+
+            return Result::fileSystemFailure('Could not move the link')->withCause($kept)->withCategory(LogCategory::forClass(self::class));
         }
         $moved = $this->fileTransfer->moveLink($realPath, $newPath)->log($this->resultHandler, __METHOD__);
         if ($moved->isFailure()) {

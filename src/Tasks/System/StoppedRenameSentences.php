@@ -6,6 +6,7 @@ namespace App\Tasks\System;
 
 use App\Core\Utils\CountFormatter;
 use App\Library\Rename\StoppedRename;
+use App\Tasks\Batch\Processors\StoppedFileRecord;
 
 /**
  * Says what became of the files that a stopped run left in the middle of a rename, a run at a time, so
@@ -87,6 +88,19 @@ final class StoppedRenameSentences
         }
 
         return $sentences;
+    }
+
+    /**
+     * What became of the details of renamed files that a run could not give back to their media manager.
+     *
+     * @param list<StoppedFileRecord> $records
+     * @return list<string>
+     */
+    public static function ofRecords(array $records): array
+    {
+        return array_map(static fn(StoppedFileRecord $record): string => $record->why === null
+            ? sprintf('%s keeps the details of %s of %s.', $record->manager, CountFormatter::withNoun($record->count, 'renamed file', 'renamed files'), $record->title)
+            : sprintf('%s does not have the details of %s of %s yet, because %s. Tabularr tries again by itself.', $record->manager, CountFormatter::withNoun($record->count, 'renamed file', 'renamed files'), $record->title, $record->why), $records);
     }
 
     private static function waiting(string $run, StoppedRename $rename): string

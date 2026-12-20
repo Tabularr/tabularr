@@ -19,6 +19,8 @@ use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
+use App\MediaManager\FileRecords\KeptFileRecords;
+use App\MediaManager\FileRecords\RenamedFilePlace;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface;
@@ -154,6 +156,7 @@ class ImportFiles extends AbstractBatchProcessor implements RunCompletionProcess
         private readonly ProcessState     $processState,
         private readonly ImportLauncher   $importLauncher,
         private readonly TaskDeadline     $deadline,
+        private readonly KeptFileRecords $fileRecords,
     ) {
         parent::__construct($config, $logger, $resultHandler);
         $this->moveGroupPartners = new MoveGroupPartners();
@@ -336,6 +339,14 @@ class ImportFiles extends AbstractBatchProcessor implements RunCompletionProcess
             $this->fileTransfer->removeCreatedFolders($folder->getValue());
 
             return $claim;
+        }
+
+        // A file that comes from another library keeps what its media manager records for it.
+        $kept = $plan->isMove() ? $this->fileRecords->keep([$realPath => $newPath], RenamedFilePlace::Held)->log($this->resultHandler, __METHOD__) : null;
+        if ($kept?->isFailure() === true) {
+            $this->fileTransfer->removeCreatedFolders($folder->getValue());
+
+            return Result::fileSystemFailure('Could not import the file')->withCause($kept);
         }
 
         // An import crosses volumes often enough, with a download on C: and a library on a

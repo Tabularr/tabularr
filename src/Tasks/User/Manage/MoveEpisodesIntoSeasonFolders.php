@@ -28,6 +28,8 @@ use App\Library\Rename\SeasonFolderNames;
 use App\Library\Rename\TemplateContext;
 use App\Library\Rename\TemplateContextSource;
 use App\Library\Scanner\SeriesEntryParser;
+use App\MediaManager\FileRecords\KeptFileRecords;
+use App\MediaManager\FileRecords\RenamedFilePlace;
 use App\MediaManager\MediaManagerPathContexts;
 use App\MediaManager\MediaManagerSeasonFolderSources;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -146,6 +148,7 @@ class MoveEpisodesIntoSeasonFolders extends AbstractBatchProcessor implements Ca
         private readonly NamingFormats $namingFormats,
         private readonly TemplateContextSource $contexts,
         private readonly LongNamePolicy $longNamePolicy,
+        private readonly KeptFileRecords $fileRecords,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -265,6 +268,13 @@ class MoveEpisodesIntoSeasonFolders extends AbstractBatchProcessor implements Ca
             $this->fileTransfer->removeCreatedFolders($made->getValue());
 
             return $claim;
+        }
+        // What Sonarr records for the file is written down, so it has it again at the new path.
+        $kept = $this->fileRecords->keep([$realPath => $newPath], RenamedFilePlace::Held)->log($this->resultHandler, __METHOD__);
+        if ($kept->isFailure()) {
+            $this->fileTransfer->removeCreatedFolders($made->getValue());
+
+            return Result::fileSystemFailure('Could not move the episode')->withCause($kept);
         }
         // The sidecars are written down before the video moves, so a run stopped in between leaves
         // them for the next run to move rather than in the series folder the video left.

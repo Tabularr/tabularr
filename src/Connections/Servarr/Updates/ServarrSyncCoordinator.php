@@ -8,6 +8,7 @@ use App\Connections\Servarr\Services\ServarrSyncService;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
+use App\MediaManager\FileRecords\KeptFileRecords;
 use App\MediaManager\MediaManagerChangeSink;
 use App\MediaManager\TitleMoveWatch;
 
@@ -38,6 +39,9 @@ use App\MediaManager\TitleMoveWatch;
  * rescan gives a renamed file a new ID and reads its quality from the new name. Release Info then
  * shows them at once rather than after the next Get Latest from Media Managers.
  *
+ * A library scan knows a file by its path, so it drops the record of a file that Tabularr renamed itself.
+ * {@see KeptFileRecords} gives such a file its record again between the rescan and that read.
+ *
  * Every call is wrapped so a Servarr hiccup such as a hub that is down or a bad API key
  * never fails the file operation that triggered it. The after hooks run once the disk and
  * database mutation is complete.
@@ -49,16 +53,23 @@ final class ServarrSyncCoordinator implements MediaManagerChangeSink
         private readonly LoggerInterface         $logger,
         private readonly ServarrRefreshPassGuard $refreshPassGuard,
         private readonly ServarrSyncService      $titleReads,
+        private readonly KeptFileRecords         $fileRecords,
     ) {}
 
     public function beginRun(): void
     {
         $this->servarrProcessor->beginRun();
+        $this->fileRecords->beginRun();
     }
 
     public function endRun(): void
     {
         $this->servarrProcessor->endRun();
+        try {
+            $this->fileRecords->endRun();
+        } catch (\Throwable $e) {
+            $this->logger->error('endRun could not give renamed files their records again: ' . $e->getMessage(), LogCategory::forClass(self::class));
+        }
     }
 
     /** Runs the work in the open run, or in a run of its own that ends with it. */
@@ -116,6 +127,7 @@ final class ServarrSyncCoordinator implements MediaManagerChangeSink
                 continue;
             }
             try {
+                $this->fileRecords->folderMoved($change['oldPath'], $change['newPath']);
                 $synced = $this->servarrProcessor->syncTitleFolderPath(
                     $change['oldPath'],
                     $change['newPath'],
@@ -209,7 +221,12 @@ final class ServarrSyncCoordinator implements MediaManagerChangeSink
             return;
         }
         $asked[$key] = true;
-        $this->servarrProcessor->rescan($title !== '' ? $title : $path, $reads);
+        // Lidarr is waited for only where a file of the album was renamed, whose records the album gets back.
+        $waits = $reads !== null && $title !== '' && $this->fileRecords->waitsFor($title);
+        $isAsked = $this->servarrProcessor->rescan($title !== '' ? $title : $path, $reads, $waits);
+        if ($waits && $isAsked) {
+            $this->fileRecords->settle($title);
+        }
     }
 
     /** Reads again, in one pass per type, each title whose rescan ended. */

@@ -26,6 +26,8 @@ use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\RenameTurns;
 use App\Library\Rename\SidecarFiles;
 use App\Library\Rename\SidecarMove;
+use App\MediaManager\FileRecords\KeptFileRecords;
+use App\MediaManager\FileRecords\RenamedFilePlace;
 use App\MediaManager\MediaManagerFileRenamer;
 use App\MediaManager\MediaManagerFileRenamers;
 use App\MediaManager\MediaManagerTitles;
@@ -170,6 +172,7 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
         private readonly RenamedNameFitter        $renamedNameFitter,
         private readonly StoppedMoveLibraryRows   $libraryRows,
         private readonly NameTrades               $nameTrades,
+        private readonly KeptFileRecords $fileRecords,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -628,6 +631,12 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
         if ($this->renamer === null || $this->title === null) {
             return Result::invalidArgumentFailure('No media manager owns this title.');
         }
+        // Sonarr and Radarr know a file again that they renamed themselves, and no other, so what they record
+        // for the others is written down, for the files of a ring by tradeNames().
+        $kept = $planned->byApp && !$inRing ? $this->fileRecords->keep([$rename->oldPath => $rename->newPath], RenamedFilePlace::Held)->log($this->resultHandler, __METHOD__) : null;
+        if ($kept?->isFailure() === true) {
+            return Result::fileSystemFailure('Could not rename the file')->withCause($kept);
+        }
         $owed = $this->sidecarFiles->writeDown($rename->oldPath, $rename->newPath, $override, byMediaManager: !$planned->byApp)->log($this->resultHandler, __METHOD__);
         if ($owed->isFailure()) {
             return Result::fileSystemFailure('Could not rename the file')->withCause($owed);
@@ -706,6 +715,14 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
         }, $ring);
         $moved = [];
         $elsewhere = [];
+        $kept = $this->fileRecords->keep(array_column($members, 'newPath', 'oldPath'), RenamedFilePlace::Held)->log($this->resultHandler, __METHOD__);
+        if ($kept->isFailure()) {
+            foreach ($ring as $path) {
+                $this->traded[$path] = Result::databaseFailure('Could not rename the file')->withCause($kept);
+            }
+
+            return;
+        }
         $traded = $this->nameTrades->carryOut($members, function (int $place) use ($ring, &$moved, &$elsewhere): Result {
             $renamed = $this->renameOne($this->planned[$ring[$place]], inRing: true);
             if ($renamed->isSuccess()) {
@@ -758,6 +775,11 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
     private function landTrade(array $ring, NameTradeEnd $end, array $moved, array $elsewhere): void
     {
         $this->noteTraded($ring, $end);
+        $at = [];
+        foreach ($ring as $place => $path) {
+            $at[$path] = $end->at[$place] ?? $path;
+        }
+        $this->fileRecords->landed($at);
         $outcomes = [];
         foreach ($ring as $place => $path) {
             $planned = $this->planned[$path];

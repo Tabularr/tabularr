@@ -249,9 +249,10 @@ class ServarrProcessor
      * With `$reads`, a Sonarr or Radarr rescan of a path a title holds is waited for, and the title
      * is added to `$reads` once it ends, so the caller reads it again: the rescan gives a renamed
      * file a new ID and reads its quality from the new name. A path no title holds is rescanned
-     * without a wait, because there is no title to read.
+     * without a wait, because there is no title to read. A Lidarr rescan is waited for only with
+     * `$waitsForLidarr`, and its album is not read again here.
      */
-    public function rescan(string $titlePath, ?ServarrRescanReads $reads = null): bool
+    public function rescan(string $titlePath, ?ServarrRescanReads $reads = null, bool $waitsForLidarr = false): bool
     {
         $context = $this->resolveContext($titlePath, __FUNCTION__);
         if ($context === null) {
@@ -269,7 +270,7 @@ class ServarrProcessor
         }
 
         if ($context->isLidarr()) {
-            return $this->lidarrUpdateProcessor->rescanPath($context, $titlePath);
+            return $waitsForLidarr ? $this->lidarrUpdateProcessor->rescanAndWait($context, $titlePath) : $this->lidarrUpdateProcessor->rescanPath($context, $titlePath);
         }
 
         $itemId = $this->resolvedItemId($context, $titlePath, __METHOD__);

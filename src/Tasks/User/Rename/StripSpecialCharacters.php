@@ -18,6 +18,8 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\StringUtils;
 use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\SidecarFiles;
+use App\MediaManager\FileRecords\KeptFileRecords;
+use App\MediaManager\FileRecords\RenamedFilePlace;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
 use App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface;
@@ -108,6 +110,7 @@ class StripSpecialCharacters extends AbstractBatchProcessor implements CarriesSi
         private readonly FileTransfer $fileTransfer,
         private readonly TaskRunOptions $taskRunOptions,
         private readonly RenamedNameFitter $renamedNameFitter,
+        private readonly KeptFileRecords $fileRecords,
     ) {
         parent::__construct($config, $logger, $resultHandler);
         $this->presenter = $presenter;
@@ -180,6 +183,11 @@ class StripSpecialCharacters extends AbstractBatchProcessor implements CarriesSi
         // The directory is not created here. Renaming from Radarr and Sonarr preserves
         // the ability to re-add the new folder name.
 
+        // What the media manager records for the file is written down too, so it has it again under the new name.
+        $kept = $this->fileRecords->keep([$taskRunFile->getRealPath() => $new_file], RenamedFilePlace::Named)->log($this->resultHandler, __METHOD__);
+        if ($kept->isFailure()) {
+            return Result::fileSystemFailure('Could not rename the file')->withCause($kept);
+        }
         // Written down before the video moves, so a run stopped in between leaves the sidecars
         // for the next run to move rather than at a name no video has.
         $owed = $this->sidecarFiles->writeDown($taskRunFile->getRealPath(), $new_file, $override, ownEnding: $ownEnding)->log($this->resultHandler, __METHOD__);

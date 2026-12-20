@@ -15,6 +15,8 @@ use App\Library\Rename\OwedNameTrade;
 use App\Library\Rename\OwedNameTradeRepository;
 use App\Library\Rename\OwedSidecarMoveRepository;
 use App\Library\Rename\OwedSidecarMoves;
+use App\MediaManager\FileRecords\OwedFileRecord;
+use App\MediaManager\FileRecords\OwedFileRecordRepository;
 use App\Tasks\Batch\Processors\StoppedWriters;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
@@ -41,6 +43,7 @@ final class StoppedRenamesDuty implements BackgroundDuty
     public function __construct(
         private readonly OwedNameTradeRepository   $trades,
         private readonly OwedSidecarMoveRepository $sidecarMoves,
+        private readonly OwedFileRecordRepository  $fileRecords,
         private readonly TaskHandler               $taskHandler,
         private readonly TaskRegistry              $taskRegistry,
         private readonly TaskJobRepository         $jobs,
@@ -90,9 +93,10 @@ final class StoppedRenamesDuty implements BackgroundDuty
         $presenceOf = $this->presenceOf ?? StoppedWriters::presenceOf(...);
         $trades = $this->trades->all()->log($this->handler, __METHOD__);
         $sidecarMoves = $this->sidecarMoves->all()->log($this->handler, __METHOD__);
-        $rows = [...$trades->isSuccess() ? $trades->getValue() : [], ...$sidecarMoves->isSuccess() ? $sidecarMoves->getValue() : []];
+        $fileRecords = $this->fileRecords->all()->log($this->handler, __METHOD__);
+        $rows = [...$trades->isSuccess() ? $trades->getValue() : [], ...$sidecarMoves->isSuccess() ? $sidecarMoves->getValue() : [], ...$fileRecords->isSuccess() ? $fileRecords->getValue() : []];
 
-        return array_any($rows, static fn(OwedNameTrade|OwedSidecarMoves $row): bool => $row->note->isDue($now) && $presenceOf($row->writer) === ProcessPresence::Gone);
+        return array_any($rows, static fn(OwedNameTrade|OwedSidecarMoves|OwedFileRecord $row): bool => $row->note->isDue($now) && $presenceOf($row->writer) === ProcessPresence::Gone);
     }
 
     /** Nothing is held between passes. */

@@ -38,6 +38,7 @@ use App\Library\Rename\TemplateContext;
 use App\Library\Rename\TemplateContextSource;
 use App\Library\Rename\TemplateDetailedMediaInfoNeed;
 use App\MediaInfo\DetailedMediaInfoNeed;
+use App\MediaManager\FileRecords\KeptFileRecords;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\MediaServer\SeriesWriters\SeriesWriters;
@@ -373,6 +374,7 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsFilesTogetherIn
         private readonly SearchMatchHolds $searchMatchHolds,
         private readonly ShortenedFileNameRepository $shortenedNames,
         private readonly RecordedTrades   $trades,
+        private readonly KeptFileRecords $fileRecords,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -921,6 +923,11 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsFilesTogetherIn
             $titlePath = $renumberRun === null ? '' : $this->titlePathResolver->getTitlePath($one->entry->path);
             $places[$path] = array_intersect_key($titlePath === '' ? [] : $renumberRun?->plexmatch($titlePath)['places'] ?? [], [$path => true] + $one->entry->plexPlaces);
         }
+        // Written down together before the first file moves, because each name keeps the record of the file that had it.
+        $kept = $this->fileRecords->keep(array_map(static fn(PreparedRename $one): string => $one->newPath(), $prepared), $plan->placeOfRenamedFiles())->log($this->resultHandler, __METHOD__);
+        if ($kept->isFailure()) {
+            return RingStop::by($taskRunFile->getRealPath(), $kept);
+        }
         $traded = $this->trades->carryOut(
             self::tradingFiles($ring, $prepared, $items, $places),
             fn(TradingFile $file): Result => $this->renamed($taskRunFile, $file->path, $file->newPath),
@@ -955,6 +962,7 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsFilesTogetherIn
         if ($plan->undoOf > 0) {
             $this->shortenedNames->putBackTogether(array_filter($at, static fn(string $newPath, string $path): bool => $newPath !== $path, ARRAY_FILTER_USE_BOTH))->log($this->resultHandler, __METHOD__);
         }
+        $this->fileRecords->landed($at);
         // What the run listed of the folders before the trade names the same files, so it is read again.
         $this->heldPlan = null;
         $outcomes = [];
@@ -1124,6 +1132,11 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsFilesTogetherIn
         $item = $renumberRun?->itemOf($fileId)->log($this->resultHandler, __METHOD__);
         if ($item?->isFailure() === true) {
             return self::itemNotRead($item, $logCategory);
+        }
+        // What the media manager records for the file is written down too, so it has it again under the new name.
+        $kept = $this->fileRecords->keep([$realPath => $newPath], $plan->placeOfRenamedFiles())->log($this->resultHandler, __METHOD__);
+        if ($kept->isFailure()) {
+            return Result::fileSystemFailure('Could not rename the file')->withCause($kept)->withCategory($logCategory);
         }
         // The sidecars are written down before the video moves, so a run stopped in between leaves
         // them for the next run to move rather than at a name no video has.

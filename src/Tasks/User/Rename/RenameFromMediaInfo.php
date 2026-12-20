@@ -29,6 +29,8 @@ use App\MediaInfo\Models\MediaInfoVideo;
 use App\MediaInfo\ServarrQuality;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaInfo\VideoResolution;
+use App\MediaManager\FileRecords\KeptFileRecords;
+use App\MediaManager\FileRecords\RenamedFilePlace;
 use App\MediaManager\Models\RenamedFileQuality;
 use App\MediaManager\RenamedFileQualities;
 use App\MediaProcessing\Metadata\Analyzers\MediaInfoAnalyzer;
@@ -211,6 +213,7 @@ class RenameFromMediaInfo extends AbstractBatchProcessor implements CarriesSidec
         private readonly RenamedNameFitter $renamedNameFitter,
         private readonly AudioLanguageTag $audioLanguageTag,
         private readonly RenamedFileQualities $renamedFileQualities,
+        private readonly KeptFileRecords $fileRecords,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -422,6 +425,11 @@ class RenameFromMediaInfo extends AbstractBatchProcessor implements CarriesSidec
             return $claim;
         }
 
+        // What the media manager records for the file is written down too, so it has it again under the new name.
+        $kept = $this->fileRecords->keep([$taskRunFile->getRealPath() => $new_file], RenamedFilePlace::Named)->log($this->resultHandler, __METHOD__);
+        if ($kept->isFailure()) {
+            return Result::fileSystemFailure('Could not rename the file')->withCause($kept);
+        }
         // Written down before the video moves, so a run stopped in between leaves the sidecars
         // for the next run to move rather than at a name no video has.
         $owed = $this->sidecarFiles->writeDown($taskRunFile->getRealPath(), $new_file, $override)->log($this->resultHandler, __METHOD__);

@@ -1,0 +1,228 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Connections\Servarr\FileRecords;
+
+use App\Connections\Servarr\Models\ServarrContext;
+use App\Core\Logging\LogCategory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Process\ProcessIdentity;
+use App\Core\Utils\Cast;
+use App\MediaManager\FileRecords\FileRecordDetails;
+use App\MediaManager\FileRecords\ManagedFileRecord;
+use App\MediaManager\FileRecords\OwedFileRecord;
+use App\MediaManager\FileRecords\RenamedFilePlace;
+use App\MediaManager\FileRecords\TitleFileRecords;
+
+/**
+ * Works out the record each renamed file of a title is to have, from what the media manager recorded for it
+ * before the rename, what it has at the file's path now, and what the new file name states.
+ *
+ * The record at the path is one of three. The file's own, because the media manager renamed it itself, is
+ * right. The one of the file that had the path before is for that file, so nothing of it is taken. A new one,
+ * which a library scan made from the new name, is right about what the name states and a guess for the rest.
+ */
+class FileRecordPlanner
+{
+    public function __construct(
+        private readonly ServarrNameReader $names,
+        private readonly ServarrFileRecordLists $lists,
+    ) {}
+
+    /**
+     * The plans of the files whose records are to change or may have to, without a file whose record a person
+     * or the media manager changed since the rename.
+     *
+     * @param array<string, mixed> $item The series or the movie as the media manager answers it.
+     * @param list<array<string, mixed>> $entries Its episodes, or the tracks of an album.
+     * @param non-empty-list<OwedFileRecord> $files
+     * @return Result<list<FileRecordPlan>>
+     */
+    public function plan(ServarrContext $context, int $titleId, array $item, TitleFileRecords $records, array $entries, array $files): Result
+    {
+        $this->lists->forget();
+        $self = ProcessIdentity::current();
+        $owners = [];
+        foreach ($files as $file) {
+            $owners[$file->own->id ?? $file->known['id'] ?? 0] = true;
+        }
+        unset($owners[0]);
+        $places = [];
+        $plans = [];
+        $ours = [];
+        foreach ($files as $file) {
+            $own = $file->own ?? $this->ownOf($context, $file, $records);
+            $record = $records->at($file->newPath, $own->id ?? 0);
+            if ($own === null || $record?->id === $own->id) {
+                continue;
+            }
+            $isFormer = $record !== null && ($file->former !== null ? $record->id === $file->former->id : isset($owners[$record->id]));
+            if ($isFormer ? $file->former !== null && !$record->isSameAs($file->former) : $record !== null && $file->isChanged) {
+                continue;
+            }
+            $read = $isFormer ? null : $record;
+            $held = $file->itemId === $titleId && $file->connectionId === $records->connectionId ? $own->on : [];
+            $isLate = $read !== null && $file->isLate($self);
+            $wanted = $this->wantedOn($context, $titleId, $entries, $file, $held, $read, $isLate);
+            if ($wanted->isFailure()) {
+                return $wanted;
+            }
+            if ($wanted->isNoOp()) {
+                continue;
+            }
+            $on = $wanted->getValue();
+            $titles = self::titlesOf($item, $entries, [...$held, ...$record->on ?? [], ...$on]);
+            $details = $this->detailsOf($context, basename($file->newPath), $titles, $own->details, $read, $record->audioLanguages ?? '', $isLate);
+            if ($details->isFailure()) {
+                return $details;
+            }
+            $places[] = ['wanted' => $on, 'own' => $held, 'now' => $record->on ?? []];
+            $plans[] = new FileRecordPlan($file->newPath, $record, $details->getValue());
+            $ours += [$own->id => true, $record->id ?? 0 => true];
+        }
+        $others = [];
+        foreach ($records->all() as $record) {
+            $others += isset($ours[$record->id]) ? [] : array_fill_keys($record->on, true);
+        }
+        foreach (FileRecordPlaces::of($places, $others) as $index => $on) {
+            $plans[$index] = new FileRecordPlan($plans[$index]->path, $plans[$index]->record, $plans[$index]->details, $on);
+        }
+
+        return Result::successWithArray(array_values($plans), count($plans) . ' files are to have their records again.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * What the file is to be on: for a name that was made from the media manager's answer, what it had the file
+     * on before, and for any other, what the name numbers, or else what it was on before. It is a no-op for a
+     * file that something else than a library scan put elsewhere since the rename.
+     *
+     * @param list<array<string, mixed>> $entries
+     * @param list<int> $held
+     * @param ManagedFileRecord|null $read The record that a library scan made from the new name, or null.
+     * @return Result<list<int>>
+     */
+    private function wantedOn(ServarrContext $context, int $titleId, array $entries, OwedFileRecord $file, array $held, ?ManagedFileRecord $read, bool $isLate): Result
+    {
+        $category = LogCategory::forClass(self::class);
+        $keeps = $file->place === RenamedFilePlace::Held && $held !== [];
+        $named = $read->on ?? [];
+        if ($context->isSonarr() && ($read === null ? !$keeps : $isLate && $keeps && $read->on !== $held)) {
+            $numbered = $this->names->episodes($context, $titleId, basename($file->newPath), $entries);
+            if ($numbered->isFailure()) {
+                return $numbered;
+            }
+            if ($read !== null && $numbered->getValue() !== $read->on) {
+                return Result::noOp('The file was put on another episode since.', LogLevel::Debug)->withCategory($category);
+            }
+            $named = $numbered->getValue();
+        }
+
+        return Result::successWithArray($keeps || $named === [] ? $held : $named, 'The place of the file is known.', LogLevel::Debug)->withCategory($category);
+    }
+
+    /**
+     * The record of a file whose media manager did not answer before the rename: the one it still holds under the
+     * same ID, or else what Tabularr last read of it, which names no episode.
+     */
+    private function ownOf(ServarrContext $context, OwedFileRecord $file, TitleFileRecords $records): ?ManagedFileRecord
+    {
+        $known = $file->known;
+        if ($known === null) {
+            return null;
+        }
+
+        return array_find($records->all(), static fn(ManagedFileRecord $record): bool => $record->id === $known['id'])
+            ?? new ManagedFileRecord($known['id'], [], new FileRecordDetails(
+                ['quality' => $this->lists->qualityNamed($context, $known['quality']) ?? [], 'revision' => []],
+                $this->lists->languagesNamed($context, $known['languages']),
+                $known['release_group'],
+                $known['edition'],
+            ));
+    }
+
+    /**
+     * The details the file is to have.
+     *
+     * @param list<string> $titles
+     * @param ManagedFileRecord|null $read The record that a library scan made from the new name, or null.
+     * @param string $audio The languages of the file's audio tracks, as the media manager lists them.
+     * @return Result<FileRecordDetails>
+     */
+    private function detailsOf(ServarrContext $context, string $name, array $titles, FileRecordDetails $own, ?ManagedFileRecord $read, string $audio, bool $isLate): Result
+    {
+        $stated = new ServarrNameReading();
+        // Lidarr reads the quality from the audio and never from the name, and a record that has the file's own
+        // quality and languages needs no look at the name for them.
+        $asks = !$context->isLidarr() && ($read === null || $read->details->qualityId() !== $own->qualityId() || $read->details->languageIds() !== $own->languageIds());
+        if ($asks) {
+            $answer = $this->names->details($context, $name, $titles);
+            if ($answer->isFailure()) {
+                return $answer;
+            }
+            $stated = $answer->getValue();
+        }
+        $spoken = $read === null && $stated->languages !== null ? $this->lists->languagesSpoken($context, $audio) : [];
+        $details = FileRecordMerge::of($own, $read?->details, $stated, $spoken, fn(string $source, int $resolution): ?array => $this->lists->qualityOf($context, $source, $resolution));
+        if ($asks && $isLate && $read !== null) {
+            $changed = $this->changedSince($context, $name, $stated, $read->details, $audio);
+            if ($changed->isFailure()) {
+                return $changed;
+            }
+            $details = $details->with($changed->getValue());
+        }
+
+        return Result::successWithObject($details, 'The details of the file are known.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The quality and the languages of a new record that no library scan gave it, so a person did since the
+     * rename. A scan gives a name that states no quality the one it assumes for the file's extension, and takes
+     * the languages from the audio tracks.
+     *
+     * @return Result<array<string, mixed>>
+     */
+    private function changedSince(ServarrContext $context, string $name, ServarrNameReading $stated, FileRecordDetails $read, string $audio): Result
+    {
+        $assumed = $this->names->assumed($context, $name);
+        if ($assumed->isFailure()) {
+            return $assumed;
+        }
+        $source = static fn(FileRecordDetails $details): string => Cast::toString($details->qualityItself()['source'] ?? '');
+        $changed = $stated->quality === null && $source($read) !== $source($assumed->getValue()) ? ['quality' => $read->quality] : [];
+        $spoken = new FileRecordDetails(languages: $stated->languages === null ? $this->lists->languagesSpoken($context, $audio) : []);
+        if ($spoken->languages !== [] && $spoken->languageIds() !== $read->languageIds()) {
+            $changed['languages'] = $read->languages;
+        }
+
+        return Result::successWithArray($changed, 'What was changed since is known.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The titles a file name of the title can hold, the series' or the movie's own first.
+     *
+     * @param array<string, mixed> $item
+     * @param list<array<string, mixed>> $entries
+     * @param list<int> $on
+     * @return non-empty-list<string>
+     */
+    private static function titlesOf(array $item, array $entries, array $on): array
+    {
+        $title = Cast::toString($item['title'] ?? '');
+        $others = [(string) preg_replace('/\s*\((?:19|20)\d{2}\)$/', '', $title), Cast::toString($item['originalTitle'] ?? '')];
+        foreach (is_array($item['alternateTitles'] ?? null) ? $item['alternateTitles'] : [] as $other) {
+            $others[] = is_array($other) ? Cast::toString($other['title'] ?? '') : '';
+        }
+        foreach ($entries as $entry) {
+            if (in_array(Cast::toInt($entry['id'] ?? 0), $on, true)) {
+                $others[] = Cast::toString($entry['title'] ?? '');
+            }
+        }
+        $others = array_values(array_unique(array_filter($others, static fn(string $other): bool => $other !== '' && $other !== $title)));
+        // A longer title goes first, so one that begins with another is taken out whole.
+        usort($others, static fn(string $a, string $b): int => strlen($b) <=> strlen($a));
+
+        return [$title, ...$others];
+    }
+}
