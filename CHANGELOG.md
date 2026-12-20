@@ -677,7 +677,9 @@ All notable changes to this project are documented here. The format follows
   key, the shortcuts dialog, and Settings → Keyboard now say Cmd, the key that works there, because a
   click with Ctrl held is a right-click on a Mac. The computer you open Tabularr on decides it, not
   the one it runs on, and your own keys stay the same on every computer. Settings → Keyboard warns
-  a person on a Mac about the keys of the browsers there.
+  a person on a Mac about the keys of the browsers there. Move to Trash also has Ctrl+Backspace,
+  which is Cmd+Delete on a Mac, as in the Finder, and a menu on a Mac names the key held with Cmd,
+  such as Cmd+R for Reload.
 - **Settings — A tool download that stops goes on where it stopped.** When the connection drops, you
   stop the run, or Tabularr or the computer restarts, the next Install on Settings → Media Tools
   goes on with what is already here, and the tool's line says how much that is. Before, it started

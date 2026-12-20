@@ -58,6 +58,16 @@ export const KEY_LABELS = Object.freeze({
 });
 
 /**
+ * @type {Readonly<Record<string, string>>} The keys a Mac's keyboard names otherwise: the key above
+ * Return is Delete there and sends Backspace, and the forward delete is Fn with Delete on a laptop's
+ * keyboard.
+ */
+export const MAC_KEY_LABELS = Object.freeze({
+    "Backspace": "Delete",
+    "Delete": "Fn+Delete",
+});
+
+/**
  * The key caps of a chord in its one spelling, in order, with the command key of this computer.
  *
  * @param {string} chord such as `Ctrl+PageDown`, or `Ctrl++` for the plus key
@@ -69,9 +79,30 @@ export function chordKeys(chord) {
     }
     const parts = chord.endsWith("++") ? [...chord.slice(0, -2).split("+"), "+"] : chord.split("+");
 
+    const mac = commandKey() === "Cmd";
     const ctrl = KEPT_BY_A_MAC.includes(String(parts.at(-1))) ? "Ctrl" : commandKey();
 
-    return parts.map((part) => (part === "Ctrl" ? ctrl : KEY_LABELS[part] ?? part));
+    return parts.flatMap((part) => {
+        const label = part === "Ctrl" ? ctrl : (mac ? MAC_KEY_LABELS[part] : undefined) ?? KEY_LABELS[part] ?? part;
+
+        return label === "+" ? ["+"] : label.split("+");
+    });
+}
+
+/**
+ * The one of a command's chords that a menu or a tooltip names. A Mac's habit is a key held with
+ * Cmd, such as Cmd+R to reload and Cmd+Delete to move to the trash, so there it is the first chord
+ * held with Cmd, where the command has one, and elsewhere the first chord.
+ *
+ * @param {string[]} chords the command's chords, in the order Settings → Keyboard lists them
+ * @returns {string} "" when the command has no key
+ */
+export function namedChord(chords) {
+    const withCmd = commandKey() === "Cmd"
+        ? chords.find((chord) => chord.startsWith("Ctrl+") && !KEPT_BY_A_MAC.includes(String(chord.split("+").at(-1))))
+        : undefined;
+
+    return withCmd ?? chords[0] ?? "";
 }
 
 /**

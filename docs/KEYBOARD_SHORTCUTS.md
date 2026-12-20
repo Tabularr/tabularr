@@ -59,7 +59,7 @@ Two commands may share a key only when their scopes never meet, which
 | Open Help | F1 | Both |
 | [Copy Files](../site/content/manual/manage-tasks/copy-files.md), Cut Files, Paste Files | Ctrl+C, Ctrl+X, Ctrl+V | Both |
 | Rename | F2 | Both |
-| Move to Trash | Delete | Both |
+| Move to Trash | Delete, Ctrl+Backspace | Both |
 | Move Up, Move Down | Up, Down | Both |
 | Move Left, Move Right, in the Posters view | Left, Right | Both |
 | Page Up, Page Down | Page Up, Page Down | Both |
@@ -125,6 +125,13 @@ optional.
   letter.
 - Option on a Mac types another character on most keys, such as a not sign on L, so with it a
   letter, a digit, or the space bar is read from `KeyboardEvent.code`.
+- A Mac names two keys otherwise, which `MAC_KEY_LABELS` in `KeyboardChord` and in `app/key-caps`
+  hold: `Backspace` is its Delete key, and `Delete` is Fn with Delete on a laptop's keyboard. So
+  `Ctrl+Backspace`, the second key of Move to Trash, reads Cmd+Delete there, which is the key the
+  Finder moves a file to the Trash with.
+- A menu or a tooltip names one key of a command, which `namedChord()` picks: on a Mac the first
+  chord held with Cmd, where the command has one, because a Mac's habit is Cmd+R and Cmd+Delete
+  rather than F5 and Del, and elsewhere the first chord.
 
 ## Stored bindings
 

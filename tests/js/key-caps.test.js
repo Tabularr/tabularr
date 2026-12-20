@@ -9,7 +9,7 @@
 
 import {afterEach, describe, expect, it} from "vitest";
 
-import {ariaCommandKey, chordKeys, chordText, commandKey, keyCapsElement} from "app/key-caps";
+import {ariaCommandKey, chordKeys, chordText, commandKey, keyCapsElement, namedChord} from "app/key-caps";
 
 describe("reading a chord", () => {
     it("labels the named keys a person reads differently", () => {
@@ -51,6 +51,25 @@ describe("the key of the computer the browser runs on", () => {
         expect(chordKeys("Ctrl++")).toEqual(["Cmd", "+"]);
         expect(chordText("Ctrl+Space")).toBe("Ctrl+Space");
         expect(chordText("F2")).toBe("F2");
+    });
+
+    it("names a Mac's delete keys as its keyboard does", () => {
+        expect(chordText("Ctrl+Backspace")).toBe("Ctrl+Backspace");
+        expect(chordText("Delete")).toBe("Del");
+        document.documentElement.dataset.commandKey = "Cmd";
+        expect(chordKeys("Ctrl+Backspace")).toEqual(["Cmd", "Delete"]);
+        expect(chordText("Delete")).toBe("Fn+Delete");
+    });
+
+    it("names the key held with Cmd on a Mac, where a command has one, and the first key elsewhere", () => {
+        expect(namedChord(["Delete", "Ctrl+Backspace"])).toBe("Delete");
+        expect(namedChord(["F5", "Ctrl+R"])).toBe("F5");
+        expect(namedChord([])).toBe("");
+        document.documentElement.dataset.commandKey = "Cmd";
+        expect(namedChord(["Delete", "Ctrl+Backspace"])).toBe("Ctrl+Backspace");
+        expect(namedChord(["F5", "Ctrl+R"])).toBe("Ctrl+R");
+        expect(namedChord(["Space", "Ctrl+Space"])).toBe("Space");
+        expect(namedChord(["F2"])).toBe("F2");
     });
 });
 

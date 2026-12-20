@@ -187,7 +187,7 @@ enum KeyboardShortcut: string
             self::CutFiles => ['Ctrl+X'],
             self::PasteFiles => ['Ctrl+V'],
             self::Rename => ['F2'],
-            self::MoveToTrash => ['Delete'],
+            self::MoveToTrash => ['Delete', 'Ctrl+Backspace'],
             self::MoveUp => ['ArrowUp'],
             self::MoveDown => ['ArrowDown'],
             self::MoveLeft => ['ArrowLeft'],

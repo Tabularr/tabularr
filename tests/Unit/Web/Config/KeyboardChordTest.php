@@ -78,6 +78,25 @@ final class KeyboardChordTest extends TestCase
         self::assertSame('Alt+Left', KeyboardChord::display('Alt+ArrowLeft', CommandKey::Cmd));
     }
 
+    public function testAMacNamesItsDeleteKeysAsItsKeyboardDoes(): void
+    {
+        // A Mac's key above Return is Delete and sends Backspace, and the forward delete of a
+        // laptop's keyboard is Fn with Delete.
+        self::assertSame(['Cmd', 'Delete'], KeyboardChord::keys('Ctrl+Backspace', CommandKey::Cmd));
+        self::assertSame('Fn+Delete', KeyboardChord::display('Delete', CommandKey::Cmd));
+        self::assertSame('Ctrl+Backspace', KeyboardChord::display('Ctrl+Backspace', CommandKey::Ctrl));
+        self::assertSame('Del', KeyboardChord::display('Delete', CommandKey::Ctrl));
+    }
+
+    public function testTheBrowserNamesAMacsKeysTheSameWay(): void
+    {
+        $source = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/js/app/key-caps.js');
+        self::assertSame(1, preg_match('/export const MAC_KEY_LABELS = Object\.freeze\((\{.*?\})\);/s', $source, $match));
+        $browser = json_decode((string) preg_replace('/,\s*\}$/', '}', $match[1] ?? ''), true);
+
+        self::assertSame((new ReflectionClassConstant(KeyboardChord::class, 'MAC_KEY_LABELS'))->getValue(), $browser);
+    }
+
     public function testTheBrowserNamesTheKeysAMacKeepsTheSameWay(): void
     {
         $source = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/js/app/key-caps.js');

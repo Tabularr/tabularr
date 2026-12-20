@@ -28,6 +28,13 @@ final class KeyboardChord
         'ContextMenu' => 'Menu', 'Escape' => 'Esc',
     ];
 
+    /**
+     * @var array<string, string> The keys a Mac's keyboard names otherwise: the key above Return
+     *      is Delete there and sends Backspace, and the forward delete is Fn with Delete on a
+     *      laptop's keyboard.
+     */
+    private const array MAC_KEY_LABELS = ['Backspace' => 'Delete', 'Delete' => 'Fn+Delete'];
+
     /** @var string The characters a punctuation key may type. */
     private const string PUNCTUATION = '`~!@#$%^&*()-_=+[]{}\\|;:\'",.<>/?';
 
@@ -90,8 +97,14 @@ final class KeyboardChord
         $parts = str_ends_with($chord, '++') ? [...explode('+', substr($chord, 0, -2)), '+'] : explode('+', $chord);
 
         $ctrl = $commandKey->with((string) end($parts))->label();
+        $labels = $commandKey === CommandKey::Cmd ? self::MAC_KEY_LABELS + self::KEY_LABELS : self::KEY_LABELS;
+        $caps = [];
+        foreach ($parts as $part) {
+            $label = $part === 'Ctrl' ? $ctrl : $labels[$part] ?? $part;
+            array_push($caps, ...($label === '+' ? ['+'] : explode('+', $label)));
+        }
 
-        return array_map(static fn(string $part): string => $part === 'Ctrl' ? $ctrl : self::KEY_LABELS[$part] ?? $part, $parts);
+        return $caps;
     }
 
     /** A chord written out for a sentence, such as `Ctrl+Page Down`. */

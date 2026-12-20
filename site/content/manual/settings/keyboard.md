@@ -21,7 +21,7 @@ Come here when a key clashes with your browser, your screen reader, or your habi
 
 The page lists each command under *Navigation*, *Media Table*, *Selection*, *Files*, *Builders*, or *Window*, with its name, what it does, and its keys. A *Desktop App* badge marks a command that only works in the desktop app's window, such as *New Window* and *Reload*, and in a browser it is dimmed.
 
-On a Mac, hold Cmd where this page says Ctrl, and the page in Tabularr shows Cmd there. The space bar and the page keys stay with Ctrl, because Cmd with the space bar opens Spotlight.
+On a Mac, hold Cmd where this page says Ctrl, and the page in Tabularr shows Cmd there. The space bar and the page keys stay with Ctrl, because Cmd with the space bar opens Spotlight. A Mac calls Backspace its Delete key, so Ctrl+Backspace is Cmd+Delete there.
 
 | Command | Key on a new install |
 |---|---|
@@ -36,7 +36,7 @@ On a Mac, hold Cmd where this page says Ctrl, and the page in Tabularr shows Cmd
 | *Extend Up* and the other *Extend* commands | Shift with the movement key |
 | *Toggle Row*, *Select All* | Space or Ctrl+Space, and Ctrl+A |
 | *Copy Files*, *Cut Files*, *Paste Files* | Ctrl+C, Ctrl+X, Ctrl+V |
-| *Rename*, *Move to Trash* | F2, Delete |
+| *Rename*, *Move to Trash* | F2, and Delete or Ctrl+Backspace |
 | *Save*, *Save & Close* | Ctrl+S, Ctrl+Enter, in the column, filter, style, and tracks preset builders |
 | *New Window* | Ctrl+N, in the desktop app |
 | *Copy Rows as Text* | None. It copies the selected rows, or the highlighted row, as text with a tab between cells and a first line that names the columns, for pasting into a spreadsheet. Give it a key with *Change*. |
