@@ -946,6 +946,47 @@ describe('name list mode', () => {
         expect(root.querySelector('#br-apply').disabled).toBe(false);
     });
 
+    it.each([
+        ['a pair', ['E01.mkv', 'E02.mkv'], ['E02.mkv', 'E01.mkv']],
+        ['a ring of three', ['E01.mkv', 'E02.mkv', 'E03.mkv'], ['E02.mkv', 'E03.mkv', 'E01.mkv']],
+        ['files that follow each other', ['E01.mkv', 'E02.mkv'], ['E02.mkv', 'E03.mkv']],
+    ])('gives %s the typed names with no number and no mark', (_, originals, typed) => {
+        const root = buildDialog(originals.map((original) => ({original, dir: '/d'})));
+        switchMode(root, 'name_list');
+        root.querySelector('#br-name-list').value = typed.join('\n');
+        for (const numbers of [false, true]) {
+            root.querySelector('#br-number-conflicts').checked = numbers;
+            refreshPreview(root);
+
+            expect([...root.querySelectorAll('.br-new-name')].map((el) => el.textContent)).toEqual(typed);
+            expect(root.querySelectorAll('.br-row--conflict')).toHaveLength(0);
+            expect(root.querySelector('#br-apply').disabled).toBe(false);
+            expect(root.querySelector('#br-status').textContent).toBe(originals.length + ' of ' + originals.length + ' selected will be renamed.');
+        }
+    });
+
+    it('marks a real collision beside files that trade names and keeps Rename off', () => {
+        const root = buildDialog(['E01.mkv', 'E02.mkv', 'E03.mkv', 'E04.mkv'].map((original) => ({original, dir: '/d'})));
+        switchMode(root, 'name_list');
+        root.querySelector('#br-name-list').value = 'E02.mkv\nE01.mkv\nE05.mkv\nE05.mkv';
+        refreshPreview(root);
+
+        expect([...root.querySelectorAll('.br-row')].map((row) => row.classList.contains('br-row--conflict'))).toEqual([false, false, true, true]);
+        expect(root.querySelector('#br-status').textContent).toBe('1 name collision. Nothing is renamed.');
+        expect(root.querySelector('#br-apply').disabled).toBe(true);
+    });
+
+    it('marks a file whose new name belongs to a file that is not selected', () => {
+        const root = buildDialog(['E01.mkv', 'E02.mkv'].map((original) => ({original, dir: '/d'})));
+        switchMode(root, 'name_list');
+        root.querySelector('#br-name-list').value = 'E02.mkv\nE01.mkv';
+        root.querySelectorAll('.br-row-check')[1].checked = false;
+        refreshPreview(root);
+
+        expect([...root.querySelectorAll('.br-row')].map((row) => row.classList.contains('br-row--conflict'))).toEqual([true, false]);
+        expect(root.querySelector('#br-apply').disabled).toBe(true);
+    });
+
     it('skips occupied numbers before the original extension', () => {
         const root = buildDialog([
             {original: 'alpha.mkv', dir: '/d'},

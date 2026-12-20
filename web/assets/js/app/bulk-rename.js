@@ -523,8 +523,9 @@ function serializeTemplateState(root) {
 }
 
 /**
- * Numbers list targets that collide with displayed files or earlier targets, and picks a
- * number that also keeps each row's sidecar names free of them and of the folder's files.
+ * Numbers list targets that collide with files that keep their names or with earlier targets, and
+ * picks a number that also keeps each row's sidecar names free of them and of the folder's files. A
+ * name that another file of the list gives up is free, so files that trade names get the typed ones.
  * The worker checks the full directory again when the task runs.
  * @param {string[]} directories
  * @param {string[]} originals
@@ -536,7 +537,18 @@ function serializeTemplateState(root) {
  * @param {Record<string, string[]>} folderNames  the file names each directory holds
  */
 function numberListConflicts(directories, originals, newNames, selectedIndices, vocabulary, preserve, sidecarNames, folderNames) {
-    const reserved = new Set(originals.map((name, index) => conflictKey(directories[index], name)));
+    const moving = new Set(selectedIndices.filter((index) => newNames[index] !== originals[index]));
+    const reserved = new Set(originals.flatMap((name, index) => moving.has(index) ? [] : [conflictKey(directories[index], name)]));
+    const givenUp = new Set([...moving].flatMap((index) => [originals[index], ...sidecarNames[index].filter((name) => sidecarTarget(name, originals[index], newNames[index]) !== name)]
+        .map((name) => conflictKey(directories[index], name))));
+    /** @type {Map<string, Set<string>>} */
+    const stayingByDirectory = new Map();
+    const staying = (/** @type {string} */ directory) => {
+        const known = stayingByDirectory.get(directory)
+            ?? new Set((folderNames[directory] || []).filter((name) => !givenUp.has(conflictKey(directory, name))));
+        stayingByDirectory.set(directory, known);
+        return known;
+    };
     selectedIndices.forEach((index) => {
         const requested = newNames[index];
         if (requested === originals[index]) {
@@ -548,7 +560,7 @@ function numberListConflicts(directories, originals, newNames, selectedIndices, 
             .map((sidecar) => sidecarTarget(sidecar, originals[index], name))
             .filter((target) => !own.has(target));
         const free = (/** @type {string} */ name) => !reserved.has(conflictKey(directory, name))
-            && targets(name).every((target) => !reserved.has(conflictKey(directory, target)) && !(folderNames[directory] || []).includes(target));
+            && targets(name).every((target) => !reserved.has(conflictKey(directory, target)) && !staying(directory).has(target));
         let candidate = requested;
         let number = 1;
         while (!free(candidate)) {
@@ -940,7 +952,9 @@ function refreshPreview(root) {
     const sidecars = rows.map((_, i) => selected[i] && skipReasons[i] === null && newNames[i] !== originals[i]
         ? sidecarNames[i].map((name) => ({name, target: sidecarTarget(name, originals[i], newNames[i])})).filter((move) => move.target !== move.name)
         : []);
-    const collisions = findSidecarConflicts(directories, originals, newNames, sidecars, folderNames);
+    // A row that is not renamed keeps its name, which another file then cannot take.
+    const namesAfter = rows.map((_, i) => selected[i] && skipReasons[i] === null ? newNames[i] : originals[i]);
+    const collisions = findSidecarConflicts(directories, originals, namesAfter, sidecars, folderNames);
     const conflicts = new Set([...collisions.rows].filter((index) => selected[index]));
     const hideUnchangedRequested = /** @type {HTMLInputElement|null} */ (root.querySelector("#br-hide-unchanged"))?.checked ?? false;
     const hideUnchanged = hideUnchangedRequested && (mode !== "edit" || edits.items.length > 0);
@@ -1079,11 +1093,8 @@ function refreshPreview(root) {
     }
 
     if (conflictCount > 0) {
-        const tradeCount = [...collisions.trades].filter((index) => selected[index]).length;
         if (status) {
-            status.textContent = tradeCount > 0 && tradeCount === conflictCount
-                ? countText(tradeCount, "file trades its name", "files trade names") + " with each other, which no order of renames can do. Rename one of them to an unused name first. Nothing is renamed."
-                : countText(conflictCount, "name collision", "name collisions") + ". Nothing is renamed.";
+            status.textContent = countText(conflictCount, "name collision", "name collisions") + ". Nothing is renamed.";
             status.classList.add("is-error");
             status.classList.remove("is-ok");
         }
