@@ -21,11 +21,11 @@ final class DroppedFileRecord
      * The record last dropped at the path that `$isPath` knows, or null when the history names none.
      *
      * @param list<array<string, mixed>> $rows The newest first.
-     * @param int $id The ID the record had, which the history does not hold.
+     * @param array{id: int, edition: string, ...} $known What Tabularr last read of the record, for its ID and its edition, which no history holds.
      * @param \Closure(string): bool $isPath Whether a path as the media manager names it is the file's.
      * @param int $movieId The movie's ID in Radarr, or 0 in Sonarr.
      */
-    public static function of(array $rows, int $id, \Closure $isPath, int $movieId): ?ManagedFileRecord
+    public static function of(array $rows, array $known, \Closure $isPath, int $movieId): ?ManagedFileRecord
     {
         $last = null;
         $on = [];
@@ -46,12 +46,13 @@ final class DroppedFileRecord
         sort($on);
         $data = is_array($last['data'] ?? null) ? Cast::toStringKeyedArray($last['data']) : [];
 
-        return new ManagedFileRecord($id, $on, FileRecordDetails::from([
+        return new ManagedFileRecord($known['id'], $on, FileRecordDetails::from([
             'quality'      => $last['quality'] ?? null,
             'languages'    => $last['languages'] ?? null,
             'releaseGroup' => $data['releaseGroup'] ?? '',
+            'edition'      => $known['edition'],
             'indexerFlags' => $data['indexerFlags'] ?? 0,
-            'releaseType'  => $data['releaseType'] ?? '',
+            'releaseType'  => lcfirst(Cast::toString($data['releaseType'] ?? '')),
         ]), size: Cast::toInt($data['size'] ?? 0));
     }
 

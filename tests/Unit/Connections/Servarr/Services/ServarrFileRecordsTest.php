@@ -317,7 +317,7 @@ final class ServarrFileRecordsTest extends TestCase
     /** @param array{id: int, release_group: string, edition: string, quality: string, languages: list<string>}|null $known */
     private function owed(string $old, string $new, RenamedFilePlace $place, ?ManagedFileRecord $own = null, ?ManagedFileRecord $former = null, bool $isLate = false, ?array $known = null): OwedFileRecord
     {
-        return new OwedFileRecord(1, Sonarr::FOLDER, Sonarr::FOLDER . '/' . $old, Sonarr::FOLDER . '/' . $new, $place, 5, 7, ['size' => 1, 'mtime' => 1, 'inode' => 1], $own, $known, $former, ProcessIdentity::current(), new OwedRenameNote(tries: $isLate ? 1 : 0));
+        return new OwedFileRecord(1, Sonarr::FOLDER, Sonarr::FOLDER . '/' . $old, Sonarr::FOLDER . '/' . $new, $place, $known === null ? 5 : 0, $known === null ? 7 : 0, ['size' => 1, 'mtime' => 1, 'inode' => 1], $own, $known, $former, ProcessIdentity::current(), new OwedRenameNote(tries: $isLate ? 1 : 0));
     }
 
     private function records(bool $resolves = true, ?NameTrades $trades = null): ServarrFileRecords

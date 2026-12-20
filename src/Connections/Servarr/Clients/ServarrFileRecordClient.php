@@ -47,7 +47,7 @@ class ServarrFileRecordClient extends AbstractServarrClient
 
     /**
      * The records of the title's files that Sonarr or Radarr dropped, as its history holds them, the newest
-     * first. It is empty for Lidarr, whose history names no album's files by their paths, and where the history
+     * first. It is empty for Lidarr, whose history says nothing of a file its library scan dropped, and where the history
      * could not be read though the app answers, because nothing else depends on it.
      *
      * @return Result<list<array<string, mixed>>>

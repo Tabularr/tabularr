@@ -96,7 +96,7 @@ final class ServarrFileRecords implements MediaManagerFileRecords
         if ($read->isFailure()) {
             return $read;
         }
-        $files = $this->withDroppedRecords($context, $titleId, $read->getValue()['records'], $files);
+        $files = $this->withLaterReadRecords($context, $titleId, $read->getValue()['records'], $files);
         if ($files->isFailure()) {
             return $files;
         }
@@ -157,37 +157,40 @@ final class ServarrFileRecords implements MediaManagerFileRecords
     }
 
     /**
-     * The files with the records that the media manager dropped before Tabularr could read them, as its history
-     * holds them. Its history is asked for nothing else, and a file it says nothing of keeps what Tabularr
-     * last read.
+     * The files with the records that could not be read before the rename: the one the media manager still holds
+     * under the same ID, or the one it dropped since, as its history holds it. Its history is asked for nothing
+     * else, and a file it says nothing of keeps what Tabularr last read.
      *
      * @param non-empty-list<OwedFileRecord> $files
      * @return Result<non-empty-list<OwedFileRecord>>
      */
-    private function withDroppedRecords(ServarrContext $context, int $titleId, TitleFileRecords $records, array $files): Result
+    private function withLaterReadRecords(ServarrContext $context, int $titleId, TitleFileRecords $records, array $files): Result
     {
-        $held = array_map(static fn(ManagedFileRecord $record): int => $record->id, $records->all());
         $dropped = null;
         foreach ($files as $index => $file) {
-            if ($file->own !== null || $file->known === null || $file->itemId !== $titleId || in_array($file->known['id'], $held, true)) {
+            $known = $file->own === null ? $file->known : null;
+            if ($known === null) {
                 continue;
             }
-            $dropped ??= $this->client->dropped($context, $titleId);
-            if ($dropped->isFailure()) {
-                return $dropped;
+            $own = array_find($records->all(), static fn(ManagedFileRecord $record): bool => $record->id === $known['id']);
+            if ($own === null) {
+                $dropped ??= $this->client->dropped($context, $titleId);
+                if ($dropped->isFailure()) {
+                    return $dropped;
+                }
+                $mapper = new PathMapper($context->getPathMappings());
+                $own = DroppedFileRecord::of($dropped->getValue(), $known, static fn(string $path): bool => array_any(
+                    $mapper->toLocalCandidates($path),
+                    static fn(string $local): bool => PathNormalizer::equalsOnDisk($local, $file->oldPath),
+                ), $context->isRadarr() ? $titleId : 0);
             }
-            $mapper = new PathMapper($context->getPathMappings());
-            $own = DroppedFileRecord::of($dropped->getValue(), $file->known['id'], static fn(string $path): bool => array_any(
-                $mapper->toLocalCandidates($path),
-                static fn(string $local): bool => PathNormalizer::equalsOnDisk($local, $file->oldPath),
-            ), $context->isRadarr() ? $titleId : 0);
             if ($own !== null) {
-                // The history of Radarr names no edition, so the one Tabularr last read stands in.
-                $files[$index] = $file->with(['own' => new ManagedFileRecord($own->id, $own->on, $own->details->with(['edition' => $file->known['edition']]), size: $own->size)]);
+                // The title holds the record or held it, which the rename could not know.
+                $files[$index] = $file->with(['own' => $own, 'itemId' => $titleId, 'connectionId' => $records->connectionId]);
             }
         }
 
-        return Result::successWithArray($files, 'The dropped records are known.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($files, 'The records read later are known.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /** The resolution a library scan of the media manager reads from the size of a picture, such as "1920x800". */

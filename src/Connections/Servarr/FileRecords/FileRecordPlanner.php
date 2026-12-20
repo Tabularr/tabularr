@@ -54,7 +54,7 @@ class FileRecordPlanner
         $ours = [];
         $stays = [];
         foreach ($files as $file) {
-            $own = $file->own ?? $this->ownOf($context, $file, $records);
+            $own = $file->own ?? $this->ownOf($context, $file);
             $record = $records->at($file->newPath, $own->id ?? 0);
             $isLate = $file->isLate($self);
             $isMain = $context->isRadarr() && !$isLate && $own?->isMain === true && $file->itemId === $titleId;
@@ -147,23 +147,22 @@ class FileRecordPlanner
     }
 
     /**
-     * The record of a file whose media manager did not answer before the rename: the one it still holds under the
-     * same ID, or else what Tabularr last read of it, which names no episode.
+     * What Tabularr last read of the record of a file whose media manager did not answer before the rename and
+     * says nothing of the record now. It names no episode.
      */
-    private function ownOf(ServarrContext $context, OwedFileRecord $file, TitleFileRecords $records): ?ManagedFileRecord
+    private function ownOf(ServarrContext $context, OwedFileRecord $file): ?ManagedFileRecord
     {
         $known = $file->known;
         if ($known === null) {
             return null;
         }
 
-        return array_find($records->all(), static fn(ManagedFileRecord $record): bool => $record->id === $known['id'])
-            ?? new ManagedFileRecord($known['id'], [], new FileRecordDetails(
-                ['quality' => $this->lists->qualityNamed($context, $known['quality']) ?? [], 'revision' => []],
-                $this->lists->languagesNamed($context, $known['languages']),
-                $known['release_group'],
-                $known['edition'],
-            ));
+        return new ManagedFileRecord($known['id'], [], new FileRecordDetails(
+            ['quality' => $this->lists->qualityNamed($context, $known['quality']) ?? [], 'revision' => []],
+            $this->lists->languagesNamed($context, $known['languages']),
+            $known['release_group'],
+            $known['edition'],
+        ));
     }
 
     /**
