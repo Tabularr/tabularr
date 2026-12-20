@@ -1529,6 +1529,9 @@ All notable changes to this project are documented here. The format follows
   a link to a file outside every library, and showed no cues, and Save said the file was not in the
   library. The Edit step, the player, and Download now read it there, and Save writes it where it
   waits.
+- **UI — Another subtitle in a step of Edit Subtitles opens at its first cue.** A click on another
+  subtitle in the list on the left showed its cues scrolled as far as those of the subtitle before. Each
+  subtitle now keeps its own place, so you find the first one where you left it.
 - **UI — The Column, Filter, and Style Preset Builders keep their name and description inside the
   window.** In a window 960 pixels wide or narrower, the end of the Description field was cut off at the
   edge of the panel. It now gets narrower with the window and then takes a line of its own.

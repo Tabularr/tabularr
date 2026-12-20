@@ -1678,7 +1678,7 @@ document.addEventListener("keydown", (event) => {
     }
     // The shortcuts work wherever the focus is in the dialog while it shows the Edit step, because a
     // click on a row leaves the focus on the dialog itself.
-    const edit = document.querySelector("#subtitle-manager [data-step-action=\"edit\"]");
+    const edit = /** @type {HTMLElement | null} */ (document.querySelector("#subtitle-manager [data-step-action=\"edit\"]"));
     const here = edit !== null && (target === document.body || target.closest("#subtitle-manager") !== null);
     // Set In and Set Out, which a person presses while the video plays, work in a box as well, because
     // Alt with a letter types nothing there on Windows and Linux.

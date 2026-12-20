@@ -590,6 +590,42 @@ describe('the Edit Subtitles modal', () => {
         expect(/** @type {HTMLElement} */ (modal.querySelector('.sm-step-options')).scrollTop).toBe(240);
     });
 
+    it('keeps the place of each subtitle\'s cues, so another subtitle opens at its own place and not at the last one\'s', async () => {
+        const schema = JSON.stringify({fields: [{key: 'remove_hi', type: 'checkbox', label: 'Remove Hearing Impaired Text'}], values: {remove_hi: true}});
+        let shown = 'a.srt';
+        post.mockImplementation(() => Promise.resolve(new Response(`<div data-step-part="header"></div>
+            <div data-step-part="body"><button data-action="subtitles.diff-options">Options</button>
+                <div class="sm-step-scroll"></div><div data-step-player data-source="${shown}"></div>
+                <div class="sm-step-options" data-step-options hidden><script type="application/json" data-step-options-schema>${schema}</script>
+                <div data-step-options-fields></div></div></div>
+            <div data-step-part="footer"><span class="sm-foot-note"><span data-step-note></span></span></div>`)));
+        const modal = mountModal();
+        chip('1-a').click();
+        button('name').click();
+        await vi.waitFor(() => expect(modal.querySelector('[data-step-slot="body"]').hidden).toBe(false));
+        modal.querySelector('[data-action="subtitles.diff-options"]').click();
+        const cues = () => /** @type {HTMLElement} */ (modal.querySelector('.sm-step-scroll'));
+        const draw = async (/** @type {string} */ source) => {
+            shown = source;
+            const before = cues();
+            const box = /** @type {HTMLInputElement} */ (modal.querySelector('[data-option-key="remove_hi"]'));
+            box.checked = !box.checked;
+            box.dispatchEvent(new Event('change', {bubbles: true}));
+            await vi.waitFor(() => expect(cues()).not.toBe(before));
+        };
+        cues().scrollTop = 900;
+
+        await draw('a.srt');
+        expect(cues().scrollTop, 'the same subtitle stays where it was').toBe(900);
+        await draw('b.srt');
+        expect(cues().scrollTop, 'another subtitle starts at its first cue').toBe(0);
+        cues().scrollTop = 50;
+        await draw('a.srt');
+        expect(cues().scrollTop, 'and the first one is where it was left').toBe(900);
+        await draw('b.srt');
+        expect(cues().scrollTop).toBe(50);
+    });
+
     it('launches the Apply, returns to step 1 and refreshes the tree when the jobs finish', async () => {
         const step = `<div data-step-part="header"></div><div data-step-part="body"></div>
             <div data-step-part="footer"><span class="sm-foot-note"><span data-step-note></span></span><button data-action="subtitles.apply">Apply to 1 file</button></div>`;

@@ -636,6 +636,8 @@ its number in a width every row keeps, so no number and no column moves when the
 or the last one goes. After an edit, `patchRows()` keeps the row of every cue that did not change,
 and the row a person typed in with its boxes and cursor, because the server draws step 2 again at
 the first edit, while the person may type on.
+`placeStep()` keeps where the cues are scrolled for each subtitle by itself, in every step that shows
+one subtitle at a time, so another subtitle opens at its first cue, or where the person left it.
 
 ### The waveform of the Edit step
 
