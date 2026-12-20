@@ -14196,7 +14196,7 @@
                 },
                 {
                     "key": "auto_trim_seconds",
-                    "label": "Auto-trim Limit",
+                    "label": "Auto-Trim Limit",
                     "type": "number",
                     "description": "A file whose container or track runs past the video by more than this is reported without trimming. A gap this big usually means the file is damaged rather than merely truncated, or that a subtitle much longer than the video is the wrong subtitle.",
                     "default": 60,
@@ -14260,7 +14260,7 @@
                 },
                 {
                     "reason": "The difference of {seconds} s is over the {limit} s that is trimmed automatically",
-                    "when": "The container or a track runs past the video by more than *Auto-trim Limit*, so the task reports the file and leaves it as it was."
+                    "when": "The container or a track runs past the video by more than *Auto-Trim Limit*, so the task reports the file and leaves it as it was."
                 },
                 {
                     "reason": "The container ends {seconds} s before the video, so there is nothing to trim",

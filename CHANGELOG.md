@@ -641,6 +641,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Connections — The connection dialog says what Scan Requests and Details Kept do in their open
+  menus.** Each option is described under its name, for the connection's own type, and Off says what
+  the app misses. The setting Preset Descriptions in Menus describes its options the same way.
+- **Media Table — The built-in column preset is called Built-In Columns.** It was Default, which is
+  also the badge of the option a setting starts with. The Columns menu, Default Column Preset, and
+  the messages about it use the new name, and a preset of your own with that name stays beside it.
+- **Settings — Four settings have clearer names.** Parallel Enrichment is Read Connections While
+  Reading MediaInfo, and Parallel Enrichment Processes is Connections Read at Once. Auto-Scan Folders
+  with Changed Files and the Auto-Trim Limit of Repair Duration Mismatch take a capital letter after
+  the hyphen. The settings search still finds each by its earlier name, and no saved value changes.
 - **Settings — A dropdown on a Settings page says what each option does in its open menu, and its
   default option shows Default.** Time Display, Long Name Handling, Wrap, Default View Mode, Folder
   Row Style, Working File Location, and Update Channel describe each option under its name, as
@@ -1289,6 +1299,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Settings — Copy Formats from Sonarr and Copy Formats from Radarr say why a copy failed, and show
+  that they are working.** The message says whether the service did not answer or refused its API
+  key, and the button is busy until the service answers, which can take half a minute.
+- **Settings — The examples of the Wrap menu show your own version tag prefix.** They showed the
+  built-in prefix whatever Prefix held, and typing a prefix removed every option's description.
+- **Settings — A default whose preset or library was deleted shows what the Media Table opens with.**
+  Default Column Preset and Default Filter Preset showed an empty box, and Default Library counted
+  libraries that are gone.
+- **UI — A screen reader reads the name, the badge, and the description of a menu's option as separate
+  words.** It read them as one word, such as "AutomaticDefaultFollows".
+- **Settings — The settings search finds the Scanning, Naming Formats, and Media Table rows by their
+  earlier words again**, such as metadata enrichment and side panel.
 - **Connections — Jellyfin and Emby hear of a renamed file in a series whose season folder is a
   library of its own.** A Jellyfin or Emby library whose own folder lies inside a series' folder,
   such as a library over one season folder, kept Tabularr from sending either server the library

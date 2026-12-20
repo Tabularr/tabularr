@@ -57,7 +57,7 @@ use DI\NotFoundException;
     triggerable  : Triggerable::Yes,
     stagesOutput : true,
     stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
-        'reason' => 'It cuts what runs past the video at the end of the longest video track, a time it measures rather than guesses, and a gap past the Auto-trim Limit is only reported, so no cut is left for a person to move.',
+        'reason' => 'It cuts what runs past the video at the end of the longest video track, a time it measures rather than guesses, and a gap past the Auto-Trim Limit is only reported, so no cut is left for a person to move.',
     ]),
     description  : 'A container, audio track, or subtitle track that runs past the video is cut at the video\'s end, and missing durations are restored by a remux.',
     icon         : 'fa-wrench',
@@ -80,7 +80,7 @@ use DI\NotFoundException;
         [
             'key'         => 'auto_trim_seconds',
             'type'        => 'number',
-            'label'       => 'Auto-trim Limit',
+            'label'       => 'Auto-Trim Limit',
             'description' => 'A file whose container or track runs past the video by more than this is reported without trimming. A gap this big usually means the file is damaged rather than merely truncated, or that a subtitle much longer than the video is the wrong subtitle.',
             'min'         => 0,
             'unit'        => 'seconds',
@@ -116,7 +116,7 @@ class RepairDurationMismatch extends AbstractBatchProcessor
     #[SkipReason(when: 'The container and every audio and subtitle track end within *Duration Difference Tolerance* of the longest video track, after any remux.')]
     private const string DURATIONS_MATCH = 'The durations already match';
 
-    #[SkipReason(when: 'The container or a track runs past the video by more than *Auto-trim Limit*, so the task reports the file and leaves it as it was.', blocked: true)]
+    #[SkipReason(when: 'The container or a track runs past the video by more than *Auto-Trim Limit*, so the task reports the file and leaves it as it was.', blocked: true)]
     private const string OVER_TRIM_LIMIT = 'The difference of {seconds} s is over the {limit} s that is trimmed automatically';
 
     #[SkipReason(when: 'The container ends before the longest video track by more than *Duration Difference Tolerance*, and no track runs past it. A trim only shortens a file, so the task reports the file and leaves it as it was.', blocked: true)]

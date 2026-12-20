@@ -461,7 +461,7 @@ class MediaTableContextResolver
     public static function unreadableColumnPresetNotice(string $presetName): string
     {
         return sprintf(
-            'The column preset "%s" could not be read, so the table shows the default columns. Choose another'
+            NameMark::fromStars('The column preset "%s" could not be read, so the table shows *Built-In Columns* instead. Choose another')
             . NameMark::fromStars(' preset in the *Columns* menu, or choose the columns you want and save them as "%s" again.'),
             $presetName,
             $presetName,
@@ -488,7 +488,7 @@ class MediaTableContextResolver
         return new UiPreset(
             id       : 0,
             type     : 'column',
-            name     : 'Default',
+            name     : MediaTableMetadata::BUILT_IN_COLUMN_PRESETS[MediaTableMetadata::SIMPLE_COLUMN_PRESET_ID],
             isSystem : true,
             isHidden : false,
             config   : MediaColumnReferenceCatalog::defaultColumnConfigs(),

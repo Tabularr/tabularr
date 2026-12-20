@@ -60,7 +60,7 @@
 /* The panel is a `popover popover--end` under the toggle. */
 .mem-widget-panel {
     /* The panel is absolutely positioned, so it would shrink to its narrowest content and
-       wrap the release button and Auto-release onto two lines. A set width holds both on one
+       wrap the release button and Auto-Release onto two lines. A set width holds both on one
        line, and the total with its ceiling, at every figure up to four digits. */
     width: min(360px, calc(100vw - var(--space-7) * 2));
     max-width: min(360px, calc(100vw - var(--space-7) * 2));

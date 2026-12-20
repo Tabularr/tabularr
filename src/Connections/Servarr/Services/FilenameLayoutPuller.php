@@ -10,6 +10,7 @@ use App\Config\Model\MediaKind;
 use App\Config\Model\NamingFormat;
 use App\Config\Registry\ProviderAvailability;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Servarr\Clients\ServarrNamingConfigClient;
 use App\Connections\Servarr\Models\ServarrNamingConfig;
 use App\Core\Logging\LogCategory;
@@ -65,7 +66,7 @@ class FilenameLayoutPuller implements MediaManagerFilenameLayoutSource
 
         $connections = $this->providerAvailability->usableConnections($type);
         if ($connections === []) {
-            return Result::commandFailure('No usable ' . $type . ' connection.');
+            return Result::commandFailure('No usable ' . ucfirst($type) . ' connection.');
         }
 
         $connection = $connections[0];
@@ -76,7 +77,7 @@ class FilenameLayoutPuller implements MediaManagerFilenameLayoutSource
 
         $fetched = $this->namingConfigClient->fetch($context);
         if ($fetched->isFailure()) {
-            return $fetched;
+            return self::unreadFormats($connection, $fetched);
         }
 
         /** @var ServarrNamingConfig $naming */
@@ -91,6 +92,27 @@ class FilenameLayoutPuller implements MediaManagerFilenameLayoutSource
             'Fetched ' . $type . ' layout from ' . LogText::name($naming->connectionName) . '.',
             LogLevel::Verbose,
         )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The failed read in the words the Test button uses, because the File Naming page shows them:
+     * the connection, its address, and why. The client logged the request already, so this is a
+     * debug line, and the read is its cause, which keeps the kind of the failure.
+     *
+     * @param Result<ServarrNamingConfig> $fetched
+     * @return Result<never>
+     */
+    private static function unreadFormats(Connection $connection, Result $fetched): Result
+    {
+        $sentence = (ConnectionFailure::of($fetched) ?? ConnectionFailure::NoAnswer)->sentence(
+            LogText::name($connection->name),
+            ConnectionFailure::addressOf($connection),
+            ConnectionFailure::credentialOf($connection->type),
+        );
+
+        return Result::dependencyFailure($sentence, LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class))
+            ->withCause($fetched);
     }
 
     public function automaticConnection(string $type): ?Connection

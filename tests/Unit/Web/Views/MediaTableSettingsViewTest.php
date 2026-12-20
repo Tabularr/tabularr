@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use App\Config\SettingsRegistry;
+use App\MediaTable\Presets\UiPreset;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 
@@ -261,8 +262,48 @@ final class MediaTableSettingsViewTest extends TestCase
         return $matches[1] ?? self::fail('The form must publish a Reset baseline.');
     }
 
-    /** @param array<string, string> $values */
-    private function render(bool $developmentMode, array $values = []): string
+    /**
+     * A default can name a preset or a library that was deleted since. The Media Table then opens
+     * with Built-In Columns, with no filter preset, and with every library, so the closed menu says
+     * that rather than showing an empty box or a count of libraries that are gone.
+     */
+    public function testADefaultWhosePresetOrLibraryIsGoneShowsWhatTheTableOpensWith(): void
+    {
+        foreach ([
+            ['Default Column Preset', 'ui.default_column_preset', '999', '__none__', 'Built-In Columns'],
+            ['Default Filter Preset', 'ui.default_filter_preset', '999', '__none__', 'No Preset'],
+            ['Default Library', 'ui.default_library', 'films,series', '__all__', 'All Libraries'],
+        ] as [$label, $key, $stored, $shown, $name]) {
+            $html = $this->render(developmentMode: false, values: [$key => $stored]);
+            preg_match('/<strong[^>]*>' . $label . '<\/strong>.*?data-combo="(?<combo>[^"]*)"/s', $html, $match);
+            $combo = json_decode(html_entity_decode($match['combo'] ?? '', ENT_QUOTES), true);
+
+            self::assertIsArray($combo, $label);
+            self::assertSame($shown, $combo['value'], $label);
+            self::assertIsArray($combo['options']);
+            self::assertSame($name, array_column($combo['options'], 'label', 'value')[$shown] ?? '', $label);
+        }
+    }
+
+    /** The built-in column preset has a name no person gives by accident, and one who does still chooses either. */
+    public function testDefaultColumnPresetOffersBuiltInColumnsBesideAPresetOfTheSameName(): void
+    {
+        $preset = new UiPreset(7, 'column', 'Built-In Columns', false, false, [], '', '');
+        $html = $this->render(developmentMode: false, values: ['ui.default_column_preset' => '7'], columnPresets: [$preset]);
+        preg_match('/<strong[^>]*>Default Column Preset<\/strong>.*?data-combo="(?<combo>[^"]*)"/s', $html, $match);
+        $combo = json_decode(html_entity_decode($match['combo'] ?? '', ENT_QUOTES), true);
+
+        self::assertIsArray($combo);
+        self::assertIsArray($combo['options']);
+        self::assertSame(['last_used' => 'Last Used', '__none__' => 'Built-In Columns', 7 => 'Built-In Columns'], array_column($combo['options'], 'label', 'value'));
+        self::assertSame('7', $combo['value']);
+    }
+
+    /**
+     * @param array<string, string> $values
+     * @param list<UiPreset>        $columnPresets
+     */
+    private function render(bool $developmentMode, array $values = [], array $columnPresets = []): string
     {
         $_SESSION['_csrf_token'] = 'test-token';
 
@@ -272,7 +313,7 @@ final class MediaTableSettingsViewTest extends TestCase
         return $renderer->render('pages/settings/media-table.php', [
             'values'        => $values,
             'defaults'      => SettingsRegistry::definitions(),
-            'columnPresets' => [],
+            'columnPresets' => $columnPresets,
             'filterPresets' => [],
             'stylePresets'  => [],
             'libraries'     => [],

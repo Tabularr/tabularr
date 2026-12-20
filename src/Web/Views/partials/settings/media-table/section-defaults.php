@@ -155,10 +155,14 @@ use App\Web\Presenters\ViewEscape;
         <div class="settings-row">
             <div class="settings-row-key">
                 <strong>Default Column Preset</strong>
-                <span class="settings-row-desc">The <?= OptionName::html('Media Table') ?> opens with this column preset. <?= OptionName::html('Default') ?> is the built-in column set, and <?= OptionName::html('Last Used') ?> remembers your last choice across sessions.</span>
+                <span class="settings-row-desc">The <?= OptionName::html('Media Table') ?> opens with this column preset. <?= OptionName::html('Built-In Columns') ?> is the set of columns Tabularr comes with, and <?= OptionName::html('Last Used') ?> remembers your last choice across sessions.</span>
             </div>
             <div class="settings-row-value">
-                <?php $current = ViewEscape::escape($val('ui.default_column_preset') ?? $def('ui.default_column_preset')); ?>
+                <?php
+                $current = Cast::toString($val('ui.default_column_preset') ?? $def('ui.default_column_preset'));
+                // The default can name a preset that is gone, and the Media Table then opens with no preset.
+                $current = in_array($current, array_column($colOptions, 'value'), true) ? $current : '__none__';
+                ?>
                 <div data-combo="<?= SettingsDropdown::attribute(["name" => "ui.default_column_preset", "options" => $colOptions, "value" => $current]) ?>"></div>
             </div>
         </div>
@@ -184,7 +188,11 @@ use App\Web\Presenters\ViewEscape;
                 <span class="settings-row-desc">The <?= OptionName::html('Media Table') ?> opens with this filter preset. <?= OptionName::html('Last Used') ?> remembers your last choice across sessions.</span>
             </div>
             <div class="settings-row-value">
-                <?php $current = ViewEscape::escape($val('ui.default_filter_preset') ?? $def('ui.default_filter_preset')); ?>
+                <?php
+                $current = Cast::toString($val('ui.default_filter_preset') ?? $def('ui.default_filter_preset'));
+                // The default can name a preset that is gone, and the Media Table then opens with no preset.
+                $current = in_array($current, array_column($filtOptions, 'value'), true) ? $current : '__none__';
+                ?>
                 <div data-combo="<?= SettingsDropdown::attribute(["name" => "ui.default_filter_preset", "options" => $filtOptions, "value" => $current]) ?>"></div>
             </div>
         </div>
@@ -204,7 +212,12 @@ use App\Web\Presenters\ViewEscape;
             $libOptions[] = $p;
         }
         $currentLibVal = Cast::toString($val('ui.default_library') ?? $def('ui.default_library'));
-        $currentLibVal = ($currentLibVal === '__none__') ? '__all__' : $currentLibVal;
+        // The default can name a library that is gone. The Media Table leaves it out, and shows every
+        // library when none is left.
+        if (!in_array($currentLibVal, ['last_used', '__all__'], true)) {
+            $known = array_intersect(array_map(trim(...), explode(',', $currentLibVal)), array_column($userLibOptions, 'value'));
+            $currentLibVal = $known === [] ? '__all__' : implode(',', $known);
+        }
         ?>
         <div class="settings-row">
             <div class="settings-row-key">
