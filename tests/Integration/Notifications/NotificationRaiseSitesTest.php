@@ -6,11 +6,11 @@ namespace Tests\Integration\Notifications;
 
 use App\Config\Cli\RunOptions;
 use App\Config\SettingsRegistry;
-use App\Core\Events\EventFlusher;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionAvailabilityHealthCheck;
 use App\Connections\Registry\ConnectionHealthLedger;
 use App\Connections\Registry\ConnectionRegistry;
+use App\Core\Events\EventFlusher;
 use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;

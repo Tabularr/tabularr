@@ -84,6 +84,12 @@ such as a file name, a title, and a tool's output, so a newline in it starts a l
 without the mark. A carriage return, an escape sequence other than a color, every other control
 character, a Unicode line separator, a character that changes text direction, and a byte that is not
 UTF-8 are written as their escapes, so a log is always UTF-8 text. `EventRecorder` and `BootError` use the same class.
+What a program wrote reaches a line through `App\Core\Process\ToolDataOutput`, which tells text from
+data. Sound, a picture, a whole description of a file, and the subtitle text that Tesseract prints
+are data, so the line holds only how many bytes there were, and so does a message that quotes a
+failed program. The command decides it for the tools the app starts. The bytes decide it for any
+other program, such as one that a script task runs, and text with a stray control character or in
+UTF-16 is still text, which is written in UTF-8.
 A name a line joins goes through `LogText::name()`, which puts it between a first-strong isolate
 and the mark that closes it, and a path through `LogText::path()`, which does so for each folder
 name between its separators and writes a Windows path with backslashes through
