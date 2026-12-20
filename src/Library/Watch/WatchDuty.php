@@ -98,15 +98,21 @@ use App\Tasks\Jobs\TaskQueueRepository;
  * so an event below a link maps through its library's title depth. See
  * docs/LIBRARY_SCAN_CONTRACT.md "A linked folder is walked under one path".
  *
- * One dormancy is permanent, because a host without inotifywait cannot grow one while the
- * process lives. It is logged once and carries the actionable reason from
- * {@see WatcherCapability::unsupportedReason()} rather than the verdict, because a missing
- * binary is something a user can fix.
+ * A host that cannot watch is asked again every UNSUPPORTED_RECHECK_SECONDS, because a person
+ * installs the missing tool while the runner goes on, and watching then starts by itself. It is
+ * logged once and carries the actionable reason from {@see WatcherCapability::unsupportedReason()}
+ * rather than the verdict, because a missing binary is something a user can fix.
  */
 class WatchDuty implements BackgroundDuty
 {
     /** How often a recoverable dormancy, such as no paths yet, is re-checked. */
     private const int DORMANT_RECHECK_SECONDS = 30;
+
+    /**
+     * How often a host that cannot watch is asked again. It is as long as
+     * {@see WatcherCapability} keeps a missing tool's answer, so each look is a real one.
+     */
+    private const int UNSUPPORTED_RECHECK_SECONDS = WatcherCapability::MISSING_TOOL_SECONDS;
 
     /**
      * How long a dormancy waits when its cause will not fix itself quickly, which is the
@@ -257,10 +263,7 @@ class WatchDuty implements BackgroundDuty
     /** The monotonic time before which this duty does nothing, and 0 when it is active. */
     private float $dormantUntil = 0.0;
 
-    /** True once the host has been found permanently incapable of watching. */
-    private bool $permanentlyDormant = false;
-
-    /** Log the "host cannot watch" reason once, not on every re-check. */
+    /** Log the "host cannot watch" reason once, not on every re-check, until the host can watch. */
     private bool $loggedUnsupported = false;
 
     /**
@@ -270,8 +273,7 @@ class WatchDuty implements BackgroundDuty
      * the banner reads as a claim that watching is live and an install with monitoring
      * switched off everywhere would look identical to a working one. The recheck runs every
      * DORMANT_RECHECK_SECONDS, so the notice is latched to the state change rather than
-     * repeated on every pass. Unlike {@see self::$loggedUnsupported} it clears again, because
-     * a path gaining monitoring is a runtime event rather than a fact about the host.
+     * repeated on every pass.
      */
     private bool $loggedNoPaths = false;
 
@@ -384,11 +386,6 @@ class WatchDuty implements BackgroundDuty
 
     public function secondsUntilNextTick(): int
     {
-        if ($this->permanentlyDormant) {
-            // Never again. The host clamps to its own maximum, so this asks for an unbounded
-            // wait without pretending a re-check will happen.
-            return self::DORMANT_FATAL_BACKOFF_SECONDS;
-        }
         if ($this->dormantUntil > 0) {
             return (int) ceil(max(0, $this->dormantUntil - $this->monotonicClock->now()));
         }
@@ -406,17 +403,15 @@ class WatchDuty implements BackgroundDuty
      */
     public function tick(): Result
     {
-        if ($this->permanentlyDormant) {
-            return Result::success('Dormant: host cannot watch.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-        }
         if ($this->dormantUntil > $this->monotonicClock->now()) {
             return Result::success('Dormant.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         $this->dormantUntil = 0;
 
         if (!$this->capability->isSupported()) {
-            return $this->goPermanentlyDormant();
+            return $this->standDownUntilTheHostCanWatch();
         }
+        $this->loggedUnsupported = false;
 
         $configuredTargets = $this->readTargets();
         if ($configuredTargets === []) {
@@ -647,14 +642,14 @@ class WatchDuty implements BackgroundDuty
     }
 
     /**
-     * The host cannot watch and cannot start being able to while this process lives. It is
-     * logged once with the actionable reason.
+     * The host cannot watch, which a missing tool can change while this process lives, so it is
+     * asked again later. It is logged once with the actionable reason.
      *
      * @return Result<null>
      */
-    private function goPermanentlyDormant(): Result
+    private function standDownUntilTheHostCanWatch(): Result
     {
-        $this->permanentlyDormant = true;
+        $this->dormantUntil = $this->monotonicClock->now() + self::UNSUPPORTED_RECHECK_SECONDS;
         $this->child?->stop();
         $this->child = null;
         $this->recordNothingWatched();

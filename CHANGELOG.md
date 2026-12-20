@@ -1445,6 +1445,9 @@ All notable changes to this project are documented here. The format follows
   Media Tools and the tasks kept saying that Tesseract, FFmpeg, or another tool was not installed after
   you ran the command the page shows, until Tabularr restarted or a setting was saved. Reload the page a
   few seconds after the command is done, and the tool is there.
+- **Library — Monitor for Changes starts by itself once you install the tool it needs.** On Linux and on a
+  Mac, a Tabularr that started without `inotifywait` or `fswatch` named the command that installs it,
+  and then watched no folder until it restarted. It now looks for the tool again every minute.
 - **Settings — The sentence under a Settings page's title is shown whole.** It ended in three dots on
   Scanning, Tasks, General, Database, and Desktop in a window 1024 pixels wide, because it was held
   in the column of the title. It now has the whole width of the header, which is no taller, and
