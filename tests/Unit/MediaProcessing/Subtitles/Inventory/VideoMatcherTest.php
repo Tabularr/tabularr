@@ -134,6 +134,15 @@ final class VideoMatcherTest extends TestCase
         self::assertSame([67], self::ids($this->matcher->match('Harbor.Lights.S01E07.srt', $candidates)));
     }
 
+    /** Episode 1 of two seasons is two episodes, so the name matches only a video of those two. */
+    public function testANameOfOneEpisodeNumberInTwoSeasonsNamesTwoEpisodes(): void
+    {
+        $name = 'Harbor.Lights.S01E01.S02E01.srt';
+
+        self::assertSame([67], self::ids($this->matcher->match($name, [new VideoMatchCandidate(67, 'Premieres', [[1, 1], [2, 1]])])));
+        self::assertNotSame(MatchOutcome::Matched, $this->matcher->match($name, [new VideoMatchCandidate(68, 'More', [[1, 1], [2, 1], [2, 2]])])->outcome);
+    }
+
     /** A video of S01E24 and S02E01 holds neither S01E01 nor S02E24. */
     public function testAVideoOfTwoSeasonsMatchesEachEpisodeInItsOwnSeason(): void
     {

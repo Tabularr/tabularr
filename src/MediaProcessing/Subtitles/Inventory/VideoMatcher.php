@@ -137,7 +137,9 @@ final readonly class VideoMatcher
             return false;
         }
 
-        return count(array_unique(array_map(static fn(EpisodeReference $reference): int => $reference->episode, $references))) === 1
+        $first = $references[0];
+
+        return array_all($references, static fn(EpisodeReference $reference): bool => [$reference->season, $reference->episode] === [$first->season, $first->episode])
             || array_all($candidate->episodes, static fn(array $episode): bool => array_any($references, static fn(EpisodeReference $reference): bool => $isNamed($episode, $reference)));
     }
 
