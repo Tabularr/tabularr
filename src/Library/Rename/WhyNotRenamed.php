@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Rename;
 
+use App\Core\Files\WritePolicy;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 
@@ -19,6 +20,13 @@ final readonly class WhyNotRenamed
     {
         $answer = $failure->getMessage();
         $folder = dirname($path);
+        foreach ([WritePolicy::GLOBAL_READ_ONLY_MESSAGE, WritePolicy::LIBRARY_READ_ONLY_START, WritePolicy::NOT_WRITABLE_START] as $refusal) {
+            $start = strpos($answer, $refusal);
+            if ($start !== false) {
+                // Tabularr's own refusal is a sentence that says where a person changes it.
+                return str_replace(WritePolicy::LIBRARY_READ_ONLY_START, lcfirst(WritePolicy::LIBRARY_READ_ONLY_START), substr($answer, $start));
+            }
+        }
 
         return match (true) {
             preg_match('/being used by another process|\(code: 32\)/i', $answer) === 1 => 'another program holds ' . LogText::path($path) . ' open',
