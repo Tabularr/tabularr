@@ -7,8 +7,12 @@
 # that the app in the image carries the Developer ID of the same team as the installed app, passes
 # `codesign --verify --strict` against that team, is accepted by Gatekeeper as notarized, and is the
 # version the feed named. Then it copies the new app beside the old one, quits the window, swaps the
-# two folders, and opens the new app, whose first open copies its server and registers the agent
-# again, which restarts the server on the new version, as DESKTOP.md "macOS" says.
+# two folders in one step, and opens the new app, whose first open copies its server and registers
+# the agent again, which restarts the server on the new version, as DESKTOP.md "macOS" says.
+#
+# A Mac that restarts or a script that is killed can stop this at any line. Before the swap the old
+# app is whole in its place, and after it the new one is. The next run deletes what a stopped one
+# left, and so does run-app.sh when the server starts again.
 #
 # It writes how far it came to the file --outcome names, in the form Setup writes on Windows and
 # src/Updates/UpdateOutcome.php reads: `checked` once nothing is left that stops it before the swap,
@@ -32,6 +36,9 @@ while [ $# -gt 0 ]; do
     esac
 done
 [ -n "$IMAGE" ] && [ -n "$APP" ] && [ -n "$VERSION" ] && [ -n "$OUTCOME" ] || { echo "usage: update-app.sh --image --app --version --outcome" >&2; exit 2; }
+
+# The server names an app that was moved or renamed since it opened by its device and inode numbers.
+case "$APP" in /.vol/*) APP="$(cd "$APP" 2>/dev/null && pwd -P)" ;; esac
 
 # The time the app's task has to write its last state after `checked`, before the window quits.
 GRACE_SECONDS="${TABULARR_UPDATE_GRACE_SECONDS:-5}"
@@ -59,9 +66,36 @@ refuse() {
     exit 3
 }
 
+# Whether the script with this process number still runs, so its folders are in use.
+still_runs() {
+    case "$(ps -p "$1" -o command= 2>/dev/null)" in *update-app.sh*) return 0 ;; *) return 1 ;; esac
+}
+
+# Deletes the copies of the app and lets go of the disk images that a stopped update left.
+clean_up_stopped_updates() {
+    local left
+    for left in "$PARENT"/.Tabularr.app.update-* "$PARENT"/.Tabularr.app.old-*; do
+        [ -d "$left" ] && ! still_runs "${left##*-}" && rm -rf "$left"
+    done
+    for left in "${TMPDIR:-/tmp}"/tabularr-update.*; do
+        [ -d "$left" ] && [ "$left" != "$MOUNT" ] || continue
+        hdiutil detach "$left" -force -quiet >/dev/null 2>&1
+        rmdir "$left" 2>/dev/null
+    done
+}
+
+# Exchanges two folders in one step, so there is an app in its place at every moment. No command
+# of macOS does it, so JavaScript for Automation calls renamex_np with RENAME_SWAP, which is 2.
+# APFS has the swap, and every startup volume is APFS. HFS+, ExFAT, and FAT answer that they do not.
+swap_folders() {
+    [ "$(osascript -l JavaScript -e 'function run(folders) { ObjC.bindFunction("renamex_np", ["int", ["char *", "char *", "unsigned int"]]); return $.renamex_np(folders[0], folders[1], 2); }' "$1" "$2" 2>/dev/null)" = 0 ]
+}
+
 team_of() {
     codesign -dv "$1" 2>&1 | sed -n 's/^TeamIdentifier=//p'
 }
+
+clean_up_stopped_updates
 
 hdiutil attach "$IMAGE" -nobrowse -readonly -noautoopen -mountpoint "$MOUNT" -quiet \
     || refuse "macOS could not open the downloaded disk image, so nothing was installed."
@@ -90,7 +124,7 @@ BUILD="$(defaults read "$NEW/Contents/Info" CFBundleVersion 2>/dev/null)"
 [ "$SHORT" = "$WANT_SHORT" ] && { [ -z "$WANT_BUILD" ] || [ "$BUILD" = "$WANT_BUILD" ]; } \
     || refuse "The app in the disk image is version $SHORT ($BUILD) rather than $VERSION, so nothing was installed."
 
-# Copied beside the installed app first, so the swap is two renames on one volume.
+# Copied beside the installed app first, so the two folders change places on one volume.
 rm -rf "$STAGED"
 ditto "$NEW" "$STAGED" \
     || refuse "The new app could not be copied into $PARENT, so nothing was installed."
@@ -98,17 +132,28 @@ ditto "$NEW" "$STAGED" \
 say checked "$VERSION"
 sleep "$GRACE_SECONDS"
 
-# The window, by its own executable's path, because the server's runtime bundle is named Tabularr too.
-WINDOW="$APP/Contents/MacOS/Tabularr"
-ps -axo pid=,comm= | while read -r pid command; do
-    [ "$command" = "$WINDOW" ] && kill -TERM "$pid" 2>/dev/null
+# The processes of the window, which run this app's own program file. The server's runtime bundle is
+# named Tabularr too and is another file, and the path `ps` prints is the one a process started
+# with, which an app renamed while it is open no longer has.
+window_processes() {
+    lsof -a -d txt -t -- "$APP/Contents/MacOS/Tabularr" 2>/dev/null
+}
+
+for pid in $(window_processes); do
+    kill -TERM "$pid" 2>/dev/null
 done
 for _ in 1 2 3 4 5 6 7 8 9 10; do
-    ps -axo comm= | grep -Fxq "$WINDOW" || break
+    [ -n "$(window_processes)" ] || break
     sleep 1
 done
 
-if mv "$APP" "$OLD" && mv "$STAGED" "$APP"; then
+# A sign-out ends every process with a signal first, which waits until the app is in its place.
+trap '' HUP INT TERM
+if swap_folders "$STAGED" "$APP"; then
+    rm -rf "$STAGED"
+elif mv "$APP" "$OLD" && mv "$STAGED" "$APP"; then
+    # A stop between these two renames leaves no app in its place, and run-app.sh puts the old one
+    # back when the server starts again.
     rm -rf "$OLD"
 else
     [ -d "$APP" ] || mv "$OLD" "$APP"

@@ -480,6 +480,15 @@ fn mac_settings_file(home: Option<std::ffi::OsString>) -> PathBuf {
         .join("desktop-settings.json")
 }
 
+/// Have the sign-in agent open the app this window runs from, when the setting is on. The agent
+/// names the app's executable, so after the app was moved or renamed it opens nothing at sign-in.
+#[cfg(target_os = "macos")]
+pub fn point_sign_in_at_this_app() {
+    if let Err(reason) = startup::point_at_this_app() {
+        eprintln!("[shell] the sign-in agent could not be pointed at this app: {reason}");
+    }
+}
+
 /// The window's bundle identifier, which names its own folders.
 #[cfg(target_os = "macos")]
 pub const MAC_SHELL_ID: &str = "com.tabularr.tabularr.shell";
@@ -965,6 +974,25 @@ mod startup {
         plist_path().is_some_and(|path| path.is_file())
     }
 
+    /// Writes the agent again when it is there and names another app than this one.
+    pub fn point_at_this_app() -> Result<(), String> {
+        let Some(text) = plist_path().and_then(|path| std::fs::read_to_string(path).ok()) else {
+            return Ok(());
+        };
+        let exe = std::env::current_exe().map_err(|error| error.to_string())?;
+
+        if app_bundle(&exe).is_none() || names(&text, &exe) {
+            return Ok(());
+        }
+
+        set(true)
+    }
+
+    /// Whether an agent's text starts this executable.
+    pub(super) fn names(text: &str, exe: &Path) -> bool {
+        text.contains(&format!("<string>{}</string>", escape(&exe.to_string_lossy())))
+    }
+
     pub fn set(wanted: bool) -> Result<(), String> {
         let path = plist_path().ok_or_else(|| String::from("HOME names no folder for the sign-in agent."))?;
 
@@ -1297,6 +1325,8 @@ mod tests {
             "{text}"
         );
         assert!(!text.contains("/usr/bin/open"), "{text}");
+        assert!(startup::names(&text, std::path::Path::new("/Applications/Tabularr & Co.app/Contents/MacOS/Tabularr")));
+        assert!(!startup::names(&text, std::path::Path::new("/Applications/Tabularr.app/Contents/MacOS/Tabularr")), "a renamed app");
         assert!(text.contains("<string>com.tabularr.tabularr.window</string>"), "{text}");
         assert!(
             text.contains("<key>AssociatedBundleIdentifiers</key>\n\t<array>\n\t\t<string>com.tabularr.tabularr</string>\n\t</array>"),

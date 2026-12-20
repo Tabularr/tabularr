@@ -1400,7 +1400,8 @@ The Server is the user's launchd agent, `launch_agent.rs`.
   build. Every prompt then names Tabularr, and an app update keeps the answers for the
   Desktop, Documents, and Downloads folders. See PACKAGING.md's supervisor rules.
 - `tabularr-agent.sh` records the app that registered the agent, its folder and inode, in the
-  copy's `app-location`. At each start `run-app.sh` follows the app when it is renamed or
+  copy's `app-location`, and the window writes it again when the same build opens from another
+  folder, so Install Update replaces the app that was opened last. At each start `run-app.sh` follows the app when it is renamed or
   moved, and stays down and removes the server and sign-in agents and then the copy once it
   is in the Trash or deleted. An app put back from the Trash copies its server again.
 - Every open, a replaced app found by the watcher and a start register the agent from that
@@ -1442,7 +1443,8 @@ Command-V work in fields.
 
 The menu bar icon is Tauri's tray as an `NSStatusItem`, with the Linux menu and the same running
 and stopped frames. `--tray`, which the sign-in agent passes, starts the process with the icon
-and no window.
+and no window. Such a start registers the app's own Server as a window does, because an app that
+was replaced while it was closed may next start at sign-in.
 
 Start at Sign-In, shown as Open in the Menu Bar When I Sign In, is the presence of
 `~/Library/LaunchAgents/com.tabularr.tabularr.window.plist`, which runs the app's own
@@ -1494,7 +1496,13 @@ and registers the agent again, which restarts the Server on the new version. Ins
 the same itself: the Server downloads the release's disk image, checks its SHA-256 against the
 signed feed, and starts `deploy/macos/update-app.sh` from its copy in a session of its own. The
 script checks the new app's Developer ID team, signature, notarization, and version, quits the
-window by its executable's path, swaps the two app folders on one volume, and opens the new app.
+window by its program file, swaps the two app folders in one step, and opens the new app.
+`renamex_np` with `RENAME_SWAP` does the swap, so a Mac that restarts or a script that is killed at
+any moment leaves a whole app in its place. APFS has it, and every startup volume is APFS. HFS+,
+ExFAT, and FAT answer that they do not, measured on macOS 27, so an app on such a volume is moved
+aside and the new one into its place with two renames. `run-app.sh` puts the old app back when the
+Server next starts after a stop between the two. It also deletes the hidden copies of the app that a
+stopped update left beside it, as the next update does.
 PACKAGING.md "Updates" lists its refusals.
 
 Open, Open With, and reveal use the commands in the table above. "Drag out", "Drop in", and "The

@@ -172,6 +172,8 @@ pub fn ensure_registered() -> Result<(), String> {
     let program = servers.join(copy_folder(&bundled));
     let copied = program.join(AGENT_SCRIPT).is_file();
     if copied && current.is_some_and(|plist| names_program(&plist, &program)) {
+        record_app(&bundled, &program);
+        crate::settings::point_sign_in_at_this_app();
         return Ok(());
     }
 
@@ -189,8 +191,35 @@ pub fn ensure_registered() -> Result<(), String> {
     }
 
     remove_other_copies(&servers, &program);
+    crate::settings::point_sign_in_at_this_app();
 
     Ok(())
+}
+
+/// Note the folder this app runs from in its Server's copy, as `tabularr-agent.sh` does when it
+/// registers the agent.
+///
+/// The same build opened after it was moved, renamed, or copied to another folder registers
+/// nothing, and Install Update replaces the app the copy names. A note that cannot be written
+/// leaves the old one, which the Server follows by its inode.
+fn record_app(bundled: &Path, program: &Path) {
+    use std::os::unix::fs::MetadataExt;
+
+    let Some(app) = bundled.ancestors().nth(3) else {
+        return;
+    };
+    let Ok(folder) = std::fs::metadata(app) else {
+        return;
+    };
+    let note = program.join("app-location");
+    let text = format!("{}\n{} {}\n", app.display(), folder.dev(), folder.ino());
+    if std::fs::read_to_string(&note).is_ok_and(|written| written == text) {
+        return;
+    }
+    let partial = program.join("app-location.window");
+    if std::fs::write(&partial, text).is_ok() {
+        let _ = std::fs::rename(&partial, &note);
+    }
 }
 
 /// The folder the Server's copies live in, beside the window's settings.
@@ -378,6 +407,28 @@ mod tests {
             plist_under(Path::new("/Users/someone")),
             PathBuf::from("/Users/someone/Library/LaunchAgents/com.tabularr.tabularr.server.plist"),
         );
+    }
+
+    /// Install Update replaces the app the copy names, so the same build opened from another folder
+    /// than the one that registered the agent is noted too.
+    #[test]
+    fn the_servers_copy_names_the_app_that_was_opened_last() {
+        use std::os::unix::fs::MetadataExt;
+
+        let root = std::env::temp_dir().join(format!("tabularr-app-location-{}", std::process::id()));
+        let app = root.join("Applications").join("My Tabularr.app");
+        let bundled = app.join("Contents").join("Resources").join("server");
+        let program = root.join("copy");
+        std::fs::create_dir_all(&bundled).unwrap();
+        std::fs::create_dir_all(&program).unwrap();
+        std::fs::write(program.join("app-location"), "/Applications/Tabularr.app\n1 2\n").unwrap();
+
+        record_app(&bundled, &program);
+
+        let folder = std::fs::metadata(&app).unwrap();
+        let noted = std::fs::read_to_string(program.join("app-location")).unwrap();
+        std::fs::remove_dir_all(&root).ok();
+        assert_eq!(noted, format!("{}\n{} {}\n", app.display(), folder.dev(), folder.ino()));
     }
 
     #[test]
