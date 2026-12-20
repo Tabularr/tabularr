@@ -10,6 +10,8 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\RowCast;
 use App\Library\History\LibraryHistoryRepository;
 use App\Library\Identity\SameIdentitySql;
+use App\Web\Models\MediaQueryState;
+use App\Web\Query\MediaTableQueryBuilder;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
@@ -86,6 +88,52 @@ final class CountsOfMadeUpLibrariesTest extends TestCase
 
         self::assertGreaterThan(5, count($found));
         self::assertSame($this->counted->removed(), $found, "seed {$seed}");
+    }
+
+    /**
+     * A rule on a count finds the files in the Folder view that it finds in the flat view, where one
+     * statement reads the files of the folders of a page and one reads each folder alone.
+     */
+    public function testARuleOnACountFindsTheSameFilesInTheFolderView(): void
+    {
+        $this->build(1);
+        $folders = [];
+        foreach ($this->rowsOf($this->library->db, new BuiltQuery('SELECT DISTINCT directory FROM media_files WHERE deleted_at IS NULL ORDER BY directory', [])) as $row) {
+            $folders[] = RowCast::string($row['directory'] ?? null);
+        }
+        $builder = new MediaTableQueryBuilder();
+        $found = 0;
+        foreach (self::rollupFields() as $field) {
+            [$source, $name] = explode('.', $field, 2);
+            foreach ($source === 'calc_people' ? ['gt', 'eq', 'neq'] : ['gt'] as $operator) {
+                $state = MediaQueryState::forFilterRules([['source' => $source, 'field' => $name, 'operator' => $operator, 'values' => ['1'], 'connector' => 'and']]);
+                $state->perPage = null;
+                $expected = self::ids($this->rowsOf($this->library->db, $builder->buildDataQuery($state, [$field])));
+                $state->view = 'folder';
+                $slices = [];
+                $slice = $builder->buildFolderSliceQuery($state, ['file.filename']);
+                foreach ($folders as $folder) {
+                    array_push($slices, ...$this->rowsOf($this->library->db, $slice->forDirectory($folder, 0, 10_000)));
+                }
+
+                $found += count($expected);
+                self::assertSame($expected, self::ids($this->rowsOf($this->library->db, $builder->buildFolderFilesQuery($state, [], null, $folders))), "{$field} {$operator} 1, the folders of a page");
+                self::assertSame($expected, self::ids($slices), "{$field} {$operator} 1, each folder");
+            }
+        }
+        self::assertGreaterThan(1000, $found);
+    }
+
+    /**
+     * @param list<array<string, mixed>> $rows
+     * @return list<int>
+     */
+    private static function ids(array $rows): array
+    {
+        $ids = array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $rows);
+        sort($ids);
+
+        return $ids;
     }
 
     private function build(int $seed): void
