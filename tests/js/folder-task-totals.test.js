@@ -234,6 +234,25 @@ describe('folder task totals', () => {
         expect(requestJson.mock.calls[1][1].json.folders).toEqual(['/media/Show/Season 01', '/media/Show/Specials']);
     });
 
+    it('asks again for a folder that left with the run and came back after it ended', async () => {
+        table();
+        requestJson.mockResolvedValueOnce(answer({'/media/Show/Season 01': {total: 5, finished: 0, failed: 0}}));
+        trackFolderTaskJob('7');
+        await settle();
+
+        table('folder', ['/media/Show/Season 02']);
+        requestJson.mockResolvedValueOnce(answer({}, {active: false}));
+        noteFolderTaskJobProgress('7', {active: false});
+        await vi.advanceTimersByTimeAsync(2000);
+
+        table();
+        requestJson.mockResolvedValueOnce(answer({'/media/Show/Season 01': {total: 5, finished: 5, failed: 0}}, {active: false}));
+        renderFolderTaskTotals();
+        expect(badge('/media/Show/Season 01')).toBeNull();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(badge('/media/Show/Season 01')?.textContent).toContain('5 of 5');
+    });
+
     it('shows the newest run that holds a folder', async () => {
         table();
         requestJson.mockResolvedValueOnce(answer({'/media/Show/Season 01': {total: 1, finished: 1, failed: 0}}, {active: false}));

@@ -1391,6 +1391,9 @@ All notable changes to this project are documented here. The format follows
   and moved nothing. Each file now goes back to its folder with its subtitles, as the same file, with
   its File Added date, its MediaInfo, and its history. A file that was changed or replaced meanwhile
   stays where it is, and its row in the task monitor says why.
+- **Tasks — Undo Move of an import on Windows moves every file back.** It moved only the subtitles
+  back and left the videos and the images in the library, with no word of it in the task monitor. It
+  now moves every file back, also for an import that ran before this update.
 - **Media Table — The table stays where you left it when a task adds many files above it.** When an
   undo, an import, or a library scan added more than a few hundred files above the rows on the screen,
   the table showed other rows at the same scroll position. It now keeps the same rows on the screen.
