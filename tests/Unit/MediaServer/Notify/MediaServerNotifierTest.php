@@ -17,10 +17,12 @@ use App\Connections\Plex\Clients\PlexApiClient;
 use App\Connections\Plex\Notify\PlexNotifyClient;
 use App\Connections\Plex\Services\PlexSectionIndex;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\MediaServer\Notify\LibraryScanAnswer;
 use App\MediaServer\Notify\MediaServerNotifier;
 use App\MediaServer\Notify\MediaServerNotifyClients;
 use App\MediaServer\Notify\MediaServerUpdateType;
@@ -127,6 +129,78 @@ final class MediaServerNotifierTest extends TestCase
 
         self::assertSame(['C:/media/Show'], $notifier->rescanTitlesFor('jellyfin', ['C:/media/Show', '']));
         self::assertSame([], $notifier->rescanTitlesFor('missing', ['C:/media/Show']));
+    }
+
+    /**
+     * A title's folder that is another library's own folder on Jellyfin or Emby is asked for, because
+     * the notifier names it as the title's folder, whichever folder of the title changed. Before 818
+     * nothing was sent, and the follow-up read did not count the title as asked about.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('jellyfinAndEmby')]
+    public function testATitleFolderThatIsAnotherLibrarysOwnFolderIsAskedFor(string $type): void
+    {
+        [$notifier, , $server] = $this->notifier([$this->connection($type, $type)], new LibraryPath('C:/media', 'series', 1, null, false, [$type]), jellyfinFolders: ['/srv/media', '/srv/media/Show'], held: ['C:/media/Show' => 'series']);
+        $sent = [];
+        $server->method('notifyLibraryUpdates')->willReturnCallback(static function (string $baseUrl, string $token, array $updates) use (&$sent): Result {
+            $sent[] = array_column($updates, 'path');
+
+            return Result::success();
+        });
+
+        self::assertSame(['C:/media/Show'], $notifier->rescanTitlesFor($type, ['C:/media/Show']));
+        $notifier->afterInPlaceChange(['C:/media/Show/Season 01/S01E01.mkv']);
+
+        $whole = $type === 'emby' ? [['/srv/media', '/srv/media/Show']] : [];
+        self::assertSame([['/srv/media/Show'], ...$whole, ['/srv/media/Show/Season 01'], ...$whole], $sent);
+    }
+
+    /**
+     * Work that waits for a server to read a change is told for each title folder whether the server
+     * was asked, and why not, so it waits for nothing the server will never read.
+     */
+    public function testEachTitleIsAnsweredWhetherTheServerWasAskedToScanIt(): void
+    {
+        $shows = ['C:/media/Show' => 'series', 'C:/media/Alone' => 'series'];
+        $ask = function (array $connections, array $titles, array $folders = ['/srv/media'], ?Result $answer = null, ?LibraryPath $path = null, string $id = 'jellyfin') use ($shows): array {
+            [$notifier, $plex, $server] = $this->notifier($connections, $path ?? new LibraryPath('C:/media', 'series', 1, null, false, ['jellyfin', 'plex']), jellyfinFolders: $folders, held: $shows);
+            $plex->method('getSections')->willReturn(Result::successWithArray([['key' => '7', 'Location' => [['path' => '/srv/other']]]]));
+            $server->method('notifyLibraryUpdates')->willReturn($answer ?? Result::success());
+
+            return $notifier->askToScanTitles($id, $titles);
+        };
+        $jellyfin = $this->connection('jellyfin', 'jellyfin');
+        $show = ['C:/media/Show'];
+
+        self::assertSame(['C:/media/Show' => LibraryScanAnswer::Sent], $ask([$jellyfin], $show));
+        self::assertSame(['C:/media/Show' => LibraryScanAnswer::ScanRequestsOff], $ask([$this->connection('jellyfin', 'jellyfin', false)], $show));
+        self::assertSame(['C:/media/Show' => LibraryScanAnswer::ConnectionOff], $ask([], $show));
+        self::assertSame(['C:/media/Show' => LibraryScanAnswer::NotOnLibraryPath], $ask([$jellyfin], $show, path: new LibraryPath('C:/media', 'series', 1, null, false, ['plex'])));
+        self::assertSame(
+            ['C:/media/Show' => LibraryScanAnswer::Sent, 'C:/media/Alone' => LibraryScanAnswer::WholeLibrary],
+            $ask([$jellyfin], ['C:/media/Show', 'C:/media/Alone'], ['/srv/media/Alone']),
+        );
+        self::assertSame(['C:/media/Show' => LibraryScanAnswer::NoLibrary], $ask([$this->connection('plex', 'plex')], $show, id: 'plex'));
+        self::assertSame(['C:/media/Show' => LibraryScanAnswer::Refused], $ask([$jellyfin], $show, answer: Result::runtimeFailure('HTTP 500')->withFailureReason(ConnectionFailure::ServiceError)));
+        self::assertSame(['C:/media/Show' => LibraryScanAnswer::ServerAway], $ask([$jellyfin], $show, answer: Result::runtimeFailure('refused')->withFailureReason(ConnectionFailure::Refused)));
+        // A title that is new to the server is reached by the one library scan at the end of the run.
+        self::assertSame(['C:/media/New' => LibraryScanAnswer::Refused], $ask([$jellyfin], ['C:/media/New'], answer: Result::runtimeFailure('HTTP 500')));
+    }
+
+    /** A title folder that is no longer on the disk is no request, while its library's folder is there. */
+    public function testATitleFolderThatIsGoneIsNotAskedAbout(): void
+    {
+        $root = str_replace('\\', '/', $this->createTemporaryDirectory('gone-title'));
+        [$notifier, , $server] = $this->notifier([$this->connection('jellyfin', 'jellyfin')], new LibraryPath($root, 'series', 1, null, false, ['jellyfin']));
+        $server->expects(self::never())->method('notifyLibraryUpdates');
+
+        self::assertSame([$root . '/Show' => LibraryScanAnswer::FolderGone], $notifier->askToScanTitles('jellyfin', [$root . '/Show']));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function jellyfinAndEmby(): iterable
+    {
+        yield 'Jellyfin' => ['jellyfin'];
+        yield 'Emby' => ['emby'];
     }
 
     /**

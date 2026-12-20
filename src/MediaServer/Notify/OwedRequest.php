@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaServer\Notify;
 
+use App\Core\Models\Result;
 use Closure;
 
 /**
@@ -13,7 +14,7 @@ use Closure;
  */
 final readonly class OwedRequest
 {
-    /** @param Closure(): void $send */
+    /** @param Closure(): (Result<mixed>|null) $send */
     public function __construct(
         public string $server,
         public string $connectionId,

@@ -11,7 +11,8 @@ final readonly class WatchPutBackPart
      * @param list<string> $shown The files the server listed when the history was saved.
      * @param list<array{0: string, 1: string}> $moves Each rename's two paths, in their order.
      * @param bool $changed Whether the server was told something else that moves marks.
-     * @param list<string> $without The series of the save whose marks a later save holds, by the server's id.
+     * @param list<string> $without The series of the save that are put back, or whose marks a later save holds, by the server's id.
+     * @param bool $done Whether the save was put back, or given up, while another save of the run waits for its server.
      */
     public function __construct(
         public string $connectionKey,
@@ -20,12 +21,13 @@ final readonly class WatchPutBackPart
         public array $moves,
         public bool $changed = false,
         public array $without = [],
+        public bool $done = false,
     ) {}
 
-    /** Whether anything moved the marks the save holds. */
+    /** Whether anything moved the marks the save holds, and they are not put back yet. */
     public function owes(): bool
     {
-        return $this->changed || $this->moves !== [];
+        return !$this->done && ($this->changed || $this->moves !== []);
     }
 
     /** Where the file that was at a path when the history was saved is now. */

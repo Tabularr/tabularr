@@ -10,6 +10,7 @@ use App\Config\Model\PathMapper;
 use App\Config\Registry\LibraryRegistry;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionRunWatch;
@@ -22,6 +23,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
@@ -93,6 +95,21 @@ class MediaServerNotifier
 
     /** The path the first owed request is about, as the progress of the run's end names it. */
     private ?string $owedPath = null;
+
+    /**
+     * The requests of a run's end that a server did not take, by the server and the request's key,
+     * while {@see askToScanTitles()} reads them, and null otherwise.
+     *
+     * @var array<string, LibraryScanAnswer>|null
+     */
+    private ?array $endAnswers = null;
+
+    /**
+     * What came of the folder {@see askToScanTitles()} asks about, with the requests held for the run's end.
+     *
+     * @var array{answer: LibraryScanAnswer, held: list<string>}|null
+     */
+    private ?array $asked = null;
 
     public function __construct(
         private readonly Config $config,
@@ -202,8 +219,11 @@ class MediaServerNotifier
                 $beforeWaits(count($waiting), ConnectionTypes::find($type)->label ?? $type);
             }
             try {
-                $this->requestPacer->pace($request->server, $gapMs, static function () use ($ledger, $request): void {
-                    ($request->send)();
+                $this->requestPacer->pace($request->server, $gapMs, function () use ($ledger, $request): void {
+                    $answer = self::answerOf(($request->send)());
+                    if ($this->endAnswers !== null && $answer !== LibraryScanAnswer::Sent) {
+                        $this->endAnswers[$request->server . "\0" . $request->key] = $answer;
+                    }
                     $ledger?->sent($request->connectionId, $request->key);
                 });
             } catch (Throwable $e) {
@@ -510,6 +530,74 @@ class MediaServerNotifier
         }
 
         return $this->dispatch($events, MediaServerSender::FollowUpRead, onlyConnectionId: $connectionId) === [] ? [] : $asked;
+    }
+
+    /**
+     * Asks one connection for a library scan of each title folder, as {@see rescanTitlesFor()} does,
+     * and says for each folder what came of it, so work that waits for the server to read the titles
+     * waits only for what the server was asked. The folders are one run, so a library scan of a whole
+     * library that several of them need is sent once.
+     *
+     * @param list<string> $titlePaths
+     * @return array<string, LibraryScanAnswer> by title folder
+     */
+    public function askToScanTitles(string $connectionId, array $titlePaths): array
+    {
+        $connection = $this->connectionRegistry->getConnection($connectionId);
+        /** @var array<string, array{answer: LibraryScanAnswer, held: list<string>}> $asked */
+        $asked = [];
+        $this->endAnswers = [];
+        try {
+            $this->inRun(function () use ($connection, $connectionId, $titlePaths, &$asked): void {
+                foreach ($titlePaths as $path) {
+                    $directory = PathNormalizer::normalize($path);
+                    $this->asked = null;
+                    $left = match (true) {
+                        $connection === null || !$connection->isUsable()   => LibraryScanAnswer::ConnectionOff,
+                        !$connection->scanRequests->includesAppChanges()   => LibraryScanAnswer::ScanRequestsOff,
+                        $this->isGone($directory)                          => LibraryScanAnswer::FolderGone,
+                        default                                            => null,
+                    };
+                    if ($left === null) {
+                        $this->dispatch([['sourcePath' => $directory, 'directory' => $directory, 'type' => MediaServerUpdateType::Modified]], MediaServerSender::FollowUpRead, onlyConnectionId: $connectionId);
+                    }
+                    $asked[$path] = $this->asked ?? ['answer' => $left ?? LibraryScanAnswer::NotOnLibraryPath, 'held' => []];
+                }
+            });
+            $answers = [];
+            foreach ($asked as $path => $came) {
+                $answers[$path] = $came['answer'];
+                foreach ($came['answer'] === LibraryScanAnswer::Sent ? $came['held'] : [] as $key) {
+                    $answers[$path] = $this->endAnswer($key) ?? $answers[$path];
+                }
+            }
+
+            return $answers;
+        } finally {
+            $this->endAnswers = null;
+            $this->asked = null;
+        }
+    }
+
+    /** What a server answered to a request of the run's end when it did not take it, or null. */
+    private function endAnswer(string $key): ?LibraryScanAnswer
+    {
+        return $this->endAnswers[$key] ?? null;
+    }
+
+    /**
+     * What a server's answer to a request tells the work that waits for it.
+     *
+     * @param Result<mixed>|null $answer
+     */
+    private static function answerOf(?Result $answer): LibraryScanAnswer
+    {
+        if ($answer?->isFailure() !== true) {
+            return LibraryScanAnswer::Sent;
+        }
+        $failure = ConnectionFailure::of($answer);
+
+        return $failure !== null && !$failure->answered() ? LibraryScanAnswer::ServerAway : LibraryScanAnswer::Refused;
     }
 
     /**
@@ -1045,10 +1133,16 @@ class MediaServerNotifier
                 $directory = $asksForTitleFolders ? $titleFolder : $reached['directory'];
                 $isGone = $asksForTitleFolders && $titleIsAFile ? $this->isGone($titleFolder) : ($reached['gone'] ?? false);
                 $titleOf = $readsHeld ? $this->heldTitleFolderOf($reached) : false;
+                $holdingTitle = $readsHeld ? $this->titleFolderHolding($directory) : null;
+                $remoteTitles = $holdingTitle === null ? [] : $mapper->toRemoteCandidates($holdingTitle);
                 foreach ($mapper->toRemoteCandidates($directory) as $remoteDirectory) {
                     $key = $event['type']->value . "\0" . PathNormalizer::normalize($remoteDirectory);
                     $batches[$connection->id]['connection'] = $connection;
                     $batches[$connection->id]['updates'][$key] ??= ['path' => $remoteDirectory, 'type' => $event['type']];
+                    $remoteTitle = array_find($remoteTitles, static fn(string $title): bool => PathNormalizer::isUnderRemoteRoot(PathNormalizer::toUnix($remoteDirectory), PathNormalizer::toUnix($title)));
+                    if ($remoteTitle !== null) {
+                        $batches[$connection->id]['updates'][$key]['title'] = $remoteTitle;
+                    }
                     if (($event['arrived'] ?? false) === true) {
                         $batches[$connection->id]['updates'][$key]['arrived'] = true;
                     }
@@ -1235,19 +1329,29 @@ class MediaServerNotifier
      */
     private function titleFolderOf(string $directory): string
     {
+        return $this->titleFolderHolding($directory) ?? $directory;
+    }
+
+    /** The title folder a folder is or lies in, or null when it lies above one or is in no library. */
+    private function titleFolderHolding(string $directory): ?string
+    {
         $libraryPath = $this->libraryRegistry->findLibraryPathForPath($directory);
         if ($libraryPath === null) {
-            return $directory;
+            return null;
         }
         $root = PathNormalizer::normalize($libraryPath->path);
         $normalized = PathNormalizer::normalize($directory);
         if (!PathNormalizer::isAncestorOrEqualOnDisk($root, $normalized) || strlen($normalized) <= strlen(rtrim($root, '/'))) {
-            return $directory;
+            return null;
         }
         $components = array_values(array_filter(explode('/', substr($normalized, strlen(rtrim($root, '/')) + 1)), static fn(string $part): bool => $part !== ''));
         $count = $libraryPath->titleFolderLayout()->titleComponentCount($components);
 
-        return count($components) > $count ? rtrim($root, '/') . '/' . implode('/', array_slice($components, 0, $count)) : $directory;
+        return match (true) {
+            count($components) > $count   => rtrim($root, '/') . '/' . implode('/', array_slice($components, 0, $count)),
+            count($components) === $count => $directory,
+            default                       => null,
+        };
     }
 
     /**
@@ -1299,7 +1403,7 @@ class MediaServerNotifier
      * library scan of the whole library is held for the run's end instead, which a line says once.
      * Neither is ever a metadata refresh.
      *
-     * @return array<array-key, \Closure(): void>
+     * @return array<array-key, \Closure(): (Result<mixed>|null)>
      */
     private function keptToTheRun(Connection $connection, string $baseUrl, string $pacingKey, MediaServerNotifyClient $client, MediaServerRequests $built): array
     {
@@ -1360,11 +1464,22 @@ class MediaServerNotifier
         }
 
         if ($this->runWatch !== null && !$this->runWatch->mayAsk($connection->id)) {
+            $this->asked = ['answer' => LibraryScanAnswer::ServerAway, 'held' => []];
+
             return false;
         }
         $baseUrl = $this->connectionRegistry->buildConnectionBaseUrl($connection);
         $pacingKey = $keys->of($connection, $baseUrl);
         $built = $client->requests($connection, $baseUrl, $updates, $sender);
+        $this->asked = [
+            'answer' => match (true) {
+                $built->now !== [] || $built->atRunEnd !== [] => LibraryScanAnswer::Sent,
+                !$built->serverAnswered                       => LibraryScanAnswer::ServerAway,
+                $built->leftOut                               => LibraryScanAnswer::WholeLibrary,
+                default                                       => LibraryScanAnswer::NoLibrary,
+            },
+            'held' => array_map(static fn(int|string $key): string => $pacingKey . "\0" . $key, array_keys($built->atRunEnd)),
+        ];
         $requests = $built->now;
         if ($this->runIsOpen) {
             $requests = $this->keptToTheRun($connection, $baseUrl, $pacingKey, $client, $built);
@@ -1384,7 +1499,10 @@ class MediaServerNotifier
         $waited = 0;
         foreach ($requests as $key => $request) {
             $waited += $this->requestPacer->pace($pacingKey, $gapMs, function () use ($connection, $key, $request): void {
-                $request();
+                $answer = self::answerOf($request());
+                if ($this->asked !== null && $answer !== LibraryScanAnswer::Sent) {
+                    $this->asked['answer'] = $answer;
+                }
                 if (is_string($key)) {
                     $this->ledger?->sent($connection->id, $key);
                 }

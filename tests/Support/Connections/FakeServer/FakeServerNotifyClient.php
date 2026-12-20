@@ -46,8 +46,10 @@ final class FakeServerNotifyClient implements MediaServerNotifyClient
     {
         $requests = [];
         foreach ($updates as $update) {
-            $requests[] = function () use ($connection, $update): void {
+            $requests[] = function () use ($connection, $update): null {
                 $this->sent[] = ['connection' => $connection->id, 'path' => $update['path'], 'type' => $update['type']->value];
+
+                return null;
             };
         }
 

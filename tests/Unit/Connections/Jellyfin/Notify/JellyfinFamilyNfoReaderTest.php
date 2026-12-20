@@ -72,11 +72,31 @@ final class JellyfinFamilyNfoReaderTest extends TestCase
         self::assertCount(3, $sent, 'What was sent is not sent again.');
     }
 
+    /**
+     * A series folder that is another library's own folder is sent to both servers for the NFO files
+     * written beside its seasons, and Emby, which reads it in the inner library alone, is also sent one
+     * library scan of the library that holds the series after the run.
+     */
+    public function testASeriesFolderThatIsAnotherLibrarysOwnFolderReachesBothLibraries(): void
+    {
+        $title = new NfoReadTitle(5, MediaKind::Series, '/data/tv/Alone', ['/data/tv/Alone/tvshow.nfo'], [['library' => '1', 'id' => 'a1']]);
+        $modified = MediaServerUpdateType::Modified->value;
+        foreach (['jellyfin' => [], 'emby' => [[$modified . ' /data/tv']]] as $type => $after) {
+            $sent = [];
+            $reader = $this->reader($sent);
+            $connection = new Connection($type, $type, $type, true, $type, 8096, false, '', 'key', '');
+
+            self::assertSame(NfoReadAnswer::Asked, $reader->read($connection, 'http://server', $title)->getValue());
+            self::assertTrue($reader->afterLedger($connection, 'http://server')->isSuccess());
+            self::assertSame([[$modified . ' /data/tv/Alone'], ...$after], $sent);
+        }
+    }
+
     /** @param list<list<string>> $sent */
     private function reader(array &$sent): JellyfinFamilyNfoReader
     {
         $api = self::createStub(JellyfinFamilyApiClient::class);
-        $api->method('getLibraries')->willReturn(Result::successWithArray([['Name' => 'TV', 'Locations' => ['/data/tv']], ['Name' => 'Films', 'Locations' => ['/data/films']]]));
+        $api->method('getLibraries')->willReturn(Result::successWithArray([['Name' => 'TV', 'Locations' => ['/data/tv']], ['Name' => 'Films', 'Locations' => ['/data/films']], ['Name' => 'Alone', 'Locations' => ['/data/tv/Alone']]]));
         $api->method('notifyLibraryUpdates')->willReturnCallback(function (string $baseUrl, string $token, array $updates) use (&$sent): Result {
             /** @var list<array{path: string, type: MediaServerUpdateType}> $updates */
             $sent[] = array_map(static fn(array $update): string => $update['type']->value . ' ' . $update['path'], $updates);

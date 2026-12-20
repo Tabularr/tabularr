@@ -34,6 +34,13 @@ use App\MediaServer\Notify\MediaServerUpdateType;
  * of the whole library, once per run however many folders asked for it. A rescan a person asked for
  * is sent as it is.
  *
+ * Where the title's folder is another library's own folder, as a library over one series' folder
+ * beside the library over every series, Jellyfin reads the title in the library that holds it, and
+ * Emby reads every path at or below that folder in the inner library alone, so the library that holds
+ * the title is reached on Emby only through its whole library. Emby is sent the title's folder, and
+ * the one library scan of each library that holds it at the end of the run (Jellyfin 10.11.11 and
+ * Emby 4.9.5, 2026-12-20).
+ *
  * A move needs nothing more. Jellyfin reads the paths of one request as a set and ignores the
  * change kind, and an item's id is the hash of its path, so a moved title is a new item whose
  * subtitles are read afresh, in any order. Read in Jellyfin 10.11.11's source. Every request leaves
@@ -104,9 +111,12 @@ final readonly class JellyfinFamilyNotifyClient implements MediaServerNotifyClie
         $now = [];
         $atRunEnd = [];
         foreach ($updates as $update) {
-            $whole = $this->readsOneTitle($connection, $update) ? [] : self::librariesReaching($update['path'], $libraries->getValue());
+            $readsOneTitle = $this->readsOneTitle($connection, $update);
+            $whole = $readsOneTitle ? JellyfinFamilyMediaUpdates::librariesMissing($connection, $update['title'] ?? null, $libraries->getValue()) : self::librariesReaching($update, $libraries->getValue());
+            if ($readsOneTitle || $whole === []) {
+                $now[] = $update;
+            }
             if ($whole === []) {
-                $now[] = ['path' => $update['path'], 'type' => $update['type']];
                 continue;
             }
             foreach ($whole as $folders) {
@@ -114,7 +124,9 @@ final readonly class JellyfinFamilyNotifyClient implements MediaServerNotifyClie
                 $atRunEnd[$key] ??= $this->wholeLibrary($connection, $baseUrl, $folders);
             }
             $this->logger?->verbose(sprintf(
-                '%s reads %s only through its whole library, so it is sent one library scan of that library once the run is over.',
+                $readsOneTitle
+                    ? '%s reads %s in the library over that title\'s own folder alone, so it is also sent one library scan of each whole library that holds the title once the run is over.'
+                    : '%s reads %s only through its whole library, so it is sent one library scan of that library once the run is over.',
                 LogText::name($connection->name),
                 LogText::path($update['path']),
             ), LogCategory::forClass(self::class));
@@ -123,13 +135,13 @@ final readonly class JellyfinFamilyNotifyClient implements MediaServerNotifyClie
         // The guard leaves out a path that is or holds a library's folder, which it reads before the
         // request is built, so a path it leaves out is no request and the work that asked does not
         // count it as sent.
-        $kept = $this->mediaUpdates->kept($connection, $baseUrl, $now, $sender)->log($this->resultHandler, __METHOD__);
+        $kept = $this->mediaUpdates->kept($connection, $baseUrl, self::plain($now), $sender)->log($this->resultHandler, __METHOD__);
         if ($kept->isFailure()) {
             return new MediaServerRequests([], $atRunEnd, false);
         }
-        $now = $kept->getValue();
+        $sent = $kept->getValue();
 
-        return new MediaServerRequests($now === [] ? [] : [$this->batch($connection, $baseUrl, $now, $sender)], $atRunEnd);
+        return new MediaServerRequests($sent === [] ? [] : [$this->batch($connection, $baseUrl, $sent, $sender)], $atRunEnd, leftOut: count($sent) < count($now));
     }
 
     /**
@@ -147,22 +159,24 @@ final readonly class JellyfinFamilyNotifyClient implements MediaServerNotifyClie
 
     /**
      * The folders of each library the path reaches through its whole library: every library whose own
-     * folder the path is, or else the library that holds the path. A library whose folder lies inside
-     * the path is none of them, because the change lies in the library that holds that folder, as a
-     * series folder renamed in a library's folder lies outside a library over another series' season
-     * folder.
+     * folder the path is, with every library that holds it where the path is a title's folder, or
+     * else the library that holds the path. A library whose folder lies inside the path is none of
+     * them, because the change lies in the library that holds that folder, as a series folder renamed
+     * in a library's folder lies outside a library over another series' season folder.
      *
+     * @param MediaServerUpdate $update
      * @param list<non-empty-list<string>> $libraries
      * @return list<non-empty-list<string>>
      */
-    private static function librariesReaching(string $path, array $libraries): array
+    private static function librariesReaching(array $update, array $libraries): array
     {
+        $path = $update['path'];
         $at = array_values(array_filter($libraries, static fn(array $folders): bool => array_any(
             $folders,
             static fn(string $folder): bool => LibraryFolderGuard::isFolder($path, $folder),
         )));
         if ($at !== []) {
-            return $at;
+            return isset($update['title']) && LibraryFolderGuard::isFolder($path, $update['title']) ? [...$at, ...JellyfinFamilyMediaUpdates::librariesHolding($path, $libraries)] : $at;
         }
         $asked = PathNormalizer::toUnix(rtrim($path, '/\\'));
         $holding = array_find($libraries, static fn(array $folders): bool => array_any(
@@ -175,23 +189,23 @@ final readonly class JellyfinFamilyNotifyClient implements MediaServerNotifyClie
 
     /**
      * @param list<MediaServerUpdate> $updates
-     * @return list<array{path: string, type: MediaServerUpdateType}>
+     * @return list<array{path: string, type: MediaServerUpdateType, title?: string}>
      */
     private static function plain(array $updates): array
     {
-        return array_map(static fn(array $update): array => ['path' => $update['path'], 'type' => $update['type']], $updates);
+        return array_map(static fn(array $update): array => array_intersect_key($update, ['path' => true, 'type' => true, 'title' => true]), $updates);
     }
 
     /**
      * The one request of the batch for the folders the server reads alone.
      *
-     * @param list<array{path: string, type: MediaServerUpdateType}> $updates
-     * @return \Closure(): void
+     * @param list<array{path: string, type: MediaServerUpdateType, title?: string}> $updates
+     * @return \Closure(): Result<null>
      */
     private function batch(Connection $connection, string $baseUrl, array $updates, MediaServerSender $sender): \Closure
     {
-        return function () use ($baseUrl, $connection, $updates, $sender): void {
-            $this->tell($connection, $this->mediaUpdates->send($connection, $baseUrl, $updates, $sender)->log($this->resultHandler, __METHOD__));
+        return function () use ($baseUrl, $connection, $updates, $sender): Result {
+            return $this->tell($connection, $this->mediaUpdates->send($connection, $baseUrl, $updates, $sender)->log($this->resultHandler, __METHOD__));
         };
     }
 
@@ -199,21 +213,26 @@ final readonly class JellyfinFamilyNotifyClient implements MediaServerNotifyClie
      * The library scan of one whole library, held for the end of a run.
      *
      * @param non-empty-list<string> $folders
-     * @return \Closure(): void
+     * @return \Closure(): Result<null>
      */
     private function wholeLibrary(Connection $connection, string $baseUrl, array $folders): \Closure
     {
-        return function () use ($baseUrl, $connection, $folders): void {
-            $this->tell($connection, $this->mediaUpdates->sendWholeLibrary($connection, $baseUrl, $folders)->log($this->resultHandler, __METHOD__));
+        return function () use ($baseUrl, $connection, $folders): Result {
+            return $this->tell($connection, $this->mediaUpdates->sendWholeLibrary($connection, $baseUrl, $folders)->log($this->resultHandler, __METHOD__));
         };
     }
 
-    /** @param Result<null> $told */
-    private function tell(Connection $connection, Result $told): void
+    /**
+     * @param Result<null> $told
+     * @return Result<null>
+     */
+    private function tell(Connection $connection, Result $told): Result
     {
         $failure = ConnectionFailure::of($told);
         if ($told->isFailure() && $failure !== null) {
             $this->runWatch?->failed($connection->id, $failure);
         }
+
+        return $told;
     }
 }
