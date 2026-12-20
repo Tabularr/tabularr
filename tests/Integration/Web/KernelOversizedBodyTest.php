@@ -122,11 +122,17 @@ final class KernelOversizedBodyTest extends TestCase
     /**
      * The blocks that a very large request emptied go back to the operating system once it is
      * answered, because a web worker never ends its script, which is when PHP gives them back itself.
+     *
+     * The worker has answered a request before, as a started worker has built its router, because the
+     * router and every controller it builds take about 45 MB, and built inside the emptied blocks they
+     * keep a share of them that changes with how the heap happens to lie.
      */
     public function testTheHeapAVeryLargeRequestFreedIsGivenBack(): void
     {
         $kernel = $this->boot();
         $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+        $health = static fn(): Request => Request::fromInputs(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/api/health'], [], [], ['Accept' => 'application/json'], static fn(): string => '');
+        $kernel->handle($health());
         $plan = [];
         for ($i = 0; $i < 100_000; $i++) {
             $plan[] = str_repeat('p', 1_000) . $i;
@@ -134,7 +140,7 @@ final class KernelOversizedBodyTest extends TestCase
         unset($plan);
         self::assertGreaterThan(FreedHeap::WORTH_GIVING_BACK_BYTES, memory_get_usage(true) - memory_get_usage(), 'PHP holds the emptied blocks.');
 
-        $kernel->handle(Request::fromInputs(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/api/health'], [], [], ['Accept' => 'application/json'], static fn(): string => ''));
+        $kernel->handle($health());
 
         self::assertLessThan(FreedHeap::WORTH_GIVING_BACK_BYTES, memory_get_usage(true) - memory_get_usage());
     }
