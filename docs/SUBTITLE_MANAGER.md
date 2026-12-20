@@ -1464,7 +1464,10 @@ MediaInfo, and with `TaskSubtitleTiming` to say whether the task cut the video. 
 snapshot, which is when MediaInfo History keeps none, the old tracks are unknown.
 
 `EmbeddedTrackLineage` pairs each new track with the old track it holds: by UID, then by the same
-content, then by the same name, then by the same language at the same place. Line counts and
+content in the same language, then by the same name, then by the same content in another language,
+because Edit Tracks may relabel a track, then by the same language at the same place. Two
+translations of one subtitle often have the same number of lines, so the content in another
+language comes after the name. Line counts and
 durations are compared only when both tracks hold a line count, because ffmpeg writes no count
 into a Matroska track and measures a duration from the start of the file, while mkvmerge writes
 the count and measures from the first cue. `EmbeddedTrackCarry` then gives each new track its

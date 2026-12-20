@@ -591,4 +591,38 @@ class LiveFileSnapshotRepository
         }, 'markMissingLivePathsDeleted');
     }
 
+    /**
+     * Which of the files a scan marked missing at exactly `$markedAt` gave way to another video of their
+     * media item, as after an upgrade by Sonarr or Radarr, which puts the new file beside the old one
+     * under another name and removes the old one.
+     *
+     * @return Result<list<int>>
+     */
+    public function missingButReplaced(string $markedAt): Result
+    {
+        // Two files of one item that went at one time are few, and a share that is gone leaves no live one.
+        $read = $this->sqliteStatementRunner->fetchAll(
+            'SELECT /* bulk-read-allow */ gone.id, gone.file_path, gone.deleted_at, live.file_path AS live_path, live.created_at AS live_created_at
+               FROM media_files gone
+               JOIN media_files live ON live.media_item_id = gone.media_item_id AND live.deleted_at IS NULL
+              WHERE gone.deleted_at = :at AND gone.deleted_reason = :missing AND gone.media_item_id > 0
+                AND EXISTS (SELECT 1 FROM mediainfo_general_tracks tracks WHERE tracks.media_file_id = gone.id)',
+            [':at' => [$markedAt, SQLITE3_TEXT], ':missing' => [DeleteReason::MISSING, SQLITE3_TEXT]],
+            'missingButReplaced',
+            LogCategory::forClass(self::class),
+        );
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $replaced = [];
+        foreach ($read->getValue() as $row) {
+            $path = RowCast::string($row['file_path']);
+            if (LiveFileFinder::canReplace(['deleted_at' => RowCast::string($row['deleted_at'])], ['file_path' => RowCast::string($row['live_path']), 'created_at' => RowCast::string($row['live_created_at'])], $path)) {
+                $replaced[RowCast::int($row['id'])] = true;
+            }
+        }
+
+        return Result::successWithArray(array_keys($replaced), 'Read the missing files another one replaced.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
 }
