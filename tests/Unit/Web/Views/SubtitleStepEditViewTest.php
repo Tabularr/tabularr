@@ -93,12 +93,13 @@ final class SubtitleStepEditViewTest extends TestCase
 
     public function testATipSaysHowTheArrowKeysChangeATimeUntilAPersonHidesIt(): void
     {
-        $tip = new \DOMXPath($this->document($this->render('external:41:/tv/Show/Show S01E01.en.srt')));
-        $found = $tip->query('//*[@data-edit-wave]/following-sibling::*[contains(@class, "callout--guide")]');
-        self::assertNotFalse($found);
+        $xpath = new \DOMXPath($this->document($this->render('external:41:/tv/Show/Show S01E01.en.srt')));
+        $guide = '//*[@data-edit-wave]/following-sibling::*[contains(@class, "callout--guide")]';
 
-        self::assertStringContainsString("In a cue's start or end, the up and down arrow keys change the part of the time the cursor is on by 1, or by 10 while you hold Shift.", str_replace("\u{a0}", ' ', (string) $found->item(0)?->textContent));
-        self::assertSame(1, $tip->query('//*[contains(@class, "callout--guide")]//*[@data-action="tip.hide"][@data-notice-key="help.subtitles.edit-times"]')->length);
+        $text = $xpath->evaluate('string(' . $guide . ')');
+        self::assertIsString($text);
+        self::assertStringContainsString("In a cue's start or end, the up and down arrow keys change the part of the time the cursor is on by 1, or by 10 while you hold Shift.", str_replace("\u{a0}", ' ', $text));
+        self::assertSame(1.0, $xpath->evaluate('count(' . $guide . '//*[@data-action="tip.hide"][@data-notice-key="help.subtitles.edit-times"])'));
     }
 
     /** What a person types in a row, in Find, or in Shift while the server draws the step again stays. */
