@@ -91,12 +91,12 @@ final class CommandRunnerDataOutputTest extends TestCase
     {
         $runner = $this->runner();
 
-        $ran = $this->start($runner, $entryPoint, $this->command("P\x00" . self::MARK, 'said on stderr', 3, 'my-tool'));
+        $ran = $this->start($runner, $entryPoint, $this->command("\x89P\x00\x01" . self::MARK, 'said on stderr', 3, 'my-tool'));
 
         self::assertTrue($ran->isFailure());
         self::assertStringEndsWith('failed with exit code 3: said on stderr', $ran->getMessage());
         self::assertStringNotContainsString(self::MARK, $this->log());
-        self::assertStringContainsString('ended with exit code 3 after it wrote 11 bytes of data', $this->log());
+        self::assertStringContainsString('ended with exit code 3 after it wrote 13 bytes of data', $this->log());
     }
 
     /** A command ended for writing too much quotes the start of its output, which is data as well. */
@@ -106,10 +106,36 @@ final class CommandRunnerDataOutputTest extends TestCase
     {
         $runner = $this->runner();
 
-        $ran = $this->start($runner, $entryPoint, $this->command("P\x00" . str_repeat(self::MARK, 1000), '', 0, 'my-tool'), 1000);
+        $ran = $this->start($runner, $entryPoint, $this->command(str_repeat("\x89P\x00\x01" . self::MARK, 1000), '', 0, 'my-tool'), 1000);
 
         self::assertTrue($ran->isFailure());
         self::assertStringNotContainsString(self::MARK, $this->log());
+    }
+
+    /** Tesseract prints the text of a subtitle's pictures, so a read that fails partway quotes none of it. */
+    #[DataProvider('entryPoints')]
+    public function testTheTextReadFromASubtitlesPicturesStaysOut(string $entryPoint): void
+    {
+        $runner = $this->runner();
+
+        $ran = $this->start($runner, $entryPoint, $this->command('He said an error ' . self::MARK, 'Error, could not read 012.pgm', 1, 'tesseract')->with('stdout', '-l', 'eng'));
+
+        self::assertSame('tesseract failed with exit code 1: Error, could not read 012.pgm', $ran->getMessage());
+        self::assertStringNotContainsString(self::MARK, $this->log());
+    }
+
+    /** A script task's program that rings the bell, or writes UTF-16 as some of Windows' own do, keeps its words. */
+    #[DataProvider('entryPoints')]
+    public function testTextWithAControlCharacterOrInUtf16KeepsItsWords(string $entryPoint): void
+    {
+        $belled = $this->start($this->runner(), $entryPoint, $this->command("Copied 3 files.\x07\nThe disk is full, error 112.\n", '', 1, 'my-tool'));
+        self::assertStringContainsString('The disk is full, error 112.', $belled->getMessage());
+
+        $wide = mb_convert_encoding("There is no distribution with the supplied name.\r\nError code: 4\r\n", 'UTF-16LE', 'UTF-8');
+        $ran = $this->start($this->runner(), $entryPoint, $this->command($wide, '', 1, 'my-tool'));
+        self::assertStringEndsWith("failed with exit code 1: Error code: 4", $ran->getMessage());
+        self::assertStringContainsString('There is no distribution with the supplied name.', $this->log());
+        self::assertStringNotContainsString('bytes of data', $this->log());
     }
 
     #[DataProvider('entryPoints')]

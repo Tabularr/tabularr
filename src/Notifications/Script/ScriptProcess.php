@@ -13,6 +13,7 @@ use App\Core\Platform\HostPlatform;
 use App\Core\Process\CommandLine;
 use App\Core\Process\PosixStop;
 use App\Core\Process\ProcessEnvironment;
+use App\Core\Process\ToolDataOutput;
 use App\Core\Process\ToolOutputExcerpt;
 use App\Core\Process\WindowsProcessTree;
 use App\Core\Utils\MonotonicClock;
@@ -176,7 +177,10 @@ final class ScriptProcess
         );
     }
 
-    /** The last {@see TAIL_BYTES} of a stream file as valid UTF-8, or '' when it cannot be read. */
+    /**
+     * The last {@see TAIL_BYTES} of a stream file as valid UTF-8, or '' when it cannot be read or
+     * holds data, such as a picture, which no notification's message quotes.
+     */
     private static function tail(string $path): string
     {
         $handle = @fopen($path, 'rb');
@@ -191,7 +195,7 @@ final class ScriptProcess
         fclose($handle);
 
         // A cut through a character, or a script's own bytes, would break the JSON the log is.
-        return VisibleText::validUtf8($tail);
+        return VisibleText::validUtf8(ToolDataOutput::text($tail) ?? '');
     }
 
     /** Deletes a stream file, waiting a moment for a tree Windows is still ending. */

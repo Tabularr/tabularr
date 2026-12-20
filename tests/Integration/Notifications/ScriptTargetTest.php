@@ -107,6 +107,20 @@ final class ScriptTargetTest extends ControllerDatabaseTest
         self::assertStringContainsString('the disk is full', (string) $row->lastError);
     }
 
+    /** A script that prints a picture and then fails puts no part of it in the delivery's message. */
+    public function testAFailedScriptsDataIsNotQuoted(): void
+    {
+        file_put_contents($this->folder . '/cover.bin', str_repeat("\x89PNG\x00\x01error in RAW-PICTURE\n", 50));
+        $name = HostScript::write($this->folder, 'prints', "type \"%~dp0cover.bin\"\necho error: the disk is full 1>&2\nexit /b 3", "cat \"\$(dirname \"\$0\")/cover.bin\"\necho 'error: the disk is full' >&2\nexit 3");
+        $delivery = $this->queue($this->script('Printing', $name), '{"id":"x","type":"test","message":"m"}');
+
+        $this->send();
+
+        $said = (string) $this->row($delivery)->lastError;
+        self::assertStringContainsString('the disk is full', $said);
+        self::assertStringNotContainsString('RAW-PICTURE', $said);
+    }
+
     public function testARunPastItsTimeLimitIsEndedAndCountsAsFailed(): void
     {
         $name = HostScript::write($this->folder, 'hangs', "ping -n 30 127.0.0.1 >NUL\nexit /b 0", "sleep 30\nexit 0");

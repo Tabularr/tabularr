@@ -590,7 +590,8 @@ class CommandRunner
     /**
      * Logs what a command wrote, at debug level. Output that {@see ToolDataOutput} calls data is
      * left out, because it helps nobody find a fault and pushes the lines that do out of the log.
-     * The log says how many bytes there were and how the command ended, and keeps its stderr.
+     * The log says how many bytes there were and how the command ended, and keeps its stderr, and
+     * text in UTF-16 is logged as the words a person reads.
      */
     private function logOutput(CommandLine $command, string $ending): void
     {
@@ -601,7 +602,7 @@ class CommandRunner
                 . $this->stdoutBytes . ' bytes of data to its output, which the log leaves out.',
             );
         }
-        $text = $isData ? $this->stderr : $this->output;
+        $text = $isData ? (ToolDataOutput::text($this->stderr) ?? '') : $this->quotableOutput($command);
         if (!$isData || $text !== '') {
             $this->logger->debug('');
             $this->logger->debug('INFO OUTPUT:');
@@ -626,7 +627,20 @@ class CommandRunner
     /** What a message may quote of the last command's output, which is never a file's own content. */
     private function quotableOutput(CommandLine $command): string
     {
-        return !$this->neverSpawned && $this->wroteContent($command) ? $this->stderr : $this->output;
+        if ($this->neverSpawned) {
+            return $this->output;
+        }
+        $said = ToolDataOutput::text($this->stderr) ?? '';
+        if ($this->wroteContent($command)) {
+            return $said;
+        }
+        if ($this->outputLimitReached) {
+            return ToolDataOutput::text($this->output) ?? $said;
+        }
+        $printed = ToolDataOutput::text($this->stdout) ?? '';
+
+        // Where both are text as they came, the two are quoted as they were captured together.
+        return $printed === $this->stdout && $said === $this->stderr ? $this->output : trim($printed . "\n" . $said);
     }
 
     /** A command ended for writing too much keeps the start of its stdout in {@see output()} alone. */
