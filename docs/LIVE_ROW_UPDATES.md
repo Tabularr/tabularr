@@ -12,7 +12,6 @@ covers:
   - web/assets/js/app/selection-band.js
   - web/assets/js/app/grid-pending.js
   - web/assets/js/app/grid-removal.js
-  - web/assets/js/app/row-hand.js
   - web/assets/js/app/row-status.js
   - web/assets/js/app/row-focus.js
   - web/assets/js/app/folder-task-totals.js

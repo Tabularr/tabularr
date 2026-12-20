@@ -15,8 +15,7 @@ import {requestJson} from "app/json-request";
 import {extractErrorMessage, NOT_REACHED} from "app/core";
 import {updatePanelLayout} from "app/panel-layout";
 import {collectFilterParams} from "app/presets";
-import {clearRowFocusKey, focusRowKey, getFocusedKey} from "app/row-focus";
-import {installRowHand, whileRangeLoads} from "app/row-hand";
+import {clearRowFocusKey, focusRowKey, getFocusedKey, installRowHand, whileRangeLoads} from "app/row-focus";
 import {clearChecksForPlainClick, nextRangeRequest, rangeRequestCurrent} from "app/row-selection";
 import {
     applyModelToDom,

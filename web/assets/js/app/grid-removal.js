@@ -8,8 +8,7 @@
  * context menu of a row that is going stands open, the change waits until that ends.
  */
 
-import {focusRowKey, getFocusedKey} from "app/row-focus";
-import {handIsOnRows} from "app/row-hand";
+import {focusRowKey, getFocusedKey, handIsOnRows} from "app/row-focus";
 import {toForwardSlashes} from "app/client-paths";
 import {requestJson} from "app/json-request";
 

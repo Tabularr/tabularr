@@ -1381,7 +1381,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Media Table — A folder that a task emptied leaves the table when the task ends.** After Move Files
+- **UI — A folder that a task emptied leaves the table when the task ends.** After Move Files
   took every file of a folder to a place outside your libraries, the open Media Table kept listing the
   folder with "Move Files 10 of 10" until the page was read again. The folder now goes once the task
   has ended, in Folder View, Tree View, and Posters View, and so does one that Move to Trash, a
@@ -1395,7 +1395,7 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — Undo Move of an import on Windows moves every file back.** It moved only the subtitles
   back and left the videos and the images in the library, with no word of it in the task monitor. It
   now moves every file back, also for an import that ran before this update.
-- **Media Table — The table stays where you left it when a task adds many files above it.** When an
+- **UI — The table stays where you left it when a task adds many files above it.** When an
   undo, an import, or a library scan added more than a few hundred files above the rows on the screen,
   the table showed other rows at the same scroll position. It now keeps the same rows on the screen.
 - **Library — A title whose files left every library and came back opens the right folder again.**

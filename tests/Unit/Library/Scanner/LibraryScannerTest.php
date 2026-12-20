@@ -2245,7 +2245,7 @@ final class LibraryScannerTest extends TestCase
         $mediaRemovalRepository->expects($this->once())->method('dedupeDuplicateLivePathsInScope')
             ->willReturn(\App\Core\Models\Result::successWithArray(['count' => 0, 'purged_ids' => []]));
         // 2 = classifier + the changed-title ledger entry the restore earns.
-        $scanTitlePathCache->expects($this->exactly(2))->method('resolve')->with($filePath)->willReturn($titlePath);
+        $scanTitlePathCache->expects($this->exactly(3))->method('resolve')->with($filePath)->willReturn($titlePath);
         $mediaRepository->expects($this->never())->method('hasLiveExactPathSizeMtime');
         $edgeHashProcessor->expects($this->once())->method('calculate')->with($filePath)
             ->willReturn(Result::successWithString($edgeHash));

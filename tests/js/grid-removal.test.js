@@ -12,7 +12,7 @@ vi.mock("app/json-request", () => ({requestJson: vi.fn()}));
 
 const {requestJson} = await import("app/json-request");
 const {focusRowKey, getFocusedKey} = await import("app/row-focus");
-const {installRowHand} = await import("app/row-hand");
+const {installRowHand} = await import("app/row-focus");
 const {foldersAndAbove, holdFocus, removeRows} = await import("../../web/assets/js/app/grid-removal.js");
 
 /** @param {number} id @param {string} folder */
