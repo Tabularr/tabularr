@@ -1782,6 +1782,66 @@ class MediaIdentityRepository
     }
 
     /**
+     * The line the versions of line `$fromLineId` of a merged title join at `$place` of the title that is
+     * kept. A file that was copied into the kept title and then deleted has a line there already, which
+     * holds its copy, and its versions join that one. Any other gets a new line, because a copy of the
+     * episode with other bytes is another physical file. A side file's versions always do.
+     *
+     * @return Result<int>
+     */
+    public function lineForMergedVersions(FilePlace $place, int $fromLineId, string $now): Result
+    {
+        if (!$place->isSideFile && $place->identified) {
+            $lines = $this->linesAt($place);
+            $copy = $lines->isFailure() ? $lines : $this->lineOfItsMovedFile($fromLineId, $lines->getValue());
+            if ($copy->isFailure() || $copy->getValue() !== null) {
+                return $copy->isFailure() ? Result::databaseFailure($copy->getMessage()) : Result::successWithInt((int) $copy->getValue());
+            }
+        }
+
+        return $this->lineOf($place, $now, startsLine: true);
+    }
+
+    /**
+     * The one of the lines `$lineIds` that holds the file of line `$fromItemId` after it was copied, or null.
+     * That is a line holding a live media file with the edge hash and the size of the newest media
+     * file of `$fromItemId`, while `$fromItemId` holds no live media file itself, as when Sonarr moves a
+     * series to another disk by copying each file and then deleting it. The bytes decide
+     * it, so a copy of the episode with other bytes never takes the line.
+     *
+     * @param list<int> $lineIds
+     * @return Result<int|null>
+     */
+    private function lineOfItsMovedFile(int $fromItemId, array $lineIds): Result
+    {
+        if ($lineIds === []) {
+            return Result::successWithNullableInt(null);
+        }
+        $lines = SqlBoundValues::of($lineIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $found = $this->sqliteStatementRunner->fetchScalarInt(
+            'SELECT COALESCE((SELECT f.media_item_id
+                FROM (SELECT edge_hash, file_size FROM media_files
+                       WHERE media_item_id = :from AND deleted_at IS NOT NULL AND edge_hash IS NOT NULL
+                         AND (file_extension = \'\' OR lower(file_extension) IN (SELECT value FROM json_each(:media_extensions)))
+                       ORDER BY id DESC LIMIT 1) gone
+                JOIN media_files f ON f.edge_hash = gone.edge_hash AND f.file_size = gone.file_size AND f.deleted_at IS NULL
+               WHERE f.media_item_id IN (' . $lines->sql . ')
+                 AND NOT EXISTS (SELECT 1 FROM media_files own
+                                  WHERE own.media_item_id = :from AND own.deleted_at IS NULL
+                                    AND (own.file_extension = \'\' OR lower(own.file_extension) IN (SELECT value FROM json_each(:media_extensions))))
+               ORDER BY f.id LIMIT 1), 0)',
+            [...$lines->bindings, ':from' => [$fromItemId, SQLITE3_INTEGER], ':media_extensions' => [(string) Json::encodeValue(FileTypeService::primaryMediaExtensions()), SQLITE3_TEXT]],
+            'lineOfItsMovedFile',
+            LogCategory::forClass(self::class),
+        );
+        if ($found->isFailure()) {
+            return Result::databaseFailure($found->getMessage());
+        }
+
+        return Result::successWithNullableInt($found->getValue() > 0 ? $found->getValue() : null);
+    }
+
+    /**
      * The line of file row `$fileId`, live or removed, or null where the row has none or its line is of
      * the other kind.
      *
@@ -2151,8 +2211,7 @@ class MediaIdentityRepository
             LogCategory::forClass(self::class),
         );
         $rows = $checks->isFailure() ? $checks : $this->sqliteStatementRunner->fetchAll(
-            /* bulk-read-allow: the versions of one file */
-            'SELECT f.id, f.file_path, f.id IN (SELECT value FROM json_each(:ids)) AS goes FROM media_files f WHERE f.media_item_id = :from',
+            'SELECT /* bulk-read-allow: the versions of one file */ f.id, f.file_path, f.id IN (SELECT value FROM json_each(:ids)) AS goes FROM media_files f WHERE f.media_item_id = :from',
             [':from' => $from, ':ids' => $ids],
             'moveRows files',
             LogCategory::forClass(self::class),

@@ -142,7 +142,7 @@ final class MediaItemIdentityResolverTest extends TestCase
         $optionsFactory = self::createStub(LibraryOptionsFactory::class);
         $optionsFactory->method('create')->willReturn(new LibraryScanOptions(self::PATTERN));
 
-        return new MediaItemIdentityResolver($identity, $mediaTypeClassifier, new MediaKindEntryParsers(new SeriesEntryParser($parserFactory, $optionsFactory, self::createStub(\App\Config\Registry\LibraryRegistry::class), self::createStub(\App\Library\Paths\TitlePathResolver::class), $logger)), new FilmFileRoleParser(), new \App\Library\Identity\FilmPartStacks($identity, new FilmFileRoleParser(), new \App\Library\Scanner\MediaPartParser(), $logger), new \App\Library\Identity\EntryPartStacks($identity, new \App\Library\Scanner\MediaPartParser(), $logger), $logger);
+        return new MediaItemIdentityResolver($identity, $mediaTypeClassifier, new MediaKindEntryParsers(new SeriesEntryParser($parserFactory, $optionsFactory, self::createStub(\App\Config\Registry\LibraryRegistry::class), self::createStub(\App\Library\Paths\TitlePathResolver::class), $logger)), new FilmFileRoleParser(), new \App\Library\Identity\FilmPartStacks($identity, new FilmFileRoleParser(), new \App\Library\Scanner\MediaPartParser(), new \App\Library\Identity\PartsReadAgain($identity, new \App\Library\Scanner\MediaPartParser(), $logger), $logger), new \App\Library\Identity\EntryPartStacks($identity, new \App\Library\Scanner\MediaPartParser(), new \App\Library\Identity\PartsReadAgain($identity, new \App\Library\Scanner\MediaPartParser(), $logger), $logger), $logger);
     }
 
     /**

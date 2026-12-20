@@ -6,7 +6,6 @@ namespace App\Library\Identity;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
-use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
@@ -455,14 +454,13 @@ class TitleMerge
     }
 
     /**
-     * The kept title's item for what an item of the merged title holds. A line of a film or of
-     * episodes is one file's versions, so it gets a new line on the kept title, linked to the kept
-     * title's episodes, and joins a line of the kept title only where that line holds the same file
-     * moved there, by its bytes, as a renamed title folder that a scan read as a new title does. A
-     * line of an extra gets a new line of the kept title's extra of the same key, which it joins the
-     * same way, and an unidentified file keeps the rules a scan resolves a file with. A side file's
-     * line gets a new side file's line that names the kept title's line of its video, which the
-     * videos, read first, already have in `$targets`, or else links what its line linked.
+     * The kept title's line for what a line of the merged title holds, at the same episodes, part, or
+     * extra of the kept title, as {@see MediaIdentityRepository::lineForMergedVersions()} says. A side
+     * file's line names the kept title's line of its video, which the videos, read first, already have
+     * in `$targets`, or else links what its line linked.
+     *
+     * A move that a library scan found took its lines to the kept title by itself, so what a merge finds
+     * are files that were copied and then deleted, and files that were gone before the move.
      *
      * @param array{id: int, kind: string, part: int, extraKey: ?string, video: ?int, film: bool, entries: list<array{volume: ?int, edition: string, entry: int}>} $item
      * @param array<int, int> $targets The kept title's line of each line of the merged title moved so far.
@@ -479,29 +477,22 @@ class TitleMerge
             }
             $entryIds[] = $entryId;
         }
-        if ($item['kind'] === MediaItemKind::COMPANION) {
+        $place = match (true) {
+            $item['kind'] === MediaItemKind::COMPANION => null,
+            $item['kind'] === MediaItemKind::EXTRA && $item['extraKey'] !== null => FilePlace::extra($titleId, $item['extraKey']),
+            $entryIds !== [] => FilePlace::entries($titleId, $entryIds, $item['part']),
+            $item['film'] => FilePlace::film($titleId, $item['part']),
+            default => FilePlace::unidentified($titleId, $item['part']),
+        };
+        if ($place === null) {
             $video = $item['video'] === null ? null : ($targets[$item['video']] ?? null);
             $extra = $video === null && $item['extraKey'] !== null ? $this->identity->findExtraForCompanion($titleId, $item['extraKey']) : Result::successWithNullableInt(null);
             if ($extra->isFailure()) {
                 return $extra;
             }
-
-            return $this->identity->lineForSideFile($titleId, $item['part'], $video, $video === null ? $entryIds : [], $extra->getValue(), $now);
-        }
-        if ($item['kind'] === MediaItemKind::EXTRA && $item['extraKey'] !== null) {
-            return $this->identity->newLineForExtra($titleId, $item['extraKey'], $now, $item['id']);
-        }
-        if ($entryIds !== []) {
-            return $this->identity->newLineForEntries($titleId, $entryIds, $item['part'], $now, $item['id']);
-        }
-        if ($item['film']) {
-            return $this->identity->newLineForTitle($titleId, $item['part'], $now, $item['id']);
+            $place = $video === null ? FilePlace::sideFile($titleId, $entryIds, $item['part'], $extra->getValue()) : FilePlace::besideVideo($titleId, $video);
         }
 
-        $created = $this->identity->createMediaItem($titleId, null, $now, $item['part']);
-
-        return $created > 0
-            ? Result::successWithInt($created)
-            : Result::databaseFailure('Could not create an item on title ' . $titleId . ' for ' . LogText::name((string) $item['id']) . '.')->withCategory(LogCategory::forClass(self::class));
+        return $this->identity->lineForMergedVersions($place, $item['id'], $now);
     }
 }

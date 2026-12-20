@@ -22,6 +22,7 @@ use App\Library\Factories\LibraryOptionsFactory;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Identity\EntryPartStacks;
+use App\Library\Identity\FilePlace;
 use App\Library\Identity\FilmPartStacks;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MediaItemIdentityResolver;
@@ -80,7 +81,7 @@ final class CompanionReclaimFindsThePartTest extends TestCase
     {
         $titleId = $this->title();
         $resolver = $this->resolver();
-        $subtitleItem = self::assertSucceeded($this->identity()->lineForSideFile($titleId, 2, null, [], null, self::NOW));
+        $subtitleItem = self::assertSucceeded($this->identity()->lineOf(FilePlace::sideFile($titleId, [], 2), self::NOW));
         $episodeItem = $this->arrive($resolver, $titleId, 'Show - S01E11 - pt2.mkv');
         $itemsBefore = $this->itemCount();
 
@@ -96,7 +97,7 @@ final class CompanionReclaimFindsThePartTest extends TestCase
     {
         $titleId = $this->title();
         $resolver = $this->resolver();
-        $subtitleItem = self::assertSucceeded($this->identity()->lineForSideFile($titleId, 2, null, [], null, self::NOW));
+        $subtitleItem = self::assertSucceeded($this->identity()->lineOf(FilePlace::sideFile($titleId, [], 2), self::NOW));
         $partOne = $this->arrive($resolver, $titleId, 'Show - S01E11 - pt1.mkv');
         $partTwo = $this->arrive($resolver, $titleId, 'Show - S01E11 - pt2.mkv');
         self::assertNotSame($partOne, $partTwo);
@@ -113,16 +114,26 @@ final class CompanionReclaimFindsThePartTest extends TestCase
         $filePath = self::SEASON . '/' . $name;
         $itemId = $resolver->resolveItemIdForEntries($titleId, MediaKind::Series, 1, [11], self::NOW, 'mkv', [], $filePath, self::TITLE);
         self::assertGreaterThan(0, $itemId);
-        $insert = $this->mainDatabase()->getDb()->prepare('INSERT INTO media_files (media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (:item, :path, :name, :ext, 1, 1, :now)');
+        $this->fileRow($filePath, $itemId);
+
+        return $itemId;
+    }
+
+    /** Records a file of line `$itemId` and returns the ID of its row. */
+    private function fileRow(string $filePath, int $itemId): int
+    {
+        $insert = $this->mainDatabase()->getDb()->prepare('INSERT INTO media_files (media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (:item, :path, :name, :ext, 1, 1, :now) RETURNING id');
         self::assertNotFalse($insert);
         $insert->bindValue(':item', $itemId, SQLITE3_INTEGER);
         $insert->bindValue(':path', $filePath, SQLITE3_TEXT);
-        $insert->bindValue(':name', $name, SQLITE3_TEXT);
-        $insert->bindValue(':ext', 'mkv', SQLITE3_TEXT);
+        $insert->bindValue(':name', basename($filePath), SQLITE3_TEXT);
+        $insert->bindValue(':ext', pathinfo($filePath, PATHINFO_EXTENSION), SQLITE3_TEXT);
         $insert->bindValue(':now', self::NOW, SQLITE3_TEXT);
-        self::assertNotFalse($insert->execute());
+        $row = $insert->execute();
+        self::assertNotFalse($row);
+        $id = $row->fetchArray(SQLITE3_ASSOC);
 
-        return $itemId;
+        return is_array($id) ? RowCast::int($id['id'] ?? null) : 0;
     }
 
     /**
@@ -132,9 +143,10 @@ final class CompanionReclaimFindsThePartTest extends TestCase
      */
     private function reclaim(MediaItemIdentityResolver $resolver, int $titleId, string $subtitlePath, int $itemId): array
     {
+        $fileId = $this->fileRow($subtitlePath, $itemId);
         $files = self::createStub(MediaFileRepository::class);
         $files->method('findLiveSideFilesWithoutVideo')->willReturn(Result::successWithArray([
-            $titleId => [['id' => 500, 'file_path' => $subtitlePath, 'media_item_id' => $itemId]],
+            $titleId => [['id' => $fileId, 'file_path' => $subtitlePath, 'media_item_id' => $itemId]],
         ]));
         $moves = [];
         $lifecycle = self::createStub(MediaFileLifecycleRepository::class);

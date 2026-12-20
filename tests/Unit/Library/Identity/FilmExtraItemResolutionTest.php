@@ -408,8 +408,8 @@ final class FilmExtraItemResolutionTest extends TestCase
             new MediaTypeClassifier($registry),
             new MediaKindEntryParsers(new SeriesEntryParser(new EpisodeParserFactory($logger), $options, self::createStub(LibraryRegistry::class), self::createStub(\App\Library\Paths\TitlePathResolver::class), $logger)),
             new FilmFileRoleParser(),
-            new \App\Library\Identity\FilmPartStacks(new MediaIdentityRepository($this->mainDatabase(), $logger, new \App\Core\Database\SqliteRunnerFactory()), new FilmFileRoleParser(), new \App\Library\Scanner\MediaPartParser(), $logger),
-            new \App\Library\Identity\EntryPartStacks(new MediaIdentityRepository($this->mainDatabase(), $logger, new \App\Core\Database\SqliteRunnerFactory()), new \App\Library\Scanner\MediaPartParser(), $logger),
+            new \App\Library\Identity\FilmPartStacks(new MediaIdentityRepository($this->mainDatabase(), $logger, new \App\Core\Database\SqliteRunnerFactory()), new FilmFileRoleParser(), new \App\Library\Scanner\MediaPartParser(), new \App\Library\Identity\PartsReadAgain(new MediaIdentityRepository($this->mainDatabase(), $logger, new \App\Core\Database\SqliteRunnerFactory()), new \App\Library\Scanner\MediaPartParser(), $logger), $logger),
+            new \App\Library\Identity\EntryPartStacks(new MediaIdentityRepository($this->mainDatabase(), $logger, new \App\Core\Database\SqliteRunnerFactory()), new \App\Library\Scanner\MediaPartParser(), new \App\Library\Identity\PartsReadAgain(new MediaIdentityRepository($this->mainDatabase(), $logger, new \App\Core\Database\SqliteRunnerFactory()), new \App\Library\Scanner\MediaPartParser(), $logger), $logger),
             $logger,
         );
     }

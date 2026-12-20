@@ -231,6 +231,9 @@ final class ScannedFilePipelineTest extends TestCase
     private ?\App\Library\Identity\MovedTitleClaims $movedTitleClaims = null;
     private ?\App\Nfo\Scan\NfoWalkFactory $nfoWalkFactory = null;
 
+    /** The title every line of a file is in. */
+    private int $titleOfItem = 0;
+
     /** @var list<string> the evidence record's writes in order, as `note` and `prune` */
     private array $titleFolderEvidenceCalls = [];
 
@@ -247,6 +250,7 @@ final class ScannedFilePipelineTest extends TestCase
             ->willReturnCallback(fn(): array => $this->configuredScope);
         $this->mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
         $this->mediaFileRepository = $this->createMock(MediaFileRepository::class);
+        $this->mediaFileRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         // A relink reads the item its row leaves, so the scan can count the titles it left with no file.
         $this->mediaFileRepository->method('findItemIdOfFile')->willReturn(\App\Core\Models\Result::successWithNullableInt(null));
         $this->mediaFileLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
@@ -255,19 +259,19 @@ final class ScannedFilePipelineTest extends TestCase
         $this->identityResolver = $this->createMock(MediaItemIdentityResolver::class);
         // No file was put on an episode its name does not give.
         $this->identityResolver->method('placedNumbers')->willReturn(Result::success());
+        $this->identityResolver->method('titleIdOfItem')->willReturnCallback(fn(): Result => Result::successWithInt($this->titleOfItem));
+        $this->identityResolver->method('titlePathOfItem')->willReturn(Result::successWithString('/title'));
         $this->identityRepository = $this->createMock(\App\Library\Identity\MediaIdentityRepository::class);
         // No title is emptied unless a test says so, which is what a scan that relocates
         // nothing measures anyway.
-        // The two reads behind the closing sentence's emptied-title count. Both answer from a
+        // The two reads behind the closing sentence's emptied-title count. The first answers from a
         // property rather than a fixed value, so a test can set what the run should find
         // without configuring the same method twice, where the first matcher would win.
-        $this->mediaFileRepository->method('collectTitleIdsForFiles')->willReturnCallback(
-            fn(): \App\Core\Models\Result => \App\Core\Models\Result::successWithArray($this->titleIdsOfRelocatedFiles),
-        );
         $this->identityPurgeRepository = self::createStub(\App\Library\Identity\MediaIdentityPurgeRepository::class);
         $this->identityPurgeRepository->method('countTitlesEmptiedByMoves')->willReturnCallback(
             fn(): \App\Core\Models\Result => \App\Core\Models\Result::successWithInt($this->titlesEmptiedByMoves),
         );
+        $this->identityPurgeRepository->method('collectTitleIdsWithoutFileRowsAmong')->willReturn(Result::successWithArray([]));
         $this->snapshotRepository = $this->createMock(LiveFileSnapshotRepository::class);
         $this->writeTransaction = self::createStub(MediaWriteTransaction::class);
         $this->titlePathCache = self::createStub(ScanTitlePathCache::class);
@@ -356,6 +360,7 @@ final class ScannedFilePipelineTest extends TestCase
         array $episodes,
         array $absoluteNumbers,
     ): void {
+        $this->mediaFileRepository->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([]));
         $this->mediaFileRepository->method('findLiveFileByPath')->willReturn(FileRowLookup::found(null));
         $directory = $this->createTemporaryDirectory('restore-notation') . '/56 Days/Season 1';
         self::assertTrue(mkdir($directory, 0o777, true));
@@ -404,6 +409,7 @@ final class ScannedFilePipelineTest extends TestCase
         bool $changeSize,
         bool $changeMtime,
     ): void {
+        $this->mediaFileRepository->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([]));
         $snapshot = $this->snapshotMatching($this->realFile);
         $this->fileSearch->expects(self::once())->method('clear')->willReturnCallback(function () use ($changeSize, $changeMtime): void {
             file_put_contents($this->realFile, $changeSize ? 'replacement content' : 'y');
@@ -425,7 +431,7 @@ final class ScannedFilePipelineTest extends TestCase
             ->with(self::callback(fn(ScannedFile $file): bool => $file->filePath === $this->realFile
                 && $file->fileSize === ($changeSize ? 19 : $this->realSize)
                 && $file->fileMtime === $this->realMtime + ($changeMtime ? 20 : 0)
-                && $file->edgeHash === 'abc'), self::anything(), self::isNull())
+                && $file->edgeHash === 'abc'), self::anything(), 1)
             ->willReturn(Result::successWithObject(new RegisteredFileRow(mediaFileId: 8, mediaItemId: 5, titleId: 3, titleExistedBefore: true)));
         $this->mediainfoRepository->expects(self::never())->method('relinkMediaFileId');
         $this->regenerableCleaner = $this->createMock(RegenerableFileDataCleaner::class);
@@ -447,7 +453,7 @@ final class ScannedFilePipelineTest extends TestCase
         self::assertSame(['/title'], $state->getChangedTitlePaths());
         self::assertSame(1, $state->stats()->getChanged());
         self::assertSame(0, $state->stats()->getMoved());
-        self::assertSame([], $state->getRelocatedFileIds());
+        self::assertSame([], $state->getLeftTitleIds());
         self::assertSame([[
             'old' => 1,
             'new' => 8,
@@ -802,6 +808,7 @@ final class ScannedFilePipelineTest extends TestCase
      */
     public function testAFileStillBeingCopiedOverItsOwnPathKeepsItsRow(): void
     {
+        $this->mediaFileRepository->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([]));
         $this->useATransportStream();
         $snapshot = $this->snapshotMatching($this->realFile);
         $this->fileSearch->expects(self::once())->method('clear')->willReturnCallback(function (): void {
@@ -1106,18 +1113,17 @@ final class ScannedFilePipelineTest extends TestCase
         $this->mediaFileRepository->method('findLiveFileCandidatesByEdgeHashAndSize')
             ->willReturn(Result::successWithArray([['media_file_id' => 7, 'edge_hash' => 'abc', 'file_path' => $oldPath]]));
         $this->liveFileRegistrar->method('insertNewFileRow')
-            ->willReturn(\App\Core\Models\Result::successWithObject(new RegisteredFileRow(mediaFileId: 8, mediaItemId: 4, titleId: 3, titleExistedBefore: false)));
+            ->willReturn(\App\Core\Models\Result::successWithObject(new RegisteredFileRow(mediaFileId: 8, mediaItemId: 4, titleId: 5, titleExistedBefore: false, leftTitleId: 3)));
         $this->mediainfoRepository->method('relinkMediaFileId')->willReturn(\App\Core\Models\Result::successWithInt(0));
 
-        // The row that left belonged to title 3, and title 3 now holds nothing.
-        $this->titleIdsOfRelocatedFiles = [3];
+        // Title 3 now holds nothing.
         $this->titlesEmptiedByMoves = 1;
 
         [$state] = $this->reconcile([$this->realFile], LiveFileSnapshot::empty());
 
         self::assertSame(1, $state->stats()->getMoved());
         self::assertSame(1, $state->stats()->getTitlesEmptiedByMoves());
-        self::assertSame([7], $state->getRelocatedFileIds(), 'the row that left, not the one that arrived');
+        self::assertSame([3], $state->getLeftTitleIds(), 'the title the file left, not the one it went to');
     }
 
     /**
@@ -1206,12 +1212,11 @@ final class ScannedFilePipelineTest extends TestCase
             ->willReturn(\App\Core\Models\Result::successWithObject(new RegisteredFileRow(mediaFileId: 8, mediaItemId: 4, titleId: 3, titleExistedBefore: false)));
 
         // Set high on purpose: the count must not be asked for, so it must not be reported.
-        $this->titleIdsOfRelocatedFiles = [3];
         $this->titlesEmptiedByMoves = 99;
 
         [$state] = $this->reconcile([$this->realFile], LiveFileSnapshot::empty());
 
-        self::assertSame([], $state->getRelocatedFileIds());
+        self::assertSame([], $state->getLeftTitleIds());
         self::assertSame(0, $state->stats()->getTitlesEmptiedByMoves());
     }
 
@@ -1310,6 +1315,7 @@ final class ScannedFilePipelineTest extends TestCase
 
     public function testRestoredFileIsLeftUnlinkedWhenNoLibraryOwnsThePath(): void
     {
+        $this->mediaFileRepository->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([]));
         $this->mediaFileRepository->method('findLiveFileByPath')->willReturn(FileRowLookup::found(null));
         $this->snapshotRepository->method('markMissingLivePathsDeleted')->willReturn(\App\Core\Models\Result::successWithInt(0));
         $this->mediaFileLifecycleRepository->method('softDeleteFile')->willReturn(\App\Core\Models\Result::successWithInt(0));
@@ -1358,6 +1364,7 @@ final class ScannedFilePipelineTest extends TestCase
 
     public function testARestoredFileEntersTheChangedTitleLedger(): void
     {
+        $this->mediaFileRepository->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([]));
         $this->mediaFileRepository->method('findLiveFileByPath')->willReturn(FileRowLookup::found(null));
         $this->snapshotRepository->method('markMissingLivePathsDeleted')->willReturn(Result::successWithInt(0));
         $this->mediaFileLifecycleRepository->method('tryRestoreDeletedFile')->willReturn(Result::successWithInt(42));
@@ -1414,6 +1421,7 @@ final class ScannedFilePipelineTest extends TestCase
     /** A changed file whose release facts could not be carried leaves them with its old row. */
     public function testAChangedFilesFactsStayWithItsOldRowWhenTheyCouldNotBeCarried(): void
     {
+        $this->mediaFileRepository->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([]));
         $this->mediaFileReleaseRepository = $this->createMock(MediaFileReleaseRepository::class);
         $this->mediaFileReleaseRepository->expects(self::once())->method('carryOverAndMerge')->willReturn(Result::databaseFailure('carry refused'));
         $this->snapshotRepository->method('markMissingLivePathsDeleted')->willReturn(Result::successWithInt(0));
@@ -1450,6 +1458,7 @@ final class ScannedFilePipelineTest extends TestCase
 
     public function testRestoredFileIsUnseenAndQueuedForLiveInsert(): void
     {
+        $this->mediaFileRepository->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([]));
         $this->mediaFileRepository->method('findLiveFileByPath')->willReturn(FileRowLookup::found(null));
         $this->snapshotRepository->method('markMissingLivePathsDeleted')->willReturn(\App\Core\Models\Result::successWithInt(0));
         // Edge-hash on so the restore lookup runs; a deleted row is revived.
@@ -1474,6 +1483,7 @@ final class ScannedFilePipelineTest extends TestCase
      */
     public function testARestoredFileCountsAsAChangedRow(): void
     {
+        $this->mediaFileRepository->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([]));
         $this->mediaFileRepository->method('findLiveFileByPath')->willReturn(FileRowLookup::found(null));
         $this->snapshotRepository->method('markMissingLivePathsDeleted')->willReturn(\App\Core\Models\Result::successWithInt(0));
         $this->mediaFileLifecycleRepository->method('softDeleteFile')->willReturn(\App\Core\Models\Result::successWithInt(0));
@@ -2379,6 +2389,7 @@ final class ScannedFilePipelineTest extends TestCase
     /** A restored file's title is owed a read too, and a fast path hit owes nothing. */
     public function testARestoredFileOwesARead(): void
     {
+        $this->mediaFileRepository->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([]));
         $this->mediaFileRepository->method('findLiveFileByPath')->willReturn(FileRowLookup::found(null));
         $this->useFileNamed('Show - S01E01.mkv');
         $this->snapshotRepository->method('markMissingLivePathsDeleted')->willReturn(Result::successWithInt(0));
@@ -2458,6 +2469,7 @@ final class ScannedFilePipelineTest extends TestCase
     /** A restored sidecar owes no media manager read either. */
     public function testARestoredSidecarOwesNoRead(): void
     {
+        $this->mediaFileRepository->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([]));
         $this->mediaFileRepository->method('findLiveFileByPath')->willReturn(FileRowLookup::found(null));
         $this->useFileNamed('Show - S01E01-thumb.jpg');
         $this->snapshotRepository->method('markMissingLivePathsDeleted')->willReturn(Result::successWithInt(0));

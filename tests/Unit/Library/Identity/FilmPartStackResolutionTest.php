@@ -234,7 +234,7 @@ final class FilmPartStackResolutionTest extends TestCase
             new MediaKindEntryParsers(new SeriesEntryParser(new EpisodeParserFactory($logger), $options, self::createStub(LibraryRegistry::class), self::createStub(TitlePathResolver::class), $logger)),
             new FilmFileRoleParser(),
             new FilmPartStacks($this->repository(), new FilmFileRoleParser(), new MediaPartParser(), new PartsReadAgain($this->repository(), new MediaPartParser(), $logger), $logger),
-            new \App\Library\Identity\EntryPartStacks($this->repository(), new \App\Library\Scanner\MediaPartParser(), $logger),
+            new \App\Library\Identity\EntryPartStacks($this->repository(), new \App\Library\Scanner\MediaPartParser(), new \App\Library\Identity\PartsReadAgain($this->repository(), new \App\Library\Scanner\MediaPartParser(), $logger), $logger),
             $logger,
         );
     }

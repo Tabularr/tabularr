@@ -89,10 +89,10 @@ final class V368FileKeepsItsLine implements MigrationStep
 
     /** The rows that go along with each pair: the row and the earlier ones of its line, back to where another file began there. */
     private const string CHAINS = 'CREATE TEMP TABLE chains_v368 AS
-        SELECT f.id, (SELECT n.line FROM ends_v368 n WHERE n.old_id = MIN(p.old_id)) AS line FROM pairs_v368 p
+        SELECT id, line FROM (SELECT f.id, n.line, MIN(p.old_id) FROM pairs_v368 p JOIN ends_v368 n ON n.old_id = p.old_id
           JOIN media_files f ON f.media_item_id = p.old_line AND f.id <= p.old_id
            AND f.id >= COALESCE((SELECT MAX(q.new_id) FROM pairs_v368 q WHERE q.new_line = p.old_line AND q.new_id <= p.old_id), 0)
-         GROUP BY f.id';
+         GROUP BY f.id)';
 
     /** The rows of a file that was gone when the renamed file took its line, with the number of that file on the line. */
     private const string LEFT = 'CREATE TEMP TABLE left_v368 AS

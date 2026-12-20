@@ -16,7 +16,6 @@ use App\Library\Factories\EpisodeParserFactory;
 use App\Library\Factories\LibraryOptionsFactory;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
-use App\Library\Identity\FilmExtraKeyFollower;
 use App\Library\Identity\FilmPartStacks;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MediaItemIdentityResolver;
@@ -67,20 +66,24 @@ final class ProcessedFileLineageMoveIdentityTest extends LibraryMutationDatabase
         $this->seedFile(200, 20, $this->obrien . '/feature.mkv');
     }
 
-    /** The title it moves into holds a film file already, so the moved file is a second copy there, with a line of its own. */
-    public function testAMoveIntoAnotherTitleJoinsThatTitle(): void
+    /**
+     * The file's line goes to the title the file is in now, with every version of the file. The title it
+     * moves into holds a film file already, and that file keeps its own line. A file that left its title
+     * used to start a new line there, which parted it from its history.
+     */
+    public function testAMoveIntoAnotherTitleTakesTheLineAlong(): void
     {
         $destination = $this->moveOnDisk($this->beta . '/in-1.avi', $this->obrien . '/in-1.avi');
 
-        self::assertSame(21, $this->itemAfterMovingFile100To($destination), 'The moved file belongs to the title it was moved into.');
-        self::assertSame([['media_title_id' => 2, 'kind' => 'media']], $this->rows('SELECT media_title_id, kind FROM media_items WHERE id = 21'));
+        self::assertSame(10, $this->itemAfterMovingFile100To($destination), 'The moved file keeps its line.');
+        self::assertSame([['media_title_id' => 2, 'kind' => 'media']], $this->rows('SELECT media_title_id, kind FROM media_items WHERE id = 10'));
         self::assertSame(
             [['id' => 100, 'media_item_id' => 10, 'deleted_reason' => 'moved']],
             $this->rows('SELECT id, media_item_id, deleted_reason FROM media_files WHERE id = 100'),
-            'The source row stays on its own item as history.',
+            'The source row stays on the line as its history.',
         );
-        self::assertSame([['id' => 1], ['id' => 2]], $this->rows('SELECT id FROM media_titles ORDER BY id'));
-        self::assertSame([['id' => 10], ['id' => 20], ['id' => 21]], $this->rows('SELECT id FROM media_items ORDER BY id'), 'No identity row is deleted, and the copy has a line of its own.');
+        self::assertSame([['id' => 1], ['id' => 2]], $this->rows('SELECT id FROM media_titles ORDER BY id'), 'The title it left stays.');
+        self::assertSame([['id' => 10], ['id' => 20]], $this->rows('SELECT id FROM media_items ORDER BY id'));
     }
 
     public function testAMoveInsideTheTitleKeepsTheItem(): void
@@ -165,7 +168,7 @@ final class ProcessedFileLineageMoveIdentityTest extends LibraryMutationDatabase
             )),
             $roles,
             new FilmPartStacks($identity, $roles, new MediaPartParser(), new PartsReadAgain($identity, new MediaPartParser(), $this->logger), $this->logger),
-            new \App\Library\Identity\EntryPartStacks($identity, new MediaPartParser(), $this->logger),
+            new \App\Library\Identity\EntryPartStacks($identity, new MediaPartParser(), new \App\Library\Identity\PartsReadAgain($identity, new MediaPartParser(), $this->logger), $this->logger),
             $this->logger,
         );
         $titleParser = self::createStub(TitleMetadataParser::class);
@@ -174,7 +177,6 @@ final class ProcessedFileLineageMoveIdentityTest extends LibraryMutationDatabase
         );
         $edgeHashes = self::createStub(EdgeHashReader::class);
         $results = new ResultHandler($this->logger);
-        $follower = new FilmExtraKeyFollower($identity, $roles, $this->logger);
         $registrar = new LiveFileRegistrar(
             $files,
             $lifecycle,
@@ -184,7 +186,6 @@ final class ProcessedFileLineageMoveIdentityTest extends LibraryMutationDatabase
             $this->transaction,
             $this->logger,
             $results,
-            $follower,
             self::titleMakingFileRule(),
             self::idleUntitledFileAdopter(),
         );
@@ -196,7 +197,7 @@ final class ProcessedFileLineageMoveIdentityTest extends LibraryMutationDatabase
         $cleaner = self::createStub(RegenerableFileDataCleaner::class);
         $cleaner->method('purgeByMediaFileIds')->willReturn(Result::successWithArray([], '', LogLevel::Debug));
 
-        return new ProcessedFileLineageService($lifecycle, $this->logger, $cleaner, $results, $edgeHashes, $follower, $registrar, $titlePaths, new \Tests\Support\MediaInfo\RecordingMediaInfoHistory(), self::createStub(\App\Library\Identity\MediaIdentityRepository::class));
+        return new ProcessedFileLineageService($lifecycle, $this->logger, $cleaner, $results, $edgeHashes, $registrar, $titlePaths, new \Tests\Support\MediaInfo\RecordingMediaInfoHistory(), self::createStub(\App\Library\Identity\MediaIdentityRepository::class));
     }
 
     private function seedMovie(int $id, string $titlePath): void
