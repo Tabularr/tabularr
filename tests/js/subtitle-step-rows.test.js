@@ -2,7 +2,8 @@
  * The lists the server writes, such as the comparison of Fix: a long one arrives as text, and only the
  * rows near the screen become elements.
  */
-import {afterEach, beforeEach, describe, expect, it} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {glideList, glideToRow, glidingTo} from 'app/subtitle-step-cue-list';
 import {afterHold, drawCues, isLongList, listPlace, openListAt, paintListRows, reachListRow, rowsOf, settleRows, wrappedLines} from 'app/subtitle-step-rows';
 
 const VIEW = 600;
@@ -125,6 +126,66 @@ describe('a long list the server writes', () => {
         scroll(20);
         await new Promise((resolve) => setTimeout(resolve, 200));
         expect(list().scrollTop).toBe(20);
+    });
+
+    it('covers the screen at once with rows much lower than a row is taken for', () => {
+        high = () => 8;
+        paintListRows(write(10_000));
+
+        expect(drawn().filter((row) => row < 9999).length * 8).toBeGreaterThan(VIEW);
+    });
+
+    it('is not scrolled by the browser too when its rows change their height', () => {
+        paintListRows(write(10_000));
+        expect(list().style.overflowAnchor).toBe('none');
+
+        paintListRows(write(30));
+        expect(list().style.overflowAnchor).toBe('');
+    });
+
+    it('remembers how high a row was once it has left the page', () => {
+        high = (node) => (node.dataset.pos === '5000' ? 100 : 30);
+        paintListRows(write(10_000));
+        scroll(5000 * 30);
+        scroll(0);
+
+        expect(drawn()).not.toContain(5000);
+        expect(list().scrollHeight).toBe(HEAD + 10_000 * 30 + 70);
+    });
+
+    it('is drawn again at the row it stands at when its width changes', () => {
+        /** @type {Array<() => void>} */
+        const told = [];
+        const watched = [];
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(tell) {
+                told.push(tell);
+            }
+
+            observe(node) {
+                watched.push(node);
+            }
+
+            disconnect() {}
+        });
+        vi.stubGlobal('requestAnimationFrame', (draw) => {
+            draw();
+            return 0;
+        });
+        let width = 400;
+        const own = Object.getOwnPropertyDescriptor(Element.prototype, 'clientWidth');
+        Object.defineProperty(Element.prototype, 'clientWidth', {configurable: true, get() {
+            return this.matches('.words') ? width : 0;
+        }});
+        restore.push(() => vi.unstubAllGlobals(), () => Object.defineProperty(Element.prototype, 'clientWidth', own));
+        paintListRows(write(10_000));
+        scroll(5000 * 30);
+        expect(watched).toEqual([document.querySelector('[data-long-body]'), list()]);
+
+        width = 200;
+        high = () => 45;
+        told.at(-1)();
+        expect(onTop()).toEqual([5000, 0]);
     });
 
     it('says what every row is, drawn or not', () => {
@@ -307,6 +368,83 @@ describe('a list whose rows never agree with what was worked out', () => {
 
         expect(looks).toBeLessThan(60);
         expect(made).toBeLessThan(500);
+    });
+});
+
+describe('the lines of a row that is not in the page', () => {
+    it('are worked out with the room and the font of a row that is', () => {
+        const rooms = new Set();
+        const text = document.createElement('p');
+        Object.defineProperty(text, 'clientWidth', {get: () => 240});
+        text.style.paddingLeft = '10px';
+        document.body.append(text);
+        write(0);
+        drawCues(list(), document.querySelector('[data-long-body]'), Array.from({length: 500}, (_, index) => ({index})), {
+            whole: 60,
+            make: (index) => {
+                const row = document.createElement('div');
+                row.className = 'row';
+                row.dataset.pos = String(index);
+                return row;
+            },
+            gap: () => document.createElement('div'),
+            text: () => text,
+            lines: (_item, room) => {
+                rooms.add(room?.width ?? null);
+                return 1;
+            },
+            keep: () => [],
+            drawn: () => {},
+        });
+
+        expect([...rooms]).toEqual([null, 230]);
+    });
+});
+
+describe('a list that glides to a row', () => {
+    it('keeps that row in the page until it is there', () => {
+        write(0);
+        const body = document.querySelector('[data-long-body]');
+        drawCues(list(), body, Array.from({length: 500}, (_, index) => ({index})), {
+            whole: 60,
+            make: (index) => {
+                const row = document.createElement('div');
+                row.className = 'row';
+                row.dataset.pos = row.dataset.editRow = String(index);
+                return row;
+            },
+            gap: () => {
+                const gap = document.createElement('div');
+                gap.ariaHidden = 'true';
+                return gap;
+            },
+            text: () => null,
+            lines: () => 1,
+            keep: () => [],
+            drawn: () => {},
+        });
+        glideToRow(list(), document.querySelector('[data-pos="5"]'));
+        scroll(9000);
+        expect(drawn()).toContain(5);
+
+        glideToRow(list(), null);
+        scroll(3000);
+        expect(drawn()).not.toContain(5);
+    });
+
+    it('goes on when the list is scrolled only because its rows were measured', () => {
+        paintListRows(write(10_000));
+        scroll(9000);
+        const row = document.querySelector('[data-pos="310"]');
+        glideToRow(list(), row);
+        // The key a person just pressed makes a scroll of the next moment theirs.
+        document.dispatchEvent(new KeyboardEvent('keydown', {key: 'PageDown'}));
+        high = (node) => (Number(node.dataset.pos) < 300 ? 37 : 30);
+        settleRows(list(), true);
+        expect(list().scrollTop).toBeGreaterThan(9001);
+
+        glideList(list(), 16);
+        expect(glidingTo(list())).toBe(row);
     });
 });
 

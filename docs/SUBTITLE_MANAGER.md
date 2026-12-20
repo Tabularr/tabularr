@@ -110,9 +110,15 @@ is an embedded source of its own key, because it is in another file than the vid
   Keep or Remove choices a task other than Clean Subtitle Files refuses.
 - An embedded track is numbered by its stream order, as mkvmerge and MKVToolNix number it,
   in the tree, the preview, and the task reports.
-- An Apply that remuxes a video gives it a new `media_files` ID. The tree follows
-  `media_file_events` forward from the ID it was opened on, and the router refuses a key
-  whose video no longer lists it with "This subtitle is no longer listed for its video."
+- A run that writes a video again gives it a new `media_files` ID, and so new keys for its
+  subtitles. An open dialog goes on under them, as
+  [A file that is replaced while the dialog is open](#a-file-that-is-replaced-while-the-dialog-is-open)
+  says. The router refuses a key that no subtitle took over with "This subtitle is no longer listed
+  for its video."
+- A fingerprint also names the text a page read, as `SourceFingerprint::ofText()` writes it, so an
+  edit is compared with the text itself where the size and the time of its file changed. The byte order
+  mark and the kind of line endings are left out of it, because a run that copies a track into another
+  container may change both and changes no cue.
 
 ## The inventory
 
@@ -637,6 +643,15 @@ Tracks in Staged Files writes a waiting copy through the same class. It ends a c
 it starts where the cue starts, and gives an SRT cue at least a millisecond, because mkvmerge leaves
 such a cue out without a word and ffmpeg refuses the whole MP4.
 
+An edit belongs to the text the person saw. `SubtitleEditFit` compares that text with the one the
+subtitle holds now, before step 2 is drawn and before an Apply starts its runs. Where the text is the
+same, as in a track that a run of another track copied, the edit is dated by the new file and saves into
+it. Where it is another text, or the subtitle is gone, the edit is taken out of the request, and nothing is
+saved over the new text. `subtitle-step-lost` then shows what the person had written, with the reason, until
+Copy Edits or Discard Edits. An Apply that comes while the tracks of a new video are still being read
+starts nothing and says so. An external file's text is compared every time, because a small file can
+change within a second and keep its size.
+
 Save closes the step before its runs end, so `keepEdits()` of `subtitle-step-table` holds the list of
 each subtitle it sent. `GET /ui/subtitles/changed` answers which of them the runs wrote, and
 `settleEdits()` drops those and keeps the rest for the next time the step opens.
@@ -687,11 +702,40 @@ higher or lower once it is drawn, the list is scrolled by the difference, so the
 where they are. The browser's own scroll anchoring is off for such a list, because both would correct the
 same difference.
 
+A list higher than a browser can draw, which is past 17.9 million pixels in Firefox, has its empty rows
+made lower, so its last cue can be reached. Dragging the scroll bar then passes more cues for each pixel,
+and the wheel and the keys move as in any list. Subtitles have at most 100,000 cues here
+(`SettingsRegistry::SUBTITLE_MAX_CUES`).
+
+A redraw waits while a person holds something, through `afterHold()`: a button, a finger, or a pen on the
+list, until it is let go, and letters an input method composes, until they are done. A browser sends a click
+only to a row that stayed in its place from the press to the release, and ends a composition when its box
+moves, so a redraw in between would lose either.
+
 Nothing but the rows is limited to the screen. The waveform, its boxes, the warnings, Find Next, Replace
 All, and the cues the video shows work from the whole list. A cue that did not change is the same object
 before and after an edit, so its warnings, its row, and what the video shows of it are worked out again
 only for the cues that changed, and code that changes a cue makes a new one. A button or a key that goes
 to a cue whose row is not in the page has it drawn first, through `reachRow()`.
+
+### A long comparison
+
+The other lists of the dialog, the preview panel, and the compare of Staged Files and File History draw
+their rows through the same `subtitle-step-rows`, once they are longer than `LongList` allows for their
+place. `_cue-diff.php` and the table of each step then write the rows as text inside a script element, which the
+browser neither lays out nor makes elements of, and `paintListRows()` makes elements of the rows near the
+screen. `LongList` writes each run of tags that the rows repeat once and its number after that, because the
+tags are ten times as long as the words, and it packs the rows in pieces, so the answer is never in memory
+whole twice.
+
+`rowsOf()` gives every row as a `ListRow`, in the page or not: its data, its classes, its words, and whether it
+is hidden. The chips, the folds, Surrounding Cues, Keep and Remove, Undo and Redo, the counts, and what Apply
+sends work on those, so none of them depends on what is drawn. `data-wide` names the row with the longest value
+of each column, which stays in the page, so no column changes its width while the list scrolls. A row in the page
+says its place and the number of rows to a screen reader, with `aria-rowindex` in a table and `aria-posinset` in a
+comparison. The browser's own search finds only the rows in the page of such a list, and every row of a shorter one.
+
+@@LIMITS@@
 
 ### The video of a step and the subtitles of its file
 
@@ -706,7 +750,32 @@ unless the person picked a track. A subtitle that is passed by before it was rea
 A subtitle too large for the player puts its sentence over the video, which waits paused behind it and
 goes on with the next subtitle. A step that has no place for the video, as while a track is read out of
 it, keeps the player in the dialog out of sight, through `parkPlayer()`, until a step shows that video
-again, and lets go of it when the dialog or the step closes or the step is about another video.
+again, and lets go of it when the dialog or the step closes or the step is about another video. The Play
+key of a keyboard or a headset reaches such a video too. It stays paused and plays once it shows again.
+
+### A file that is replaced while the dialog is open
+
+A run writes a video again as a new file, and Sonarr or Radarr may bring a better one under another
+name, while the dialog shows the old one. `LiveFileFinder` finds the file that took the place by what the
+library recorded, never by a name: the events that link a row to the one written in its place, and for an
+upgrade the new file of the same media item that came when the old one left. A file that went to the trash,
+was split, or was joined into another has no file in its place, and the dialog says that its subtitles are gone.
+
+`SubtitleInventoryService` lists the videos of the request as they are now, and `SubtitleInventory::keyNow()`
+gives the new key of each subtitle. A subtitle file keeps its path, and `EmbeddedTrackLineage` pairs the tracks by their
+UID, their content, their name, and their place. The answer names the new keys, and `goOnUnderNewKeys()`
+of `subtitle-manager.js` gives them to the rows, the choices, the edits, the undo history, and the video. The new
+video plays from the moment, at the speed and the volume, and with the sound of the old one, which
+`carryVideo()` of `subtitle-step-player` hands on, and an answer about its conversion holds for it too. Nobody is told
+that the file changed, because nothing changed for the person, unless an edit no longer fits.
+
+Nothing polls. The dialog learns of the new file with the next request it makes, and a track that has to be
+read out of the new video first sends its event when it is ready. A video that plays goes on with the copy in
+the trash until then.
+
+Every other page that names a file by its ID goes on in the same way: `CurrentFile` gives the routes of the
+file's player, download, MediaInfo, subtitles, command-line view, and Edit Tracks the file that took the place. The
+pages that show an old version on purpose, as File History, Compare, and the trash, keep the ID they were given.
 
 ### The waveform of the Edit step
 
@@ -2050,7 +2119,8 @@ what cannot be a partial.
 | `subtitle-step-options.js` | Step 2's options panel, the More Options count of changed options, the preset menu, and Save As |
 | `subtitle-step-layout.js` | Step 2's video size, the Auto Scroll switch of the Edit step, and the list that folds to a rail |
 | `subtitle-step-follow.js` | Whether the Edit step follows its playing video, and the video's time for every frame |
-| `subtitle-step-rows.js` | Which rows of the Edit step's table are in the page, and the height of the ones that are not |
+| `subtitle-step-rows.js` | Which rows of a long list are in the page, the height of the ones that are not, and the redraw that waits while a person holds something |
+| `subtitle-step-lost.js` | The edits that no longer fit a subtitle, with the buttons to copy and to discard them |
 | `subtitle-step-cue-list.js` | How the Edit step's table scrolls to a row and along with the video, and a person's own scroll of it |
 | `narrow-window.js` | Whether the window is Narrow, where the preview and step 2's list open folded |
 | `subtitle-step-player.js` | Step 2's optional video, which stays while another subtitle of the same file is chosen |
