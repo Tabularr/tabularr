@@ -36,7 +36,8 @@ use App\MediaServer\Notify\MediaServerUpdateType;
  *
  * Where the title's folder is another library's own folder, as a library over one series' folder
  * beside the library over every series, Jellyfin reads the title in the library that holds it, and
- * Emby reads every path at or below that folder in the inner library alone, so the library that holds
+ * Emby can read every path at or below that folder in the inner library alone, as it does where that
+ * library was added after the other, so the library that holds
  * the title is reached on Emby only through its whole library. Emby is sent the title's folder, and
  * the one library scan of each library that holds it at the end of the run (Jellyfin 10.11.11 and
  * Emby 4.9.5, 2026-12-20).
@@ -84,6 +85,17 @@ final readonly class JellyfinFamilyNotifyClient implements MediaServerNotifyClie
     public function readsHeldTitles(): bool
     {
         return true;
+    }
+
+    /** Jellyfin and Emby give a moved file a new item, so neither keeps the old path. */
+    public function keepsLeftFolders(): bool
+    {
+        return false;
+    }
+
+    public function dropLeftFolder(Connection $connection, string $baseUrl, array $itemIds, string $from, string $to): MediaServerRequests
+    {
+        return new MediaServerRequests([]);
     }
 
     public function atRunEnd(Connection $connection, string $baseUrl, string $key): ?\Closure

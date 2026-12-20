@@ -49,6 +49,26 @@ interface MediaServerNotifyClient extends ConnectionPort
     public function readsHeldTitles(): bool;
 
     /**
+     * Whether the server can go on listing a file at a folder a whole title left, beside the file's
+     * new path, which Plex does with a video that has an identical copy elsewhere.
+     */
+    public function keepsLeftFolders(): bool;
+
+    /**
+     * One library scan of the folder a title left whole, for each library that still lists a file of
+     * the title there and lists that file at the title's new folder too, so the server drops the old
+     * path. Both folders lie under one of that library's own folders. The server is read once for each
+     * item of the title. No request, with `serverAnswered` true, means there is nothing to drop, and
+     * `serverAnswered` false that the server did not answer or has not read the new folder to its end,
+     * so it is asked another time.
+     *
+     * @param list<string> $itemIds the server's own IDs of the title's items
+     * @param string $from the folder the title left, as the server names it
+     * @param string $to the folder the title is in now, as the server names it
+     */
+    public function dropLeftFolder(Connection $connection, string $baseUrl, array $itemIds, string $from, string $to): MediaServerRequests;
+
+    /**
      * The request of {@see requests()} that waits for the end of a run, made again from its key
      * after the run's process ended, or null for a key the client does not know.
      *

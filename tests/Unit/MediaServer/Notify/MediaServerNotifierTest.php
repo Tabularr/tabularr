@@ -160,30 +160,45 @@ final class MediaServerNotifierTest extends TestCase
      */
     public function testEachTitleIsAnsweredWhetherTheServerWasAskedToScanIt(): void
     {
-        $shows = ['C:/media/Show' => 'series', 'C:/media/Alone' => 'series'];
-        $ask = function (array $connections, array $titles, array $folders = ['/srv/media'], ?Result $answer = null, ?LibraryPath $path = null, string $id = 'jellyfin') use ($shows): array {
-            [$notifier, $plex, $server] = $this->notifier($connections, $path ?? new LibraryPath('C:/media', 'series', 1, null, false, ['jellyfin', 'plex']), jellyfinFolders: $folders, held: $shows);
-            $plex->method('getSections')->willReturn(Result::successWithArray([['key' => '7', 'Location' => [['path' => '/srv/other']]]]));
-            $server->method('notifyLibraryUpdates')->willReturn($answer ?? Result::success());
-
-            return $notifier->askToScanTitles($id, $titles);
-        };
         $jellyfin = $this->connection('jellyfin', 'jellyfin');
         $show = ['C:/media/Show'];
 
-        self::assertSame(['C:/media/Show' => LibraryScanAnswer::Sent], $ask([$jellyfin], $show));
-        self::assertSame(['C:/media/Show' => LibraryScanAnswer::ScanRequestsOff], $ask([$this->connection('jellyfin', 'jellyfin', false)], $show));
-        self::assertSame(['C:/media/Show' => LibraryScanAnswer::ConnectionOff], $ask([], $show));
-        self::assertSame(['C:/media/Show' => LibraryScanAnswer::NotOnLibraryPath], $ask([$jellyfin], $show, path: new LibraryPath('C:/media', 'series', 1, null, false, ['plex'])));
+        self::assertSame(['C:/media/Show' => LibraryScanAnswer::Sent], $this->askToScan([$jellyfin], $show));
+        self::assertSame(['C:/media/Show' => LibraryScanAnswer::ScanRequestsOff], $this->askToScan([$this->connection('jellyfin', 'jellyfin', false)], $show));
+        self::assertSame(['C:/media/Show' => LibraryScanAnswer::ConnectionOff], $this->askToScan([], $show));
+        self::assertSame(['C:/media/Show' => LibraryScanAnswer::NotOnLibraryPath], $this->askToScan([$jellyfin], $show, path: new LibraryPath('C:/media', 'series', 1, null, false, ['plex'])));
         self::assertSame(
             ['C:/media/Show' => LibraryScanAnswer::Sent, 'C:/media/Alone' => LibraryScanAnswer::WholeLibrary],
-            $ask([$jellyfin], ['C:/media/Show', 'C:/media/Alone'], ['/srv/media/Alone']),
+            $this->askToScan([$jellyfin], ['C:/media/Show', 'C:/media/Alone'], ['/srv/media/Alone']),
         );
-        self::assertSame(['C:/media/Show' => LibraryScanAnswer::NoLibrary], $ask([$this->connection('plex', 'plex')], $show, id: 'plex'));
-        self::assertSame(['C:/media/Show' => LibraryScanAnswer::Refused], $ask([$jellyfin], $show, answer: Result::runtimeFailure('HTTP 500')->withFailureReason(ConnectionFailure::ServiceError)));
-        self::assertSame(['C:/media/Show' => LibraryScanAnswer::ServerAway], $ask([$jellyfin], $show, answer: Result::runtimeFailure('refused')->withFailureReason(ConnectionFailure::Refused)));
+        self::assertSame(['C:/media/Show' => LibraryScanAnswer::NoLibrary], $this->askToScan([$this->connection('plex', 'plex')], $show, id: 'plex'));
+        self::assertSame(['C:/media/Show' => LibraryScanAnswer::Refused], $this->askToScan([$jellyfin], $show, answer: Result::runtimeFailure('HTTP 500')->withFailureReason(ConnectionFailure::ServiceError)));
+        self::assertSame(['C:/media/Show' => LibraryScanAnswer::ServerAway], $this->askToScan([$jellyfin], $show, answer: Result::runtimeFailure('refused')->withFailureReason(ConnectionFailure::Refused)));
         // A title that is new to the server is reached by the one library scan at the end of the run.
-        self::assertSame(['C:/media/New' => LibraryScanAnswer::Refused], $ask([$jellyfin], ['C:/media/New'], answer: Result::runtimeFailure('HTTP 500')));
+        self::assertSame(['C:/media/New' => LibraryScanAnswer::Refused], $this->askToScan([$jellyfin], ['C:/media/New'], answer: Result::runtimeFailure('HTTP 500')));
+    }
+
+    /**
+     * What the notifier answers for the titles when one server is asked for a library scan of each.
+     *
+     * @param list<Connection> $connections
+     * @param list<string> $titles
+     * @param list<string> $folders the library folders of the Jellyfin server
+     * @param Result<mixed>|null $answer what the Jellyfin server answers
+     * @return array<string, \App\MediaServer\Notify\LibraryScanAnswer>
+     */
+    private function askToScan(array $connections, array $titles, array $folders = ['/srv/media'], ?Result $answer = null, ?LibraryPath $path = null, string $id = 'jellyfin'): array
+    {
+        [$notifier, $plex, $server] = $this->notifier(
+            $connections,
+            $path ?? new LibraryPath('C:/media', 'series', 1, null, false, ['jellyfin', 'plex']),
+            jellyfinFolders: $folders,
+            held: ['C:/media/Show' => 'series', 'C:/media/Alone' => 'series'],
+        );
+        $plex->method('getSections')->willReturn(Result::successWithArray([['key' => '7', 'Location' => [['path' => '/srv/other']]]]));
+        $server->method('notifyLibraryUpdates')->willReturn($answer ?? Result::success());
+
+        return $notifier->askToScanTitles($id, $titles);
     }
 
     /** A title folder that is no longer on the disk is no request, while its library's folder is there. */
@@ -194,6 +209,83 @@ final class MediaServerNotifierTest extends TestCase
         $server->expects(self::never())->method('notifyLibraryUpdates');
 
         self::assertSame([$root . '/Show' => LibraryScanAnswer::FolderGone], $notifier->askToScanTitles('jellyfin', [$root . '/Show']));
+    }
+
+    /**
+     * A title folder Tabularr renamed whole is written down for Plex alone, so a later read that still
+     * sees a file there has Plex drop it. A renamed file, a season folder, and a folder that another app
+     * renamed on its own, which reaches the servers from a scan's ledger, are not (806 5 D).
+     */
+    public function testOnlyATitleFolderTabularrMovedWholeIsRememberedAndOnlyForPlex(): void
+    {
+        $left = new \ArrayObject();
+        $this->leftFolders = $this->leftFolderSpy($left);
+        $path = new LibraryPath('C:/media', 'series', 1, null, false, ['jellyfin', 'plex']);
+        [$notifier, $plex, $jellyfin] = $this->notifier([$this->connection('plex', 'plex'), $this->connection('jellyfin', 'jellyfin')], $path);
+        $plex->method('getSections')->willReturn(Result::successWithArray([['key' => '7', 'Location' => [['path' => '/srv/media']]]]));
+        $plex->method('refreshSectionPath')->willReturn(Result::success());
+        $jellyfin->method('notifyLibraryUpdates')->willReturn(Result::success());
+
+        $notifier->afterMoveOrRename([
+            ['kind' => 'file', 'oldPath' => 'C:/media/A/a.mkv', 'newPath' => 'C:/media/B/a.mkv'],
+            ['kind' => 'folder', 'oldPath' => 'C:/media/Show/Season 1', 'newPath' => 'C:/media/Show/Season 01'],
+        ], true);
+        $notifier->afterScanLedger(['C:/media/Renamed'], 'watch', ['C:/media/By Sonarr' => ['C:/media/Renamed']]);
+        self::assertSame([], $left->getArrayCopy());
+
+        $notifier->afterMoveOrRename([['kind' => 'folder', 'oldPath' => 'C:/media/Old', 'newPath' => 'C:/media/New']], true);
+        self::assertSame([['record', 'plex', 'C:/media/Old', 'C:/media/New']], $left->getArrayCopy());
+    }
+
+    /**
+     * The one library scan of the folder a title left goes to Plex only while that folder is gone from
+     * the disk, the title's new folder is there, and the library folder answers. Plex is read only then.
+     */
+    public function testALeftFolderIsAskedAboutOnlyWhileItIsGoneFromTheDisk(): void
+    {
+        $root = str_replace('\\', '/', $this->createTemporaryDirectory('left-folder'));
+        mkdir($root . '/New');
+        $left = new \ArrayObject();
+        $this->leftFolders = $this->leftFolderSpy($left);
+        $connection = new Connection('plex', 'Plex', 'plex', true, 'plex', 32400, false, '', 'token', '', scanRequests: \App\Connections\Registry\ScanRequests::App);
+        [$notifier, $plex] = $this->notifier([$connection], new LibraryPath($root, 'series', 1, null, false, ['plex']), items: [$root . '/New' => ['900']]);
+        $plex->method('getSections')->willReturn(Result::successWithArray([['key' => '7', 'Location' => [['path' => $root]]]]));
+        $reads = 0;
+        $plex->method('getMetadata')->willReturnCallback(static function () use (&$reads, $root): Result {
+            $reads++;
+
+            return Result::successWithArray(['type' => 'movie', 'librarySectionID' => 7, 'Media' => [['Part' => [['file' => $root . '/New/a.mkv'], ['file' => $root . '/Old/a.mkv']]]]]);
+        });
+        $plex->expects(self::once())->method('refreshSectionPath')->with('http://plex', 'token', '7', $root . '/Old')->willReturn(Result::success());
+
+        mkdir($root . '/Old');
+        self::assertFalse($notifier->dropLeftFolder('plex', $root . '/Old', $root . '/New'), 'The folder is there again.');
+        self::assertSame([['forget', 'plex', $root . '/Old']], $left->getArrayCopy());
+        rmdir($root . '/Old');
+        self::assertFalse($notifier->dropLeftFolder('plex', $root . '/Old', $root . '/Elsewhere'), 'The title is not where it went.');
+        self::assertFalse($notifier->dropLeftFolder('plex', $root . '/Old/Season 01', $root . '/New/Season 01'), 'A season folder is no title folder.');
+        self::assertSame(0, $reads);
+
+        self::assertTrue($notifier->dropLeftFolder('plex', $root . '/Old', $root . '/New'));
+        self::assertSame(1, $reads);
+        self::assertSame(['forget', 'plex', $root . '/Old'], $left->getArrayCopy()[count($left) - 1]);
+    }
+
+    private ?\App\MediaServer\Repositories\MediaServerLeftFolderRepository $leftFolders = null;
+
+    /** @param \ArrayObject<int, list<string>> $calls */
+    private function leftFolderSpy(\ArrayObject $calls): \App\MediaServer\Repositories\MediaServerLeftFolderRepository
+    {
+        $left = self::createStub(\App\MediaServer\Repositories\MediaServerLeftFolderRepository::class);
+        foreach (['record', 'forget', 'wait'] as $method) {
+            $left->method($method)->willReturnCallback(static function (?string ...$with) use ($calls, $method): Result {
+                $calls->append([$method, ...array_values(array_filter($with, is_string(...)))]);
+
+                return Result::success();
+            });
+        }
+
+        return $left;
     }
 
     /** @return iterable<string, array{string}> */
@@ -371,6 +463,7 @@ final class MediaServerNotifierTest extends TestCase
             $runWatch,
             $folderTimes ?? new \App\Core\Files\FolderTimes(),
             self::heldTitles($held, $items),
+            $this->leftFolders,
         );
 
         return [$notifier, $plex, $jellyfin, $config, $sleeper];

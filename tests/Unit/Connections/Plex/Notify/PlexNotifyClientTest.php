@@ -466,6 +466,70 @@ final class PlexNotifyClientTest extends TestCase
         self::assertSame([], $sent);
     }
 
+    /**
+     * The library scan of a folder a whole title left goes out only where Plex lists each file it lists
+     * there at the new folder too and one of the library's own folders holds both, and then it is one
+     * request, to the library the item is in (806 5 D, measured by 811 and 818).
+     *
+     * @param list<string> $files the files Plex lists of the show
+     * @param list<string> $locations the own folders of the show's library
+     * @param bool $asks whether the request goes out
+     * @param bool $later whether the server is asked another time
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('leftFolders')]
+    public function testALeftFolderIsScannedOnceOnlyWherePlexKeepsItsPathBesideTheNewOne(array $files, array $locations, bool $asks, bool $later): void
+    {
+        $api = self::createStub(PlexApiClient::class);
+        $api->method('getSections')->willReturn(Result::successWithArray([
+            ['key' => '7', 'Location' => array_map(static fn(string $path): array => ['path' => $path], $locations)],
+            ['key' => '8', 'Location' => [['path' => '/srv/tv']]],
+        ]));
+        $api->method('getMetadata')->willReturn(Result::successWithArray(['type' => 'show', 'librarySectionID' => 7]));
+        $api->method('getAllLeaves')->willReturn(Result::successWithArray(['items' => array_map(static fn(string $file): array => ['Media' => [['Part' => [['file' => $file]]]]], $files), 'total' => count($files), 'section' => '7']));
+        $sent = [];
+        $api->method('refreshSectionPath')->willReturnCallback(static function (string $baseUrl, string $token, string $section, string $path, mixed ...$more) use (&$sent): Result {
+            $sent[] = [$section, $path, $more];
+
+            return Result::success();
+        });
+
+        $requests = $this->client($api)->dropLeftFolder($this->connection(), 'http://plex', ['900'], '/srv/tv/Old', '/srv/tv/New');
+
+        self::assertSame(!$later, $requests->serverAnswered);
+        self::assertSame([], $sent, 'Building the request sends nothing.');
+        foreach ($requests->now as $request) {
+            $request();
+        }
+        self::assertSame($asks ? [['7', '/srv/tv/Old', []]] : [], $sent);
+        self::assertSame($asks ? ['section 7'] : [], array_values(array_map(static fn(string $key): string => str_replace("\0", ' ', $key), $requests->coveredBy)));
+    }
+
+    /** @return iterable<string, array{list<string>, list<string>, bool, bool}> */
+    public static function leftFolders(): iterable
+    {
+        $both = ['/srv/tv/New/Season 01/a.mkv', '/srv/tv/Old/Season 01/a.mkv', '/srv/tv/New/Season 01/b.mkv'];
+        yield 'one file at both' => [$both, ['/srv/tv'], true, false];
+        yield 'none at the old folder' => [['/srv/tv/New/Season 01/a.mkv'], ['/srv/tv'], false, false];
+        yield 'one file only at the old folder' => [[...$both, '/srv/tv/Old/Season 01/c.mkv'], ['/srv/tv'], false, true];
+        yield 'the new folder not read yet' => [['/srv/tv/Old/Season 01/a.mkv'], ['/srv/tv'], false, true];
+        yield 'a folder whose name starts alike' => [['/srv/tv/New/a.mkv', '/srv/tv/Older/a.mkv'], ['/srv/tv'], false, false];
+        yield 'two own folders of the library' => [$both, ['/srv/tv/Old', '/srv/tv/New'], false, false];
+        yield 'another library holds the new folder' => [$both, ['/srv/other'], false, false];
+    }
+
+    /** A server that does not answer is asked another time, and no item means nothing to ask about. */
+    public function testALeftFolderIsAskedAboutAnotherTimeWhenPlexDoesNotAnswer(): void
+    {
+        $api = self::createStub(PlexApiClient::class);
+        $api->method('getSections')->willReturn(Result::successWithArray([['key' => '7', 'Location' => [['path' => '/srv/tv']]]]));
+        $api->method('getMetadata')->willReturn(Result::runtimeFailure('offline'));
+        $client = $this->client($api);
+
+        self::assertTrue($client->keepsLeftFolders());
+        self::assertFalse($client->dropLeftFolder($this->connection(), 'http://plex', ['900'], '/srv/tv/Old', '/srv/tv/New')->serverAnswered);
+        self::assertTrue($client->dropLeftFolder($this->connection(), 'http://plex', [], '/srv/tv/Old', '/srv/tv/New')->serverAnswered);
+    }
+
     private function client(PlexApiClient $api): PlexNotifyClient
     {
         $index = new PlexSectionIndex($api, self::createStub(ResultHandler::class), $this->clock);

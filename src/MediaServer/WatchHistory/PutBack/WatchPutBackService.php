@@ -789,6 +789,10 @@ class WatchPutBackService
      * disagree once the answers after that scan hold still are handed back, so their series are put
      * back by episode rather than waited for, because no library scan changes an episode order.
      *
+     * A server that lists every file where it is now and still lists one at the folder its title left
+     * whole is sent one library scan of that old folder, under the conditions of
+     * {@see MediaServerNotifier::dropLeftFolder()}, so it drops the old path.
+     *
      * A title whose files the server does not list, and whose folder it is not asked to scan, as where
      * the connection's Scan Requests choice is Off, is not waited for. It is named to the caller, and
      * the wait goes on for the other titles of the save alone. The answer tells so at the same moment
@@ -817,6 +821,8 @@ class WatchPutBackService
         $alike = 0;
         $before = '';
         $asked = false;
+        $kept = [];
+        $dropped = [];
         // A server that waits longer before it reads a folder is asked again only after that wait,
         // because Emby starts its wait over on each request.
         $askAfter = $parked ? 0 : $this->folderReadWait->after($connection->id, SettingsRegistry::WATCH_PUT_BACK_ASK_AFTER_SECONDS);
@@ -839,6 +845,14 @@ class WatchPutBackService
             }
             $old = array_filter(array_intersect($part->left(), $listed), static fn(string $path): bool => $awaited($part->now($path)));
             $stale = $old !== [];
+            // A title whose files are all listed where they are now, at two looks in a row, and still at
+            // the folder it left whole: Plex keeps the old path of a video that has an identical copy.
+            $keptBefore = $kept;
+            $kept = $missing === [] ? self::leftFolders($old, $part, $titlePaths) : [];
+            foreach (array_diff_key(array_intersect_key($kept, $keptBefore), $dropped) as $from => $to) {
+                $dropped[$from] = true;
+                $this->notifier->dropLeftFolder($connection->id, $from, $to);
+            }
             $split = LibrariesInTwoOrders::of($bySeries, $mapper);
             $elapsed = $this->clock->now() - $began;
             $enough = !$stale && ($missing === [] || ($this->clock->now() - $since >= SettingsRegistry::WATCH_PUT_BACK_PARTIAL_SECONDS && array_intersect($expected, $listed) !== []));
@@ -898,6 +912,29 @@ class WatchPutBackService
         }
 
         return $found;
+    }
+
+    /**
+     * The folders that titles left whole and the server still lists a file at, each with the folder the
+     * title is in now. A file that took another name in its folder is no such sign.
+     *
+     * @param array<array-key, string> $old the paths the files left, which the server still lists
+     * @param list<string> $titlePaths
+     * @return array<string, string> the folder now, by the folder left
+     */
+    private static function leftFolders(array $old, WatchPutBackPart $part, array $titlePaths): array
+    {
+        $left = [];
+        foreach ($old as $path) {
+            $now = $part->now($path);
+            $title = self::titleOf($now, $titlePaths);
+            $inside = $title === null ? '' : substr($now, strlen(rtrim($title, '/')));
+            if ($title !== null && str_ends_with($path, $inside) && substr($path, 0, -strlen($inside)) !== rtrim($title, '/')) {
+                $left[substr($path, 0, -strlen($inside))] = $title;
+            }
+        }
+
+        return $left;
     }
 
     /**

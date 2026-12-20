@@ -425,11 +425,52 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         self::assertSame([], $this->ledgers()->waiting());
     }
 
+    /**
+     * Plex lists every file of a series renamed whole at its new folder and one of them at the old folder
+     * too, for good, because that video has an identical copy elsewhere. The put-back has Plex drop the
+     * old path once two looks in a row saw it so, and does not wait out its 30 minutes (806, 818).
+     */
+    public function testAnOldPathTheServerKeepsBesideTheNewOneIsDropped(): void
+    {
+        $this->server->mark('1', '5201', new WatchState(true, 1, 100));
+        $begun = $this->service()->begin([self::SHOW, '/tv/Renamed Show'], ['plex-1' => ['900' => 'Some Show']], 'Rename Title Folders from Template');
+        self::assertTrue($begun->isSuccess(), $begun->getMessage());
+        $ledger = $begun->getValue()->ledger;
+        self::assertNotNull($ledger);
+        $ledger->movingFolder(self::SHOW, '/tv/Renamed Show');
+        $ledger->release();
+        foreach ($this->server->items as $id => $item) {
+            $this->server->items[$id]['paths'] = array_map(static fn(string $path): string => str_replace('/Some Show/', '/Renamed Show/', $path), $item['paths']);
+        }
+        $this->server->items['5201']['paths'][] = '/data/Some Show/S02E01.mkv';
+        $asked = [];
+        $looks = 0;
+        $notifier = $this->createMock(MediaServerNotifier::class);
+        $notifier->expects(self::never())->method('askToScanTitles');
+        $notifier->method('dropLeftFolder')->willReturnCallback(function (string ...$ask) use (&$asked, &$looks): bool {
+            $asked[] = [...$ask, $looks];
+
+            return true;
+        });
+        $this->notifier = $notifier;
+
+        $outcome = $this->putBack(pause: function () use (&$looks): void {
+            $this->clock->advance(SettingsRegistry::WATCH_PUT_BACK_LOOK_SECONDS);
+            if (++$looks === 4) {
+                $this->server->items['5201']['paths'] = ['/data/Renamed Show/S02E01.mkv'];
+            }
+        }, moved: true);
+
+        self::assertSame([['plex-1', self::SHOW, '/tv/Renamed Show', 1]], $asked);
+        self::assertSame([[], false], [$outcome->problems, $outcome->again]);
+        self::assertTrue($this->server->states['1']['5201']->watched);
+    }
+
     /** @param array<string, LibraryScanAnswer> $answers what the server answers for each title it is asked to scan */
     private function answering(array $answers): void
     {
         $notifier = self::createStub(MediaServerNotifier::class);
-        $notifier->method('askToScanTitles')->willReturnCallback(static fn(string $connectionId, array $titlePaths): array => array_intersect_key($answers, array_flip($titlePaths)));
+        $notifier->method('askToScanTitles')->willReturnCallback(static fn(string $connectionId, array $titlePaths): array => array_filter($answers, static fn(string $title): bool => in_array($title, $titlePaths, true), ARRAY_FILTER_USE_KEY));
         $this->notifier = $notifier;
     }
 

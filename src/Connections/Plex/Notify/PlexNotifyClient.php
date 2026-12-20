@@ -267,6 +267,72 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
         return $paths;
     }
 
+    /**
+     * Plex finds a moved video by its contents, and one that has an identical copy elsewhere keeps its
+     * old path beside the new one. A library scan of the old folder after the new one drops that path
+     * and keeps the rating keys, added dates, collections, and marks, while one sent before Plex read
+     * the new folder replaces the title's items (Plex 1.43.6, lab guests 1565 and 1572, 2026-12-20).
+     */
+    public function keepsLeftFolders(): bool
+    {
+        return true;
+    }
+
+    public function dropLeftFolder(Connection $connection, string $baseUrl, array $itemIds, string $from, string $to): MediaServerRequests
+    {
+        $sections = $this->plexSectionIndex->sections($connection, $baseUrl, [$from, $to]);
+        if ($sections === null) {
+            return new MediaServerRequests([], serverAnswered: false);
+        }
+        $together = array_diff(
+            array_intersect(PlexSectionIndex::matchingSectionKeys($from, $sections), PlexSectionIndex::matchingSectionKeys($to, $sections)),
+            PlexSectionIndex::sectionKeysHoldingApart($from, $to, $sections),
+        );
+        $requests = [];
+        $coveredBy = [];
+        $isRead = true;
+        foreach ($together === [] ? [] : $itemIds as $itemId) {
+            $title = PlexTitleFiles::read($this->plexApiClient, $connection, $baseUrl, $itemId)->log($this->resultHandler, __METHOD__);
+            if ($title->isFailure()) {
+                $isRead = false;
+                continue;
+            }
+            $files = $title->getValue()->files ?? [];
+            $old = array_filter($files, static fn(string $file): bool => LibraryFolderGuard::holds($from, $file));
+            if ($old === []) {
+                continue;
+            }
+            $listed = array_fill_keys(array_map(PathNormalizer::normalize(...), $files), true);
+            $root = strlen(PathNormalizer::toUnix(rtrim($from, '/\\')));
+            $new = rtrim(PathNormalizer::toUnix($to), '/');
+            if (array_any($old, static fn(string $file): bool => !isset($listed[PathNormalizer::normalize($new . substr(PathNormalizer::toUnix($file), $root))]))) {
+                $isRead = false;
+                continue;
+            }
+            $section = $title->getValue()->section ?? '';
+            if (!in_array($section, $together, true) || $this->folderRefresh->leavesOut($connection, $sections, $section, $from, MediaServerSender::MoveOrRename)) {
+                continue;
+            }
+            $key = self::refreshKey($section, $from);
+            $coveredBy[$key] = self::SECTION . $section;
+            $requests[$key] = function () use ($connection, $baseUrl, $section, $from, $to): ?Result {
+                if (!$this->stillHolds($connection, $baseUrl, $section)) {
+                    return null;
+                }
+                $this->logger->info(sprintf(
+                    '%s is asked for a library scan of %s, which a title left for %s, because it still lists a file there beside the new one.',
+                    LogText::name($connection->name),
+                    LogText::path($from),
+                    LogText::path($to),
+                ), LogCategory::forClass(self::class));
+
+                return $this->folderRefresh->refresh($connection, $baseUrl, $section, $from, MediaServerSender::MoveOrRename)->log($this->resultHandler, __METHOD__);
+            };
+        }
+
+        return new MediaServerRequests($isRead ? $requests : [], serverAnswered: $isRead, coveredBy: $coveredBy);
+    }
+
     private function stillHolds(Connection $connection, string $baseUrl, string $sectionKey): bool
     {
         if ($this->plexSectionIndex->holds($connection, $baseUrl, $sectionKey)) {

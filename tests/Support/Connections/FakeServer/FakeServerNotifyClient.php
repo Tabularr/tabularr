@@ -37,6 +37,16 @@ final class FakeServerNotifyClient implements MediaServerNotifyClient
         return false;
     }
 
+    public function keepsLeftFolders(): bool
+    {
+        return false;
+    }
+
+    public function dropLeftFolder(Connection $connection, string $baseUrl, array $itemIds, string $from, string $to): MediaServerRequests
+    {
+        return new MediaServerRequests([]);
+    }
+
     public function atRunEnd(Connection $connection, string $baseUrl, string $key): ?\Closure
     {
         return null;

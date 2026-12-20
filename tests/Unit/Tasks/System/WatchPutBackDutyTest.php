@@ -154,17 +154,18 @@ final class WatchPutBackDutyTest extends TestCase
             return Result::successWithArray(['job_id' => 7]);
         });
         $duty = $this->duty($handler, 0, putBack: $putBack);
+        $results = new \App\Core\Utils\ResultHandler(self::createStub(\App\Core\Logging\LoggerInterface::class));
 
         foreach ([0, 15, 870] as $later) {
             $this->clock->advance($later);
-            $duty->tick();
+            $duty->tick()->log($results, __METHOD__);
         }
         self::assertSame([1, []], [$looks, $launched]);
         $this->clock->advance(15);
-        $duty->tick();
+        $duty->tick()->log($results, __METHOD__);
         self::assertSame([2, []], [$looks, $launched]);
         $this->clock->advance(900);
-        $duty->tick();
+        $duty->tick()->log($results, __METHOD__);
         self::assertSame([3, ['auto']], [$looks, $launched]);
     }
 
