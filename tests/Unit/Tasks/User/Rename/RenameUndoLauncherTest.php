@@ -478,6 +478,31 @@ final class RenameUndoLauncherTest extends TestCase
         self::assertTrue(Cast::toStringKeyedArray($launched['plan'] ?? null)['ask_connections_to_rescan'] ?? null);
     }
 
+    /** An import on Windows wrote its paths down with backslashes, and the library stores slashes. */
+    public function testTheUndoOfAnImportFindsTheFilesWhosePathsWereWrittenDownWithBackslashes(): void
+    {
+        $moves = [RenameMoveList::LIST_KEY => [['old_path' => 'C:\\Downloads\\Film (2001).mkv', 'new_path' => 'D:\\Movies\\Film (2001)\\Film (2001).mkv']]];
+        $files = self::createStub(MediaFileRepository::class);
+        $files->method('findMediaFileIdentityByPath')->willReturnCallback(static fn(string $path): Result => $path === 'D:/Movies/Film (2001)/Film (2001).mkv'
+            ? FileRowLookup::found(['id' => 5, 'media_item_id' => 3])
+            : FileRowLookup::found(null));
+        $files->method('findIdOfMovedFile')->willReturn(Result::success());
+        $launched = [];
+        $handler = self::createStub(TaskHandler::class);
+        $handler->method('launch')->willReturnCallback(static function (array $launch) use (&$launched): Result {
+            $launched = $launch;
+
+            return Result::successWithArray([]);
+        });
+
+        self::assertTrue($this->launcher($this->job(['task_key' => TaskKeys::of(\App\Tasks\User\Manage\ImportFiles::class)]), $moves, $files, $handler)->launch(9)->isSuccess());
+
+        self::assertSame(
+            [['media_file_id' => 5, 'path' => 'D:/Movies/Film (2001)/Film (2001).mkv', 'new_path' => 'C:/Downloads/Film (2001).mkv']],
+            Cast::toStringKeyedArray($launched['plan'] ?? null)['entries'] ?? null,
+        );
+    }
+
     /**
      * The undo of Shorten Long Paths for Windows gives each file its long name back in the title
      * folder Sonarr shortened, which keeps its name. An earlier name past the name limit does not
