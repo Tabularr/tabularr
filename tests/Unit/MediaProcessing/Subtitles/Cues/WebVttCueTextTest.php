@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Cues;
 
+use App\Core\Utils\Cast;
+use App\Core\Utils\Json;
 use App\MediaProcessing\Subtitles\Cues\WebVttCueText;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -45,6 +47,12 @@ final class WebVttCueTextTest extends TestCase
     /** @return array{shown: list<array{name: string, written: string, shown: string}>, written: list<array{name: string, shown: string, before: string, written: string}>} */
     private static function examples(): array
     {
-        return json_decode((string) file_get_contents(dirname(__DIR__, 4) . '/Fixtures/webvtt-cue-text.json'), true, 16, JSON_THROW_ON_ERROR);
+        $file = Json::decodeArrayOrEmpty((string) file_get_contents(dirname(__DIR__, 4) . '/Fixtures/webvtt-cue-text.json'));
+        $of = static fn(mixed $row, string $name): string => is_array($row) ? Cast::toString($row[$name] ?? null) : '';
+
+        return [
+            'shown' => array_map(static fn(mixed $row): array => ['name' => $of($row, 'name'), 'written' => $of($row, 'written'), 'shown' => $of($row, 'shown')], array_values((array) ($file['shown'] ?? []))),
+            'written' => array_map(static fn(mixed $row): array => ['name' => $of($row, 'name'), 'shown' => $of($row, 'shown'), 'before' => $of($row, 'before'), 'written' => $of($row, 'written')], array_values((array) ($file['written'] ?? []))),
+        ];
     }
 }

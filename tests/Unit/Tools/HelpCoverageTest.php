@@ -33,7 +33,7 @@ final class HelpCoverageTest extends TestCase
         self::assertSame(SettingsPath::Libraries->value, $topics['pages'][HelpTopic::page(SettingsDestination::Libraries)]);
         self::assertArrayNotHasKey(HelpTopic::page(SettingsDestination::Index), $topics['pages'], 'The settings index has no help of its own.');
         self::assertSame('Which scan to run', $topics['subjects'][HelpSubject::ScanKinds->topic()]);
-        self::assertCount(179, $topics['tasks']);
+        self::assertCount(180, $topics['tasks']);
         self::assertSame('Find Mixed Resolution', $topics['tasks'][HelpTopic::task('5b39c7e4')]);
     }
 

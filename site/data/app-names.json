@@ -2195,7 +2195,7 @@
         "b6201732": {
             "label": "Edit Embedded Subtitles",
             "description": "Subtitle tracks inside videos are written with the cues edited in Edit Subtitles.",
-            "icon": "fa-pen-to-square"
+            "icon": "fa-pen-clip"
         },
         "b7aeb8e3": {
             "label": "Find Abnormal Episode Duration",

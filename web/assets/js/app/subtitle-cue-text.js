@@ -12,6 +12,10 @@ const REFERENCE_REST = "(?:[A-Za-z][A-Za-z0-9]*|#[0-9]+|#[xX][0-9A-Fa-f]+);";
 /** What follows a less-than sign that opens a tag of any name, or a time inside the cue. */
 const TAG_REST = String.raw`\/?(?:[A-Za-z][^<>\n]*|\d[\d:.]*)>`;
 
+const NO_REFERENCE = `(?!${REFERENCE_REST})`;
+
+const NO_TAG = `(?!${TAG_REST})`;
+
 const KNOWN_REFERENCE = /^&(?:amp|lt|gt|nbsp|lrm|rlm|#[0-9]+|#[xX][0-9A-Fa-f]+);$/;
 
 const KNOWN_TAG = /^<(?:\/?(?:c|i|b|u|ruby|rt|v|lang)(?:[.\s][^<>\n]*)?|(?:\d{2,}:)?\d{2}:\d{2}\.\d{3})>$/;
@@ -29,8 +33,8 @@ export function shownText(written) {
     return written
         .replace(/(?<=\n)&nbsp;(?=\n)/g, "")
         .replaceAll("&gt;", ">")
-        .replace(new RegExp(`&lt;(?!${TAG_REST})`, "g"), "<")
-        .replace(new RegExp(`&amp;(?!${REFERENCE_REST})`, "g"), "&");
+        .replace(new RegExp("&lt;" + NO_TAG, "g"), "<")
+        .replace(new RegExp("&amp;" + NO_REFERENCE, "g"), "&");
 }
 
 /**

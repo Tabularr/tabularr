@@ -33,7 +33,7 @@ trait ReadsSubtitleTracks
     /** @param array<string, list<array{string, string}>>|list<array{string, string}> $tracks The tracks of every video, or of each video by its path. */
     private function trackText(array $tracks, string $folder, string $start = '0.000000'): SubtitleTrackText
     {
-        $of = static fn(string $path): array => array_is_list($tracks) ? $tracks : ($tracks[$path] ?? []);
+        $of = self::tracksOf($tracks);
         $listed = '';
         $stdout = '';
         $runner = self::createStub(CommandRunner::class);
@@ -88,5 +88,23 @@ trait ReadsSubtitleTracks
             new EmbeddedTextExtractor($runner, self::createStub(FfprobeClient::class), new PgsTimingReader(), ToolPaths::offPath(), $handler, $logger, $probe, new SubtitleRetimer()),
             TempPathProviderFactory::under($folder),
         );
+    }
+
+    /**
+     * @param array<string, list<array{string, string}>>|list<array{string, string}> $tracks
+     * @return \Closure(string): list<array{string, string}>
+     */
+    private static function tracksOf(array $tracks): \Closure
+    {
+        return static function (string $path) use ($tracks): array {
+            $found = [];
+            foreach (array_is_list($tracks) ? $tracks : ($tracks[$path] ?? []) as $track) {
+                if (is_string($track[0]) && is_string($track[1] ?? null)) {
+                    $found[] = [$track[0], $track[1]];
+                }
+            }
+
+            return $found;
+        };
     }
 }

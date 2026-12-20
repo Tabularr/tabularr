@@ -143,7 +143,8 @@ final class SubtitleCueEditorTest extends TestCase
     public function testAChangedWebVttFileKeepsEverythingThePersonDidNotChange(): void
     {
         $cues = $this->asRead(self::VTT, 'Show.en.vtt');
-        $cues[1] = new EditedCue(2500, 5500, 'One <00:00:03.500>two & <three>', $cues[1]->from);
+        self::assertCount(3, $cues);
+        $edited = [$cues[0], new EditedCue(2500, 5500, 'One <00:00:03.500>two & <three>', $cues[1]->from), $cues[2]];
 
         self::assertSame(
             str_replace(
@@ -151,7 +152,7 @@ final class SubtitleCueEditorTest extends TestCase
                 "00:00:02.500 --> 00:00:05.500\r\nOne <00:00:03.500>two &amp; &lt;three>\r\n",
                 self::VTT,
             ),
-            $this->bytes(self::VTT, 'Show.en.vtt', $cues),
+            $this->bytes(self::VTT, 'Show.en.vtt', $edited),
         );
     }
 

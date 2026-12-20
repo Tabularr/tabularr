@@ -67,11 +67,11 @@ use App\Tasks\SubtitleApply\VideoSubtitlePlanAdmission;
     schedulable          : Schedulable::NeedsAPlan,
     stagesOutput         : true,
     stagedAdjustment     : new StagedAdjustment(StagedAdjustmentKind::None, [
-        'reason' => 'Its output is the cues a person edited by hand, and Edit Subtitles lists each edited track of the video that waits, whose cues open in the Edit step as they were saved.',
+        'reason' => 'Its output is the cues a person edited by hand, and ' . NameMark::OPEN . 'Edit Subtitles' . NameMark::CLOSE . ' lists each edited track of the video that waits, whose cues open in the ' . NameMark::OPEN . 'Edit' . NameMark::CLOSE . ' step as they were saved.',
     ]),
     description          : 'Subtitle tracks inside videos are written with the cues edited in ' . NameMark::OPEN . 'Edit Subtitles' . NameMark::CLOSE . '.',
     changeVerb           : 'edited',
-    icon                 : 'fa-pen-to-square',
+    icon                 : 'fa-pen-clip',
     category             : 'subtitles',
     defaults             : ['include_extensions' => ContainerFormat::EXTENSIONS, 'skip_processed' => false, 'check_file_use' => true],
     mutatesFiles         : true,

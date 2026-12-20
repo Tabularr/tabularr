@@ -60,7 +60,7 @@ final class SubtitleTrackTextTest extends TestCase
         $this->read('/tv/.tmp/copy.mkv', 2);
 
         $left = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->folder, \FilesystemIterator::SKIP_DOTS));
-        self::assertSame([], array_values(array_filter(iterator_to_array($left, false), static fn(\SplFileInfo $file): bool => $file->isFile())));
+        self::assertSame([], array_values(array_filter(iterator_to_array($left, false), static fn(mixed $file): bool => $file instanceof \SplFileInfo && $file->isFile())));
     }
 
     public function testAnMp4TrackIsReadAsFfmpegWritesItBack(): void
