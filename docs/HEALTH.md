@@ -95,11 +95,18 @@ as `tool.ffmpeg`, a `HealthSeverity`, a title, a message saying what
 breaks and how to fix it, and an optional link to where the fix is made. A link to another
 site, such as a release's notes, opens in a new tab, and the row's title and icon say so. An
 issue may carry `help`, sentences that answer what a person may ask about it, such as what fails
-until a connection answers again, under a `helpTitle`, which Settings → Status opens from a help
+until a connection is available again, under a `helpTitle`, which Settings → Status opens from a help
 icon after the message, so the message holds only the fault. The unavailable connections row is
 one: its title names the connections, the first three and a count of the rest, its message is one
-sentence of when each stopped answering, and what each check found stays on Settings →
-Connections, which its link opens.
+sentence of when each became unavailable, and what each check found stays on Settings →
+Connections, which its link opens. Its texts say that a connection is unavailable and not that it
+does not answer, because the monitor holds one whose service refuses the API key, or no longer
+offers the API version, the same way.
+
+An issue that names several things, each with a fault of its own, carries `HealthIssueParts`: what
+tells the occurrence of each, and the issue worded for some of them. The row stays one row under one
+key, while a Health Alert names only the things no alert has named. The unavailable connections row
+is the one issue that has them, with the start of each connection's outage as the occurrence.
 
 A third severity, reminder, names a choice a person may keep on purpose, such as no password
 on a trusted network or an older release while a newer one is out. It is no problem, so the topbar badge counts the problems alone and names
@@ -153,7 +160,23 @@ second issue would stay after the connection is back. The run keeps its status, 
 Events row, and its notifications. `jobs.failure_cause` holds `unavailable_connection` for it, which
 `ConnectionRunWatch` decides at the end of the run: every problem the run had is a connection, and
 the monitor holds each of them unavailable. Any other problem beside it, such as a file that failed or
-a connection that answered and refused, leaves the cause empty, and the run counts.
+a connection that answered with an error of its own, leaves the cause empty, and the run counts.
+
+The monitor checks each connection about every 5 minutes and holds one unavailable after two failed
+checks, so a run often meets an outage first. Such a run counts, and `runtime.job_awaited_outages`
+keeps each connection it could not read with the time it met it, as long as the run had no other
+problem. Each outage the monitor finds is a row of `runtime.connection_outages`, from the last check
+the connection answered before it to the first one it answered after. Once every connection a run
+waits for has an outage that covers the time the run met it, `AwaitedOutages` sets the run's cause,
+so the run counts no more, and it does not count again when the connections are back. A connection
+that answers a check after the run met it down, and before the monitor found an outage, ends the
+wait, and the run stays counted. The outages are kept for 30 days.
+
+A connection that refused the API key counts here as one the run could not read, because the monitor
+holds it unavailable as well.
+
+The monitor pushes `health.changed` over Mercure when a check changed what the list shows, so Settings
+→ Status and the top bar draw it again without a reload.
 
 ## Refused triggers
 

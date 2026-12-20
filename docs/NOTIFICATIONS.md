@@ -60,7 +60,7 @@ the `webhooks` section.
 | `file.changed` | `TaskFileChangeNotifier`, after `OutputFileReconciler` | A batch persists a `MediaMutationFact`, one event per fact |
 | `title.added` | `ScanNotifier` with `AddedTitleRepository` | A completed scan added titles, under the first-scan rule and a cap of 100 |
 | `scan.finished` | `ScanNotifier` | A scan task completes |
-| `health.alert` | `HealthNotificationDuty` in the runner | A problem appears, or a dismissable problem gets a new fingerprint. A reminder never matches, because `NotificationConditions` lets only a warning or an error through |
+| `health.alert` | `HealthNotificationDuty` in the runner | A problem appears, a dismissable problem gets a new fingerprint, or another connection becomes unavailable. A reminder never matches, because `NotificationConditions` lets only a warning or an error through |
 | `episode.mismatch` | `EpisodeMismatchNotifier`, at the end of a scan and of a media server sync | A media server has shown files wrong for an hour that no event has named, one event per media server that is on and read since it was turned on |
 | `update.available` | `UpdateService::check()` | The feed's release is newer than the running one and than the last one recorded |
 | `test` | `NotificationController::test()` | Send Test |
@@ -79,7 +79,13 @@ the `webhooks` section.
 - `title.added` reads only titles in the scan's own changed-title ledger and libraries, because two
   scans can run at once.
 - The health duty compares the visible issues with `runtime.notification_seen_health_issues` every
-  60 s, and skips its reads when no target wants `health.alert`.
+  60 s, and skips its reads when no target wants `health.alert`. An issue with `HealthIssueParts`,
+  which is the one of the unavailable connections, has a row for each connection too, under the
+  issue's key, `#`, and the connection's key, with the start of its outage. An alert names only the
+  connections whose outage has no such row, so a second connection that goes down has an alert of its
+  own, two found in one pass share one, and one that comes back sends nothing. A rename, a restart,
+  and a pass that could not read the connections announce nothing again. A table from a version that
+  kept the issue alone announces only an outage that began after it was last written.
 - A check that reads what the web server saw, such as the sightings behind
   `security.loopback_relay`, `security.plain_http_visitors`, and `security.untrusted_proxy`, keys
   it to `ServerProcess::launchKey()`. The runner inherits the launch ID from the server that
@@ -302,7 +308,7 @@ fifth attempt and the warning comes from time alone.
 | `notification_targets` | Main | Name, kind, switch, settings, secrets, path rules, and a script's file name and SHA-256 |
 | `notification_subscriptions` | Main | One row per target and event type, with its conditions |
 | `notification_deliveries` | runtime | One row per event and target: body, state, attempts, next attempt, last status and error, duration, `failing_since`, `message_id`, and the claim |
-| `notification_seen_health_issues` | runtime | The issue keys and fingerprints the health duty last saw |
+| `notification_seen_health_issues` | runtime | The issue keys and fingerprints the health duty last saw, and a row for each unavailable connection with the start of its outage |
 
 Losing `runtime.db` loses the waiting deliveries and the log, and the health duty raises each
 current issue once more. `NotificationConditions` holds each type's allowlist of conditions and
