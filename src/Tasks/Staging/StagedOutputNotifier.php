@@ -45,15 +45,17 @@ class StagedOutputNotifier
     /**
      * Tells the open task monitor of each run of this task that staged the file and saw its output
      * rejected that the file's row changed, once the task's skip of the file is lifted, because that
-     * row offers Allow Again only while the skip stands.
+     * row offers Allow Again only while the skip stands. `$alsoChanged` names the runs whose row
+     * changed with the lift but no longer reads rejected, such as the run a returned output is
+     * staged under again, which the lookup of rejected rows cannot find. Each run hears once.
+     *
+     * @param list<int> $alsoChanged
      */
-    public function rejectionLifted(string $taskKey, int $mediaFileId): void
+    public function rejectionLifted(string $taskKey, int $mediaFileId, array $alsoChanged = []): void
     {
         $runs = $this->stagedOutputs->runsThatRejected($taskKey, $mediaFileId)->log($this->resultHandler, __METHOD__);
-        if ($runs->isFailure()) {
-            return;
-        }
-        foreach ($runs->getValue() as $jobId) {
+        $told = $runs->isSuccess() ? $runs->getValue() : [];
+        foreach (array_values(array_unique([...$told, ...$alsoChanged])) as $jobId) {
             $this->publisher->publishMonitorRowChanged($jobId, $mediaFileId)->log($this->resultHandler, __METHOD__);
         }
     }

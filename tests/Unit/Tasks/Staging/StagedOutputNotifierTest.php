@@ -84,6 +84,25 @@ final class StagedOutputNotifierTest extends TestCase
         self::assertSame([[12, 40], [13, 40]], $told);
     }
 
+    public function testALiftedSkipAlsoTellsARunWhoseRowNoLongerReadsRejectedAndEachRunOnce(): void
+    {
+        $repository = $this->createMock(StagedOutputRepository::class);
+        $repository->expects(self::once())->method('runsThatRejected')->with('split', 40)->willReturn(Result::successWithArray([12]));
+        $publisher = $this->createMock(MercurePublisher::class);
+        $told = [];
+        $publisher->expects(self::exactly(2))->method('publishMonitorRowChanged')->willReturnCallback(
+            static function (int $jobId, int $mediaFileId) use (&$told): Result {
+                $told[] = [$jobId, $mediaFileId];
+
+                return Result::success('Published.');
+            },
+        );
+
+        (new StagedOutputNotifier($repository, $publisher, new ResultHandler(new SpyLogger())))->rejectionLifted('split', 40, [13, 12]);
+
+        self::assertSame([[12, 40], [13, 40]], $told);
+    }
+
     public function testAFailedCountLookupIsLoggedAndPublishesNothing(): void
     {
         $lookup = Result::databaseFailure('Count unavailable.');
