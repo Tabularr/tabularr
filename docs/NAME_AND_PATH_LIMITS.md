@@ -93,12 +93,12 @@ Settings, File Naming, Long Name Handling is the first section of the page. Its 
 |---|---|---|
 | Automatic | As the option it resolves to | As the option it resolves to |
 | Refuse | Refused before any work | Not checked |
-| Fit file names | Title cut to fit | Not checked |
-| Fit Windows paths | Title cut to fit | Title cut to fit |
+| Fit File Names | Title cut to fit | Not checked |
+| Fit Windows Paths | Title cut to fit | Title cut to fit |
 
 - `AutomaticSettings::longNames()` resolves Automatic to Fit Windows Paths on Windows and to
-  Fit file names on every other host. The row shows the derivation, such as "Fit File Names,
-  because the app runs on Linux".
+  Fit File Names on every other host. The row shows the derivation, such as "Fit File Names,
+  because Tabularr runs on Linux", and the option's description in the open menu says it too.
 - The Windows Path Limit row shows only while the resolved option is Fit Windows Paths.
 - `LongNamePolicy` reads both settings on every call, so a long-lived FrankenPHP worker
   follows a saved change on its next decision. Nothing latches the resolved mode.
