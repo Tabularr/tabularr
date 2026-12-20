@@ -10,9 +10,10 @@ use App\MediaProcessing\Subtitles\CueTime;
 /**
  * The cues of a WebVTT file. The header and the lines below it, every STYLE, REGION, and NOTE
  * block, and any block with no timing line stand between the cues, and the identifier above a
- * timing line and the settings after it belong to the cue. A blank line ends a block, as
+ * timing line and the settings after it belong to the cue. An empty line ends a block, as
  * {@see \App\MediaProcessing\Subtitles\Parsing\VttParsingRule} reads it, and so does the timing line
- * of a cue that follows with no blank line.
+ * of a cue that follows with no empty line. A line of spaces ends nothing, because a player shows
+ * the lines after it as the rest of the cue.
  *
  * A file without the WEBVTT line gets one, because a player reads no WebVTT file without it.
  */
@@ -47,7 +48,7 @@ final readonly class WebVttCueFormat implements CueFileFormat
                 $pieces[] = new CueFilePiece('', $gap);
                 continue;
             }
-            $cut = self::cut($block, $pieces === [], $lineEnding);
+            $cut = self::cut($block, $pieces === []);
             $last = array_pop($cut);
             array_push($pieces, ...$cut);
             $pieces[] = new CueFilePiece($last->text, $gap, $last->cue);
@@ -63,9 +64,9 @@ final readonly class WebVttCueFormat implements CueFileFormat
     }
 
     #[\Override]
-    public function text(string $shown, string $before, string $lineEnding): string
+    public function text(string $shown, ?CueFileCue $was, string $lineEnding): string
     {
-        return str_replace("\n", $lineEnding, WebVttCueText::written($shown, $before));
+        return str_replace("\n", $lineEnding, WebVttCueText::written($shown, $was->text ?? ''));
     }
 
     #[\Override]
@@ -80,9 +81,15 @@ final readonly class WebVttCueFormat implements CueFileFormat
         return true;
     }
 
+    #[\Override]
+    public function number(int $number, string $lineEnding): ?string
+    {
+        return null;
+    }
+
     private static function isBlank(string $line): bool
     {
-        return trim($line, " \t\r\n") === '';
+        return rtrim($line, "\r\n") === '';
     }
 
     /**
@@ -92,7 +99,7 @@ final readonly class WebVttCueFormat implements CueFileFormat
      * @param non-empty-list<string> $block
      * @return non-empty-list<CueFilePiece>
      */
-    private static function cut(array $block, bool $opensFile, string $lineEnding): array
+    private static function cut(array $block, bool $opensFile): array
     {
         $opensHeader = $opensFile && preg_match(self::HEADER, rtrim($block[0], "\r\n")) === 1;
         if (!$opensHeader && preg_match(self::NOT_A_CUE, rtrim($block[0], "\r\n")) === 1) {
@@ -115,22 +122,20 @@ final readonly class WebVttCueFormat implements CueFileFormat
         $starts = array_keys($heads);
         $pieces = $starts[0] === 0 ? [] : [new CueFilePiece(implode('', array_slice($block, 0, $starts[0])))];
         foreach ($starts as $at => $start) {
-            $pieces[] = self::cueOf(array_slice($block, $start, ($starts[$at + 1] ?? count($block)) - $start), $heads[$start] - $start, $lineEnding);
+            $pieces[] = self::cueOf(array_slice($block, $start, ($starts[$at + 1] ?? count($block)) - $start), $heads[$start] - $start);
         }
 
         return $pieces;
     }
 
     /** @param list<string> $lines */
-    private static function cueOf(array $lines, int $timing, string $lineEnding): CueFilePiece
+    private static function cueOf(array $lines, int $timing): CueFilePiece
     {
         preg_match(self::TIMING, $lines[$timing], $time);
         $name = implode('', array_slice($lines, 0, $timing));
         $text = implode('', array_slice($lines, $timing + 1));
         $body = rtrim($text, "\r\n");
-        $rest = $time[5] ?? '';
-        // A cue with no text can be the file's last line, with no line ending for a text to follow.
-        $parts = [$name, $time[1] ?? '', $time[2] ?? '', $time[3] ?? '', $time[4] ?? '', $text === '' && rtrim($rest, "\r\n") === $rest ? $rest . $lineEnding : $rest, $body, substr($text, strlen($body))];
+        $parts = [$name, $time[1] ?? '', $time[2] ?? '', $time[3] ?? '', $time[4] ?? '', $time[5] ?? '', $body, substr($text, strlen($body))];
 
         return new CueFilePiece(implode('', $lines), '', new CueFileCue(
             CueTime::toMs($time[2] ?? ''),

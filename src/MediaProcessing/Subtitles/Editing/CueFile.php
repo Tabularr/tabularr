@@ -8,14 +8,15 @@ use App\MediaProcessing\Subtitles\Cleaning\CleanCueIdentity;
 use App\MediaProcessing\Subtitles\Cues\EditedCue;
 
 /**
- * A WebVTT, ASS, or SSA file as its cues and what stands between them, so a person's cue list is
+ * An SRT, WebVTT, ASS, or SSA file as its cues and what stands between them, so a person's cue list is
  * written back with every line they did not change as it was.
  *
  * A cue the person changed keeps its own lines with only its times and its text new, in its place.
  * A cue they inserted, and the second half of a cue they split, start from the lines of the cue
  * they come from, which gives them its settings or its style, without its identifier. They go after
  * the last cue that starts before them, and so does a cue moved past another one in a format that
- * keeps its cues in the order they start.
+ * keeps its cues in the order they start. A file whose cues carry numbers is numbered again from 1
+ * when it no longer holds the same cues in the same order.
  */
 final readonly class CueFile
 {
@@ -29,10 +30,16 @@ final readonly class CueFile
         private string $lineEnding,
     ) {}
 
-    /** The file read from its UTF-8 text with the line endings it has, the most common of which is `$lineEnding`. */
-    public static function of(string $text, CueFileFormat $format, string $lineEnding): self
+    /**
+     * The file read from its UTF-8 text with the line endings it has, the most common of which is
+     * `$lineEnding`, or null when the text cannot be read to its end.
+     */
+    public static function of(string $text, CueFileFormat $format, string $lineEnding): ?self
     {
         $pieces = $format->pieces($text, $lineEnding);
+        if ($pieces === null) {
+            return null;
+        }
         $keys = $seen = [];
         foreach ($pieces as $place => $piece) {
             if ($piece->cue === null) {
@@ -121,13 +128,28 @@ final readonly class CueFile
             $parts[$source->endAt] = $format->time($cue->endMs, $parts[$source->endAt]);
         }
         if ($inserted || $cue->text !== $source->text) {
-            $parts[$source->textAt] = $format->text($cue->text, $inserted ? '' : $source->text, $this->lineEnding);
+            $parts[$source->textAt] = $format->text($cue->text, $inserted ? null : $source, $this->lineEnding);
+            if ($source->parts[$source->textAt] === '' && $parts[$source->textAt] !== '' && $format->gap($this->lineEnding) !== '') {
+                // The text gets a line of its own, so the empty line after a cue without one still parts it from the next.
+                $hasLine = self::endsLine(implode('', array_slice($parts, 0, $source->textAt)));
+                $parts[$source->textAt] = $hasLine ? $parts[$source->textAt] . $this->lineEnding : $this->lineEnding . $parts[$source->textAt];
+            }
         }
         if (!$inPlace && $source->nameAt !== null) {
             $parts[$source->nameAt] = '';
         }
 
-        return new CueFilePiece(implode('', $parts), '', $source);
+        return new CueFilePiece(implode('', $parts), '', new CueFileCue(
+            $cue->startMs,
+            $cue->endMs,
+            $cue->text,
+            array_values($parts),
+            $source->startAt,
+            $source->endAt,
+            $source->textAt,
+            $source->nameAt,
+            $source->isShown,
+        ));
     }
 
     /**
@@ -199,14 +221,46 @@ final readonly class CueFile
             }
             $own = $piece->cue === null ? $piece : ($placed[$place][0] ?? null);
             if ($own !== null) {
-                $order[] = [new CueFilePiece($own->text, $piece->gap), $place];
+                $order[] = [new CueFilePiece($own->text, $piece->gap, $own->cue), $place];
             }
             foreach ($after[$place] ?? [] as $new) {
                 $order[] = [$new, null];
             }
         }
 
-        return $this->text($format, $order);
+        return $this->text($format, $this->numbered($format, $order));
+    }
+
+    /**
+     * The same pieces with each cue numbered from 1, where the file numbers its cues and no longer
+     * holds the same ones in the same order, or where it numbers none and a cue ends with a line of
+     * digits, which a reader would take for the number of the next cue.
+     *
+     * @param list<array{CueFilePiece, ?int}> $order
+     * @return list<array{CueFilePiece, ?int}>
+     */
+    private function numbered(CueFileFormat $format, array $order): array
+    {
+        $cues = array_filter($order, static fn(array $entry): bool => $entry[0]->cue !== null);
+        $isNumbered = array_any($this->pieces, static fn(CueFilePiece $piece): bool => $piece->cue?->nameAt !== null && $piece->cue->parts[$piece->cue->nameAt] !== '');
+        $needsNumbers = $isNumbered
+            ? array_column($cues, 1) !== array_values($this->keys)
+            : array_any($cues, static fn(array $entry): bool => preg_match('/(?:\A|\n)\s*\d+\s*\z/', $entry[0]->cue->text ?? '') === 1);
+        if (!$needsNumbers || $format->number(1, $this->lineEnding) === null) {
+            return $order;
+        }
+        $number = 0;
+        foreach ($cues as $index => [$piece, $place]) {
+            $cue = $piece->cue;
+            if ($cue === null || $cue->nameAt === null) {
+                continue;
+            }
+            $parts = $cue->parts;
+            $parts[$cue->nameAt] = (string) $format->number(++$number, $this->lineEnding);
+            $order[$index] = [new CueFilePiece(implode('', $parts), $piece->gap, $cue), $place];
+        }
+
+        return $order;
     }
 
     /**

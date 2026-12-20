@@ -287,6 +287,90 @@ final class SubtitleCueEditorTest extends TestCase
         self::assertSame(str_replace('One <00:10:02.500>', 'A <00:10:02.700>', $file), $this->bytes($file, 'track.vtt', $onFileClock));
     }
 
+    public function testAnSrtCueNobodyChangedKeepsEveryByte(): void
+    {
+        $srt = "Made by hand\n\n0\n00:00:01,0 --> 00:00:02,000 X1:1 X2:2 Y1:3 Y2:4\n   - Indented,\n \n  in two parts \n\n\n"
+            . "7\n00:00:03,000 --> 00:00:04,000\nChange me\n\n"
+            . "9\n00:00:02,500 --> 00:00:06,000\n\n"
+            . "4\n00:00:05,000 --> 00:00:06,000\nThe last \t";
+        $edited = array_map(
+            static fn(EditedCue $cue): EditedCue => $cue->text === 'Change me' ? new EditedCue($cue->startMs, $cue->endMs, 'Changed', $cue->from) : $cue,
+            $this->asRead($srt, 'Show.en.srt'),
+        );
+
+        self::assertSame(str_replace('Change me', 'Changed', $srt), $this->bytes($srt, 'Show.en.srt', $edited));
+    }
+
+    public function testAnSrtFileIsNumberedAgainOnlyWhenItsCuesAreNotTheSameOnes(): void
+    {
+        $srt = "3\n00:00:01,000 --> 00:00:02,000\nOne \n\n5\n00:00:03,000 --> 00:00:04,000\nTwo\n\n9\n00:00:05,000 --> 00:00:06,000\nThree\n";
+        $cues = $this->asRead($srt, 'Show.en.srt');
+
+        self::assertSame(
+            "1\n00:00:01,000 --> 00:00:02,000\nOne \n\n2\n00:00:05,000 --> 00:00:06,000\nThree\n",
+            $this->bytes($srt, 'Show.en.srt', [$cues[0], $cues[2]]),
+        );
+        self::assertSame(
+            "1\n00:00:01,000 --> 00:00:02,000\nOne \n\n2\n00:00:02,200 --> 00:00:02,800\nNew\n\n3\n00:00:03,000 --> 00:00:04,000\nTwo\n\n4\n00:00:05,000 --> 00:00:06,000\nThree\n",
+            $this->bytes($srt, 'Show.en.srt', [$cues[0], new EditedCue(2200, 2800, 'New'), $cues[1], $cues[2]]),
+        );
+    }
+
+    public function testALastLineOfDigitsIsNotTakenForTheNumberOfTheNextCue(): void
+    {
+        $srt = "00:00:01,000 --> 00:00:02,000\nOne\n\n00:00:03,000 --> 00:00:04,000\nTwo\n";
+        $cues = $this->asRead($srt, 'Show.en.srt');
+
+        self::assertSame(
+            "1\n00:00:01,000 --> 00:00:02,000\nRoom\n42\n\n2\n00:00:03,000 --> 00:00:04,000\nTwo\n",
+            $this->bytes($srt, 'Show.en.srt', [new EditedCue(1000, 2000, "Room\n42", $cues[0]->from), $cues[1]]),
+        );
+    }
+
+    public function testATimingLineTypedInAnSrtCueStaysTextOfThatCue(): void
+    {
+        $cues = $this->asRead(self::SRT, 'Show.en.srt');
+        $typed = "He wrote\n00:00:09,000 --> 00:00:10,000\n00:00:09,000 ~ 00:00:10,000\nand left.";
+
+        $again = $this->asRead($this->bytes(self::SRT, 'Show.en.srt', [new EditedCue(1000, 2000, $typed, $cues[0]->from), $cues[1], $cues[2]]), 'Show.en.srt');
+
+        self::assertSame([$typed, $cues[1]->text, $cues[2]->text], array_map(static fn(EditedCue $cue): string => $cue->text, $again));
+    }
+
+    public function testAWebVttCueGivenItsFirstTextKeepsTheBlankLineAfterIt(): void
+    {
+        $vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n\nsecond\n00:00:03.000 --> 00:00:04.000\nTwo\n\nNOTE end\n";
+        $cues = $this->asRead($vtt, 'a.vtt');
+
+        self::assertSame(
+            str_replace("02.000\n\n", "02.000\nOne\n\n", $vtt),
+            $this->bytes($vtt, 'a.vtt', [new EditedCue(1000, 2000, 'One', $cues[0]->from), $cues[1]]),
+        );
+    }
+
+    /** A player ends a cue at an empty line alone, so a line of spaces is a line of its text. */
+    public function testALineOfSpacesIsALineOfAWebVttCue(): void
+    {
+        $vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nOne\n \nafter it\n\n00:00:03.000 --> 00:00:04.000\nTwo\n";
+        $cues = $this->asRead($vtt, 'a.vtt');
+
+        self::assertSame("One\n \nafter it", $cues[0]->text);
+        self::assertSame("WEBVTT\n\n00:00:03.000 --> 00:00:04.000\nTwo\n", $this->bytes($vtt, 'a.vtt', [$cues[1]]));
+    }
+
+    /** A player shows the soft break as a space unless the file's wrap style says otherwise, and `\N` always as a break. */
+    public function testAnEditedAssCueKeepsItsSoftBreaks(): void
+    {
+        $ass = str_replace('First line\\NSecond line', '{\\an8}One\\nsoft\\Nhard\\hline\\N', self::ASS);
+        $cues = $this->asRead($ass, 'a.ass');
+        self::assertSame("{\\an8}One\nsoft\nhard\\hline\n", $cues[0]->text);
+        $with = fn(string $text): string => $this->bytes($ass, 'a.ass', [new EditedCue(1000, 2000, $text, $cues[0]->from), $cues[1]]);
+
+        self::assertSame(str_replace('hard', 'firm', $ass), $with("{\\an8}One\nsoft\nfirm\\hline\n"));
+        self::assertSame(str_replace('One\\nsoft\\Nhard', 'Zero\\NOne\\nsoft\\Nhard', $ass), $with("{\\an8}Zero\nOne\nsoft\nhard\\hline\n"));
+        self::assertSame(str_replace('\\Nhard\\hline\\N', '\\Nhard\\hline\\Nmore\\N', $ass), $with("{\\an8}One\nsoft\nhard\\hline\nmore\n"));
+    }
+
     /** @param list<EditedCue> $edited */
     private function bytes(string $text, string $name, array $edited): string
     {

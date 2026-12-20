@@ -8,17 +8,18 @@ namespace App\MediaProcessing\Subtitles\Editing;
 interface CueFileFormat
 {
     /**
-     * The text cut into its cues and what stands between them, in the file's order.
+     * The text cut into its cues and what stands between them, in the file's order, or null when it
+     * cannot be read to its end.
      *
-     * @return list<CueFilePiece>
+     * @return list<CueFilePiece>|null
      */
-    public function pieces(string $text, string $lineEnding): array;
+    public function pieces(string $text, string $lineEnding): ?array;
 
     /** A time as the format writes it, where `$was` is the time it takes the place of. */
     public function time(int $ms, string $was): string;
 
-    /** The text a person typed as the format writes it, where `$before` is the text they were shown. */
-    public function text(string $shown, string $before, string $lineEnding): string;
+    /** The text a person typed as the format writes it, where `$was` is the cue they typed it in, or null for a cue they inserted. */
+    public function text(string $shown, ?CueFileCue $was, string $lineEnding): string;
 
     /** The blank lines that part one cue from the next. */
     public function gap(string $lineEnding): string;
@@ -28,4 +29,7 @@ interface CueFileFormat
      * place. A player sorts the events of an ASS or SSA file by their times.
      */
     public function keepsStartOrder(): bool;
+
+    /** The line that numbers a cue, or null for a format whose cues carry no number. */
+    public function number(int $number, string $lineEnding): ?string;
 }
