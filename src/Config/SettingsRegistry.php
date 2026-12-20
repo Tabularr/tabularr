@@ -114,7 +114,6 @@ final class SettingsRegistry
         'one_store.kept_aside_file' => ['type' => 'string', 'category' => 'library', 'default' => '', 'store' => self::STORE_DB, 'internal' => true],
         'one_store.kept_aside_live_total' => ['type' => 'int', 'category' => 'library', 'default' => '0', 'store' => self::STORE_DB, 'internal' => true],
         'restore.waiting_settings' => ['type' => 'string', 'category' => 'backups', 'default' => '', 'store' => self::STORE_DB, 'internal' => true],
-        'restore.waiting_settings_claim' => ['type' => 'int', 'category' => 'backups', 'default' => '0', 'store' => self::STORE_DB, 'internal' => true],
         // What the bulk-deletion guard remembers about recent scans. See MissingFilesGuardState.
         'library.missing_files_guard' => ['type' => 'json', 'category' => 'library', 'default' => '{}', 'store' => self::STORE_DB, 'internal' => true],
         'extensions.groups' => ['type' => 'json', 'category' => 'extensions', 'default' => '{}', 'store' => self::STORE_DB, 'internal' => true],

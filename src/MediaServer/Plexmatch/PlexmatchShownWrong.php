@@ -43,11 +43,11 @@ class PlexmatchShownWrong
 
     /**
      * The number of each such file, as `[season, number]`, by its path in the series folder. A file
-     * two Plex servers would number differently gets none, because one line cannot hold both, and so
+     * two Plex servers would number differently gets null, because one line cannot hold both, and so
      * does a file whose episode Plex lists at no number or at several.
      *
      * @param list<PlexmatchPlace> $places
-     * @return Result<array<string, array{int, int}>>
+     * @return Result<array<string, array{int, int}|null>>
      */
     public function places(PlexmatchSeries $series, array $places): Result
     {
@@ -63,7 +63,7 @@ class PlexmatchShownWrong
             if ($wrong->isFailure()) {
                 return $wrong;
             }
-            if ($stored !== null && count($wrong->getValue()) < ($series->shownWrong[$place->connection->id] ?? 0)) {
+            if ($stored !== null && count(array_filter($wrong->getValue())) < ($series->shownWrong[$place->connection->id] ?? 0)) {
                 $listed = $this->read($series, $place);
                 $wrong = $listed->isSuccess() ? $listed : $wrong;
             }
@@ -72,12 +72,12 @@ class PlexmatchShownWrong
                 if ($below === '') {
                     continue;
                 }
-                $split[$below] = ($split[$below] ?? false) || (isset($found[$below]) && $found[$below] !== $at);
-                $found[$below] = $at;
+                $split[$below] = ($split[$below] ?? false) || ($at !== null && isset($found[$below]) && $found[$below] !== $at);
+                $found[$below] = $at ?? $found[$below] ?? null;
             }
         }
 
-        return Result::successWithArray(array_diff_key($found, array_filter($split)), '', LogLevel::Debug);
+        return Result::successWithArray(array_replace($found, array_fill_keys(array_keys(array_filter($split)), null)), '', LogLevel::Debug);
     }
 
     /**
@@ -85,7 +85,7 @@ class PlexmatchShownWrong
      * file's path on this machine. It is null when the sync stored the series in another order than
      * the one the server shows it in now, because the stored numbers then say nothing about it.
      *
-     * @return ?Result<array<string, array{int, int}>>
+     * @return ?Result<array<string, array{int, int}|null>>
      */
     private function stored(PlexmatchSeries $series, PlexmatchPlace $place): ?Result
     {
@@ -111,12 +111,10 @@ class PlexmatchShownWrong
         }
         $places = [];
         foreach (array_unique($wrong) as $path) {
+            $places[$path] = null;
             $holds = $held->getValue()[$path] ?? [];
-            if (count($holds) !== 1) {
-                continue;
-            }
             $at = [];
-            foreach ($listing as $listed) {
+            foreach (count($holds) === 1 ? $listing : [] as $listed) {
                 if (ShownAs::of($holds[0], $listed) === ShownAs::Right) {
                     $at[$listed->code()] = [$listed->season, $listed->number];
                 }
@@ -133,7 +131,7 @@ class PlexmatchShownWrong
      * The places of the files one Plex server shows wrong, from Plex's own listing of the order it
      * shows the series in now, by each file's path on this machine.
      *
-     * @return Result<array<string, array{int, int}>>
+     * @return Result<array<string, array{int, int}|null>>
      */
     private function read(PlexmatchSeries $series, PlexmatchPlace $place): Result
     {

@@ -63,7 +63,7 @@ final class PlexmatchPlanner
      * {@see plan()}, and every other file keeps its own number.
      *
      * @param list<PlexmatchSourceFile> $files
-     * @param array<string, array{int, int}> $places The number of each file Plex shows wrong, by its path in the series folder.
+     * @param array<string, array{int, int}|null> $places The number of each file Plex shows wrong, by its path in the series folder, null where Plex's listing gives it none.
      */
     public static function shownWrong(array $files, array $places): PlexmatchPlan
     {
@@ -72,10 +72,12 @@ final class PlexmatchPlanner
         $own = [];
         $unsure = 0;
         $doubles = 0;
+        $notListed = 0;
         foreach ($files as $file) {
             if ($file->named && count($file->ownPlaces) === 1) {
                 $own[$file->path] = $file->ownPlaces[0];
             }
+            $notListed += array_key_exists($file->path, $places) && $places[$file->path] === null ? 1 : 0;
             $place = $places[$file->path] ?? null;
             if ($place === null || !$file->holdsOneEpisode() || self::breaksTheLine($file->path)) {
                 $doubles += $place !== null && !$file->holdsOneEpisode() ? 1 : 0;
@@ -88,7 +90,7 @@ final class PlexmatchPlanner
         $lines = self::withoutTaken($wanted, $kept);
         usort($lines, static fn(PlexmatchLine $a, PlexmatchLine $b): int => strnatcmp($a->path, $b->path));
 
-        return new PlexmatchPlan($lines, array_map(static fn(PlexmatchSourceFile $file): string => $file->path, $files), count($files) - count($wanted) - $unsure - $doubles, $doubles, $unsure, count($wanted) - count($lines), $own, shownWrong: true);
+        return new PlexmatchPlan($lines, array_map(static fn(PlexmatchSourceFile $file): string => $file->path, $files), count($files) - count($wanted) - $unsure - $doubles - $notListed, $doubles, $unsure, count($wanted) - count($lines), $own, shownWrong: true, notListed: $notListed);
     }
 
     /** A name with a control character cannot stand on one line of the file. */

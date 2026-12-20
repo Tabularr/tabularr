@@ -437,8 +437,8 @@ class MediaInfoService
      * A move or a rename changes no byte of the file, so the read the old row holds is the new
      * row's too, as the library scan keeps it for a rename it finds. It follows only while it
      * describes the file at `$newPath`, which is when a populate would read nothing for it. A file
-     * that was never read, or whose size or modified time differs, answers no, and its caller
-     * reads it.
+     * that was never read, or whose size or modified time differs, or whose read does not follow a
+     * move, see {@see MediaInfoRepository::relinkMediaFileId()}, answers no, and its caller reads it.
      */
     public function followMovedFile(int $oldMediaFileId, int $newMediaFileId, string $newPath): bool
     {
@@ -457,7 +457,9 @@ class MediaInfoService
             return false;
         }
 
-        return $this->mediainfoRepository->relinkMediaFileId($oldMediaFileId, $newMediaFileId)->log($this->resultHandler, __METHOD__)->isSuccess();
+        $relinked = $this->mediainfoRepository->relinkMediaFileId($oldMediaFileId, $newMediaFileId)->log($this->resultHandler, __METHOD__);
+
+        return $relinked->isSuccess() && $relinked->getValue() > 0;
     }
 
     /**
@@ -3135,6 +3137,12 @@ class MediaInfoService
         $this->shares?->statHeld($filePath, $readSeconds);
         if ($this->awaitFolderOf($filePath)) {
             return Result::commandFailure($message . ' Its folder did not answer, so it is read again later.', LogLevel::Notice)
+                ->withCategory(LogCategory::forClass(self::LOG_CATEGORY));
+        }
+        // A file that a task moved or renamed while it was read answered nothing at the place it left.
+        // Its stored MediaInfo follows it, so a mark would keep it from being read at its new place.
+        if ($this->readSourceStats($filePath)->isFileNotFoundFailure()) {
+            return Result::fileNotFoundFailure(LogText::path($filePath) . ' was moved, replaced, or removed while its MediaInfo was read.')
                 ->withCategory(LogCategory::forClass(self::LOG_CATEGORY));
         }
         $this->mediainfoRepository->markDetailedUnreadable($readFrom)->log($this->resultHandler, __METHOD__);

@@ -162,6 +162,23 @@ final class PlexmatchPlannerTest extends TestCase
         self::assertSame(PlexmatchNoLine::Doubles, PlexmatchPlanner::shownWrong([new PlexmatchSourceFile('S01E03-E04.mkv', [1, 2], ['1:3', '1:4'])], ['S01E03-E04.mkv' => [1, 9]])->noLine());
     }
 
+    /**
+     * A plan counts the files each cause left, so the run's row names them all, and the cause it
+     * gives for the whole series stays the one it gave before the files Plex lists nowhere were
+     * counted, because the series' card gives that cause too.
+     */
+    public function testAPlanCountsTheFilesOfEachCauseAndKeepsTheCauseOfTheSeries(): void
+    {
+        $plan = PlexmatchPlanner::shownWrong(
+            [self::file('S01E01.mkv', 1), self::file('S01E02.mkv', 2), self::file('S01E03.mkv', 3), self::file('S01E04.mkv', 4), new PlexmatchSourceFile('S01E05-E06.mkv', [5, 6], ['1:5', '1:6'])],
+            ['S01E02.mkv' => [1, 1], 'S01E03.mkv' => null, 'S01E04.mkv' => null, 'S01E05-E06.mkv' => null],
+        );
+
+        self::assertSame([[], 1, 0, 0, 3, 1], [$plan->lines, $plan->taken, $plan->unsure, $plan->doubles, $plan->notListed, $plan->right]);
+        self::assertSame(PlexmatchNoLine::TakenShownRight, $plan->noLine());
+        self::assertSame(PlexmatchNoLine::NotListed, PlexmatchPlanner::shownWrong([self::file('S01E03.mkv', 3)], ['S01E03.mkv' => null])->noLine());
+    }
+
     public function testTheLinesAreInTheOrderOfTheirPaths(): void
     {
         $plan = self::plan([self::file('S02E10.mkv', 1), self::file('S02E9.mkv', 2)], [1 => ['a'], 2 => ['b']], ['a' => [1, 1], 'b' => [1, 2]]);
