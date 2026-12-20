@@ -94,6 +94,7 @@ final class FileTransferNamePolicyTest extends TestCase
         'App\Library\Rename\NameTrades::move' => 'Moves a file into the hidden folder under its own name, gives it back, or writes the fitted name of the trade.',
         'App\Library\Rename\NameTrades::release' => 'Asks whether a file waits and whether its name is free, and gives it back under that name or the fitted numbered one freeName gives.',
         'App\Library\Rename\NameTrades::waiting' => 'Asks whether a file waits, and produces no name.',
+        'App\Tasks\User\Rename\AbstractMediaManagerRename::renameInMediaManager' => 'Announces the rename Sonarr or Radarr makes, whose name is theirs.',
         'App\Tasks\User\Rename\AbstractMediaManagerRename::isNameTaken' => 'Asks whether the suggested name is taken, and produces no name.',
         'App\Library\Rename\SidecarFiles::isTaken' => 'Checks file identity at a collision and produces no name.',
         'App\Library\Restore\FileRestoreService::moveAside' => 'Displaces an occupant into the internal trash before restore.',
