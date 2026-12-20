@@ -75,6 +75,15 @@ final class HlsFfmpegCommandBuilder
      */
     private const string EVERY_KEYFRAME_HLS_TIME = '0.01';
 
+    /**
+     * Puts the decoding parameters of an H.264 track that holds them apart before each keyframe.
+     *
+     * ffmpeg puts them before an IDR picture alone, but an encoder that uses open GOPs, as many a
+     * broadcast and disc does, writes few of those. A segment that starts at another keyframe then
+     * holds no parameters, and the player stops there, because it packages each segment on its own.
+     */
+    private const string PARAMETERS_AT_KEYFRAMES = 'h264_mp4toannexb,dump_extra=freq=keyframe';
+
     public function __construct(
         private readonly FfmpegCapabilities $ffmpegCapabilities,
         private readonly ToolPathResolver $toolPaths,
@@ -272,10 +281,13 @@ final class HlsFfmpegCommandBuilder
                 $parts[] = '-c:v';
                 $parts[] = 'copy';
                 // A shifted file's first second is 0 too, so any container gets the filters there.
+                $first = $input->parametersApart ? self::PARAMETERS_AT_KEYFRAMES : '';
                 if ($mp4Run !== null) {
-                    array_push($parts, ...self::trueTimeOptions($mp4Run->startsEarly, $mp4Run->leadIn, $mp4Run->start));
+                    array_push($parts, ...self::trueTimeOptions($mp4Run->startsEarly, $mp4Run->leadIn, $mp4Run->start, $first));
                 } elseif (($input->isMatroska || $shift !== 0.0) && $startsEarly) {
-                    array_push($parts, ...self::trueTimeOptions($input->videoTrack !== null, 0.0, 0.0));
+                    array_push($parts, ...self::trueTimeOptions($input->videoTrack !== null, 0.0, 0.0, $first));
+                } elseif ($first !== '') {
+                    array_push($parts, '-bsf:v', $first);
                 }
             }
             $parts[] = '-c:a';
@@ -368,9 +380,10 @@ final class HlsFfmpegCommandBuilder
      * @param bool $startsEarly whether the run's first picture can be decoded before 0
      * @param float $leadIn how long before 0 the first picture is, which an MP4's edit list hides
      * @param float $start the time of the run's first segment, before which no sound is kept
+     * @param string $first the filter the video's packets pass before these, or '' for none
      * @return list<string>
      */
-    private static function trueTimeOptions(bool $startsEarly, float $leadIn, float $start): array
+    private static function trueTimeOptions(bool $startsEarly, float $leadIn, float $start, string $first = ''): array
     {
         $least = self::LEAST_DECODE_TICKS;
         $time = 'PTS';
@@ -380,8 +393,10 @@ final class HlsFfmpegCommandBuilder
             $time = sprintf('if(lt(PTS\,0)\,(0.1*%1$.6f+(PTS-STARTPTS)*TB*%2$.6f)/TB\,max(PTS\,%1$.6f/TB))', $share, 0.9 * $share / $leadIn);
         }
 
+        $filters = array_filter([$first, $startsEarly ? 'setts=pts=max(' . $time . '\,' . $least . '):dts=max(DTS\,' . $least . ')' : '']);
+
         return [
-            ...($startsEarly ? ['-bsf:v', 'setts=pts=max(' . $time . '\,' . $least . '):dts=max(DTS\,' . $least . ')'] : []),
+            ...($filters !== [] ? ['-bsf:v', implode(',', $filters)] : []),
             '-bsf:a',
             'noise=drop=lt(pts*tb\,' . sprintf('%.6f', $start) . ')',
         ];

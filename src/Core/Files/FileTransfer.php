@@ -675,7 +675,7 @@ class FileTransfer
             return Result::fileSystemFailure(LogText::name($options->label) . ': destination folder does not exist: ' . LogText::path(dirname($destination)))
                 ->withCategory(LogCategory::forClass(self::class));
         }
-        if (file_exists(WindowsLongPath::forPhp($destination)) || FilesystemLink::isLink($destination)) {
+        if ((file_exists(WindowsLongPath::forPhp($destination)) || FilesystemLink::isLink($destination)) && !$this->sameFileUnderAnotherCase($link, $destination)) {
             return Result::fileSystemFailure(LogText::name($options->label) . ': destination already exists: ' . $destination)
                 ->withCategory(LogCategory::forClass(self::class));
         }
@@ -770,6 +770,12 @@ class FileTransfer
         if (!@rename(WindowsLongPath::forPhp($folder), WindowsLongPath::forPhp($destination))) {
             return Result::fileSystemFailure(sprintf('%s: rename failed: %s to %s (%s).', LogText::name($options->label), LogText::path($folder), $destination, $this->lastErrorMessage()))
                 ->withCategory(LogCategory::forClass(self::class));
+        }
+        if (self::isCaseOnlyRename($folder, $destination) && !$this->listingShows($destination)) {
+            $stuck = $this->renameThroughAWaypoint($folder, $destination, $options);
+            if ($stuck !== null) {
+                return $stuck;
+            }
         }
         clearstatcache(true, WindowsLongPath::forPhp($folder));
         clearstatcache(true, WindowsLongPath::forPhp($destination));
@@ -1946,7 +1952,8 @@ class FileTransfer
      *
      * The waypoint carries no media extension, so a process that dies between the two
      * steps leaves something the scan's extension filter ignores rather than indexes. A
-     * failed second step puts the file back under the name it started with.
+     * failed second step puts the file back under the name it started with. A folder is renamed
+     * the same way, with everything in it.
      *
      * @return Result<TransferReport>|null a failure to return, or null when the rename landed
      */
@@ -1978,7 +1985,7 @@ class FileTransfer
             // moved the file and the listing still disagree, and then the waypoint no
             // longer exists and the file is left under a name the caller never asked for.
             foreach ([$waypoint, $destination] as $current) {
-                if (is_file(WindowsLongPath::forPhp($current)) && @rename(WindowsLongPath::forPhp($current), WindowsLongPath::forPhp($source))) {
+                if (file_exists(WindowsLongPath::forPhp($current)) && @rename(WindowsLongPath::forPhp($current), WindowsLongPath::forPhp($source))) {
                     break;
                 }
             }

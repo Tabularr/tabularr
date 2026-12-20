@@ -317,10 +317,10 @@ final class ThirdPartyNoticesTest extends TestCase
     /** The container image installs the media tools, so the notices carry their licenses. */
     public function testTheImagesMediaToolsAreListed(): void
     {
-        self::assertMatchesRegularExpression('/apt-get install[^\n]*\bffmpeg mediainfo mkvtoolnix\b/', self::read('deploy/docker/Dockerfile'));
+        self::assertMatchesRegularExpression('/apt-get install[^\n]*\bffmpeg mediainfo mkvtoolnix\b[^\n]*\btesseract-ocr\b/', self::read('deploy/docker/Dockerfile'));
         $names = array_map(static fn(array $tool): mixed => $tool['name'] ?? null, self::components('Media tools in the container image'));
         // dovi_tool is no Debian package, so the image adds its release's static build.
         self::assertMatchesRegularExpression('~github\.com/quietvoid/dovi_tool/releases/download/~', self::read('deploy/docker/Dockerfile'));
-        self::assertSame(['FFmpeg', 'MKVToolNix', 'MediaInfo', 'dovi_tool'], $names);
+        self::assertSame(['FFmpeg', 'MKVToolNix', 'MediaInfo', 'Tesseract', 'dovi_tool'], $names);
     }
 }

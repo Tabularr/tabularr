@@ -20,11 +20,12 @@ use App\Core\Utils\SettingsPath;
  *
  * All six tools are probed in one pass and stored under
  * {@see CacheNamespace::CONFIG_GLOBAL}. That is the correct namespace rather than a
- * convenient one: `tools.*_path` keys are `store => file`, so the only thing inside the app
- * that can change a verdict is a config.json write, and
+ * convenient one: `tools.*_path` keys are `store => file`, so the only setting that can change
+ * a verdict is in config.json, and
  * {@see \App\Config\Writing\ConfigJsonStore} bumps this namespace on every successful
  * mutate. A tool path saved in one FrankenPHP worker makes every worker re-probe on its next
- * request.
+ * request. The disk changes a verdict too, so the key of the stored answer carries the state of
+ * the copies Tabularr installed and of the folders the tools are searched in.
  *
  * The six are probed together rather than lazily per tool. The health list wants the whole
  * set, a per-tool key would multiply cache entries by six for no gain, and the expensive
@@ -277,8 +278,9 @@ final class ToolAvailability
     {
         // The key carries the state of the copies Tabularr installed, so a copy an antivirus
         // emptied or deleted, or one installed again, is probed again at once rather than at
-        // the next settings write.
-        $key = 'external_tool_locations.trust.' . $this->toolLocator->managedState();
+        // the next settings write. It carries the times of the searched folders as well, so a tool
+        // the system's package manager installs is found without a restart.
+        $key = 'external_tool_locations.trust.' . $this->toolLocator->managedState() . '.' . $this->toolLocator->searchedFoldersState();
         /** @var array<string, mixed> $stored */
         $stored = $this->cache->get(CacheNamespace::CONFIG_GLOBAL, $key, function (): array {
             $probed = [];

@@ -1256,6 +1256,21 @@ final class SettingsRegistry
     public const int TOOL_FILES_CHECK_SECONDS = 2;
 
     /**
+     * How long, in seconds, the dates of the folders Tabularr searches for tools stand before it
+     * reads them again. The system's package manager installs a tool without telling Tabularr, so
+     * a person who runs the command Settings, Media Tools names finds the tool ready this long
+     * later at most. Reading the dates of 84 folders takes 2 milliseconds on Windows, and
+     * searching them for three missing tools takes over 100.
+     */
+    public const int TOOL_FOLDERS_CHECK_SECONDS = 5;
+
+    /**
+     * How many times as long as reading those dates took they stand at least, so a folder on a
+     * network share that does not answer takes at most one part in this many of a process's time.
+     */
+    public const int TOOL_FOLDERS_READ_SHARE = 100;
+
+    /**
      * How long the CIM memory query waits for the Windows management service before it gives
      * up and the memory counts as unknown. The query answers in about 200 ms on a working
      * machine, and the reader waits for PowerShell to exit, so a service that never answers

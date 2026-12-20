@@ -409,6 +409,29 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
         return [...array_slice($tail, 0, $at), ...($video === null ? [] : ['-bsf:v', $video]), '-bsf:a', 'noise=drop=lt(pts*tb\,' . $soundFrom . ')', ...array_slice($tail, $at)];
     }
 
+    /**
+     * A copied H.264 video whose decoding parameters the file holds apart gets them before every
+     * keyframe, ahead of the filter that keeps its times, because the player packages each segment
+     * on its own and ffmpeg puts them before an IDR picture alone. A converted one needs none, and
+     * neither does a file that holds them among its pictures.
+     */
+    public function testACopiedH264VideoCarriesItsParametersAtEveryKeyframe(): void
+    {
+        $parameters = 'h264_mp4toannexb,dump_extra=freq=keyframe';
+        $filterOf = function (HlsInput $input, HlsVideoMode $mode = HlsVideoMode::Copy, ?float $seek = null, ?HlsMp4Run $mp4Run = null): ?string {
+            $argv = $this->builderWithCapabilities(true)->build('/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', $seek === null ? 0 : 12, $seek, $mode, true, $mp4Run, $input)->argv();
+            $at = array_search('-bsf:v', $argv, true);
+
+            return $at === false ? null : $argv[$at + 1];
+        };
+
+        self::assertSame($parameters, $filterOf(new HlsInput(true, parametersApart: true), seek: 10.5));
+        self::assertStringStartsWith($parameters . ',setts=pts=', (string) $filterOf(new HlsInput(true, parametersApart: true)));
+        self::assertStringStartsWith($parameters . ',setts=pts=', (string) $filterOf(new HlsInput(parametersApart: true), mp4Run: new HlsMp4Run(null, 0.0, '0.01', true, 0.0)));
+        self::assertNull($filterOf(new HlsInput(true), seek: 10.5));
+        self::assertNull($filterOf(new HlsInput(true, parametersApart: true), HlsVideoMode::H264, 10.5));
+    }
+
     public function testBuildAddsInitialBurstOnlyWhenFfmpegSupportsIt(): void
     {
         // ffmpeg exits immediately on an unknown option, so this one is

@@ -70,9 +70,12 @@ final class DesktopWindowFailedStartTest extends TestCase
         self::assertStringContainsString('return fail(complaint.unwrap_or_default(), false);', $start, 'Nothing registered is nothing to start.');
         self::assertStringContainsString(
             "if complaint.as_deref().is_some_and(launch_agent::is_final) {
-        return fail(complaint.unwrap_or_default(), false);",
+        let reason = complaint.unwrap_or_default();
+        let startable = reason == launch_agent::NO_ROOM;
+
+        return fail(reason, startable);",
             $start,
-            'A Mac app that must be moved first says so at once, with no Start Server.',
+            'A Mac app that must be moved first says so at once, with no Start Server, and a full disk says so with it.',
         );
 
         $source = $this->source();

@@ -50,6 +50,13 @@ final class ToolLocator
     private ?array $managedStateRead = null;
 
     /**
+     * What {@see searchedFoldersState()} last read, and until when it answers.
+     *
+     * @var array{times: string, state: string, until: float}|null
+     */
+    private ?array $foldersStateRead = null;
+
+    /**
      * What {@see isStillRunnable()} read of each program, and when, under the same rule.
      *
      * @var array<string, array{runnable: bool, at: float}>
@@ -149,6 +156,55 @@ final class ToolLocator
         }
 
         return sha1(implode("\n", $state));
+    }
+
+    /**
+     * The modification times of every folder a tool is searched for in, so a cached answer of where
+     * the tools are can be keyed to it. A program added to a folder changes the folder's time, so
+     * a tool the system's package manager installs is found without a restart.
+     *
+     * A folder's time is in whole seconds, so a program added within the second the folder was read
+     * in leaves the same time. The read after a changed one therefore answers a state of its own,
+     * and a caller searches once more when that second is over.
+     *
+     * A read stands for {@see SettingsRegistry::TOOL_FOLDERS_CHECK_SECONDS}, and longer where the
+     * folders answer slowly.
+     */
+    public function searchedFoldersState(): string
+    {
+        $now = $this->clock->now();
+        if ($this->foldersStateRead !== null && $now < $this->foldersStateRead['until']) {
+            return $this->foldersStateRead['state'];
+        }
+
+        $times = $this->readSearchedFolderTimes();
+        $state = $times . ($times === ($this->foldersStateRead['times'] ?? null) ? ':settled' : ':changed');
+        $read = $this->clock->now();
+        $this->foldersStateRead = ['times' => $times, 'state' => $state, 'until' => $read + max(
+            SettingsRegistry::TOOL_FOLDERS_CHECK_SECONDS,
+            ($read - $now) * SettingsRegistry::TOOL_FOLDERS_READ_SHARE,
+        )];
+
+        return $state;
+    }
+
+    private function readSearchedFolderTimes(): string
+    {
+        $folders = $this->search->searchedFolders($this->wellKnownDirectories);
+        foreach (ExternalTool::cases() as $tool) {
+            $configured = $this->toolPaths->configured($tool);
+            if (dirname($configured) !== '.' && $configured !== '') {
+                $folders[] = dirname($configured);
+            }
+        }
+
+        $times = [];
+        foreach (array_unique($folders) as $folder) {
+            clearstatcache(true, $folder);
+            $times[] = $folder . ':' . (int) @filemtime($folder);
+        }
+
+        return sha1(implode("\n", $times));
     }
 
     /**

@@ -168,13 +168,14 @@ All notable changes to this project are documented here. The format follows
   on and otherwise from the checked package file, with apt, dnf, zypper, or pacman, and refuses
   while `updates.feed_url` in config.json is `off`. Removing the package removes what it made. The
   Mac app downloads the disk image, checks that Tabularr's developer signed the app in it and that
-  Apple notarized it, replaces itself, and opens the new version. A Windows service whose account is
-  not an administrator, such as the one Windows gives a new service, asks the Tabularr tray icon of
-  a person signed in to Windows to check the installer against the signed release list and start it
-  after Windows asks them, one person at a time and only a person at the computer's screen or
-  connected to it, and when nobody does, it says what each person answered and names the checked
-  file. Docker, Podman, and Homebrew keep their commands, and the
-  Podman guide says how Podman can update Tabularr by itself.
+  Apple notarized it, replaces itself in one step, so a Mac that restarts in the middle keeps a
+  whole app, and opens the new version, wherever you moved the app and whatever you named it. A
+  Windows service whose account is not an administrator, such as the one Windows gives a new
+  service, asks the Tabularr tray icon of a person signed in to Windows to check the installer
+  against the signed release list and start it after Windows asks them, one person at a time and
+  only a person at the computer's screen or connected to it, and when nobody does, it says what each
+  person answered and names the checked file. Docker, Podman, and Homebrew keep their commands, and
+  the Podman guide says how Podman can update Tabularr by itself.
 - **Deploy — The Updates card lists what the versions you skip ask before you update.** When a
   version between yours and the new release has a Before You Update entry in its release notes, the
   card lists its title above the install button, oldest version first, and the confirmation asks
@@ -1413,6 +1414,16 @@ All notable changes to this project are documented here. The format follows
   both, and Compare in the Task Monitor opened with a message that the file could not be read. Compare
   now reads the version where it is now and names it by its new name, for a video, a song, and a subtitle
   file, and for the parts of a split.
+- **Desktop — On a Mac with a nearly full disk, the app starts again once there is room.** The first
+  open of a new version copies its server, and macOS could leave out the files there was no room for
+  and still say the copy was made. The app then kept that copy, so it never started, even after you
+  freed space. It now checks the copy, says at once that there is not enough space, and copies the
+  server again when you click Start Server or open the app again.
+- **Desktop — On a Mac, the server follows an app you replaced while it was closed.** With Open in the
+  Menu Bar When I Sign In on, an app replaced by hand and next started at sign-in showed its menu bar
+  icon while the old version of the server went on running, until you opened a window. The app now
+  starts its own server in both cases. Opening an app you moved or renamed also points Open in the
+  Menu Bar When I Sign In at its new place right away.
 - **Library — A file's History no longer lists a file that only had the same path once.** When a file
   was renamed and another file later arrived at the old path, the History of each listed the other as
   a version of its own, as two extras that traded names showed. A file replaced in place still lists
@@ -1503,6 +1514,29 @@ All notable changes to this project are documented here. The format follows
   with no other change is Blocked, so you find it. Embed Subtitles told an MP4 whose only text
   subtitle file is in another language that an MP4 takes text subtitles only, and now names the
   language it looked for.
+- **Library — A renamed video's subtitles and other sidecars keep their whole ending on a Mac.** An accented
+  letter can be stored in two ways, and where the video used one and its subtitle the other, a rename
+  with Rename Sidecars on cut the subtitle's name in the wrong place, so `Amélie.en.srt` could become
+  `New Name1).en.srt` or `New Namen.srt`. The ending is now kept as it is, and the same holds on a
+  drive that ignores letter case for a letter that is longer in capitals.
+- **UI — An HEVC video in an MKV plays to its end in Safari and in the Mac app, and an H.264 one with
+  open GOPs plays in every browser.** An HEVC video made with x265's own settings stopped about two
+  seconds after it started, and a seek never found its picture. In another browser that plays HEVC, it
+  lost a few pictures at each keyframe. An H.264 video whose keyframes depend on the pictures before
+  them, as many recordings of a broadcast have, stopped at its second keyframe wherever Tabularr sends
+  it in parts, such as an MKV in Safari or one with Dolby Digital sound in Chrome. Both now play, and a
+  seek lands where you ask.
+- **Library — Renaming a folder in letter case alone works on Windows, on a Mac, and on a share that ignores
+  letter case.** Renaming `the office` to `The Office` ended with "File is already in the destination
+  folder" for every file, and the folder kept its name. The folder is now renamed, with everything in
+  it, and Undo Move puts the old letter case back.
+- **Settings — A tool you install with your system's package manager is found without a restart.**
+  Media Tools and the tasks kept saying that Tesseract, FFmpeg, or another tool was not installed after
+  you ran the command the page shows, until Tabularr restarted or a setting was saved. Reload the page a
+  few seconds after the command is done, and the tool is there.
+- **Library — Monitor for Changes starts by itself once you install the tool it needs.** On Linux and on a
+  Mac, a Tabularr that started without `inotifywait` or `fswatch` named the command that installs it,
+  and then watched no folder until it restarted. It now looks for the tool again every minute.
 - **Settings — The sentence under a Settings page's title is shown whole.** It ended in three dots on
   Scanning, Tasks, General, Database, and Desktop in a window 1024 pixels wide, because it was held
   in the column of the title. It now has the whole width of the header, which is no taller, and
