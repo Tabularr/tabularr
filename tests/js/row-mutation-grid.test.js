@@ -167,11 +167,19 @@ describe("live updates on the grid", () => {
         expect(grid.reload).toHaveBeenCalledTimes(1);
     });
 
-    it("reloads for rows that come or go, keeping a context menu's row in place", async () => {
+    it("keeps the place for rows that come as for rows that go, with one change of the table", async () => {
+        grid = fakeGrid(100, 20);
+        handleRowMutation({action: "insert", media_file_id: 2000, media_file_ids: [], old_media_file_id: null});
+        await vi.advanceTimersByTimeAsync(150);
+        expect(grid.reload).not.toHaveBeenCalled();
+        expect(removeRows).toHaveBeenCalledTimes(1);
+        expect(removeRows).toHaveBeenCalledWith(grid, {files: [], folders: new Set()});
+    });
+
+    it("reloads for a row that goes without a word of its folder, keeping a context menu's row in place", async () => {
         grid = fakeGrid(100, 20);
         grid.focusedId = "1004";
         document.body.innerHTML = "<div class=\"ctx-menu\"></div>";
-        handleRowMutation({action: "insert", media_file_id: 2000, media_file_ids: [], old_media_file_id: null});
         handleRowMutation({action: "remove", media_file_id: 1001, media_file_ids: [], old_media_file_id: null});
         await vi.advanceTimersByTimeAsync(150);
         expect(grid.reload).toHaveBeenCalledTimes(1);
@@ -185,7 +193,7 @@ describe("live updates on the grid", () => {
         handleRowMutation({action: "insert_many", media_file_id: 0, media_file_ids: added, old_media_file_id: null});
         await vi.advanceTimersByTimeAsync(150);
         expect(requestJson).not.toHaveBeenCalled();
-        expect(grid.reload).toHaveBeenCalledTimes(1);
+        expect(removeRows).toHaveBeenCalledTimes(1);
 
         initGridRowMutations();
         binders.forEach((bind) => bind(grid));

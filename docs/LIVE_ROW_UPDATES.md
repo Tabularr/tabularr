@@ -188,6 +188,10 @@ totals, because it is too large or the page follows five others, and those of a 
   range's rows load, or the context menu of a row that may go is open, the change waits, and what comes
   meanwhile joins it.
 
+Rows that came, as an undo brings the folders back, go through `removeRows()` too, with nothing to take
+out, because two thousand folders that return above the screen move the reader's place as far as those
+that went.
+
 What stays is what a page opened now shows, because the server lists the rows again: a folder that
 holds a file that failed, was skipped, or lies in a folder inside it keeps its row.
 

@@ -1317,6 +1317,12 @@ class BatchItemProcessor
         // key on the input identity.
         $runHistoryEntry = $this->runHistoryIds[spl_object_id($taskRunFile)] ?? null;
         $originalMediaFileId = $runHistoryEntry['inputId'] ?? $taskRunFile->getMediaFileId();
+        if ($originalMediaFileId !== null && $taskRunFile->getItemDataValue(OutputFileReconciler::TAKEN_BACK_ITEM) !== null) {
+            // The run listed a file that came back by its path, because it had no record then.
+            $this->taskJobLifecycleRepository
+                ->rebindJobFileByPath($this->jobId, $this->originalPathOf($taskRunFile), $originalMediaFileId)
+                ->log($this->resultHandler, __METHOD__);
+        }
         if ($outcome->isStaged()) {
             $outcome = $this->stagedOutputHolder->hold(
                 $outcome,

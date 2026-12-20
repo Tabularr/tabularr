@@ -9,7 +9,7 @@ import {fetchTableIfRowsArrivedUnderEmptyOverlay, fetchTableIfScanningOverlaySho
 import {appState} from "app/state";
 import {getMediaGrid, onMediaGrid} from "app/media-grid";
 import {holdUntilRunEnds, runIsHeld, settleRows} from "app/grid-pending";
-import {foldersAndAbove, removeRows} from "app/grid-removal";
+import {foldersAndAbove, gridReloadAnchor, removeRows} from "app/grid-removal";
 import {runShowsFolderTotals} from "app/folder-task-totals";
 import {requestJson} from "app/json-request";
 
@@ -182,17 +182,6 @@ function scheduleGridMutation(change) {
 }
 
 /**
- * The row a reload keeps in place while a context menu is open: the menu's row, which the
- * grid holds as its focused row. Otherwise the grid picks the hovered, focused or top row.
- *
- * @param {import("app/media-grid").MediaGrid} grid
- * @returns {{anchor?: string}}
- */
-function gridReloadAnchor(grid) {
-    return document.querySelector("body > .ctx-menu") && grid.focusedId !== null ? {anchor: grid.focusedId} : {};
-}
-
-/**
  * Runs a burst's gathered changes. Rows on screen that changed in place are fetched one by
  * one and swapped, up to a few. Past that, or when rows came or went, the visible blocks are
  * fetched again in one reload, which also counts the rows again. Held rows off screen are
@@ -241,7 +230,9 @@ function runGridMutations() {
         }
     }
     if (reload) {
-        if (left.length > 0) {
+        // Rows that came above the screen move the reader's place as far as rows that went, as an
+        // undo that brings two thousand folders back does, so both keep it the same way.
+        if (left.length > 0 || inserted) {
             removeRows(grid, {files: went, folders: foldersOfMoves(left)});
         } else {
             grid.reload(gridReloadAnchor(grid));

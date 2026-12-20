@@ -1391,6 +1391,9 @@ All notable changes to this project are documented here. The format follows
   and moved nothing. Each file now goes back to its folder with its subtitles, as the same file, with
   its File Added date, its MediaInfo, and its history. A file that was changed or replaced meanwhile
   stays where it is, and its row in the task monitor says why.
+- **Media Table — The table stays where you left it when a task adds many files above it.** When an
+  undo, an import, or a library scan added more than a few hundred files above the rows on the screen,
+  the table showed other rows at the same scroll position. It now keeps the same rows on the screen.
 - **Library — A title whose files left every library and came back opens the right folder again.**
   After a title's folder was moved outside your libraries and back by hand, its poster still led to
   the folder outside, which holds no file.

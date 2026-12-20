@@ -1454,13 +1454,15 @@ export class MediaGrid {
     }
 
     /**
-     * Fetches the visible blocks again after rows left the table, and keeps the reader's place
-     * however many rows went above it. The block that holds the anchor is found first, while the
-     * rows on screen stay drawn, and then the rows, their count and the scroll change together. A
-     * run that empties two thousand folders above the screen moves the anchor by thousands of
-     * rows, so when its old block no longer holds it, the caller's `locate` says where it is, and
-     * without an answer the blocks before are asked for, as far back as the rows that went reach.
-     * An anchor that went too gives its place to the next row that stayed.
+     * Fetches the visible blocks again after rows left the table or came to it, and keeps the
+     * reader's place however many rows went or came above it. The block that holds the anchor is
+     * found first, while the rows on screen stay drawn, and then the rows, their count and the
+     * scroll change together. A run that empties two thousand folders above the screen moves the
+     * anchor by thousands of rows, and its undo moves it back, so when its old block no longer
+     * holds it, the caller's `locate` says where it is. Without an answer the blocks before are
+     * asked for, as far back as the rows that went reach, and after rows came, the block the
+     * anchor is in when all of them came above it, and then the blocks after its old one. An
+     * anchor that went too gives its place to the next row that stayed.
      *
      * @param {{anchor?: number | string, locate?: (rows: {row: GridRow, server: number}[]) => Promise<number | null>}} [options]
      *   `locate` gives the server index one of these rows has now, or null when it cannot say
@@ -1513,11 +1515,13 @@ export class MediaGrid {
             // A row off screen in the old place says only that the rows on screen went or moved up.
             if (current() && foundRank >= onScreen && total > 0) {
                 const named = options.locate ? await options.locate(rows) : null;
-                const gone = Math.max(0, totalBefore - total);
+                const farthest = pageOf(rows[0].server + total - totalBefore);
+                const steps = Array.from({length: ANCHOR_PAGES_MAX}, (_, at) => at + 1);
                 const pages = named !== null
                     ? [pageOf(named), pageOf(named) + 1, pageOf(named) - 1]
-                    : Array.from({length: ANCHOR_PAGES_MAX}, (_, back) => Math.min(own, last + 1) - 1 - back)
-                        .filter((candidate) => candidate >= pageOf(rows[0].server - gone));
+                    : total > totalBefore
+                        ? new Set([farthest, ...steps.map((step) => own + step).filter((candidate) => candidate < farthest)])
+                        : steps.map((step) => Math.min(own, last + 1) - step).filter((candidate) => candidate >= farthest);
                 for (const candidate of pages) {
                     if (!current()) {
                         return null;

@@ -72,6 +72,14 @@ describe("removeRows()", () => {
         expect(list.reloadAfterRemoval).not.toHaveBeenCalled();
     });
 
+    it("keeps the row of an open context menu in place, also for a change that only brought rows", () => {
+        const grid = fakeGrid(rows());
+        grid.focusedId = "5";
+        document.body.innerHTML = "<div class=\"ctx-menu\"></div>";
+        removeRows(grid, {files: [], folders: []});
+        expect(grid.reloadAfterRemoval.mock.calls[0][0]).toMatchObject({anchor: "5"});
+    });
+
     it("waits while rows are dragged, and takes what came meanwhile with it", () => {
         const grid = fakeGrid(rows());
         grid.listMode = true;

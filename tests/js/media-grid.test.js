@@ -509,6 +509,20 @@ describe("MediaGrid reload after rows left", () => {
         expect(shell.scrollTop).toBe(ROW * 70);
     });
 
+    it("keeps the top row in place when a run brings rows above it, whether or not the caller says where it is", async () => {
+        for (const locate of [undefined, () => Promise.resolve(150)]) {
+            const {shell, grid} = await scrolled();
+            const asked = serve([...ids(0, 10), ...ids(500, 550), ...ids(10, 200)]);
+
+            await grid.reloadAfterRemoval(locate ? {locate} : {});
+            runFrames();
+
+            expect(asked.slice(0, 2)).toEqual(["11", "16"]);
+            expect(shell.scrollTop).toBe(ROW * 150);
+            expect(grid.rowAt(grid.visibleRange().first)?.id).toBe(1100);
+        }
+    });
+
     it("gives the place of a whole screen of rows that went to the next row that stayed", async () => {
         const {shell, grid} = await scrolled();
         const {count} = grid.visibleRange();

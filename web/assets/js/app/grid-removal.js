@@ -114,8 +114,20 @@ export function holdFocus(grid, going) {
 }
 
 /**
+ * The row a reload keeps in place while a context menu is open: the menu's row, which the
+ * grid holds as its focused row. Otherwise the grid picks the hovered, focused or top row.
+ *
+ * @param {MediaGrid} grid
+ * @returns {{anchor?: string}}
+ */
+export function gridReloadAnchor(grid) {
+    return document.querySelector("body > .ctx-menu") && grid.focusedId !== null ? {anchor: grid.focusedId} : {};
+}
+
+/**
  * Takes the rows of files that went, and of the folders they emptied, out of the grid, once the
- * person's hand is off them. Changes that come while one waits are taken with it.
+ * person's hand is off them. Changes that come while one waits are taken with it. A change that
+ * names neither only brought rows, which appear with the reader's place kept the same way.
  *
  * @param {MediaGrid} grid
  * @param {Removal} removal
@@ -156,6 +168,7 @@ function takeRowsOut(grid, wait) {
     }
     const handOn = holdFocus(grid, going);
     void grid.reloadAfterRemoval({
+        ...gridReloadAnchor(grid),
         locate: grid.shell.dataset.view === "folder" ? (rows) => placeInFolders(grid, rows) : undefined,
     }).then((block) => {
         if (block === null) {
