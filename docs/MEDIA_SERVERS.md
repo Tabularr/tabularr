@@ -1029,6 +1029,43 @@ An analyze is neither and is never sent: an analyze of a moved show, or of each 
 one analysis per request in 0.06 to 0.24 s per item on already analyzed files and changed no
 subtitle.
 
+### What each app reads in a hidden folder
+
+Tabularr writes a file in a hidden folder beside its place, in `.tmp/` or, while files trade names,
+in a folder that ends in `.trading-names`, and an output can wait there for a decision for days. A
+hidden folder alone does not keep such a file out of Plex. A library scan of the whole library and a
+library scan of one folder can read different things, because Plex leaves a hidden folder out of
+the list of subfolders it walks into, and a library scan that names the hidden folder itself starts
+inside it. A program that watches a library for Plex, such as Autoscan, asks for exactly that scan for
+every file that appears. In either scan Plex leaves out each file whose own name starts with a dot.
+So `TempDirectoryNames::waitingName()` puts a dot in front of every such name, and
+`WaitingNamesAreUnreadTest` holds that a name Tabularr gives a file before it is in its place starts
+with a dot or has an ending no server reads.
+
+Measured on lab guest 1596 on 2026-12-20, in libraries of 60 series with 180 episodes, 60 movies, and
+40 albums, for a video, a song, a subtitle file, an NFO file, and a picture, while each was written
+over more than a minute, while it waited, and after a rename inside the folder. Every round also put a
+file into the title's own folder, and a server's answer counts only where it listed that file. The
+evidence is in the private `verify/waiting-files-stay-out-of-media-servers-2026-12-20/`.
+
+| App | What made it read | A media name in `.tmp/` or a `.trading-names` folder | The same name with a dot in front |
+|---|---|---|---|
+| Plex 1.43.6.11212 | A library scan that names the hidden folder, sent by hand and by Autoscan 1.4.0 | Listed after 28 s | Not listed |
+| Plex 1.43.6.11212 | A library scan of the title's folder, as Tabularr sends, or of the whole library | Not listed | Not listed |
+| Plex 1.43.6.11212 | Scan My Library Automatically, with and without Run a Partial Scan When Changes Are Detected | Not listed | Not listed |
+| Jellyfin 10.11.11 | A library scan request that names the hidden folder, the file, or the title's folder, a library scan of everything, and its real time monitoring | Not listed | Not listed |
+| Emby 4.9.5.0 | The same as Jellyfin | Not listed | Not listed |
+| Sonarr 4.0.20 and 5.0.0, Radarr 6.3.0 and 7.0.3, Lidarr 3.1.0 | A rescan of the title, and Manual Import of the title's folder | Not listed | Not listed |
+| Sonarr 4.0.20 and 5.0.0, Radarr 6.3.0 and 7.0.3 | Manual Import of the hidden folder itself, which only a person asks for | Offered | Offered |
+| Lidarr 3.1.0 | Manual Import of the hidden folder itself | Offered | Not offered |
+
+None of the apps listed, in any round, a trashed copy, whose name ends in `.trashed`, a browser upload's
+staging file, whose name ends in `.upload`, or a copy to another disk, whose name ends in eight hex
+characters. A lone subtitle file, NFO file, or picture in a hidden folder was listed nowhere under
+either name. An empty `.ignore` and an `.embyignore` in the hidden folder did not stop Plex, and a
+`.plexignore` with `*` did, but a file of that kind would have to be written into every `.tmp/` before
+the first file and would keep that folder from being removed when it empties.
+
 ### No request reads a whole library
 
 A library scan of a library's own folder, or of a folder that holds one, walks everything in that

@@ -1374,6 +1374,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Plex no longer lists a file that still waits in Staged Files.** Where a program such as
+  Autoscan asks Plex to scan the folder of every file that appears, Plex listed the parts of a split
+  that waited in the hidden `.tmp` folder, as versions of the episode or as episodes of their own.
+  Tabularr now puts a dot in front of the name of every file it has not put in its place yet, and no
+  media server lists such a file. The file gets its real name when you accept it. An output that was
+  already waiting when you update keeps the name it has, and you accept or reject it as before.
+- **Tasks — A file with a name near the limit of 255 bytes can be split and joined.** Tools write a
+  few helper files beside the new one, named after it with an ending more. For such a name the
+  helper's name was too long for the disk, so the task failed.
+
 - **Desktop — On a Mac with a nearly full disk, the app starts again once there is room.** The first
   open of a new version copies its server, and macOS could leave out the files there was no room for
   and still say the copy was made. The app then kept that copy, so it never started, even after you

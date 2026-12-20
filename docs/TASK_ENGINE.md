@@ -1712,7 +1712,8 @@ under every value. Schema step 343 moved every stored value of the old switch, `
 command line take only the new values.
 
 With Finished Output at `always-wait`, a successful output stays at its temp path in `<source dir>/.tmp/`,
-which the scan, the watcher, and a media server ignore. Nothing after the install happens: no
+which the scan and the watcher ignore, under a name that starts with a dot, which no media server
+lists, see [MEDIA_SERVERS.md](MEDIA_SERVERS.md#what-each-app-reads-in-a-hidden-folder). Nothing after the install happens: no
 `OutputFileReconciler` pass, no Servarr rescan or media server notification, no version tag,
 and no `task_file_processed` row. The outcome is `ProcessOutcome::staged()`, and the file's
 state is staged. A task may also stage an output for a look whatever Finished Output says,
