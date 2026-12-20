@@ -52,7 +52,7 @@ $rowActions = [
 ?>
 <?php if ($error !== ''): ?>
     <?= Callout::open(CalloutTone::Danger, Icon::StatusError, small: true, attributes: ['role' => 'alert']) ?>
-        <span><?= ViewEscape::escape($error) ?></span>
+        <span><?= OptionName::marked($error) ?></span>
     <?= Callout::close() ?>
 <?php endif; ?>
 

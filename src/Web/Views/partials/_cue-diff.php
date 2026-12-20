@@ -6,6 +6,7 @@ use App\Core\Utils\CountFormatter;
 use App\Web\Presenters\Diff\CueDiff;
 use App\Web\Presenters\Diff\CueDiffCue;
 use App\Web\Presenters\Diff\CueDiffRow;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -94,7 +95,7 @@ $rows = $diff->rows;
             <?php endforeach; ?>
             <?php if ($row->isChanged()): ?>
                 <div class="diff-view__note">
-                    <?php $iconHtml = $row->iconHtml; ?><?= $iconHtml ?><?php if ($row->labelTooltip !== ''): ?><span class="diff-view__note-text" role="note" tabindex="0" data-tooltip="<?= ViewEscape::escape($row->labelTooltip) ?>" aria-label="<?= ViewEscape::escape($row->label . '. ' . $row->labelTooltip) ?>"><?= ViewEscape::escape($row->label) ?></span><?php else: ?><span class="diff-view__note-text"><?= ViewEscape::escape($row->label) ?></span><?php endif; ?><?php if ($row->reason !== ''): ?><span class="diff-view__note-reason"><?= ViewEscape::escape($row->reason) ?></span><?php endif; ?>
+                    <?php $iconHtml = $row->iconHtml; ?><?= $iconHtml ?><?php if ($row->labelTooltip !== ''): ?><span class="diff-view__note-text" role="note" tabindex="0" data-tooltip="<?= ViewEscape::escape($row->labelTooltip) ?>" aria-label="<?= ViewEscape::escape($row->label . '. ' . $row->labelTooltip) ?>"><?= ViewEscape::escape($row->label) ?></span><?php else: ?><span class="diff-view__note-text"><?= ViewEscape::escape($row->label) ?></span><?php endif; ?><?php if ($row->reason !== ''): ?><span class="diff-view__note-reason"><?= OptionName::marked($row->reason) ?></span><?php endif; ?>
                     <?php if ($offer !== '' || $teach !== null || $row->notes !== []): ?>
                         <span class="diff-view__note-actions">
                             <?php foreach ($row->notes as $note): ?><?php if ($optionAction !== '' && $note->option !== null): ?><button type="button" class="btn btn--link" data-action="<?= ViewEscape::escape($optionAction) ?>" data-option="<?= ViewEscape::escape($note->option) ?>"><?= ViewEscape::escape($note->label) ?></button><?php else: ?><span><?= ViewEscape::escape($note->label) ?></span><?php endif; ?><?php endforeach; ?>

@@ -10,6 +10,7 @@ use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\MetadataChoicesDialog;
 use App\Web\Presenters\ModalArt;
 use App\Web\Presenters\ModalChrome;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -67,7 +68,7 @@ $art = ($art ?? null) instanceof ModalArt ? $art : null;
                                 <div class="modal-form-key">
                                     <span class="modal-form-label"><?= ViewEscape::escape($field['label']) ?></span>
                                     <?php if ($field['description'] !== ''): ?>
-                                        <p class="modal-form-desc"><?= ViewEscape::escape($field['description']) ?></p>
+                                        <p class="modal-form-desc"><?= OptionName::marked($field['description']) ?></p>
                                     <?php endif; ?>
                                 </div>
                                 <div class="modal-form-control">

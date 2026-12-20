@@ -423,7 +423,7 @@ foreach (ConnectionRole::cases() as $role) {
                      data-folder-times-types="<?= ViewEscape::escape(implode(' ', ConnectionTypeCatalog::folderTimesTypes())) ?>" hidden>
                     <div class="modal-form-key">
                         <span class="modal-form-label" id="connection-folder-times-label"><?= ViewEscape::escape(ConnectionFolderTimes::LABEL) ?></span>
-                        <p class="modal-form-desc" id="connection-folder-times-help"><?= ViewEscape::escape(ConnectionFolderTimes::DESCRIPTION) ?></p>
+                        <p class="modal-form-desc" id="connection-folder-times-help"><?= OptionName::marked(ConnectionFolderTimes::DESCRIPTION) ?></p>
                     </div>
                     <div class="modal-form-control">
                         <?= ToggleSwitch::html(

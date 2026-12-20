@@ -102,7 +102,7 @@ $name = ViewEscape::escape(AppVersion::NAME);
             <?php if ($detail !== ''): ?>
                 <div class="gate-fact">
                     <dt>SQLite says</dt>
-                    <dd><?= ViewEscape::escape($detail) ?></dd>
+                    <dd><?= OptionName::marked($detail) ?></dd>
                 </div>
             <?php endif; ?>
         </dl>
@@ -117,7 +117,7 @@ $name = ViewEscape::escape(AppVersion::NAME);
 
     <?php if ($error !== '' && $errorHidden): ?>
         <p class="gate-error-label">The last choice did not finish</p>
-        <p class="gate-error-hidden"><?= ViewEscape::escape($error) ?></p>
+        <p class="gate-error-hidden"><?= OptionName::marked($error) ?></p>
     <?php elseif ($error !== ''): ?>
         <p class="gate-error-label">The last choice did not finish</p>
         <pre class="gate-error"><?= OptionName::marked($error) ?></pre>

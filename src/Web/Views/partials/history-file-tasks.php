@@ -4,6 +4,7 @@ declare(strict_types=1);
 use App\Core\Utils\Cast;
 use App\Web\Config\Icon;
 use App\Web\Presenters\EmptyState;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
@@ -70,7 +71,7 @@ $errorMessage = trim(Cast::toString($errorMessage ?? ''));
                         <td class="history-task-cell data-table__fill">
                             <span class="data-table__line"<?= ValueTitle::attribute($label) ?>><span class="history-task-name"><?= ViewEscape::escape($label); ?></span></span>
                             <?php if ($summary !== ''): ?>
-                                <span class="data-table__line"<?= ValueTitle::attribute($summary) ?>><span class="history-v-summary"><?= ViewEscape::escape($summary); ?></span></span>
+                                <span class="data-table__line"<?= ValueTitle::attribute($summary) ?>><span class="history-v-summary"><?= OptionName::marked($summary); ?></span></span>
                             <?php endif; ?>
                         </td>
                         <?php // Reader-facing word, matching the timeline and the task monitor

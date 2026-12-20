@@ -9,6 +9,7 @@ use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\ConfirmedMatchDifferences;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\InTabularrHeading;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ProviderMark;
 use App\Web\Presenters\ReviewMatchDetails;
 use App\Web\Presenters\StatusTone;
@@ -83,7 +84,7 @@ $headed = $differences?->headsBox() ?? false;
                                 <?php $cut = !ReviewMatchDetails::wraps($line['what']); ?>
                                 <td class="pm-details-side<?= $cut ? ' pm-details-cut' : '' ?>"><?php $idLinks = $line['titleLinks']; $idText = $line['title']; $idCut = $cut; require __DIR__ . '/provider-match-id-lines.php'; ?></td>
                                 <td class="pm-details-arrow"><?= Icon::SignalSides->html() ?></td>
-                                <td class="pm-details-side<?= $cut ? ' pm-details-cut' : '' ?>"><?php $idLinks = $line['candidateLinks']; $idText = $line['candidate']; $idCut = $cut; require __DIR__ . '/provider-match-id-lines.php'; ?><?php if ($line['note'] !== ''): ?><span class="pm-details-note"><?= ViewEscape::escape($line['note']) ?></span><?php endif; ?></td>
+                                <td class="pm-details-side<?= $cut ? ' pm-details-cut' : '' ?>"><?php $idLinks = $line['candidateLinks']; $idText = $line['candidate']; $idCut = $cut; require __DIR__ . '/provider-match-id-lines.php'; ?><?php if ($line['note'] !== ''): ?><span class="pm-details-note"><?= OptionName::marked($line['note']) ?></span><?php endif; ?></td>
                                 <td class="pm-details-sign"><?= $line['match'] === '' ? '' : Icon::SignalScore->html() ?></td>
                                 <td class="pm-details-match"><?= ViewEscape::escape($line['match']) ?></td>
                                 <td class="pm-details-fix"><?php if ($line['fix'] !== ''): ?><a class="btn btn--xs btn--quiet btn--faint pm-site-edit" href="<?= ViewEscape::escape($line['fix']) ?>" target="_blank" rel="noreferrer noopener" data-tooltip="<?= ViewEscape::escape('Correct this record on ' . $differences->label . ' for everybody') ?>"><?= Icon::ProviderSiteEdit->html() ?> <?= ViewEscape::escape('Edit on ' . $differences->label) ?></a><?php endif; ?></td>

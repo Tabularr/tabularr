@@ -12,7 +12,8 @@ use App\Core\Utils\CountFormatter;
  * The job log keeps the engine's full counter transcript. An event names the task the user
  * chose, uses its declared result verb, and states only the meaningful outcome. The files the
  * task monitor lists under Blocked are never counted as checked, and the sentence names them,
- * because a check that did not run is never told as a clean result.
+ * because a check that did not run is never told as a clean result. The files it lists under
+ * Skipped are named too, as the run's own line names them, so the sentence counts every file.
  */
 final class TaskEventSentence
 {
@@ -50,8 +51,10 @@ final class TaskEventSentence
         }
 
         $checked = $summary->checkedFiles() + max(0, $summary->failed);
-        $blocked = $summary->blockedFiles();
-        // The blocked files follow a sentence that names an outcome as a sentence of their own.
+        // The skipped and the blocked files, as "1 file was skipped, and 2 files were blocked".
+        $leftOut = array_values(array_filter([$summary->skippedFiles(), $summary->blockedFiles()], static fn(string $clause): bool => $clause !== ''));
+        $blocked = self::clauses($leftOut);
+        // They follow a sentence that names an outcome as a sentence of their own.
         $andBlocked = $blocked === '' ? '' : ' ' . ucfirst($blocked) . '.';
         if ($summary->failed > 0) {
             $failure = self::files($summary->failed, 'failed');
@@ -111,10 +114,10 @@ final class TaskEventSentence
             default => 'nothing was changed',
         };
 
-        if ($blocked !== '') {
+        if ($leftOut !== []) {
             return $checked === 0
-                ? sprintf("'%s' finished: nothing was checked, and %s.", $label, $blocked)
-                : sprintf("'%s' finished: %s checked, and %s; %s.", $label, CountFormatter::withNoun($checked, 'file was', 'files were'), $blocked, $outcome);
+                ? sprintf("'%s' finished: %s.", $label, self::clauses(['nothing was checked', ...$leftOut]))
+                : sprintf("'%s' finished: %s; %s.", $label, self::clauses([CountFormatter::withNoun($checked, 'file was', 'files were') . ' checked', ...$leftOut]), $outcome);
         }
 
         return sprintf(
@@ -123,6 +126,19 @@ final class TaskEventSentence
             CountFormatter::withNoun($checked, 'file was', 'files were'),
             $outcome,
         );
+    }
+
+    /**
+     * Clauses joined as one sentence, with a comma before the "and" of the last, as in "nothing was
+     * checked, and 3 files were blocked", because each clause has a verb of its own.
+     *
+     * @param list<string> $clauses
+     */
+    private static function clauses(array $clauses): string
+    {
+        $last = array_pop($clauses);
+
+        return $last === null ? '' : ($clauses === [] ? $last : implode(', ', $clauses) . ', and ' . $last);
     }
 
     private static function partOfWhole(int $part, int $whole, string $verb): string

@@ -4,6 +4,7 @@ declare(strict_types=1);
 use App\Core\Utils\CountFormatter;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\MediaTrackTotals;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -23,7 +24,7 @@ $capNote = $capNote ?? '';
     <div class="media-detail__filters">
         <span class="media-detail__eyebrow">Totals across <?= ViewEscape::escape(CountFormatter::withNoun($totals->fileCount, 'file', 'files')) ?></span>
         <?php if ($capNote !== ''): ?>
-            <span class="media-detail__note"><?= ViewEscape::escape($capNote) ?></span>
+            <span class="media-detail__note"><?= OptionName::marked($capNote) ?></span>
         <?php endif; ?>
     </div>
     <?php if ($totals->rows === []): ?>

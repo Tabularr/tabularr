@@ -6,6 +6,7 @@ use App\Core\Utils\Json;
 use App\Web\Config\Icon;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\InlineStatus;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\TaskLogLink;
 use App\Web\Presenters\ViewEscape;
@@ -71,11 +72,11 @@ $tone = ($tone ?? null) instanceof StatusTone ? $tone : StatusTone::Success;
             <?php endif; ?>
                     <span class="history-v-node"><i class="<?= Icon::History->classes() ?>" aria-hidden="true"></i></span>
                     <span class="history-event-body">
-                        <span class="history-event-top"><span><?= ViewEscape::escape($line['sentence']) ?></span></span>
+                        <span class="history-event-top"><span><?= OptionName::marked($line['sentence']) ?></span></span>
                         <span class="history-event-line">
                             <span class="history-event-name history-event-name--old"><?= ViewEscape::escape($line['who']) ?></span>
                             <?php if ($grouped): ?>
-                                <span class="history-event-name history-event-name--old"><?= ViewEscape::escape($line['detailsLabel']) ?></span>
+                                <span class="history-event-name history-event-name--old"><?= OptionName::marked($line['detailsLabel']) ?></span>
                             <?php endif; ?>
                         </span>
                     </span>
@@ -108,7 +109,7 @@ $tone = ($tone ?? null) instanceof StatusTone ? $tone : StatusTone::Success;
                 </summary>
                 <ul class="history-event-files">
                     <?php foreach ($line['details'] as $detail): ?>
-                        <li class="history-event-line"><?= ViewEscape::escape($detail) ?></li>
+                        <li class="history-event-line"><?= OptionName::marked($detail) ?></li>
                     <?php endforeach; ?>
                 </ul>
             </details>

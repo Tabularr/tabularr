@@ -64,7 +64,7 @@ $feature = static fn(string $key): FeatureSetting => Feature::NewSubtitles->sett
         <div class="settings-row" data-setting-key="new_subtitles.enabled">
             <div class="settings-row-key">
                 <strong id="setting-title-new-subtitles-enabled">List New Subtitles</strong>
-                <span class="settings-row-desc"><?= ViewEscape::escape($feature('new_subtitles.enabled')->description) ?></span>
+                <span class="settings-row-desc"><?= OptionName::marked($feature('new_subtitles.enabled')->description) ?></span>
             </div>
             <div class="settings-row-value">
                 <?= $toggle('new_subtitles.enabled', $switchOn('new_subtitles.enabled')) ?>
@@ -74,7 +74,7 @@ $feature = static fn(string $key): FeatureSetting => Feature::NewSubtitles->sett
         <div class="settings-row" data-setting-key="new_subtitles.languages">
             <div class="settings-row-key">
                 <strong>Languages to List</strong>
-                <span class="settings-row-desc"><?= ViewEscape::escape($feature('new_subtitles.languages')->description) ?></span>
+                <span class="settings-row-desc"><?= OptionName::marked($feature('new_subtitles.languages')->description) ?></span>
             </div>
             <div class="settings-row-value">
                 <?= LanguageListField::html(
@@ -91,7 +91,7 @@ $feature = static fn(string $key): FeatureSetting => Feature::NewSubtitles->sett
         <div class="settings-row" data-setting-key="new_subtitles.list_no_language">
             <div class="settings-row-key">
                 <strong id="setting-title-new-subtitles-list-no-language">List Subtitles with No Language</strong>
-                <span class="settings-row-desc"><?= ViewEscape::escape($feature('new_subtitles.list_no_language')->description) ?></span>
+                <span class="settings-row-desc"><?= OptionName::marked($feature('new_subtitles.list_no_language')->description) ?></span>
             </div>
             <div class="settings-row-value">
                 <?= $toggle('new_subtitles.list_no_language', $switchOn('new_subtitles.list_no_language')) ?>
@@ -101,7 +101,7 @@ $feature = static fn(string $key): FeatureSetting => Feature::NewSubtitles->sett
         <div class="settings-row" data-setting-key="new_subtitles.list_embedded">
             <div class="settings-row-key">
                 <strong id="setting-title-new-subtitles-list-embedded">List Embedded Subtitles</strong>
-                <span class="settings-row-desc"><?= ViewEscape::escape($feature('new_subtitles.list_embedded')->description) ?></span>
+                <span class="settings-row-desc"><?= OptionName::marked($feature('new_subtitles.list_embedded')->description) ?></span>
             </div>
             <div class="settings-row-value">
                 <?= $toggle('new_subtitles.list_embedded', $switchOn('new_subtitles.list_embedded')) ?>
@@ -132,8 +132,8 @@ $feature = static fn(string $key): FeatureSetting => Feature::NewSubtitles->sett
         <div class="settings-row settings-row--align-start" data-setting-key="speech_sync.new_subtitles">
             <div class="settings-row-key">
                 <strong>Check New Subtitles Against the Audio</strong>
-                <span class="settings-row-desc"><?= ViewEscape::escape($speechSetting->description) ?></span>
-                <?= Callout::html(ViewEscape::escape($speechSetting->warning), CalloutTone::Warning, small: true, extra: 'settings-row-extra', tag: 'p', bodyTag: '') ?>
+                <span class="settings-row-desc"><?= OptionName::marked($speechSetting->description) ?></span>
+                <?= Callout::html(OptionName::marked($speechSetting->warning), CalloutTone::Warning, small: true, extra: 'settings-row-extra', tag: 'p', bodyTag: '') ?>
             </div>
             <div class="settings-row-value">
                 <div data-combo="<?= SettingsDropdown::attribute([

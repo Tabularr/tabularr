@@ -6,6 +6,7 @@ use App\Core\Utils\CountFormatter;
 use App\Web\Config\Icon;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\MediaComparisonTable;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -73,7 +74,7 @@ foreach ($table->rows as $row) {
             </span>
         <?php endif; ?>
         <?php if ($capNote !== ''): ?>
-            <span class="media-detail__note"><?= ViewEscape::escape($capNote) ?></span>
+            <span class="media-detail__note"><?= OptionName::marked($capNote) ?></span>
         <?php endif; ?>
         <?php if ($hasOdd): ?>
             <span class="media-detail__note">A marked value is unlike most of these files.</span>

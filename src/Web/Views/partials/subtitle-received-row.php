@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Utils\CountFormatter;
 use App\Web\Config\Icon;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
 /** @var array{id?: string, name?: string, video_id?: int|null, name_language?: string|null, text_language?: string|null, cue_count?: int, forced?: bool, hearing_impaired?: bool, commentary?: bool, default?: bool, match_reason?: string, text_language_reliable?: bool, text_language_name?: string|null} $analysis */
@@ -21,7 +22,8 @@ foreach (['forced' => 'Forced', 'hearing_impaired' => 'SDH', 'commentary' => 'Co
         $flags[] = $label;
     }
 }
-$reason = ViewEscape::escape((string) ($analysis['match_reason'] ?? ''));
+$matchReason = (string) ($analysis['match_reason'] ?? '');
+$reason = OptionName::marked($matchReason);
 $textLanguageName = $textLanguage !== '' ? (string) (($analysis['text_language_name'] ?? '') ?: $textLanguage) : '';
 $readsAs = $textLanguageName !== '' ? ViewEscape::escape($textLanguageName . ' by its text.') : '';
 ?>
@@ -34,7 +36,7 @@ $readsAs = $textLanguageName !== '' ? ViewEscape::escape($textLanguageName . ' b
 </div>
 <?php else: ?>
 <div class="sm-row sm-row-received" role="treeitem" aria-level="2" aria-disabled="true" tabindex="-1"
-     data-received-id="<?= $id ?>" data-tooltip="Received: <?= $name ?>&#10;<?= $reason ?>&#10;Not saved yet.">
+     data-received-id="<?= $id ?>" data-tooltip="Received: <?= $name ?>&#10;<?= ViewEscape::escape($matchReason) ?>&#10;Not saved yet.">
     <span></span><span></span>
     <span class="sm-nm"><?= Icon::SubtitleReceived->html('sm-origin sm-origin--received') ?><span class="sm-tn">file</span><span class="sm-t"><?= $name ?></span></span>
     <span class="sm-lg" data-col="language"><span class="sm-lc sm-lc--plain"><?= $language ?></span></span>

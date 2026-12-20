@@ -297,9 +297,11 @@ class TaskPartialsController
         // Each row's retries and an error row's later clean run, one read each for the page.
         $retriesResult = $this->taskJobRepository->retryIdsFor($pageJobIds)->log($this->resultHandler, __METHOD__);
         $laterResult = $this->taskJobRepository->laterSuccessesFor($pageJobIds)->log($this->resultHandler, __METHOD__);
+        $ranAgainResult = $this->taskJobRepository->ranAgainIdsFor($pageJobIds)->log($this->resultHandler, __METHOD__);
         $runLinks = new TaskRunLinks(
             $retriesResult->isSuccess() ? $retriesResult->getValue() : [],
             $laterResult->isSuccess() ? $laterResult->getValue() : [],
+            $ranAgainResult->isSuccess() ? $ranAgainResult->getValue() : [],
         );
 
         // Why each error row whose message only repeats its counts failed, one read for the page.
@@ -1087,6 +1089,7 @@ class TaskPartialsController
             'undoLocks'        => $jobActions->undoLocks($id),
             'staysOpen'        => $definition?->getClassName() === LockMetadataInPlex::class ? LockMetadataInPlex::STAYS_OPEN : '',
             'retryIds'         => $this->retryIdsOf($id),
+            'ranAgainIds'      => $this->ranAgainIdsOf($id),
             'realRunIds'       => $realRunIds,
             'foundOffer'       => $foundOffer,
             'detailedWaits'    => $jobActions->detailedMediaInfoWaits($id),
@@ -1249,6 +1252,7 @@ class TaskPartialsController
             'undoLocks'     => $jobActions->undoLocks($id),
             'sideStages'    => $sideStages,
             'retryIds'      => $this->retryIdsOf($id),
+            'ranAgainIds'   => $this->ranAgainIdsOf($id),
             'realRunIds'    => $realRunIds,
             'foundOffer'    => $foundOffer,
             'foundChoice'   => $foundChoice,
@@ -1421,6 +1425,19 @@ class TaskPartialsController
         $result = $this->taskJobRepository->retryIdsFor([$jobId])->log($this->resultHandler, __METHOD__);
 
         return $result->isSuccess() ? ($result->getValue()[$jobId] ?? []) : [];
+    }
+
+    /**
+     * The retries of a run that Run Again started, which its Run card lists under "Ran again as",
+     * or none.
+     *
+     * @return list<int>
+     */
+    private function ranAgainIdsOf(int $jobId): array
+    {
+        $result = $this->taskJobRepository->ranAgainIdsFor([$jobId])->log($this->resultHandler, __METHOD__);
+
+        return $result->isSuccess() ? $result->getValue() : [];
     }
 
     /**

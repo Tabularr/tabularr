@@ -8,6 +8,7 @@ use App\Web\Help\HelpIndex;
 use App\Web\Help\HelpPage;
 use App\Web\Presenters\AppLink;
 use App\Web\Presenters\LineParts;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -51,7 +52,7 @@ require __DIR__ . '/../../partials/settings/_shell.php';
             <?php endforeach; ?>
         </nav>
         <h1><?= ViewEscape::name($entry->title) ?></h1>
-        <p class="help-page-lede"><?= ViewEscape::escape($entry->description) ?></p>
+        <p class="help-page-lede"><?= OptionName::marked($entry->description) ?></p>
         <?php if ($meta !== []): ?>
             <p class="help-page-meta"><span class="parts"><?= LineParts::html($meta) ?></span></p>
         <?php endif; ?>

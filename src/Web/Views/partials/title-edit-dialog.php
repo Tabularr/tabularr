@@ -13,6 +13,7 @@ use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\LibraryAccessLink;
 use App\Web\Presenters\ModalArt;
 use App\Web\Presenters\ModalChrome;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ToggleSwitch;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
@@ -129,7 +130,7 @@ $fieldId = static fn(MediaManagerTitleField $field): string => 'title-edit-field
                                     <?php else: ?>
                                         <span class="modal-form-label" id="<?= ViewEscape::escape($id) ?>-label"><?= ViewEscape::escape($field->label) ?></span>
                                     <?php endif; ?>
-                                    <p class="modal-form-desc" id="<?= ViewEscape::escape($id) ?>-desc"><?= ViewEscape::escape($field->description) ?></p>
+                                    <p class="modal-form-desc" id="<?= ViewEscape::escape($id) ?>-desc"><?= OptionName::marked($field->description) ?></p>
                                 </div>
                                 <div class="modal-form-control">
                                     <?php if ($field->kind === MediaManagerTitleFieldKind::Toggle): ?>
@@ -185,7 +186,7 @@ $fieldId = static fn(MediaManagerTitleField $field): string => 'title-edit-field
                                         <?php endif; ?>
                                     <?php endif; ?>
                                     <?php if ($field->disabledReason !== null && $field->kind->isWritable()): ?>
-                                        <p class="field-help"><?= ViewEscape::escape($field->disabledReason) ?></p>
+                                        <p class="field-help"><?= OptionName::marked($field->disabledReason) ?></p>
                                     <?php endif; ?>
                                     <?= InlineStatus::html('', small: true, attributes: ['role' => 'alert', 'data-title-edit-error' => $field->key]) ?>
                                 </div>

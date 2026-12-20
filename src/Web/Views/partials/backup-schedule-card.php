@@ -10,6 +10,7 @@ use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -36,7 +37,7 @@ $dateFormatter = $dateFormatter ?? null;
 
 <?php if ($error !== ''): ?>
     <div class="settings-section-rows">
-        <?= Callout::html(ViewEscape::escape($error), CalloutTone::Danger, Icon::StatusError, attributes: ['role' => 'alert']) ?>
+        <?= Callout::html(OptionName::marked($error), CalloutTone::Danger, Icon::StatusError, attributes: ['role' => 'alert']) ?>
     </div>
 <?php endif; ?>
 

@@ -8,6 +8,7 @@ use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\ModalChrome;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ReorderFilesDialog;
 use App\Web\Presenters\ReorderFilesFile;
 use App\Web\Presenters\ReorderFilesQueued;
@@ -139,7 +140,7 @@ $start = 'hx-post="/ui/title/' . (int) $titleId . '/reorder-files" hx-include="#
                 <?php if ($sharing !== []): ?>
                     <?= Callout::open(CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['data-two-on-one' => true]) ?>
                         <?php foreach ($sharing as $key => $files): ?>
-                            <p><?= ViewEscape::escape($dialog->sharingSentence((string) $key, count($files))) ?><?php foreach ($files as $index => $file): ?><?= $index === 0 ? ' ' : ' and ' ?><?= ViewEscape::name($file->fileName) ?><?php endforeach; ?>.</p>
+                            <p><?= OptionName::marked($dialog->sharingSentence((string) $key, count($files))) ?><?php foreach ($files as $index => $file): ?><?= $index === 0 ? ' ' : ' and ' ?><?= ViewEscape::name($file->fileName) ?><?php endforeach; ?>.</p>
                         <?php endforeach; ?>
                         <p>Keep them as the parts of the episode, join them into one file, or choose again.</p>
                         <?php foreach ($sharing as $files): ?>

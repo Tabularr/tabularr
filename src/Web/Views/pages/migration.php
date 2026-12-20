@@ -8,6 +8,7 @@ use App\Core\Database\RuntimeDatabase;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Tools\Provisioning\InstallInstruction;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\Progress;
 use App\Web\Presenters\Spinner;
 use App\Web\Presenters\ViewEscape;
@@ -178,10 +179,10 @@ require __DIR__ . '/../partials/_path-display.php';
 
         <?php if ($error !== ''): ?>
             <p class="gate-error-label">Why the backup was not made</p>
-            <pre class="gate-error"><?= ViewEscape::escape($error) ?></pre>
+            <pre class="gate-error"><?= OptionName::marked($error) ?></pre>
         <?php elseif ($errorHidden): ?>
             <p class="gate-error-label">Why the backup was not made</p>
-            <p class="gate-error-hidden"><?= ViewEscape::escape($hiddenSentence('why the backup was not made')) ?></p>
+            <p class="gate-error-hidden"><?= OptionName::marked($hiddenSentence('why the backup was not made')) ?></p>
         <?php endif; ?>
 
         <div class="gate-next">
@@ -222,10 +223,10 @@ require __DIR__ . '/../partials/_path-display.php';
 
         <?php if ($error !== ''): ?>
             <p class="gate-error-label">What went wrong</p>
-            <pre class="gate-error"><?= ViewEscape::escape($error) ?></pre>
+            <pre class="gate-error"><?= OptionName::marked($error) ?></pre>
         <?php elseif ($errorHidden): ?>
             <p class="gate-error-label">What went wrong</p>
-            <p class="gate-error-hidden"><?= ViewEscape::escape($hiddenSentence('what went wrong')) ?></p>
+            <p class="gate-error-hidden"><?= OptionName::marked($hiddenSentence('what went wrong')) ?></p>
         <?php endif; ?>
 
         <div class="gate-next">
@@ -249,13 +250,13 @@ require __DIR__ . '/../partials/_path-display.php';
                                 <span class="gate-command"><code><?= ViewEscape::escape($command) ?></code><button type="button" class="btn btn--xs btn--quiet gate-copy" data-copy-text="<?= ViewEscape::escape($command) ?>" aria-label="Copy command">Copy</button></span>
                             <?php endforeach; ?>
                             <?php foreach ($goingBack->notes as $note): ?>
-                                <?= ViewEscape::escape($note) ?>
+                                <?= OptionName::marked($note) ?>
                             <?php endforeach; ?>
                         <?php endif; ?>
                     </li>
                 <?php endif; ?>
                 <?php if ($backupSkipped): ?>
-                    <li><?= ViewEscape::escape($noBackupSentence) ?></li>
+                    <li><?= OptionName::marked($noBackupSentence) ?></li>
                 <?php elseif ($updateBackup !== ''): ?>
                     <li>The older version then offers to restore the backup Tabularr made before the update,
                         <code><?= ViewEscape::name($updateBackupName) ?></code>, and opens once it is restored.</li>
@@ -295,10 +296,10 @@ require __DIR__ . '/../partials/_path-display.php';
 
         <?php if ($error !== ''): ?>
             <p class="gate-error-label">What went wrong</p>
-            <pre class="gate-error"><?= ViewEscape::escape($error) ?></pre>
+            <pre class="gate-error"><?= OptionName::marked($error) ?></pre>
         <?php elseif ($errorHidden): ?>
             <p class="gate-error-label">What went wrong</p>
-            <p class="gate-error-hidden"><?= ViewEscape::escape($hiddenSentence('what went wrong')) ?></p>
+            <p class="gate-error-hidden"><?= OptionName::marked($hiddenSentence('what went wrong')) ?></p>
         <?php endif; ?>
 
         <div class="gate-next">
@@ -309,7 +310,7 @@ require __DIR__ . '/../partials/_path-display.php';
                     <?= ViewEscape::escape($retryEvery) ?>.</li>
                 <?php if ($backupSkipped): ?>
                 <li>If it keeps failing, go back to the version you had with an older backup.
-                    <?= ViewEscape::escape($noBackupSentence) ?>
+                    <?= OptionName::marked($noBackupSentence) ?>
                     Stop Tabularr, move the files whose names start with <code><?= ViewEscape::escape(MainDatabase::DEFAULT_FILE_NAME) ?></code> and
                     <code><?= ViewEscape::escape(RuntimeDatabase::DB_FILE_NAME) ?></code> out of the database folder, install the
                     older version, and start it. The page that opens lists the backups there are.</li>
@@ -362,7 +363,7 @@ require __DIR__ . '/../partials/_path-display.php';
         </p>
 
         <?php if ($backupSkipped): ?>
-            <p class="gate-foot"><?= ViewEscape::escape($noBackupSentence) ?></p>
+            <p class="gate-foot"><?= OptionName::marked($noBackupSentence) ?></p>
         <?php endif; ?>
 
         <p class="gate-foot">

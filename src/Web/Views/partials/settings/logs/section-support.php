@@ -31,7 +31,7 @@ $supportLogFiles = $supportLogFiles ?? [];
                 <span class="settings-row-desc"><?= OptionName::html('Create Export') ?> writes a copy of the library database without its credentials. Send this copy, never a backup, when someone asks for your database.</span>
                 <div class="settings-row-extra settings-row-extra--groups">
                     <div>
-                        <span class="settings-row-desc">Removed: <?= ViewEscape::escape(SupportExportService::redactionSummary()) ?>. Every stored connection key, notification secret, and API token is also replaced wherever a task log, an event, or a message repeats it.</span>
+                        <span class="settings-row-desc">Removed: <?= OptionName::marked(SupportExportService::redactionSummary()) ?>. Every stored connection key, notification secret, and API token is also replaced wherever a task log, an event, or a message repeats it.</span>
                         <span class="settings-row-desc">File paths, titles, task history, the account name, and private network addresses stay in it.</span>
                         <?php if ($supportExportDir !== ''): ?>
                             <span class="settings-row-desc">It is written to <code data-visual-nondeterministic="text"><?= ViewEscape::shownPath($supportExportDir) ?></code> as two files: the library, roughly the size of a backup, and a much smaller one ending in <code>_runtime.db.gz</code> holding the task logs and the event history. Send both.</span>

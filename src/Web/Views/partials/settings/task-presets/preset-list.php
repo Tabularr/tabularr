@@ -82,7 +82,7 @@ $comboJson = static fn(bool $builtIn): string => ViewEscape::jsonAttribute([
 ?>
 <?php if ($error !== ''): ?>
     <?= Callout::open(CalloutTone::Danger, Icon::StatusError, small: true, attributes: ['role' => 'alert']) ?>
-        <span><?= ViewEscape::escape($error) ?></span>
+        <span><?= OptionName::marked($error) ?></span>
     <?= Callout::close() ?>
 <?php endif; ?>
 
@@ -117,7 +117,7 @@ $comboJson = static fn(bool $builtIn): string => ViewEscape::jsonAttribute([
                             <td class="data-table__fill task-presets-preset">
                                 <span class="data-table__line"><span class="parts parts--cut"><?= LineParts::htmlOf([($preset->isBuiltIn() ? '<i class="' . Icon::Locked->classes() . ' task-presets-lock" role="img" aria-label="Built-in preset" data-tooltip="Built-in preset"></i> ' : '') . '<span class="task-presets-name">' . ViewEscape::name($preset->presetName) . '</span>', $preset->removesTracks() ? Badge::html(TrackPresetLabels::REMOVES_TRACKS, BadgeTone::Warning, small: true, attributes: ['data-tooltip' => TrackPresetLabels::REMOVES_TRACKS_TIP]) : '']) ?></span></span>
                                 <?php if ($description !== ''): ?>
-                                    <span class="data-table__line data-table__muted"<?= ValueTitle::attribute($description) ?>><?= ViewEscape::escape($description) ?></span>
+                                    <span class="data-table__line data-table__muted"<?= ValueTitle::attribute($description) ?>><?= OptionName::marked($description) ?></span>
                                 <?php endif; ?>
                             </td>
                             <td class="data-table__muted settings-col-wide"><?= $usedBy($row['usage'], $group['unused']) ?></td>

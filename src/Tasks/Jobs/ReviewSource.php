@@ -28,14 +28,15 @@ enum ReviewSource: string
      * The badge title for a run reviewed this way.
      *
      * `$retryJobId` names the retry for {@see self::Retry}, and a run with no stored retry
-     * says only that it was retried.
+     * says only that it was retried. `$ranAgain` says Run Again started that retry, so the title
+     * says the run was run again as it.
      */
-    public function badgeTitle(?string $reviewedAt, ?DateFormatter $dateFormatter, ?int $retryJobId = null): string
+    public function badgeTitle(?string $reviewedAt, ?DateFormatter $dateFormatter, ?int $retryJobId = null, bool $ranAgain = false): string
     {
         return match ($this) {
             self::Manual => 'Marked reviewed on ' . self::when($reviewedAt, $dateFormatter),
             self::Retry  => $retryJobId !== null && $retryJobId > 0
-                ? 'Reviewed when it was retried as #' . $retryJobId
+                ? ($ranAgain ? 'Reviewed when it was run again as #' : 'Reviewed when it was retried as #') . $retryJobId
                 : 'Reviewed when it was retried',
             self::Health => NameMark::fromStars('Reviewed when the *Health* alert was dismissed'),
         };

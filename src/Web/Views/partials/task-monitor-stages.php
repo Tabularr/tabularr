@@ -8,6 +8,7 @@ use App\Core\Utils\CountFormatter;
 use App\Tasks\Jobs\TaskJob;
 use App\Web\Config\Icon;
 use App\Web\Presenters\EmptyState;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\Spinner;
 use App\Web\Presenters\TaskMessageText;
 use App\Web\Presenters\ValueTitle;
@@ -117,7 +118,7 @@ $stateWord = static function (StageState $state) use ($runOver, $runFailed): str
             <i class="tms-stage-icon <?= ViewEscape::escape($stateIcon($stage->state)) ?>" data-stage-icon></i>
             <span class="tms-stage-name">
                 <span class="tms-stage-label"<?= ValueTitle::attribute($stage->label) ?>><?= ViewEscape::escape($stage->label) ?></span>
-                <span class="tms-stage-note" data-stage-note<?= $stage->note === '' ? ' hidden' : '' ?>><?= ViewEscape::escape($stage->note) ?></span>
+                <span class="tms-stage-note" data-stage-note<?= $stage->note === '' ? ' hidden' : '' ?>><?= OptionName::marked($stage->note) ?></span>
             </span>
             <span class="tms-stage-state" data-stage-state><?= ViewEscape::escape($stateWord($stage->state)) ?></span>
             <span class="tms-stage-count" data-stage-count><?= ViewEscape::escape($count) ?></span>

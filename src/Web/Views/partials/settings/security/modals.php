@@ -82,7 +82,7 @@ use App\Web\Presenters\ViewEscape;
                                     <div class="scope-group-head">
                                         <i class="fa-solid <?= ViewEscape::escape($group['icon']) ?>" aria-hidden="true"></i>
                                         <strong id="<?= $groupId ?>"><?= ViewEscape::escape($group['label']) ?></strong>
-                                        <span class="scope-group-desc" id="<?= $groupId ?>-desc"><?= ViewEscape::escape($group['description']) ?></span>
+                                        <span class="scope-group-desc" id="<?= $groupId ?>-desc"><?= OptionName::marked($group['description']) ?></span>
                                     </div>
                                     <div class="scope-group-items">
                                         <?php foreach ($group['scopes'] as $scope): ?>
@@ -91,7 +91,7 @@ use App\Web\Presenters\ViewEscape;
                                                        value="<?= ViewEscape::escape($scope['id']) ?>" checked>
                                                 <span class="choice-card__body">
                                                     <span class="choice-card__title"><?= ViewEscape::escape($scope['label']) ?></span>
-                                                    <span class="choice-card__desc"><?= ViewEscape::escape($scope['description']) ?></span>
+                                                    <span class="choice-card__desc"><?= OptionName::marked($scope['description']) ?></span>
                                                 </span>
                                             </label>
                                         <?php endforeach; ?>

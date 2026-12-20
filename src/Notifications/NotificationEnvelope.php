@@ -11,9 +11,11 @@ use App\Core\Utils\NameMark;
  * The JSON body every target receives: the event's id, type and sentence around its `data`.
  * `NotificationEnvelope` in `api/openapi.yaml` describes the same shape.
  *
- * Every text in it is plain words, because a target draws it as it is: a name Tabularr stores in
- * its {@see NameMark}, as a run's closing sentence or a health issue's message holds one, loses
- * the mark here.
+ * Every sentence Tabularr wrote in it is plain words, because a target draws it as it is: a name
+ * Tabularr stores in its {@see NameMark}, as a run's closing sentence or a health issue's message
+ * holds one, loses the mark, here for the event's message and in the v1 resources for `data`.
+ * A path, a file name, a folder name, or a title in `data` stays as it is stored, U+2061 and
+ * U+2062 included, so a script that sends it back to the API names the same file.
  *
  * `apiVersion` is `v1`, because the payloads are the v1 resource shapes and change only as v1
  * does. Fields follow the API's conventions: camelCase, RFC 3339 in UTC, and
@@ -36,7 +38,7 @@ final class NotificationEnvelope
             'occurredAt' => $event->occurredAt,
             'message'    => NameMark::plain($event->message),
             'app'        => ['name' => AppVersion::NAME, 'version' => AppVersion::full()],
-            'data'       => (object) NameMark::plainIn($data),
+            'data'       => (object) $data,
         ];
     }
 }

@@ -69,6 +69,30 @@ final class TaskEventSentenceTest extends TestCase
     }
 
     /**
+     * The skipped files are named as the run's own line names them, beside the blocked files, the
+     * changes, the failures, a dry run's count, or a finder's matches, and a run that skipped every
+     * file says that nothing was checked. A run that skipped nothing reads as it did before.
+     */
+    public function testSkippedFilesAreNamedAsTheRunLineNamesThem(): void
+    {
+        $definition = $this->definition();
+        $cases = [
+            "'Add Release Group Tags' finished: 1 file was checked, and 1 file was skipped; no changes were needed." => new TaskRunSummary(total: 2, evaluated: 1, failed: 0, skipped: 1, changed: 0),
+            "'Add Release Group Tags' finished: nothing was checked, and 2 files were skipped." => new TaskRunSummary(total: 2, evaluated: 0, failed: 0, skipped: 2, changed: 0),
+            "'Add Release Group Tags' finished: 1 file was checked, 1 file was skipped, and 2 files were blocked; no changes were needed." => new TaskRunSummary(total: 4, evaluated: 2, failed: 0, skipped: 2, changed: 0, blockedSkipped: 1, blockedChecked: 1),
+            "'Add Release Group Tags' finished: nothing was checked, 1 file was skipped, and 2 files were blocked." => new TaskRunSummary(total: 3, evaluated: 0, failed: 0, skipped: 3, changed: 0, blockedSkipped: 2),
+            "'Add Release Group Tags' finished: 1 of 2 files tagged. 1 file was skipped." => new TaskRunSummary(total: 3, evaluated: 2, failed: 0, skipped: 1, changed: 1),
+            "'Add Release Group Tags' finished with 1 file failed; 1 of 2 files tagged. 1 file was skipped, and 2 files were blocked." => new TaskRunSummary(total: 5, evaluated: 1, failed: 1, skipped: 3, changed: 1, blockedSkipped: 2),
+            "Dry run of 'Add Release Group Tags' finished: 2 files would be tagged. 3 files were skipped." => new TaskRunSummary(total: 5, evaluated: 2, failed: 0, skipped: 3, changed: 0, wouldChange: 2),
+            "'Add Release Group Tags' finished: 2 files were checked; no changes were needed." => new TaskRunSummary(total: 2, evaluated: 2, failed: 0, skipped: 0, changed: 0),
+        ];
+
+        foreach ($cases as $sentence => $summary) {
+            self::assertSame($sentence, TaskEventSentence::forSummary($summary, $definition));
+        }
+    }
+
+    /**
      * An Events row of a run that processed nothing says why, as the run's own line does,
      * rather than "0 files were checked; nothing was changed.", which reads as a filter that
      * matched nothing.

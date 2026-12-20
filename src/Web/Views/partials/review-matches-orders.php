@@ -14,6 +14,7 @@ use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderReaches;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\HelpTipCallout;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ReviewMatchesQuery;
 use App\Web\Presenters\ViewEscape;
 
@@ -65,7 +66,7 @@ $group = $query->orderGroup();
 <?php else: ?>
     <?php $tipRows = array_values(array_filter($review['orders'], static fn(EpisodeOrderReviewRow $row): bool => $row->lines !== [])); ?>
     <?php if ($tipRows !== [] && HelpTipCallout::of($helpTipCallout ?? null)->shows(HelpTip::EpisodeOrderNames)): ?>
-        <?= Callout::html(ViewEscape::escape(EpisodeOrderReaches::hint($tipRows)), CalloutTone::Guide, Icon::Guide, small: true, extra: 'pm-order-tip', tip: HelpTip::EpisodeOrderNames) ?>
+        <?= Callout::html(OptionName::marked(EpisodeOrderReaches::hint($tipRows)), CalloutTone::Guide, Icon::Guide, small: true, extra: 'pm-order-tip', tip: HelpTip::EpisodeOrderNames) ?>
     <?php endif; ?>
     <div class="pm-list">
         <?php foreach ($review['orders'] as $row): ?>

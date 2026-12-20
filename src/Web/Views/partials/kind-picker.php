@@ -29,6 +29,7 @@ use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\Logo;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\SearchField;
 use App\Web\Presenters\ViewEscape;
 
@@ -79,7 +80,7 @@ $kindPickerRow = static function (string $value, string $label, string $icon, st
         . ' data-service-icon="' . ViewEscape::escape($icon) . '"' . $found . '>'
         . '<span class="icon-tile icon-tile--sm" aria-hidden="true"><i class="' . ViewEscape::escape($icon) . '"></i></span>'
         . '<span class="service-row__text"><span class="service-row__name">' . ViewEscape::escape($label) . '</span>'
-        . '<span class="service-row__desc">' . ViewEscape::escape($description) . '</span></span>'
+        . '<span class="service-row__desc">' . OptionName::marked($description) . '</span></span>'
         . $kindBadge . $arrow
         . '</button>';
 };
@@ -150,7 +151,7 @@ $kindPickerRow = static function (string $value, string $label, string $icon, st
                             <?= $kindPickerLogo($service['label'], $service['logo'], $service['icon'] ?? '') ?>
                             <span class="service-tile__name"><?= ViewEscape::escape($service['label']) ?></span>
                             <?php if ($service['note'] !== ''): ?>
-                                <span class="service-tile__note"><?= ViewEscape::escape($service['note']) ?></span>
+                                <span class="service-tile__note"><?= OptionName::marked($service['note']) ?></span>
                             <?php endif; ?>
                         </button>
                     <?php endforeach; ?>

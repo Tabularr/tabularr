@@ -87,7 +87,7 @@ Below the cards, *History* lists the runs, the newest first.
 
 When one task fails several times in a row for the same reason, the runs fold into one row with a count, such as ×5. The line under it opens the earlier ones.
 
-Some runs carry a badge. *Dry run* changed no file, *Catch-up* is a scheduled run that was missed while Tabularr was off, and *Reviewed* is a failure you have dealt with. A run started again from another one links to it, as in "Run again from #41" for a run that *Run Again* started and "Retry of #41" for a run that retried some of its files.
+Some runs carry a badge. *Dry run* changed no file, *Catch-up* is a scheduled run that was missed while Tabularr was off, and *Reviewed* is a failure you have dealt with. A run started again from another one links to it, as in "Run again from #41" for a run that *Run Again* started and "Retry of #41" for a run that retried some of its files, and the earlier run links back to the newest of them, as in "Ran again as #42" or "Retried as #42".
 
 | Button | Shows on | Does |
 |---|---|---|

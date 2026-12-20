@@ -16,6 +16,7 @@ use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\HeaderLabelResolver;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\LibraryAccessLink;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\PostersHeader;
 use App\Web\Presenters\PostersSummary;
 use App\Web\Presenters\ViewEscape;
@@ -171,7 +172,7 @@ if ($view !== 'tree' && $totalMatches !== null) {
 <?php endif; ?>
 <?php if ($columnNotice !== ''): ?>
     <?= Callout::html(
-        ViewEscape::escape($columnNotice),
+        OptionName::marked($columnNotice),
         CalloutTone::Warning,
         Icon::StatusWarning,
         small: true,
@@ -180,7 +181,7 @@ if ($view !== 'tree' && $totalMatches !== null) {
 <?php endif; ?>
 <?php if ($filterNotice !== ''): ?>
     <?= Callout::html(
-        ViewEscape::escape($filterNotice),
+        OptionName::marked($filterNotice),
         CalloutTone::Warning,
         Icon::StatusWarning,
         small: true,
@@ -189,7 +190,7 @@ if ($view !== 'tree' && $totalMatches !== null) {
 <?php endif; ?>
 <?php if ($waitingNotice !== ''): ?>
     <?= Callout::html(
-        ViewEscape::escape($waitingNotice),
+        OptionName::marked($waitingNotice),
         CalloutTone::Info,
         Icon::StatusInfo,
         small: true,
@@ -198,7 +199,7 @@ if ($view !== 'tree' && $totalMatches !== null) {
 <?php endif; ?>
 <?php if ($styleNotice !== ''): ?>
     <?= Callout::html(
-        ViewEscape::escape($styleNotice),
+        OptionName::marked($styleNotice),
         CalloutTone::Warning,
         Icon::StatusWarning,
         small: true,

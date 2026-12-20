@@ -8,6 +8,7 @@ use App\Library\TitleTags\Sync\RuleTagSendService;
 use App\MediaServer\MediaServerService;
 use App\Web\Config\Icon;
 use App\Web\Presenters\EmptyState;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ServiceMark;
 use App\Web\Presenters\ViewEscape;
 
@@ -77,7 +78,7 @@ $newTag = isset($newTag) && is_string($newTag) ? $newTag : '';
                 </label>
                 <span class="ttag-rule-send-note">
                     <?php if ($send->blocked()): ?><?= Icon::StatusWarning->html('ttag-rule-send-warn') ?><?php endif; ?>
-                    <?= ViewEscape::escape($note) ?>
+                    <?= OptionName::marked($note) ?>
                 </span>
             </li>
         <?php endforeach; ?>

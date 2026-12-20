@@ -19,18 +19,16 @@ final readonly class FileOperationNamePlanner
     public function __construct(private LongNamePolicy $policy, private ResultHandler $resultHandler) {}
 
     /**
-     * @param list<string> $destinations The requested destinations in the same operation.
+     * The name `$path` is written under, fitted with the sidecars and videos the same operation
+     * puts in its folder. `$destinations` comes from {@see destinations()}, which a run builds once
+     * for its plan, so each file reads only the names of its own folder.
+     *
      * @return Result<string>
      */
-    public function fit(string $path, array $destinations, ?string $source = null): Result
+    public function fit(string $path, PlanDestinations $destinations, ?string $source = null): Result
     {
         $folder = dirname($path);
-        $names = [];
-        foreach ($destinations as $destination) {
-            if (PathNormalizer::equalsOnDisk(dirname($destination), $folder)) {
-                $names[] = basename($destination);
-            }
-        }
+        $names = $destinations->namesIn($folder);
         $name = basename($path);
         if (SidecarFiles::isVideo($name)) {
             $suffixes = array_map(
@@ -95,10 +93,10 @@ final readonly class FileOperationNamePlanner
     }
 
     /**
-     * The requested destinations in plan order.
-     * @return list<string>
+     * The requested destinations of the plan, grouped by folder. It reads every entry of the plan,
+     * so a run builds it once for its plan, never once for each file.
      */
-    public static function destinations(MovePlan|CopyPlan|ImportPlan|UploadPlan $plan): array
+    public static function destinations(MovePlan|CopyPlan|ImportPlan|UploadPlan $plan): PlanDestinations
     {
         $paths = [];
         foreach ($plan->entries() as $entry) {
@@ -106,6 +104,7 @@ final readonly class FileOperationNamePlanner
                 ? $entry->path
                 : ($entry->newPath ?? PathNormalizer::join($plan->destinationDir, basename($entry->path)));
         }
-        return $paths;
+
+        return PlanDestinations::of($paths);
     }
 }

@@ -68,7 +68,7 @@ $requiredChoice = static function (string $name, string $label, string $noun) us
         <div class="settings-row" data-setting-key="metadata.match_titles">
             <div class="settings-row-key">
                 <strong>Match Titles by Name</strong>
-                <span class="settings-row-desc"><?= ViewEscape::escape($matchSetting === null ? '' : $matchSetting->description) ?></span>
+                <span class="settings-row-desc"><?= OptionName::marked($matchSetting === null ? '' : $matchSetting->description) ?></span>
                 <span class="settings-row-desc">While Match Titles by Name is off, no title waits under <a href="<?= ViewEscape::escape(MatchesMenu::viewUrl(ReviewMatchesQuery::NOT_FOUND)) ?>"><?= ViewEscape::escape(MatchesViewName::qualified(ReviewMatchesQuery::NOT_FOUND)) ?></a>, so the number beside <?= OptionName::html('Metadata Matches') ?> in the top bar often counts the series that wait under <?= $episodesArea->linkHtml() ?> or the files under <?= $serversArea->linkHtml() ?>, which can be far more. The overview of the <?= AppLink::html(AppDestination::ReviewMatches) ?> page says which area the number counts.</span>
             </div>
             <div class="settings-row-value settings-row-value--stack">
@@ -100,7 +100,7 @@ $requiredChoice = static function (string $name, string $label, string $noun) us
         <div class="settings-row" data-setting-key="episode_guard.another_episode">
             <div class="settings-row-key">
                 <strong>Shows Another Episode</strong>
-                <span class="settings-row-desc"><?= ViewEscape::escape(Feature::WrongEpisodes->setting('episode_guard.another_episode')->description ?? '') ?></span>
+                <span class="settings-row-desc"><?= OptionName::marked(Feature::WrongEpisodes->setting('episode_guard.another_episode')->description ?? '') ?></span>
             </div>
             <div class="settings-row-value settings-row-value--stack">
                 <?= ToggleSwitch::setting('episode_guard.another_episode', $on('episode_guard.another_episode'), ['aria-label' => 'Shows Another Episode']) ?>
@@ -109,7 +109,7 @@ $requiredChoice = static function (string $name, string $label, string $noun) us
         <div class="settings-row" data-setting-key="episode_guard.not_matched">
             <div class="settings-row-key">
                 <strong>Not Matched</strong>
-                <span class="settings-row-desc"><?= ViewEscape::escape(Feature::WrongEpisodes->setting('episode_guard.not_matched')->description ?? '') ?></span>
+                <span class="settings-row-desc"><?= OptionName::marked(Feature::WrongEpisodes->setting('episode_guard.not_matched')->description ?? '') ?></span>
             </div>
             <div class="settings-row-value settings-row-value--stack">
                 <?= ToggleSwitch::setting('episode_guard.not_matched', $on('episode_guard.not_matched'), ['aria-label' => 'Not Matched']) ?>

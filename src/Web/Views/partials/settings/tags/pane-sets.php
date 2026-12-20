@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Web\Config\Icon;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
-use App\Web\Presenters\ViewEscape;
+use App\Web\Presenters\OptionName;
 
 /**
  * The body of the Tag Sets view: the preset browser of tag sets, with Tabularr's own under Included
@@ -21,7 +21,7 @@ $includedError = is_string($includedError ?? null) ? $includedError : '';
 ?>
 <div id="ttag-sets" class="ttag-sets" data-ttag-sets>
     <?php if ($includedError !== ''): ?>
-        <?= Callout::html(ViewEscape::escape('The tag sets that come with Tabularr could not be read. ' . $includedError), CalloutTone::Danger, Icon::StatusError, attributes: ['role' => 'alert']) ?>
+        <?= Callout::html(OptionName::marked('The tag sets that come with Tabularr could not be read. ' . $includedError), CalloutTone::Danger, Icon::StatusError, attributes: ['role' => 'alert']) ?>
     <?php endif; ?>
     <?php include __DIR__ . '/../../media-table/builder-preset-browser-page.php'; ?>
 </div>

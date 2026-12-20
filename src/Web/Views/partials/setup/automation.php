@@ -95,13 +95,13 @@ $untimed = static fn(string $value): bool => $value === SetupSchedules::OFF || (
                     <span class="setup-row__label" id="setup-watch-label">Watch Library Folders</span>
                     <span class="setup-row__desc">
                         <?php if (!$watch['supported']): ?>
-                            Tabularr cannot watch folders on this system<?= $watch['reason'] === '' ? '' : ': ' . ViewEscape::escape(rtrim($watch['reason'], '.')) ?>.
+                            Tabularr cannot watch folders on this system<?= $watch['reason'] === '' ? '' : ': ' . OptionName::marked(rtrim($watch['reason'], '.')) ?>.
                         <?php elseif ($watch['paths'] === 0): ?>
                             Starts a scan of a title folder when something under it changes. No library has a folder yet.
                         <?php else: ?>
                             Starts a scan of a title folder when something under it changes.
                             <?php if ($watch['onShares'] > 0): ?>
-                                <?= ViewEscape::escape($watch['shareNote']) ?> <?= ViewEscape::escape((string) $watch['onShares']) ?> of your <?= ViewEscape::escape((string) $watch['libraries']) ?> <?= $watch['libraries'] === 1 ? 'library has' : 'libraries have' ?> a folder on one, so keep <?= OptionName::html('Library Scan') ?><?= $schedules['recentChangesNeeds'] === '' ? ' and ' . OptionName::html('Get Recent Changes from Managers and Servers') : '' ?> on.
+                                <?= OptionName::marked($watch['shareNote']) ?> <?= ViewEscape::escape((string) $watch['onShares']) ?> of your <?= ViewEscape::escape((string) $watch['libraries']) ?> <?= $watch['libraries'] === 1 ? 'library has' : 'libraries have' ?> a folder on one, so keep <?= OptionName::html('Library Scan') ?><?= $schedules['recentChangesNeeds'] === '' ? ' and ' . OptionName::html('Get Recent Changes from Managers and Servers') : '' ?> on.
                             <?php endif; ?>
                             <?php if (!$watch['on'] && $watch['watched'] > 0): ?>
                                 Monitoring is on for <?= ViewEscape::escape((string) $watch['watched']) ?> of <?= ViewEscape::escape((string) $watch['paths']) ?> folders now.

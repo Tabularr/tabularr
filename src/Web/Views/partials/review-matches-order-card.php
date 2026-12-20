@@ -18,6 +18,7 @@ use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\Logo;
 use App\Web\Presenters\MatchesArea;
 use App\Web\Presenters\MatchesViewName;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\OrderNamedText;
 use App\Web\Presenters\OrderPrediction;
 use App\Web\Presenters\RowMenu;
@@ -234,7 +235,7 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
                     <span class="pm-unnumbered__mark"><?= Icon::EpisodeFilesOnDisk->html() ?></span>
                     <div>
                         <p class="pm-unnumbered__name"><span data-tooltip="<?= ViewEscape::escape($unnumbered['path']) ?>"><?= ViewEscape::name($unnumbered['shown']) ?></span></p>
-                        <p class="pm-unnumbered__why"><?= ViewEscape::escape(EpisodeOrderReviewRow::withoutEpisodeNumberSentence()) ?></p>
+                        <p class="pm-unnumbered__why"><?= OptionName::marked(EpisodeOrderReviewRow::withoutEpisodeNumberSentence()) ?></p>
                     </div>
                 </li>
             <?php endforeach; ?>

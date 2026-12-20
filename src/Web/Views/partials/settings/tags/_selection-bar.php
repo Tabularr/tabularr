@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\Utils\CountFormatter;
 use App\Library\TitleTags\Sync\TagSyncConnection;
 use App\Web\Config\Icon;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\SearchField;
 use App\Web\Presenters\TagLinkDirections;
 use App\Web\Presenters\ViewEscape;
@@ -90,7 +91,7 @@ $barDot = static fn(?string $color): string => $color === null
                 <?php foreach (TagLinkDirections::CHOICES as $direction): ?>
                     <button type="button" class="menu-item menu-item--described" role="menuitem"
                             hx-post="/ui/tags/links/direction-many" hx-vals="<?= ViewEscape::jsonAttribute(['connection_id' => (string) $barConnection->connectionId, 'direction' => $direction]) ?>"
-                            hx-include="<?= ViewEscape::escape($barInclude) ?>" hx-target="#ttag-pane" hx-swap="outerHTML"><span class="menu-item-label"><?= ViewEscape::escape(TagLinkDirections::label($direction)) ?><span class="menu-item-description"><?= ViewEscape::escape(TagLinkDirections::description($direction, $barConnection->name)) ?></span></span></button>
+                            hx-include="<?= ViewEscape::escape($barInclude) ?>" hx-target="#ttag-pane" hx-swap="outerHTML"><span class="menu-item-label"><?= ViewEscape::escape(TagLinkDirections::label($direction)) ?><span class="menu-item-description"><?= OptionName::marked(TagLinkDirections::description($direction, $barConnection->name)) ?></span></span></button>
                 <?php endforeach; ?>
             </div>
         </div>

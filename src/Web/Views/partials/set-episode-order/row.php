@@ -8,6 +8,7 @@ use App\Web\Controllers\SetEpisodeOrderController;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\ComboField;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\OrderPreview;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
@@ -65,12 +66,12 @@ $whyNot = match (true) {
         <span class="so-name__text"<?= ValueTitle::attribute($preview->name) ?>><?= ViewEscape::name($preview->name) ?></span>
         <?php if ($stale): ?><?= Badge::html('Out of Date', BadgeTone::Warning, small: true, attributes: ['data-tooltip' => 'Tabularr read this series from ' . $preview->server . ' more than a week ago.']) ?><?php endif; ?>
     </div></td>
-    <td class="so-now"<?= ValueTitle::attribute($orderNow) ?> data-so-label="Order Now"><span class="so-now__text"><?= ViewEscape::escape($orderNow) ?></span><?php if ($show?->noLongerUpdated() === true): ?> <span class="so-now__note"><?= ViewEscape::escape(OrderPreview::DEPRECATED_NOTE) ?></span><?php endif; ?></td>
+    <td class="so-now"<?= ValueTitle::attribute($orderNow) ?> data-so-label="Order Now"><span class="so-now__text"><?= ViewEscape::escape($orderNow) ?></span><?php if ($show?->noLongerUpdated() === true): ?> <span class="so-now__note"><?= OptionName::marked(OrderPreview::DEPRECATED_NOTE) ?></span><?php endif; ?></td>
     <td<?= $show === null || ($mode !== SetEpisodeOrderController::SET && $preview->orderId === null) ? '' : ' data-so-label="' . $orderLabel . '"' ?>>
         <?php if ($show !== null && $mode === SetEpisodeOrderController::SET): ?>
             <?= ComboField::html($preview->comboOptions(), $preview->comboValue(), ['ariaLabel' => 'New order of ' . $preview->name, 'className' => 'combobox--sm', 'changeEvent' => true], ['class' => 'so-row-wish', 'data-action-change' => 'set-episode-order.row-wish']) ?>
             <?php $deprecatedCost = $preview->deprecatedCost($dateFormatter ?? new DateFormatter()); ?>
-            <?php if ($deprecatedCost !== ''): ?><span class="so-now__note" data-tooltip="<?= ViewEscape::escape($deprecatedCost) ?>"><?= ViewEscape::escape(OrderPreview::DEPRECATED_NOTE) ?></span><?php endif; ?>
+            <?php if ($deprecatedCost !== ''): ?><span class="so-now__note" data-tooltip="<?= ViewEscape::escape($deprecatedCost) ?>"><?= OptionName::marked(OrderPreview::DEPRECATED_NOTE) ?></span><?php endif; ?>
         <?php elseif ($show !== null && $preview->orderId !== null): ?>
             <?= ViewEscape::escape($newOrder) ?>
         <?php endif; ?>

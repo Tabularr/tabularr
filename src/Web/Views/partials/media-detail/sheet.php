@@ -20,6 +20,7 @@ use App\Web\Presenters\LineParts;
 use App\Web\Presenters\Logo;
 use App\Web\Presenters\MediaDetailTitlePanel;
 use App\Web\Presenters\MetadataSourcesLine;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\TitleSources;
 use App\Web\Presenters\ValueTitle;
@@ -210,7 +211,7 @@ $factsHtml = static function (array $rows) use ($rowValueHtml, $eventHtml): stri
                         ]) ?>
                     </span></div>
                     <?php if ($entrySummary !== ''): ?>
-                        <p class="media-detail__summary"><?= ViewEscape::escape($entrySummary) ?></p>
+                        <p class="media-detail__summary"><?= OptionName::marked($entrySummary) ?></p>
                     <?php endif; ?>
                 </div>
             <?php endif; ?>
@@ -227,7 +228,7 @@ $factsHtml = static function (array $rows) use ($rowValueHtml, $eventHtml): stri
                         ]) ?>
                     </span></div>
                     <?php if ($folderSummary->volumeSummary !== ''): ?>
-                        <p class="media-detail__summary"><?= ViewEscape::escape($folderSummary->volumeSummary) ?></p>
+                        <p class="media-detail__summary"><?= OptionName::marked($folderSummary->volumeSummary) ?></p>
                     <?php endif; ?>
                 </div>
             <?php endif; ?>
@@ -261,7 +262,7 @@ $factsHtml = static function (array $rows) use ($rowValueHtml, $eventHtml): stri
                     ) ?>
                 <?php endif; ?>
                 <?php foreach ($overviews as $index => $overview): ?>
-                    <p class="media-detail__summary media-detail__summary--clamped" data-overview-source="<?= ViewEscape::escape($overview['key']) ?>"<?= $index === 0 ? '' : ' hidden' ?>><?= ViewEscape::escape($overview['summary']) ?></p>
+                    <p class="media-detail__summary media-detail__summary--clamped" data-overview-source="<?= ViewEscape::escape($overview['key']) ?>"<?= $index === 0 ? '' : ' hidden' ?>><?= OptionName::marked($overview['summary']) ?></p>
                     <?php if (!$overview['in_use']): ?>
                         <?php // The line's classes set its display, so a plain wrapper carries `hidden` for the switch.?>
                         <div data-overview-source="<?= ViewEscape::escape($overview['key']) ?>"<?= $index === 0 ? '' : ' hidden' ?>><div class="media-detail__source-lines"><div class="media-detail__source-line"><?= InlineStatus::html(TitleSources::CONNECTION_OFF_LINE, StatusTone::Neutral, small: true) ?></div></div></div>

@@ -8,6 +8,7 @@ use App\Library\Merge\MetadataSourcePrecedence;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ServiceMark;
 use App\Web\Presenters\ViewEscape;
 
@@ -121,7 +122,7 @@ foreach (MetadataSourcePrecedence::fields() as $field) {
                 <span class="metadata-priority-field-text">
                     <span class="metadata-priority-name"><?= ViewEscape::escape($label) ?></span>
                     <?php if ($reason !== ''): ?>
-                        <span class="metadata-priority-desc"><?= ViewEscape::escape($reason) ?></span>
+                        <span class="metadata-priority-desc"><?= OptionName::marked($reason) ?></span>
                     <?php endif; ?>
                     <?php foreach ($field === 'collection' ? [...$order, ...$unused] : [] as $source):
                         if ($source->collectionsAreLists()): ?>
@@ -129,10 +130,10 @@ foreach (MetadataSourcePrecedence::fields() as $field) {
                         <?php endif;
                     endforeach; ?>
                 </span>
-                <span class="metadata-priority-field-order" data-metadata-field-order><?= $isDefault ? ViewEscape::escape($defaultSummary) : '' ?></span>
+                <span class="metadata-priority-field-order" data-metadata-field-order><?= $isDefault ? OptionName::marked($defaultSummary) : '' ?></span>
             </summary>
             <?php if ($note !== ''): ?>
-                <p class="metadata-priority-field-note" data-metadata-field-waits><?= ViewEscape::escape($note) ?></p>
+                <p class="metadata-priority-field-note" data-metadata-field-waits><?= OptionName::marked($note) ?></p>
             <?php endif; ?>
             <ol class="metadata-priority-list metadata-priority-list--field" data-metadata-field-list="<?= ViewEscape::escape($field) ?>">
                 <?php foreach ([...$order, null, ...$unused] as $index => $source):
