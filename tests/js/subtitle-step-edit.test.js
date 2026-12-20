@@ -23,6 +23,7 @@ import {
     WARN_BACKWARDS,
     WARN_BLANK,
     WARN_EMPTY,
+    WARN_ENDED,
     WARN_OVERLAP,
 } from 'app/subtitle-step-edit';
 import {readFileSync} from 'node:fs';
@@ -64,6 +65,11 @@ describe('warnings', () => {
         expect(warnings[0]).toEqual([WARN_OVERLAP]);
         expect(warnings[1]).toEqual([WARN_BACKWARDS]);
         expect(warnings[2]).toEqual([WARN_EMPTY]);
+    });
+
+    it('says that a save ends a cue of a track where it starts, when it ends before that', () => {
+        expect(cueWarnings([cue(1000, 900, 'Two')], false, new Set(), true)).toEqual([[WARN_ENDED]]);
+        expect(cueWarnings([cue(1000, 900, 'Two')], true, new Set(), true)).toEqual([[WARN_ENDED]]);
     });
 
     it('tells a cue that had no text in the file, which a save keeps, from one a person emptied', () => {

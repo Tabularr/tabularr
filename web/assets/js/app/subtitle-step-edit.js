@@ -74,6 +74,7 @@ export const WARN_OVERLAP = "This cue overlaps the next cue.";
 export const WARN_SHORTENED = "This cue overlaps the next cue, and the video shows one cue at a time, so saving ends this cue where the next one starts.";
 export const WARN_JOINED = "This cue starts at the same time as another cue, and the video shows one cue at a time, so saving joins them into one cue.";
 export const WARN_BACKWARDS = "This cue ends before it starts.";
+export const WARN_ENDED = "This cue ends before it starts, so saving ends it where it starts.";
 export const WARN_EMPTY = "This cue has no text, so saving leaves it out.";
 export const WARN_BLANK = "This cue has no text, so it shows nothing.";
 
@@ -163,16 +164,18 @@ export function parseShift(text) {
 /**
  * The warnings of each cue: one that overlaps the next, one that ends before it starts, and one
  * with no text. In a video that shows one cue at a time, the first says what a save does, and a cue
- * that starts with another says that the two are joined. A cue with no text is left out of a save,
- * so there it neither shortens nor joins another. One that had no text in the file already stays in
- * the file, unless its video shows one cue at a time.
+ * that starts with another says that the two are joined. A track inside a video holds no cue that
+ * ends before it starts, so its warning says what a save makes of the cue. A cue with no text is left
+ * out of a save, so in a video that shows one cue at a time it neither shortens nor joins another. One
+ * that had no text in the file already stays in the file, unless its video shows one cue at a time.
  *
  * @param {EditedCue[]} cues in the order of their starts
  * @param {boolean} [single] whether the video shows one cue at a time
  * @param {Set<string>} [blank] the cues of the file that had no text, as `from` names them
+ * @param {boolean} [track] whether the subtitle is a track inside a video
  * @returns {string[][]}
  */
-export function cueWarnings(cues, single = false, blank = new Set()) {
+export function cueWarnings(cues, single = false, blank = new Set(), track = false) {
     const saved = single ? cues.filter((cue) => cue.text.trim() !== "") : [];
     const starts = [...new Set(saved.map((cue) => cue.start))];
     const following = new Map(starts.map((start, index) => [start, starts[index + 1] ?? Infinity]));
@@ -192,7 +195,7 @@ export function cueWarnings(cues, single = false, blank = new Set()) {
             warnings.push(WARN_OVERLAP);
         }
         if (cue.end < cue.start) {
-            warnings.push(WARN_BACKWARDS);
+            warnings.push(track ? WARN_ENDED : WARN_BACKWARDS);
         }
         if (cue.text.trim() === "") {
             warnings.push(!single && cue.from !== "" && blank.has(cue.from) ? WARN_BLANK : WARN_EMPTY);
@@ -659,7 +662,7 @@ function paintTable(root, key, scrolled = 0) {
     }
     const cues = listOf(key);
     model.shown = cues;
-    const warnings = cueWarnings(cues, model.single, model.blank);
+    const warnings = cueWarnings(cues, model.single, model.blank, !key.startsWith("external:"));
     const measures = cueMeasures(cues);
     const drawn = host.querySelector(":scope > table.sm-edit-table");
     if (drawn instanceof HTMLTableElement && drawn.dataset.editKey === key && drawn.tBodies[0]) {
@@ -1186,6 +1189,7 @@ function paintWarnings(root, warnings) {
         [count(WARN_SHORTENED), "cue overlaps the next cue, and the video shows one cue at a time, so saving ends it where the next one starts", "cues overlap the next cue, and the video shows one cue at a time, so saving ends each where the next one starts"],
         [count(WARN_JOINED), "cue starts at the same time as another cue, so saving joins them into one", "cues start at the same time as another cue, so saving joins them into one"],
         [count(WARN_BACKWARDS), "cue ends before it starts", "cues end before they start"],
+        [count(WARN_ENDED), "cue ends before it starts, so saving ends it where it starts", "cues end before they start, so saving ends each where it starts"],
         [count(WARN_EMPTY), "cue has no text, so saving leaves it out", "cues have no text, so saving leaves them out"],
         [count(WARN_BLANK), "cue has no text, so it shows nothing", "cues have no text, so they show nothing"],
     ].filter(([n]) => Number(n) > 0).map(([n, one, many]) => `${formatCount(Number(n))} ${countNoun(Number(n), String(one), String(many))}.`);
