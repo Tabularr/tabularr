@@ -150,7 +150,7 @@ class FileHistoryRepository
                 'line'           => $lineOfFile[$fileId] ?? FileHistoryIdentities::OWN_LINE,
                 // Rows of the same size and edge hash are one version at several paths or times,
                 // which the calculated field File Versions counts by the same two values.
-                'content'        => (int) ($row['file_size'] ?? 0) . ':' . ($row['edge_hash'] ?? ''),
+                'content'        => (int) ($row['file_size'] ?? 0) . ':' . bin2hex(RowCast::string($row['edge_hash'] ?? null)),
             ];
         }
 

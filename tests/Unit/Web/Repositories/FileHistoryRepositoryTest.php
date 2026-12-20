@@ -824,6 +824,19 @@ final class FileHistoryRepositoryTest extends TestCase
         yield 'replaced once more after a rename to the path' => [[['a.mkv', 'A', $one, $two, 'missing'], ['b.mkv', 'B', $one, $two, 'renamed'], ['a.mkv', 'B', $two, $three, 'changed'], ['a.mkv', 'C', $three, null, null]], [3, 4]];
     }
 
+    /** The history is sent as JSON, which holds no raw bytes, so a version's content names its hash in hex digits. */
+    public function testAVersionsContentNamesItsHashInDigitsThatJsonHolds(): void
+    {
+        $this->db->exec("INSERT INTO media_items (id, media_title_id, kind) VALUES (900, 900, 'media')");
+        $this->db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, edge_hash, created_at)
+            VALUES (900, 900, '/lib/Show/a.mkv', 'a.mkv', 'mkv', 5, x'FF00D8', '2026-12-01 10:00:00')");
+
+        $history = self::assertSucceeded($this->makeRepo()->fetchFileHistoryByMediaFileId(900));
+
+        self::assertSame(['5:ff00d8'], array_column($history['files'], 'content'));
+        self::assertJson((string) json_encode($history));
+    }
+
     /** A refused source read keeps its database error and permits a later read. */
     public function testSourceReadFailureReportsDatabaseFailure(): void
     {
