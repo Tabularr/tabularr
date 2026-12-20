@@ -8,6 +8,7 @@ use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -54,7 +55,7 @@ $builtInNames = array_keys(ExtensionGroupDefaults::BUILT_IN_GROUPS);
 ?>
 <div id="extension-groups-settings" class="card card--flush" data-settings-form-exclude>
     <?php if ($error !== ''): ?>
-        <?= Callout::html(ViewEscape::escape($error), CalloutTone::Danger, Icon::StatusError, attributes: ['role' => 'alert']) ?>
+        <?= Callout::html(OptionName::marked($error), CalloutTone::Danger, Icon::StatusError, attributes: ['role' => 'alert']) ?>
     <?php endif; ?>
 
     <table class="data-table data-table--lg data-table--one-line data-table--inset settings-extension-groups">

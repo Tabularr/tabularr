@@ -9,6 +9,7 @@ use App\Web\Config\KeyboardShortcutSurface;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\KeyCaps;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -60,7 +61,7 @@ use App\Web\Presenters\ViewEscape;
     <div class="settings-row keyboard-row" data-setting-key="<?= ViewEscape::escape($fixed['key']) ?>">
         <div class="settings-row-key">
             <strong><?= ViewEscape::escape($fixed['label']) ?></strong>
-            <span class="settings-row-desc"><?= ViewEscape::escape($fixed['description']) ?></span>
+            <span class="settings-row-desc"><?= OptionName::marked($fixed['description']) ?></span>
         </div>
         <div class="settings-row-value keyboard-row-value">
             <span class="keyboard-keys"><?= KeyCaps::html($fixed['chords']) ?></span>

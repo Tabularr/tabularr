@@ -12,6 +12,7 @@ use App\Web\Presenters\Diff\CueDiff;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\FileIcon;
 use App\Web\Presenters\HelpTipCallout;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\Spinner;
 use App\Web\Presenters\StateDot;
 use App\Web\Presenters\StateDotTone;
@@ -55,7 +56,7 @@ $diffKinds = ['scope' => 'subtitle-step', 'eyes' => true, 'also' => 'with change
                 <script nonce="<?= ViewEscape::escape(Cast::toString($cspNonce ?? '')) ?>" type="application/json" data-fix-text><?= ViewEscape::jsonElement(['before' => $panel['beforeText'], 'after' => $panel['afterText']]) ?></script>
             <?php endif; ?>
             <div class="sm-vl-notes">
-                <?php if ($panel['warning'] !== ''): ?><?= Callout::open(CalloutTone::Warning, small: true, extra: 'sm-note', tag: 'p') ?><?= ViewEscape::escape($panel['warning']) ?><?= Callout::close('p') ?><?php endif; ?>
+                <?php if ($panel['warning'] !== ''): ?><?= Callout::open(CalloutTone::Warning, small: true, extra: 'sm-note', tag: 'p') ?><?= OptionName::marked($panel['warning']) ?><?= Callout::close('p') ?><?php endif; ?>
             </div>
             <?php if ($diff !== null && $panel['reason'] === ''): ?>
                 <div class="sm-vl-kinds"><?php include __DIR__ . '/_diff-kinds.php'; ?></div>
@@ -68,7 +69,7 @@ $diffKinds = ['scope' => 'subtitle-step', 'eyes' => true, 'also' => 'with change
                         <button type="button" class="btn btn--sm" data-recheck="subtitle-step" data-action="subtitles.step-refresh"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Check Again</button>
                     <?= EmptyState::close() ?>
                 <?php elseif ($panel['state'] !== 'ready' || $panel['reason'] !== ''): ?>
-                    <?= EmptyState::open(small: true, error: $panel['reason'] !== '', tag: 'p') ?><?= ViewEscape::escape($panel['reason'] !== '' ? $panel['reason'] : 'The subtitle could not be read.') ?><?= EmptyState::close('p') ?>
+                    <?= EmptyState::open(small: true, error: $panel['reason'] !== '', tag: 'p') ?><?= OptionName::marked($panel['reason'] !== '' ? $panel['reason'] : 'The subtitle could not be read.') ?><?= EmptyState::close('p') ?>
                 <?php elseif ($diff !== null): ?>
                     <?php include __DIR__ . '/_cue-diff.php'; ?>
                 <?php endif; ?>

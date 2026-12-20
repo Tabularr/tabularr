@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Web\Presenters\NfoCompare\NfoCompareDiff;
 use App\Web\Presenters\NfoCompare\NfoCompareRow;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -52,7 +53,7 @@ foreach ($rows as $index => $row) {
                     <div class="diff-view__cell nfo-diff__tag">
                         <span class="nfo-diff__name"><?= ViewEscape::escape($row->label) ?></span>
                         <span class="nfo-diff__value"><?php foreach ($value as $part): ?><?= $part['changed'] ? '<' . ($gone === 'Added' ? 'del' : 'ins') . '>' . ViewEscape::escape($part['text']) . '</' . ($gone === 'Added' ? 'del' : 'ins') . '>' : ViewEscape::escape($part['text']) ?><?php endforeach; ?></span>
-                        <?php if ($note !== ''): ?><span class="nfo-diff__note"><?= ViewEscape::escape($note) ?></span><?php endif; ?>
+                        <?php if ($note !== ''): ?><span class="nfo-diff__note"><?= OptionName::marked($note) ?></span><?php endif; ?>
                     </div>
                 <?php endif; ?>
             <?php endforeach; ?>

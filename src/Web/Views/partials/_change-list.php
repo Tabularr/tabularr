@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\StagedChangesPresenter;
 use App\Web\Presenters\ViewEscape;
 
@@ -38,7 +39,7 @@ $changeListClass = isset($changeListClass) && is_string($changeListClass) ? $cha
                 <span class="change-list__to"><?= ViewEscape::escape($line['to']) ?></span>
             <?php endif; ?>
             <?php if ($line['note'] !== ''): ?>
-                <span class="change-list__note"><?= ViewEscape::escape($line['note']) ?></span>
+                <span class="change-list__note"><?= OptionName::marked($line['note']) ?></span>
             <?php endif; ?>
         </dd>
         </div>

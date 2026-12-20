@@ -145,7 +145,7 @@ $state = $preview['state'] ?? 'missing';
 <?php endif; ?>
         <div class="sp-player" data-player-host>
 <?php if ($preview['player']['note'] !== ''): ?>
-            <p class="sp-player-note"><?= Icon::StatusInfo->html() ?> <?= ViewEscape::escape($preview['player']['note']) ?></p>
+            <p class="sp-player-note"><?= Icon::StatusInfo->html() ?> <?= OptionName::marked($preview['player']['note']) ?></p>
 <?php endif; ?>
         </div>
 <?php if ($split): ?>

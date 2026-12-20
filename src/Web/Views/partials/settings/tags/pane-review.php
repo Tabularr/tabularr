@@ -6,6 +6,7 @@ use App\Core\Utils\CountFormatter;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ServiceMark;
 use App\Web\Presenters\TagRemoteName;
 use App\Web\Presenters\TitleTagChip;
@@ -118,7 +119,7 @@ $headHtml = $sortHeader('New connection tag', 'remote', 'asc', 'data-table__fit'
             <?php foreach ($rows->failures as $failure): ?>
                 <tr class="ttag-row--error">
                     <td class="data-table__fit data-table__main"><span class="ttag-app-link"><?= ServiceMark::html($failure->connectionType, 'sm') ?><?= ViewEscape::name($failure->connectionName) ?></span></td>
-                    <td colspan="<?= $everyApp ? 4 : 3 ?>" class="data-table__fill data-table__whole" role="alert"><?= ViewEscape::escape('Could not list its tags. ' . ($failure->error ?? '')) ?></td>
+                    <td colspan="<?= $everyApp ? 4 : 3 ?>" class="data-table__fill data-table__whole" role="alert"><?= OptionName::marked('Could not list its tags. ' . ($failure->error ?? '')) ?></td>
                 </tr>
             <?php endforeach; ?>
             <?php foreach ($rows->rows as $row): ?>

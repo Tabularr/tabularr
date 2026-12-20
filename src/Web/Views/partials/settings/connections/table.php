@@ -344,7 +344,7 @@ foreach ($dataStates['deleting'] as $clear) {
                             // choice, rather than in a row of its own under the connection.?>
                             <span class="data-table__line" data-tooltip="Scan requests"><?= ViewEscape::escape($scanRequests->label()) ?></span>
                             <?php if ($watchTip !== ''): ?>
-                                <span class="data-table__line data-table__muted" role="note" tabindex="0" data-tooltip="<?= ViewEscape::escape($watchTip) ?>"><span class="connection-update-note"><?= ViewEscape::escape($folderWatch->note($scanRequests)) ?></span></span>
+                                <span class="data-table__line data-table__muted" role="note" tabindex="0" data-tooltip="<?= ViewEscape::escape($watchTip) ?>"><span class="connection-update-note"><?= OptionName::marked($folderWatch->note($scanRequests)) ?></span></span>
                             <?php endif; ?>
                         <?php else: ?>
                             <span class="data-table__none">—</span>

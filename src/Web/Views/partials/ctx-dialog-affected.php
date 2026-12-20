@@ -4,6 +4,7 @@ declare(strict_types=1);
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Web\Presenters\InlineStatus;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\SelectionFileListing;
@@ -65,7 +66,7 @@ if ($summaryText === '') {
 }
 ?>
 <details class="ctx-dialog-affected">
-    <summary class="ctx-dialog-affected-summary"><?= ViewEscape::escape($summaryText) ?></summary>
+    <summary class="ctx-dialog-affected-summary"><?= OptionName::marked($summaryText) ?></summary>
     <div class="ctx-dialog-affected-list">
         <?php foreach ($affectedFolders as $folder): ?>
             <?php
@@ -98,5 +99,5 @@ if ($summaryText === '') {
     </div>
 </details>
 <?php if ($notListed > 0): ?>
-    <?= InlineStatus::markupHtml('<strong>' . ViewEscape::escape(SelectionFileListing::moreSentence($notListed, $listingFate)) . '</strong>', StatusTone::Warning, extra: 'ctx-dialog-affected-more') ?>
+    <?= InlineStatus::markupHtml('<strong>' . OptionName::marked(SelectionFileListing::moreSentence($notListed, $listingFate)) . '</strong>', StatusTone::Warning, extra: 'ctx-dialog-affected-more') ?>
 <?php endif; ?>

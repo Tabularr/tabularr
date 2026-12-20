@@ -12,6 +12,7 @@ use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\LearnMore;
 use App\Web\Presenters\NewSubtitleAlert;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\SubtitleManager\SubtitleAction;
 
@@ -122,7 +123,7 @@ $refused = ' aria-disabled="true" data-tooltip="' . ViewEscape::escape($refusal)
 // What the callout says: what was done, or what the row is, or why it waits again with its alerts.
 // The sentence of why a checked subtitle waits again asks the question its help answers.
 $ask = LearnMore::html(HelpSubject::NewSubtitleWaitsAgain->topic(), $helpTopics ?? null, 'Why does a checked subtitle wait again?');
-$shown = $reason === '' ? '' : '<span class="ns-strip-reason">' . ViewEscape::escape($reason) . ($ask === '' ? '' : ' ' . $ask) . '</span>';
+$shown = $reason === '' ? '' : '<span class="ns-strip-reason">' . OptionName::marked($reason) . ($ask === '' ? '' : ' ' . $ask) . '</span>';
 // Each alert is the alert chip the row draws, so the strip's chips are as tall and as wide as the row's.
 foreach ($alerts as $alert) {
     $icon = $alert->speech ? Icon::SubtitleSpeech : null;

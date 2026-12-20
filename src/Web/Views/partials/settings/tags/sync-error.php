@@ -7,7 +7,7 @@ use App\Web\Help\HelpDialog;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\ModalChrome;
-use App\Web\Presenters\ViewEscape;
+use App\Web\Presenters\OptionName;
 
 /**
  * The dialog shown in `#ctx-dialog-anchor` when a sync dialog cannot open, with the reason.
@@ -25,7 +25,7 @@ use App\Web\Presenters\ViewEscape;
             <?= ModalChrome::close(attributes: ['data-action' => 'ctx.dismiss']) ?>
         </div>
         <div class="modal-body">
-            <?= Callout::html(ViewEscape::escape($message), CalloutTone::Danger, Icon::StatusError, attributes: ['role' => 'alert']) ?>
+            <?= Callout::html(OptionName::marked($message), CalloutTone::Danger, Icon::StatusError, attributes: ['role' => 'alert']) ?>
         </div>
     </div>
 </div>

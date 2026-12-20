@@ -438,6 +438,8 @@ final class TrimSubtitlesToVideoDurationTest extends TestCase
         yield 'none extracted' => ['miss', 'No English or Middle English SRT or ASS subtitle to trim', false, false, false, false, []];
         yield 'within duration' => ['within', '1 subtitle already ends before the video ends', false, false, false, false, [['Within video duration', FileReportTagTone::Kept]]];
         yield 'empty text' => ['empty-text', '1 subtitle is empty', false, false, false, false, [['Empty', FileReportTagTone::Kept]]];
+        yield 'two within duration' => ['within-two', '2 subtitles already end before the video ends', false, false, false, false, [['Within video duration', FileReportTagTone::Kept]]];
+        yield 'within duration and empty' => ['mixed', '2 subtitles were left as they were, for 2 different reasons', false, false, false, false, [['Within video duration', FileReportTagTone::Kept], ['Empty', FileReportTagTone::Kept]]];
         yield 'trimmed' => ['changed', 'Trimmed 1 subtitle to 2:00:00', true, false, false, false, [['Trimmed', FileReportTagTone::Changed]]];
         yield 'would trim' => ['dry', 'Would trim 1 subtitle to 2:00:00', false, true, false, false, [['Would trim', FileReportTagTone::Changed]]];
         yield 'not mkv' => ['skip', 'This task trims subtitles in MKV files only. Convert this video to MKV first', false, false, false, true, []];
@@ -456,10 +458,19 @@ final class TrimSubtitlesToVideoDurationTest extends TestCase
             ? Result::commandFailure('/private/input tool detail') : Result::successWithObject($tracks));
         $this->trackProvider->method('hasTracks')->willReturn($path !== 'filter');
         $track = new \App\MediaProcessing\Subtitles\Conversion\SubtitleTrackSummary(2, 'eng', 'srt');
+        $other = new \App\MediaProcessing\Subtitles\Conversion\SubtitleTrackSummary(3, 'eng', 'ass');
         $trim = new \App\MediaProcessing\Subtitles\Trimming\SubtitleTrimOutcome(
             trimmed: in_array($path, ['changed', 'dry'], true) ? [$track] : [],
-            withinDuration: $path === 'within' ? [$track] : [],
-            empty: $path === 'empty-text' ? [$track] : [],
+            withinDuration: match ($path) {
+                'within', 'mixed' => [$track],
+                'within-two' => [$track, $other],
+                default => [],
+            },
+            empty: match ($path) {
+                'empty-text' => [$track],
+                'mixed' => [$other],
+                default => [],
+            },
             dryRun: $dry,
         );
         $this->workflow->method('extractTrimEmbed')->willReturn($path === 'workflow-fail'

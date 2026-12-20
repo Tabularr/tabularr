@@ -8,6 +8,7 @@ use App\Library\TitleTags\Sync\TagSyncMode;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ServiceMark;
 use App\Web\Presenters\Spinner;
 use App\Web\Presenters\TitleTagChip;
@@ -47,7 +48,7 @@ $connection = ($live['connection'] ?? null) instanceof TagSyncConnection ? $live
 
 $summaryHtml = static function () use ($error, $summary, $mode, $connection): string {
     if ($error !== null) {
-        return Callout::html(ViewEscape::escape($error), CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['role' => 'alert']);
+        return Callout::html(OptionName::marked($error), CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['role' => 'alert']);
     }
     $html = '<p class="ttag-sync-summary-line">' . Icon::StatusSuccess->html() . ' <span>' . ViewEscape::escape($summary['lead']);
     if ($summary['skipped'] !== '') {
@@ -105,7 +106,7 @@ $namesHtml = static function () use ($samples, $connection, $neverRead, $readJob
         )) . '</p>';
     foreach ([$readRefused, $readRefused === '' ? $readError : ''] as $reason) {
         if ($reason !== '') {
-            $html .= Callout::html(ViewEscape::escape($reason), CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['role' => 'alert']);
+            $html .= Callout::html(OptionName::marked($reason), CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['role' => 'alert']);
         }
     }
 

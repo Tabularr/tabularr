@@ -16,6 +16,7 @@ use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\ModalArt;
 use App\Web\Presenters\ModalChrome;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ServiceMark;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\TitleTagChip;
@@ -370,7 +371,7 @@ $hoverPanel = static function (string $chipHtml, string $heading): string {
                                     $hideChoices = $resultLine['hide']; ?>
                                     <?php foreach ($hideChoices as $hideChoice): ?>
                                         <?php foreach ($hideChoice['warnings'] as $warning): ?>
-                                            <p><?= ViewEscape::escape($warning) ?></p>
+                                            <p><?= OptionName::marked($warning) ?></p>
                                         <?php endforeach; ?>
                                     <?php endforeach; ?>
                                     <p class="title-tag-editor-result-actions">
@@ -433,7 +434,7 @@ $hoverPanel = static function (string $chipHtml, string $heading): string {
                                     </div>
                                 <?php endforeach; ?>
                                 <p class="title-tag-editor-note">
-                                    <?= ViewEscape::escape($appSection['note']) ?>
+                                    <?= OptionName::marked($appSection['note']) ?>
                                 </p>
                                 <?php if ($appSection['settings_url'] !== ''): ?>
                                     <p class="title-tag-editor-settings-link"><a class="reference-link" href="<?= ViewEscape::escape($appSection['settings_url']) ?>" target="_blank" rel="noopener noreferrer"><?= ViewEscape::escape($tagSettingsLink($appSection['connection_id'])) ?></a></p>

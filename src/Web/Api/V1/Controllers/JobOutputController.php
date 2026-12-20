@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Api\V1\Controllers;
 
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\History\JobFileState;
 use App\Tasks\Jobs\TaskJobRepository;
@@ -108,7 +109,8 @@ final class JobOutputController
         $lines = $text === '' ? [] : (preg_split('/\R/', rtrim($text, "\r\n")) ?: []);
         $fetched = [];
         foreach (array_slice($lines, $after, $collection->page->fetchLimit(), true) as $index => $line) {
-            $fetched[] = ['line' => $index + 1, 'text' => $line];
+            // A line is a sentence Tabularr wrote, so a name it marks reads as plain words.
+            $fetched[] = ['line' => $index + 1, 'text' => NameMark::plain($line)];
         }
         [$rows, $block] = Page::fromFetched($collection->page, $fetched, static fn(array $row): array => ['line' => $row['line']]);
 

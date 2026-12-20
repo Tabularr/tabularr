@@ -371,7 +371,8 @@ final class TaskDashboardRowPresenter
             return '';
         }
         $source = $job->reviewSource ?? ReviewSource::Manual;
-        $title = $source->badgeTitle($job->reviewedAt, $dateFormatter, $runLinks->firstRetryOf($job->id));
+        $firstRetry = $runLinks->firstRetryOf($job->id);
+        $title = $source->badgeTitle($job->reviewedAt, $dateFormatter, $firstRetry, $firstRetry !== null && $runLinks->ranAgain($firstRetry));
 
         return Badge::html('Reviewed', icon: Icon::Reviewed, attributes: ['data-tooltip' => $title]);
     }

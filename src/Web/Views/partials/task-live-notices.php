@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -17,7 +18,7 @@ use App\Web\Presenters\ViewEscape;
 $nfoSchedule ??= false;
 
 foreach ($notices as $notice) {
-    echo Callout::html(ViewEscape::escape($notice), CalloutTone::Warning, small: true);
+    echo Callout::html(OptionName::marked($notice), CalloutTone::Warning, small: true);
 }
 if ($nfoSchedule) {
     echo Callout::html(

@@ -51,7 +51,7 @@ $openHelpKeys = ($keyboardShortcutBindings ?? null) instanceof KeyboardShortcutB
 $pageRow = static fn(HelpPageEntry $page, bool $hidden): string => '<li' . ($hidden ? ' hidden' : '') . '>'
     . '<a class="help-list-item' . ($page->parent === '' ? '' : ' help-list-item--child') . '" href="' . ViewEscape::escape($page->url()) . '">'
     . '<span class="help-list-title">' . ViewEscape::escape($page->title) . '</span>'
-    . '<span class="help-list-desc">' . ViewEscape::escape($page->description) . '</span>'
+    . '<span class="help-list-desc">' . OptionName::marked($page->description) . '</span>'
     . '</a></li>';
 ?>
 <div class="help-index">
@@ -80,7 +80,7 @@ $pageRow = static fn(HelpPageEntry $page, bool $hidden): string => '<li' . ($hid
                                 <span class="icon-tile icon-tile--sm" aria-hidden="true"><i class="<?= ViewEscape::escape(($groupIcons[$page->path] ?? Icon::Help)->classes()) ?>"></i></span>
                                 <span class="help-start-text">
                                     <span class="help-list-title"><?= ViewEscape::name($page->title) ?></span>
-                                    <span class="help-list-desc"><?= ViewEscape::escape($page->description) ?></span>
+                                    <span class="help-list-desc"><?= OptionName::marked($page->description) ?></span>
                                 </span>
                             </a>
                         </li>

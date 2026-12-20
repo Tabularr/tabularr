@@ -9,6 +9,7 @@ use App\Web\Config\Icon;
 use App\Web\Presenters\Diff\CueDiff;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\FileIcon;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\Spinner;
 use App\Web\Presenters\StateDot;
 use App\Web\Presenters\StateDotTone;
@@ -95,7 +96,7 @@ $styleAttr = $style === null ? '' : sprintf(
                         <button type="button" class="btn btn--sm" data-recheck="subtitle-step" data-action="subtitles.step-refresh"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Check Again</button>
                     <?= EmptyState::close() ?>
                 <?php elseif ($panel['state'] !== 'ready'): ?>
-                    <?= EmptyState::open(small: true, error: true, tag: 'p') ?><?= ViewEscape::escape($panel['reason'] !== '' ? $panel['reason'] : 'The subtitle could not be read.') ?><?= EmptyState::close('p') ?>
+                    <?= EmptyState::open(small: true, error: true, tag: 'p') ?><?= OptionName::marked($panel['reason'] !== '' ? $panel['reason'] : 'The subtitle could not be read.') ?><?= EmptyState::close('p') ?>
                 <?php elseif ($diff !== null && $diff->rows === []): ?>
                     <?= EmptyState::open(small: true, tag: 'p') ?>The subtitle has no cues.<?= EmptyState::close('p') ?>
                 <?php elseif ($diff !== null): ?>
@@ -130,8 +131,8 @@ $styleAttr = $style === null ? '' : sprintf(
                             <span data-side-show="after">After, <?= $style === null ? 'as ' . ViewEscape::escape($panel['targetLabel']) : 'in the style the options set' ?></span>
                         </span>
                     </div>
-                    <p class="sm-cv-summary"><?= ViewEscape::escape($panel['summary']) ?></p>
-                    <?php if ($panel['cleanNote'] !== ''): ?><p class="sm-cv-summary sm-muted"><?= ViewEscape::escape($panel['cleanNote']) ?></p><?php endif; ?>
+                    <p class="sm-cv-summary"><?= OptionName::marked($panel['summary']) ?></p>
+                    <?php if ($panel['cleanNote'] !== ''): ?><p class="sm-cv-summary sm-muted"><?= OptionName::marked($panel['cleanNote']) ?></p><?php endif; ?>
                 </div>
             <?php elseif ($panel['focus'] !== ''): ?>
                 <div class="sm-vl-slot"></div>

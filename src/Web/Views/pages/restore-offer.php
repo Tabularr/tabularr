@@ -93,7 +93,7 @@ $files = match (true) {
 
         <?php if ($error !== ''): ?>
             <p class="gate-error-label">The backup was not restored</p>
-            <pre class="gate-error"><?= ViewEscape::escape($error) ?></pre>
+            <pre class="gate-error"><?= OptionName::marked($error) ?></pre>
         <?php endif; ?>
 
         <?php if ($backupName === ''): ?>

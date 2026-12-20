@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -28,4 +29,4 @@ $memLazy = $memLazy ?? false;
         hx-target="this"
         hx-swap="outerHTML"
     <?php endif; ?>
-      data-tooltip="<?= ViewEscape::escape($memTitle) ?>"><?= ViewEscape::escape($memSummary) ?></span>
+      data-tooltip="<?= ViewEscape::escape($memTitle) ?>"><?= OptionName::marked($memSummary) ?></span>

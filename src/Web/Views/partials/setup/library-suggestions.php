@@ -11,6 +11,7 @@ use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\LibraryDefaultViewControl;
 use App\Web\Presenters\Logo;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\Spinner;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Setup\FolderState;
@@ -184,7 +185,7 @@ foreach ($set->notes as $note) {
                                 <?= LibraryDefaultViewControl::html($checkboxId . '-view', $checkboxId . '-view', $view, $checkboxId . '-view-label', ['data-setup-view' => true]) ?>
                             </div>
                             <?php if ($suggestion->note !== ''): ?>
-                                <p class="choice-card__desc setup-lib__note"><?= ViewEscape::escape($suggestion->note) ?></p>
+                                <p class="choice-card__desc setup-lib__note"><?= OptionName::marked($suggestion->note) ?></p>
                             <?php endif; ?>
                         </div></div>
                     </div>

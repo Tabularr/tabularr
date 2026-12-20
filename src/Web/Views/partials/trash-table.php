@@ -20,6 +20,7 @@ use App\Web\Presenters\DataTable;
 use App\Web\Presenters\DeleteReasonVocabulary;
 use App\Web\Presenters\HelpIcon;
 use App\Web\Presenters\MiddleCut;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\PreviewableMedia;
 use App\Web\Presenters\RestoreDetail;
 use App\Web\Presenters\RowMenu;
@@ -143,7 +144,7 @@ $removalLabels = [
     ?>
     <p class="data-table-caption"><?= $filtered && $ledgerTotal > 0
         ? 'No trashed files match these filters.'
-        : ViewEscape::escape('Nothing is in the trash. ' . $retentionSentence) ?></p>
+        : OptionName::marked('Nothing is in the trash. ' . $retentionSentence) ?></p>
 <?php else: ?>
     <div class="trash-ledger-scroll data-table-stack data-table-stack--wide" data-table-scroll>
     <table class="data-table data-table--share data-table--lg data-table--inset data-table--stack data-table--sticky">

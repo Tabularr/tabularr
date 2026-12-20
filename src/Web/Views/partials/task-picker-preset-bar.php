@@ -5,6 +5,7 @@ use App\Core\Utils\Cast;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\TrackEditor\TrackPresetLabels;
 
@@ -108,7 +109,7 @@ $presetIdsFieldJson = ViewEscape::jsonAttribute([
         <div class="task-picker-preset-ids">
             <div id="task-picker-preset-ids" class="task-picker-preset-ids-field" data-token-field="<?= $presetIdsFieldJson ?>"></div>
             <small class="field-help">Drag the presets to set their order. When two presets set the same track property, the earlier one wins.</small>
-            <?= Callout::open(CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['data-removes-tracks-note' => true, 'role' => 'note', 'hidden' => true]) ?><span><?= ViewEscape::escape(TrackPresetLabels::REMOVES_TRACKS_NOTE) ?></span><?= Callout::close() ?>
+            <?= Callout::open(CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['data-removes-tracks-note' => true, 'role' => 'note', 'hidden' => true]) ?><span><?= OptionName::marked(TrackPresetLabels::REMOVES_TRACKS_NOTE) ?></span><?= Callout::close() ?>
         </div>
         <button type="button" class="btn task-picker-preset-new-btn"
                 data-action="track-preset-builder.open">

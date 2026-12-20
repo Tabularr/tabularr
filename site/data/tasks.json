@@ -18621,6 +18621,10 @@
                 {
                     "reason": "No {tracks} subtitle to trim",
                     "when": "No track the options select could be extracted as a subtitle the trim reads."
+                },
+                {
+                    "reason": "{count} subtitles were left as they were, for {reasons} different reasons",
+                    "when": "No track runs past the video, and the tracks were left for different reasons, such as one that ends before the video ends and one that is empty. A row of tags for each reason names its tracks. Where every track gives the same reason, that reason is the result instead."
                 }
             ]
         },

@@ -165,7 +165,7 @@ $uploadPlan = $step['action'] === 'upload' ? ViewEscape::jsonAttribute($step['up
 </div>
 <div data-step-part="footer">
     <button type="button" class="btn btn--ghost" data-action="subtitles.back"><?= Icon::Back->html() ?> Back</button>
-    <span class="sm-foot-note"><?= Icon::StatusInfo->html() ?> <span data-step-note><?= ViewEscape::escape($step['footerNote']) ?></span></span>
+    <span class="sm-foot-note"><?= Icon::StatusInfo->html() ?> <span data-step-note><?= OptionName::marked($step['footerNote']) ?></span></span>
     <?php // What a Label change sets that a subtitle cannot hold.
     if (($step['footerWarnings'] ?? []) !== []): ?>
         <span class="sm-foot-note is-warning" role="status"><?= Icon::StatusWarning->html() ?> <span><?= ViewEscape::escape(implode(' ', $step['footerWarnings'] ?? [])) ?></span></span>

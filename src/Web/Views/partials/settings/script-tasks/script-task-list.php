@@ -9,6 +9,7 @@ use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\LearnMore;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\StateDot;
 use App\Web\Presenters\ToggleSwitch;
 use App\Web\Presenters\ValueTitle;
@@ -38,7 +39,7 @@ require __DIR__ . '/_sections.php';
 ?>
 <?php if ($error !== ''): ?>
     <?= Callout::open(CalloutTone::Danger, Icon::StatusError, small: true, attributes: ['role' => 'alert']) ?>
-        <span><?= ViewEscape::escape($error) ?></span>
+        <span><?= OptionName::marked($error) ?></span>
     <?= Callout::close() ?>
 <?php endif; ?>
 
@@ -70,7 +71,7 @@ require __DIR__ . '/_sections.php';
                         <td class="data-table__fill script-tasks-task">
                             <span class="data-table__line"<?= ValueTitle::attribute($name === $row['fileName'] ? $name : $name . ' (' . $row['fileName'] . ')') ?>><span class="script-tasks-name"><?= ViewEscape::name($name) ?></span></span>
                             <?php if ($row['description'] !== ''): ?>
-                                <span class="data-table__line data-table__muted"<?= ValueTitle::attribute($row['description']) ?>><?= ViewEscape::escape($row['description']) ?></span>
+                                <span class="data-table__line data-table__muted"<?= ValueTitle::attribute($row['description']) ?>><?= OptionName::marked($row['description']) ?></span>
                             <?php endif; ?>
                         </td>
                         <td class="data-table__fill data-table__muted script-tasks-file settings-col-wide"<?= ValueTitle::attribute($row['fileName']) ?>><?= ViewEscape::name($row['fileName']) ?></td>
@@ -84,10 +85,10 @@ require __DIR__ . '/_sections.php';
                         <td class="script-tasks-cell-state">
                             <span class="data-table__line"><span class="script-tasks-state"><?= StateDot::html($row['tone']) ?><?= ViewEscape::escape($row['checking'] ? 'Checking' : $row['state']) ?></span></span>
                             <?php if ($row['error'] !== '' && !$row['checking']): ?>
-                                <span class="data-table__line"><span class="script-tasks-problem"><?= ViewEscape::escape($row['error']) ?></span></span>
+                                <span class="data-table__line"><span class="script-tasks-problem"><?= OptionName::marked($row['error']) ?></span></span>
                             <?php endif; ?>
                             <?php if ($row['note'] !== ''): ?>
-                                <span class="data-table__line data-table__muted"><?= ViewEscape::escape($row['note']) ?></span>
+                                <span class="data-table__line data-table__muted"><?= OptionName::marked($row['note']) ?></span>
                             <?php endif; ?>
                             <?php foreach ($row['changes'] as $change): ?>
                                 <span class="data-table__line"><span class="script-tasks-problem"><?= ViewEscape::escape($change) ?></span></span>

@@ -5,6 +5,7 @@ use App\Core\Utils\Cast;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -24,6 +25,6 @@ $oob = !empty($oob);
 ?>
 <div id="<?= ViewEscape::escape($runningId) ?>" class="settings-row-extra"<?php if ($oob): ?> hx-swap-oob="true"<?php endif; ?><?php if ($sentence === ''): ?> hidden<?php endif; ?>>
     <?php if ($sentence !== ''): ?>
-        <?= Callout::html(ViewEscape::escape($sentence), CalloutTone::Info, Icon::StatusInfo, small: true) ?>
+        <?= Callout::html(OptionName::marked($sentence), CalloutTone::Info, Icon::StatusInfo, small: true) ?>
     <?php endif; ?>
 </div>

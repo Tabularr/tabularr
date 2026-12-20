@@ -22,6 +22,7 @@ use App\Web\Confirm\ConfirmLines;
 use App\Web\Confirm\ScannedData;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
@@ -54,7 +55,7 @@ require __DIR__ . '/../_shell.php';
     <?= $sectionHead('work-folders') ?>
     <div class="card card--flush">
         <?php if ($workFolderError !== ''): ?>
-            <?= Callout::html(ViewEscape::escape($workFolderError), CalloutTone::Danger, Icon::StatusError, attributes: ['role' => 'alert']) ?>
+            <?= Callout::html(OptionName::marked($workFolderError), CalloutTone::Danger, Icon::StatusError, attributes: ['role' => 'alert']) ?>
         <?php endif; ?>
         <?php if ($workFolders === []): ?>
             <p class="data-table-caption">No work folders yet. A task run on a folder outside every library creates one.</p>
