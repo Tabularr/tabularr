@@ -556,6 +556,41 @@ describe('staged.outputs.changed → at most one read a second', () => {
         expect(heard).toEqual([[0, 1], [1000, 4], [2000, 8], [3000, 12]]);
     });
 
+    /**
+     * While the person scrolls or types, a message waits until half a second after the last wheel
+     * turn, scroll, or key, because drawing a long list then would hold up what the person does,
+     * and the once-a-second rule and the message after the run still hold.
+     */
+    it('holds the message while the person scrolls or types and passes it on half a second after', () => {
+        initMercureHook();
+        /** @type {Array<[number, number]>} */
+        const heard = [];
+        const start = Date.now();
+        const record = (/** @type {Event} */ event) => heard.push([Date.now() - start, /** @type {CustomEvent} */ (event).detail?.count]);
+        document.body.addEventListener('staged-outputs-changed', record);
+        try {
+            // Messages at 0, 250, ... 2750 ms; a wheel turn every 200 ms from 300 to 1500 ms, a key at 2700 ms.
+            for (let at = 0, count = 1; at < 6000; at += 50) {
+                if (at % 250 === 0 && at < 3000) {
+                    pushStaged(count++);
+                }
+                if (at >= 300 && at <= 1500 && at % 200 === 100) {
+                    document.body.dispatchEvent(new WheelEvent('wheel', {deltaY: 60, bubbles: true}));
+                }
+                if (at === 2700) {
+                    document.querySelector('body')?.dispatchEvent(new KeyboardEvent('keydown', {key: 'S', bubbles: true}));
+                }
+                vi.advanceTimersByTime(50);
+            }
+        } finally {
+            document.body.removeEventListener('staged-outputs-changed', record);
+        }
+
+        // The first at once, nothing while the wheel turns until half a second after its last turn at
+        // 1500 ms, and the last one, due a second later at 3000 ms, half a second after the key.
+        expect(heard).toEqual([[0, 1], [2000, 8], [3200, 12]]);
+    });
+
     /** A message a hidden tab hears waits until the tab is shown, and then it is passed on at once. */
     it('holds what a hidden tab hears until the tab is shown again', () => {
         initMercureHook();
