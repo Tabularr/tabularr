@@ -35,6 +35,8 @@ It turns off the padlock beside a title or a summary in Plex, and takes *Name* a
 4. It unlocks them. Plex takes 100 items in one request, and Jellyfin and Emby take one item a request, which sends the whole item back with only *Name* and *Overview* taken off its locked fields. Every other locked field stays.
 5. It reads the items again to see what the server took, and forgets those locks.
 
+When the run changes a series or a movie on none of the servers that hold it and the servers do not all have the same reason, its row counts the servers and the reasons, and a line for each reason names its servers.
+
 With *Unlock Seasons and Series* on, the locks Tabularr set on the seasons and the series go once no episode of the series keeps one. With it off, they stay.
 
 ### Undo

@@ -15,8 +15,9 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 
 /**
- * Asks ffprobe for a file's {@see SourceFacts}: where its clock starts, how long the file is, and
- * which video track is the film rather than a picture.
+ * Asks ffprobe for a file's {@see SourceFacts}: where its clock starts, how long the file is, which
+ * video track is the film rather than a picture, and whether an H.264 film's decoding parameters are
+ * held apart from its pictures, which ffprobe names `is_avc`.
  *
  * The start is the one ffmpeg's `-start_at_zero` takes off, the earliest time of any track, which
  * ffmpeg also takes off the subtitles it reads out of the file. A file ffprobe cannot read is
@@ -37,7 +38,7 @@ final class SourceProbe
     {
         $command = $this->toolPaths->commandLine(ExternalTool::Ffprobe)
             ->with('-v', 'quiet')
-            ->with('-show_entries', 'format=start_time,duration:stream=codec_type,codec_name,nb_frames:stream_disposition=attached_pic,still_image')
+            ->with('-show_entries', 'format=start_time,duration:stream=codec_type,codec_name,nb_frames,is_avc:stream_disposition=attached_pic,still_image')
             ->with('-print_format', 'json')
             ->with(WindowsLongPath::forToolArgument($realFilePath));
         $ran = $this->commands->run($command, logDebug: false, timeoutSeconds: SettingsRegistry::KEYFRAME_PROBE_TIMEOUT_SECONDS);
@@ -75,7 +76,13 @@ final class SourceProbe
 
         $length = is_numeric($format['duration'] ?? null) ? (float) $format['duration'] : null;
 
-        return new SourceFacts(is_finite($start) ? $start : 0.0, $played, $played === null ? 0 : $covers, $length !== null && is_finite($length) && $length > 0.0 ? $length : null);
+        return new SourceFacts(
+            is_finite($start) ? $start : 0.0,
+            $played,
+            $played === null ? 0 : $covers,
+            $length !== null && is_finite($length) && $length > 0.0 ? $length : null,
+            $played !== null && Cast::toBool($videos[$played]['is_avc'] ?? false),
+        );
     }
 
     /**

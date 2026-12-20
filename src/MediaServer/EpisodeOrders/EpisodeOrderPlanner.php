@@ -340,11 +340,11 @@ final class EpisodeOrderPlanner
      * file holds that the server shows as another episode or as none, by the file's local path, as
      * `[season, number]`. The listing is the server's, not the provider's, so a server that lists two
      * episodes the other way round from TMDB and TheTVDB gets the numbers it reads them at. A file
-     * whose episode the listing holds at no number, or at more than one, has none, because a hint
+     * whose episode the listing holds at no number, or at more than one, has null, because a hint
      * could not say which.
      *
      * @param non-empty-list<ServerShow> $shows
-     * @return Result<array<string, array{int, int}>>
+     * @return Result<array<string, array{int, int}|null>>
      */
     public function shownWrongPlaces(OrderServer $server, OrderTarget $target, array $shows): Result
     {
@@ -368,14 +368,11 @@ final class EpisodeOrderPlanner
                     static fn(ServerEpisode $listed): string => $listed->code(),
                     array_filter($lists[$effective], static fn(ServerEpisode $listed): bool => ShownAs::of($episode->held, $listed) === ShownAs::Right),
                 )));
-                if (count($at) !== 1) {
-                    continue;
-                }
-                $listed = $lists[$effective][$at[0]];
+                $listed = count($at) === 1 ? $lists[$effective][$at[0]] : null;
                 foreach ($episode->now->paths as $path) {
                     $local = $mapper->toLocal($path);
                     if ($local !== null) {
-                        $places[PathNormalizer::normalize($local)] = [$listed->season, $listed->number];
+                        $places[PathNormalizer::normalize($local)] = $listed === null ? null : [$listed->season, $listed->number];
                     }
                 }
             }

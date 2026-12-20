@@ -41,7 +41,7 @@ final class SubtitleConvertPanelPresenterTest extends TestCase
     public function testAnEmbeddedTrackShowsItsNumberTheSampleOfItsFirstChangeAndItsResult(): void
     {
         $source = SubtitleSourceBuilder::embedded(4, '/tv/Show - S01E04.mkv', SubtitleFormat::Ass, uniqueId: '777', streamOrder: 3, title: '');
-        $inventory = new SubtitleInventory([new VideoSubtitles(4, '/tv/Show - S01E04.mkv', 'Show', 1, [4], 'The Tide Table', null, new SourceFingerprint(1000, 1_700_000_000), [$source])], [], [], false);
+        $inventory = new SubtitleInventory([new VideoSubtitles(4, '/tv/Show - S01E04.mkv', 'Show', [[1, 4]], 'The Tide Table', null, new SourceFingerprint(1000, 1_700_000_000), [$source])], [], [], false);
         $converted = ConvertPreviewFactory::real()->fromText(self::ASS, 'Show_track3_[en].ass', 'srt');
         self::assertTrue($converted->isSuccess(), $converted->getMessage());
         $preview = SubtitleConvertPreview::ready('ass', 'srt', self::ASS, $converted->getValue(), null, new SourceFingerprint(1000, 1_700_000_000));
@@ -65,7 +65,7 @@ final class SubtitleConvertPanelPresenterTest extends TestCase
     public function testAFailedPreviewHasNoResultAndAFocusNotListedIsEmpty(): void
     {
         $source = SubtitleSourceBuilder::external(4, '/tv/Show - S01E04.en.ass');
-        $inventory = new SubtitleInventory([new VideoSubtitles(4, '/tv/Show - S01E04.mkv', 'Show', 1, [4], 'The Tide Table', null, new SourceFingerprint(1000, 1_700_000_000), [$source])], [], [], false);
+        $inventory = new SubtitleInventory([new VideoSubtitles(4, '/tv/Show - S01E04.mkv', 'Show', [[1, 4]], 'The Tide Table', null, new SourceFingerprint(1000, 1_700_000_000), [$source])], [], [], false);
 
         $failed = $this->convertPanelPresenter()->present($inventory, [$source->key()], $source->key(), SubtitleConvertPreview::failed('The file cannot be read.'), $this->options(), 'srt');
         $empty = $this->convertPanelPresenter()->present($inventory, [], $source->key(), null, $this->options(), 'srt');

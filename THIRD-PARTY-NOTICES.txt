@@ -73,6 +73,9 @@ License: Apache-2.0, with the third-party licenses its LICENSE file appends
 Home page: https://github.com/shaka-project/shaka-player
 Copyright 2016 Google LLC
 
+Tabularr changes the published file in the places tools/shaka.json lists, so
+that videos with open GOPs play.
+
 Shaka Player 5.1.12 has no NOTICE file. Its LICENSE carries the Apache License
 2.0 and then the licenses of the code its build includes, and all of it is
 printed here.
@@ -24540,7 +24543,7 @@ Home page: https://github.com/k2-fsa/sherpa-onnx
 Source: https://github.com/k2-fsa/sherpa-onnx/releases/tag/v2.0.4
 
 --------------------------------------------------------------------------------
-ONNX Runtime, inside sherpa-onnx's archive
+ONNX Runtime, inside sherpa-onnx's archive, the one sherpa-onnx 2.0.4 ships
 --------------------------------------------------------------------------------
 In Tabularr: Runs the two speech models for sherpa-onnx.
 License: MIT
@@ -24548,7 +24551,7 @@ Home page: https://onnxruntime.ai
 Source: https://github.com/microsoft/onnxruntime
 
 --------------------------------------------------------------------------------
-Whisper base, multilingual, in sherpa-onnx's int8 export
+Whisper base, multilingual, in sherpa-onnx's int8 export, revision bb53ee2 of csukuangfj/sherpa-onnx-whisper-base
 --------------------------------------------------------------------------------
 In Tabularr: Names the language of the speech in an audio track.
 License: MIT
@@ -24556,7 +24559,7 @@ Home page: https://github.com/openai/whisper
 Source: https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base
 
 --------------------------------------------------------------------------------
-Silero VAD
+Silero VAD, the silero_vad.onnx of sherpa-onnx's asr-models release
 --------------------------------------------------------------------------------
 In Tabularr: Finds the speech in a stretch of an audio track.
 License: MIT

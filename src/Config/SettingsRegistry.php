@@ -114,7 +114,6 @@ final class SettingsRegistry
         'one_store.kept_aside_file' => ['type' => 'string', 'category' => 'library', 'default' => '', 'store' => self::STORE_DB, 'internal' => true],
         'one_store.kept_aside_live_total' => ['type' => 'int', 'category' => 'library', 'default' => '0', 'store' => self::STORE_DB, 'internal' => true],
         'restore.waiting_settings' => ['type' => 'string', 'category' => 'backups', 'default' => '', 'store' => self::STORE_DB, 'internal' => true],
-        'restore.waiting_settings_claim' => ['type' => 'int', 'category' => 'backups', 'default' => '0', 'store' => self::STORE_DB, 'internal' => true],
         // What the bulk-deletion guard remembers about recent scans. See MissingFilesGuardState.
         'library.missing_files_guard' => ['type' => 'json', 'category' => 'library', 'default' => '{}', 'store' => self::STORE_DB, 'internal' => true],
         'extensions.groups' => ['type' => 'json', 'category' => 'extensions', 'default' => '{}', 'store' => self::STORE_DB, 'internal' => true],
@@ -1255,6 +1254,21 @@ final class SettingsRegistry
      * every page. A program an antivirus empties or deletes is noticed at most this long later.
      */
     public const int TOOL_FILES_CHECK_SECONDS = 2;
+
+    /**
+     * How long, in seconds, the dates of the folders Tabularr searches for tools stand before it
+     * reads them again. The system's package manager installs a tool without telling Tabularr, so
+     * a person who runs the command Settings, Media Tools names finds the tool ready this long
+     * later at most. Reading the dates of 84 folders takes 2 milliseconds on Windows, and
+     * searching them for three missing tools takes over 100.
+     */
+    public const int TOOL_FOLDERS_CHECK_SECONDS = 5;
+
+    /**
+     * How many times as long as reading those dates took they stand at least, so a folder on a
+     * network share that does not answer takes at most one part in this many of a process's time.
+     */
+    public const int TOOL_FOLDERS_READ_SHARE = 100;
 
     /**
      * How long the CIM memory query waits for the Windows management service before it gives

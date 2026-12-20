@@ -40,10 +40,14 @@ pub const NOT_MOVED: &str = "Tabularr has to be in the Applications folder befor
 pub const DAMAGED: &str =
     "This copy of Tabularr is damaged. Download the disk image again and drag Tabularr to Applications.";
 
+/// What the splash says when the Server's copy does not fit on the disk.
+pub const NO_ROOM: &str =
+    "There is not enough free space on this Mac to start Tabularr. Free up some space, and then click Start Server.";
+
 /// Whether a refusal from [`start`] stays the same however long the window waits, because the
-/// app has to be moved or downloaded again first. The splash then says it at once.
+/// person has to move or download the app or free up space first. The splash then says it at once.
 pub fn is_final(reason: &str) -> bool {
-    reason == NOT_MOVED || reason == DAMAGED
+    reason == NOT_MOVED || reason == DAMAGED || reason == NO_ROOM
 }
 
 /// The plist the agent is registered with, under the user's home folder.
@@ -172,6 +176,8 @@ pub fn ensure_registered() -> Result<(), String> {
     let program = servers.join(copy_folder(&bundled));
     let copied = program.join(AGENT_SCRIPT).is_file();
     if copied && current.is_some_and(|plist| names_program(&plist, &program)) {
+        record_app(&bundled, &program);
+        crate::settings::point_sign_in_at_this_app();
         return Ok(());
     }
 
@@ -189,8 +195,35 @@ pub fn ensure_registered() -> Result<(), String> {
     }
 
     remove_other_copies(&servers, &program);
+    crate::settings::point_sign_in_at_this_app();
 
     Ok(())
+}
+
+/// Note the folder this app runs from in its Server's copy, as `tabularr-agent.sh` does when it
+/// registers the agent.
+///
+/// The same build opened after it was moved, renamed, or copied to another folder registers
+/// nothing, and Install Update replaces the app the copy names. A note that cannot be written
+/// leaves the old one, which the Server follows by its inode.
+fn record_app(bundled: &Path, program: &Path) {
+    use std::os::unix::fs::MetadataExt;
+
+    let Some(app) = bundled.ancestors().nth(3) else {
+        return;
+    };
+    let Ok(folder) = std::fs::metadata(app) else {
+        return;
+    };
+    let note = program.join("app-location");
+    let text = format!("{}\n{} {}\n", app.display(), folder.dev(), folder.ino());
+    if std::fs::read_to_string(&note).is_ok_and(|written| written == text) {
+        return;
+    }
+    let partial = program.join("app-location.window");
+    if std::fs::write(&partial, text).is_ok() {
+        let _ = std::fs::rename(&partial, &note);
+    }
 }
 
 /// The folder the Server's copies live in, beside the window's settings.
@@ -271,13 +304,50 @@ fn copy_server(bundled: &Path, program: &Path) -> Result<(), String> {
         std::fs::create_dir_all(parent).map_err(failed)?;
     }
     let copied = Command::new("/usr/bin/ditto").arg(bundled).arg(&partial).output().map_err(failed)?;
-    if !copied.status.success() {
+    if !copied.status.success() || !is_whole_copy(bundled, &partial) {
         let _ = std::fs::remove_dir_all(&partial);
-        return Err(said(&copied, "Tabularr Server could not be copied out of Tabularr.app."));
+        return Err(why_not_copied(&said(&copied, "Tabularr Server could not be copied out of Tabularr.app.")));
     }
     let _ = std::fs::remove_dir_all(program);
 
     std::fs::rename(&partial, program).map_err(failed)
+}
+
+/// What to tell the user when ditto, which said `complaint`, made no whole copy.
+///
+/// ditto writes a line for each file it could not copy, hundreds on a full disk, so one line
+/// stands for all of them.
+fn why_not_copied(complaint: &str) -> String {
+    if complaint.contains("No space left on device") {
+        return NO_ROOM.into();
+    }
+
+    complaint.lines().next().unwrap_or_default().into()
+}
+
+/// Whether `copy` holds every file and folder of `original`, each file at its full size.
+///
+/// On a nearly full disk ditto can leave out the files that do not fit and still succeed, measured
+/// on macOS 27 with the Server's runtime. Such a copy would be registered and never made again.
+fn is_whole_copy(original: &Path, copy: &Path) -> bool {
+    let Ok(entries) = std::fs::read_dir(original) else {
+        return false;
+    };
+
+    entries.into_iter().all(|entry| {
+        let Ok(entry) = entry else {
+            return false;
+        };
+        let there = copy.join(entry.file_name());
+        let (Ok(wanted), Ok(found)) = (entry.metadata(), std::fs::symlink_metadata(&there)) else {
+            return false;
+        };
+        if wanted.is_dir() {
+            return found.is_dir() && is_whole_copy(&entry.path(), &there);
+        }
+
+        wanted.file_type() == found.file_type() && wanted.len() == found.len()
+    })
 }
 
 /// Remove every other copy once the agent runs `keep`. A failure leaves a folder behind, which
@@ -359,6 +429,7 @@ mod tests {
     fn only_a_refusal_that_waiting_cannot_change_is_final() {
         assert!(is_final(NOT_MOVED));
         assert!(is_final(DAMAGED));
+        assert!(is_final(NO_ROOM));
         assert!(!is_final("macOS could not start Tabularr Server. (exit status: 5)"));
     }
 
@@ -378,6 +449,59 @@ mod tests {
             plist_under(Path::new("/Users/someone")),
             PathBuf::from("/Users/someone/Library/LaunchAgents/com.tabularr.tabularr.server.plist"),
         );
+    }
+
+    /// The splash once showed a line for each file, which pushed Start Server out of the window.
+    #[test]
+    fn a_copy_that_does_not_fit_is_told_in_one_sentence() {
+        let full = "ditto: /a/frankenphp: No space left on device\nditto: /a/index.php: No space left on device";
+
+        assert_eq!(why_not_copied(full), NO_ROOM);
+        assert_eq!(why_not_copied("ditto: /a: Permission denied\nditto: /b: Permission denied"), "ditto: /a: Permission denied");
+    }
+
+    /// On a nearly full disk ditto left the Server's runtime out of the copy and succeeded.
+    #[test]
+    fn a_copy_that_lacks_a_file_is_not_whole() {
+        let root = std::env::temp_dir().join(format!("tabularr-whole-copy-{}", std::process::id()));
+        let (original, copy) = (root.join("original"), root.join("copy"));
+        for folder in [&original, &copy] {
+            std::fs::create_dir_all(folder.join("runtime")).unwrap();
+            std::fs::write(folder.join("runtime").join("frankenphp"), "the runtime").unwrap();
+            std::os::unix::fs::symlink("runtime", folder.join("link")).unwrap();
+        }
+        let whole = is_whole_copy(&original, &copy);
+        std::fs::write(copy.join("runtime").join("frankenphp"), "the run").unwrap();
+        let short = is_whole_copy(&original, &copy);
+        std::fs::remove_file(copy.join("runtime").join("frankenphp")).unwrap();
+        let missing = is_whole_copy(&original, &copy);
+        std::fs::remove_dir_all(&root).ok();
+
+        assert!(whole);
+        assert!(!short);
+        assert!(!missing);
+    }
+
+    /// Install Update replaces the app the copy names, so the same build opened from another folder
+    /// than the one that registered the agent is noted too.
+    #[test]
+    fn the_servers_copy_names_the_app_that_was_opened_last() {
+        use std::os::unix::fs::MetadataExt;
+
+        let root = std::env::temp_dir().join(format!("tabularr-app-location-{}", std::process::id()));
+        let app = root.join("Applications").join("My Tabularr.app");
+        let bundled = app.join("Contents").join("Resources").join("server");
+        let program = root.join("copy");
+        std::fs::create_dir_all(&bundled).unwrap();
+        std::fs::create_dir_all(&program).unwrap();
+        std::fs::write(program.join("app-location"), "/Applications/Tabularr.app\n1 2\n").unwrap();
+
+        record_app(&bundled, &program);
+
+        let folder = std::fs::metadata(&app).unwrap();
+        let noted = std::fs::read_to_string(program.join("app-location")).unwrap();
+        std::fs::remove_dir_all(&root).ok();
+        assert_eq!(noted, format!("{}\n{} {}\n", app.display(), folder.dev(), folder.ino()));
     }
 
     #[test]

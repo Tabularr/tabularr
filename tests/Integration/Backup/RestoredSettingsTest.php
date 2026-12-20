@@ -146,18 +146,88 @@ final class RestoredSettingsTest extends TestCase
         self::assertSame('{"backup_name":"b","notes":["before","Not checked again: Plex."]}', file_get_contents($report));
     }
 
-    /** A process that holds the claim applies them, so another start beside it applies nothing. */
-    public function testAStartBesideTheOneApplyingThemAppliesNothing(): void
+    /**
+     * A start beside the one applying them waits until they are applied and their notes are in the
+     * report, because it goes on to read the settings and to close that report.
+     */
+    public function testAStartBesideTheOneApplyingThemWaitsUntilTheyAreApplied(): void
+    {
+        $report = SqliteFileSwap::applicableReportPath($this->mainDatabase()->getDatabasePath());
+        file_put_contents($report, '{"notes":[]}');
+        $this->leaveWaiting('{}', []);
+        $other = $this->otherStart('$db = new SQLite3($argv[1]); $db->busyTimeout(5000); $db->exec("DELETE FROM app_settings"); $db->close(); file_put_contents($argv[2], \'{"notes":["The other start."]}\');', $report);
+        $section = $this->createMock(ConfigRestoreSection::class);
+        $section->expects(self::never())->method('apply');
+
+        $applied = $this->restored($section)->applyIfWaiting();
+
+        self::assertSame('{"notes":["The other start."]}', file_get_contents($report), 'It went on before the other start was done.');
+        self::assertTrue($applied->isSuccess(), $applied->getMessage());
+        self::assertSame([], $applied->getValue());
+        proc_close($other);
+    }
+
+    /** A start that ends while it applies them keeps nobody waiting, and the next in line applies them. */
+    public function testAStartThatEndsWhileApplyingThemLeavesThemToTheOneThatWaits(): void
     {
         $this->leaveWaiting('{}', []);
-        self::assertTrue($this->settings()->claimUntil('restore.waiting_settings_claim', 600)->getValue());
+        $other = $this->otherStart('exit(1);', '');
+        $section = $this->createMock(ConfigRestoreSection::class);
+        $section->expects(self::once())->method('apply')->willReturn(self::nothingApplied());
+
+        self::assertNotSame([], $this->restored($section)->applyIfWaiting()->getValue());
+        proc_close($other);
+    }
+
+    /** Settings that stopped two starts are given up, so they cannot stop every one, and the report says so. */
+    public function testSettingsThatStoppedTwoStartsAreGivenUpAndTheReportSaysSo(): void
+    {
+        $path = $this->mainDatabase()->getDatabasePath();
+        $report = SqliteFileSwap::applicableReportPath($path);
+        file_put_contents($report, '{"notes":[]}');
+        $this->leaveWaiting('{}', []);
+        $raw = $this->settings()->getByKey(RestoredSettings::KEY)->getValue()['value'] ?? '';
+        file_put_contents(SqliteFileSwap::landedLockPath($path), json_encode([RestoredSettings::KEY => ['sha1' => sha1(\App\Core\Utils\Cast::toString($raw)), 'count' => 2]]));
         $section = $this->createMock(ConfigRestoreSection::class);
         $section->expects(self::never())->method('apply');
 
         self::assertSame([], $this->restored($section)->applyIfWaiting()->getValue());
-        $waiting = $this->settings()->getByKey(RestoredSettings::KEY);
-        self::assertTrue($waiting->isSuccess(), $waiting->getMessage());
-        self::assertNotSame('', \App\Core\Utils\Cast::toString($waiting->getValue()['value'] ?? ''), 'They still wait.');
+        self::assertSame('{"notes":["The settings of the backup were not applied, because Tabularr stopped each time it began to apply them."]}', file_get_contents($report));
+        self::assertSame([], $this->settings()->getByKey(RestoredSettings::KEY)->getValue(), 'No later start tries them again.');
+    }
+
+    /** A start that cannot read them says so in the report, which then does not look complete. */
+    public function testSettingsThatCannotBeReadAreNamedInTheReport(): void
+    {
+        $report = SqliteFileSwap::applicableReportPath($this->mainDatabase()->getDatabasePath());
+        file_put_contents($report, '{"notes":[]}');
+        self::assertTrue($this->mainDatabase()->getDb()->exec('ALTER TABLE app_settings RENAME TO app_settings_away'));
+
+        self::assertTrue($this->restored(self::createStub(ConfigRestoreSection::class))->applyIfWaiting()->isFailure());
+        self::assertSame('{"notes":["Tabularr could not read the settings of the backup, so they are not applied yet. Restart Tabularr to apply them."]}', file_get_contents($report));
+    }
+
+    /**
+     * Another start, as a process of its own, that takes its turn, works for half a second, and
+     * ends with `$last`. It returns once that process has its turn.
+     *
+     * @return resource
+     */
+    private function otherStart(string $last, string $report)
+    {
+        $path = $this->mainDatabase()->getDatabasePath();
+        $code = '$lock = fopen($argv[3], "c+"); flock($lock, LOCK_EX); echo "ready\n"; usleep(500000); ' . $last;
+        $process = proc_open([PHP_BINARY, '-r', $code, '--', $path, $report, SqliteFileSwap::landedLockPath($path)], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        self::assertIsResource($process);
+        self::assertSame("ready\n", fgets($pipes[1]));
+
+        return $process;
+    }
+
+    /** @return Result<array{libraries: int, connections: int, global: int, keys: int}> */
+    private static function nothingApplied(): Result
+    {
+        return Result::successWithArray(['libraries' => 0, 'connections' => 0, 'global' => 0, 'keys' => 0], 'applied', LogLevel::Debug);
     }
 
     /**
@@ -177,17 +247,6 @@ final class RestoredSettingsTest extends TestCase
         self::assertSame(['libraries' => 0, 'connections' => 0, 'global' => 0, 'keys' => 0], $first->getValue()['summary'] ?? null);
         self::assertTrue($second->isSuccess(), $second->getMessage());
         self::assertSame([], $second->getValue());
-    }
-
-    /** Settings a start stopped applying, whose claim ran out, are applied by the next start. */
-    public function testSettingsAStartStoppedApplyingAreAppliedByTheNextStart(): void
-    {
-        $this->leaveWaiting('{}', []);
-        self::assertTrue($this->mainDatabase()->getDb()->exec("INSERT INTO app_settings (setting_key, setting_value) VALUES ('restore.waiting_settings_claim', '" . (time() - 1) . "')"));
-        $section = $this->createMock(ConfigRestoreSection::class);
-        $section->expects(self::once())->method('apply')->willReturn(Result::successWithArray(['libraries' => 0, 'connections' => 0, 'global' => 0, 'keys' => 0], 'applied', LogLevel::Debug));
-
-        self::assertNotSame([], $this->restored($section)->applyIfWaiting()->getValue());
     }
 
     /** A later restore's settings replace those an earlier one left. */

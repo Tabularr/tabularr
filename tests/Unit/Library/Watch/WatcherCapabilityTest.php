@@ -11,6 +11,7 @@ use App\Tools\Provisioning\HostPackage;
 use App\Tools\Provisioning\HostPackageManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\SettableMonotonicClock;
 
 final class WatcherCapabilityTest extends TestCase
 {
@@ -78,6 +79,37 @@ final class WatcherCapabilityTest extends TestCase
         $cap->isSupported();
         $cap->unsupportedReason();
         self::assertSame(1, $calls, 'Whether FFI reaches kernel32 is fixed for the process.');
+    }
+
+    /**
+     * The reason a host cannot watch asks the person to install a tool, so a missing tool is looked
+     * for again, while one that was found is not.
+     */
+    public function testAToolInstalledWhileTabularrRunsIsFound(): void
+    {
+        $clock = new SettableMonotonicClock();
+        $installed = false;
+        $looks = 0;
+        $probe = static function () use (&$installed, &$looks): bool {
+            $looks++;
+
+            return $installed;
+        };
+        foreach ([new WatcherCapability(HostPlatform::Linux, $probe, clock: $clock), new WatcherCapability(HostPlatform::MacOs, fswatchProbe: $probe, clock: $clock)] as $cap) {
+            $installed = false;
+            $looks = 0;
+            self::assertFalse($cap->isSupported());
+            self::assertNotSame('', $cap->unsupportedReason());
+            self::assertSame(1, $looks, 'One page that asks twice looks once.');
+
+            $installed = true;
+            $clock->advance(WatcherCapability::MISSING_TOOL_SECONDS);
+            self::assertTrue($cap->isSupported());
+            self::assertSame('', $cap->unsupportedReason());
+            $clock->advance(WatcherCapability::MISSING_TOOL_SECONDS * 10);
+            self::assertTrue($cap->isSupported());
+            self::assertSame(2, $looks);
+        }
     }
 
     /** Linux never asks for the Windows binding. */

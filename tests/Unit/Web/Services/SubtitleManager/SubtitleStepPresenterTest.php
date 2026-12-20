@@ -359,7 +359,7 @@ final class SubtitleStepPresenterTest extends TestCase
     /** @param list<SubtitleSource> $sources */
     private static function inventory(array $sources): SubtitleInventory
     {
-        return new SubtitleInventory([new VideoSubtitles(4, self::STEM . '.mkv', 'Show', 1, [4], 'Tide', 3000.0, new SourceFingerprint(1, 1), $sources)], [], [], false);
+        return new SubtitleInventory([new VideoSubtitles(4, self::STEM . '.mkv', 'Show', [[1, 4]], 'Tide', 3000.0, new SourceFingerprint(1, 1), $sources)], [], [], false);
     }
 
     /**
@@ -370,7 +370,7 @@ final class SubtitleStepPresenterTest extends TestCase
     public function testARefusedTrackOfAMovieIsolatesTheMovieTitle(): void
     {
         $image = SubtitleSourceBuilder::embedded(4, self::STEM . '.avi', uniqueId: '555', streamOrder: 4, title: 'English SDH');
-        $movie = new VideoSubtitles(4, '/media/Movies/movie.mkv', 'סרטים בעברית 4K', null, [], '', 3000.0, new SourceFingerprint(1, 1), [$image]);
+        $movie = new VideoSubtitles(4, '/media/Movies/movie.mkv', 'סרטים בעברית 4K', [], '', 3000.0, new SourceFingerprint(1, 1), [$image]);
         $inventory = new SubtitleInventory([$movie], [], [], false);
         $routing = new SubtitleApplyRouting([], [['key' => $image->key(), 'reason' => 'Edit Tracks changes MKV and MP4 files only.']], [], [], $inventory);
 

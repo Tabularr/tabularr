@@ -168,13 +168,14 @@ All notable changes to this project are documented here. The format follows
   on and otherwise from the checked package file, with apt, dnf, zypper, or pacman, and refuses
   while `updates.feed_url` in config.json is `off`. Removing the package removes what it made. The
   Mac app downloads the disk image, checks that Tabularr's developer signed the app in it and that
-  Apple notarized it, replaces itself, and opens the new version. A Windows service whose account is
-  not an administrator, such as the one Windows gives a new service, asks the Tabularr tray icon of
-  a person signed in to Windows to check the installer against the signed release list and start it
-  after Windows asks them, one person at a time and only a person at the computer's screen or
-  connected to it, and when nobody does, it says what each person answered and names the checked
-  file. Docker, Podman, and Homebrew keep their commands, and the
-  Podman guide says how Podman can update Tabularr by itself.
+  Apple notarized it, replaces itself in one step, so a Mac that restarts in the middle keeps a
+  whole app, and opens the new version, wherever you moved the app and whatever you named it. A
+  Windows service whose account is not an administrator, such as the one Windows gives a new
+  service, asks the Tabularr tray icon of a person signed in to Windows to check the installer
+  against the signed release list and start it after Windows asks them, one person at a time and
+  only a person at the computer's screen or connected to it, and when nobody does, it says what each
+  person answered and names the checked file. Docker, Podman, and Homebrew keep their commands, and
+  the Podman guide says how Podman can update Tabularr by itself.
 - **Deploy — The Updates card lists what the versions you skip ask before you update.** When a
   version between yours and the new release has a Before You Update entry in its release notes, the
   card lists its title above the install button, oldest version first, and the confirmation asks
@@ -1348,11 +1349,20 @@ All notable changes to this project are documented here. The format follows
   password is set and that a newer Tabularr is available say in two sentences what to know and do,
   and the line under the Health heading no longer explains dismissals. Every row of the Health list
   has twice the space above and below its text.
+- **Settings — The links and the close buttons of the Health list stand apart from the sentences.**
+  A link such as Open Library stood close to the end of the sentence beside it and to the button that
+  closes the row. Each now has clear space on both sides, and the links of all rows still start in one
+  column.
 - **UI — Five more Health warnings are shorter.** The warnings about a library or a data folder
   Tabularr cannot write to, a relay on this computer, an icon that could not be loaded, and the
   Linux watch limit say in two or three sentences what happened and what to do.
   Each still names the folder or library, the command to run, and the page to open, and says when
   Tabularr needs a restart.
+- **Performance — People Count and Distinct Role Count answer at once on a large library.** A filter
+  or a sort by one of them counted the people of every file again for each page. Tabularr now counts
+  them once after the library changes, so on a computer with two processor cores and about 690,000
+  files, a filter that took 3.6 seconds takes 0.6 seconds the first time and a few milliseconds
+  after that.
 - **Performance — The web server uses about 70 MB less memory on a large library.** While Library
   Cache Size on the Database settings page is Automatic, each Tabularr process keeps up to 16 MB of
   database pages rather than up to 64 MB, and pages open as fast as before. The web server also no
@@ -1387,6 +1397,46 @@ All notable changes to this project are documented here. The format follows
   stayed on the list with no message.
 - **Processing — A subtitle track keeps its own check when its video is written again.** Two translations of
   one subtitle have the same number of lines, so a track could get the check of the other language.
+- **Desktop — On a Mac with a nearly full disk, the app starts again once there is room.** The first
+  open of a new version copies its server, and macOS could leave out the files there was no room for
+  and still say the copy was made. The app then kept that copy, so it never started, even after you
+  freed space. It now checks the copy, says at once that there is not enough space, and copies the
+  server again when you click Start Server or open the app again.
+- **Desktop — On a Mac, the server follows an app you replaced while it was closed.** With Open in the
+  Menu Bar When I Sign In on, an app replaced by hand and next started at sign-in showed its menu bar
+  icon while the old version of the server went on running, until you opened a window. The app now
+  starts its own server in both cases. Opening an app you moved or renamed also points Open in the
+  Menu Bar When I Sign In at its new place right away.
+- **Library — A file's History no longer lists a file that only had the same path once.** When a file
+  was renamed and another file later arrived at the old path, the History of each listed the other as
+  a version of its own, as two extras that traded names showed. A file replaced in place still lists
+  the file before it.
+- **UI — A filter by People Count or Distinct Role Count finds every file whose column passes it.**
+  A filter such as People Count > 5 left out some files that the column showed with 6 people or more,
+  and Distinct Role Count did the same. Each filter now reads the number the column shows.
+- **Backup — Restore Complete shows every note after a restore that the next start applies.** On
+  Windows, and after a restore of a backup from an earlier version, the next start of Tabularr applies
+  the settings of the backup. With two or more web workers, another worker could close the report
+  before its notes were in it, so Restore Complete looked as if nothing needed your attention. When
+  the process that applied the settings was stopped, every page went on with the settings from
+  before the restore until a later start. Every worker, and the background runner, now waits until
+  the settings are applied, and another takes over at once when the one that applies them stops.
+  Settings that could not be applied are named in the report.
+- **Tasks — The Task Dashboard opens quickly when the history holds very large runs.** To list one
+  page of the history, Tabularr read the whole list of files of every run in it. With 5,000 runs in
+  a test, 30 of them of 50,000 files, the list took 7 seconds to read and now takes a few
+  milliseconds.
+- **Performance — The web server gives back the memory that a very large request took.** After Undo Move
+  on a run of 50,000 files, the web server kept about 90 MB that nothing used. On a server
+  with 1 GB of memory and no swap, the run itself then had no room, Linux stopped the web server, and
+  the Undo failed after its first files. The memory now goes back as soon as the request is answered,
+  and the same Undo runs to its end.
+- **Library — A file that moves while its MediaInfo values are worked out in the background gets them
+  in the same pass.** After an update, the background runner works out the new values of every file.
+  A file that a task moved or renamed meanwhile was passed over until its next look, up to 6 hours
+  later, so a filter or a sort by such a value left the file out until then. Read Detailed MediaInfo
+  also leaves a file that a task moves during its read for later. It gave a warning that MediaInfo
+  could not read the file, and left the file out from then on unless you ran the task on it.
 - **Library — A library scan leaves a file on the episode Sonarr has it on.** A file whose file name
   gives two episodes, such as `S01E05E06`, and that Sonarr has on one of them, went back to both at
   the next library scan of its folder. It now stays where Sonarr has it through every scan, Scan &
@@ -1426,6 +1476,16 @@ All notable changes to this project are documented here. The format follows
 - **Deploy — An update on Windows no longer says that you answered No when nobody did.** Windows
   closes its prompt by itself after about two minutes, and Settings > Status then said that you had
   answered No. It now says that the installer was not allowed.
+- **Tasks — Lock and Unlock Titles and Summaries in Media Servers name the reason of every server.**
+  When a series or a movie is in several media servers and the run changed none of them, its row in
+  the Task Monitor gave the reason of one server alone. It now gives the reason when every server
+  has the same one, and otherwise counts the servers and the reasons, with a line for each reason
+  that names its servers. Such a row is Blocked, because at least one server has something left to
+  do, where a run that found everything locked already on one server said No Change.
+- **Tasks — Write .plexmatch Files counts the files whose episode Plex lists nowhere.** A file that
+  Plex shows as the wrong episode, and whose own episode Plex's list of the order has at no number or
+  at more than one, gets no line. The row of its series in the Task Monitor counted it among the
+  files that are right by their names, and now counts it in a line of its own.
 - **Tasks — Retime Embedded Subtitles, Fix Embedded Subtitles, Check Actual Subtitle Language, and
   Embed Subtitles name every reason they left a subtitle.** When none of a video's subtitles
   changed and they were left for different reasons, the row in the Task Monitor gave one of the
@@ -1437,6 +1497,29 @@ All notable changes to this project are documented here. The format follows
   with no other change is Blocked, so you find it. Embed Subtitles told an MP4 whose only text
   subtitle file is in another language that an MP4 takes text subtitles only, and now names the
   language it looked for.
+- **Library — A renamed video's subtitles and other sidecars keep their whole ending on a Mac.** An accented
+  letter can be stored in two ways, and where the video used one and its subtitle the other, a rename
+  with Rename Sidecars on cut the subtitle's name in the wrong place, so `Amélie.en.srt` could become
+  `New Name1).en.srt` or `New Namen.srt`. The ending is now kept as it is, and the same holds on a
+  drive that ignores letter case for a letter that is longer in capitals.
+- **UI — An HEVC video in an MKV plays to its end in Safari and in the Mac app, and an H.264 one with
+  open GOPs plays in every browser.** An HEVC video made with x265's own settings stopped about two
+  seconds after it started, and a seek never found its picture. In another browser that plays HEVC, it
+  lost a few pictures at each keyframe. An H.264 video whose keyframes depend on the pictures before
+  them, as many recordings of a broadcast have, stopped at its second keyframe wherever Tabularr sends
+  it in parts, such as an MKV in Safari or one with Dolby Digital sound in Chrome. Both now play, and a
+  seek lands where you ask.
+- **Library — Renaming a folder in letter case alone works on Windows, on a Mac, and on a share that ignores
+  letter case.** Renaming `the office` to `The Office` ended with "File is already in the destination
+  folder" for every file, and the folder kept its name. The folder is now renamed, with everything in
+  it, and Undo Move puts the old letter case back.
+- **Settings — A tool you install with your system's package manager is found without a restart.**
+  Media Tools and the tasks kept saying that Tesseract, FFmpeg, or another tool was not installed after
+  you ran the command the page shows, until Tabularr restarted or a setting was saved. Reload the page a
+  few seconds after the command is done, and the tool is there.
+- **Library — Monitor for Changes starts by itself once you install the tool it needs.** On Linux and on a
+  Mac, a Tabularr that started without `inotifywait` or `fswatch` named the command that installs it,
+  and then watched no folder until it restarted. It now looks for the tool again every minute.
 - **Settings — The sentence under a Settings page's title is shown whole.** It ended in three dots on
   Scanning, Tasks, General, Database, and Desktop in a window 1024 pixels wide, because it was held
   in the column of the title. It now has the whole width of the header, which is no taller, and
@@ -1635,10 +1718,11 @@ All notable changes to this project are documented here. The format follows
   titles now keep every character, and the sentences Tabularr wrote are still plain words.
 - **Tasks — A moved or renamed file keeps its MediaInfo in place of having it read again.** Move
   Files, Rename Files, and every other task that moves a file read the whole MediaInfo of each file
-  again at its new path, though the bytes are the same. In a move of short test videos on a test
-  server that read and what followed it took two thirds of the time of each file, so the run now
-  takes about a third of the time. A file whose size or time is not what Tabularr holds is read as
-  before.
+  again at its new path, though the bytes are the same. In a move of short test videos within one
+  disk of a test server, that read and what followed it took two thirds of the time of each file, so
+  the run now takes about a third of the time. A move to another disk saves the same read, but there
+  the copy takes most of the time when the videos are large. A file whose size, time, or extension is not what Tabularr holds
+  is read as before, and so is a file whose last read timed out when it moves to another folder.
 - **Tasks — A move of a whole library starts in seconds, and runs on every install.** Before a run
   that changes files starts, Tabularr asks whether another run holds one of them. It asked once for
   each file, so a move of 50,273 files took over two minutes to start, and its worker then stopped

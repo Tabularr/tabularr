@@ -71,11 +71,18 @@ final class SetFileTitlesFromMediaTitlesTest extends TestCase
 
     public function testTheLongerEpisodeFormNamesTheSeriesAndTheEpisodes(): void
     {
-        $context = TemplateContext::fromArray(['seriestitle' => 'Breaking Bad', 'episodetitle' => 'Part One + Part Two', 'season' => 1, 'episode' => 1, 'lastepisode' => 2], MediaKind::Series);
+        foreach ([
+            'S01E01-E02'     => [[1, 1], [1, 2]],
+            'S02E18, E20'    => [[2, 18], [2, 20]],
+            'S01E24, S02E01' => [[1, 24], [2, 1]],
+        ] as $number => $episodes) {
+            $this->mkvTitles = [];
+            $context = TemplateContext::fromArray(['seriestitle' => 'Breaking Bad', 'episodetitle' => 'Part One + Part Two'], MediaKind::Series, episodes: $episodes);
 
-        $this->runOn('Show.mkv', '', $context, ['episode_title_form' => SetFileTitlesFromMediaTitles::FORM_SERIES_NUMBER_EPISODE]);
+            $this->runOn('Show.mkv', '', $context, ['episode_title_form' => SetFileTitlesFromMediaTitles::FORM_SERIES_NUMBER_EPISODE]);
 
-        self::assertSame(['Breaking Bad - S01E01-E02 - Part One + Part Two'], $this->mkvTitles);
+            self::assertSame(["Breaking Bad - {$number} - Part One + Part Two"], $this->mkvTitles);
+        }
     }
 
     /** Episodes that do not follow each other are named one by one, and so are those of two seasons. */

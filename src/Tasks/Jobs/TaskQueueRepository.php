@@ -68,6 +68,13 @@ class TaskQueueRepository
     /** How often a claim asks the disk again about locks planted while it asked. */
     private const int SPELLING_ATTEMPTS = 3;
 
+    /**
+     * The paths a job's row names, one row each. A job whose list is no JSON names none here, as
+     * {@see TaskJob::fromRow()} reads it, because `json_each()` would otherwise fail the read of
+     * every other job with it.
+     */
+    private const string STORED_TARGETS = "json_each(CASE WHEN json_valid(jobs.target_paths_json) THEN jobs.target_paths_json ELSE '[]' END)";
+
     private readonly SqliteConnection $db;
     private readonly SqliteStatementRunner $sqliteStatementRunner;
     private readonly SqliteTransactionRunner $transactionRunner;
@@ -900,7 +907,8 @@ class TaskQueueRepository
             }
         }
         // A queued scan whose folders wait in scan_owed_folders names them there.
-        $sql = 'SELECT value FROM (SELECT j.value AS value FROM jobs, json_each(jobs.target_paths_json) j WHERE ' . $where
+        /* sql-identifier: the stored targets are a literal table expression */
+        $sql = 'SELECT value FROM (SELECT j.value AS value FROM jobs, ' . self::STORED_TARGETS . ' j WHERE ' . $where
             . ' UNION ALL SELECT o.folder AS value FROM jobs JOIN scan_owed_folders o ON o.job_id = jobs.id WHERE ' . $where . ') t';
         if ($naming !== null) {
             $sql .= ' WHERE ' . $naming[0];
@@ -1077,7 +1085,7 @@ class TaskQueueRepository
             $naming = ' AND ' . $condition;
             $params += $namingParams;
         }
-        $sql = 'SELECT ' . TaskJobRepository::JOB_COLUMNS . ' FROM jobs'
+        $sql = 'SELECT ' . TaskJobRepository::LISTED_JOB_COLUMNS . ' FROM jobs'
             . ' WHERE status = :status AND task_key = :task_key' . $naming . ' ORDER BY id ASC LIMIT 500';
 
         /* sql-identifier: the naming condition is literal SQL with its key bound */
@@ -1203,7 +1211,7 @@ class TaskQueueRepository
         // finished ones, and sorts them all. A later page walks the table from the run the last
         // one ended at, because the rows after it are mostly waiting too, and sorting every
         // waiting run again for each page took 48 s for 200,000 of them.
-        $sql = 'SELECT ' . TaskJobRepository::JOB_COLUMNS . ' FROM jobs' . ($afterId > 0 ? ' NOT INDEXED' : '') . ' WHERE status = :status AND task_key IN (' . $in->sql . ')'
+        $sql = 'SELECT ' . TaskJobRepository::LISTED_JOB_COLUMNS . ' FROM jobs' . ($afterId > 0 ? ' NOT INDEXED' : '') . ' WHERE status = :status AND task_key IN (' . $in->sql . ')'
             . ' AND id > :after_id AND ' . self::waitIsOver() . ' ORDER BY id ASC LIMIT :limit';
 
         /* sql-identifier: a run of named placeholders, one per bound task key */
@@ -1928,7 +1936,7 @@ class TaskQueueRepository
 
         return [
             // A queued scan whose folders wait in scan_owed_folders names them there.
-            'EXISTS (SELECT 1 FROM (SELECT value FROM json_each(jobs.target_paths_json)'
+            'EXISTS (SELECT 1 FROM (SELECT value FROM ' . self::STORED_TARGETS
                 . ' UNION ALL SELECT folder AS value FROM scan_owed_folders WHERE job_id = jobs.id) t WHERE ' . $match . ')',
             $bindings,
         ];

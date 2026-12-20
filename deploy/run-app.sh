@@ -736,12 +736,32 @@ follow_moved_app() {
     log "pointed $plist at $2"
 }
 
+# Repairs an app that a stopped update-app.sh left half replaced. On a volume that cannot swap two
+# folders in one step, a stop between the script's two renames leaves the old app beside its place
+# as .Tabularr.app.old-<pid>, so it is moved back. What else a stopped update left there is deleted.
+finish_stopped_update() {
+    local app="$1" id="$2" parent left
+    parent="$(dirname "$app")"
+    for left in "$parent"/.Tabularr.app.old-* "$parent"/.Tabularr.app.update-*; do
+        [ -d "$left" ] || continue
+        # The brackets keep this line's own grep from being found.
+        ps -A -ww -o command= 2>/dev/null | grep -q '/deploy/macos/update-app[.]sh ' && return 0
+        if [ ! -e "$app" ] && is_app "$left" && [ "$(file_id "$left")" = "$id" ] && mv "$left" "$app"; then
+            log "put Tabularr.app back at $app, because an update stopped before the new app took its place"
+        elif is_app "$app"; then
+            rm -rf "$left"
+            log "deleted $left, which a stopped update left"
+        fi
+    done
+}
+
 leave_if_app_removed() {
     local app id where plist
     [ -f "$APP_LOCATION" ] || return 0
     app="$(sed -n 1p "$APP_LOCATION")"
     id="$(sed -n 2p "$APP_LOCATION")"
     [ -n "$app" ] || return 0
+    finish_stopped_update "$app" "$id"
     where="$(app_whereabouts "$app" "$id")"
     case "$where" in
         present | unknown) return 0 ;;

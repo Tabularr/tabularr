@@ -125,7 +125,7 @@ final class SubtitlePreviewPresenterTest extends TestCase
     public function testAMovieWithNoEpisodeCodeIsHeadedByItsTitle(): void
     {
         $source = $this->external('.en.srt', SubtitleFormat::Srt);
-        $movie = new VideoSubtitles(7, '/movies/Paprika (2006)/Paprika (2006).mkv', 'Paprika', null, [], '', 5400.0, new SourceFingerprint(1, 1), [$source]);
+        $movie = new VideoSubtitles(7, '/movies/Paprika (2006)/Paprika (2006).mkv', 'Paprika', [], '', 5400.0, new SourceFingerprint(1, 1), [$source]);
 
         $view = (new SubtitlePreviewPresenter(new ByteFormatter()))->present(new LocatedSubtitleSource($movie, $source), SubtitlePreviewContent::pending());
 
@@ -156,7 +156,7 @@ final class SubtitlePreviewPresenterTest extends TestCase
     /** @return PreviewView */
     private function present(SubtitleSource $source, SubtitlePreviewContent $content, ?float $runtime = 3094.0, ?bool $videoListed = true): array
     {
-        $video = new VideoSubtitles(12, self::VIDEO, 'Harbor Lights', 1, [4], 'The Tide Table', $runtime, new SourceFingerprint(1000, 1), [$source], $videoListed);
+        $video = new VideoSubtitles(12, self::VIDEO, 'Harbor Lights', [[1, 4]], 'The Tide Table', $runtime, new SourceFingerprint(1000, 1), [$source], $videoListed);
 
         return (new SubtitlePreviewPresenter(new ByteFormatter()))->present(new LocatedSubtitleSource($video, $source), $content);
     }

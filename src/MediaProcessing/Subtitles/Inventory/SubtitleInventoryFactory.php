@@ -203,32 +203,27 @@ final readonly class SubtitleInventoryFactory
     }
 
     /**
-     * @param list<int> $episodes
+     * @param list<array{int|null, int}> $episodes
      * @param list<SubtitleSource> $sources
-     * @param list<array{int|null, int}> $numbers Each episode with its own season, where the library holds the video's.
      */
     public function video(
         InventoryVideoRow $row,
-        ?int $season,
         array $episodes,
         string $entryTitle,
         ?float $runtimeSeconds,
         array $sources,
         ?bool $videoListed = null,
-        array $numbers = [],
     ): VideoSubtitles {
         return new VideoSubtitles(
             videoId: $row->id,
             path: $row->filePath,
             titleName: $row->titleName,
-            season: $season,
             episodes: $episodes,
             entryTitle: $entryTitle,
             runtimeSeconds: $runtimeSeconds,
             fingerprint: new SourceFingerprint($row->fileSize, $row->fileMtime),
             sources: $sources,
             videoListed: $videoListed,
-            numbers: $numbers,
         );
     }
 

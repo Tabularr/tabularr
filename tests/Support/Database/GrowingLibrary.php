@@ -48,6 +48,9 @@ final class GrowingLibrary
 
     private bool $covered = false;
 
+    /** @var list<string> */
+    private array $tables = [];
+
     private function __construct(public readonly SqliteConnection $db) {}
 
     /**
@@ -108,6 +111,55 @@ final class GrowingLibrary
         return $this->visited;
     }
 
+    /**
+     * The lists of `$sql`'s own making that it reads again from the start for each row, which
+     * {@see visits()} cannot count, because it counts the rows of the tables: a list written in the
+     * statement as a subquery or a WITH table, or the values of a JSON text. The plan names each one as a
+     * scan inside another loop or inside a subquery that runs for each row. A `NOT IN` over two columns
+     * reads its list again for each row it does not hold, to look for a NULL, and no plan says so, so
+     * the text is searched for one. A subquery the plan runs again for each row is no such list, because
+     * {@see visits()} counts what it reads each time.
+     *
+     * @return list<string>
+     */
+    public function listsReadForEachRow(string $sql): array
+    {
+        $this->cover();
+        $plan = $this->db->query('EXPLAIN QUERY PLAN ' . preg_replace('/\s+INDEXED BY\s+\w+/i', '', $sql));
+        Assert::assertNotFalse($plan, $this->db->lastErrorMsg() . ' in ' . $sql);
+        $forEachRow = [];
+        $loops = [];
+        $runAgain = [];
+        $lists = [];
+        while (($row = $plan->fetchArray(SQLITE3_ASSOC)) !== false) {
+            [$id, $parent, $step] = [RowCast::int($row['id']), RowCast::int($row['parent']), RowCast::string($row['detail'])];
+            $forEachRow[$id] = ($forEachRow[$parent] ?? false) || str_starts_with($step, 'CORRELATED ');
+            if (preg_match('/^CO-ROUTINE (\S+)/', $step, $routine) === 1) {
+                $runAgain[] = $routine[1];
+            }
+            if (preg_match('/^(SCAN|SEARCH) (?!CONSTANT ROW|\d+ CONSTANT ROWS)(\S+)/', $step, $loop) !== 1) {
+                continue;
+            }
+            if ($loop[1] === 'SCAN' && (isset($loops[$parent]) || $forEachRow[$id]) && !in_array($loop[2], $runAgain, true) && !$this->isATable($loop[2], $sql)) {
+                $lists[] = $loop[2];
+            }
+            $loops[$parent] = true;
+        }
+        if (preg_match('/\(\s*[\w.]+\s*,[^()]*\)\s+NOT\s+IN\s*\(\s*(?:SELECT|WITH)\b/i', $sql, $pair) === 1) {
+            $lists[] = $pair[0];
+        }
+
+        return $lists;
+    }
+
+    /** Whether `$name` is a table of the library, or the alias `$sql` gives one. */
+    private function isATable(string $name, string $sql): bool
+    {
+        $name = preg_replace('/^main\./', '', $name) ?? $name;
+
+        return in_array($name, $this->tables, true) || array_any($this->tables, static fn(string $table): bool => preg_match('/\b' . $table . '"?\s+(?:AS\s+)?' . preg_quote($name, '/') . '\b/i', $sql) === 1);
+    }
+
     private function cover(): void
     {
         if ($this->covered) {
@@ -126,6 +178,7 @@ final class GrowingLibrary
         while (($row = $read->fetchArray(SQLITE3_ASSOC)) !== false) {
             $tables[RowCast::string($row['name'])] = RowCast::string($row['first']);
         }
+        $this->tables = array_keys($tables);
         foreach ($tables as $table => $column) {
             $this->exec("CREATE TEMP VIEW \"{$table}\" AS SELECT * FROM main.\"{$table}\" WHERE row_visited(\"{$column}\")");
         }

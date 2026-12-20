@@ -1050,7 +1050,8 @@ $__pageLayout = match (true) {
 // cdn.jsdelivr.net. The CDN spelling put a whole third-party origin in `script-src`,
 // which is a grant to every package jsdelivr serves and undoes the nonce for anyone
 // who can inject one tag, and it left an install with no outbound network unable to
-// play a video at all. PlayerVendoringTest holds both files to their upstream bytes.
+// play a video at all. PlayerVendoringTest holds the player to its upstream bytes and the
+// corrections tools/shaka.json lists.
 $webRoot = $assetStamp->webRoot;
 clearstatcache(true);
 $playerScriptUrl = static function (string $file) use ($webRoot, $assetStamp): ?string {

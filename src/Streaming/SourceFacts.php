@@ -35,12 +35,16 @@ final readonly class SourceFacts
      * @param float|null $length ffprobe's length of the file in seconds, or null when it gave none.
      *     For an MP4 it runs from the first picture or sound, which MediaInfo's Duration does not
      *     where the edit list starts late
+     * @param bool $parametersApart whether the played track is H.264 whose decoding parameters the
+     *     file holds once, apart from the pictures, as an MKV and an MP4 do and a transport stream
+     *     does not
      */
     public function __construct(
         public float $start = 0.0,
         public ?int $videoTrack = 0,
         public int $coversBefore = 0,
         public ?float $length = null,
+        public bool $parametersApart = false,
     ) {}
 
     /**
@@ -69,13 +73,13 @@ final readonly class SourceFacts
     public function serialize(): string
     {
         return sprintf('start:%.6f video:%s', $this->start, $this->videoTrack ?? '-') . ($this->coversBefore > 0 ? ' covers:' . $this->coversBefore : '')
-            . ($this->length !== null ? sprintf(' length:%.6f', $this->length) : '');
+            . ($this->length !== null ? sprintf(' length:%.6f', $this->length) : '') . ($this->parametersApart ? ' parameters:apart' : '');
     }
 
     /** The facts a session kept, or null for a line that is not one {@see serialize()} wrote. */
     public static function parse(string $text): ?self
     {
-        if (preg_match('/^start:(-?[0-9]+(?:\.[0-9]+)?) video:(\d+|-)(?: covers:(\d+))?(?: length:([0-9]+(?:\.[0-9]+)?))?$/', trim($text), $parts) !== 1) {
+        if (preg_match('/^start:(-?[0-9]+(?:\.[0-9]+)?) video:(\d+|-)(?: covers:(\d+))?(?: length:([0-9]+(?:\.[0-9]+)?))?( parameters:apart)?$/', trim($text), $parts) !== 1) {
             return null;
         }
 
@@ -84,6 +88,7 @@ final readonly class SourceFacts
             $parts[2] === '-' ? null : (int) $parts[2],
             (int) (($parts[3] ?? '') === '' ? 0 : $parts[3]),
             ($parts[4] ?? '') === '' ? null : (float) $parts[4],
+            ($parts[5] ?? '') !== '',
         );
     }
 }

@@ -101,8 +101,9 @@ class TaskWorkerService
     /** @return Result<null> */
     public function runJob(int $jobId): Result
     {
-        // Reading a job decodes its whole plan, and the plan of a move of 50,000 files does not fit in
-        // PHP's own limit, so the worker takes its limit now and the run's own limit once it is read.
+        // A job holds every path it names and the text of its plan, about 40 MB for a move of 50,000
+        // files, and PHP's own limit can be 128 MB, so the worker takes its limit now and the run's own
+        // limit once the job is read.
         $this->workerMemoryLimit->apply([]);
 
         $firstResult = null;
@@ -119,6 +120,8 @@ class TaskWorkerService
                 $firstResult = $result;
             }
             $this->logRunFinished($currentJobId, $result);
+            // A run that asked for less memory asked for itself, and the queue is read after it.
+            $this->workerMemoryLimit->apply([]);
             // The hub closes an idle keep-alive connection from its side, and a worker that holds
             // it leaves the socket in CLOSE-WAIT, as the worker of run #25 held two on 2026-11-27.
             $this->publisher->closeConnection();

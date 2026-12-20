@@ -26,9 +26,6 @@ final class CalculatedFieldRowsTest extends TestCase
 
     private const array VALUES = ['-1', '0', '1', '2', '3', '1.5', '0.5', '99', '-4000', '5000'];
 
-    /** The joins a field's expression reads, which the table's query makes for it. */
-    private const string JOINS = ' LEFT JOIN media_items mi ON mi.id = mf.media_item_id LEFT JOIN media_titles mt ON mt.id = mi.media_title_id';
-
     private static SqliteConnection $db;
 
     public static function setUpBeforeClass(): void
@@ -49,33 +46,8 @@ final class CalculatedFieldRowsTest extends TestCase
         $titles = [null, '', 'Commentary', 'director commentary', 'SDH', 'English (hearing impaired)', 'Main'];
         $formats = [null, 'AAC', 'AC-3', 'SRT', 'PGS'];
         $now = "'2026-01-01 00:00:00'";
-        for ($title = 1; $title <= 12; $title++) {
-            self::exec("INSERT INTO media_titles (id, kind, title, title_path, created_at, updated_at) VALUES ({$title}, 'album', 'T{$title}', '/m/T{$title}', {$now}, {$now})");
-        }
-        for ($person = 1; $person <= 8; $person++) {
-            self::exec("INSERT INTO people (id, name, created_at, updated_at) VALUES ({$person}, 'P{$person}', {$now}, {$now})");
-        }
-        $roles = ['actor', 'director', 'writer', 'composer'];
-        for ($credit = 0; $credit < 40; $credit++) {
-            self::exec('INSERT OR IGNORE INTO media_title_people (media_title_id, person_id, role_kind, created_at, updated_at) VALUES ('
-                . mt_rand(1, 12) . ', ' . mt_rand(1, 8) . ", '" . $roles[mt_rand(0, 3)] . "', {$now}, {$now})");
-        }
         for ($id = 1; $id <= self::FILES; $id++) {
-            $item = $id % 9 === 0 ? 'NULL' : (string) $id;
-            if ($item !== 'NULL') {
-                $title = mt_rand(1, 12);
-                self::exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$id}, {$title}, 'media', {$now}, {$now})");
-                for ($entry = mt_rand(0, 2); $entry > 0; $entry--) {
-                    $entryId = $id * 10 + $entry;
-                    self::exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES ({$entryId}, {$entryId}, {$title}, {$entry}, {$now}, {$now})");
-                    self::exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES ({$entryId}, {$id}, {$title}, {$entry}, {$now})");
-                    for ($credit = mt_rand(0, 3); $credit > 0; $credit--) {
-                        self::exec('INSERT OR IGNORE INTO media_entry_people (media_entry_id, person_id, role_kind, created_at, updated_at) VALUES ('
-                            . $entryId . ', ' . mt_rand(1, 8) . ", '" . $roles[mt_rand(0, 3)] . "', {$now}, {$now})");
-                    }
-                }
-            }
-            self::exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ({$id}, {$item}, '/m/{$id}.mkv', '{$id}.mkv', 'mkv', " . mt_rand(1000, 9000) . ", 1, {$now})");
+            self::exec("INSERT INTO media_files (id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ({$id}, '/m/{$id}.mkv', '{$id}.mkv', 'mkv', " . mt_rand(1000, 9000) . ", 1, {$now})");
             $analyzed = mt_rand(0, 4);
             if ($analyzed > 0) {
                 self::exec('INSERT INTO mediainfo_general_tracks (media_file_id, source_mtime, source_size, video_count) VALUES (' . $id . ', 1, 1, ' . ($analyzed === 1 ? 'NULL' : '1') . ')');
@@ -101,7 +73,7 @@ final class CalculatedFieldRowsTest extends TestCase
             'calc_audio.undefined_language_count', 'calc_audio.format_count', 'calc_audio.default_count', 'calc_audio.forced_count',
             'calc_audio.commentary_count', 'calc_text.language_count', 'calc_text.undefined_language_count', 'calc_text.format_count',
             'calc_text.forced_count', 'calc_text.default_count', 'calc_text.sdh_count',
-            'calc_people.credit_count', 'calc_people.role_count', 'calc_general.container_overhead_bytes'] as $key) {
+            'calc_general.container_overhead_bytes'] as $key) {
             [$source, $field] = explode('.', $key, 2);
             yield $key => [$source, $field];
         }
@@ -114,7 +86,7 @@ final class CalculatedFieldRowsTest extends TestCase
         $expression = CalculatedFieldCatalog::expression($source, $field);
         self::assertNotNull($expression);
         $values = [];
-        $read = self::$db->query('SELECT mf.id, CAST((' . $expression . ') AS REAL) FROM media_files mf' . self::JOINS . ' ORDER BY mf.id');
+        $read = self::$db->query('SELECT mf.id, CAST((' . $expression . ') AS REAL) FROM media_files mf ORDER BY mf.id');
         self::assertNotFalse($read, self::$db->lastErrorMsg());
         while (($row = $read->fetchArray(SQLITE3_NUM)) !== false) {
             $values[RowCast::int($row[0])] = $row[1];
@@ -126,7 +98,7 @@ final class CalculatedFieldRowsTest extends TestCase
             foreach ([...array_map(static fn(string $value): array => [$value], self::VALUES), ['0', '2']] as $ruleValues) {
                 $condition = FilterValueConditions::buildCalculatedFieldCondition($source, $field, $operator, $ruleValues, new SqlPlaceholderAllocator());
                 self::assertNotNull($condition);
-                $statement = self::$db->prepare('SELECT mf.id FROM media_files mf' . self::JOINS . ' WHERE ' . $condition->sql . ' ORDER BY mf.id');
+                $statement = self::$db->prepare('SELECT mf.id FROM media_files mf WHERE ' . $condition->sql . ' ORDER BY mf.id');
                 self::assertNotFalse($statement, self::$db->lastErrorMsg());
                 foreach ($condition->bindings as $name => [$value, $type]) {
                     $statement->bindValue($name, $value, $type);

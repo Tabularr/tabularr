@@ -53,6 +53,7 @@ final class SideFileLinesScanTest extends TestCase
 
     private string $root = '';
     private string $shows = '';
+    private string $movies = '';
     private ?Container $container = null;
     private ?SqliteConnection $db = null;
     private string|false $previousDataDir = false;
@@ -168,11 +169,55 @@ final class SideFileLinesScanTest extends TestCase
         self::assertNull($checksums->forFile($this->fileId($subtitle))->getValue(), 'The subtitle borrows nothing of the video.');
     }
 
+    /**
+     * A subtitle beside an extra names the extra and not the film, whose name a trailer's name starts
+     * with, and a subtitle in the extras' own folder names the extra beside it. The film's own subtitle
+     * names the film, and the extra's line gives each of its subtitles its key.
+     */
+    public function testASideFileBesideAnExtraNamesTheExtraAndNotTheFilm(): void
+    {
+        $this->openLibrary();
+        $folder = $this->movies . '/Film (2001)';
+        $film = $this->writeAt($folder . '/Film (2001).mkv');
+        $filmSubtitle = $this->writeAt($folder . '/Film (2001).en.srt');
+        $trailer = $this->writeAt($folder . '/Film (2001)-trailer.mkv');
+        $trailerSubtitle = $this->writeAt($folder . '/Film (2001)-trailer.en.srt');
+        $teaser = $this->writeAt($folder . '/Trailers/Teaser.mkv');
+        $teaserSubtitle = $this->writeAt($folder . '/Trailers/Teaser.en.srt');
+        $late = $this->writeAt($folder . '/Trailers/Late.en.srt');
+        $this->scan();
+
+        foreach ([$filmSubtitle => $film, $trailerSubtitle => $trailer, $teaserSubtitle => $teaser] as $subtitle => $video) {
+            self::assertSame($this->itemOf($video), $this->videoOf($subtitle), basename($subtitle));
+            self::assertSame($this->extraOf($video), $this->extraOf($subtitle), basename($subtitle));
+        }
+        self::assertNull($this->extraOf($film));
+        self::assertNotNull($this->extraOf($trailer));
+        self::assertNull($this->videoOf($late), 'The extra it names is not there yet.');
+
+        $lateVideo = $this->writeAt($folder . '/Trailers/Late.mkv');
+        $this->scan();
+
+        self::assertSame($this->itemOf($lateVideo), $this->videoOf($late), 'The extra arrived after its subtitle.');
+    }
+
+    private function videoOf(string $path): ?int
+    {
+        return RowCast::nullableInt($this->value('SELECT video_item_id FROM media_items WHERE id = ' . $this->itemOf($path)));
+    }
+
+    private function extraOf(string $path): ?int
+    {
+        return RowCast::nullableInt($this->value('SELECT media_title_extra_id FROM media_items WHERE id = ' . $this->itemOf($path)));
+    }
+
     private function openLibrary(): void
     {
         $this->root = str_replace('\\', '/', $this->createTemporaryDirectory('side-file-lines-scan'));
         $this->shows = $this->root . '/Shows';
+        $this->movies = $this->root . '/Movies';
         mkdir($this->shows);
+        mkdir($this->movies);
         mkdir($this->root . '/trash');
         putenv(AppDataRoot::ENV_VAR . '=' . $this->root);
         AppDataRoot::resetForTests();
@@ -195,7 +240,7 @@ final class SideFileLinesScanTest extends TestCase
             new MigrationLock($this->root . '/migration.lock'),
         ))->migrate();
         $this->db->exec("INSERT INTO libraries (id, config_key, name) VALUES (1, 'library', 'Library')");
-        $this->db->exec("INSERT INTO library_paths (library_id, path, media_type, title_depth) VALUES (1, '" . $this->shows . "', 'series', 1)");
+        $this->db->exec("INSERT INTO library_paths (library_id, path, media_type, title_depth) VALUES (1, '" . $this->shows . "', 'series', 1), (1, '" . $this->movies . "', 'movie', 1)");
         $builder = new ContainerBuilder();
         $builder->addDefinitions(array_merge(
             Definitions\BackupDefinitions::definitions(),
@@ -218,7 +263,7 @@ final class SideFileLinesScanTest extends TestCase
             LoggerInterface::class     => $logger,
             RuntimeDatabase::class     => new RuntimeDatabase($logger, $this->root),
             CacheSchema::class         => new CacheSchema($logger),
-            LibraryRegistry::class     => FixedLibraryRegistry::withPaths([new LibraryPath($this->shows, 'series', 1, null, false)]),
+            LibraryRegistry::class     => FixedLibraryRegistry::withPaths([new LibraryPath($this->shows, 'series', 1, null, false), new LibraryPath($this->movies, 'movie', 1, null, false)]),
             ConnectionRegistry::class  => StubConnectionRegistry::empty(),
         ]);
         $this->container = $builder->build();

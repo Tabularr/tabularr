@@ -47,7 +47,8 @@ use Tests\Support\ToolPaths;
  * Workers allows and at the pace Automatic finds, and stores each read as a single detailed
  * read would. A PHP script stands in for mediainfo: a file named `<ms>-<name>` takes that
  * long, one whose name holds `hang` never answers, and one whose name holds `nothing` answers
- * with a General track and nothing else, as mediainfo does for a file it cannot read.
+ * with a General track and nothing else, as mediainfo does for a file it cannot read. One whose
+ * name holds `leaves` answers the same and is at another name by then.
  */
 final class MediaInfoServiceDetailedReadsTest extends TestCase
 {
@@ -86,7 +87,10 @@ final class MediaInfoServiceDetailedReadsTest extends TestCase
             usleep(1000 * (int) $match[1]);
         }
         file_put_contents('__RECORDS__/reads.log', sprintf("%s %.6f %.6f %s\n", $name, $began, microtime(true), json_encode(array_slice($argv, 1))), FILE_APPEND | LOCK_EX);
-        if (str_contains($name, 'nothing')) {
+        if (str_contains($name, 'leaves')) {
+            rename($path, dirname($path) . '/moved-' . $name);
+        }
+        if (str_contains($name, 'nothing') || str_contains($name, 'leaves')) {
             echo '{"media":{"track":[{"@type":"General"}]}}';
             exit(0);
         }
@@ -212,6 +216,24 @@ final class MediaInfoServiceDetailedReadsTest extends TestCase
         self::assertSame([2], array_column($failed, 0));
         self::assertSame([], $this->waiting(), 'The marked file no longer waits for a detailed read.');
         self::assertSame(MediaInfoParseSpeed::Fast, $this->stored(2)?->parseSpeed);
+    }
+
+    /**
+     * A file that a task moves or renames while it is read answers nothing at the place it left, which
+     * is no fault of the file. Its stored MediaInfo follows it to the new place, so a mark on it would
+     * keep the file from ever being read in detail there.
+     */
+    public function testAFileThatLeftWhileItWasReadIsNotMarked(): void
+    {
+        $this->library(['a.mkv', 'b-leaves.mkv']);
+
+        $ran = $this->read(workers: 2, automatic: false);
+
+        self::assertTrue($ran->isSuccess(), $ran->getMessage());
+        self::assertSame([1], $this->sortedReadIds(true));
+        self::assertSame([2], $this->waiting(), 'The file still waits for its detailed read.');
+        $left = array_values(array_filter($this->outcomes, static fn(array $outcome): bool => $outcome[0] === 2));
+        self::assertTrue($left[0][1]->isFileNotFoundFailure(), $left[0][1]->getMessage());
     }
 
     /**

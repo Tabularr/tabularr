@@ -1820,7 +1820,7 @@ final class WatchDutyTest extends TestCase
     }
 
     /**
-     * A host that cannot watch at all stands down permanently and says WHY, once.
+     * A host that cannot watch at all stands down and says WHY, once.
      *
      * The reason matters more than the verdict: "Host does not support inotify" read as
      * a kernel fault when the truth is an uninstalled inotify-tools package. It is also
@@ -1844,14 +1844,43 @@ final class WatchDutyTest extends TestCase
         self::assertCount(1, $lines, 'The unsupported reason must be logged once per process, not per tick.');
     }
 
-    /** An incapable host is never re-probed: it cannot grow inotifywait while we run. */
-    public function testAnIncapableHostIsNotReProbedEveryTick(): void
+    /**
+     * An incapable host is asked again after a while and not on every tick, and watching starts by
+     * itself once the person installed the tool the log names. A tool that goes missing later is
+     * reported again.
+     */
+    public function testAHostThatGainsTheToolStartsWatchingWithoutARestart(): void
     {
-        $this->capability->expects($this->once())->method('isSupported')->willReturn(false);
-        $this->capability->method('unsupportedReason')->willReturn('no inotifywait');
+        $clock = new SettableMonotonicClock();
+        $duty = $this->makeDuty(clock: $clock);
+        $this->libraries->method('getInotifyEnabledPaths')->willReturn([]);
+        $answers = [false, false, true, false];
+        $asked = 0;
+        $this->capability->method('isSupported')->willReturnCallback(static function () use (&$answers, &$asked): bool {
+            $asked++;
 
-        self::assertTrue($this->duty->tick()->isSuccess());
-        self::assertTrue($this->duty->tick()->isSuccess());
+            return array_shift($answers) ?? false;
+        });
+        $this->capability->method('unsupportedReason')->willReturn('no inotifywait');
+        $wait = $this->constant('UNSUPPORTED_RECHECK_SECONDS');
+
+        self::assertTrue($duty->tick()->isSuccess());
+        self::assertTrue($duty->tick()->isSuccess());
+        self::assertSame(1, $asked);
+        self::assertSame($wait, $duty->secondsUntilNextTick());
+
+        $clock->advance($wait);
+        self::assertTrue($duty->tick()->isSuccess());
+        self::assertSame(2, $asked);
+        self::assertCount(1, $this->logLines(LogLevel::Info, 'inactive on this host'));
+
+        $clock->advance($wait);
+        self::assertTrue($duty->tick()->isSuccess());
+        self::assertCount(1, $this->logLines(LogLevel::Info, 'Filesystem monitoring is idle'), 'The duty went on to its library paths.');
+
+        $clock->advance($this->constant('DORMANT_RECHECK_SECONDS'));
+        self::assertTrue($duty->tick()->isSuccess());
+        self::assertCount(2, $this->logLines(LogLevel::Info, 'inactive on this host'));
     }
 
     /**
