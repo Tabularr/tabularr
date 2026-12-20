@@ -1765,7 +1765,7 @@ class MediaIdentityRepository
         }
         $ownLine = $own->getValue();
         if ($place->isSideFile) {
-            return $this->sideFileLine($place, $ownLine, $now);
+            return $this->sideFileLine($place, $ownLine, $ownFileId, $now);
         }
         if ($ownLine !== null) {
             return $this->followFile($ownLine, (int) $ownFileId, $place, $now);
@@ -1955,15 +1955,11 @@ class MediaIdentityRepository
     {
         $read = $this->sqliteStatementRunner->fetchAll(
             'SELECT /* bulk-read-allow: the versions of one file */ f.id, f.file_path, f.deleted_at IS NULL AS live,
-                    f.file_size = own.file_size AND f.edge_hash IS own.edge_hash AS same,
-                    f.file_extension = \'\' OR lower(f.file_extension) IN (SELECT value FROM json_each(:media_extensions)) AS media
+                    f.file_size = own.file_size AND f.edge_hash IS own.edge_hash AS same, i.kind
                FROM media_files own JOIN media_files f ON f.media_item_id = :line AND f.id > own.id
+               JOIN media_items i ON i.id = f.media_item_id
               WHERE own.id = :own ORDER BY f.id',
-            [
-                ':line' => [$lineId, SQLITE3_INTEGER],
-                ':own' => [$ownFileId, SQLITE3_INTEGER],
-                ':media_extensions' => [(string) Json::encodeValue(FileTypeService::primaryMediaExtensions()), SQLITE3_TEXT],
-            ],
+            [':line' => [$lineId, SQLITE3_INTEGER], ':own' => [$ownFileId, SQLITE3_INTEGER]],
             'giveBackLine',
             LogCategory::forClass(self::class),
         );
@@ -1972,17 +1968,51 @@ class MediaIdentityRepository
         }
         $newer = array_values(array_filter($read->getValue(), static fn(array $row): bool => RowCast::int($row['same'] ?? null) !== 1));
         $ids = array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $newer);
-        $stays = array_any($newer, static fn(array $row): bool => RowCast::int($row['live'] ?? null) === 1 && RowCast::int($row['media'] ?? null) === 1
+        $stays = array_any($newer, static fn(array $row): bool => RowCast::int($row['live'] ?? null) === 1
             && file_exists(WindowsLongPath::forPhp(RowCast::string($row['file_path'] ?? null))));
         if (!$stays || $ids === []) {
             return Result::successWithInt(0, '', LogLevel::Debug);
         }
-        $place = $this->placeOfLine($lineId);
-        $line = $place->isFailure() ? $place : $this->startLine($place->getValue(), $now);
+        if (($newer[0]['kind'] ?? null) === MediaItemKind::COMPANION) {
+            $line = $this->copySideLine($lineId, $now);
+        } else {
+            $place = $this->placeOfLine($lineId);
+            $line = $place->isFailure() ? $place : $this->startLine($place->getValue(), $now);
+        }
 
         return $line->isFailure()
             ? Result::databaseFailure($line->getMessage())
             : $this->moveRows($lineId, $line->getValue(), $ids, $now);
+    }
+
+    /**
+     * A new line of a side file on the episodes or tracks of line `$lineId`. It names no video, so
+     * {@see \App\Library\Scanner\CompanionItemReclaimer} gives it the one its file's name says.
+     *
+     * @return Result<int>
+     */
+    private function copySideLine(int $lineId, string $now): Result
+    {
+        $bindings = [':line' => [$lineId, SQLITE3_INTEGER], ':now' => [$now, SQLITE3_TEXT]];
+        $made = $this->sqliteStatementRunner->executeReturning(
+            'INSERT INTO media_items (media_title_id, part_number, kind, extra_key, media_title_extra_id, video_item_id, created_at, updated_at)
+             SELECT media_title_id, part_number, kind, extra_key, media_title_extra_id, NULL, :now, :now FROM media_items WHERE id = :line RETURNING id',
+            $bindings,
+            'copySideLine',
+            LogCategory::forClass(self::class),
+        );
+        $copyId = $made->isFailure() ? 0 : RowCast::int($made->getValue()[0]['id'] ?? null);
+        $linked = $copyId < 1 ? $made : $this->sqliteStatementRunner->execute(
+            'INSERT OR IGNORE INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at)
+             SELECT media_entry_id, :copy, media_title_id, position, :now FROM media_entry_items WHERE media_item_id = :line',
+            [...$bindings, ':copy' => [$copyId, SQLITE3_INTEGER]],
+            'copySideLine links',
+            LogCategory::forClass(self::class),
+        );
+
+        return $copyId < 1 || $linked->isFailure()
+            ? Result::databaseFailure('A side file got no line of its own: ' . $linked->getMessage())->withCategory(LogCategory::forClass(self::class))
+            : Result::successWithInt($copyId);
     }
 
     /**
@@ -2404,18 +2434,22 @@ class MediaIdentityRepository
      * `companion`. It names the line of the video its name belongs to, whose links, part, and extra the
      * triggers then give it, or, where its name belongs to no one video, it links the episodes or tracks
      * and the extra its name gives, and the part, or nothing below the title. A side file that had a row
-     * before goes on with that row's line, `$ownLine`, in whatever title it is now, so its versions stay
-     * one line, and any other starts a line of its own. See docs/MEDIA_IDENTITY.md "A side file has a
+     * before, `$ownFileId`, goes on with that row's line, `$ownLine`, in whatever title it is now, so its
+     * versions stay one line, and any other starts a line of its own. See docs/MEDIA_IDENTITY.md "A side file has a
      * line of its own".
      *
      * @return Result<int>
      */
-    private function sideFileLine(FilePlace $place, ?int $ownLine, string $now): Result
+    private function sideFileLine(FilePlace $place, ?int $ownLine, ?int $ownFileId, string $now): Result
     {
         $videoLineId = $place->videoLineId;
         $titleExtraId = $videoLineId === null ? $place->titleExtraId : null;
         $lineId = 0;
-        $written = $this->withSavepoint('sp_side_file_line', function () use (&$lineId, $place, $ownLine, $videoLineId, $titleExtraId, $now): Result {
+        $written = $this->withSavepoint('sp_side_file_line', function () use (&$lineId, $place, $ownLine, $ownFileId, $videoLineId, $titleExtraId, $now): Result {
+            $given = $ownLine === null || $ownFileId === null ? null : $this->giveBackLine($ownLine, $ownFileId, $now);
+            if ($given?->isFailure() === true) {
+                return Result::databaseFailure($given->getMessage());
+            }
             $bindings = [
                 ':title_id' => [$place->titleId, SQLITE3_INTEGER],
                 ':part'     => [$place->part, SQLITE3_INTEGER],

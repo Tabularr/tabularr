@@ -93,6 +93,7 @@ final class LeftOfOneIdentityTest extends TestCase
         $s = self::S;
         $o = self::O;
         $m = self::M;
+        $z = 'Shows/Show/Season 02/Show - ';
 
         return [
             'R01 rename E02 to E03, nothing on E03' => [
@@ -215,6 +216,48 @@ final class LeftOfOneIdentityTest extends TestCase
                 [['new', $s . 'S01E02 - A.mkv'], ['new', $s . 'S01E02 - A.en.srt']],
                 [['mv', $s . 'S01E02 - A.mkv', $s . 'S01E03 - A.mkv'], ['upg', $s . 'S01E03 - A.mkv']],
             ],
+            'N01 rename E02 to E03 while a new file takes its exact old name' => [
+                [['new', $s . 'S01E02.mkv'], ['new', $s . 'S01E02.en.srt']],
+                [['mv', $s . 'S01E02.mkv', $s . 'S01E03.mkv'], ['mv', $s . 'S01E02.en.srt', $s . 'S01E03.en.srt'], ['new', $s . 'S01E02.mkv'], ['new', $s . 'S01E02.en.srt']],
+            ],
+            'N02 rename E03 to E02 while a new file takes its exact old name' => [
+                [['new', $s . 'S01E03.mkv'], ['new', $s . 'S01E03.en.srt']],
+                [['mv', $s . 'S01E03.mkv', $s . 'S01E02.mkv'], ['mv', $s . 'S01E03.en.srt', $s . 'S01E02.en.srt'], ['new', $s . 'S01E03.mkv'], ['new', $s . 'S01E03.en.srt']],
+            ],
+            'N03 two files swap their whole names and two scans read one each' => [
+                [['new', $s . 'S01E02.mkv'], ['new', $z . 'S02E05.mkv']],
+                [['swap', $s . 'S01E02.mkv', $z . 'S02E05.mkv'], ['only', 'Shows/Show/Season 01']],
+                [['only', 'Shows/Show/Season 02']],
+            ],
+            'N04 a file leaves, another takes its line and is renamed, and the first comes back' => [
+                [['new', $s . 'S01E02 - A.mkv'], ['new', $s . 'S01E02 - A.en.srt']],
+                [['rmkeep', $s . 'S01E02 - A.mkv'], ['rmkeep', $s . 'S01E02 - A.en.srt']],
+                [['new', $s . 'S01E02 - B.mkv']],
+                [['mv', $s . 'S01E02 - B.mkv', $s . 'S01E03 - B.mkv']],
+                [['back', $s . 'S01E02 - A.mkv'], ['back', $s . 'S01E02 - A.en.srt']],
+            ],
+            'N05 two videos swap their whole names with their subtitles' => [
+                [['new', $s . 'S01E02.mkv'], ['new', $s . 'S01E02.en.srt'], ['new', $s . 'S01E03.mkv'], ['new', $s . 'S01E03.en.srt']],
+                [['swap', $s . 'S01E02.mkv', $s . 'S01E03.mkv'], ['swap', $s . 'S01E02.en.srt', $s . 'S01E03.en.srt']],
+            ],
+            'N06 three files trade their whole names in a ring' => [
+                [['new', $s . 'S01E02.mkv'], ['new', $s . 'S01E03.mkv'], ['new', $s . 'S01E04.mkv']],
+                [['swap', $s . 'S01E02.mkv', $s . 'S01E03.mkv'], ['swap', $s . 'S01E03.mkv', $s . 'S01E04.mkv']],
+            ],
+            'N07 a file leaves, another takes its line and moves to another title, and the first comes back' => [
+                [['new', $s . 'S01E01 - A1.mkv'], ['new', $s . 'S01E02 - A.mkv'], ['new', $o . 'S01E01 - O1.mkv']],
+                [['rmkeep', $s . 'S01E02 - A.mkv']],
+                [['new', $s . 'S01E02 - B.mkv']],
+                [['mv', $s . 'S01E02 - B.mkv', $o . 'S01E02 - B.mkv']],
+                [['back', $s . 'S01E02 - A.mkv']],
+            ],
+            'N08 a film leaves, another takes its line and moves to another film, and the first comes back' => [
+                [['new', $m . 'Film (2001).mkv'], ['new', $m . 'Film (2001) - Two.mkv'], ['new', 'Movies/Other (2002)/Other (2002).mkv']],
+                [['rmkeep', $m . 'Film (2001).mkv']],
+                [['new', $m . 'Film (2001) - B.mkv']],
+                [['mv', $m . 'Film (2001) - B.mkv', 'Movies/Other (2002)/Other (2002) - B.mkv']],
+                [['back', $m . 'Film (2001).mkv']],
+            ],
             'U01 an upgrade under a new name in one scan' => [
                 [['new', $s . 'S01E02 - 720p.mkv'], ['new', $s . 'S01E02 - 720p.en.srt']],
                 [['rm', $s . 'S01E02 - 720p.mkv'], ['rm', $s . 'S01E02 - 720p.en.srt'], ['new', $s . 'S01E02 - 1080p.mkv']],
@@ -335,7 +378,9 @@ final class LeftOfOneIdentityTest extends TestCase
     {
         $from = $this->root . '/' . $command[1];
         $to = isset($command[2]) && $command[0] !== 'place' ? $this->root . '/' . $command[2] : '';
-        $this->folderOf($from);
+        if ($command[0] !== 'only') {
+            $this->folderOf($from);
+        }
         switch ($command[0]) {
             case 'new':
             case 'upg':
@@ -364,6 +409,9 @@ final class LeftOfOneIdentityTest extends TestCase
                 self::assertTrue($items->place((int) $row[0]['id'], 1, array_map(intval(...), explode(',', $command[2])))->isSuccess());
                 $this->dump('placed by Sonarr', false);
                 break;
+            case 'only':
+                $this->only = [$from];
+                break;
             case 'rmkeep':
                 $this->kept[$from] = [(string) file_get_contents($from), (int) filemtime($from), $this->physical[$from]];
                 // The file is removed as any other.
@@ -381,6 +429,9 @@ final class LeftOfOneIdentityTest extends TestCase
         clearstatcache();
     }
 
+    /** @var list<string> The folders the next scan reads, or none for the whole library. */
+    private array $only = [];
+
     private function folderOf(string $path): void
     {
         if (!is_dir(dirname($path))) {
@@ -392,7 +443,8 @@ final class LeftOfOneIdentityTest extends TestCase
     {
         $config = $this->container()->get(Config::class);
         self::assertInstanceOf(Config::class, $config);
-        $config->runOptions()->beginRun(['directories' => [], 'files' => [], 'run_all' => true]);
+        $config->runOptions()->beginRun(['directories' => $this->only, 'files' => [], 'run_all' => $this->only === []]);
+        $this->only = [];
         $scanner = $this->container()->get(LibraryScanner::class);
         self::assertInstanceOf(LibraryScanner::class, $scanner);
         $this->scanStarted = gmdate('Y-m-d H:i:s');

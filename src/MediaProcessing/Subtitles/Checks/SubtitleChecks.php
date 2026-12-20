@@ -383,6 +383,8 @@ class SubtitleChecks
      * page holds replaced it from outside Tabularr, so a checked one waits again. A file whose
      * bytes an earlier row of its media item held is an existing subtitle under a new name, which
      * stays off the page, so an existing library starts with the subtitles that arrive from now on.
+     * One of them that was checked on this video was on the page, until another file took its row with
+     * its name, and is listed as checked again.
      * Any other file is a new subtitle, which waits unless its content was already checked on this
      * video.
      *
@@ -443,7 +445,11 @@ class SubtitleChecks
         if ($known->isFailure()) {
             return $known;
         }
-        if ($known->getValue()) {
+        $checked = $known->getValue() ? $this->checkOnVideoOf($withEdge->getValue(), $hash) : Result::success();
+        if ($checked->isFailure()) {
+            return $checked;
+        }
+        if ($known->getValue() && $checked->getValue() === null) {
             return self::arrival(SubtitleArrivalKind::Earlier, null, 'The subtitle is an earlier file under a new name, which the page never listed.');
         }
 
