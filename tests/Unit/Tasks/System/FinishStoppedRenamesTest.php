@@ -62,7 +62,7 @@ final class FinishStoppedRenamesTest extends TestCase
         $duty = new StoppedRenamesDuty($trades->repository, $sidecars->repository, $handler, new TaskRegistry(), $jobs, $clock, new ResultHandler(new SpyLogger()), static fn(ProcessIdentity $writer): ProcessPresence => $writer->pid === self::GONE ? ProcessPresence::Gone : ProcessPresence::Running);
         $look = static function () use ($duty, $clock, &$launches): int {
             $launches = [];
-            self::assertNotNull($duty->tick());
+            $duty->tick()->log(new ResultHandler(new SpyLogger()), __METHOD__);
             self::assertTrue($duty->tick()->isNoOp(), 'a second look comes later');
             $clock->advance(SettingsRegistry::STOPPED_RENAME_LOOK_SECONDS);
 
