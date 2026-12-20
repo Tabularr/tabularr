@@ -1426,6 +1426,9 @@ All notable changes to this project are documented here. The format follows
   had changed episodes in Sonarr, Sonarr could rename a subtitle along with the video that has the
   episode in the subtitle's file name, so the subtitle ended beside another video. The files beside
   such videos now wait until Sonarr has renamed the videos, and then get the new names.
+- **Processing — Undo Rename works for videos that have seek previews.** Rename Files in Media Manager
+  could not be undone when Jellyfin kept seek previews in a folder beside one of the videos. Undo
+  Rename now gives such a folder its old name back with the video.
 - **Tasks — A rename that stopped in the middle finishes by itself.** When Tabularr, its service, or
   the computer stopped while files traded names, or between a video and its subtitles, a video could
   wait in a hidden folder, missing in Sonarr, Radarr, and every media server, until you ran a task

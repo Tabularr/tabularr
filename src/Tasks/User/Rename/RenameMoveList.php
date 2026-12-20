@@ -385,11 +385,40 @@ final class RenameMoveList
             $oldPath = Cast::toString($row['item']['old_path'] ?? '');
             $newPath = Cast::toString($row['item']['new_path'] ?? '');
             if ($row['job_id'] === $jobId && Cast::toString($row['item'][self::SIDECAR_OF_KEY] ?? '') === $videoPath && $oldPath !== '' && $newPath !== '') {
-                $sidecars[] = ['old_path' => $oldPath, 'new_path' => $newPath];
+                $beside = self::besideVideo($oldPath, $newPath, $videoPath);
+                $sidecars[$beside['new_path']] = $beside;
             }
         }
 
-        return $sidecars;
+        return array_values($sidecars);
+    }
+
+    /**
+     * The move of what is beside the video now at `$videoPath` that took a file from `$oldPath` to
+     * `$newPath`: the file's own, or that of the folder beside the video the file is in, as a picture in a
+     * `.trickplay` folder is. A run of some tasks writes down each file of such a folder, and the folder goes
+     * back whole, because its own name is the only one that changed.
+     *
+     * @return array{old_path: string, new_path: string}
+     */
+    public static function besideVideo(string $oldPath, string $newPath, string $videoPath): array
+    {
+        $folder = dirname($videoPath);
+        $old = $oldPath;
+        $new = $newPath;
+        while (str_starts_with($new, $folder . '/')) {
+            $parent = dirname($new);
+            if ($parent === $folder || (dirname($parent) === $folder && strtolower(basename($parent)) === SidecarFiles::SUBS)) {
+                return ['old_path' => $old, 'new_path' => $new];
+            }
+            if (basename($old) !== basename($new)) {
+                break;
+            }
+            $old = dirname($old);
+            $new = $parent;
+        }
+
+        return ['old_path' => $oldPath, 'new_path' => $newPath];
     }
 
     /**

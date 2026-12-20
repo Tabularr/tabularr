@@ -921,13 +921,16 @@ final class RenameFilesInMediaManagerTest extends TestCase
     /**
      * Sonarr counts each subtitle it finds as one of the episode its name numbers, and with each rename it
      * makes it renames those of every episode of the series after that episode's video, here the video of
-     * another file, so what is beside the files waits until Sonarr has renamed their videos.
+     * another file, so what is beside the files waits until Sonarr has renamed their videos. A part of the
+     * old name that Sonarr read as the subtitle's title stays in the name it gives, so a subtitle that has
+     * its new name before Sonarr's next rename gets it back.
      *
      * @param array<int, int> $targets The episode Sonarr has each file on, by the number in the file's name.
      */
     #[TestWith([[1 => 2, 2 => 1]])]
     #[TestWith([[1 => 2, 2 => 3, 3 => 1]])]
     #[TestWith([[1 => 2, 2 => 3, 3 => 4]])]
+    #[TestWith([[1 => 2, 2 => 3, 3 => 4, 4 => 5, 5 => 6]])]
     #[TestWith([[1 => 2, 2 => 1, 3 => 4, 4 => 5]])]
     #[TestWith([[1 => 2, 2 => 1, 3 => 4, 4 => 3]])]
     public function testNoSubtitleGoesWithTheVideoSonarrCountsItFor(array $targets): void
@@ -951,8 +954,8 @@ final class RenameFilesInMediaManagerTest extends TestCase
                 $videos[$target] = $path($target);
             }
             foreach ($videos as $episode => $video) {
-                if (is_file($path($episode) . '.en.srt') && !file_exists($video . '.en.srt')) {
-                    rename($path($episode) . '.en.srt', $video . '.en.srt');
+                if (is_file($path($episode) . '.en.srt')) {
+                    rename($path($episode) . '.en.srt', $video . '.1] - Title.en.srt');
                 }
             }
 

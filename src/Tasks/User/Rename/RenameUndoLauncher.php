@@ -139,7 +139,8 @@ final readonly class RenameUndoLauncher
         $sidecarsByVideo = [];
         $videosBefore = array_column($moves, 'old_path', 'new_path');
         foreach ($sidecarMoves as $move) {
-            $sidecarsByVideo[$move['sidecar_of']][$move['new_path']] = RenameMoveList::undoSidecar($move['old_path'], $move['new_path'], dirname(Cast::toString($videosBefore[$move['sidecar_of']] ?? '')));
+            $beside = RenameMoveList::besideVideo($move['old_path'], $move['new_path'], $move['sidecar_of']);
+            $sidecarsByVideo[$move['sidecar_of']][$beside['new_path']] = RenameMoveList::undoSidecar($beside['old_path'], $beside['new_path'], dirname(Cast::toString($videosBefore[$move['sidecar_of']] ?? '')));
         }
 
         // An undo puts back the exact earlier names, so the name limit is its only check. The undo
