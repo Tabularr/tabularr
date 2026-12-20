@@ -9,6 +9,7 @@ use App\Connections\Registry\ConnectionRunWatch;
 use App\Connections\Servarr\Clients\LidarrAlbumClient;
 use App\Connections\Servarr\Clients\ServarrFileRecordClient;
 use App\Connections\Servarr\Clients\ServarrFilesClient;
+use App\Connections\Servarr\FileRecords\DroppedFileRecord;
 use App\Connections\Servarr\FileRecords\FileRecordPlan;
 use App\Connections\Servarr\FileRecords\FileRecordPlanner;
 use App\Connections\Servarr\Models\ServarrContext;
@@ -27,6 +28,7 @@ use App\Library\Rename\NameTrades;
 use App\MediaManager\FileRecords\FileRecordDetails;
 use App\MediaManager\FileRecords\ManagedFileRecord;
 use App\MediaManager\FileRecords\MediaManagerFileRecords;
+use App\MediaManager\FileRecords\OwedFileRecord;
 use App\MediaManager\FileRecords\TitleFileRecords;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 
@@ -94,7 +96,11 @@ final class ServarrFileRecords implements MediaManagerFileRecords
         if ($read->isFailure()) {
             return $read;
         }
-        $planned = $this->planner->plan($context, $titleId, $item, $read->getValue()['records'], $read->getValue()['entries'], $files);
+        $files = $this->withDroppedRecords($context, $titleId, $read->getValue()['records'], $files);
+        if ($files->isFailure()) {
+            return $files;
+        }
+        $planned = $this->planner->plan($context, $titleId, $item, $read->getValue()['records'], $read->getValue()['entries'], $files->getValue());
         if ($planned->isFailure()) {
             return $planned;
         }
@@ -148,6 +154,57 @@ final class ServarrFileRecords implements MediaManagerFileRecords
         }
 
         return Result::success('The renamed files have their records.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The files with the records that the media manager dropped before Tabularr could read them, as its history
+     * holds them. Its history is asked for nothing else, and a file it says nothing of keeps what Tabularr
+     * last read.
+     *
+     * @param non-empty-list<OwedFileRecord> $files
+     * @return Result<non-empty-list<OwedFileRecord>>
+     */
+    private function withDroppedRecords(ServarrContext $context, int $titleId, TitleFileRecords $records, array $files): Result
+    {
+        $held = array_map(static fn(ManagedFileRecord $record): int => $record->id, $records->all());
+        $dropped = null;
+        foreach ($files as $index => $file) {
+            if ($file->own !== null || $file->known === null || $file->itemId !== $titleId || in_array($file->known['id'], $held, true)) {
+                continue;
+            }
+            $dropped ??= $this->client->dropped($context, $titleId);
+            if ($dropped->isFailure()) {
+                return $dropped;
+            }
+            $mapper = new PathMapper($context->getPathMappings());
+            $own = DroppedFileRecord::of($dropped->getValue(), $file->known['id'], static fn(string $path): bool => array_any(
+                $mapper->toLocalCandidates($path),
+                static fn(string $local): bool => PathNormalizer::equalsOnDisk($local, $file->oldPath),
+            ), $context->isRadarr() ? $titleId : 0);
+            if ($own !== null) {
+                // The history of Radarr names no edition, so the one Tabularr last read stands in.
+                $files[$index] = $file->with(['own' => new ManagedFileRecord($own->id, $own->on, $own->details->with(['edition' => $file->known['edition']]), size: $own->size)]);
+            }
+        }
+
+        return Result::successWithArray($files, 'The dropped records are known.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** The resolution a library scan of the media manager reads from the size of a picture, such as "1920x800". */
+    private static function resolutionOf(string $size): int
+    {
+        if (preg_match('/^(\d+)x(\d+)$/', $size, $found) !== 1) {
+            return 0;
+        }
+        [$width, $height] = [(int) $found[1], (int) $found[2]];
+
+        return match (true) {
+            $width < 1 || $height < 1          => 0,
+            $width > 3200 || $height > 2100    => 2160,
+            $width > 1800 || $height > 1000    => 1080,
+            $width > 1200 || $height > 700     => 720,
+            default                            => 480,
+        };
     }
 
     /**
@@ -239,7 +296,7 @@ final class ServarrFileRecords implements MediaManagerFileRecords
             $places = $context->isRadarr() ? [$titleId] : $on[$id] ?? [];
             sort($places);
             $media = is_array($file['mediaInfo'] ?? null) ? $file['mediaInfo'] : [];
-            $record = new ManagedFileRecord($id, $places, FileRecordDetails::from($file), Cast::toString($media['audioLanguages'] ?? ''), $shown < 1 || $id === $shown, Cast::toInt($file['size'] ?? 0));
+            $record = new ManagedFileRecord($id, $places, FileRecordDetails::from($file), Cast::toString($media['audioLanguages'] ?? ''), $shown < 1 || $id === $shown, Cast::toInt($file['size'] ?? 0), self::resolutionOf(Cast::toString($media['resolution'] ?? '')));
             foreach ($mapper->toLocalCandidates(Cast::toString($file['path'] ?? '')) as $path) {
                 $path = PathNormalizer::normalize($path);
                 $key = PathNormalizer::onDiskKey($path);

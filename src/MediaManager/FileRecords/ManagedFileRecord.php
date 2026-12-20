@@ -15,6 +15,7 @@ final readonly class ManagedFileRecord
      * @param string $audioLanguages The languages of its audio tracks as the media manager read them, such as "eng/jpn", or ''.
      * @param bool $isMain Whether it is the file the media manager shows, where a movie has more files than one.
      * @param int $size The size of the file as the media manager last read it from the disk, or 0 when it gives none.
+     * @param int $resolution The resolution a library scan of the media manager gives a quality by the file's picture, such as 1080, or 0 when it did not read the picture.
      */
     public function __construct(
         public int $id,
@@ -23,6 +24,7 @@ final readonly class ManagedFileRecord
         public string $audioLanguages = '',
         public bool $isMain = true,
         public int $size = 0,
+        public int $resolution = 0,
     ) {}
 
     /** @param array<array-key, mixed>|null $data What {@see stored()} gave. */
@@ -39,13 +41,14 @@ final readonly class ManagedFileRecord
             Cast::toString($data['audio'] ?? ''),
             Cast::toBool($data['main'] ?? true),
             Cast::toInt($data['size'] ?? 0),
+            Cast::toInt($data['resolution'] ?? 0),
         );
     }
 
     /** @return array<string, mixed> */
     public function stored(): array
     {
-        return ['id' => $this->id, 'on' => $this->on, 'details' => $this->details->stored(), 'audio' => $this->audioLanguages, 'main' => $this->isMain, 'size' => $this->size];
+        return ['id' => $this->id, 'on' => $this->on, 'details' => $this->details->stored(), 'audio' => $this->audioLanguages, 'main' => $this->isMain, 'size' => $this->size, 'resolution' => $this->resolution];
     }
 
     public function isSameAs(self $other): bool

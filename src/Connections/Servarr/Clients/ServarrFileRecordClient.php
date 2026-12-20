@@ -46,6 +46,33 @@ class ServarrFileRecordClient extends AbstractServarrClient
     }
 
     /**
+     * The records of the title's files that Sonarr or Radarr dropped, as its history holds them, the newest
+     * first. It is empty for Lidarr, whose history names no album's files by their paths, and where the history
+     * could not be read though the app answers, because nothing else depends on it.
+     *
+     * @return Result<list<array<string, mixed>>>
+     */
+    public function dropped(ServarrContext $context, int $titleId): Result
+    {
+        $path = match ($context->getType()) {
+            'sonarr' => '/history/series?eventType=episodeFileDeleted&seriesId=' . $titleId,
+            'radarr' => '/history/movie?eventType=movieFileDeleted&movieId=' . $titleId,
+            default  => '',
+        };
+        $answer = $path === '' ? [] : $this->fetchJsonList($context, $context->getApiPrefix() . $path, 'Error reading the history of title ' . $titleId, LogLevel::Warning);
+        if ($answer instanceof ConnectionFailure) {
+            if ($answer->gaveNothing()) {
+                return $this->silent($context);
+            }
+            $answer = [];
+        }
+        $rows = array_map(Cast::toStringKeyedArray(...), array_values(array_filter($answer, is_array(...))));
+        usort($rows, static fn(array $a, array $b): int => Cast::toString($b['date'] ?? '') <=> Cast::toString($a['date'] ?? ''));
+
+        return Result::successWithArray($rows, 'Read ' . count($rows) . ' dropped records.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * What Sonarr or Radarr reads in a file name, `GET /parse`, which looks at no file.
      *
      * @return Result<array<string, mixed>>

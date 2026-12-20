@@ -200,7 +200,7 @@ class FileRecordPlanner
         }
         $details = FileRecordMerge::of($own, $seen, $stated, $spoken, fn(string $source, int $resolution): ?array => $this->lists->qualityOf($context, $source, $resolution));
         if ($asks && $isLate && $read !== null) {
-            $changed = $this->changedSince($context, $name, $stated, $read->details, $audio);
+            $changed = $this->changedSince($context, $name, $stated, $read, $audio);
             if ($changed->isFailure()) {
                 return $changed;
             }
@@ -249,22 +249,25 @@ class FileRecordPlanner
 
     /**
      * The quality and the languages of a new record that no library scan gave it, so a person did since the
-     * rename. A scan gives a name that states no quality the one it assumes for the file's extension, and takes
-     * the languages from the audio tracks.
+     * rename. A scan gives a name that states no quality the one it assumes for the file's extension, at the
+     * resolution of the file's picture, and takes the languages from the audio tracks.
      *
      * @return Result<array<string, mixed>>
      */
-    private function changedSince(ServarrContext $context, string $name, ServarrNameReading $stated, FileRecordDetails $read, string $audio): Result
+    private function changedSince(ServarrContext $context, string $name, ServarrNameReading $stated, ManagedFileRecord $read, string $audio): Result
     {
         $assumed = $this->names->assumed($context, $name);
         if ($assumed->isFailure()) {
             return $assumed;
         }
-        $source = static fn(FileRecordDetails $details): string => Cast::toString($details->qualityItself()['source'] ?? '');
-        $changed = $stated->quality === null && $source($read) !== $source($assumed->getValue()) ? ['quality' => $read->quality] : [];
+        $quality = $read->details->qualityItself();
+        $guess = $assumed->getValue()->qualityItself();
+        $isGuess = $quality === $guess || (Cast::toString($quality['source'] ?? '') === Cast::toString($guess['source'] ?? '')
+            && ($read->resolution === 0 || Cast::toInt($quality['resolution'] ?? 0) === $read->resolution));
+        $changed = $stated->quality === null && !$isGuess ? ['quality' => $read->details->quality] : [];
         $spoken = new FileRecordDetails(languages: $stated->languages === null ? $this->lists->languagesSpoken($context, $audio) : []);
-        if ($spoken->languages !== [] && $spoken->languageIds() !== $read->languageIds()) {
-            $changed['languages'] = $read->languages;
+        if ($spoken->languages !== [] && $spoken->languageIds() !== $read->details->languageIds()) {
+            $changed['languages'] = $read->details->languages;
         }
 
         return Result::successWithArray($changed, 'What was changed since is known.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));

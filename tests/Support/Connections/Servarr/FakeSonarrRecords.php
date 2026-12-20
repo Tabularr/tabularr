@@ -20,6 +20,7 @@ final class FakeSonarrRecords extends HttpClient
     public const string FOLDER = '/media/Show (2012)';
 
     public const array WEBDL = ['id' => 3, 'name' => 'WEBDL-1080p', 'source' => 'web', 'resolution' => 1080];
+    public const array SDTV = ['id' => 1, 'name' => 'SDTV', 'source' => 'television', 'resolution' => 480];
     public const array HDTV = ['id' => 9, 'name' => 'HDTV-1080p', 'source' => 'television', 'resolution' => 1080];
     public const array BLURAY = ['id' => 7, 'name' => 'Bluray-1080p', 'source' => 'bluray', 'resolution' => 1080];
     public const array BLURAY_720 = ['id' => 6, 'name' => 'Bluray-720p', 'source' => 'bluray', 'resolution' => 720];
@@ -34,6 +35,9 @@ final class FakeSonarrRecords extends HttpClient
 
     /** @var array<int, int> The record of each episode, by the episode's ID, which is its season times 100 and its number. */
     public array $on = [];
+
+    /** @var list<array<string, mixed>> The history of the records it dropped, the oldest first. */
+    public array $dropped = [];
 
     /** Whether it answers at all. */
     public bool $isUp = true;
@@ -79,7 +83,7 @@ final class FakeSonarrRecords extends HttpClient
             'indexerFlags' => 0,
             'releaseType'  => 'singleEpisode',
             'sceneName'    => '',
-            'mediaInfo'    => ['audioLanguages' => 'eng'],
+            'mediaInfo'    => ['audioLanguages' => 'eng', 'resolution' => '1920x1080'],
         ];
         foreach ($on as $episode) {
             $this->on[$episode] = $id;
@@ -95,6 +99,17 @@ final class FakeSonarrRecords extends HttpClient
     {
         foreach (array_keys($this->files) as $id) {
             if (!in_array($this->nameOf($id), $names, true)) {
+                foreach (array_keys($this->on, $id, true) as $episode) {
+                    $this->dropped[] = [
+                        'episodeId'   => $episode,
+                        'sourceTitle' => $this->files[$id]['path'],
+                        'quality'     => $this->files[$id]['quality'],
+                        'languages'   => $this->files[$id]['languages'],
+                        'date'        => gmdate('Y-m-d\TH:i:s\Z', 1_700_000_000 + 60 * $id),
+                        'eventType'   => 'episodeFileDeleted',
+                        'data'        => ['reason' => 'MissingFromDisk', 'releaseGroup' => $this->files[$id]['releaseGroup'], 'indexerFlags' => '1'],
+                    ];
+                }
                 $this->forget($id);
             }
         }
@@ -176,8 +191,9 @@ final class FakeSonarrRecords extends HttpClient
         return self::answer(match ($path) {
             '/episodefile'       => array_values($this->files),
             '/episode'           => array_map(fn(array $episode): array => $episode + ['episodeFileId' => $this->on[Cast::toInt($episode['id'])]], array_values($this->episodes)),
+            '/history/series'    => $this->dropped,
             '/parse'             => ['series' => ['id' => 7], 'parsedEpisodeInfo' => $this->read($name), 'episodes' => $this->numbered($name)],
-            '/qualitydefinition' => array_map(static fn(array $quality): array => ['quality' => $quality, 'title' => $quality['name']], [self::WEBDL, self::HDTV, self::BLURAY, self::BLURAY_720]),
+            '/qualitydefinition' => array_map(static fn(array $quality): array => ['quality' => $quality, 'title' => $quality['name']], [self::SDTV, self::WEBDL, self::HDTV, self::BLURAY, self::BLURAY_720]),
             '/language'          => array_map(static fn(int $id, string $language): array => ['id' => $id, 'name' => $language], array_keys(self::LANGUAGES), self::LANGUAGES),
             default              => [],
         });

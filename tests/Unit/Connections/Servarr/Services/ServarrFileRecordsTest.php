@@ -176,6 +176,7 @@ final class ServarrFileRecordsTest extends TestCase
     {
         yield 'nothing was changed' => [[], []];
         yield 'the quality' => [['quality' => ['quality' => Sonarr::BLURAY, 'revision' => ['version' => 1]]], ['quality' => 'Bluray-1080p']];
+        yield 'the quality to one with the source that Sonarr assumes' => [['quality' => ['quality' => Sonarr::SDTV, 'revision' => ['version' => 1]]], ['quality' => 'SDTV']];
         yield 'the languages' => [['languages' => [['id' => 8, 'name' => 'Japanese']]], ['language' => 'Japanese']];
         yield 'the group' => [['releaseGroup' => 'NEW'], ['group' => 'NEW']];
     }
@@ -209,9 +210,27 @@ final class ServarrFileRecordsTest extends TestCase
         $known = ['id' => $this->sonarr->idOf(self::ONE), 'release_group' => 'ONE', 'edition' => '', 'quality' => 'WEBDL-1080p', 'languages' => ['German']];
         $owed = [$this->owed(self::ONE, 'S01E01.mkv', RenamedFilePlace::Held, known: $known)];
         $this->sonarr->scan(['S01E01.mkv', self::TWO, self::THREE]);
+        $this->sonarr->dropped = [];
 
         self::assertTrue($this->records()->putBack(Sonarr::FOLDER, $owed)->isSuccess());
         self::assertEquals(['on' => [101], 'quality' => 'WEBDL-1080p', 'version' => 1, 'language' => 'German', 'group' => 'ONE'], $this->sonarr->record('S01E01.mkv'));
+    }
+
+    /** The history of Sonarr holds the whole record that its library scan dropped, so nothing Tabularr never read is lost. */
+    public function testARecordDroppedBeforeItCouldBeReadComesBackFromTheHistory(): void
+    {
+        $own = $this->library()[self::ONE];
+        $this->sonarr->change(self::ONE, ['quality' => ['quality' => Sonarr::WEBDL, 'revision' => ['version' => 2, 'real' => 0, 'isRepack' => true]], 'indexerFlags' => 1]);
+        $this->sonarr->on[104] = $this->sonarr->on[101];
+        $known = ['id' => $this->sonarr->idOf(self::ONE), 'release_group' => 'OLD', 'edition' => '', 'quality' => 'SDTV', 'languages' => []];
+        $owed = [$this->owed(self::ONE, 'S01E01.mkv', RenamedFilePlace::Held, known: $known)];
+        $this->sonarr->scan(['S01E01.mkv', self::TWO, self::THREE]);
+        // An older record of the same path counts no more.
+        array_unshift($this->sonarr->dropped, ['episodeId' => 103, 'date' => '2020-01-01T00:00:00Z', 'data' => ['releaseGroup' => 'ANCIENT']] + $this->sonarr->dropped[0]);
+
+        self::assertTrue($this->records()->putBack(Sonarr::FOLDER, $owed)->isSuccess());
+        self::assertEquals(['on' => [101, 104], 'quality' => 'WEBDL-1080p', 'version' => 2] + $own, $this->sonarr->record('S01E01.mkv'));
+        self::assertSame(1, $this->sonarr->files[$this->sonarr->idOf('S01E01.mkv')]['indexerFlags']);
     }
 
     /** Sonarr still has the record under its number when no library scan has run since. */
