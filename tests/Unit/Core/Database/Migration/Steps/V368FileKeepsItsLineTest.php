@@ -126,7 +126,7 @@ final class V368FileKeepsItsLineTest extends TestCase
         $this->assertApplies();
 
         self::assertSame([[101, 2], [102, 2]], $this->rows('SELECT id, media_item_id FROM media_files ORDER BY id'));
-        self::assertSame([['title-left', 1, '2', self::FIRST]], $this->rows('SELECT reason, subject_id, subject_path, written_at FROM scan_owed_work_items'));
+        self::assertSame([['title-left', 1, '2', '101', self::FIRST]], $this->rows('SELECT reason, subject_id, subject_path, detail, written_at FROM scan_owed_work_items'));
     }
 
     public function testATitleOfAMergeIsLeftAsItIs(): void

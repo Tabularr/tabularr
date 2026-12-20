@@ -186,9 +186,10 @@ final class V368FileKeepsItsLine implements MigrationStep
                  GROUP BY l.media_entry_id, n.line',
             // A title whose files left for another title is still found as one that moved, see LeftTitleRepository.
             "INSERT OR IGNORE INTO scan_owed_work_items (reason, source, subject_id, subject_path, detail, written_at, written_seq)
-                SELECT 'title-left', '', i.media_title_id, CAST(n.line AS TEXT), '', o.deleted_at, 0
+                SELECT 'title-left', '', i.media_title_id, CAST(n.line AS TEXT), CAST(MAX(o.id) AS TEXT), o.deleted_at, 0
                   FROM pairs_v368 p JOIN ends_v368 n ON n.old_id = p.old_id JOIN media_files o ON o.id = p.old_id
-                  JOIN media_items i ON i.id = p.old_line JOIN media_items k ON k.id = n.line AND k.media_title_id <> i.media_title_id",
+                  JOIN media_items i ON i.id = p.old_line JOIN media_items k ON k.id = n.line AND k.media_title_id <> i.media_title_id
+                 GROUP BY i.media_title_id, n.line",
             'CREATE TEMP TABLE own_v368 AS SELECT line, (SELECT MAX(id) FROM media_items) + ROW_NUMBER() OVER (ORDER BY line) AS own FROM (SELECT DISTINCT line FROM left_v368)',
             'CREATE UNIQUE INDEX temp.idx_own_v368 ON own_v368(line)',
             'INSERT INTO media_items (id, media_title_id, part_number, kind, extra_key, media_title_extra_id, video_item_id, created_at, updated_at)

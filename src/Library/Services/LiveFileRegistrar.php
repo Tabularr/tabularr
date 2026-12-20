@@ -283,7 +283,7 @@ class LiveFileRegistrar
             return [$mediaItemId, null, 0];
         }
         if ($leftTitle > 0) {
-            $noted = self::isSideFile($scanned) ? null : $this->leftTitles?->note($leftTitle, $mediaItemId, $scanned->now)->log($this->resultHandler, __METHOD__);
+            $noted = self::isSideFile($scanned) ? null : $this->leftTitles?->note($leftTitle, $mediaItemId, $earlier->id, $scanned->now)->log($this->resultHandler, __METHOD__);
 
             return [$noted?->isFailure() === true ? 0 : $mediaItemId, null, $leftTitle];
         }

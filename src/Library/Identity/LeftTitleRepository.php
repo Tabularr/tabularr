@@ -38,22 +38,23 @@ class LeftTitleRepository
     }
 
     /**
-     * Writes down that line `$lineId` left title `$titleId` at `$now`. A line that left the title before
-     * takes the new time.
+     * Writes down that line `$lineId` left title `$titleId` at `$now`, with the row `$fileId` the file had
+     * there last. A line that left the title before takes the new row and time.
      *
      * @return Result<int>
      */
-    public function note(int $titleId, int $lineId, string $now): Result
+    public function note(int $titleId, int $lineId, int $fileId, string $now): Result
     {
         return $this->ledger->write(fn(int $seq): Result => $this->runner->execute(
             "INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, detail, written_at, written_seq)
-             VALUES (:reason, '', :title, CAST(:line AS TEXT), '', :now, :seq)
+             VALUES (:reason, '', :title, CAST(:line AS TEXT), CAST(:file AS TEXT), :now, :seq)
              ON CONFLICT (reason, source, subject_id, subject_path)
-             DO UPDATE SET written_at = excluded.written_at, written_seq = excluded.written_seq",
+             DO UPDATE SET detail = excluded.detail, written_at = excluded.written_at, written_seq = excluded.written_seq",
             [
                 ':reason' => [OwedWorkLedger::TITLE_LEFT, SQLITE3_TEXT],
                 ':title'  => [$titleId, SQLITE3_INTEGER],
                 ':line'   => [$lineId, SQLITE3_INTEGER],
+                ':file'   => [$fileId, SQLITE3_INTEGER],
                 ':now'    => [$now, SQLITE3_TEXT],
                 ':seq'    => [$seq, SQLITE3_INTEGER],
             ],
@@ -96,7 +97,7 @@ class LeftTitleRepository
             'SELECT mf.id, mf.file_extension, mf.deleted_reason, mf.deleted_at, mi.media_title_id
                FROM scan_owed_work_items o
                JOIN media_items mi ON mi.id = CAST(o.subject_path AS INTEGER) AND mi.media_title_id <> o.subject_id
-               JOIN media_files mf ON mf.id = (SELECT MAX(x.id) FROM media_files x WHERE x.media_item_id = mi.id AND x.deleted_at <= o.written_at)
+               JOIN media_files mf ON mf.id = CAST(o.detail AS INTEGER) AND mf.media_item_id = mi.id AND mf.deleted_at IS NOT NULL
               WHERE o.reason = :reason AND o.subject_id = :title ORDER BY mf.id',
             [':reason' => [OwedWorkLedger::TITLE_LEFT, SQLITE3_TEXT], ':title' => [$titleId, SQLITE3_INTEGER]],
             'read the files that left a title',

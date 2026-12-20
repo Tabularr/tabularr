@@ -84,7 +84,7 @@ final class OwedWorkLedger
     /**
      * The titles that files left for another title, which tell a later scan that a title moved to
      * another folder with all of its files. Subject: the title a file left. Path: the id of the file's
-     * line, as text. Written at: when the file left. See {@see \App\Library\Identity\LeftTitleRepository}.
+     * line, as text. Detail: the id of the last row the file had there. Written at: when the file left. See {@see \App\Library\Identity\LeftTitleRepository}.
      */
     public const string TITLE_LEFT = 'title-left';
 

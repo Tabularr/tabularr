@@ -101,6 +101,26 @@ final class TitleMergeTest extends TestCase
     }
 
     /**
+     * The file that left a title is the row it had there last, also where the clock went on a second
+     * between the note and the write that ended that row, and never an earlier version of it.
+     */
+    public function testAFileThatLeftIsTheRowItHadLastWhateverSecondItEnded(): void
+    {
+        [$old] = $this->series($this->old, [1], live: false);
+        [$new, $files] = $this->series($this->new, [1], live: true);
+        $line = $this->scalar('SELECT media_item_id FROM media_files WHERE id = ' . $files[0]);
+        foreach ([[901, 'changed', self::HOUR_AGO], [902, 'moved', '2026-12-14 10:00:06']] as [$id, $reason, $at]) {
+            self::assertTrue($this->db()->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at, deleted_at, deleted_reason)
+                VALUES ($id, $line, '{$this->old}/Season 01/E01.mkv', 'E01.mkv', 'mkv', 5, 1, '$at', '$at', '$reason')"));
+        }
+        self::assertSucceeded($this->leftTitles()->note($old, RowCast::int($line), 902, '2026-12-14 10:00:05'));
+
+        $left = self::assertSucceeded($this->leftTitles()->findFilesThatLeft($old));
+
+        self::assertSame([[902, 'moved', [$new]]], array_map(static fn(array $file): array => [$file['id'], $file['reason'], $file['successors']], $left));
+    }
+
+    /**
      * What Sonarr held a title with before it let it go moves to the kept title while Sonarr holds
      * neither, and is done once Sonarr holds the kept title, which goes by that.
      */
@@ -849,7 +869,7 @@ final class TitleMergeTest extends TestCase
         return new TitleMerges(
             new TitleMergeRepository($this->mainDatabase(), $logger, new SqliteRunnerFactory()),
             $this->merge(),
-            new LeftTitleRepository($this->mainDatabase(), $logger, new SqliteRunnerFactory(), new OwedWorkLedger($this->mainDatabase(), $logger, new SqliteRunnerFactory())),
+            $this->leftTitles(),
             $this->identity(),
             new AudioVideoExtensions(new ShippedExtensionGroups()),
             new TitleFolderName(FixedLibraryRegistry::of([])),
@@ -858,6 +878,13 @@ final class TitleMergeTest extends TestCase
             new ResultHandler($logger),
             $logger,
         );
+    }
+
+    private function leftTitles(): LeftTitleRepository
+    {
+        $logger = self::createStub(LoggerInterface::class);
+
+        return new LeftTitleRepository($this->mainDatabase(), $logger, new SqliteRunnerFactory(), new OwedWorkLedger($this->mainDatabase(), $logger, new SqliteRunnerFactory()));
     }
 
     private function merge(): TitleMerge
