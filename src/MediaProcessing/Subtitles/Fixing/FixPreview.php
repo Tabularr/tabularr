@@ -309,6 +309,10 @@ final readonly class FixPreview
     /**
      * Join Before and After cues that share a source into groups, in time order.
      *
+     * A node is a cue by its number: the Before cues come first, then the output cues, then the
+     * dropped ones. Every list here is of numbers, and groups that changed alike share their reasons,
+     * because the groups of a long subtitle are built while the run's cues are still in memory.
+     *
      * @param array<int, int> $sourceToBefore
      * @param array<int, true> $cleaned
      * @param array<int, string> $corrected
@@ -316,30 +320,33 @@ final readonly class FixPreview
      */
     private static function groups(CueList $before, FixProvenance $provenance, array $sourceToBefore, array $cleaned, array $corrected): array
     {
-        $parent = [];
-        foreach (array_keys($before->cues) as $offset) {
-            $parent['b' . $offset] = 'b' . $offset;
-        }
-        foreach ([['a', $provenance->outputCues], ['d', $provenance->droppedCues]] as [$prefix, $cues]) {
+        $outputAt = count($before->cues);
+        $droppedAt = $outputAt + count($provenance->outputCues);
+        $nodes = $droppedAt + count($provenance->droppedCues);
+        $parent = $nodes === 0 ? [] : range(0, $nodes - 1);
+        foreach ([[$outputAt, $provenance->outputCues], [$droppedAt, $provenance->droppedCues]] as [$at, $cues]) {
             foreach ($cues as $offset => $cue) {
-                $node = $prefix . $offset;
-                $parent[$node] = $node;
                 foreach ($cue->sourceIndexes as $source) {
                     if (isset($sourceToBefore[$source])) {
-                        self::union($parent, $node, 'b' . $sourceToBefore[$source]);
+                        self::union($parent, $at + $offset, $sourceToBefore[$source]);
                     }
                 }
             }
         }
-
-        $members = [];
-        foreach (array_keys($parent) as $node) {
-            $members[self::find($parent, $node)][] = $node;
+        // Each group's first node, and the node after each one in its group.
+        $first = $next = [];
+        for ($node = $nodes - 1; $node >= 0; $node--) {
+            $root = self::find($parent, $node);
+            $next[$node] = $first[$root] ?? -1;
+            $first[$root] = $node;
         }
 
         $reached = array_flip($sourceToBefore);
-        $sortable = [];
-        foreach ($members as $nodes) {
+        $groups = $shared = $groupStarts = $firstBefore = $firstAfter = [];
+        for ($head = 0; $head < $nodes; $head++) {
+            if ($first[self::find($parent, $head)] !== $head) {
+                continue;
+            }
             $beforeOffsets = [];
             $afterOffsets = [];
             $outputs = [];
@@ -350,9 +357,9 @@ final readonly class FixPreview
             $starts = [];
             $dropped = false;
             $cleanedText = false;
-            foreach ($nodes as $node) {
-                $offset = (int) substr($node, 1);
-                if ($node[0] === 'b') {
+            for ($node = $head; $node !== -1; $node = $next[$node]) {
+                if ($node < $outputAt) {
+                    $offset = $node;
                     $beforeOffsets[] = $offset;
                     $starts[] = $before->cues[$offset]->startMs;
                     if (!isset($reached[$offset])) {
@@ -361,9 +368,9 @@ final readonly class FixPreview
                     $cleanedText = $cleanedText || isset($corrected[$offset]);
                     continue;
                 }
-                $cue = $node[0] === 'a' ? $provenance->outputCues[$offset] : $provenance->droppedCues[$offset];
-                if ($node[0] === 'a') {
-                    $afterOffsets[] = $offset;
+                $cue = $node < $droppedAt ? $provenance->outputCues[$node - $outputAt] : $provenance->droppedCues[$node - $droppedAt];
+                if ($node < $droppedAt) {
+                    $afterOffsets[] = $node - $outputAt;
                     $outputs[] = $cue;
                     $starts[] = $cue->startMs;
                 } else {
@@ -394,23 +401,23 @@ final readonly class FixPreview
                 ]
                 : [];
             $reasons = array_map(static fn(FixStep $step): FixReason => $step->reason, $steps);
-            $sortable[] = [
-                [$starts === [] ? 0 : min($starts), $beforeOffsets[0] ?? PHP_INT_MAX, $afterOffsets[0] ?? PHP_INT_MAX],
-                new FixPreviewGroup(
-                    $beforeOffsets,
-                    $afterOffsets,
-                    $reasons,
-                    self::kinds($steps, count($afterOffsets)),
-                    $changed,
-                    // A rule counts while its reason lasted, as a step does.
-                    array_values(array_filter($rules, static fn(FixRule $rule): bool => in_array($rule->reason(), $reasons, true))),
-                ),
-            ];
+            $kinds = self::kinds($steps, count($afterOffsets));
+            // A rule counts while its reason lasted, as a step does.
+            $lastingRules = array_values(array_filter($rules, static fn(FixRule $rule): bool => in_array($rule->reason(), $reasons, true)));
+            $alike = implode('|', array_map(static fn(array $cases): string => implode(' ', array_column($cases, 'value')), [$reasons, $kinds, $lastingRules]));
+            [$reasons, $kinds, $lastingRules] = $shared[$alike] ??= [$reasons, $kinds, $lastingRules];
+            $groups[] = new FixPreviewGroup($beforeOffsets, $afterOffsets, $reasons, $kinds, $changed, $lastingRules);
+            $groupStarts[] = $starts === [] ? 0 : min($starts);
+            $firstBefore[] = $beforeOffsets[0] ?? PHP_INT_MAX;
+            $firstAfter[] = $afterOffsets[0] ?? PHP_INT_MAX;
         }
+        if ($groups === []) {
+            return [];
+        }
+        $order = array_keys($groups);
+        array_multisort($groupStarts, $firstBefore, $firstAfter, $order);
 
-        usort($sortable, static fn(array $a, array $b): int => $a[0] <=> $b[0]);
-
-        return array_map(static fn(array $entry): FixPreviewGroup => $entry[1], $sortable);
+        return array_map(static fn(int $at): FixPreviewGroup => $groups[$at], $order);
     }
 
     /**
@@ -562,9 +569,10 @@ final readonly class FixPreview
         return $counts;
     }
 
+    /** A short key of a cue's times and text, which takes a fifth of the memory the text does. */
     private static function key(int $startMs, int $endMs, string $visibleText): string
     {
-        return $startMs . '|' . $endMs . '|' . $visibleText;
+        return hash('xxh128', $startMs . '|' . $endMs . '|' . $visibleText, true);
     }
 
     /** Cue text with its line endings made one, since the fixer writes "\n" alone. */
@@ -573,8 +581,8 @@ final readonly class FixPreview
         return trim(str_replace(["\r\n", "\r"], "\n", $text));
     }
 
-    /** @param array<string, string> $parent */
-    private static function find(array &$parent, string $node): string
+    /** @param array<int, int> $parent */
+    private static function find(array &$parent, int $node): int
     {
         while ($parent[$node] !== $node) {
             $parent[$node] = $parent[$parent[$node]];
@@ -584,8 +592,8 @@ final readonly class FixPreview
         return $node;
     }
 
-    /** @param array<string, string> $parent */
-    private static function union(array &$parent, string $a, string $b): void
+    /** @param array<int, int> $parent */
+    private static function union(array &$parent, int $a, int $b): void
     {
         $parent[self::find($parent, $a)] = self::find($parent, $b);
     }

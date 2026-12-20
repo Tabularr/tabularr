@@ -45,6 +45,23 @@ final class EmbeddedTrackLineageTest extends TestCase
         self::assertSame([0 => 1, 1 => 0], EmbeddedTrackLineage::pair($before, $after));
     }
 
+    /** Two translations of one subtitle have one number of lines, and neither stands for the other while its own track is there. */
+    public function testATrackIsNotTakenForItsTranslationWithTheSameNumberOfLines(): void
+    {
+        $before = [
+            self::track(2, 'UTF-8', 'en', '', 612, 1426.6, '111'),
+            self::track(3, 'UTF-8', 'fr', '', 612, 1426.6, '222'),
+        ];
+        $changed = [
+            self::track(2, 'UTF-8', 'en', '', 615, 1426.6, '901'),
+            self::track(3, 'UTF-8', 'fr', '', 612, 1426.6, '902'),
+        ];
+        $removed = [self::track(2, 'UTF-8', 'fr', '', 612, 1426.6, '902')];
+
+        self::assertSame([0 => 0, 1 => 1], EmbeddedTrackLineage::pair($before, $changed));
+        self::assertSame([1 => 0], EmbeddedTrackLineage::pair($before, $removed));
+    }
+
     public function testTwoTracksWithTheSameContentPairInTheirOrder(): void
     {
         $before = [

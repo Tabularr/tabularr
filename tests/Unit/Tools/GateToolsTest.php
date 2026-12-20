@@ -53,15 +53,16 @@ final class GateToolsTest extends TestCase
     /**
      * The tests of the package-php group run a second time with each child under the Linux
      * package's PHP when the machine names it, and a machine that names none says so in the report,
-     * because a run that did not happen must not read as one that passed.
+     * because a run that did not happen must not read as one that passed. A test that only writes the
+     * attribute in a text is not of the group, because a run of it alone would find no test to run.
      */
     public function testThePackagePhpGroupRunsWhenTheMachineNamesThePackagesPhp(): void
     {
-        foreach (['tests/Unit/AFatalTest.php' => "#[Group(ChildPhp::GROUP)]\nfinal class AFatalTest {}", 'tests/Unit/PlainTest.php' => 'final class PlainTest {}'] as $path => $text) {
+        foreach (['tests/Unit/AFatalTest.php' => "#[Group(ChildPhp::GROUP)]\nfinal class AFatalTest {}", 'tests/Unit/PlainTest.php' => 'final class PlainTest {}', 'tests/Unit/AboutFatalTest.php' => 'final class AboutFatalTest { const string WRITES = "#[Group(ChildPhp::GROUP)]"; }'] as $path => $text) {
             @mkdir(dirname($this->tree . '/' . $path), 0o777, true);
             file_put_contents($this->tree . '/' . $path, $text);
         }
-        $files = ['tests/Unit/AFatalTest.php', 'tests/Unit/PlainTest.php'];
+        $files = ['tests/Unit/AFatalTest.php', 'tests/Unit/PlainTest.php', 'tests/Unit/AboutFatalTest.php'];
         $runtime = $this->tree . '/frankenphp-linux-x86_64';
         file_put_contents($runtime, '');
         $base = new \ReflectionProperty(\GateEnvironment::class, 'base');

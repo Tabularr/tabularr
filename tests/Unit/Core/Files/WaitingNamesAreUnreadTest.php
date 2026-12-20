@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Core\Files;
 
 use App\Config\Config;
+use App\Core\Files\FittedFileName;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Files\TempDirectoryNames;
 use App\Core\Files\TransferOptions;
@@ -102,6 +103,66 @@ final class WaitingNamesAreUnreadTest extends TestCase
 
         foreach ($names as $path) {
             self::assertUnread($path);
+        }
+    }
+
+    /**
+     * Names a person may give a file, among them one of 255 bytes in UTF-8 that mixes Arabic,
+     * Japanese, and emoji, whose characters take two, three, and four bytes.
+     *
+     * @return iterable<string, array{string}>
+     */
+    public static function namesOfEveryKind(): iterable
+    {
+        $mixed = '';
+        foreach (['مسلسل ', 'ドラマ ', '🎬🍿 '] as $index => $part) {
+            $mixed .= str_repeat($part, [10, 6, 4][$index]);
+        }
+        yield 'a name that starts with a dot' => ['.Hidden Show - S01E01.mkv'];
+        yield 'a name of several dots' => ['Show.2020.S01E01.1080p.WEB-DL.mkv'];
+        yield 'a name with no extension' => ['Show - S01E01'];
+        yield 'an extension in capitals' => ['Show - S01E01.MKV'];
+        yield 'a name that starts with an underscore' => ['_Show - S01E01.mkv'];
+        yield 'a name that starts with a dot and an underscore' => ['._Show - S01E01.mkv'];
+        yield 'a name of 255 bytes in three alphabets' => [mb_strcut($mixed . str_repeat('x', 255), 0, 251, 'UTF-8') . '.mkv'];
+        yield 'a name of 255 bytes with a long extension' => [str_repeat('é', 120) . '-Show.webm'];
+    }
+
+    /**
+     * Every name a task's output gets waits under a name no server lists, fits one file name with room
+     * for what a tool adds, keeps the source's extension as it is spelled, and is known as an output
+     * of the file it is made from, which the sweeps of leftover outputs read.
+     */
+    #[DataProvider('namesOfEveryKind')]
+    public function testAnOutputOfAFileOfAnyNameWaitsUnreadAndIsKnownAsItsOutput(string $name): void
+    {
+        $folder = $this->createTemporaryDirectory('waiting');
+        $source = $folder . '/' . $name;
+        file_put_contents($source, 'x');
+        $config = self::createStub(Config::class);
+        $config->method('fileSettingString')->willReturn('beside');
+        $provider = new OutputTempPathProvider(
+            $config,
+            new FakeTempFileRegistry([]),
+            new ResultHandler(FileTransferFactory::silentLogger()),
+            FileTransferFactory::silentLogger(),
+            FixedDirectoryWriteAccess::allWritable(),
+            FileTransferFactory::sameDevice(),
+            new FixedHeldOutputTemps([]),
+        );
+        $names = [$name, 'Another Show - S01E01.mkv', ...array_filter([pathinfo($name, PATHINFO_FILENAME) . 'x.mkv'], static fn(string $other): bool => strlen($other) <= 255)];
+
+        $first = basename($provider->forSource($source)->getValue());
+        $second = basename($provider->forSource($source)->getValue());
+
+        self::assertNotSame($first, $second, 'Two outputs of one file at once need two names.');
+        foreach ([$first, $second] as $waiting) {
+            self::assertUnread($waiting);
+            self::assertTrue(mb_check_encoding($waiting, 'UTF-8'), 'The name was cut inside a character.');
+            self::assertLessThanOrEqual(FittedFileName::MAX_LENGTH - TempDirectoryNames::SPARE_BYTES, strlen($waiting));
+            $extension = pathinfo($name, PATHINFO_EXTENSION);
+            self::assertMatchesRegularExpression('/\.[0-9a-f]{8}' . ($extension === '' ? '' : '\.' . preg_quote($extension, '/')) . '$/D', $waiting);
+            self::assertSame([$name], TempDirectoryNames::sourcesOfAppOutput($waiting, $names));
         }
     }
 

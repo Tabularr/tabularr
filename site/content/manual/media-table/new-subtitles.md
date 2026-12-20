@@ -167,7 +167,7 @@ A track says *Stops at* only when its lines really stop early and it should run 
 
 ## When the alerts are worked out
 
-Tabularr works out a subtitle's alerts in the background as soon as the subtitle is listed, whatever listed it, with the system task [Read New Subtitles](/manual/system-tasks/read-new-subtitles). So when you open the page, its rows already show their alerts, and the *Alerts* filter finds every subtitle by them. The task reads ten subtitles at a time, the newest first, and an open page draws each row again with its alerts as soon as the task has read it. It never runs while a library scan runs, so it never slows one.
+Tabularr works out a subtitle's alerts in the background as soon as the subtitle is listed, whatever listed it, with the system task [Read New Subtitles](/manual/system-tasks/read-new-subtitles). So when you open the page, its rows already show their alerts, and the *Alerts* filter finds every subtitle by them. The task reads ten subtitles at a time, the newest first, and an open page draws each row again with its alerts as soon as the task has read it. It never runs while a library scan runs, so it never slows one. On a server with little memory, such as 1 GB, it also waits while another task runs.
 
 A row the task has not reached yet, such as one of the thousands that *List Existing Subtitles* lists at once, says *Not read yet* for a moment when you show it, because the page then reads it itself, as it reads five rows at a time. Such a row is under *Not Read* in the *Alerts* filter until it is read.
 

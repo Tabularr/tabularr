@@ -77,6 +77,9 @@ final class CueTextTransformer
      * repair of text no correct subtitle holds under Repair Text Errors, and a rewrite into one
      * style under Restyle Punctuation and Capitals.
      *
+     * It reads the text and the run's options alone, so a text it left as it was comes through the
+     * same again, which {@see SrtLine} counts on.
+     *
      * @param SrtLine $line the cue being rewritten, for echo labeling only
      * @param string $text the cue's current text
      * @param SubFixerOptions $config
@@ -272,12 +275,15 @@ final class CueTextTransformer
         array &$rules,
         string $log = '',
     ): string {
-        $rewrites = [];
+        if (!self::runs($rule->reason(), $config)) {
+            return $text;
+        }
+        $origText = $text;
         foreach ($patterns as $pattern => $replacement) {
-            $rewrites[] = static fn(string $text): string => preg_replace($pattern, $replacement, $text) ?? $text;
+            $text = self::kept($text, preg_replace($pattern, $replacement, $text) ?? $text);
         }
 
-        return $this->applyRewrites($line, $text, $rewrites, $rule, $config, $rules, $log);
+        return $this->applied($line, $origText, $text, $rule, $rules, $log);
     }
 
     /**
@@ -305,18 +311,31 @@ final class CueTextTransformer
         }
         $origText = $text;
         foreach ($rewrites as $rewrite) {
-            $text = self::withoutNewDashRows($text, WordsBesideMarkup::keep($text, HalfWrittenTags::keep($text, BracketBalance::keep($text, $rewrite($text)))));
+            $text = self::kept($text, $rewrite($text));
         }
+
+        return $this->applied($line, $origText, $text, $rule, $rules, $log);
+    }
+
+    /** A rewrite's text, or the text before it where the rewrite broke what the guards of {@see applyRewrites()} keep. */
+    private static function kept(string $text, string $rewritten): string
+    {
+        return $rewritten === $text
+            ? $text
+            : self::withoutNewDashRows($text, WordsBesideMarkup::keep($text, HalfWrittenTags::keep($text, BracketBalance::keep($text, $rewritten))));
+    }
+
+    /**
+     * Records the rule and reports the change when the rule changed the text.
+     *
+     * @param array<string, true> $rules
+     */
+    private function applied(SrtLine $line, string $origText, string $text, FixRule $rule, array &$rules, string $log): string
+    {
         if ($text !== $origText) {
             $rules[$rule->value] = true;
+            $this->printer->printPregReplace($line, $origText, $text, basename(__FILE__) . ' (' . $rule->value . ')', $log);
         }
-        $this->printer->printPregReplace(
-            $line,
-            $origText,
-            $text,
-            basename(__FILE__) . ' (' . $rule->value . ')',
-            $log,
-        );
 
         return $text;
     }

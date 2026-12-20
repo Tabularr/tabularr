@@ -31,6 +31,9 @@ use App\Core\Utils\PathNormalizer;
  *  - `subtitleIds` and `subtitlePartIds` are set on a split only: the subtitle files of the source
  *    that went to the trash with it, and the subtitle files the split cut for the parts, which
  *    the split's event keeps so a Restore of the source can undo both.
+ *  - `leftFolder` is the folder the file was in, set when the file left it, and `newFolder` the
+ *    folder it is in now, set when that is another folder of a library. An open Media Table
+ *    reads them to find the folder rows whose files the change took or brought.
  */
 final readonly class MediaMutationFact
 {
@@ -46,6 +49,8 @@ final readonly class MediaMutationFact
         public array             $subtitleIds = [],
         public array             $subtitlePartIds = [],
         public ?int              $madeFromMediaFileId = null,
+        public ?string           $leftFolder = null,
+        public ?string           $newFolder = null,
     ) {}
 
     /**
@@ -54,7 +59,7 @@ final readonly class MediaMutationFact
      */
     public function madeFrom(?int $mediaFileId): self
     {
-        return new self($this->kind, $this->sourceMediaFileId, $this->newMediaFileIds, $this->subtitleIds, $this->subtitlePartIds, $mediaFileId !== null && $mediaFileId > 0 ? $mediaFileId : null);
+        return new self($this->kind, $this->sourceMediaFileId, $this->newMediaFileIds, $this->subtitleIds, $this->subtitlePartIds, $mediaFileId !== null && $mediaFileId > 0 ? $mediaFileId : null, $this->leftFolder, $this->newFolder);
     }
 
     /** Content rewritten in place. The row keeps its path and takes a fresh media_file id. */
@@ -70,9 +75,17 @@ final readonly class MediaMutationFact
     }
 
     /** File moved to a different directory within the library. */
-    public static function moved(int $sourceMediaFileId, int $newMediaFileId): self
+    public static function moved(int $sourceMediaFileId, int $newMediaFileId, ?string $leftFolder = null, ?string $newFolder = null): self
     {
-        return new self(MediaMutationKind::Moved, $sourceMediaFileId, [$newMediaFileId]);
+        return new self(MediaMutationKind::Moved, $sourceMediaFileId, [$newMediaFileId], leftFolder: $leftFolder, newFolder: $newFolder);
+    }
+
+    /**
+     * A file moved to a folder no library holds, so its row went and no row took its place.
+     */
+    public static function movedOutOfEveryLibrary(int $sourceMediaFileId, string $fromPath): self
+    {
+        return new self(MediaMutationKind::Moved, $sourceMediaFileId, [], leftFolder: self::folderOf($fromPath));
     }
 
     /** A file given a new path: renamed when it stays in its folder, and moved otherwise. */
@@ -80,19 +93,25 @@ final readonly class MediaMutationFact
     {
         return PathNormalizer::sameFolder($fromPath, $toPath)
             ? self::renamed($sourceMediaFileId, $newMediaFileId)
-            : self::moved($sourceMediaFileId, $newMediaFileId);
+            : self::moved($sourceMediaFileId, $newMediaFileId, self::folderOf($fromPath), self::folderOf($toPath));
+    }
+
+    /** The folder of a file as the library holds it in `media_files.directory`. */
+    private static function folderOf(string $path): string
+    {
+        return dirname(PathNormalizer::normalize($path));
     }
 
     /** Source file removed to trash, soft-deleted with no successor. */
-    public static function trashed(int $sourceMediaFileId): self
+    public static function trashed(int $sourceMediaFileId, ?string $fromPath = null): self
     {
-        return new self(MediaMutationKind::Trashed, $sourceMediaFileId, []);
+        return new self(MediaMutationKind::Trashed, $sourceMediaFileId, [], leftFolder: $fromPath === null ? null : self::folderOf($fromPath));
     }
 
     /** An auxiliary file the item absorbed was removed, such as an embedded subtitle. */
-    public static function auxConsumed(int $sourceMediaFileId): self
+    public static function auxConsumed(int $sourceMediaFileId, ?string $fromPath = null): self
     {
-        return new self(MediaMutationKind::AuxConsumed, $sourceMediaFileId, []);
+        return new self(MediaMutationKind::AuxConsumed, $sourceMediaFileId, [], leftFolder: $fromPath === null ? null : self::folderOf($fromPath));
     }
 
     /** A sidecar output added under the source's media identity, such as an extracted subtitle. */

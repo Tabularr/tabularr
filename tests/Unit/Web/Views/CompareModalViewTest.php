@@ -30,7 +30,7 @@ final class CompareModalViewTest extends TestCase
         self::assertMatchesRegularExpression('~<span class="compare-files__side"><span class="parts parts--inline"><span>Before</span> <span><span class="badge[^"]*">v1</span></span></span></span>\s*<span class="compare-files__name" title="Episode.en.srt" data-title-value><bdi>Episode.en.srt</bdi></span>\s*<span class="compare-files__meta"><span>In trash</span><span>71 KB</span><span>2026-11-01</span></span>~', $html);
         self::assertStringContainsString('<span>Current file</span><span>70 KB</span><span>Clean Subtitle Files</span><span>2026-11-03</span>', $html, 'The After names the task that made it.');
         self::assertStringContainsString('data-on-mount="diff-view.mount" data-diff-mount="subtitle-compare"', $html);
-        self::assertStringContainsString('<div class="compare-scroll">', $html);
+        self::assertStringContainsString('<div class="compare-scroll" data-list-scroll>', $html);
         self::assertStringContainsString('data-diff-scope="subtitle-compare" data-diff-key="1-2"', $html);
         self::assertStringContainsString('<del>l</del>', $html);
         self::assertStringContainsString('<ins>I</ins>', $html);

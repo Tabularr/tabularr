@@ -13,14 +13,12 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * The Status row that makes a memory clamp visible before a run dies of it.
+ * The Status row that says a server has less memory than Tabularr needs, before a run dies of it.
  *
- * The measured failure it answers is that the platform
- * lies: a 128 MiB cap killed the worker at 225 rows while `docker inspect` reported
- * `OOMKilled=false`, because the cgroup killed the exec'd child rather than PID 1. So the
- * two cases that matter are "fires where the ceiling really is low" and. Just as much.
- * "silent on every install where nothing is being lowered", since a health list that
- * reports healthy installs is a list nobody reads.
+ * It matters because the platform may not say so: a 128 MiB cap killed the worker at 225 rows while
+ * `docker inspect` reported `OOMKilled=false`, because the cgroup killed the child rather than PID 1.
+ * The row warns where the memory is too little and stays silent on every server with enough, because
+ * a health list that reports healthy servers is a list nobody reads.
  */
 final class MemoryCeilingHealthCheckTest extends TestCase
 {
@@ -42,76 +40,84 @@ final class MemoryCeilingHealthCheckTest extends TestCase
         }
     }
 
-    public function testReportsACgroupCeilingBelowWhatTasksNeed(): void
+    public function testAContainerLimitBelow1GbIsNamedWithTheAmountAndTheFix(): void
     {
-        $issues = $this->check(hostMb: 16384, cgroupBytes: 128 * 1048576)->issues();
+        $issues = $this->check(hostMb: 16384, cgroupBytes: 768 * 1048576)->issues();
 
         self::assertCount(1, $issues);
         self::assertSame(HealthSeverity::Warning, $issues[0]->severity);
-        self::assertStringContainsString('128.00 MB', $issues[0]->message);
-        self::assertStringContainsString('container or service is limited to', $issues[0]->message);
-        self::assertStringContainsString('Raise the memory limit where it is set', $issues[0]->message);
+        self::assertSame('Less memory than Tabularr needs', $issues[0]->title);
+        self::assertSame("Tabularr's container or service is limited to 768 MB of memory, and Tabularr needs at least 1 GB. Raise the memory limit where it is set.", $issues[0]->message);
     }
 
     /**
-     * A raise the reader can actually make is named; one they cannot is not. Telling
-     * someone with a 200 MB machine to raise their app's memory limit is advice with no
-     * field to type it into.
+     * A machine's own memory is something a person cannot raise in a field, so the row says what
+     * happens instead of asking for a raise.
      */
-    public function testASmallBareMetalMachineIsNotToldToRaiseAContainerLimit(): void
+    public function testASmallMachineIsToldWhatHappensAndNotToRaiseALimit(): void
     {
-        $issues = $this->check(hostMb: 200, cgroupBytes: null)->issues();
+        $issues = $this->check(hostMb: 768, cgroupBytes: null)->issues();
 
         self::assertCount(1, $issues);
-        self::assertStringContainsString('This machine has', $issues[0]->message);
-        self::assertStringNotContainsString('Raise the memory limit', $issues[0]->message);
+        self::assertSame('This machine has 768 MB of memory, and Tabularr needs at least 1 GB, so a library scan can run out of memory and fail.', $issues[0]->message);
+    }
+
+    /** The row holds the problem and its fix, and why a platform may not report the failure is in its help. */
+    public function testWhyThePlatformMayStaySilentIsInTheRowsHelp(): void
+    {
+        $issue = $this->check(hostMb: 768, cgroupBytes: null)->issues()[0];
+
+        self::assertStringNotContainsString('main process', $issue->message);
+        self::assertNotSame('', $issue->helpTitle);
+        self::assertStringContainsString('only for its own main process', implode(' ', $issue->help));
     }
 
     /** The ordinary install: there is room for everything, so the list says nothing. */
     public function testSilentWhenTheMachineHasRoomForWhatTasksNeed(): void
     {
         self::assertSame([], $this->check(hostMb: 16384, cgroupBytes: null)->issues());
-    }
-
-    /** Exactly the engine's minimum is enough. The row is about a shortfall, not a tie. */
-    public function testSilentWhenTheCeilingExactlyMeetsTheMinimum(): void
-    {
-        $ceiling = SettingsRegistry::TASK_WORKER_MEMORY_LIMIT_MIN_MB * 1048576;
-
-        self::assertSame([], $this->check(hostMb: 16384, cgroupBytes: $ceiling)->issues());
+        self::assertSame([], $this->check(hostMb: 2048, cgroupBytes: null)->issues());
     }
 
     /**
-     *  The measurement the threshold is drawn from: on the
-     * lab's 1,830-file subset a first full index FAILS under a 128 MiB container cap and
-     * COMPLETES under 256 MiB. The row has to fall on that line, or it is either a warning
-     * nobody needs or a silence where the run is about to die.
+     * A limit reads exactly what was set, so a limit of 1 GB is enough and one byte less is not.
+     * Measured on Debian 13 with 2 cores and no swap: with 512 MB a first scan of 2,000 videos failed,
+     * and under a service limit of 1 GB a scan, a move, and the Undo of 55,000 files finished with
+     * 42 MB left at the least.
      */
-    public function testTheRowFallsOnTheMeasuredLine(): void
+    public function testAContainerLimitWarnsBelowExactly1Gb(): void
     {
-        self::assertCount(1, $this->check(hostMb: 16384, cgroupBytes: 128 * 1048576)->issues());
-        self::assertSame([], $this->check(hostMb: 16384, cgroupBytes: 256 * 1048576)->issues());
-        self::assertSame([], $this->check(hostMb: 16384, cgroupBytes: 512 * 1048576)->issues());
         self::assertSame([], $this->check(hostMb: 16384, cgroupBytes: 1024 * 1048576)->issues());
+        self::assertCount(1, $this->check(hostMb: 16384, cgroupBytes: 1024 * 1048576 - 1)->issues());
+        self::assertCount(1, $this->check(hostMb: 16384, cgroupBytes: 960 * 1048576)->issues());
     }
 
-    /** Windows, or any host whose figures cannot be read: no claim rather than a guess. */
     /**
-     * The minimum is read in MEGABYTES and compared in bytes.
-     *
-     * The registry states the floor as MB and the ceiling arrives from cgroups as bytes,
-     * so the conversion is the whole comparison: one factor of 1,048,576 out in either
-     * direction turns the check into "every install is fine" or "every install is
-     * starved". One byte under the converted floor must warn, and the floor itself must
-     * not. The sibling case above pins the equal side.
+     * A machine of 1 GB reads a little less than its size, 960 MB on the lab guest, so its own memory
+     * warns only below 900 MB.
      */
-    public function testOneByteUnderTheConvertedMinimumWarns(): void
+    public function testAMachineOf1GbIsNotWarnedButOneBelow900MbIs(): void
     {
-        $wantedBytes = SettingsRegistry::TASK_WORKER_MEMORY_LIMIT_MIN_MB * 1048576;
+        self::assertSame([], $this->check(hostMb: 960, cgroupBytes: null)->issues());
+        self::assertSame([], $this->check(hostMb: 900, cgroupBytes: null)->issues());
+        self::assertCount(1, $this->check(hostMb: 899, cgroupBytes: null)->issues());
+    }
 
-        $issues = $this->check(hostMb: 8192, cgroupBytes: $wantedBytes - 1)->issues();
+    /** A limit above what the machine has limits nothing, so the machine's own memory is what the row names. */
+    public function testALimitAboveTheMachinesMemoryIsTheMachinesCase(): void
+    {
+        $issues = $this->check(hostMb: 768, cgroupBytes: 2048 * 1048576)->issues();
 
         self::assertCount(1, $issues);
+        self::assertStringStartsWith('This machine has 768 MB', $issues[0]->message);
+        self::assertSame([], $this->check(hostMb: 960, cgroupBytes: 2048 * 1048576)->issues());
+    }
+
+    /** The worker's own smallest memory limit is another figure, which the row does not follow. */
+    public function testTheRowsThresholdIsNotTheWorkersFloor(): void
+    {
+        self::assertSame(256, SettingsRegistry::TASK_WORKER_MEMORY_LIMIT_MIN_MB);
+        self::assertCount(1, $this->check(hostMb: 16384, cgroupBytes: 512 * 1048576)->issues());
     }
 
     public function testSilentWhenTheCeilingCannotBeDetermined(): void

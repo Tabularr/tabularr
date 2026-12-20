@@ -423,7 +423,7 @@ final class ProviderMatchControllerTest extends TestCase
 
         self::assertSame(1, preg_match('~<div class="pm-view-head" id="review-matches-head"[^>]*>~', $body, $island));
         $tag = $island[0] ?? '';
-        self::assertStringContainsString('hx-trigger="' . AppDestination::ReviewMatches->countEvents() . ', ' . TopbarPagesNotifier::TRIGGER . '"', $tag, 'The count refreshes on every event the top bar count does, and on a switch saved in another tab, as the top bar does.');
+        self::assertStringContainsString('hx-trigger="' . AppDestination::ReviewMatches->countEvents() . ', ' . TopbarPagesNotifier::TRIGGER . ', live-updates-opened from:body"', $tag, 'The count refreshes on every event the top bar count does, on a switch saved in another tab, as the top bar does, and once when the page reconnects.');
         self::assertStringContainsString('hx-get="/partials/metadata-matches/refresh?view=missing-thetvdb&amp;page_size=10"', $tag);
         self::assertStringContainsString('hx-select="#review-matches-head" hx-select-oob="#review-matches-found,#review-matches-groups,#review-matches-kinds,#review-matches-pager"', $tag, 'Only the heading with its count and line, the line of what a search finds, the groups, the kinds of title with their counts, and the pager are taken, never the rows.');
         self::assertStringContainsString('<p class="pm-view-sub" id="review-matches-view-sub">', $body);

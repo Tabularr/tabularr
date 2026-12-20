@@ -512,7 +512,9 @@ open page, still runs during a scan. The worker asks before each video, so an ex
 started when the scan began finishes first.
 - It runs beside every other task: `TaskRegistry::keysBesideEveryTask()` keeps it out of the
   count that `tasks.max_parallel_workers` caps, so it neither takes a worker from a task a
-  person started nor waits for one.
+  person started nor waits for one. On a server whose memory holds too few runs it waits for the
+  others instead, and ends between two files when another starts, see TASK_ENGINE.md "Background
+  tasks on a server with little memory".
 - A run a person starts on chosen files or folders reads those whatever the setting says, does
   not stop for a scan, and tries again a file whose detailed read failed before.
 - A detailed read that fails keeps what the fast read found. When the failure is the file's own,

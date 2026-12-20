@@ -6,7 +6,7 @@ import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest
 import {installActionDelegation} from 'app/actions';
 import {mountVideoPlayer} from 'app/player-mount';
 import {decideVideoPlayback} from 'app/playback-consent';
-import {releaseDetached, showVideo, syncFixPlayer, useEditedAss, useSubtitles} from 'app/subtitle-step-player';
+import {carryVideo, releaseDetached, showVideo, syncFixPlayer, useEditedAss, useSubtitles} from 'app/subtitle-step-player';
 import {forgetAudioPicks} from 'app/subtitle-audio';
 
 vi.mock('app/player-mount', () => ({mountVideoPlayer: vi.fn()}));
@@ -19,16 +19,24 @@ function drawPanel() {
     return /** @type {HTMLElement} */ (document.getElementById('subtitle-manager'));
 }
 
+/** Draws the panel of another video in its place, with a still frame. @param {HTMLElement} root @param {number} videoId */
+function replaceHost(root, videoId) {
+    const host = /** @type {HTMLElement} */ (root.querySelector('[data-step-player]')?.cloneNode(false));
+    Object.assign(host.dataset, {videoId: String(videoId), stepPoster: ''});
+    root.querySelector('[data-step-player]')?.replaceWith(host);
+    return host;
+}
+
 /** Lets the mount's fetches and decisions settle. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('the optional video of step 2', () => {
     beforeAll(() => installActionDelegation());
-    /** @type {{destroy: ReturnType<typeof vi.fn>, seek: ReturnType<typeof vi.fn>, play: ReturnType<typeof vi.fn>, setSubtitles: ReturnType<typeof vi.fn>, video: {pause: ReturnType<typeof vi.fn>}}} */
+    /** @type {{destroy: ReturnType<typeof vi.fn>, seek: ReturnType<typeof vi.fn>, play: ReturnType<typeof vi.fn>, setSubtitles: ReturnType<typeof vi.fn>, video: EventTarget & {pause: ReturnType<typeof vi.fn>}}} */
     let player;
 
     beforeEach(() => {
-        player = {destroy: vi.fn(), seek: vi.fn(), play: vi.fn(), setSubtitles: vi.fn().mockResolvedValue(undefined), video: {pause: vi.fn()}};
+        player = {destroy: vi.fn(), seek: vi.fn(), play: vi.fn(), setSubtitles: vi.fn().mockResolvedValue(undefined), video: Object.assign(new EventTarget(), {pause: vi.fn()})};
         vi.mocked(mountVideoPlayer).mockReturnValue(/** @type {any} */ (player));
         vi.mocked(decideVideoPlayback).mockResolvedValue(/** @type {any} */ ({outcome: 'play', canDirectPlay: true, videoCodecParam: '', audioIndex: 0}));
         vi.stubGlobal('fetch', vi.fn((url) => Promise.resolve(String(url).includes('source-file')
@@ -169,6 +177,47 @@ describe('the optional video of step 2', () => {
         showVideo(root, true);
         expect(host.hidden).toBe(false);
         expect(mountVideoPlayer).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes on in the video that took the place of the one it shows, also where a panel keeps a still frame', async () => {
+        Object.assign(player, {isPlaying: () => true});
+        player.video = Object.assign(new EventTarget(), {pause: vi.fn(), currentTime: 41.5, playbackRate: 1.5, volume: 0.4, muted: true});
+        const root = drawPanel();
+        showVideo(root, true);
+        await settle();
+        await settle();
+
+        carryVideo(root, {12: 13});
+        let host = replaceHost(root, 13);
+        showVideo(root, true);
+        // The second replacement comes before the player of the first one is there.
+        carryVideo(root, {13: 14});
+        host = replaceHost(root, 14);
+        showVideo(root, true);
+        await settle();
+        await settle();
+
+        expect(host.hidden).toBe(false);
+        const mounted = vi.mocked(mountVideoPlayer).mock.calls.map((call) => call[1]);
+        expect(mounted.map((options) => options.mediaFileId)).toEqual([12, 14]);
+        expect(mounted[1]).toMatchObject({startSeconds: 41.5, autoplay: true});
+        const video = /** @type {any} */ (player.video);
+        video.playbackRate = 1;
+        video.dispatchEvent(new Event('loadeddata'));
+        expect([video.volume, video.muted, video.playbackRate]).toEqual([0.4, true, 1.5]);
+    });
+
+    it('plays the file the library names now, which is not the one the page drew where that one was replaced', async () => {
+        vi.stubGlobal('fetch', vi.fn((url) => Promise.resolve(String(url).includes('source-file')
+            ? new Response('1\n00:00:04,200 --> 00:00:05,000\nCue\n')
+            : new Response('{"data":{"media_file_id":19}}'))));
+        const root = drawPanel();
+
+        showVideo(root, true);
+        await settle();
+        await settle();
+
+        expect(vi.mocked(mountVideoPlayer).mock.calls[0][1]).toMatchObject({mediaFileId: 19, serveUrl: '/ui/files/19/serve'});
     });
 
     it('shows the sentence the subtitle route answers for a file too large to read, in place of the video', async () => {

@@ -34,7 +34,7 @@ final class TaskConflictTest extends TestCase
                 $queue->expects($this->never())->method('claimQueuedJob');
                 $queue->expects($this->never())->method('claimQueuedJobWithPathLocks');
                 $logger = self::createStub(LoggerInterface::class);
-                $gate = new QueuedJobGate($queue, $registry, self::createStub(Config::class), new ResultHandler($logger), $logger, self::createStub(\App\Library\Libraries\LibraryRepository::class));
+                $gate = new QueuedJobGate($queue, $registry, self::createStub(Config::class), new ResultHandler($logger), $logger, self::createStub(\App\Library\Libraries\LibraryRepository::class), new \Tests\Support\Tasks\FixedBackgroundRoom());
 
                 self::assertNull($gate->claimNextEligible([$waiting], 99), $waiting . ' waits for ' . $running);
             }

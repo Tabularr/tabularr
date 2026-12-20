@@ -15,6 +15,7 @@ use App\Library\Artwork\PosterSavesOwed;
 use App\Library\Artwork\TitleAgeRepository;
 use App\Library\Artwork\TitlePosterSaver;
 use App\Tasks\Execution\AfterStartupLauncher;
+use App\Tasks\Execution\BackgroundTaskRoom;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\ActiveLibraryScans;
 use App\Tasks\Jobs\TaskJobRepository;
@@ -25,7 +26,8 @@ use Override;
  * fetched has a poster that is not saved, and saves nothing itself.
  *
  * Every {@see TICK_SECONDS} seconds it looks for the titles {@see PosterSavesOwed} names. It starts
- * nothing while a library scan or a run of the task is unfinished, and nothing when no such title
+ * nothing while a library scan or a run of the task is unfinished, nothing while
+ * {@see BackgroundTaskRoom} has no memory for a run, and nothing when no such title
  * has a poster that can be saved, so a scan that found nothing new puts no row on the Tasks page.
  * That is so when every poster is saved, and also when the artwork cache has no free room and none
  * of the titles is one of the newest, whose posters alone are saved then. It looks up
@@ -99,6 +101,7 @@ final class SavePostersDuty implements BackgroundDuty
         private readonly TitleAgeRepository $ages,
         private readonly ArtworkCacheStore $cache,
         private readonly ActiveLibraryScans $scans,
+        private readonly BackgroundTaskRoom $room,
         private readonly AfterStartupLauncher $launcher,
         private readonly TaskRegistry $taskRegistry,
         private readonly TaskJobRepository $jobs,
@@ -135,6 +138,13 @@ final class SavePostersDuty implements BackgroundDuty
             return Result::noOp();
         }
         $taskKey = $this->taskRegistry->keyFor(SavePostersSystemTask::class);
+        if ($owed !== null && $this->room->isWaiting($taskKey)) {
+            // The last run may have ended for another one, so the next waits for nothing but the memory.
+            $this->launchedFor = null;
+            if (!$this->room->mayStart($taskKey)) {
+                return Result::noOp();
+            }
+        }
         $run = $this->isHeldByAScan() ? null : $this->hasUnfinishedRun($taskKey);
         if ($run === null || ($owed === null && $run !== $this->runWaits)) {
             // A scan or a run may change what is saved, so a look it interrupts starts over.
@@ -174,6 +184,9 @@ final class SavePostersDuty implements BackgroundDuty
     /** @return Result<null> */
     private function launch(string $taskKey, bool $forAPerson): Result
     {
+        if (!$this->room->mayStart($taskKey)) {
+            return Result::noOp();
+        }
         $owedNow = implode("\n", $this->paths);
         $this->wait = $owedNow === $this->launchedFor ? min(self::LONGEST_WAIT_SECONDS, $this->wait * 2) : self::FIRST_WAIT_SECONDS;
         $this->launchedFor = $owedNow;

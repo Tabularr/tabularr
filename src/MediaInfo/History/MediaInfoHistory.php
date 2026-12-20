@@ -15,11 +15,12 @@ use App\Core\Utils\NameMark;
  * Keeps the MediaInfo of a version a successor replaced, for `history.mediainfo_retention_days`.
  *
  * It is called where a version gets a successor: a task's replacement, a scan that saw a file
- * change at its path, a restore that retires the live version, a media manager upgrade that
- * replaced a task output, and an upload that overwrote a file. Each call comes before
+ * change at its path, a scan that found a file gone and another video of its media item in its
+ * place, as after an upgrade by a media manager, a restore that retires the live version, a media
+ * manager upgrade that replaced a task output, and an upload that overwrote a file. Each call comes before
  * {@see \App\Library\Cleanup\RegenerableFileDataCleaner} deletes the version's `mediainfo_*`
- * rows, because those rows are what it copies. A missing file, a duplicate row and a removed
- * library path have no successor, so they keep nothing.
+ * rows, because those rows are what it copies. A missing file with no other video in its place, a
+ * duplicate row and a removed library path have no successor, so they keep nothing.
  */
 class MediaInfoHistory
 {

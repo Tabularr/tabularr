@@ -55,6 +55,7 @@ use App\Web\Repositories\MediaTitleCommandsRepository;
 use App\Web\Repositories\TitleCastRepository;
 use App\Web\Repositories\TitleDetailsRepository;
 use App\Web\Services\EpisodeMatchingPlaces;
+use App\Web\Services\Files\CurrentFile;
 use App\Web\Services\MediaDetailTextLists;
 use App\Web\Services\MediaTableService;
 use App\Web\Services\MetadataChoicePanels;
@@ -96,6 +97,7 @@ class MediaDetailController
         private readonly MetadataChoicePanels $metadataChoicePanels,
         private readonly AlbumArtistTextRepository $albumArtistTexts,
         private readonly EpisodeMatchingPlaces $episodeMatching,
+        private readonly CurrentFile $currentFile,
     ) {}
 
     public function titleDetailFromMediaFileId(Request $request): Response
@@ -106,6 +108,15 @@ class MediaDetailController
         }
 
         $detailResult = $this->mediaTableService->fetchDetail($mediaFileId)->log($this->resultHandler, __METHOD__);
+        // A page opened before a run or a media manager replaced the file shows the version that took
+        // its place, which is looked for only when the file shown is no longer live.
+        if ($detailResult->isSuccess() && Cast::toString($detailResult->getValue()['deleted_at'] ?? '') !== '') {
+            $now = $this->currentFile->idOf($mediaFileId);
+            if ($now !== $mediaFileId) {
+                $mediaFileId = $now;
+                $detailResult = $this->mediaTableService->fetchDetail($mediaFileId)->log($this->resultHandler, __METHOD__);
+            }
+        }
         if ($detailResult->isFailure()) {
             return $this->detailErrorResponse($request, ReaderMessage::of($detailResult), self::failureStatus($detailResult));
         }

@@ -114,8 +114,8 @@
     overflow-wrap: anywhere;
 }
 
-.compare-scroll > .diff-view > .diff-view__row:last-child,
-.compare-scroll > .diff-view > .diff-view__fold:last-child {
+.compare-scroll > .diff-view .diff-view__row:last-child,
+.compare-scroll > .diff-view .diff-view__fold:last-child {
     border-bottom: 0;
 }
 

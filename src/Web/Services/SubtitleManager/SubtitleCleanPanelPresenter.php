@@ -26,7 +26,7 @@ use App\Web\Services\Subtitles\SubtitlePreviewState;
  * found, which `app/subtitle-diff` remembers.
  *
  * @phpstan-import-type StepOptionsView from SubtitleStepOptions
- * @phpstan-type RowResult array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}
+ * @phpstan-type RowResult array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int, text?: string}|null}
  * @phpstan-type CleanPanel array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, resetChoices: bool, mercureUrl: string, skipped: string, playerKind: string, diff: CueDiff|null, options: StepOptionsView, videoId: int, result: RowResult|null}
  */
 final readonly class SubtitleCleanPanelPresenter
@@ -107,7 +107,7 @@ final readonly class SubtitleCleanPanelPresenter
         if ($preview->state !== SubtitlePreviewState::Ready) {
             return null;
         }
-        $fingerprint = $preview->fingerprint === null ? null : ['size' => $preview->fingerprint->size, 'mtime' => $preview->fingerprint->mtime];
+        $fingerprint = $preview->fingerprint?->toPage();
         if ($diff === null) {
             return ['chips' => [['text' => 'Skipped', 'kind' => 'muted']], 'changed' => false, 'fingerprint' => $fingerprint];
         }

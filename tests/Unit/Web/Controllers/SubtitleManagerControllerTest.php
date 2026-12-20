@@ -831,6 +831,7 @@ final class SubtitleManagerControllerTest extends TestCase
             $strip ?? self::createStub(\App\Web\Services\NewSubtitleStrip::class),
             $this->labelCues($this->externalOnlyPreviewReader($this->treeRoot . '/embedded-text'), $this->treeRoot),
             self::createStub(\App\Tasks\Execution\EditorAdjustment::class),
+            new \App\Web\Services\SubtitleManager\SubtitleEditFit($this->stepTextReader($this->externalOnlyPreviewReader($this->treeRoot . '/embedded-text'), $this->treeRoot), new \App\Web\Services\SubtitleManager\SubtitleStepPresenter(new \App\Core\Utils\LanguageUtils(), new \App\Web\ValueCatalogs\LanguageCatalog(new \App\Core\Utils\LanguageUtils()))),
         );
     }
 

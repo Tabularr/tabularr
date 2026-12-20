@@ -67,7 +67,7 @@ final class SubtitleConvertPreviewerTest extends TestCase
         self::assertNull($preview->cleaned, 'Convert Subtitle Files does not clean.');
         self::assertSame($this->direct(self::ASS_WITH_AD, $path, 'srt'), $preview->afterText());
         self::assertSame(self::ASS_WITH_AD, $preview->sourceText);
-        self::assertEquals(new SourceFingerprint((int) filesize($path), (int) filemtime($path)), $preview->fingerprint);
+        self::assertTrue($preview->fingerprint?->equals(new SourceFingerprint((int) filesize($path), (int) filemtime($path))) ?? false);
     }
 
     public function testAnSrtFileConvertsToAssInTheRunsStyle(): void

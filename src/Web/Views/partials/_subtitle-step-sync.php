@@ -13,6 +13,7 @@ use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\FileIcon;
+use App\Web\Presenters\LongList;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\Spinner;
 use App\Web\Presenters\ValueTitle;
@@ -44,6 +45,7 @@ $speedCombo = ViewEscape::jsonAttribute([
     'value' => $panel['speed'],
     'className' => 'sm-sync-speed-combo',
 ]);
+$long = count($panel['rows']) > LongList::SYNC_ROWS;
 $removed = count(array_filter($panel['rows'], static fn(array $row): bool => $row['removed']));
 ?>
 <div class="sm-act-head sm-act-head--video">
@@ -84,7 +86,7 @@ $removed = count(array_filter($panel['rows'], static fn(array $row): bool => $ro
                 <script nonce="<?= $nonce ?>" type="application/json" data-sync-after><?= ViewEscape::jsonElement($panel['after']) ?></script>
             <?php endif; ?>
         <?php endif; ?>
-        <div class="sm-step-scroll sm-sync-scroll sm-vl-cues">
+        <div class="sm-step-scroll sm-sync-scroll sm-vl-cues" data-list-scroll>
             <?php if ($panel['state'] === 'pending'): ?>
                 <?= EmptyState::open(small: true, attributes: ['role' => 'status', 'data-step-pending' => true, 'data-video-id' => (string) $panel['videoId'], 'data-mercure-url' => $panel['mercureUrl']]) ?>
                     <?= Spinner::html() ?>
@@ -97,7 +99,7 @@ $removed = count(array_filter($panel['rows'], static fn(array $row): bool => $ro
                 <?= EmptyState::open(small: true, tag: 'p') ?>The subtitle has no cues.<?= EmptyState::close('p') ?>
             <?php else: ?>
                 <table class="data-table data-table--sm data-table--sticky data-table--top data-table--hover sm-sync-cues" data-sync-cues>
-                    <thead>
+                    <thead data-list-head>
                         <tr>
                             <th scope="col" class="data-table__num">#</th>
                             <th scope="col" class="data-table__num">Start</th>
@@ -107,11 +109,12 @@ $removed = count(array_filter($panel['rows'], static fn(array $row): bool => $ro
                             <th scope="col">Text</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody<?= $long ? ' data-long-body' : '' ?>>
+                        <?php if ($long): ?></tbody><script nonce="<?= ViewEscape::escape(Cast::toString($cspNonce ?? '')) ?>" type="text/plain" data-long-list="<?= (int) LongList::SYNC_ROWS ?>" data-text="<?= ViewEscape::escape('.sm-sync-text') ?>" data-wide="<?= ViewEscape::escape(implode(' ', LongList::widest(array_map(static fn(array $row): array => [(string) $row['n'], $row['start'], $row['end'], $row['removed'] ? 'Removed' : $row['newStart'], $row['newEnd'], ...LongList::longestLine($row['lines'])], $panel['rows'])))) ?>"><?php LongList::begin(); ?><?php endif; ?>
                         <?php foreach ($panel['rows'] as $row): ?>
-<tr class="sm-sync-row<?= $row['removed'] ? ' is-removed' : '' ?>" data-start="<?= (int) $row['startMs'] ?>" data-end="<?= (int) $row['endMs'] ?>" data-action="subtitles.sync-seek"><td class="data-table__num"><?= (int) $row['n'] ?></td><td class="data-table__num"><span class="sm-sync-was"><?= ViewEscape::escape($row['start']) ?></span></td><td class="data-table__num"><span class="sm-sync-was"><?= ViewEscape::escape($row['end']) ?></span></td><td class="data-table__num"><span class="sm-sync-new" data-sync-new="start"><?= ViewEscape::escape($row['removed'] ? 'Removed' : $row['newStart']) ?></span></td><td class="data-table__num"><span class="sm-sync-new" data-sync-new="end"><?= ViewEscape::escape($row['removed'] ? '' : $row['newEnd']) ?></span></td><td class="sm-sync-text <?= ViewEscape::escape($row['class']) ?>"><?php foreach ($row['lines'] as $line): ?><span class="sm-sync-line" dir="auto"><?= ViewEscape::escape($line) ?></span><?php endforeach; ?></td></tr>
+<tr class="sm-sync-row<?= $row['removed'] ? ' is-removed' : '' ?>" data-start="<?= (int) $row['startMs'] ?>" data-end="<?= (int) $row['endMs'] ?>" data-action="subtitles.sync-seek"<?= $long ? ' data-size="' . ViewEscape::escape(LongList::size($row['lines'])) . '"' : '' ?>><td class="data-table__num"><?= (int) $row['n'] ?></td><td class="data-table__num"><span class="sm-sync-was"><?= ViewEscape::escape($row['start']) ?></span></td><td class="data-table__num"><span class="sm-sync-was"><?= ViewEscape::escape($row['end']) ?></span></td><td class="data-table__num"><span class="sm-sync-new" data-sync-new="start"><?= ViewEscape::escape($row['removed'] ? 'Removed' : $row['newStart']) ?></span></td><td class="data-table__num"><span class="sm-sync-new" data-sync-new="end"><?= ViewEscape::escape($row['removed'] ? '' : $row['newEnd']) ?></span></td><td class="sm-sync-text <?= ViewEscape::escape($row['class']) ?>"><?php foreach ($row['lines'] as $line): ?><span class="sm-sync-line" dir="auto"><?= ViewEscape::escape($line) ?></span><?php endforeach; ?></td></tr><?= $long ? LongList::END : '' ?>
                         <?php endforeach; ?>
-                    </tbody>
+                    <?php if ($long): ?><?php LongList::end(); ?></script><?php else: ?></tbody><?php endif; ?>
                 </table>
             <?php endif; ?>
         </div>

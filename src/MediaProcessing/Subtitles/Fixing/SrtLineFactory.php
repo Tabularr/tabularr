@@ -19,6 +19,7 @@ class SrtLineFactory
         private readonly SubFixerTextTools  $utils,
         private readonly CueAnalyzer        $analyzer,
         private readonly CueTextTransformer $transformer,
+        private readonly FixRecordPool      $records = new FixRecordPool(),
     ) {}
 
     /**
@@ -61,6 +62,7 @@ class SrtLineFactory
             start: $start,
             end: $end,
             text: $text,
+            records: $this->records,
         );
     }
 }

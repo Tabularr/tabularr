@@ -96,7 +96,7 @@ $releases = $view->releases;
                     <li>The Docker image carries them.</li>
                 </ul>
                 Each package's install report names a tool that is missing and the command that adds it.</td></tr>
-            <tr><td>Memory</td><td>At least 256 MB for Tabularr itself, and 512 MB or 1 GB is comfortable.</td></tr>
+            <tr><td>Memory</td><td>At least 1 GB of memory. 2 GB is comfortable.</td></tr>
             <tr><td>Connections</td><td>Optional. Sonarr, Radarr, Lidarr, Bazarr, Plex, Jellyfin, and Emby each connect on their own. <a href="/guides/connections/sonarr-radarr-and-lidarr#versions-it-works-with">Tested with</a> Sonarr 4 and 5, Radarr 6 and 7, and Lidarr 3, and <a href="/guides/connections/bazarr#what-each-release-runs-on">with</a> Bazarr 1.5.4 and 1.6.2.</td></tr>
         </table>
         <div class="links">

@@ -17,7 +17,7 @@ vi.mock('app/json-request', () => ({requestJson: vi.fn()}));
 vi.mock('app/media-grid', () => ({getMediaGrid: () => grid, onMediaGrid: () => () => {}}));
 
 const {requestJson} = await import('app/json-request');
-const {noteFolderTaskJobProgress, renderFolderTaskTotals, runsWithoutFiles, trackFolderTaskJob, trackedJobs} = await import('app/folder-task-totals');
+const {noteFolderTaskJobProgress, renderFolderTaskTotals, runShowsFolderTotals, runsWithoutFiles, trackFolderTaskJob, trackedJobs} = await import('app/folder-task-totals');
 
 /** A grid holding two folder rows of the folder view, or tree rows when the view is "tree". */
 function table(view = 'folder', paths = ['/media/Show/Season 01', '/media/Show/Season 02']) {
@@ -193,6 +193,23 @@ describe('folder task totals', () => {
         expect(trackedJobs.has('8')).toBe(false);
     });
 
+    it('says whether the folders show how far a run is, which they do from its first file until it ends', async () => {
+        table();
+        expect(runShowsFolderTotals(46)).toBe(false);
+        requestJson.mockResolvedValue(answer({'/media/Show/Season 01': {total: 3, finished: 1, failed: 0}}));
+        trackFolderTaskJob('46');
+        expect(runShowsFolderTotals(46)).toBe(true);
+        await settle();
+        expect(runShowsFolderTotals('46')).toBe(true);
+        trackFolderTaskJob('46', {active: false});
+        expect(runShowsFolderTotals(46)).toBe(false);
+
+        requestJson.mockResolvedValue(answer({}, {too_large: true}));
+        trackFolderTaskJob('47');
+        await settle();
+        expect(runShowsFolderTotals(47)).toBe(false);
+    });
+
     it('stops asking for a run too large to total', async () => {
         table();
         requestJson.mockResolvedValue(answer({}, {too_large: true}));
@@ -215,6 +232,25 @@ describe('folder task totals', () => {
         await vi.advanceTimersByTimeAsync(2000);
         expect(requestJson).toHaveBeenCalledTimes(2);
         expect(requestJson.mock.calls[1][1].json.folders).toEqual(['/media/Show/Season 01', '/media/Show/Specials']);
+    });
+
+    it('asks again for a folder that left with the run and came back after it ended', async () => {
+        table();
+        requestJson.mockResolvedValueOnce(answer({'/media/Show/Season 01': {total: 5, finished: 0, failed: 0}}));
+        trackFolderTaskJob('7');
+        await settle();
+
+        table('folder', ['/media/Show/Season 02']);
+        requestJson.mockResolvedValueOnce(answer({}, {active: false}));
+        noteFolderTaskJobProgress('7', {active: false});
+        await vi.advanceTimersByTimeAsync(2000);
+
+        table();
+        requestJson.mockResolvedValueOnce(answer({'/media/Show/Season 01': {total: 5, finished: 5, failed: 0}}, {active: false}));
+        renderFolderTaskTotals();
+        expect(badge('/media/Show/Season 01')).toBeNull();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(badge('/media/Show/Season 01')?.textContent).toContain('5 of 5');
     });
 
     it('shows the newest run that holds a folder', async () => {

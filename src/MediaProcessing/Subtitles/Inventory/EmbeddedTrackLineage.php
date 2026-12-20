@@ -12,14 +12,16 @@ use App\MediaInfo\Models\MediaInfoText;
  * through a remux.
  *
  * A remux writes new track UIDs, and Edit Tracks may rename, relabel, and reorder the tracks, so
- * the pairing reads in four rounds, each among the tracks the earlier rounds left:
+ * the pairing reads in five rounds, each among the tracks the earlier rounds left:
  *
  * 1. A UID both versions hold, because a muxer that kept it kept the track.
- * 2. The same content, which is the same format, the same number of lines, and a duration within
- *    a second, preferring the same language, then the same title, then the nearest place.
+ * 2. The same content in the same language, which is the same format, the same number of lines, and
+ *    a duration within a second, preferring the same title, then the nearest place.
  * 3. The same name, which is the same format, language, title, and forced flag, because a
  *    cleaning that removes lines changes the count and keeps the name.
- * 4. The same language at the same place among the subtitle tracks, when nothing known differs,
+ * 4. The same content in another language, because Edit Tracks may relabel a track. It comes after the
+ *    name, because two translations of one subtitle often have the same number of lines.
+ * 5. The same language at the same place among the subtitle tracks, when nothing known differs,
  *    because a conversion to MP4 writes another format with no line count.
  *
  * Two durations are compared only when both tracks hold a line count, because a muxer that
@@ -53,8 +55,9 @@ final class EmbeddedTrackLineage
         $taken = [];
         $rounds = [
             static fn(MediaInfoText $old, MediaInfoText $new): ?int => self::sameUid($old, $new) ? 0 : null,
-            static fn(MediaInfoText $old, MediaInfoText $new): ?int => self::sameContent($old, $new) ? self::likeness($old, $new) : null,
+            static fn(MediaInfoText $old, MediaInfoText $new): ?int => self::sameContent($old, $new) && self::language($old) === self::language($new) ? (self::title($old) === self::title($new) ? 0 : 1) : null,
             static fn(MediaInfoText $old, MediaInfoText $new): ?int => self::sameName($old, $new) ? 0 : null,
+            static fn(MediaInfoText $old, MediaInfoText $new): ?int => self::sameContent($old, $new) ? 0 : null,
         ];
         foreach ($rounds as $round) {
             foreach (array_keys($beforePlaces) as $from) {
@@ -150,16 +153,6 @@ final class EmbeddedTrackLineage
         return self::format($old) === self::format($new)
             && $old->elementCount !== null && $old->elementCount > 0 && $old->elementCount === $new->elementCount
             && self::durationsFit($old, $new);
-    }
-
-    /** 0 for the same language and title, 1 for the same language, and 2 for neither. */
-    private static function likeness(MediaInfoText $old, MediaInfoText $new): int
-    {
-        if (self::language($old) !== self::language($new)) {
-            return 2;
-        }
-
-        return self::title($old) === self::title($new) ? 0 : 1;
     }
 
     private static function sameName(MediaInfoText $old, MediaInfoText $new): bool

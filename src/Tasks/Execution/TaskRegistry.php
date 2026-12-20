@@ -349,6 +349,9 @@ class TaskRegistry implements TaskLabels
      * the update wait for it. Save Posters starts by itself after a scan, fetches one poster at a
      * time, and can take hours after the first scan of a large library.
      *
+     * On a server whose memory holds too few runs, they wait for the runs at work and end between
+     * two files for one that starts, which {@see BackgroundTaskRoom} decides.
+     *
      * @return list<string>
      */
     public function keysBesideEveryTask(): array

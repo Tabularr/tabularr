@@ -30,6 +30,7 @@ use App\Library\Cleanup\RegenerableFileDataCleaner;
 use App\Library\Cleanup\TrashFolder;
 use App\Library\Cleanup\TrashPathProvider;
 use App\Library\Files\DeleteReason;
+use App\Library\Files\LiveFileFinder;
 use App\Library\Files\MediaFileEventRepository;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
@@ -81,13 +82,6 @@ class FileRestoreService
     /** `media_file_events.kind` written when a version is put back. */
     public const string EVENT_RESTORED = 'restored';
 
-    /**
-     * The replacement hops followed when looking for a version's live successor. It guards
-     * against a cycle rather than bounding a real lineage: the event log is append-only and
-     * does not loop, and an unbounded walk here would hang a request.
-     */
-    private const int MAX_LINEAGE_HOPS = 64;
-
     public function __construct(
         private readonly MediaFileRepository        $mediaFileRepository,
         private readonly MediaFileLifecycleRepository $mediaFileLifecycleRepository,
@@ -109,6 +103,7 @@ class FileRestoreService
         private readonly EdgeHashReader             $edgeHashReader,
         private readonly RestoredNfoFiles           $restoredNfoFiles,
         private readonly WaitingOutputs             $waitingOutputs,
+        private readonly LiveFileFinder             $liveFiles,
         private readonly ?SubtitleChecks            $subtitleChecks = null,
     ) {}
 
@@ -679,7 +674,7 @@ class FileRestoreService
                 // A part replaced outside Tabularr, as a media manager replaces an episode with a
                 // better release, has no event to its successor, only the new row of its path.
                 if ($successor->getValue() === null && $part->deletedReason === DeleteReason::CHANGED) {
-                    $successor = $this->newestRowAtPathOf($part, $version->id);
+                    $successor = $this->liveFiles->newestRowAtPathOf($part, $version->id);
                     if ($successor->isFailure()) {
                         return $successor;
                     }
@@ -784,97 +779,13 @@ class FileRestoreService
     }
 
     /**
-     * The live file standing in this version's place, or null.
-     *
-     * It walks `media_file_events` forward one replacement hop at a time until it reaches a
-     * row that is still live. That log is durable and outlives the per-run task history.
-     * Restoring v1 while v3 is live therefore displaces v3 rather than v2, which is what
-     * restoring an old node of the timeline means.
-     *
-     * The hop budget guards against a cycle. The log is append-only and does not loop, an
-     * infinite walk here would hang a request, and no real lineage is that long.
-     *
-     * A row the database did not answer about is a failure, because reading it as no successor
-     * would put the version back over a live file without moving that file aside.
+     * The live file standing in this version's place, or null, as {@see LiveFileFinder} finds it.
      *
      * @return Result<MediaFile|null>
      */
     public function liveSuccessorOf(MediaFile $version): Result
     {
-        $currentId = $version->id;
-
-        for ($hop = 0; $hop < self::MAX_LINEAGE_HOPS; $hop++) {
-            $replacement = $this->mediaFileEventRepository->findForwardReplacement($currentId);
-            if ($replacement->isFailure()) {
-                return $replacement;
-            }
-            $nextId = $replacement->getValue();
-            if ($nextId === null || $nextId === $version->id) {
-                return self::successor(null);
-            }
-
-            $nextRead = $this->mediaFileRepository->findFileById($nextId);
-            if ($nextRead->isFailure()) {
-                return $nextRead;
-            }
-            $next = $nextRead->getValue();
-            if ($next === null) {
-                return self::successor(null);
-            }
-            if ($next->deletedAt === null) {
-                return self::successor($next);
-            }
-            if ($next->deletedReason === DeleteReason::CHANGED) {
-                $newestRead = $this->newestRowAtPathOf($next, $version->id);
-                if ($newestRead->isFailure()) {
-                    return $newestRead;
-                }
-                $newest = $newestRead->getValue();
-                if ($newest === null || $newest->deletedAt === null) {
-                    return self::successor($newest);
-                }
-                $nextId = $newest->id;
-            }
-
-            $currentId = $nextId;
-        }
-
-        $this->logger->warning(sprintf(
-            'Gave up walking the lineage of media_file_id=%d after %s hops.',
-            $version->id,
-            CountFormatter::format(self::MAX_LINEAGE_HOPS),
-        ), LogCategory::forClass(self::class));
-
-        return self::successor(null);
-    }
-
-    /**
-     * The newest row of the path a changed file had, or null when that is the changed row itself
-     * or `$versionId`. A scan that reads a file as changed closes its row and gives the path a new
-     * one, and writes no event between them, so the path is the only link from the old row to the
-     * new one. A row the database did not answer about is a failure.
-     *
-     * @return Result<MediaFile|null>
-     */
-    private function newestRowAtPathOf(MediaFile $changed, int $versionId): Result
-    {
-        $identity = $this->mediaFileRepository->findMediaFileIdentityByPath($changed->filePath);
-        if ($identity->isFailure()) {
-            return $identity;
-        }
-        $newestRead = $this->mediaFileRepository->findFileById($identity->getValue()['id'] ?? 0);
-        if ($newestRead->isFailure()) {
-            return $newestRead;
-        }
-        $newest = $newestRead->getValue();
-
-        return self::successor($newest === null || $newest->id === $changed->id || $newest->id === $versionId ? null : $newest);
-    }
-
-    /** @return Result<MediaFile|null> */
-    private static function successor(?MediaFile $file): Result
-    {
-        return Result::successWithNullableObject($file, MediaFile::class, '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return $this->liveFiles->replacementOf($version);
     }
 
     /**
