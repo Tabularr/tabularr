@@ -383,43 +383,42 @@ class MediaIdentityPurgeRepository
     }
 
     /**
-     * The titles of the given items that have a folder and hold no file row at all, which a scan
-     * counts among the items its relinks left, for its closing sentence.
+     * The titles among these that have a folder and hold no file row at all, which a scan counts among
+     * the titles its files left, for its closing sentence.
      *
      * It is {@see collectTitleIdsWithoutFileRows()} narrowed to the titles a run touched, because
      * a standing count of the library would be said by every scan, and what is worth saying is
      * what this run did. Remove Empty Titles takes the same titles.
      *
-     * @param list<int> $itemIds
+     * @param list<int> $titleIds
      * @return Result<list<int>>
      */
-    public function collectTitleIdsWithoutFileRowsOfItems(array $itemIds): Result
+    public function collectTitleIdsWithoutFileRowsAmong(array $titleIds): Result
     {
-        $titleIds = [];
-        foreach (array_chunk(array_values(array_unique($itemIds)), 500) as $chunk) {
+        $bare = [];
+        foreach (array_chunk(array_values(array_unique($titleIds)), 500) as $chunk) {
             $in = SqlBoundValues::of($chunk, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
             /* sql-identifier: a run of named placeholders */
             $fetchResult = $this->sqliteStatementRunner->fetchColumnList(
-                "SELECT DISTINCT mt.id FROM media_items it
-                   JOIN media_titles mt ON mt.id = it.media_title_id
-                  WHERE it.id IN (" . $in->sql . ")
+                'SELECT mt.id FROM media_titles mt
+                  WHERE mt.id IN (' . $in->sql . ")
                     AND mt.title_path <> '' AND mt.merged_into_id IS NULL
                     AND NOT EXISTS (SELECT 1 FROM media_items mi
                                       JOIN media_files mf ON mf.media_item_id = mi.id
                                      WHERE mi.media_title_id = mt.id)",
                 $in->bindings,
-                'collectTitleIdsWithoutFileRowsOfItems',
+                'collectTitleIdsWithoutFileRowsAmong',
                 LogCategory::forClass(self::class),
             );
             if ($fetchResult->isFailure()) {
                 return $fetchResult;
             }
             foreach ($fetchResult->getValue() as $titleId) {
-                $titleIds[] = RowCast::int($titleId);
+                $bare[] = RowCast::int($titleId);
             }
         }
 
-        return Result::successWithArray(array_values(array_unique($titleIds)));
+        return Result::successWithArray($bare);
     }
 
     /**

@@ -536,7 +536,7 @@ class MediaFileRepository
     public function findLiveFileCandidatesByEdgeHashAndSize(string $edgeHashBinary, int $fileSize): Result
     {
         $fetchResult = $this->sqliteStatementRunner->fetchAll(
-            'SELECT mf.id AS media_file_id, mf.file_path, mf.media_item_id, mf.edge_hash, mi.media_title_id, mt.title_path
+            'SELECT mf.id AS media_file_id, mf.file_path, mf.file_mtime, mf.media_item_id, mf.edge_hash, mi.media_title_id, mt.title_path
              FROM media_files mf
              INNER JOIN media_items mi ON mi.id = mf.media_item_id
              INNER JOIN media_titles mt ON mt.id = mi.media_title_id
@@ -552,6 +552,29 @@ class MediaFileRepository
         }
 
         return Result::successWithArray($this->logCandidates($fetchResult->getValue(), 'Edge hash'));
+    }
+
+    /**
+     * The newest row of these bytes that a scan closed because another file was at its path, or null. The
+     * file of such a row was renamed or moved, or is gone, and the scan that finds its bytes at another
+     * path knows which, see {@see \App\Library\Scanner\FileChangeClassifier}.
+     * `idx_media_files_edge_replaced` holds these rows alone.
+     *
+     * @return Result<array<string, mixed>|null>
+     */
+    public function findReplacedFileByEdgeHashAndSize(string $edgeHashBinary, int $fileSize): Result
+    {
+        return $this->sqliteStatementRunner->fetchOne(
+            "SELECT mf.id AS media_file_id, mf.file_path, mf.media_item_id, mf.edge_hash, mi.media_title_id, mt.title_path
+             FROM media_files mf INDEXED BY idx_media_files_edge_replaced
+             INNER JOIN media_items mi ON mi.id = mf.media_item_id
+             INNER JOIN media_titles mt ON mt.id = mi.media_title_id
+             WHERE mf.deleted_reason = 'changed' AND mf.edge_hash = :edge_hash AND mf.file_size = :file_size
+             ORDER BY mf.id DESC",
+            [':edge_hash' => [$edgeHashBinary, SQLITE3_BLOB], ':file_size' => [$fileSize, SQLITE3_INTEGER]],
+            'findReplacedFileByEdgeHashAndSize',
+            LogCategory::forClass(self::class),
+        );
     }
 
     /**

@@ -305,7 +305,7 @@ final class JellyfinFamilyNotifyClientTest extends TestCase
     }
 
     /**
-     * A movie's folder, or a title's folder that is new or gone, which is also another library's own
+     * A movie's folder, or a title's folder that is new, which is also another library's own
      * folder, is reached through each whole library it lies in, the one over that folder and the one
      * that holds it. A library's own folder that a title left is no title's folder, so it stands for
      * its own libraries alone.
@@ -325,6 +325,20 @@ final class JellyfinFamilyNotifyClientTest extends TestCase
             ['path' => '/srv/films/Heat', 'type' => MediaServerUpdateType::Modified, 'held' => 'movie', 'title' => '/srv/films/Heat'],
         ], MediaServerSender::FollowUpRead);
         self::assertSame([[], ["library\0/srv/films/Heat", "library\0/srv", "library\0/srv/films"]], [$movie->now, array_keys($movie->atRunEnd)]);
+
+        $new = $client->requests($this->connection('emby'), 'http://emby', [
+            ['path' => '/srv/films/Heat', 'type' => MediaServerUpdateType::Created, 'arrived' => true, 'title' => '/srv/films/Heat'],
+        ], MediaServerSender::FollowUpRead);
+        self::assertSame([[], ["library\0/srv/films/Heat", "library\0/srv", "library\0/srv/films"]], [$new->now, array_keys($new->atRunEnd)]);
+
+        // The library scan of a gone folder that another library holds would have Jellyfin read that
+        // library whole a second time, so it goes to the libraries that hold the folder alone (824 3).
+        foreach (['jellyfin', 'emby'] as $type) {
+            $gone = $client->requests($this->connection($type), 'http://server', [
+                ['path' => '/srv/films/Heat', 'type' => MediaServerUpdateType::Deleted, 'gone' => true, 'title' => '/srv/films/Heat'],
+            ], MediaServerSender::Deletion);
+            self::assertSame([[], ["library\0/srv", "library\0/srv/films"]], [$gone->now, array_keys($gone->atRunEnd)], $type);
+        }
 
         $left = $client->requests($this->connection('jellyfin'), 'http://jf', [
             ['path' => '/srv/films', 'type' => MediaServerUpdateType::Deleted, 'left' => [['from' => '/srv/films/Old', 'to' => ['/srv/films/New']]]],

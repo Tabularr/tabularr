@@ -739,15 +739,14 @@ makes history and self-healing (a returning file reconnects to the *same* item I
   `TitleMergeRepository::deleteMadeIdentity()`.
 - Resolve identity rather than recreating it. A new file goes through
   `MediaItemIdentityResolver::resolveItemIdForEntries()`, which finds the title by `title_path`
-  and the episodes by season and episode number, and gives a video its line through
-  `MediaIdentityRepository::lineForEntries()` or `lineForTitle()`. Those continue the line of the
-  file it renamed or replaced, or else a line of the same episodes whose file is gone, and start a
-  new line otherwise, so a writer that knows the file is new, such as a split's part, a merge's
-  counterpart, or a renumber onto an episode another file holds, calls `newLineForEntries()` or
-  `newLineForTitle()`. A side file gets a line of its own through `lineForSideFile()`, which names
-  the line of the video it is named after in `video_item_id`, and a side file a task adds gets one
-  through `lineForAddedSideFile()`. No writer puts a side file on a video's line, and no writer finds
-  a line by its episodes alone, because that would put a second copy on the first copy's line.
+  and the episodes by season and episode number. Every file gets its line from
+  `MediaIdentityRepository::lineOf()`, and no writer finds a line by its episodes alone, because that
+  would put a second copy on the first copy's line. A writer that knows which row the file had passes
+  its ID, so the file's own line goes along to its new place. A writer that knows the file starts a
+  line, such as a split's part, says so. The rule otherwise continues a line of the same place whose
+  file is gone, and starts a new line where there is none. A side file gets a line of its own the same
+  way, which names the line of the video it is named after in `video_item_id`, and no writer puts a
+  side file on a video's line.
 - An episode, a track, a film, or an extra is the identity, and a `media_items` row is the line of
   versions of one physical file that holds it, so two copies of an episode are two items with the
   same links, and a subtitle is a line of its own beside its video's. `kind` says what the file is,

@@ -34,6 +34,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Files\FakeSameFileOnDisk;
+use Tests\Support\Tasks\StoredRuns;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -59,7 +60,7 @@ final class FolderLockTest extends TestCase
         $this->db->exec("CREATE TABLE jobs (
             id INTEGER PRIMARY KEY AUTOINCREMENT, task_key TEXT NOT NULL,
             status TEXT NOT NULL DEFAULT 'queued', percent INTEGER NOT NULL DEFAULT 0,
-            target_paths_json TEXT, trigger_source TEXT NOT NULL DEFAULT 'manual', origin TEXT NOT NULL DEFAULT '',
+            target_count INTEGER NOT NULL DEFAULT 0, trigger_source TEXT NOT NULL DEFAULT 'manual', origin TEXT NOT NULL DEFAULT '',
             writer_handover INTEGER NOT NULL DEFAULT 0, not_before TEXT, target_summary TEXT, reviewed_at TEXT, review_source TEXT, retry_of_job_id INTEGER, real_run_of_job_id INTEGER, current_media_file_id INTEGER,
             schedule_id INTEGER,
             latest_log_line TEXT, error_message TEXT, failure_cause TEXT,
@@ -73,12 +74,13 @@ final class FolderLockTest extends TestCase
             result_matched INTEGER NOT NULL DEFAULT 0,
             result_would_change INTEGER NOT NULL DEFAULT 0,
             deadline_clock INTEGER, deadline_reason TEXT,
-            options_json TEXT NOT NULL DEFAULT '{}', options_version INTEGER NOT NULL DEFAULT 0, plan_json TEXT, result_columns_json TEXT, result_snapshot_json TEXT, worker_pid INTEGER, worker_start_mark TEXT NOT NULL DEFAULT '',
+            options_json TEXT NOT NULL DEFAULT '{}', options_version INTEGER NOT NULL DEFAULT 0, has_plan INTEGER NOT NULL DEFAULT 0, result_columns_json TEXT, result_snapshot_json TEXT, worker_pid INTEGER, worker_start_mark TEXT NOT NULL DEFAULT '',
             launcher_pid INTEGER NOT NULL DEFAULT 0, launcher_start_mark TEXT NOT NULL DEFAULT '', launch_retries INTEGER NOT NULL DEFAULT 0, report_unit TEXT NOT NULL DEFAULT 'file', unit_counts_json TEXT, message_is_failure_count INTEGER NOT NULL DEFAULT 0,
             cancel_requested_at TEXT, canceled_at TEXT,
             queued_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, started_at TEXT, finished_at TEXT,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )");
+        StoredRuns::open($this->db);
         // The folders waiting scans owe, which every read of a job's target paths names.
         foreach (\App\Core\Database\Schema\CurrentSchema::owedWorkStatements() as $statement) {
             $this->db->exec($statement);
@@ -484,7 +486,8 @@ final class FolderLockTest extends TestCase
      */
     private function job(int $id, string $task, string $status, array $paths, int $pid = 0, bool $dry = false, array $options = []): void
     {
-        $stmt = $this->db->prepare('INSERT INTO jobs (id, task_key, status, target_paths_json, worker_pid, options_json) VALUES (:id, :task, :status, :paths, :pid, :options)');
+        StoredRuns::open($this->db);
+        $stmt = $this->db->prepare('INSERT INTO stored_runs (id, task_key, status, target_paths_json, worker_pid, options_json) VALUES (:id, :task, :status, :paths, :pid, :options)');
         self::assertNotFalse($stmt);
         $stmt->bindValue(':id', $id, SQLITE3_INTEGER);
         $stmt->bindValue(':task', TaskKeys::of($task), SQLITE3_TEXT);

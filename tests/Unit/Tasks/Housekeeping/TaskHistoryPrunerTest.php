@@ -20,6 +20,7 @@ use App\Tasks\Housekeeping\TaskHistoryPruner;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 use Tests\Support\AssertsResults;
+use Tests\Support\Tasks\StoredRuns;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -59,7 +60,7 @@ final class TaskHistoryPrunerTest extends TestCase
         $this->db->exec("CREATE TABLE IF NOT EXISTS jobs (
             id INTEGER PRIMARY KEY AUTOINCREMENT, task_key TEXT NOT NULL,
             status TEXT NOT NULL DEFAULT 'queued', percent INTEGER NOT NULL DEFAULT 0,
-            target_paths_json TEXT, trigger_source TEXT NOT NULL DEFAULT 'manual', origin TEXT NOT NULL DEFAULT '',
+            target_count INTEGER NOT NULL DEFAULT 0, has_plan INTEGER NOT NULL DEFAULT 0, trigger_source TEXT NOT NULL DEFAULT 'manual', origin TEXT NOT NULL DEFAULT '',
             writer_handover INTEGER NOT NULL DEFAULT 0, not_before TEXT, target_summary TEXT, reviewed_at TEXT, review_source TEXT, retry_of_job_id INTEGER, real_run_of_job_id INTEGER, current_media_file_id INTEGER,
             latest_log_line TEXT, error_message TEXT,
             result_total INTEGER NOT NULL DEFAULT 0, result_processed INTEGER NOT NULL DEFAULT 0,
@@ -69,6 +70,7 @@ final class TaskHistoryPrunerTest extends TestCase
             queued_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, started_at TEXT, finished_at TEXT,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )");
+        StoredRuns::open($this->db);
     }
 
     protected function tearDown(): void

@@ -43,6 +43,7 @@ use Tests\Support\AssertsResults;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Tasks\RecordingTaskLogRepository;
 use Tests\Support\Tasks\StoppedRunLogs;
+use Tests\Support\Tasks\StoredRuns;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -95,19 +96,20 @@ final class TaskJobOrphanReconcileTest extends TestCase
         $this->db->exec("CREATE TABLE IF NOT EXISTS jobs (
             id INTEGER PRIMARY KEY AUTOINCREMENT, task_key TEXT NOT NULL,
             status TEXT NOT NULL DEFAULT 'queued', percent INTEGER NOT NULL DEFAULT 0,
-            target_paths_json TEXT, trigger_source TEXT NOT NULL DEFAULT 'manual', origin TEXT NOT NULL DEFAULT '',
+            target_count INTEGER NOT NULL DEFAULT 0, trigger_source TEXT NOT NULL DEFAULT 'manual', origin TEXT NOT NULL DEFAULT '',
             writer_handover INTEGER NOT NULL DEFAULT 0, not_before TEXT, target_summary TEXT, reviewed_at TEXT, review_source TEXT, retry_of_job_id INTEGER, real_run_of_job_id INTEGER, current_media_file_id INTEGER,
             schedule_id INTEGER, latest_log_line TEXT, error_message TEXT, failure_cause TEXT,
             result_total INTEGER NOT NULL DEFAULT 0, result_processed INTEGER NOT NULL DEFAULT 0,
             result_succeeded INTEGER NOT NULL DEFAULT 0, result_failed INTEGER NOT NULL DEFAULT 0,
             result_skipped INTEGER NOT NULL DEFAULT 0, result_deferred INTEGER NOT NULL DEFAULT 0, result_completed INTEGER NOT NULL DEFAULT 0,
             result_found INTEGER NOT NULL DEFAULT 0,
-            options_json TEXT NOT NULL DEFAULT '{}', plan_json TEXT, result_columns_json TEXT, result_snapshot_json TEXT,
+            options_json TEXT NOT NULL DEFAULT '{}', has_plan INTEGER NOT NULL DEFAULT 0, result_columns_json TEXT, result_snapshot_json TEXT,
             worker_pid INTEGER, worker_start_mark TEXT NOT NULL DEFAULT '', cancel_requested_at TEXT, canceled_at TEXT,
             launcher_pid INTEGER NOT NULL DEFAULT 0, launcher_start_mark TEXT NOT NULL DEFAULT '', launch_retries INTEGER NOT NULL DEFAULT 0, report_unit TEXT NOT NULL DEFAULT 'file', unit_counts_json TEXT, message_is_failure_count INTEGER NOT NULL DEFAULT 0, progress_stages_json TEXT,
             queued_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, started_at TEXT, finished_at TEXT, deadline_clock INTEGER,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )");
+        StoredRuns::open($this->db);
         $this->db->exec("CREATE TABLE IF NOT EXISTS job_path_locks (
             path TEXT NOT NULL PRIMARY KEY, job_id INTEGER NOT NULL,
             worker_pid INTEGER NOT NULL DEFAULT 0,

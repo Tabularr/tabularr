@@ -22,6 +22,7 @@ use App\Tasks\Jobs\TaskQueueRepository;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Tasks\StoredRuns;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /** Job queries and writes preserve limits, filters, lock conflicts, and stored metadata. */
@@ -101,7 +102,8 @@ final class TaskJobMutationTest extends TestCase
 
     public function testSearchTrimsTheNeedleAndMatchesInsidePathsAndTaskLabels(): void
     {
-        $this->db->exec("INSERT INTO jobs (id, task_key, target_paths_json) VALUES
+        StoredRuns::open($this->db);
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, target_paths_json) VALUES
             (1, 'scan', '[\"/films/prefixNeedlesuffix.mkv\"]'),
             (2, 'named-task', '[\"/other.mkv\"]'), (3, 'other', '[\"/unrelated.mkv\"]')");
         $matches = $this->jobs->listJobs(search: ' Needle ', matchingTaskKeys: ['named-task']);
@@ -146,7 +148,8 @@ final class TaskJobMutationTest extends TestCase
 
     public function testPathQueriesPreserveBindingsAndSkipDifferentPlans(): void
     {
-        $this->db->exec("INSERT INTO jobs (id, task_key, status, target_paths_json, plan_json) VALUES
+        StoredRuns::open($this->db);
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, plan_json) VALUES
             (1, 'scan', 'running', '[\"/media/show\"]', '{}'),
             (2, 'scan', 'queued', '[\"/media/show\"]', '{\"mode\":1}'),
             (3, 'scan', 'queued', '[\"/media/show\"]', '{\"mode\":2}')");

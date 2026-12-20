@@ -21,7 +21,6 @@ use App\Library\Files\MediaFileEventRepository;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Files\MediaWriteTransaction;
-use App\Library\Identity\FilmExtraKeyFollower;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Scanner\EdgeHashReader;
 use App\Library\Services\LiveFileRegistrar;
@@ -83,7 +82,6 @@ final class OutputIdentityChainIntegrationTest extends TestCase
             $this->regenerableCleaner(),
             new ResultHandler(self::createStub(LoggerInterface::class)),
             self::createStub(EdgeHashReader::class),
-            self::createStub(FilmExtraKeyFollower::class),
             self::createStub(LiveFileRegistrar::class),
             self::createStub(TitlePathResolver::class),
             new \Tests\Support\MediaInfo\RecordingMediaInfoHistory(),

@@ -8,6 +8,7 @@ use App\Config\Cli\RunOptions;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\Tasks\System\HeldFolderScans;
 use App\Tasks\User\Rename\MediaManagerRenameLauncher;
 
 /**
@@ -24,6 +25,7 @@ class GroupCompletionTrackerFactory
         private readonly RunOptions               $runOptions,
         private readonly MediaManagerRenameLauncher $renameLauncher,
         private readonly ResultHandler            $resultHandler,
+        private readonly HeldFolderScans          $heldFolders,
     ) {}
 
     public function create(): GroupCompletionTracker
@@ -34,6 +36,7 @@ class GroupCompletionTrackerFactory
             $this->runOptions,
             $this->renameLauncher,
             $this->resultHandler,
+            $this->heldFolders,
         );
     }
 }

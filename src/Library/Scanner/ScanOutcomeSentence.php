@@ -127,6 +127,7 @@ final class ScanOutcomeSentence
             // and say what became of the new copies.
             self::mediaInfoGoneClause($stats),
             // Files still being written are no failure either, and say which scan reads them.
+            self::leftFoldersClause($stats),
             self::stillWrittenClause($stats),
             // Albums with no media manager match yet are a gap the run leaves, with its fix.
             self::unplacedAlbumsClause($stats),
@@ -840,6 +841,33 @@ final class ScanOutcomeSentence
             $stats->wereMediaInfoGoneRewalked()
                 ? 'this scan indexed what replaced ' . ($gone === 1 ? 'it' : 'them')
                 : 'the next scan indexes what replaced ' . ($gone === 1 ? 'it' : 'them'),
+        );
+    }
+
+    /**
+     * The folders a running run takes files from or puts files into, which the scan left as they were
+     * and for which Tabularr queues a scan once the run is done with them.
+     */
+    private static function leftFoldersClause(ScanStats $stats): ?string
+    {
+        $left = $stats->getLeftFolders();
+        $folders = count(array_merge(...array_values($left)));
+        if ($folders === 0) {
+            return null;
+        }
+        $runs = [];
+        foreach ($left as $jobId => $named) {
+            $runs[] = 'task #' . $jobId . ' (' . (string) reset($named) . ')';
+        }
+
+        return sprintf(
+            '%s as %s, because %s %s moving files there; Tabularr scans %s once %s.',
+            CountFormatter::withNoun($folders, 'folder was left', 'folders were left'),
+            $folders === 1 ? 'it was' : 'they were',
+            ListWords::joined($runs),
+            count($runs) === 1 ? 'was' : 'were',
+            $folders === 1 ? 'it' : 'them',
+            count($runs) === 1 ? 'that task has ended' : 'those tasks have ended',
         );
     }
 

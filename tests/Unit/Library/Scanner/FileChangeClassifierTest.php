@@ -63,6 +63,9 @@ final class FileChangeClassifierTest extends TestCase
     private int $size;
     private int $mtime;
 
+    /** @var Result<array<string, mixed>|null> The row a replaced file of the same bytes had. */
+    private Result $replaced;
+
     /** @var MediaFileRepository&MockObject */
     private MediaFileRepository $repo;
     /** @var MediaFileLifecycleRepository&MockObject */
@@ -91,7 +94,9 @@ final class FileChangeClassifierTest extends TestCase
         $this->size = (int) filesize($this->file);
         $this->mtime = (int) filemtime($this->file);
 
+        $this->replaced = Result::success();
         $this->repo = $this->createMock(MediaFileRepository::class);
+        $this->repo->method('findReplacedFileByEdgeHashAndSize')->willReturnCallback(fn(): Result => $this->replaced);
         $this->lifecycleRepo = $this->createMock(MediaFileLifecycleRepository::class);
         $this->hash = Result::successWithString(self::HASH);
         $this->edgeHash = self::createStub(EdgeHashProcessor::class);
@@ -235,6 +240,7 @@ final class FileChangeClassifierTest extends TestCase
     #[DataProvider('replacementsInPlace')]
     public function testAFileAnEventNamedIsReadForANewVersionOfTheSameSizeAndTime(bool $named, string $storedHash, FileClass $expected): void
     {
+        $this->repo->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([]));
         $builder = new LiveFileSnapshotBuilder();
         $builder->add($this->file, 7, $this->size, $this->mtime, $this->tempDir);
         $this->repo->method('findLiveFileByPath')->willReturn(FileRowLookup::found(['media_file_id' => 7, 'file_path' => $this->file]));
@@ -284,6 +290,7 @@ final class FileChangeClassifierTest extends TestCase
     /** A file that changes while its hash is read is the changed file it would have been. */
     public function testAFileThatChangesWhileItsHashIsReadClassifiesAsChanged(): void
     {
+        $this->repo->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([]));
         $this->repo->method('findLiveFileByPath')->willReturn(FileRowLookup::found([
             'media_file_id' => 7,
             'file_path'     => $this->file,
@@ -343,6 +350,7 @@ final class FileChangeClassifierTest extends TestCase
     /** A file that changes while its relinked row's hash is read is a changed file. */
     public function testARelinkedFileThatChangesWhileItsHashIsReadClassifiesAsChanged(): void
     {
+        $this->repo->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([]));
         $this->repo->method('hasLiveExactPathSizeMtime')->willReturn(false);
         $this->repo->method('findLiveFileByPath')->willReturn(FileRowLookup::found([
             'media_file_id' => 7,
@@ -534,6 +542,7 @@ final class FileChangeClassifierTest extends TestCase
 
     public function testASoftDeletedFileMatchedByEdgeHashClassifiesAsRestored(): void
     {
+        $this->repo->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([]));
         $this->repo->method('findLiveFileByPath')->willReturn(FileRowLookup::found(null));
         $this->repo->method('hasLiveExactPathSizeMtime')->willReturn(false);
         $this->hash = Result::successWithString('edgehashvalue');
@@ -571,6 +580,7 @@ final class FileChangeClassifierTest extends TestCase
      */
     public function testASamePathChangedStatsRowClassifiesAsChanged(): void
     {
+        $this->repo->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([]));
         $this->repo->method('hasLiveExactPathSizeMtime')->willReturn(false);
         $this->repo->method('findLiveFileByPath')->willReturn(FileRowLookup::found([
             'media_file_id' => 7,
@@ -667,7 +677,7 @@ final class FileChangeClassifierTest extends TestCase
         $this->lifecycleRepo->method('tryRestoreDeletedFile')->willReturn(Result::success());
         // The "old" path physically exists, so the move cannot be trusted.
         $stillThere = $this->tempDir . '/still-here.mkv';
-        file_put_contents($stillThere, 'present');
+        file_put_contents($stillThere, str_repeat('x', 2048));
 
         try {
             $this->repo->method('hasLiveExactPathSizeMtime')->willReturn(false);
@@ -684,6 +694,65 @@ final class FileChangeClassifierTest extends TestCase
         } finally {
             unlink($stillThere);
         }
+    }
+
+    /**
+     * The path of the old row still opens, though another file is there now, so the file moved. The same
+     * poster lies beside many titles, so a side file is told by its bytes only inside its own title.
+     */
+    #[DataProvider('filesWhoseOldPathHoldsAnother')]
+    public function testAFileWhoseOldPathHoldsAnotherFileWasRenamed(string $name, string $titleOfRow, FileClass $expected): void
+    {
+        $this->lifecycleRepo->method('tryRestoreDeletedFile')->willReturn(Result::success());
+        $scanned = $this->tempDir . '/' . $name;
+        file_put_contents($scanned, str_repeat('x', 2048));
+        $old = $this->tempDir . '/Old ' . $name;
+        file_put_contents($old, 'another file');
+        $this->repo->method('findLiveFileByPath')->willReturn(FileRowLookup::found(null));
+        $this->repo->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([[
+            'media_file_id' => 15,
+            'edge_hash'     => self::HASH,
+            'file_path'     => $old,
+            'title_path'    => $titleOfRow === 'own' ? $this->tempDir : '/another title',
+        ]]));
+
+        self::assertSame($expected, $this->classifier()->classify($scanned)->class);
+    }
+
+    /** @return iterable<string, array{string, string, FileClass}> */
+    public static function filesWhoseOldPathHoldsAnother(): iterable
+    {
+        yield 'a video of another title' => ['S01E02.mkv', 'other', FileClass::Renamed];
+        yield 'a subtitle of its own title' => ['S01E02.srt', 'own', FileClass::Renamed];
+        yield 'a subtitle of another title' => ['S01E02.srt', 'other', FileClass::New];
+    }
+
+    /** The scan met another file at the old path first and closed the row, and its file is found by its bytes. */
+    public function testAFileThatWasReplacedAtItsPathIsFollowedToItsNewOne(): void
+    {
+        $this->lifecycleRepo->method('tryRestoreDeletedFile')->willReturn(Result::success());
+        $this->repo->method('findLiveFileByPath')->willReturn(FileRowLookup::found(null));
+        $this->repo->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([]));
+        $this->replaced = Result::successWithArray(['media_file_id' => 15, 'edge_hash' => self::HASH, 'file_path' => $this->tempDir . '/S01E09.mkv', 'title_path' => $this->tempDir]);
+
+        $classification = $this->classifier()->classify($this->file);
+
+        self::assertSame(FileClass::Renamed, $classification->class);
+        self::assertTrue($classification->matchedLive['replaced'] ?? false);
+    }
+
+    /** Two files swapped their names, so the live row at the path is the other one's, and the file's own row comes along. */
+    public function testAChangedFileNamesTheRowItsBytesCameFrom(): void
+    {
+        $this->repo->method('findLiveFileByPath')->willReturn(FileRowLookup::found(['media_file_id' => 3, 'file_path' => $this->file, 'file_size' => 9, 'file_mtime' => 1]));
+        $this->repo->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([[
+            'media_file_id' => 15, 'edge_hash' => self::HASH, 'file_path' => $this->tempDir . '/S01E09.mkv', 'title_path' => $this->tempDir,
+        ]]));
+
+        $classification = $this->classifier()->classify($this->file);
+
+        self::assertSame(FileClass::Changed, $classification->class);
+        self::assertSame([3, 15], [$classification->matchedLive['media_file_id'] ?? null, $classification->cameFrom['media_file_id'] ?? null]);
     }
 
     /**
@@ -911,7 +980,7 @@ final class FileChangeClassifierTest extends TestCase
     {
         $this->lifecycleRepo->method('tryRestoreDeletedFile')->willReturn(Result::success());
         $survivor = $this->tempDir . '/copy-still-here.mkv';
-        file_put_contents($survivor, 'present');
+        file_put_contents($survivor, str_repeat('x', 2048));
 
         try {
             $this->repo->method('hasLiveExactPathSizeMtime')->willReturn(false);
@@ -1005,7 +1074,7 @@ final class FileChangeClassifierTest extends TestCase
     public function testTheEdgeHashVetoAppliesToTheSelectedCandidateNotTheFirstOne(): void
     {
         $survivor = $this->tempDir . '/hash-copy-still-here.mkv';
-        file_put_contents($survivor, 'present');
+        file_put_contents($survivor, str_repeat('x', 2048));
 
         try {
             $this->repo->method('hasLiveExactPathSizeMtime')->willReturn(false);

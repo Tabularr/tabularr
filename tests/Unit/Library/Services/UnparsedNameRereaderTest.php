@@ -8,6 +8,8 @@ use App\Config\Model\MediaKind;
 use App\Config\Registry\LibraryRegistry;
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\Schema\CurrentSchema;
+use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
@@ -54,17 +56,11 @@ final class UnparsedNameRereaderTest extends TestCase
     protected function setUp(): void
     {
         $this->db = new SqliteConnection(':memory:');
-        $this->db->exec("CREATE TABLE media_titles (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, title_path TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT 'series', year INTEGER, created_at TEXT, updated_at TEXT)");
-        $this->db->exec("CREATE TABLE media_items (id INTEGER PRIMARY KEY AUTOINCREMENT, media_title_id INTEGER, part_number INTEGER NOT NULL DEFAULT 1, kind TEXT NOT NULL DEFAULT 'media', created_at TEXT, updated_at TEXT)");
-        $this->db->exec('CREATE TABLE media_volumes (id INTEGER PRIMARY KEY AUTOINCREMENT, media_title_id INTEGER, number INTEGER, name TEXT, created_at TEXT, updated_at TEXT, edition TEXT NOT NULL DEFAULT \'\', UNIQUE(media_title_id, edition, number))');
-        $this->db->exec('CREATE TABLE media_entries (id INTEGER PRIMARY KEY AUTOINCREMENT, media_volume_id INTEGER, media_title_id INTEGER, number INTEGER, name TEXT, duration REAL, release_date TEXT, created_at TEXT, updated_at TEXT, UNIQUE (media_volume_id, number))');
-        $this->db->exec('CREATE TABLE media_entry_items (media_entry_id INTEGER NOT NULL, media_item_id INTEGER NOT NULL, media_title_id INTEGER NOT NULL, position INTEGER NOT NULL DEFAULT 1, created_at TEXT, PRIMARY KEY (media_entry_id, media_item_id), UNIQUE (media_item_id, position))');
-        $this->db->exec('CREATE TABLE media_files (id INTEGER PRIMARY KEY AUTOINCREMENT, media_item_id INTEGER, library_id INTEGER, file_path TEXT NOT NULL, filename TEXT NOT NULL, file_extension TEXT NOT NULL, file_size INTEGER NOT NULL DEFAULT 0, edge_hash BLOB, file_mtime INTEGER NOT NULL DEFAULT 0, deleted_at TEXT, deleted_reason TEXT, created_at TEXT)');
-        // The candidate read carries the same INDEXED BY hint the live schema satisfies, so the
-        // index has to exist here or the statement will not prepare.
-        $this->db->exec('CREATE INDEX IF NOT EXISTS idx_media_files_path_range ON media_files(file_path)');
+        $library = self::createStub(MainDatabase::class);
+        $library->method('getDb')->willReturn($this->db);
+        (new CurrentSchema($library, new SchemaDdlOperations($library, self::createStub(LoggerInterface::class))))->create();
 
-        $this->db->exec("INSERT INTO media_titles (id, title, title_path, kind) VALUES (1, '56 Days', '" . self::TITLE_PATH . "', 'series')");
+        $this->db->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (1, '56 Days', '" . self::TITLE_PATH . "', 'series', '2026-09-01 00:00:00', '2026-09-01 00:00:00')");
 
         // Four media files, each on a line of its own that links no episode, which is what a strict
         // scan does with a name it cannot read.
@@ -76,24 +72,24 @@ final class UnparsedNameRereaderTest extends TestCase
         ];
         foreach ($names as $index => $name) {
             $itemId = 100 + $index;
-            $this->db->exec("INSERT INTO media_items (id, media_title_id, kind) VALUES ({$itemId}, 1, 'media')");
+            $this->db->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$itemId}, 1, 'media', '2026-09-01 00:00:00', '2026-09-01 00:00:00')");
             $path = self::TITLE_PATH . '/Season 1/' . $name;
             $this->db->exec(
-                'INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, created_at) VALUES ('
+                'INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ('
                 . (200 + $index) . ", {$itemId}, '" . SQLite3::escapeString($path) . "', '"
-                . SQLite3::escapeString($name) . "', 'mkv', '2026-09-01 00:00:00')",
+                . SQLite3::escapeString($name) . "', 'mkv', 1, 1, '2026-09-01 00:00:00')",
             );
         }
 
         // A side file on a line of its own, and a file that already parsed. Neither is Unparsed, so
         // neither is a candidate.
-        $this->db->exec("INSERT INTO media_items (id, media_title_id, kind) VALUES (110, 1, 'companion')");
-        $this->db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension) VALUES (210, 110, '" . self::TITLE_PATH . "/poster.jpg', 'poster.jpg', 'jpg')");
-        $this->db->exec("INSERT INTO media_items (id, media_title_id, kind) VALUES (111, 1, 'media')");
-        $this->db->exec('INSERT INTO media_volumes (id, media_title_id, number) VALUES (500, 1, 1)');
-        $this->db->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number) VALUES (600, 500, 1, 2)");
+        $this->db->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (110, 1, 'companion', '2026-09-01 00:00:00', '2026-09-01 00:00:00')");
+        $this->db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (210, 110, '" . self::TITLE_PATH . "/poster.jpg', 'poster.jpg', 'jpg', 1, 1, '2026-09-01 00:00:00')");
+        $this->db->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (111, 1, 'media', '2026-09-01 00:00:00', '2026-09-01 00:00:00')");
+        $this->db->exec('INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (500, 1, 1, \'2026-09-01 00:00:00\', \'2026-09-01 00:00:00\')');
+        $this->db->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (600, 500, 1, 2, '2026-09-01 00:00:00', '2026-09-01 00:00:00')");
         $this->db->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (600, 111, 1, 1, '2026-09-01 00:00:00')");
-        $this->db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension) VALUES (211, 111, '" . self::TITLE_PATH . "/Season 1/56 Days S01E02.mkv', '56 Days S01E02.mkv', 'mkv')");
+        $this->db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (211, 111, '" . self::TITLE_PATH . "/Season 1/56 Days S01E02.mkv', '56 Days S01E02.mkv', 'mkv', 1, 1, '2026-09-01 00:00:00')");
     }
 
     protected function tearDown(): void
@@ -212,8 +208,8 @@ final class UnparsedNameRereaderTest extends TestCase
             $mediaTypeClassifier,
             new MediaKindEntryParsers(new SeriesEntryParser(new EpisodeParserFactory($logger), $optionsFactory, $libraryRegistry, $titlePathResolver, $logger)),
             new FilmFileRoleParser(),
-            new \App\Library\Identity\FilmPartStacks($identity, new FilmFileRoleParser(), new \App\Library\Scanner\MediaPartParser(), $logger),
-            new \App\Library\Identity\EntryPartStacks($identity, new \App\Library\Scanner\MediaPartParser(), $logger),
+            new \App\Library\Identity\FilmPartStacks($identity, new FilmFileRoleParser(), new \App\Library\Scanner\MediaPartParser(), new \App\Library\Identity\PartsReadAgain($identity, new \App\Library\Scanner\MediaPartParser(), $logger), $logger),
+            new \App\Library\Identity\EntryPartStacks($identity, new \App\Library\Scanner\MediaPartParser(), new \App\Library\Identity\PartsReadAgain($identity, new \App\Library\Scanner\MediaPartParser(), $logger), $logger),
             $logger,
         );
 

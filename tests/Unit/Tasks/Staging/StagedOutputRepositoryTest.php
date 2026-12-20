@@ -24,6 +24,7 @@ use App\Tasks\User\Manage\AcceptStagedOutput;
 use App\Tasks\User\Manage\SplitMultiEpisodeFile;
 use App\Tasks\User\Subtitles\FixSubtitleFiles;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Tasks\StoredRuns;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
@@ -66,9 +67,10 @@ final class StagedOutputRepositoryTest extends TestCase
 
     public function testBeingAcceptedReturnsATrueSetWithoutInvalidIds(): void
     {
-        $this->db->exec('CREATE TABLE jobs (id INTEGER PRIMARY KEY, task_key TEXT, status TEXT, plan_json TEXT)');
+        $this->db->exec('CREATE TABLE jobs (id INTEGER PRIMARY KEY, task_key TEXT, status TEXT, target_count INTEGER NOT NULL DEFAULT 0, has_plan INTEGER NOT NULL DEFAULT 0)');
+        StoredRuns::open($this->db);
         $acceptStaged = TaskKeys::of(AcceptStagedOutput::class);
-        $this->db->exec("INSERT INTO jobs VALUES (1, '{$acceptStaged}', 'running', '{\"entries\":[{\"staged_id\":0},{\"staged_id\":4},{\"staged_id\":4}]}')");
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, plan_json) VALUES (1, '{$acceptStaged}', 'running', '{\"entries\":[{\"staged_id\":0},{\"staged_id\":4},{\"staged_id\":4}]}')");
         $ids = $this->repository()->idsBeingAccepted();
 
         self::assertTrue($ids->isSuccess());
@@ -332,7 +334,8 @@ final class StagedOutputRepositoryTest extends TestCase
     /** A run's count and the table's size are read from the rows, never from the disk. */
     public function testCountsByRunAndTheTotalSizeComeFromTheRows(): void
     {
-        $this->db->exec('CREATE TABLE jobs (id INTEGER PRIMARY KEY, task_key TEXT, status TEXT, plan_json TEXT)');
+        $this->db->exec('CREATE TABLE jobs (id INTEGER PRIMARY KEY, task_key TEXT, status TEXT, target_count INTEGER NOT NULL DEFAULT 0, has_plan INTEGER NOT NULL DEFAULT 0)');
+        StoredRuns::open($this->db);
         $repository = $this->repository();
         foreach ([[12, 40], [12, 41], [13, 42]] as [$jobId, $mediaFileId]) {
             self::assertTrue($repository->stage($jobId, TaskKeys::of(SplitMultiEpisodeFile::class), $mediaFileId, '/tv/a.mkv', 1, 1, [], null, 100)->isSuccess());
@@ -351,9 +354,10 @@ final class StagedOutputRepositoryTest extends TestCase
      */
     public function testARowWhoseOwnRunIsInstallingItIsNotCountedAsWaiting(): void
     {
-        $this->db->exec('CREATE TABLE jobs (id INTEGER PRIMARY KEY, task_key TEXT, status TEXT, plan_json TEXT)');
+        $this->db->exec('CREATE TABLE jobs (id INTEGER PRIMARY KEY, task_key TEXT, status TEXT, target_count INTEGER NOT NULL DEFAULT 0, has_plan INTEGER NOT NULL DEFAULT 0)');
+        StoredRuns::open($this->db);
         $split = TaskKeys::of(SplitMultiEpisodeFile::class);
-        $this->db->exec("INSERT INTO jobs VALUES (12, '{$split}', 'running', NULL), (13, '{$split}', 'completed', NULL), (14, '{$split}', 'running', NULL)");
+        $this->db->exec("INSERT INTO jobs (id, task_key, status) VALUES (12, '{$split}', 'running'), (13, '{$split}', 'completed'), (14, '{$split}', 'running')");
         $repository = $this->repository();
         self::assertSame(1, $repository->stage(12, $split, 40, '/tv/a.mkv', 1, 1, [], null, 100, StagedOutputRepository::INSTALL_UNFINISHED)->getValue());
         self::assertSame(2, $repository->stage(13, $split, 41, '/tv/b.mkv', 1, 1, [], null, 100, StagedOutputRepository::INSTALL_UNFINISHED)->getValue());
@@ -424,12 +428,14 @@ final class StagedOutputRepositoryTest extends TestCase
      */
     public function testTheRowsBeingAcceptedAreThoseAnUnfinishedAcceptPlanNames(): void
     {
-        $this->db->exec('CREATE TABLE jobs (id INTEGER PRIMARY KEY, task_key TEXT NOT NULL, status TEXT NOT NULL, plan_json TEXT)');
+        $this->db->exec('CREATE TABLE jobs (id INTEGER PRIMARY KEY, task_key TEXT NOT NULL, status TEXT NOT NULL, target_count INTEGER NOT NULL DEFAULT 0, has_plan INTEGER NOT NULL DEFAULT 0)');
+        StoredRuns::open($this->db);
         $plan = static fn(int ...$ids): string => json_encode(['version' => 1, 'staging_job_id' => 12, 'entries' => array_map(
             static fn(int $id): array => ['media_file_id' => 40 + $id, 'path' => '/tv/x' . $id . '.mkv', 'staged_id' => $id],
             $ids,
         )], JSON_THROW_ON_ERROR);
-        $insert = $this->db->prepare('INSERT INTO jobs (task_key, status, plan_json) VALUES (:task, :status, :plan)');
+        StoredRuns::open($this->db);
+        $insert = $this->db->prepare('INSERT INTO stored_runs (task_key, status, plan_json) VALUES (:task, :status, :plan)');
         self::assertNotFalse($insert);
         foreach ([
             [TaskKeys::of(AcceptStagedOutput::class), 'queued', $plan(1, 2)],

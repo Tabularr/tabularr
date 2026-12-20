@@ -18,6 +18,7 @@ use App\Tasks\User\Manage\UnfinishedUploadRuns;
 use App\Tasks\User\Manage\UploadFiles;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Tasks\StoredRuns;
 
 /**
  * The uploads whose run has not ended, which the orphan sweeper keeps whatever the age of their
@@ -87,7 +88,8 @@ final class UnfinishedUploadRunsTest extends TestCase
             'destination_dir' => '/media/Uploads',
             'entries'         => [['name' => 'a.mkv', 'path' => '/media/Uploads/a.mkv', 'size' => 10, 'mtime' => null]],
         ], JSON_THROW_ON_ERROR);
-        $statement = $this->db->prepare('INSERT INTO jobs (task_key, status, plan_json) VALUES (:task_key, :status, :plan_json)');
+        StoredRuns::open($this->db);
+        $statement = $this->db->prepare('INSERT INTO stored_runs (task_key, status, plan_json) VALUES (:task_key, :status, :plan_json)');
         self::assertNotFalse($statement);
         $statement->bindValue(':task_key', $taskKey, SQLITE3_TEXT);
         $statement->bindValue(':status', $status, SQLITE3_TEXT);

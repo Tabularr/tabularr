@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\MediaServer\WatchHistory;
 
 use App\Config\AppDataRoot;
+use App\Config\SettingsRegistry;
 use App\Core\Files\PrivateDataFile;
 use App\MediaServer\WatchHistory\RunWatchAccounts;
 use App\MediaServer\WatchHistory\UnreadWatchAccount;
@@ -847,6 +848,98 @@ final class WatchHistoryTest extends WatchHistoryDatabaseTest
         $report = $this->restore($save);
 
         self::assertSame([0, 1], [$report->total('changed'), $report->total('failed')]);
+    }
+
+    /**
+     * Plex was seen to show two of ten marks as they were 1 ms after the last write, and as written
+     * at the next read. Only the marks that differ are read again, and one the second read finds is
+     * put back in the report too.
+     */
+    public function testAMarkTheServerShowsLateIsReadAgainAndIsPutBack(): void
+    {
+        $this->server->mark('1', '5101', new WatchState(true, 1));
+        $this->server->mark('1', '5102', new WatchState(true, 2));
+        $save = $this->save();
+        $this->server->states = [];
+        $this->server->late = ['5102'];
+        $this->onWait = $this->server->catchUp(...);
+        $this->server->itemReads = [];
+
+        $report = $this->restore($save);
+
+        self::assertSame([2, 0], [$report->total('changed'), $report->total('failed')]);
+        self::assertSame(['5102'], end($this->server->itemReads), 'Only the mark that differed is read again.');
+        self::assertSame(SettingsRegistry::WATCH_HISTORY_READ_AGAIN_AFTER_MILLISECONDS * 1000, $this->waitedUs);
+    }
+
+    public function testAnAccountWhoseMarksAllReadBackRightWaitsForNothing(): void
+    {
+        $this->server->mark('1', '5101', new WatchState(true, 1));
+        $save = $this->save();
+        $this->server->states = [];
+
+        self::assertSame(1, $this->restore($save)->total('changed'));
+        self::assertSame(0, $this->waitedUs);
+    }
+
+    /** The marks of an account are written in batches, and what is cleared after them in batches of its own. */
+    public function testAServerThatKeepsNoMarkIsWaitedForOnceForEachAccount(): void
+    {
+        $marks = SettingsRegistry::WATCH_HISTORY_RESTORE_BATCH_SIZE + 2;
+        for ($episode = 1; $episode <= $marks; $episode++) {
+            $this->server->add((string) (6000 + $episode), '/data/Other/S05E' . $episode . '.mkv', 5, $episode, 'Episode ' . $episode);
+            $this->server->mark('1', (string) (6000 + $episode), new WatchState(true, 1));
+            $this->server->mark('2', (string) (6000 + $episode), new WatchState(true, 1));
+        }
+        $save = $this->save();
+        $this->server->states = ['1' => ['5201' => new WatchState(true, 1)]];
+        $this->server->forgets = true;
+
+        $report = $this->restore($save, new WatchRestoreRequest(exact: true));
+
+        self::assertSame(2 * $marks + 1, $report->total('failed'));
+        self::assertSame(2 * SettingsRegistry::WATCH_HISTORY_READ_AGAIN_AFTER_MILLISECONDS * 1000, $this->waitedUs);
+    }
+
+    public function testACanceledRunIsNotKeptWaitingForAMarkThatDiffers(): void
+    {
+        $this->server->mark('1', '5101', new WatchState(true, 1));
+        $save = $this->save();
+        $this->server->states = [];
+        $this->server->forgets = true;
+        $stopped = false;
+        $this->onWait = static function () use (&$stopped): void {
+            $stopped = true;
+        };
+
+        $report = $this->restorer()->restore($save, $this->connection(), new WatchRestoreRequest(), null, static function () use (&$stopped): bool {
+            return $stopped;
+        })->getValue();
+
+        self::assertSame(1, $report->total('failed'), 'The mark is still told.');
+        self::assertLessThan(SettingsRegistry::WATCH_HISTORY_READ_AGAIN_AFTER_MILLISECONDS * 1000, $this->waitedUs);
+    }
+
+    /** The account stops being read between two batches, so the marks of the first one are still told. */
+    public function testAMarkThatDiffersIsToldWhereTheAccountFailsAfterIt(): void
+    {
+        $marks = SettingsRegistry::WATCH_HISTORY_RESTORE_BATCH_SIZE + 1;
+        for ($episode = 1; $episode <= $marks; $episode++) {
+            $this->server->add((string) (6000 + $episode), '/data/Other/S05E' . $episode . '.mkv', 5, $episode, 'Episode ' . $episode);
+            $this->server->mark('1', (string) (6000 + $episode), new WatchState(true, 1));
+        }
+        $save = $this->save();
+        $this->server->states = [];
+        $this->server->forgets = true;
+        $reads = 0;
+        $this->server->onRead = function () use (&$reads): void {
+            $this->server->silent = ++$reads > 2 ? ['1'] : [];
+        };
+
+        $report = $this->restore($save);
+
+        self::assertSame(SettingsRegistry::WATCH_HISTORY_RESTORE_BATCH_SIZE, $report->total('failed'));
+        self::assertNotSame([], $report->unread());
     }
 
     public function testTheFileHoldsNoAccessAndIsTheAppsAlone(): void

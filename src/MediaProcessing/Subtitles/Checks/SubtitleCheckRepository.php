@@ -441,26 +441,6 @@ class SubtitleCheckRepository
     }
 
     /**
-     * Copies the checks made on one video's subtitles to another media item, for a video that moves to
-     * that item while another version stays on the first. A check names the video by its content, so the
-     * copies are those of this video alone, and one the item holds already stays as it is.
-     *
-     * @return Result<int> The checks copied.
-     */
-    public function copyOfVideo(int $mediaFileId, int $fromItemId, int $toItemId): Result
-    {
-        return $this->runner->execute(
-            'INSERT OR IGNORE INTO media_subtitle_checks (media_item_id, subtitle_kind, subtitle_hash, video_edge_hash, video_size, check_kind, checked_at)
-             SELECT :to, c.subtitle_kind, c.subtitle_hash, c.video_edge_hash, c.video_size, c.check_kind, c.checked_at
-               FROM media_files f JOIN media_subtitle_checks c ON c.media_item_id = :from AND c.video_edge_hash = f.edge_hash AND c.video_size = f.file_size
-              WHERE f.id = :file',
-            [':to' => [$toItemId, SQLITE3_INTEGER], ':from' => [$fromItemId, SQLITE3_INTEGER], ':file' => [$mediaFileId, SQLITE3_INTEGER]],
-            'Copy the subtitle checks of a video to the media item it moves to',
-            self::category(),
-        );
-    }
-
-    /**
      * Records a check, or makes an existing check of the same pair in the same item the latest,
      * and returns its id.
      *

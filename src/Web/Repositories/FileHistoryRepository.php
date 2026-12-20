@@ -12,7 +12,6 @@ use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
-use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
@@ -27,8 +26,8 @@ use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Execution\Models\TaskResultSnapshot;
 
 /**
- * Reads a file's version history for the detail panel: every version of the file, found
- * by walking its lineage, its path and its episode, and the task runs that touched them.
+ * Reads a file's version history for the detail panel: every version of the file, which are the rows
+ * of its line, and the task runs that touched them.
  */
 class FileHistoryRepository
 {
@@ -80,12 +79,13 @@ class FileHistoryRepository
 
         $mediaItemId = (int) ($sourceRow['media_item_id'] ?? 0);
 
-        // A file's versions are the connected component of the file over its lineage,
-        // meaning the replace, move and convert edges, plus a shared path. They are not
-        // every media_files row sharing a media_item_id. For unmatched content, which has
-        // no media_entry_items rows, one media_item spans a whole title, so grouping by
-        // media_item_id pulls in sibling episodes. See collectRelatedFileIds().
-        $relatedIds = $this->collectRelatedFileIds($mediaFileId);
+        // A file's versions are the rows of its line, which belongs to one physical file. A file of no
+        // title has no line, so its versions are found through its path and its task events.
+        $versions = $mediaItemId > 0 ? $this->fileIdsOfLine($mediaItemId) : Result::successWithArray($this->collectRelatedFileIds($mediaFileId), '', LogLevel::Debug);
+        if ($versions->isFailure()) {
+            return $versions;
+        }
+        $relatedIds = $versions->getValue();
         // Then the other files of what the file holds, each episode, track, film, or extra, found
         // through every item that holds a version of the file. See docs/MEDIA_IDENTITY.md
         // "History by identity".
@@ -299,20 +299,32 @@ class FileHistoryRepository
     }
 
     /**
-     * Collects every media_files.id that is a version of $seedId, being the connected
-     * component of the seed over three kinds of edge:
+     * The rows of one line, which are the versions of one physical file. See docs/MEDIA_IDENTITY.md "A
+     * line per file".
+     *
+     * @return Result<list<int>>
+     */
+    private function fileIdsOfLine(int $mediaItemId): Result
+    {
+        $read = $this->sqliteStatementRunner->fetchColumnList(
+            'SELECT /* bulk-read-allow: the versions of one file */ id FROM media_files WHERE media_item_id = :line ORDER BY id',
+            [':line' => [$mediaItemId, SQLITE3_INTEGER]],
+            'fileIdsOfLine',
+            LogCategory::forClass(self::class),
+        );
+
+        return $read->isFailure() ? $read : Result::successWithArray(array_map(RowCast::int(...), $read->getValue()), '', LogLevel::Debug);
+    }
+
+    /**
+     * Collects every media_files.id that is a version of $seedId, a file of no title, being the
+     * connected component of the seed over two kinds of edge:
      *
      *   (a) A lineage edge, pairing media_file_id with new_media_file_id, recorded durably
      *       in media_file_events and, while still fresh, in runtime.job_files.
      *   (b) A shared file_path, from an in-place replacement, or from a file that went
      *       missing and was later restored at the same path, but not from a file that came to
      *       the path, or left it, by a rename.
-     *   (c) The same media_item, which is the line of versions of one file. Where an item of
-     *       no episode holds several live files, it is not one line, and its primary media
-     *       files are split by parsed entry.
-     *
-     * A real replacement often records no lineage edge and lands at a new path, so (c) is
-     * what keeps successive versions of the same file together.
      *
      * The walk is bounded on both iterations and total ids so a pathological
      * graph can never turn one file's history into an unbounded scan.
@@ -339,8 +351,6 @@ class FileHistoryRepository
             $neighbors = array_merge(
                 $this->fetchLineageNeighbors($frontier),
                 $this->fetchSamePathNeighbors($frontier),
-                $this->fetchItemEpisodeNeighbors($frontier),
-                $this->fetchFoundRenameNeighbors($frontier),
             );
             foreach ($neighbors as $neighborId) {
                 if (count($known) >= $maxVersions) {
@@ -401,135 +411,6 @@ class FileHistoryRepository
         }
 
         return array_map('intval', array_keys($out));
-    }
-
-    /** The episodes the line of a found rename's old row `oi` holds, a side file's line counting its video's, in ID order. */
-    private const string OLD_LINE_EPISODES = '(SELECT group_concat(e.media_entry_id) FROM (SELECT l.media_entry_id FROM media_entry_items l
-                  WHERE l.media_item_id = COALESCE(oi.video_item_id, oi.id) ORDER BY l.media_entry_id) e)';
-
-    /** The episodes the line of a found rename's new row `ni` holds, a side file's line counting its video's, in ID order. */
-    private const string NEW_LINE_EPISODES = '(SELECT group_concat(e.media_entry_id) FROM (SELECT l.media_entry_id FROM media_entry_items l
-                  WHERE l.media_item_id = COALESCE(ni.video_item_id, ni.id) ORDER BY l.media_entry_id) e)';
-
-    /**
-     * Both ends of each rename or move a scan found that took a file of $ids to another item of
-     * its title, as to another episode. A scan closes the old row as renamed or moved and writes
-     * the new one in the same second with the same size and edge hash, and records no event, so the
-     * two are joined here by those values. See docs/MEDIA_IDENTITY.md "History by identity".
-     *
-     * Two files of the same bytes renamed in the same second, such as the same subtitle beside two
-     * episodes, give each old row two new ones. Of several, the one whose line holds the same
-     * episodes as the old row's line is its next version, where a side file's line holds its
-     * video's, and where none or more than one does, the old row has no next version here, so a
-     * file's History never lists another episode's file by its checksum alone.
-     *
-     * @param list<int> $ids
-     * @return list<int>
-     */
-    private function fetchFoundRenameNeighbors(array $ids): array
-    {
-        $ids = array_values(array_filter($ids, static fn(int $id): bool => $id > 0));
-        if ($ids === []) {
-            return [];
-        }
-        $touching = $this->foundRenamePairs($ids);
-        if ($touching === []) {
-            return [];
-        }
-        $ends = [];
-        foreach ($touching as $pair) {
-            $ends[$pair['old']] = true;
-            $ends[$pair['new']] = true;
-        }
-        // Every pair of every end, so each old row's and new row's other candidates are known.
-        $pairs = $this->foundRenamePairs(array_values(array_map('intval', array_keys($ends))));
-        $byOld = [];
-        $byNew = [];
-        foreach ($pairs as $pair) {
-            $byOld[$pair['old']][$pair['new']] = $pair;
-            $byNew[$pair['new']][$pair['old']] = $pair;
-        }
-        $seeds = array_fill_keys($ids, true);
-        $out = [];
-        foreach ($pairs as $pair) {
-            if (self::onlyCandidate($byOld[$pair['old']]) !== $pair['new'] || self::onlyCandidate($byNew[$pair['new']]) !== $pair['old']) {
-                continue;
-            }
-            if (isset($seeds[$pair['old']])) {
-                $out[$pair['new']] = true;
-            }
-            if (isset($seeds[$pair['new']])) {
-                $out[$pair['old']] = true;
-            }
-        }
-
-        return array_map('intval', array_keys($out));
-    }
-
-    /**
-     * The candidate of a row that is its other end: the only candidate, or of several the only one
-     * whose line holds the same episodes as the row's own, else none.
-     *
-     * @param non-empty-array<int, array{old: int, new: int, same: bool}> $candidates
-     */
-    private static function onlyCandidate(array $candidates): ?int
-    {
-        if (count($candidates) === 1) {
-            return array_key_first($candidates);
-        }
-        $same = array_keys(array_filter($candidates, static fn(array $pair): bool => $pair['same']));
-
-        return count($same) === 1 ? $same[0] : null;
-    }
-
-    /**
-     * Every pair of a renamed or moved row and a row of another item of its title written in the
-     * second it was closed with the same size and edge hash, where either end is one of $ids, with
-     * whether the two lines hold the same episodes, a side file's line counting its video's.
-     *
-     * @param non-empty-list<int> $ids
-     * @return list<array{old: int, new: int, same: bool}>
-     */
-    private function foundRenamePairs(array $ids): array
-    {
-        $allocator = new SqlPlaceholderAllocator();
-        $idRun = SqlBoundValues::of($ids, $allocator, SQLITE3_INTEGER);
-        $reasons = SqlBoundValues::of([DeleteReason::RENAMED, DeleteReason::MOVED], $allocator, SQLITE3_TEXT);
-
-        $fetch = $this->sqliteStatementRunner->fetchAll(
-            'SELECT /* bulk-read-allow: the files one or two steps from the versions of one file, which are a handful */
-                    o.id AS old_id, n.id AS new_id, ' . self::OLD_LINE_EPISODES . ' AS old_episodes, ' . self::NEW_LINE_EPISODES . ' AS new_episodes
-               FROM media_files o
-               JOIN media_items oi ON oi.id = o.media_item_id
-               JOIN media_items ni ON ni.media_title_id = oi.media_title_id AND ni.id <> oi.id
-               JOIN media_files n ON n.media_item_id = ni.id AND n.created_at = o.deleted_at AND n.file_size = o.file_size AND n.edge_hash = o.edge_hash AND n.id > o.id
-              WHERE o.id IN (' . $idRun->sql . ') AND o.deleted_reason IN (' . $reasons->sql . ') AND o.edge_hash IS NOT NULL
-             UNION
-             SELECT o.id, n.id, ' . self::OLD_LINE_EPISODES . ', ' . self::NEW_LINE_EPISODES . ' FROM media_files n
-               JOIN media_files o ON o.deleted_at = n.created_at AND o.file_size = n.file_size AND o.edge_hash = n.edge_hash AND o.id < n.id
-                AND o.deleted_reason IN (' . $reasons->sql . ') AND o.media_item_id <> n.media_item_id
-               JOIN media_items oi ON oi.id = o.media_item_id
-               JOIN media_items ni ON ni.id = n.media_item_id AND ni.media_title_id = oi.media_title_id
-              WHERE n.id IN (' . $idRun->sql . ') AND n.edge_hash IS NOT NULL',
-            [...$idRun->bindings, ...$reasons->bindings],
-            'fetchFoundRenameNeighbors',
-            LogCategory::forClass(self::class),
-        );
-        if ($fetch->isFailure()) {
-            return [];
-        }
-        $pairs = [];
-        foreach ($fetch->getValue() as $row) {
-            $old = RowCast::int($row['old_id'] ?? null);
-            $new = RowCast::int($row['new_id'] ?? null);
-            if ($old < 1 || $new < 1) {
-                continue;
-            }
-            $oldEpisodes = RowCast::nullableString($row['old_episodes'] ?? null);
-            $pairs[] = ['old' => $old, 'new' => $new, 'same' => $oldEpisodes !== null && $oldEpisodes === RowCast::nullableString($row['new_episodes'] ?? null)];
-        }
-
-        return $pairs;
     }
 
     /**
@@ -604,107 +485,6 @@ class FileHistoryRepository
         }
 
         return $out;
-    }
-
-    /**
-     * Files on the same line of versions as any of $ids, which are the files of its media_item.
-     * An item of no episode that holds several live files is no line of one file, as an
-     * unmatched title's item once held each of its episodes, so there the files that share
-     * the parsed episode key are the versions.
-     *
-     * The parsed key joins primary media only. A disc's `00800.clpi` shares its clip's
-     * stem and a film's `.nfo` shares the film's, and neither is a version of the video.
-     *
-     * @param list<int> $ids
-     * @return list<int>
-     */
-    private function fetchItemEpisodeNeighbors(array $ids): array
-    {
-        $ids = array_values(array_filter($ids, static fn(int $id): bool => $id > 0));
-        if ($ids === []) {
-            return [];
-        }
-
-        $in = SqlBoundValues::of($ids, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
-
-        $seedFetch = $this->sqliteStatementRunner->fetchAll(
-            'SELECT mf.media_item_id AS item_id, mf.filename, (SELECT mei.media_entry_id FROM media_entry_items mei WHERE mei.media_item_id = mi.id AND mei.position = 1 LIMIT 1) AS episode_id,
-                    (SELECT COUNT(*) FROM media_files live WHERE live.media_item_id = mf.media_item_id AND live.deleted_at IS NULL) AS live_files
-             FROM media_files mf
-             LEFT JOIN media_items mi ON mi.id = mf.media_item_id
-             WHERE mf.id IN (' . $in->sql . ') AND mf.media_item_id IS NOT NULL',
-            $in->bindings,
-            'fetchItemEpisodeNeighbors seeds',
-            LogCategory::forClass(self::class),
-        );
-        if ($seedFetch->isFailure()) {
-            return [];
-        }
-
-        /** @var array<int, bool> $lines item_id => include every file */
-        $lines = [];
-        /** @var array<int, array<string, bool>> $titleLevelKeys item_id => episode keys to match */
-        $titleLevelKeys = [];
-        foreach ($seedFetch->getValue() as $row) {
-            $itemId = RowCast::int($row['item_id'] ?? null);
-            if ($itemId < 1) {
-                continue;
-            }
-            $episodeId = RowCast::nullableInt($row['episode_id'] ?? null);
-            if (($episodeId !== null && $episodeId > 0) || RowCast::int($row['live_files'] ?? null) <= 1) {
-                $lines[$itemId] = true;
-                continue;
-            }
-            $filename = RowCast::string($row['filename'] ?? '');
-            if (self::isPrimaryMedia($filename)) {
-                $titleLevelKeys[$itemId][EpisodeFileKey::of($filename)] = true;
-            }
-        }
-
-        $itemIds = array_values(array_unique(array_merge(array_keys($lines), array_keys($titleLevelKeys))));
-        if ($itemIds === []) {
-            return [];
-        }
-
-        $idRun = SqlBoundValues::of($itemIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
-
-        $candidateFetch = $this->sqliteStatementRunner->fetchAll(
-            'SELECT id, media_item_id, filename FROM media_files WHERE media_item_id IN (' . $idRun->sql . ')',
-            $idRun->bindings,
-            'fetchItemEpisodeNeighbors candidates',
-            LogCategory::forClass(self::class),
-        );
-        if ($candidateFetch->isFailure()) {
-            return [];
-        }
-
-        $out = [];
-        foreach ($candidateFetch->getValue() as $row) {
-            $id = RowCast::int($row['id'] ?? null);
-            $itemId = RowCast::int($row['media_item_id'] ?? null);
-            if ($id < 1 || $itemId < 1) {
-                continue;
-            }
-            if (isset($lines[$itemId])) {
-                $out[$id] = true;
-                continue;
-            }
-            $filename = RowCast::string($row['filename'] ?? '');
-            if (isset($titleLevelKeys[$itemId]) && self::isPrimaryMedia($filename)
-                && isset($titleLevelKeys[$itemId][EpisodeFileKey::of($filename)])) {
-                $out[$id] = true;
-            }
-        }
-
-        return array_map('intval', array_keys($out));
-    }
-
-    private static function isPrimaryMedia(string $filename): bool
-    {
-        // A file with no extension is primary media to identity, so it is here too.
-        $extension = pathinfo($filename, PATHINFO_EXTENSION);
-
-        return $extension === '' || FileTypeService::isPrimaryMediaExtension($extension);
     }
 
     /**

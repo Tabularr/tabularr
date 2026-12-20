@@ -14,6 +14,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Library\Identity\FilePlace;
 use App\Library\Identity\MediaIdentityPurgeRepository;
 use App\Library\Identity\MediaIdentityRepository;
 use PHPUnit\Framework\TestCase;
@@ -39,6 +40,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  */
 final class MediaIdentityRepositoryPurgeTest extends TestCase
 {
+    use \Tests\Support\AssertsResults;
     use CreatesTemporaryDirectories;
 
     private string $tempDir;
@@ -146,7 +148,7 @@ final class MediaIdentityRepositoryPurgeTest extends TestCase
         $keptId = $this->seedTitle('/lib/Keep Me');
         $this->seedEveryTitleDependent($orphanId);
         $this->seedEveryTitleDependent($keptId);
-        $item = $repo->lineWithoutLinks($keptId, 1, $this->now);
+        $item = $repo->lineOf(FilePlace::unidentified($keptId), $this->now);
         self::assertTrue($item->isSuccess());
 
         $purged = $purge->deleteOrphanedMediaTitles([$orphanId, $keptId]);
@@ -182,8 +184,8 @@ final class MediaIdentityRepositoryPurgeTest extends TestCase
         self::assertNotNull($orphanEntry);
         self::assertNotNull($keptEntry);
 
-        $orphanItem = $repo->lineForEntries($titleId, [$orphanEntry], 1, $this->now);
-        $keptItem = $repo->lineForEntries($titleId, [$keptEntry], 1, $this->now);
+        $orphanItem = $repo->lineOf(FilePlace::entries($titleId, [$orphanEntry]), $this->now);
+        $keptItem = $repo->lineOf(FilePlace::entries($titleId, [$keptEntry]), $this->now);
         self::assertTrue($orphanItem->isSuccess());
         self::assertTrue($keptItem->isSuccess());
         $this->seedFile($keptItem->getValue(), '/lib/Show/S01E02.mkv');
@@ -217,9 +219,9 @@ final class MediaIdentityRepositoryPurgeTest extends TestCase
     {
         $repo = $this->repository();
         $titleId = $this->seedTitle('/lib/Film (2001)');
-        $gone = $repo->lineForExtra($titleId, 'trailers/teaser', $this->now)->getValue();
-        $held = $repo->lineForExtra($titleId, 'trailers/other', $this->now)->getValue();
-        $heldCopy = $repo->newLineForExtra($titleId, 'trailers/other', $this->now)->getValue();
+        $gone = $repo->lineOf(FilePlace::extra($titleId, 'trailers/teaser'), $this->now)->getValue();
+        $held = $repo->lineOf(FilePlace::extra($titleId, 'trailers/other'), $this->now)->getValue();
+        $heldCopy = $repo->lineOf(FilePlace::extra($titleId, 'trailers/other'), $this->now, startsLine: true)->getValue();
         self::assertIsInt($gone);
         self::assertIsInt($held);
         self::assertIsInt($heldCopy);
@@ -248,7 +250,7 @@ final class MediaIdentityRepositoryPurgeTest extends TestCase
         $titleId = $this->seedTitle('/lib/Big');
         $itemIds = [];
         for ($i = 0; $i < 501; $i++) {
-            $created = $repo->createMediaItem($titleId, null, $this->now, 1);
+            $created = self::assertSucceeded($repo->lineOf(FilePlace::unidentified($titleId), $this->now));
             self::assertGreaterThan(0, $created);
             $itemIds[] = $created;
         }
@@ -271,7 +273,7 @@ final class MediaIdentityRepositoryPurgeTest extends TestCase
         $repo = $this->repository();
         $purge = $this->purgeRepository();
         $titleId = $this->seedTitle('/lib/Untouched');
-        $item = $repo->lineWithoutLinks($titleId, 1, $this->now);
+        $item = $repo->lineOf(FilePlace::unidentified($titleId), $this->now);
         self::assertTrue($item->isSuccess());
 
         foreach ([
@@ -306,7 +308,7 @@ final class MediaIdentityRepositoryPurgeTest extends TestCase
         $volumeId = $repo->findOrCreateMediaVolume($titleId, 1, $this->now);
         $entryId = $repo->findOrCreateMediaEntry($titleId, $volumeId, 1, $this->now);
         self::assertNotNull($entryId);
-        $item = $repo->lineForEntries($titleId, [$entryId], 1, $this->now);
+        $item = $repo->lineOf(FilePlace::entries($titleId, [$entryId]), $this->now);
         self::assertTrue($item->isSuccess());
         $this->seedFile($item->getValue(), '/lib/Durable/S01E01.mkv');
         $this->seedEveryTitleDependent($titleId);
@@ -391,7 +393,7 @@ final class MediaIdentityRepositoryPurgeTest extends TestCase
         $volumeId = $repo->findOrCreateMediaVolume($titleId, 1, $this->now);
         $entryId = $repo->findOrCreateMediaEntry($titleId, $volumeId, 1, $this->now);
         self::assertNotNull($entryId);
-        $itemId = $repo->createMediaItem($titleId, null, $this->now, 1);
+        $itemId = self::assertSucceeded($repo->lineOf(FilePlace::unidentified($titleId), $this->now));
 
         foreach ([
             'entry'    => [0, $itemId, $titleId, 1],

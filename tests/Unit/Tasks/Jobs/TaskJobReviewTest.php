@@ -22,6 +22,7 @@ use App\Web\Presenters\AppLink;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Tasks\StoredRuns;
 use Tests\Support\Web\CheckedViewRenderer;
 
 /** The reviewed mark: who may carry it, how the history hides it and what the counts say. */
@@ -281,8 +282,9 @@ final class TaskJobReviewTest extends TestCase
     public function testALaterCleanRunOfTheSameTaskAndPathsIsFoundForEachUnreviewedError(): void
     {
         $this->db->exec('DELETE FROM jobs');
+        StoredRuns::open($this->db);
         $this->db->exec(<<<'SQL'
-            INSERT INTO jobs (id, task_key, status, target_paths_json, error_message, options_json, reviewed_at) VALUES
+            INSERT INTO stored_runs (id, task_key, status, target_paths_json, error_message, options_json, reviewed_at) VALUES
                 (9,  'remux', 'completed',             '["/m/D"]',            NULL,      '{}',               NULL),
                 (10, 'remux', 'failed',                '["/m/A/"]',           'boom',    '{}',               NULL),
                 (11, 'remux', 'completed',             '["/m/A"]',            NULL,      '{"update_version_tag":false}', NULL),

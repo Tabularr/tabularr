@@ -25,7 +25,8 @@ namespace App\Core\Database\Schema;
  * A table that also sets `changed` counts only an update that gives one of those columns a new
  * value, because a sync writes every column of each row it reads again, most of them with the
  * value the row already holds. The memo keeps a value only while every column it read is
- * counted. A row starts at a random count, so a runtime.db made again holds counts no worker kept
+ * counted. A table that names `only` counts the writes to the rows of that condition alone, and a value
+ * is kept only while it reads no other row of the table, see {@see readsOnlyCountedRows()}. A row starts at a random count, so a runtime.db made again holds counts no worker kept
  * a value under. A restored backup holds the counts of the day it was made, which the writes after
  * the restore would climb back through, so `App\Backup\RestoreSettlement` moves every count of the
  * restored file past any the replaced database could have reached with {@see JUMP_AFTER_RESTORE}.
@@ -42,12 +43,18 @@ final class TableChangeCounts
     /**
      * The watched tables of the main database: for each, the columns an update must set to move
      * its count, or null for every column, whether its inserts need a trigger because the table
-     * has no AUTOINCREMENT sequence or is written by upserts, and, when `changed` is true, that an
-     * update moves the count only when it gives one of those columns a new value.
+     * has no AUTOINCREMENT sequence or is written by upserts, when `changed` is true, that an
+     * update moves the count only when it gives one of those columns a new value, and with `only`,
+     * the one value of a column whose rows are counted.
      *
-     * @var array<string, array{columns: list<string>|null, inserts: bool, changed?: bool}>
+     * @var array<string, array{columns: list<string>|null, inserts: bool, changed?: bool, only?: array{string, string}}>
      */
     public const array MAIN = [
+        // Metadata Priority ranks the providers whose cast a title shows, and the People fields count
+        // that cast. No other setting is read by a kept value, so saving one drops nothing.
+        'app_settings' => ['columns' => ['setting_key', 'setting_value', 'deleted_at'], 'inserts' => true, 'changed' => true, 'only' => ['setting_key', 'metadata.source_precedence']],
+        // The source a person put first for a title decides whose cast the title shows.
+        'media_title_metadata_choices' => ['columns' => ['media_title_id', 'first_source'], 'inserts' => true, 'changed' => true],
         // properties_json and updated_at change on a connection's every sync.
         'connections' => ['columns' => ['id', 'config_key', 'name', 'type', 'enabled', 'address', 'port', 'ssl', 'base_url', 'api_key', 'web_url', 'deleted_at', 'created_at', 'episodes_unread_since'], 'inserts' => false],
         // A file's size, time, and edge hash are written by its row's INSERT, and a scan writes the
@@ -152,7 +159,7 @@ final class TableChangeCounts
      * main database or, with `$schema` 'runtime', in runtime.db. Each can run again and changes
      * nothing then.
      *
-     * @param array<string, array{columns: list<string>|null, inserts: bool, changed?: bool}> $tables
+     * @param array<string, array{columns: list<string>|null, inserts: bool, changed?: bool, only?: array{string, string}}> $tables
      * @return list<string>
      */
     public static function statements(array $tables, string $schema = 'main'): array
@@ -171,11 +178,20 @@ final class TableChangeCounts
                 . ($columns === null ? 'NULL' : "'" . implode(',', $columns) . "'") . ')';
             $count = "BEGIN UPDATE app_table_changes SET changes = changes + 1 WHERE name = '" . $table . "'; END";
             $changed = ($watch['changed'] ?? false) && $columns !== null
-                ? ' WHEN ' . implode(' OR ', array_map(static fn(string $column): string => 'old.' . $column . ' IS NOT new.' . $column, $columns))
+                ? implode(' OR ', array_map(static fn(string $column): string => 'old.' . $column . ' IS NOT new.' . $column, $columns))
                 : '';
-            $events = ['updated' => 'UPDATE' . ($columns === null ? '' : ' OF ' . implode(', ', self::setColumns($table, $columns))) . ' ON ' . $table . $changed, 'deleted' => 'DELETE ON ' . $table];
+            $only = static fn(string ...$rows): string => isset($watch['only'])
+                ? implode(' OR ', array_map(static fn(string $row): string => $row . '.' . $watch['only'][0] . " = '" . $watch['only'][1] . "'", $rows))
+                : '';
+            $when = static fn(string ...$conditions): string => array_filter($conditions) === [] ? '' : ' WHEN ' . (count(array_filter($conditions)) === 1
+                ? implode('', $conditions)
+                : implode(' AND ', array_map(static fn(string $condition): string => '(' . $condition . ')', $conditions)));
+            $events = [
+                'updated' => 'UPDATE' . ($columns === null ? '' : ' OF ' . implode(', ', self::setColumns($table, $columns))) . ' ON ' . $table . $when($only('old', 'new'), $changed),
+                'deleted' => 'DELETE ON ' . $table . $when($only('old')),
+            ];
             if ($watch['inserts']) {
-                $events['inserted'] = 'INSERT ON ' . $table;
+                $events['inserted'] = 'INSERT ON ' . $table . $when($only('new'));
             }
             foreach ($events as $suffix => $event) {
                 $statements[] = 'CREATE TRIGGER IF NOT EXISTS ' . $in . 'app_table_changes_' . $table . '_' . $suffix . ' AFTER ' . $event . ' ' . $count;
@@ -183,6 +199,22 @@ final class TableChangeCounts
         }
 
         return $statements;
+    }
+
+    /**
+     * Whether the statement reads only the counted rows of `$table`, which for a table without `only`
+     * is every statement. Each place that names such a table has to ask for the counted value, so a
+     * statement that reads another row beside it is covered by no count.
+     */
+    public static function readsOnlyCountedRows(string $table, string $statement): bool
+    {
+        $only = self::MAIN[$table]['only'] ?? null;
+        if ($only === null) {
+            return true;
+        }
+        $asked = substr_count($statement, $only[0] . " = '" . $only[1] . "'");
+
+        return $asked > 0 && substr_count($statement, $table) === $asked && substr_count($statement, $only[0]) === $asked;
     }
 
     /**

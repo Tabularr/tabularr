@@ -475,16 +475,19 @@ final class VisualFixtureSeed
             -- to be draining the queue would pick it up and rewrite the very rows being
             -- photographed. A completed job is inert.
             INSERT INTO jobs
-                (id, task_key, status, percent, target_paths_json, trigger_source, latest_log_line,
+                (id, task_key, status, percent, target_count, trigger_source, latest_log_line,
                  error_message, scope_file_count, result_total, result_evaluated, result_failed,
                  result_skipped, result_changed, result_matched, result_would_change, options_json,
                  worker_pid, queued_at, started_at, finished_at, created_at, updated_at)
             VALUES
-                (9100, 'd306d14d' /* Clean Embedded Subtitles */, 'completed', 100, '["/media/media/media/Series/ANIME"]',
+                (9100, 'd306d14d' /* Clean Embedded Subtitles */, 'completed', 100, 1,
                  'manual', 'Finished: 1 changed, 1 skipped, 1 failed.', NULL,
                  3, 3, 1, 1, 1, 1, 0, 0, '{"skip_processed":false}',
                  NULL, '2026-01-15 12:00:00', '2026-01-15 12:00:05', '2026-01-15 12:02:41',
                  '2026-01-15 12:00:00', '2026-01-15 12:02:41');
+
+            INSERT INTO job_inputs (job_id, target_paths_json)
+            VALUES (9100, '["/media/media/media/Series/ANIME"]');
             SQL;
     }
 
@@ -586,6 +589,7 @@ final class VisualFixtureSeed
             'tag_definition_tags' => ['definition_id = 9001', 1],
             'media_title_tags'   => ['media_title_id IN (9001, 9002)', 2],
             'jobs'               => ['id = 9100', 1],
+            'job_inputs'         => ['job_id = 9100', 1],
             // media_files 9003/9004 are NOT here: prepare-fixture.php writes them with bound
             // statements once it knows the data root, so they are not part of this script and a
             // caller running only insertSql() will not have them.

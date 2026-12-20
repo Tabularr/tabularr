@@ -8,6 +8,7 @@ use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
+use App\Library\Files\MediaFileLifecycleRepository;
 
 /**
  * Places each live file of a title again by the rules of its path's type now, which
@@ -19,27 +20,24 @@ use App\Core\Models\Result;
  * and a subtitle would name no video. A film keeps its line, because a film's line links no
  * episode either.
  *
- * Each file is resolved as a scan resolves a new file, through
- * {@see MediaItemIdentityResolver::resolveItemIdForEntries()}, and its row moves to the item that
- * answers. A file that still reads as no episode keeps its line, and a side file keeps its own line
- * with what it holds placed again, because the file's own line is passed as the line it continues.
- * A file leaving a line takes the line's earlier versions along, because a line holds the versions
- * of one file, so its history stays one timeline, and the line stays with no file, because a scan
- * never deletes identity. Only rows of the database change: no file is moved,
- * no file row is written, and the file keeps its MediaInfo. The files that carry media go first,
- * so a subtitle finds the episode item its video was just given. See docs/MEDIA_IDENTITY.md "A
- * title's kind after its path's type changes".
+ * Each file is resolved as a scan resolves a file, through
+ * {@see MediaItemIdentityResolver::resolveItemIdForEntries()}, with its own row, so its line goes
+ * along to the place its path gives it now and its history stays one timeline. A file that still reads
+ * as no episode keeps its line as it is. Only rows of the identity change: no file is moved, and the
+ * file keeps its MediaInfo. The files that carry media go first, so a subtitle finds the line its
+ * video was just given. See docs/MEDIA_IDENTITY.md "A title's kind after its path's type changes".
  */
 class TitleFileRelinker
 {
     public function __construct(
-        private readonly MediaIdentityRepository   $repository,
-        private readonly MediaItemIdentityResolver $resolver,
+        private readonly MediaIdentityRepository      $repository,
+        private readonly MediaItemIdentityResolver    $resolver,
+        private readonly MediaFileLifecycleRepository $files,
     ) {}
 
     /**
      * Places the live files of title `$titleId`, whose path is `$titlePath`, again, and returns
-     * how many file rows moved. A failure leaves the caller to roll back, so a later scan tries
+     * how many files it placed. A failure leaves the caller to roll back, so a later scan tries
      * the title again.
      *
      * @return Result<int>
@@ -54,7 +52,6 @@ class TitleFileRelinker
         usort($rows, static fn(array $a, array $b): int => [self::carriesNoMedia($a['file_extension']), $a['file_path'], $a['id']]
             <=> [self::carriesNoMedia($b['file_extension']), $b['file_path'], $b['id']]);
 
-        $moved = 0;
         foreach ($rows as $row) {
             [$mediaKind, $volumeNumber, $entryNumbers] = $this->resolver->parseFileEntries($row['file_path']);
             $itemId = $this->resolver->resolveItemIdForEntries(
@@ -67,23 +64,19 @@ class TitleFileRelinker
                 [],
                 $row['file_path'],
                 $titlePath,
-                $row['media_item_id'],
+                $row['id'],
             );
             if ($itemId < 1) {
                 return Result::databaseFailure('No item could be resolved for ' . LogText::path($row['file_path']) . ', so the files of its title were left where they were.')
                     ->withCategory(LogCategory::forClass(self::class));
             }
-            if ($itemId === $row['media_item_id']) {
-                continue;
+            $written = $itemId === $row['media_item_id'] ? null : $this->files->relinkMediaFileItem($row['id'], $itemId);
+            if ($written?->isFailure() === true) {
+                return Result::databaseFailure($written->getMessage())->withCategory(LogCategory::forClass(self::class));
             }
-            $written = $this->repository->moveFileToItem($row['id'], $row['media_item_id'], $itemId, true);
-            if ($written->isFailure()) {
-                return $written;
-            }
-            $moved += $written->getValue();
         }
 
-        return Result::successWithInt($moved);
+        return Result::successWithInt(count($rows));
     }
 
     /** Whether a file of this extension carries no media of its own, as a subtitle or a poster does. */

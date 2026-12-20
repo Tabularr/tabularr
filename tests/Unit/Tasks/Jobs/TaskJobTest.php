@@ -220,28 +220,6 @@ final class TaskJobTest extends TestCase
         $this->assertFalse($job(null)->isDryRun());
     }
 
-    /**
-     * A reader that asks only whether a run goes on, as the background runner does under its 128 MB,
-     * pays for the text of the plan and not for its decoded entries, which take several times as much.
-     */
-    public function testARunReadFromItsRowHoldsItsPlanUndecodedUntilItIsAskedFor(): void
-    {
-        $entries = [];
-        for ($i = 0; $i < 4000; $i++) {
-            $entries[] = ['media_file_id' => $i, 'path' => '/media/Series/Show/Season 01/Episode ' . $i . '.mkv', 'new_path' => '/media/Anime/Show/Season 01/Episode ' . $i . '.mkv'];
-        }
-        $plan = ['version' => 1, 'entries' => $entries];
-        $row = ['id' => 5, 'task_key' => 'move', 'status' => 'running', 'plan_json' => json_encode($plan, JSON_THROW_ON_ERROR)];
-        unset($entries);
-
-        $before = memory_get_usage();
-        $job = TaskJob::fromRow($row)->getValue();
-        $held = memory_get_usage() - $before;
-
-        self::assertLessThan(strlen($row['plan_json']), $held, 'the row of the run already holds the text');
-        self::assertSame($plan, $job->plan());
-    }
-
     /** A launch, a retry, and an undo each ask for the plan several times, and one decode answers them all. */
     public function testThePlanOfARunIsDecodedOnce(): void
     {

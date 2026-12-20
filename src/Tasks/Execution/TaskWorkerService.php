@@ -47,11 +47,13 @@ use App\Tasks\Execution\Support\RunLogFile;
 use App\Tasks\Execution\Support\TaskProgressReporterFactory;
 use App\Tasks\Execution\Support\TaskRunEventRecorder;
 use App\Tasks\Execution\Support\TaskTargetWait;
+use App\Tasks\Jobs\RunFolderHold;
 use App\Tasks\Jobs\ScanFoldersOwedRepository;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Logging\TaskLogRepository;
+use App\Tasks\System\HeldFolderScans;
 
 class TaskWorkerService
 {
@@ -96,6 +98,8 @@ class TaskWorkerService
         private readonly SharedCountRefresher $sharedCounts,
         private readonly RunWait $runWait,
         private readonly ScanFoldersOwedRepository $owedFolders,
+        private readonly RunFolderHold $folderHold,
+        private readonly HeldFolderScans $heldFolders,
     ) {}
 
     /** @return Result<null> */
@@ -366,6 +370,11 @@ class TaskWorkerService
             // The same boundary for the same reason: the run environment is process-scoped
             // state, and every return path passes through this one clear.
             $this->deadline->releaseJob();
+            // However the run ended, the folders it held are read by a library scan now when one left them.
+            if ($this->folderHold->jobId() === $jobId) {
+                $this->folderHold->end();
+                $this->heldFolders->settle($jobId);
+            }
             if (!$writesLogFile) {
                 // The saved log and the events hold everything this run says, so a fault that keeps
                 // them from being stored is Tabularr's own, and a log file takes it.
@@ -475,9 +484,20 @@ class TaskWorkerService
         $this->logger->debug('Task executable created: ' . get_class($task), LogCategory::forClass(self::class));
 
         $taskLabel = $definition->getLabel();
+        $this->folderHold->begin($jobId, $definition);
         // A run that waited and looks again started once, and the Events page says so once.
         if (!$this->runWait->resumed()) {
             $this->runEvents->started($job->id, $job->origin, $definition, array_values($jobTargetPaths));
+        }
+
+        // A run without its list of files would work on its task's whole scope, and one without its plan
+        // on files nobody chose, so a run whose stored list or plan cannot be read ends here.
+        $given = $job->readInputs()->log($this->resultHandler, __METHOD__);
+        if ($given->isFailure()) {
+            $this->taskJobLifecycleRepository->markFinished($jobId, 'failed', ReaderMessage::of($given))->log($this->resultHandler, __METHOD__);
+            $this->runEvents->finished($job->id, $job->origin, $definition, JobLifecycle::Failed->value, ReaderMessage::of($given), null);
+
+            return Result::commandFailure(ReaderMessage::of($given))->withCause($given);
         }
 
         $options = $definition->getDefaultOptions();
@@ -494,9 +514,9 @@ class TaskWorkerService
         if ($jobTargetPaths !== []) {
             $options['target_paths'] = $jobTargetPaths;
         }
-        // A job read leaves out the files a watcher's events named, because the list can grow
-        // to many megabytes while the scan waits, so a scan reads them here on their own. See
-        // TaskJobRepository::OPTIONS_COLUMN.
+        // The files a watcher's events named are stored apart from the options, because the list can
+        // grow to many megabytes while the scan waits, so a scan reads them here on their own. See
+        // JobInputRepository.
         if ($this->taskRegistry->isScanFamily($taskKey)) {
             $watched = $this->taskJobRepository->watchedFiles($jobId)->log($this->resultHandler, __METHOD__);
             if ($watched->isSuccess() && $watched->getValue() !== []) {

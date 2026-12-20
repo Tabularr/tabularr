@@ -56,9 +56,10 @@ class TitleKindFill
      * path, which the range of that path covers along with the folder.
      *
      * @param list<string> $folders The scan's folders, or every library path for a scan of everything.
+     * @param (\Closure(string): bool)|null $isLeft Whether the scan leaves a title folder to a running run that moves its files.
      * @return Result<list<string>>
      */
-    public function fill(array $folders, string $now): Result
+    public function fill(array $folders, string $now, ?\Closure $isLeft = null): Result
     {
         $filled = [];
         foreach (array_values(array_unique(array_map($this->readFrom(...), $folders))) as $folder) {
@@ -71,7 +72,7 @@ class TitleKindFill
             }
             foreach ($titles->getValue() as $id => $titlePath) {
                 $kind = $this->libraryRegistry->getMediaKindForPath($titlePath);
-                if ($kind !== MediaKind::Movie && $kind !== MediaKind::Series) {
+                if (($kind !== MediaKind::Movie && $kind !== MediaKind::Series) || ($isLeft !== null && $isLeft($titlePath))) {
                     continue;
                 }
                 $written = $this->transaction->run(fn(): Result => $this->fillAndRelink($id, $titlePath, $kind, $now));

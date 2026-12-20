@@ -9,6 +9,7 @@ use App\Core\Utils\SettingsPath;
 use App\Library\Models\EnrichmentOutcome;
 use App\Library\Models\ScanStats;
 use App\Library\Scanner\ScanOutcomeSentence;
+use App\Library\ValueObjects\LeftFolder;
 use App\Library\ValueObjects\ScanPhase;
 use App\Library\ValueObjects\UnreachableDirectory;
 use App\MediaManager\UnlistedTitles;
@@ -1347,5 +1348,25 @@ final class ScanOutcomeSentenceTest extends TestCase
         $stats->noteUnplacedAlbums('Lidarr', [], [10, 11]);
 
         $this->assertNull(ScanOutcomeSentence::forStats($stats));
+    }
+
+    /** The folders a running run works in are told with the run that holds them, so a person knows what they wait for. */
+    public function testFoldersLeftToARunningRunAreNamedWithTheRun(): void
+    {
+        $one = new ScanStats();
+        $one->noteLeftFolder(new LeftFolder(41, 'Move Files', '/media/TV/Show A'));
+        $one->noteLeftFolder(new LeftFolder(41, 'Move Files', '/media/TV/Show A'));
+        $this->assertSame(
+            '1 folder was left as it was, because task #41 (Move Files) was moving files there; Tabularr scans it once that task has ended.',
+            ScanOutcomeSentence::forStats($one),
+        );
+
+        $two = new ScanStats();
+        $two->noteLeftFolder(new LeftFolder(41, 'Move Files', '/media/TV/Show A'));
+        $two->noteLeftFolder(new LeftFolder(42, 'Rename Files', '/media/TV/Show B'));
+        $this->assertSame(
+            '2 folders were left as they were, because task #41 (Move Files) and task #42 (Rename Files) were moving files there; Tabularr scans them once those tasks have ended.',
+            ScanOutcomeSentence::forStats($two),
+        );
     }
 }

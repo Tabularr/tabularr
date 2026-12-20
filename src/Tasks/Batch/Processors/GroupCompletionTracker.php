@@ -11,6 +11,7 @@ use App\Library\Paths\TitlePathResolver;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Results\OutputFile;
+use App\Tasks\System\HeldFolderScans;
 use App\Tasks\User\Rename\MediaManagerRenameLauncher;
 
 /**
@@ -89,6 +90,7 @@ class GroupCompletionTracker
         private readonly RunOptions               $runOptions,
         private readonly MediaManagerRenameLauncher $renameLauncher,
         private readonly ResultHandler            $resultHandler,
+        private readonly HeldFolderScans          $heldFolders,
     ) {}
 
     /**
@@ -379,6 +381,8 @@ class GroupCompletionTracker
                 $this->groupNeedsRescan[$type][$groupId],
             );
             if ($type === 'title') {
+                // After the callback above, because the rename it may queue works on the same folder.
+                $this->heldFolders->titleFinished($this->titlePathOf[$groupId] ?? '');
                 unset($this->titlePathOf[$groupId], $this->titleChangedFiles[$groupId], $this->titleReadFiles[$groupId], $this->movedTo[$groupId]);
             }
         }

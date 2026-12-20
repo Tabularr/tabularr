@@ -9,6 +9,7 @@ use App\Core\Utils\RowCast;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Merge\MetadataMergeService;
 use App\Library\Scanner\CompanionItemReclaimer;
+use App\Library\ValueObjects\MovedEpisodes;
 use App\MetadataProvider\EpisodeMap\RenumberedFileAnswers;
 
 /**
@@ -17,8 +18,8 @@ use App\MetadataProvider\EpisodeMap\RenumberedFileAnswers;
  *
  * A person's choice of an episode goes with its file, a subtitle whose row was renamed before its
  * video's joins the video's new episode, and the series is matched again, so its Episode Matching
- * card is right as soon as the run ends. A run whose files all stayed on their episodes asks one
- * read and nothing more.
+ * card is right as soon as the run ends. A run whose files all stayed on their episodes asks
+ * nothing.
  */
 readonly class RenumberedFilesFollowUp
 {
@@ -30,14 +31,20 @@ readonly class RenumberedFilesFollowUp
         private ResultHandler $resultHandler,
     ) {}
 
-    /** @param array<int, int> $files The row each renamed file has now, by the row it had before. */
-    public function after(array $files): void
+    /** @param array<int, MovedEpisodes> $moved The episodes each file that went to others had and has, by the file's row now. */
+    public function after(array $moved): void
     {
-        $carried = $this->answers->carry($files)->log($this->resultHandler, __METHOD__);
-        $titles = $carried->isSuccess() ? $carried->getValue() : [];
-        if ($titles === []) {
+        if ($moved === []) {
             return;
         }
+        $files = [];
+        foreach ($moved as $fileId => $episodes) {
+            $files[$episodes->titleId][$fileId] = ['before' => $episodes->before, 'after' => $episodes->after];
+        }
+        foreach ($files as $titleId => $ofTitle) {
+            $this->answers->carryPlaced($titleId, $ofTitle)->log($this->resultHandler, __METHOD__);
+        }
+        $titles = array_keys($files);
         $paths = [];
         foreach ($titles as $titleId) {
             $title = $this->identity->findTitleById($titleId)->log($this->resultHandler, __METHOD__);

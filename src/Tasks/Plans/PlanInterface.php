@@ -13,7 +13,7 @@ use App\Core\Models\Result;
  * satisfies this interface.
  *
  * `fromArray()` validates untrusted JSON, from the launch input or the persisted
- * `jobs.plan_json`, and yields either the typed DTO or a logged failure `Result`.
+ * `job_inputs.plan_json`, and yields either the typed DTO or a logged failure `Result`.
  * `targetPaths()` exposes the launch-time paths the plan operates on, so the launch
  * pipeline and the worker derive discovery targets from the plan itself.
  */
