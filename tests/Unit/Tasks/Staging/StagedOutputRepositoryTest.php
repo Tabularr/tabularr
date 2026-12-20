@@ -289,6 +289,24 @@ final class StagedOutputRepositoryTest extends TestCase
     }
 
     /**
+     * The runs whose row a lifted skip changes are the runs of that task whose row of the file says
+     * its output was rejected: not another task's run, not a run of the task that only passed over
+     * the file, and each run once.
+     */
+    public function testTheRunsThatRejectedAFileAreItsTasksRunsWhoseRowWasRejected(): void
+    {
+        $this->db->exec("ATTACH DATABASE ':memory:' AS runtime");
+        $this->db->exec('CREATE TABLE runtime.job_files (id INTEGER PRIMARY KEY, job_id INTEGER NOT NULL, media_file_id INTEGER, effect TEXT)');
+        $this->db->exec('CREATE TABLE jobs (id INTEGER PRIMARY KEY, task_key TEXT)');
+        $this->db->exec("INSERT INTO jobs (id, task_key) VALUES (12, 'split'), (13, 'split'), (14, 'split'), (15, 'join')");
+        $this->db->exec("INSERT INTO runtime.job_files (job_id, media_file_id, effect) VALUES
+            (12, 40, 'rejected'), (12, 40, 'rejected'), (13, 40, 'rejected'), (14, 40, NULL), (15, 40, 'rejected'), (13, 41, 'rejected')");
+
+        self::assertSame([12, 13], self::assertSucceeded($this->repository()->runsThatRejected('split', 40)));
+        self::assertSame([], self::assertSucceeded($this->repository()->runsThatRejected('split', 42)));
+    }
+
+    /**
      * An accepted replacement writes the processed row the staging task's live run would
      * have, which replaces a rejection and which the processed memory counts.
      */

@@ -249,13 +249,13 @@ describe('the Staged files page', () => {
 
     it.each([
         ['one file', [['split', 12, 'Split']],
-            'With Skip on Later Runs, Split passes over this file until you allow it again from the run\'s Skipped tab.'],
+            'With Skip on Later Runs, Split passes over this file until you choose Allow Again on its row in the run that made it.'],
         ['several files of one run', [['split', 12, 'Split'], ['split', 12, 'Split']],
-            'With Skip on Later Runs, Split passes over these files until you allow them again from the run\'s Skipped tab.'],
+            'With Skip on Later Runs, Split passes over these files until you choose Allow Again on each file\'s row in the run that made them.'],
         ['several runs of one task', [['split', 12, 'Split'], ['split', 13, 'Split']],
-            'With Skip on Later Runs, Split passes over these files until you allow them again from each run\'s Skipped tab.'],
+            'With Skip on Later Runs, Split passes over these files until you choose Allow Again on each file\'s row in the run that made it.'],
         ['several tasks', [['split', 12, 'Split'], ['join', 13, 'Join']],
-            'With Skip on Later Runs, their tasks pass over these files until you allow them again from each run\'s Skipped tab.'],
+            'With Skip on Later Runs, their tasks pass over these files until you choose Allow Again on each file\'s row in the run that made it.'],
     ])('says where Skip on Later Runs is taken back for %s', async (_name, staged, detail) => {
         buildPage(staged.map((_row, index) => row(index + 1, 1024 ** 3, 1024 ** 3)));
         document.querySelectorAll('[data-staged-row]').forEach((element, index) => {

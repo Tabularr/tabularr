@@ -19,6 +19,10 @@ use App\Core\ScriptTaskApi;
  * {@see withFormats()}, so the task monitor shows the media table's name for it when it draws the
  * row, such as TrueHD for MediaInfo's "MLP FBA", and a stored report reads right after any change
  * of those names or of the setting that turns them on.
+ *
+ * A sentence that states a file's sizes before and after, as a conversion's does, says so in
+ * `sizes`, which a stored report keeps, so a page that shows the sizes beside the report, as Staged
+ * Files does, leaves the sentence out, while the task monitor, which shows no sizes, keeps it.
  */
 #[ScriptTaskApi('A report\'s detail lines.')]
 final readonly class FileReportDetail
@@ -44,6 +48,7 @@ final readonly class FileReportDetail
         public array  $items = [],
         public FileReportTagTone $tone = FileReportTagTone::Fact,
         public array  $formats = [],
+        public bool   $sizes = false,
     ) {}
 
     /**
@@ -62,7 +67,7 @@ final readonly class FileReportDetail
             }
         }
 
-        return new self($this->kind, $this->label, $this->text, $this->items, $this->tone, $kept);
+        return new self($this->kind, $this->label, $this->text, $this->items, $this->tone, $kept, $this->sizes);
     }
 
     /**
@@ -75,7 +80,7 @@ final readonly class FileReportDetail
     {
         $items = array_map(static fn(array $item): array => ['text' => $map($item['text']), 'title' => $map($item['title'])], $this->items);
 
-        return new self($this->kind, $map($this->label), $map($this->text), $items, $this->tone, $this->formats);
+        return new self($this->kind, $map($this->label), $map($this->text), $items, $this->tone, $this->formats, $this->sizes);
     }
 
     /**
@@ -103,6 +108,12 @@ final readonly class FileReportDetail
         return new self(self::TEXT, '', trim($text));
     }
 
+    /** A sentence that states a file's sizes before and after, which a page showing those sizes leaves out. */
+    public static function sizes(string $text): self
+    {
+        return new self(self::TEXT, '', trim($text), sizes: true);
+    }
+
     public static function output(string $text): self
     {
         $text = rtrim($text);
@@ -113,13 +124,16 @@ final readonly class FileReportDetail
         return new self(self::OUTPUT, '', $text);
     }
 
-    /** @return array{kind: string, label?: string, text?: string, items?: list<array{text: string, title: string}>, tone?: string, formats?: list<array{kind: string, format: string, profile: string}>} */
+    /** @return array{kind: string, label?: string, text?: string, items?: list<array{text: string, title: string}>, tone?: string, formats?: list<array{kind: string, format: string, profile: string}>, sizes?: true} */
     public function toArray(): array
     {
         $data = match ($this->kind) {
             self::TAGS => ['kind' => self::TAGS, 'label' => $this->label, 'items' => $this->items, 'tone' => $this->tone->value],
             default    => ['kind' => $this->kind, 'text' => $this->text],
         };
+        if ($this->sizes) {
+            $data['sizes'] = true;
+        }
 
         return $this->formats === [] ? $data : [...$data, 'formats' => $this->formats];
     }
@@ -138,7 +152,9 @@ final readonly class FileReportDetail
                 self::itemsFrom($data['items'] ?? null),
                 FileReportTagTone::tryFrom(is_string($data['tone'] ?? null) ? $data['tone'] : '') ?? FileReportTagTone::Fact,
             ),
-            self::TEXT   => self::text(is_string($data['text'] ?? null) ? $data['text'] : ''),
+            self::TEXT   => ($data['sizes'] ?? false) === true
+                ? self::sizes(is_string($data['text'] ?? null) ? $data['text'] : '')
+                : self::text(is_string($data['text'] ?? null) ? $data['text'] : ''),
             self::OUTPUT => self::output(is_string($data['text'] ?? null) ? $data['text'] : ''),
             default      => null,
         };

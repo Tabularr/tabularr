@@ -174,7 +174,7 @@ function rejectMessage(ids) {
 
 /**
  * What Skip on Later Runs does to these rows, for Reject's question: which task passes over them,
- * and whether one run's Skipped tab holds them all.
+ * and where Allow Again takes the skip back, which is each file's row in the run that staged it.
  *
  * @param {string[]} ids
  * @returns {string}
@@ -185,8 +185,9 @@ function skipDetail(ids) {
     const runs = new Set(chosen.map((row) => row.dataset.job));
     const name = chosen[0]?.querySelector(".sf-task-name")?.textContent?.trim() || "";
     const one = ids.length === 1;
+    const where = one ? "on its row in the run that made it." : "on each file's row in the run that made " + (runs.size > 1 ? "it." : "them.");
     return "With Skip on Later Runs, " + (tasks.size > 1 ? "their tasks pass over " : name + " passes over ") + (one ? "this file" : "these files")
-        + " until you allow " + (one ? "it" : "them") + " again from " + (runs.size > 1 ? "each run's" : "the run's") + " Skipped tab.";
+        + " until you choose Allow Again " + where;
 }
 
 /**

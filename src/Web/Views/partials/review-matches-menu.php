@@ -18,8 +18,9 @@ use App\Web\Services\TopbarPagesNotifier;
  * icon of the Needs a Match band before its name, and no other view has an icon, so below 960 pixels the sidebar gives way to the tabs that partials/review-matches-tabs.php
  * draws above the page, rather than to the settings pages' rail of icons.
  *
- * The list fetches itself again on the events that change the top bar's Matches count, and takes
- * the tabs from the same answer, so the counts of both follow a decision or a scan while the page
+ * The list fetches itself again on the events that change the top bar's Matches count, and once
+ * more each time the page's live updates open, because a decision made in another tab while the
+ * connection was down sends nothing this tab hears. It takes the tabs from the same answer, so the counts of both follow a decision or a scan while the page
  * keeps its rows. The controller renders it with `$withTabs` for that answer. On the overview the
  * same answer brings the cards, which partials/review-matches-overview.php draws, so one request
  * counts for the list and the cards.
@@ -39,7 +40,7 @@ $alongside = $menu !== null && !$menu->overview ? '#matches-tabs,#review-matches
 ?>
 <div id="matches-menu" class="pm-nav"<?php if ($menu !== null): ?>
      hx-get="<?= ViewEscape::escape($menu->refreshUrl()) ?>"
-     hx-trigger="<?= ViewEscape::escape(AppDestination::ReviewMatches->countEvents() . ', ' . TopbarPagesNotifier::TRIGGER) ?>"
+     hx-trigger="<?= ViewEscape::escape(AppDestination::ReviewMatches->countEvents() . ', ' . TopbarPagesNotifier::TRIGGER . ', live-updates-opened from:body') ?>"
      hx-select="#matches-menu" hx-select-oob="<?= ViewEscape::escape($alongside) ?>" hx-target="this" hx-swap="outerHTML" hx-sync="this:replace" hx-disinherit="*" data-live-morph<?php endif; ?>>
     <div class="sidebar-settings-header">
         <i class="<?= ViewEscape::escape(Icon::ReviewMatches->classes()) ?>" aria-hidden="true"></i>

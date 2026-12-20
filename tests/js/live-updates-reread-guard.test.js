@@ -46,10 +46,7 @@ const EXEMPT = {
  *
  * @type {Record<string, string>}
  */
-const COUNTS_KEPT = {
-    'partials/review-matches-content.php': 'its read runs every query of the Matches page, so its counts wait for the next decision or scan',
-    'partials/review-matches-menu.php': 'its read runs the counts of every Matches view, so they wait for the next decision or scan',
-};
+const COUNTS_KEPT = {};
 
 /**
  * @param {string} dir

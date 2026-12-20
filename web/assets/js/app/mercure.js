@@ -184,6 +184,7 @@ function initMercureHook() {
     // layout.php emits window.mediaUiBootstrap.mercure.events from MercureEvents.
     const B = (window.mediaUiBootstrap?.mercure) || {events: {}, topics: {}};
     const EV = B.events || {};
+    resetStagedChange();
 
     if (!titleTagsRefreshWired) {
         document.body.addEventListener("titleTagsChanged", (event) => {
@@ -420,11 +421,11 @@ function initMercureHook() {
     });
 
     // The number of files waiting in Staged Files. The top bar badge and the page refetch
-    // themselves on the DOM event.
+    // themselves on the DOM event, which passOnStagedChange() raises at most once a second.
     listen(EV.STAGED_OUTPUTS_CHANGED, (event) => {
         const data = parseSseData(event);
         if (data) {
-            document.body.dispatchEvent(new CustomEvent("staged-outputs-changed", {bubbles: true, detail: data}));
+            passOnStagedChange(data);
         }
     });
 
@@ -570,6 +571,72 @@ function initMercureHook() {
 
     startMercureStream(appState.mercureUrl);
 }
+
+/** The least time between two `staged-outputs-changed` events a message of the server raises, in ms. */
+const STAGED_CHANGE_INTERVAL_MS = 1000;
+
+/**
+ * What the last message about Staged Files said that no event has passed on yet, the time the last
+ * event was raised, and the timer that raises the next one.
+ *
+ * @type {{detail: Record<string, unknown>|null, at: number, timer: number|null}}
+ */
+const stagedChange = {detail: null, at: -Infinity, timer: null};
+
+/**
+ * Raises `staged-outputs-changed` for a message that the number of files waiting in Staged Files
+ * changed, at most once a second. A run that stages several files a second sends a message for
+ * each, and the Staged Files page and the top bar read their lists on each event, so the first
+ * message is passed on at once, the next ones wait for the second to be over, and the last one is
+ * passed on when the messages stop, so the page shows each count within a second and never keeps
+ * a list as it was while a long fast run goes on. A hidden tab, which nobody sees, passes nothing
+ * on until it is shown, and then passes on the last message at once.
+ *
+ * @param {Record<string, unknown>} detail the message, with the number of files waiting
+ */
+function passOnStagedChange(detail) {
+    stagedChange.detail = detail;
+    if (stagedChange.timer !== null || document.hidden) {
+        return;
+    }
+    const wait = stagedChange.at + STAGED_CHANGE_INTERVAL_MS - Date.now();
+    if (wait <= 0) {
+        raiseStagedChange();
+        return;
+    }
+    stagedChange.timer = window.setTimeout(() => {
+        stagedChange.timer = null;
+        raiseStagedChange();
+    }, wait);
+}
+
+/** Raises the event for the message that waits, unless the tab is hidden, which shows it when it is shown. */
+function raiseStagedChange() {
+    const detail = stagedChange.detail;
+    if (detail === null || document.hidden) {
+        return;
+    }
+    stagedChange.detail = null;
+    stagedChange.at = Date.now();
+    document.body.dispatchEvent(new CustomEvent("staged-outputs-changed", {bubbles: true, detail}));
+}
+
+/** Forgets what waits, for a page whose listeners start again. */
+function resetStagedChange() {
+    if (stagedChange.timer !== null) {
+        window.clearTimeout(stagedChange.timer);
+    }
+    stagedChange.detail = null;
+    stagedChange.at = -Infinity;
+    stagedChange.timer = null;
+}
+
+// A tab shown again passes on at once what it heard while it was hidden.
+document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && stagedChange.timer === null) {
+        raiseStagedChange();
+    }
+});
 
 export {
     activeTaskCountMayHaveChanged,

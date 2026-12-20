@@ -624,6 +624,25 @@ final class StagedOutputDecisionsTest extends TestCase
         self::assertSame([1], array_column($launches[0]['plan']['entries'], 'staged_id'));
     }
 
+    /**
+     * Allow Again tells the open task monitors of the runs that rejected the file once it lifted a
+     * skip, so the button leaves their rows, and tells nobody when there was no skip to lift.
+     */
+    public function testAllowAgainTellsTheRunsThatRejectedTheFileOnlyWhenItLiftedASkip(): void
+    {
+        $split = TaskKeys::of(SplitMultiEpisodeFile::class);
+        $jobs = self::createStub(TaskJobRepository::class);
+        $jobs->method('getById')->willReturn(Result::successWithObject(self::assertSucceeded(TaskJob::fromRow(['id' => 14, 'task_key' => $split]))));
+        foreach ([[1, 1], [0, 0]] as [$lifted, $told]) {
+            $repository = $this->createMock(StagedOutputRepository::class);
+            $repository->expects(self::once())->method('allowAgain')->with($split, 40)->willReturn(Result::successWithInt($lifted));
+            $notifier = $this->createMock(StagedOutputNotifier::class);
+            $notifier->expects(self::exactly($told))->method('rejectionLifted')->with($split, 40);
+
+            self::assertSame($lifted, self::assertSucceeded($this->decisions($repository, jobs: $jobs, notifier: $notifier)->allowAgain(14, 40)));
+        }
+    }
+
     public function testAcceptOfRowsAlreadyBeingAcceptedStartsNothing(): void
     {
         $repository = self::createStub(StagedOutputRepository::class);
