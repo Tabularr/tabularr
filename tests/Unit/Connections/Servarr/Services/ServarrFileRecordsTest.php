@@ -93,8 +93,8 @@ final class ServarrFileRecordsTest extends TestCase
             'files follow each other'                           => [[self::ONE => self::TWO, self::TWO => 'Show - S01E04.mkv'], $named, [self::TWO => ['on' => [102]], 'Show - S01E04.mkv' => ['on' => [104]]]],
             'a file gets an unused name that states nothing'    => [[self::ONE => 'S01E01.mkv'], $named, []],
             'a name without a number leaves the episode'        => [[self::TWO => 'Holiday.mkv'], $named, []],
-            'a name by its air date'                            => [[self::ONE => 'Show - 2012-02-04 - Dead.mkv'], $named, ['Show - 2012-02-04 - Dead.mkv' => ['on' => [104]]]],
-            'a name by its absolute number'                     => [[self::ONE => 'Show - 24 - Dead.mkv'], $named, ['Show - 24 - Dead.mkv' => ['on' => [104]]]],
+            'a name by its air date'                            => [[self::ONE => 'Show - 2012-02-04 - Fin.mkv'], $named, ['Show - 2012-02-04 - Fin.mkv' => ['on' => [104]]]],
+            'a name by its absolute number'                     => [[self::ONE => 'Show - 24 - Fin.mkv'], $named, ['Show - 24 - Fin.mkv' => ['on' => [104]]]],
             'a special'                                         => [[self::ONE => 'Show - S00E01.mkv'], $named, ['Show - S00E01.mkv' => ['on' => [1]]]],
             'a file of two episodes'                            => [
                 [self::ONE => self::THREE, self::THREE => 'Show - S01E01-E02.mkv', self::TWO => 'Show - S01E04.mkv'],
@@ -110,6 +110,9 @@ final class ServarrFileRecordsTest extends TestCase
             'a name states a language, as the audio tracks say' => [[self::ONE => 'Show - S01E01 GERMAN.mkv'], $named, ['Show - S01E01 GERMAN.mkv' => ['language' => 'English']]],
             'a name states the resolution alone'                => [[self::ONE => 'Show - S01E01 1080p.mkv'], $named, []],
             'a word of the episode title is no language'        => [[self::TWO => 'Show - S01E02 - The French Connection.mkv'], $held, []],
+            'a word of the episode title is no release group'   => [[self::THREE => 'Show - S01E03 - Spider-Man.mkv'], $held, []],
+            'a word of the episode title is no new revision'    => [[self::ONE => 'Show - S01E04 - A Proper Burial.mkv'], $named, ['Show - S01E04 - A Proper Burial.mkv' => ['on' => [104]]]],
+            'a group and a proper after such a title count'     => [[self::THREE => 'Show - S01E03 - Spider-Man PROPER-NEW.mkv'], $held, ['Show - S01E03 - Spider-Man PROPER-NEW.mkv' => ['version' => 2, 'group' => 'NEW']]],
         ];
         foreach ($cases as $name => $case) {
             yield $name . ', after a library scan' => [true, ...$case];

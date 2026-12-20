@@ -179,7 +179,8 @@ class FileRecordPlanner
         $stated = new ServarrNameReading();
         // Lidarr reads the quality from the audio and never from the name, and a record that has the file's own
         // quality and languages needs no look at the name for them.
-        $asks = !$context->isLidarr() && ($read === null || $read->details->qualityId() !== $own->qualityId() || $read->details->languageIds() !== $own->languageIds());
+        $isTitled = $read !== null && self::isFromTitle($read->details, $own, $titles);
+        $asks = !$context->isLidarr() && ($read === null || $isTitled || $read->details->qualityId() !== $own->qualityId() || $read->details->languageIds() !== $own->languageIds());
         if ($asks) {
             $answer = $this->names->details($context, $name, $titles);
             if ($answer->isFailure()) {
@@ -188,7 +189,16 @@ class FileRecordPlanner
             $stated = $answer->getValue();
         }
         $spoken = $read === null && $stated->languages !== null ? $this->lists->languagesSpoken($context, $audio) : [];
-        $details = FileRecordMerge::of($own, $read?->details, $stated, $spoken, fn(string $source, int $resolution): ?array => $this->lists->qualityOf($context, $source, $resolution));
+        $seen = $read?->details;
+        if ($isTitled && $asks) {
+            // What the record took from a title is not stated, unless the rest of the name states it too.
+            $seen = $seen?->with([
+                'quality'      => ['revision' => $stated->revision] + $seen->quality,
+                'releaseGroup' => $stated->releaseGroup === '' ? '' : $seen->releaseGroup,
+                'edition'      => $stated->edition === '' ? '' : $seen->edition,
+            ]);
+        }
+        $details = FileRecordMerge::of($own, $seen, $stated, $spoken, fn(string $source, int $resolution): ?array => $this->lists->qualityOf($context, $source, $resolution));
         if ($asks && $isLate && $read !== null) {
             $changed = $this->changedSince($context, $name, $stated, $read->details, $audio);
             if ($changed->isFailure()) {
@@ -198,6 +208,25 @@ class FileRecordPlanner
         }
 
         return Result::successWithObject($details, 'The details of the file are known.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Whether the record can have its release group, its edition, or its revision from a title in the name, as
+     * Sonarr reads the group "Man" from "Spider-Man" and a second release from "A Proper Burial".
+     *
+     * @param list<string> $titles
+     */
+    private static function isFromTitle(FileRecordDetails $read, FileRecordDetails $own, array $titles): bool
+    {
+        $letters = static fn(string $text): string => mb_strtolower((string) preg_replace('/[^\p{L}\p{N}]+/u', '', $text));
+        $words = array_filter([
+            $read->releaseGroup === $own->releaseGroup ? '' : $letters($read->releaseGroup),
+            $read->edition === $own->edition ? '' : $letters($read->edition),
+        ], static fn(string $word): bool => $word !== '');
+        $hasRevision = $read->hasRevision() && $read->revision() !== $own->revision();
+
+        return array_any($titles, static fn(string $title): bool => array_any($words, static fn(string $word): bool => str_contains($letters($title), $word))
+            || ($hasRevision && preg_match('/(?<!\p{L})(?:proper|repack|rerip|real|v\d)(?!\p{L})/iu', $title) === 1));
     }
 
     /**

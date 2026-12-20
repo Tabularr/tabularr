@@ -46,7 +46,7 @@ final class FakeSonarrRecords extends HttpClient
     public function __construct()
     {
         // No parent constructor: nothing is sent.
-        foreach ([101 => 'Pilot', 102 => 'The French Connection', 103 => 'Crowd', 104 => 'Dead', 1 => 'A special'] as $id => $title) {
+        foreach ([101 => 'Pilot', 102 => 'The French Connection', 103 => 'Spider-Man', 104 => 'A Proper Burial', 1 => 'A special'] as $id => $title) {
             $number = $id % 100;
             $season = intdiv($id, 100);
             $this->on[$id] = 0;
@@ -205,9 +205,9 @@ final class FakeSonarrRecords extends HttpClient
         $language = preg_match('/French|GERMAN/', $name) === 1 ? 4 : 0;
 
         return [
-            'quality'                => ['quality' => $quality, 'revision' => ['version' => str_contains($name, 'PROPER') ? 2 : 1, 'real' => 0, 'isRepack' => false]],
+            'quality'                => ['quality' => $quality, 'revision' => ['version' => preg_match('/\bPROPER\b/i', $name) === 1 ? 2 : 1, 'real' => 0, 'isRepack' => false]],
             'languages'              => [['id' => $language, 'name' => self::LANGUAGES[$language]]],
-            'releaseGroup'           => preg_match('/-([A-Z]{3})\.\w+$/', $name, $found) === 1 ? $found[1] : '',
+            'releaseGroup'           => preg_match('/-([A-Z]{3}|Man)\.\w+$/', $name, $found) === 1 ? $found[1] : '',
             'seasonNumber'           => 0,
             'episodeNumbers'         => [],
             'absoluteEpisodeNumbers' => [],
