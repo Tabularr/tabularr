@@ -8,6 +8,7 @@ use App\Core\Files\FileTypeService;
 use App\Core\Utils\DbClock;
 use App\Library\Models\ScanStats;
 use App\Library\ValueObjects\LostRootReason;
+use App\Library\ValueObjects\MovedEpisodes;
 use App\Library\ValueObjects\TitleMetadata;
 use App\Library\ValueObjects\UnreachableDirectory;
 
@@ -995,7 +996,7 @@ final class ScanState
             $this->mediaLeft[$source] = ($this->mediaLeft[$source] ?? false) || $isMedia;
         }
         $this->rowsNeedingLiveUpdate += $delta->rowsNeedingLiveUpdate;
-        $this->relocatedFileIds += $delta->relocatedFileIds;
+        $this->leftTitleIds += $delta->leftTitleIds;
         $this->taggedSubfolders += $delta->taggedSubfolders;
         // A row this scan added and the walk then found gone counts as new and as missing,
         // because the scan wrote it and ended it, but an unreadable file the walk lists again is

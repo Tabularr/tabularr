@@ -1954,7 +1954,7 @@ class MediaIdentityRepository
     public function giveBackLine(int $lineId, int $ownFileId, string $now): Result
     {
         $read = $this->sqliteStatementRunner->fetchAll(
-            'SELECT f.id, f.file_path, f.deleted_at IS NULL AS live,
+            'SELECT /* bulk-read-allow: the versions of one file */ f.id, f.file_path, f.deleted_at IS NULL AS live,
                     f.file_size = own.file_size AND f.edge_hash IS own.edge_hash AS same,
                     f.file_extension = \'\' OR lower(f.file_extension) IN (SELECT value FROM json_each(:media_extensions)) AS media
                FROM media_files own JOIN media_files f ON f.media_item_id = :line AND f.id > own.id
@@ -1971,9 +1971,10 @@ class MediaIdentityRepository
             return Result::databaseFailure($read->getMessage());
         }
         $newer = array_values(array_filter($read->getValue(), static fn(array $row): bool => RowCast::int($row['same'] ?? null) !== 1));
+        $ids = array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $newer);
         $stays = array_any($newer, static fn(array $row): bool => RowCast::int($row['live'] ?? null) === 1 && RowCast::int($row['media'] ?? null) === 1
             && file_exists(WindowsLongPath::forPhp(RowCast::string($row['file_path'] ?? null))));
-        if (!$stays) {
+        if (!$stays || $ids === []) {
             return Result::successWithInt(0, '', LogLevel::Debug);
         }
         $place = $this->placeOfLine($lineId);
@@ -1981,7 +1982,22 @@ class MediaIdentityRepository
 
         return $line->isFailure()
             ? Result::databaseFailure($line->getMessage())
-            : $this->moveRows($lineId, $line->getValue(), array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $newer), $now);
+            : $this->moveRows($lineId, $line->getValue(), $ids, $now);
+    }
+
+    /**
+     * The length of the longest of these names, without extension, that a side file's path begins with.
+     *
+     * @param list<string> $stems
+     */
+    private static function longestNamed(array $stems, string $path): int
+    {
+        $longest = 0;
+        foreach ($stems as $stem) {
+            $longest = str_starts_with($path, $stem . '.') ? max($longest, strlen($stem)) : $longest;
+        }
+
+        return $longest;
     }
 
     /**
@@ -2018,7 +2034,7 @@ class MediaIdentityRepository
             return Result::databaseFailure($held->getMessage());
         }
         ['title' => $titleId, 'entries' => $entryIds] = $held->getValue();
-        if ($titleId < 1 || ($titleId === $place->getValue()->titleId && $entryIds === $place->getValue()->entryIds)) {
+        if ($titleId < 1 || $entryIds === [] || ($titleId === $place->getValue()->titleId && $entryIds === $place->getValue()->entryIds)) {
             return Result::success('The line is at its file\'s place.', LogLevel::Debug);
         }
         $back = $this->lineOf(FilePlace::entries($titleId, $entryIds, $place->getValue()->part), $now, $fileId);
@@ -2105,6 +2121,7 @@ class MediaIdentityRepository
             LogCategory::forClass(self::class),
         );
         $rows = $checks->isFailure() ? $checks : $this->sqliteStatementRunner->fetchAll(
+            /* bulk-read-allow: the versions of one file */
             'SELECT f.id, f.file_path, f.id IN (SELECT value FROM json_each(:ids)) AS goes FROM media_files f WHERE f.media_item_id = :from',
             [':from' => $from, ':ids' => $ids],
             'moveRows files',
@@ -2127,15 +2144,10 @@ class MediaIdentityRepository
             $extension = pathinfo($path, PATHINFO_EXTENSION);
             $stems[RowCast::int($row['goes'] ?? null) === 1 ? 'goes' : 'stays'][] = $extension === '' ? $path : substr($path, 0, -strlen($extension) - 1);
         }
-        $length = static fn(array $names, string $path): int => array_reduce(
-            $names,
-            static fn(int $longest, string $stem): int => str_starts_with($path, $stem . '.') ? max($longest, strlen($stem)) : $longest,
-            0,
-        );
         $going = [];
         foreach ($sides->getValue() as $side) {
             $path = RowCast::string($side['file_path'] ?? null);
-            $named = $length($stems['goes'], $path) <=> $length($stems['stays'], $path);
+            $named = self::longestNamed($stems['goes'], $path) <=> self::longestNamed($stems['stays'], $path);
             if ($named > 0 || ($named === 0 && RowCast::int($side['first_row'] ?? null) > min($fileIds))) {
                 $going[] = RowCast::int($side['id'] ?? null);
             }

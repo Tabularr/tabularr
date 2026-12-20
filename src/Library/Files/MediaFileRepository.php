@@ -570,7 +570,7 @@ class MediaFileRepository
              INNER JOIN media_items mi ON mi.id = mf.media_item_id
              INNER JOIN media_titles mt ON mt.id = mi.media_title_id
              WHERE mf.deleted_reason = 'changed' AND mf.edge_hash = :edge_hash AND mf.file_size = :file_size
-             ORDER BY mf.id DESC LIMIT 1",
+             ORDER BY mf.id DESC",
             [':edge_hash' => [$edgeHashBinary, SQLITE3_BLOB], ':file_size' => [$fileSize, SQLITE3_INTEGER]],
             'findReplacedFileByEdgeHashAndSize',
             LogCategory::forClass(self::class),

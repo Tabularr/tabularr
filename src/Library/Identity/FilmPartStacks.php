@@ -31,17 +31,14 @@ use App\Library\Scanner\MediaPartParser;
  */
 class FilmPartStacks
 {
-    private readonly PartsReadAgain $partsReadAgain;
-
     public function __construct(
         private readonly MediaIdentityRepository $mediaIdentityRepository,
         private readonly FilmFileRoleParser      $filmFileRoleParser,
         private readonly MediaPartParser         $mediaPartParser,
+        private readonly PartsReadAgain          $partsReadAgain,
         private readonly LoggerInterface         $logger,
         private readonly ?StackedFilmName        $stackedFilmName = null,
-    ) {
-        $this->partsReadAgain = new PartsReadAgain($mediaIdentityRepository, $mediaPartParser, $logger);
-    }
+    ) {}
 
     /**
      * The part a movie file on its title's item is, after renumbering the items its arrival

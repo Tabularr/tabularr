@@ -959,6 +959,7 @@ class ScannedFilePipeline
                 // A media_item_id nulled by a Tier-2 purge is re-resolved here, and a file
                 // without a title keeps none while no title holds its folder.
                 $hasTitle = $this->relinkRestoredFileIfNeeded($filePath, $restoredId, $state);
+                $this->subtitleChecks?->videoCameBack($restoredId)->log($this->resultHandler, __METHOD__);
 
                 $state->unseePath($filePath);
                 $state->queueLiveInsert($restoredId);
@@ -1625,8 +1626,8 @@ class ScannedFilePipeline
      */
     private function carryRenumberedAnswers(ScanState $state): void
     {
-        foreach ($this->renumberedAnswers === null ? [] : $state->getRenumberedFiles() as $titleId => $files) {
-            $this->renumberedAnswers->carryPlaced($titleId, $files)->log($this->resultHandler, __METHOD__);
+        foreach ($state->getRenumberedFiles() as $titleId => $files) {
+            $this->renumberedAnswers?->carryPlaced($titleId, $files)->log($this->resultHandler, __METHOD__);
         }
     }
 
@@ -1702,7 +1703,7 @@ class ScannedFilePipeline
                 ? $relinked
                 : $this->owedHandovers->note($fromTitle, $line, $state->scanStartedAt());
 
-            return $noted->isFailure() ? $noted : Result::successWithInt($line);
+            return $noted->isFailure() ? $noted : Result::success((string) $line, LogLevel::Debug);
         }) ?? Result::databaseFailure('The relink transaction returned nothing.');
 
         if ($relinkResult->isFailure()) {
@@ -1719,7 +1720,7 @@ class ScannedFilePipeline
         }
 
         $this->rowUpdatePublisher->publishFileUpdated($oldMediaFileId);
-        $this->logger->debug('Relinked media_file ' . $oldMediaFileId . ' → media_item ' . RowCast::int($relinkResult->getValue()), LogChannel::LIBRARY_SCAN);
+        $this->logger->debug('Relinked media_file ' . $oldMediaFileId . ' → media_item ' . $relinkResult->getMessage(), LogChannel::LIBRARY_SCAN);
     }
 
     /**
@@ -3042,9 +3043,9 @@ class ScannedFilePipeline
      * Finds or creates the media_item_id for an already-parsed file. The relink paths that
      * insert no new row use it. Title resolution and the episode-aware item rules live in
      * {@see MediaItemIdentityResolver}, and the insert paths reach the same rules through
-     * {@see LiveFileRegistrar::insertNewFileRow()}.
-     */
-    /**
+     * {@see LiveFileRegistrar::insertNewFileRow()}. A file with a line of its own, whose row is
+     * `$ownFileId`, goes on with it.
+     *
      * @param list<int> $entryNumbers
      * @param list<int> $absoluteNumbers
      */
@@ -3059,6 +3060,7 @@ class ScannedFilePipeline
         ScanState     $state,
         string        $fileExtension = '',
         array         $absoluteNumbers = [],
+        ?int          $ownFileId = null,
     ): ?int {
         $title = $this->resolveTitle(
             $titlePath,
@@ -3081,6 +3083,7 @@ class ScannedFilePipeline
             $absoluteNumbers,
             $filePath,
             $titlePath,
+            $ownFileId,
         );
     }
 
@@ -3136,8 +3139,9 @@ class ScannedFilePipeline
 
     /**
      * Re-resolves the identity of a file revived from a soft-deleted state and relinks it, when
-     * its media_item_id is NULL after an earlier Tier-2 library or path-deletion purge. A link
-     * that is already non-null, as a plain 'missing' revive leaves it, is left alone.
+     * its media_item_id is NULL after an earlier Tier-2 library or path-deletion purge, or when a
+     * newer file that continued its line took the line to another title meanwhile. Any other link, as
+     * a plain 'missing' revive leaves it, is left alone.
      *
      * It answers false only for a row left without a title, which a file that makes no title
      * keeps while no title holds its folder.
@@ -3154,12 +3158,13 @@ class ScannedFilePipeline
             return true;
         }
 
-        if ($fileRow->mediaItemId > 0) {
+        $held = $this->mediaItemIdentityResolver->titlePathOfItem($fileRow->mediaItemId)->log($this->resultHandler, __METHOD__);
+        if ($held->isFailure() || ($fileRow->mediaItemId > 0 && $held->getValue() === $this->scanTitlePathCache->resolve($filePath))) {
             return true; // Already linked.
         }
 
         $this->logger->debug(sprintf(
-            'Restored file has NULL media_item_id. Re-resolving identity for: %s (id=%d)',
+            'Restored file has no item in its title. Re-resolving identity for: %s (id=%d)',
             LogText::name(basename($filePath)),
             $restoredId,
         ), LogChannel::LIBRARY_SCAN);
@@ -3196,6 +3201,7 @@ class ScannedFilePipeline
             $state,
             pathinfo($filePath, PATHINFO_EXTENSION),
             $entries->absoluteNumbers,
+            $fileRow->mediaItemId > 0 ? $restoredId : null,
         );
 
         if ($mediaItemId === null) {
@@ -3203,7 +3209,7 @@ class ScannedFilePipeline
             return false;
         }
 
-        $relinkResult = $this->mediaFileLifecycleRepository->relinkMediaFileItem($restoredId, $mediaItemId);
+        $relinkResult = $mediaItemId === $fileRow->mediaItemId ? Result::success('', LogLevel::Debug) : $this->mediaFileLifecycleRepository->relinkMediaFileItem($restoredId, $mediaItemId);
         if ($relinkResult->isFailure()) {
             $this->logger->warning(sprintf(
                 'Failed to relink restored file %d → media_item %d: %s',

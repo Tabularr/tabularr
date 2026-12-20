@@ -20,6 +20,7 @@ use App\Library\Identity\FilmExtraKeyFollower;
 use App\Library\Identity\FilmPartStacks;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MediaItemIdentityResolver;
+use App\Library\Identity\PartsReadAgain;
 use App\Library\Paths\MediaTypeClassifier;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Scanner\EdgeHashReader;
@@ -163,7 +164,7 @@ final class ProcessedFileLineageMoveIdentityTest extends LibraryMutationDatabase
                 $this->logger,
             )),
             $roles,
-            new FilmPartStacks($identity, $roles, new MediaPartParser(), $this->logger),
+            new FilmPartStacks($identity, $roles, new MediaPartParser(), new PartsReadAgain($identity, new MediaPartParser(), $this->logger), $this->logger),
             new \App\Library\Identity\EntryPartStacks($identity, new MediaPartParser(), $this->logger),
             $this->logger,
         );

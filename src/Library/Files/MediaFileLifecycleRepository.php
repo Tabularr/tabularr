@@ -22,7 +22,6 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Libraries\LibraryPathAffinitySql;
-use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Models\MediaFile;
 use App\Library\Release\MediaFileReleaseRepository;
 

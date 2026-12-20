@@ -8,6 +8,7 @@ use App\Core\Database\Migration\MigrationStep;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteStatementRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
@@ -122,7 +123,7 @@ final class V368FileKeepsItsLine implements MigrationStep
         $done = $this->run($db, [...CurrentSchema::movedLineStatements(), ...$this->joinStatements()]);
         if ($done) {
             $counts = [(int) $db->querySingle('SELECT COUNT(*) FROM pairs_v368'), (int) $db->querySingle('SELECT COUNT(*) FROM chains_v368'), (int) $db->querySingle('SELECT COUNT(*) FROM own_v368')];
-            $parted = $this->partSharedLines($db);
+            $parted = $this->partSharedLines($db, new SqliteStatementRunner($db, $logger));
         }
         if ($parted === null || !$this->run($db, [...$this->handoverStatements(), ...self::dropped()]) || $db->exec('COMMIT') === false) {
             $error = $db->lastErrorMsg();
@@ -216,7 +217,7 @@ final class V368FileKeepsItsLine implements MigrationStep
      * bytes, and then with the next file that came after it. A side file goes with the video whose name
      * its own begins with, and stays with the line where none is named.
      */
-    private function partSharedLines(SqliteConnection $db): ?int
+    private function partSharedLines(SqliteConnection $db, SqliteStatementRunner $runner): ?int
     {
         if (!$this->run($db, ['CREATE TEMP TABLE shared_v368 AS SELECT media_item_id AS line FROM media_files INDEXED BY idx_media_files_media_item_id WHERE deleted_at IS NULL AND media_item_id IS NOT NULL GROUP BY media_item_id HAVING COUNT(*) > 1'])) {
             return null;
@@ -225,8 +226,8 @@ final class V368FileKeepsItsLine implements MigrationStep
         $after = 0;
         while (($line = (int) $db->querySingle('SELECT MIN(line) FROM shared_v368 WHERE line > ' . $after)) > 0) {
             $after = $line;
-            $rows = $this->rows($db, 'SELECT id, file_path, file_size, edge_hash, deleted_at IS NULL AS live FROM media_files WHERE media_item_id = ' . $line . ' ORDER BY id');
-            $sides = $this->rows($db, 'SELECT c.id, (SELECT f.file_path FROM media_files f WHERE f.media_item_id = c.id ORDER BY f.deleted_at IS NULL DESC, f.id DESC LIMIT 1) AS file_path FROM media_items c WHERE c.video_item_id = ' . $line);
+            $rows = self::rows($runner, 'SELECT /* bulk-read-allow: the files of one line */ id, file_path, file_size, edge_hash, deleted_at IS NULL AS live FROM media_files WHERE media_item_id = ' . $line . ' ORDER BY id');
+            $sides = self::rows($runner, 'SELECT c.id, (SELECT f.file_path FROM media_files f WHERE f.media_item_id = c.id ORDER BY f.deleted_at IS NULL DESC, f.id DESC LIMIT 1) AS file_path FROM media_items c WHERE c.video_item_id = ' . $line);
             if ($rows === null || $sides === null) {
                 return null;
             }
@@ -240,7 +241,8 @@ final class V368FileKeepsItsLine implements MigrationStep
                 $made++;
             }
             // A trigger can have taken a side file along with a video its name is not of.
-            if (($goes[array_key_first($files)] ?? []) !== [] && !$this->run($db, [sprintf('UPDATE media_items SET video_item_id = %d WHERE id IN (%s) AND video_item_id <> %1$d', $line, implode(',', $goes[array_key_first($files)]))])) {
+            $stay = $goes[array_key_first($files) ?? 0] ?? [];
+            if ($stay !== [] && !$this->run($db, [sprintf('UPDATE media_items SET video_item_id = %d WHERE id IN (%s) AND video_item_id <> %1$d', $line, implode(',', $stay))])) {
                 return null;
             }
         }
@@ -345,20 +347,16 @@ final class V368FileKeepsItsLine implements MigrationStep
         ];
     }
 
-    /** @return list<array<string, mixed>>|null */
-    private function rows(SqliteConnection $db, string $sql): ?array
+    /** @return list<array<string, mixed>>|null The rows of one line, which is all that is held at once. */
+    private static function rows(SqliteStatementRunner $runner, string $sql): ?array
     {
-        /* sql-identifier: the statements are this class's own with a whole number in each */
-        $read = $db->query($sql);
-        if ($read === false) {
-            return null;
-        }
         $rows = [];
-        while (is_array($row = $read->fetchArray(SQLITE3_ASSOC))) {
+        $read = $runner->fetchUntil($sql, [], 'V368 rows of a line', function (array $row) use (&$rows): bool {
             $rows[] = $row;
-        }
-        $read->finalize();
 
-        return $rows;
+            return true;
+        }, LogCategory::forClass(self::class));
+
+        return $read->isFailure() ? null : $rows;
     }
 }

@@ -21,6 +21,7 @@ use App\Library\Identity\EntryPartStacks;
 use App\Library\Identity\FilmPartStacks;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MediaItemIdentityResolver;
+use App\Library\Identity\PartsReadAgain;
 use App\Library\Paths\MediaTypeClassifier;
 use App\Library\Scanner\FilmFileRoleParser;
 use App\Library\Scanner\FolderIdParser;
@@ -192,8 +193,8 @@ final class MovedTitleFolderTest extends TestCase
             self::createStub(MediaTypeClassifier::class),
             self::createStub(MediaKindEntryParsers::class),
             new FilmFileRoleParser(),
-            new FilmPartStacks($repository, new FilmFileRoleParser(), new MediaPartParser(), $logger),
-            new EntryPartStacks($repository, new MediaPartParser(), $logger),
+            new FilmPartStacks($repository, new FilmFileRoleParser(), new MediaPartParser(), new PartsReadAgain($repository, new MediaPartParser(), $logger), $logger),
+            new EntryPartStacks($repository, new MediaPartParser(), new PartsReadAgain($repository, new MediaPartParser(), $logger), $logger),
             $logger,
         );
     }

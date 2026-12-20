@@ -163,10 +163,14 @@ final class LibraryDefinitions
                     get(\App\Library\Rename\TemplateFieldValueSource::class),
                 ),
             MediaFileLifecycleRepository::class => autowire()
-                ->constructorParameter('mediaFileReleaseRepository', get(MediaFileReleaseRepository::class)),
+                ->constructorParameter('mediaFileReleaseRepository', get(MediaFileReleaseRepository::class))
+                ->constructorParameter('lines', get(\App\Library\Identity\MediaIdentityRepository::class)),
+            \App\Library\Restore\FileRestoreService::class => autowire()
+                ->constructorParameter('subtitleChecks', get(\App\MediaProcessing\Subtitles\Checks\SubtitleChecks::class)),
             LiveFileRegistrar::class => autowire()
                 ->constructorParameter('mediaFileReleaseRepository', get(MediaFileReleaseRepository::class))
                 ->constructorParameter('looseSideFileTitles', get(\App\Library\Identity\LooseSideFileTitles::class))
+                ->constructorParameter('leftTitles', get(\App\Library\Identity\LeftTitleRepository::class))
                 ->constructorParameter('movedTitleClaims', get(\App\Library\Identity\MovedTitleClaims::class)),
             // Optional constructor parameters, which reflection autowiring skips.
             \App\Library\Scanner\ScanTitlePathCache::class => autowire()

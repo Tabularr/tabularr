@@ -24,15 +24,12 @@ use App\Library\Scanner\MediaPartParser;
  */
 class EntryPartStacks
 {
-    private readonly PartsReadAgain $partsReadAgain;
-
     public function __construct(
         private readonly MediaIdentityRepository $mediaIdentityRepository,
         private readonly MediaPartParser         $mediaPartParser,
+        private readonly PartsReadAgain          $partsReadAgain,
         private readonly LoggerInterface         $logger,
-    ) {
-        $this->partsReadAgain = new PartsReadAgain($mediaIdentityRepository, $mediaPartParser, $logger);
-    }
+    ) {}
 
     /**
      * The part a file on an entry item of its title is, after renumbering the items its arrival

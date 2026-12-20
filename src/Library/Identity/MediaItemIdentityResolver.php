@@ -255,6 +255,19 @@ class MediaItemIdentityResolver
     }
 
     /**
+     * The folder of the title $mediaItemId belongs to, or an empty text when the item is unknown.
+     *
+     * @return Result<string>
+     */
+    public function titlePathOfItem(int $mediaItemId): Result
+    {
+        $titleId = $this->titleIdOfItem($mediaItemId);
+        $title = $titleId->isFailure() || $titleId->getValue() < 1 ? $titleId : $this->mediaIdentityRepository->findTitleById($titleId->getValue());
+
+        return $title->isFailure() ? Result::databaseFailure($title->getMessage()) : Result::successWithString(is_array($title->getValue()) ? RowCast::string($title->getValue()['title_path'] ?? null) : '');
+    }
+
+    /**
      * @param list<int> $entryNumbers
      * @param list<int> $absoluteNumbers
      * @param string $fileExtension The file's own extension, which decides whether it carries
@@ -476,6 +489,37 @@ class MediaItemIdentityResolver
         $on = $this->isOnEpisodes($mediaItemId, $new->volumeNumber, $new->entryNumbers);
 
         return $on->isFailure() ? $on : Result::successWithBool(!$on->getValue(), '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Whether a rename inside a title takes a file of line $mediaItemId to another place: the episodes
+     * {@see takesOtherEpisodes()} says, and the part or the extra the new name of a film's video gives.
+     * A side file stays with its video, which can be renamed after it, and a song stays on its track,
+     * which its tags say.
+     *
+     * @return Result<bool>
+     */
+    public function takesAnotherPlace(int $mediaItemId, string $oldPath, string $newPath): Result
+    {
+        return $this->mediaTypeClassifier->getMediaKind($newPath) === MediaKind::Movie
+            ? Result::successWithBool($this->carriesMedia(pathinfo($newPath, PATHINFO_EXTENSION)), '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
+            : $this->takesOtherEpisodes($mediaItemId, $oldPath, $newPath);
+    }
+
+    /**
+     * The episodes or tracks line $mediaItemId holds, in order.
+     *
+     * @return Result<list<int>>
+     */
+    public function entriesOfItem(int $mediaItemId): Result
+    {
+        return $this->mediaIdentityRepository->findEntryIdsForItem($mediaItemId);
+    }
+
+    /** @return Result<int> As {@see MediaIdentityRepository::giveBackLine()} says. */
+    public function giveBackLine(int $lineId, int $ownFileId, string $now): Result
+    {
+        return $this->mediaIdentityRepository->giveBackLine($lineId, $ownFileId, $now);
     }
 
     /**

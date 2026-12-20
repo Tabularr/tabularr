@@ -15,7 +15,8 @@ namespace App\Library\ValueObjects;
  *
  * A file without a title has item id 0 and title id 0. {@see $adoptedFileIds} are the files
  * without a title that joined the title this insert created. {@see $movedEpisodes} is set where the file
- * had a row before and its line went to other episodes of its series.
+ * had a row before and its line went to other episodes of its series, and {@see $leftTitleId} is the
+ * title its line left for another one, or 0.
  */
 final readonly class RegisteredFileRow
 {
@@ -27,6 +28,7 @@ final readonly class RegisteredFileRow
         public bool $titleExistedBefore,
         public array $adoptedFileIds = [],
         public ?MovedEpisodes $movedEpisodes = null,
+        public int  $leftTitleId = 0,
     ) {}
 
     /** Whether the file was registered without a title. */

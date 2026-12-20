@@ -24,6 +24,7 @@ use App\Library\Factories\LibraryOptionsFactory;
 use App\Library\Identity\FilmPartStacks;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MediaItemIdentityResolver;
+use App\Library\Identity\PartsReadAgain;
 use App\Library\Paths\MediaTypeClassifier;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Scanner\FilmFileRoleParser;
@@ -232,7 +233,7 @@ final class FilmPartStackResolutionTest extends TestCase
             new MediaTypeClassifier($registry),
             new MediaKindEntryParsers(new SeriesEntryParser(new EpisodeParserFactory($logger), $options, self::createStub(LibraryRegistry::class), self::createStub(TitlePathResolver::class), $logger)),
             new FilmFileRoleParser(),
-            new FilmPartStacks($this->repository(), new FilmFileRoleParser(), new MediaPartParser(), $logger),
+            new FilmPartStacks($this->repository(), new FilmFileRoleParser(), new MediaPartParser(), new PartsReadAgain($this->repository(), new MediaPartParser(), $logger), $logger),
             new \App\Library\Identity\EntryPartStacks($this->repository(), new \App\Library\Scanner\MediaPartParser(), $logger),
             $logger,
         );

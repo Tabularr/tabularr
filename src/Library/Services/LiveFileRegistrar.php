@@ -127,7 +127,7 @@ class LiveFileRegistrar
             $adoptedFileIds = $adopted->getValue();
         }
 
-        [$mediaItemId, $movedEpisodes] = $title->withheld ? [0, null] : $this->resolveItem($scanned, $title->id, $ownFileId, $startsLine);
+        [$mediaItemId, $movedEpisodes, $leftTitleId] = $title->withheld ? [0, null, 0] : $this->resolveItem($scanned, $title->id, $ownFileId, $startsLine);
         if ($mediaItemId < 1 && !$title->withheld) {
             return Result::databaseFailure('Could not resolve an item for file registration.');
         }
@@ -157,7 +157,7 @@ class LiveFileRegistrar
             $this->resultHandler->log($releaseResult, __METHOD__);
         }
 
-        return Result::successWithObject(new RegisteredFileRow($mediaFileId, $mediaItemId, $title->id, $title->existedBefore, $adoptedFileIds, $movedEpisodes));
+        return Result::successWithObject(new RegisteredFileRow($mediaFileId, $mediaItemId, $title->id, $title->existedBefore, $adoptedFileIds, $movedEpisodes, $leftTitleId));
     }
 
     /**
@@ -222,7 +222,7 @@ class LiveFileRegistrar
 
     /**
      * The line $scanned goes on in title $titleId, or 0, and the episodes its line left where it went to
-     * others of its series.
+     * others of its series, and the title its line left for this one or 0.
      *
      * A file with an earlier row, $ownFileId, goes on with that row's line, which goes to the place the
      * file's path gives it. An episode file renamed, moved, or replaced inside its title keeps its
@@ -230,7 +230,7 @@ class LiveFileRegistrar
      * to another title is noted for the title it left, because that title may have moved with all of its
      * files, see {@see LeftTitleRepository}.
      *
-     * @return array{int, ?MovedEpisodes}
+     * @return array{int, ?MovedEpisodes, int}
      */
     private function resolveItem(ScannedFile $scanned, int $titleId, ?int $ownFileId, bool $startsLine = false): array
     {
@@ -242,7 +242,7 @@ class LiveFileRegistrar
             // file from its history.
             $read = $this->mediaFileRepository->findFileById($ownFileId)->log($this->resultHandler, __METHOD__);
             if ($read->isFailure()) {
-                return [0, null];
+                return [0, null, 0];
             }
             $earlier = ($read->getValue()->mediaItemId ?? 0) > 0 ? $read->getValue() : null;
         }
@@ -255,12 +255,12 @@ class LiveFileRegistrar
             $placed = $title->isFailure() || $title->getValue() === $titleId ? Result::success() : $this->placedInRenamedFolder($scanned, $earlier)->log($this->resultHandler, __METHOD__);
             $held = $this->mediaItemIdentityResolver->entriesOfItem($earlier->mediaItemId)->log($this->resultHandler, __METHOD__);
             if ($title->isFailure() || $stays->isFailure() || $placed->isFailure() || $held->isFailure()) {
-                return [0, null];
+                return [0, null, 0];
             }
             if ($stays->getValue()) {
                 $given = $this->mediaItemIdentityResolver->giveBackLine($earlier->mediaItemId, $earlier->id, $scanned->now)->log($this->resultHandler, __METHOD__);
 
-                return [$given->isFailure() ? 0 : $earlier->mediaItemId, null];
+                return [$given->isFailure() ? 0 : $earlier->mediaItemId, null, 0];
             }
             $numbers = $placed->getValue();
             $leftTitle = $title->getValue() === $titleId ? 0 : $title->getValue();
@@ -279,18 +279,19 @@ class LiveFileRegistrar
             $earlier?->id,
             $startsLine,
         );
-        if ($mediaItemId < 1 || $earlier === null || $mediaItemId !== $earlier->mediaItemId || self::isSideFile($scanned)) {
-            return [$mediaItemId, null];
+        if ($mediaItemId < 1 || $earlier === null || $mediaItemId !== $earlier->mediaItemId) {
+            return [$mediaItemId, null, 0];
         }
         if ($leftTitle > 0) {
-            $noted = $this->leftTitles?->note($leftTitle, $mediaItemId, $scanned->now)->log($this->resultHandler, __METHOD__);
+            $noted = self::isSideFile($scanned) ? null : $this->leftTitles?->note($leftTitle, $mediaItemId, $scanned->now)->log($this->resultHandler, __METHOD__);
 
-            return [$noted?->isFailure() === true ? 0 : $mediaItemId, null];
+            return [$noted?->isFailure() === true ? 0 : $mediaItemId, null, $leftTitle];
         }
         $after = $before === [] ? Result::successWithArray([]) : $this->mediaItemIdentityResolver->entriesOfItem($mediaItemId)->log($this->resultHandler, __METHOD__);
         $moved = $after->isSuccess() && $after->getValue() !== [] && $after->getValue() !== $before;
+        $isEpisode = $scanned->mediaKind === MediaKind::Series && !self::isSideFile($scanned);
 
-        return [$mediaItemId, $moved && $scanned->mediaKind === MediaKind::Series ? new MovedEpisodes($titleId, $before, $after->getValue()) : null];
+        return [$mediaItemId, $moved && $isEpisode ? new MovedEpisodes($titleId, $before, $after->getValue()) : null, 0];
     }
 
     /** Whether the file is a subtitle, a poster, or another file beside a video. */

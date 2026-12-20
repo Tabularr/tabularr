@@ -21,6 +21,7 @@ use App\Library\Files\MediaFileScopeRepository;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\Identity\FilmPartStacks;
 use App\Library\Identity\MediaIdentityRepository;
+use App\Library\Identity\PartsReadAgain;
 use App\Library\Paths\MediaTypeClassifier;
 use App\Library\Scanner\FilmFileRoleParser;
 use App\Library\Scanner\MediaPartParser;
@@ -121,7 +122,7 @@ final class FilmPartRenumbererTest extends TestCase
             $this->identity(),
             $classifier,
             $parts,
-            new FilmPartStacks($this->identity(), new FilmFileRoleParser(), $parts, $logger),
+            new FilmPartStacks($this->identity(), new FilmFileRoleParser(), $parts, new PartsReadAgain($this->identity(), $parts, $logger), $logger),
             new MediaWriteTransaction($main, $logger, $factory),
             new ResultHandler($logger),
             $logger,

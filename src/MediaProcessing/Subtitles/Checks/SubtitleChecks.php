@@ -1086,16 +1086,18 @@ class SubtitleChecks
         $waiting = array_filter($rows->getValue(), static fn(NewSubtitle $row): bool => $row->isWaiting() && $row->fileLive && $row->reason === NewSubtitleReason::VideoChanged);
         foreach ($waiting as $row) {
             $check = $this->repository->findCheck($row->subtitleHash, $row->isTrack(), (string) $video->edgeHash, $video->size);
-            $own = $check->isFailure() || $check->getValue() === null || $check->getValue()->mediaItemId === $row->mediaItemId
-                ? $check
-                : $this->repository->followCheck($check->getValue()->id, $row->mediaItemId);
+            if ($check->isFailure()) {
+                return $check;
+            }
+            $made = $check->getValue();
+            if ($made === null) {
+                continue;
+            }
+            $own = $made->mediaItemId === $row->mediaItemId ? Result::successWithInt($made->id) : $this->repository->followCheck($made->id, $row->mediaItemId);
             if ($own->isFailure()) {
                 return $own;
             }
-            if ($check->getValue() === null) {
-                continue;
-            }
-            $saved = $this->repository->updateNewSubtitle($row->id, NewSubtitleRow::of($row)->checked($own === $check ? $check->getValue()->id : RowCast::int($own->getValue()), $check->getValue()->checkedAt));
+            $saved = $this->repository->updateNewSubtitle($row->id, NewSubtitleRow::of($row)->checked($own->getValue(), $made->checkedAt));
             if ($saved->isFailure()) {
                 return $saved;
             }

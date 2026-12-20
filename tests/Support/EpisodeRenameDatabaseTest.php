@@ -12,6 +12,7 @@ use App\Library\Identity\EntryPartStacks;
 use App\Library\Identity\FilmPartStacks;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MediaItemIdentityResolver;
+use App\Library\Identity\PartsReadAgain;
 use App\Library\Identity\RenumberedItems;
 use App\Library\Paths\MediaTypeClassifier;
 use App\Library\Rename\RenamedNameFitter;
@@ -149,8 +150,8 @@ abstract class EpisodeRenameDatabaseTest extends LibraryMutationDatabaseTest
                 new MediaTypeClassifier($libraries),
                 new MediaKindEntryParsers($this->parser()),
                 new FilmFileRoleParser(),
-                new FilmPartStacks($identity, new FilmFileRoleParser(), new MediaPartParser(), $this->logger),
-                new EntryPartStacks($identity, new MediaPartParser(), $this->logger),
+                new FilmPartStacks($identity, new FilmFileRoleParser(), new MediaPartParser(), new PartsReadAgain($identity, new MediaPartParser(), $this->logger), $this->logger),
+                new EntryPartStacks($identity, new MediaPartParser(), new PartsReadAgain($identity, new MediaPartParser(), $this->logger), $this->logger),
                 $this->logger,
             ),
             $this->transaction,
