@@ -1066,6 +1066,26 @@ either name. An empty `.ignore` and an `.embyignore` in the hidden folder did no
 `.plexignore` with `*` did, but a file of that kind would have to be written into every `.tmp/` before
 the first file and would keep that folder from being removed when it empties.
 
+An output that waited under a media name before the dot came may be listed in Plex already, as a
+second version of the episode it is cut from or as the episode itself. It was measured with 60
+double episodes split by the code before the dot while Autoscan ran, and accepted or rejected by the
+code after it, so no file that waits has to be renamed at an update.
+
+| What happens to the waiting file | What Plex shows then |
+|---|---|
+| Accept | No entry from `.tmp/` is left when the run ends, because the library scan of the title's folder that Accept sends drops it, with Autoscan running or not. The episode keeps its rating key, watched mark, rating, and added date. |
+| Reject, or a run that replaces it, while Autoscan runs | The entry goes 36 to 54 s later, because Autoscan asks for a library scan of the folder that a file left too. |
+| Reject after Autoscan was stopped or told to leave `.tmp/` out | The entry stays, with no file behind it, until the next library scan of the title's folder or of the whole library, which drops it within 5 s. |
+| Any of them with Plex's Empty Trash Automatically After Every Scan off | The entry is marked unavailable until a person empties Plex's trash, as Plex keeps every file that went. |
+
+A run that split 60 double episodes, whose 240 outputs waited, made Autoscan ask each server for 84 to
+118 library scans of `.tmp/` folders in three runs, with its `minimum-age` at 10 s, and Plex listed none
+of the outputs once their names had the dot. With `'/\.(tmp|trash)(/|$)'` under `exclude` of its inotify trigger it asked for none. The
+manual's Staged Files page shows those lines.
+
+Reject sends Plex no library scan of its own for this, because it changes no library file, and only an
+output made before the dot can have an entry.
+
 ### No request reads a whole library
 
 A library scan of a library's own folder, or of a folder that holds one, walks everything in that
