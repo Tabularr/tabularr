@@ -10,6 +10,7 @@ use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionsNotRead;
+use App\Connections\Registry\OnlyConnectionOutages;
 use App\Core\Cache\VersionedCache;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -48,10 +49,10 @@ class LockServers
         return $this->notRead ??= $this->reach?->notRead();
     }
 
-    /** Whether the servers this run could not read are all ones the connection monitor holds unavailable. */
-    public function namesOnlyUnavailable(): bool
+    /** The run's problem when it is only servers it could not read, as {@see ConnectionReach::onlyOutages()} answers it. */
+    public function onlyOutages(): ?OnlyConnectionOutages
     {
-        return $this->notRead !== null && $this->reach?->namesOnlyUnavailable($this->notRead) === true;
+        return $this->notRead === null ? null : $this->reach?->onlyOutages($this->notRead);
     }
 
     /** The name a person gave the connection by this config key, or the key when it has none. */
@@ -90,9 +91,8 @@ class LockServers
         // leads with. The message names the server once, so each series writes its reason only
         // in the task log.
         $notRead = $this->notRead();
-        $name = $connection->name !== '' ? $connection->name : $connection->id;
-        if ($notRead !== null && ($notRead->has($name) || $this->reach?->heldUnavailable($connection, $notRead) === true)) {
-            return Result::dependencyFailure($notRead->briefly($name), LogLevel::Debug)
+        if ($notRead !== null && ($notRead->has($connection->id) || $this->reach?->heldUnavailable($connection, $notRead) === true)) {
+            return Result::dependencyFailure($notRead->briefly($connection->id), LogLevel::Debug)
                 ->withFailureReason(LockRefusal::NotAsked)
                 ->withCategory(LogCategory::forClass(self::class));
         }

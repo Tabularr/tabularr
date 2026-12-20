@@ -216,7 +216,7 @@ final class LookForNewOrdersSystemTaskTest extends EpisodeOrderDatabaseTest
             if ($this->tmdbDown === null) {
                 return Result::successWithArray(['TMDB', 'TVDB'], 'Fetched.');
             }
-            if ($notRead?->has('TMDB') !== true) {
+            if ($notRead?->has('tmdb') !== true) {
                 $this->tmdbAsked++;
                 $notRead?->failed($tmdb, $this->tmdbDown);
             }

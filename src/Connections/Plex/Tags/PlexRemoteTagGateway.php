@@ -7,6 +7,7 @@ namespace App\Connections\Plex\Tags;
 use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
 use App\Connections\Plex\Clients\PlexApiClient;
+use App\Connections\Registry\ConnectionFailure;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
@@ -233,6 +234,7 @@ final class PlexRemoteTagGateway implements RemoteTagGateway
 
         $accepted = [];
         $errors = [];
+        $unanswered = true;
         foreach ($groups as $group) {
             /** @var array<string, int> $keys */
             $keys = $group['keys'];
@@ -253,6 +255,7 @@ final class PlexRemoteTagGateway implements RemoteTagGateway
                     continue;
                 }
                 $errors[] = $edit->getMessage();
+                $unanswered = $unanswered && ConnectionFailure::saysItGaveNothing($edit);
             }
         }
 
@@ -274,7 +277,7 @@ final class PlexRemoteTagGateway implements RemoteTagGateway
         $error = implode(' ', $errors);
 
         return Result::successWithObject(
-            new RemoteTagApplyOutcome($accepted, $error),
+            new RemoteTagApplyOutcome($accepted, $error, unanswered: $unaddressable === 0 && $unanswered),
             $error,
             LogLevel::Warning,
         )->withCategory(LogCategory::forClass(self::class));

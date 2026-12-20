@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaServer\Notify;
 
+use App\Connections\Registry\OnlyConnectionOutages;
 use App\Connections\Registry\ConnectionRunWatch;
 use App\MediaManager\MediaManagerChangeSink;
 use App\MediaManager\TitleMoveWatch;
@@ -71,10 +72,10 @@ class LibraryChangeBroadcaster
         return $this->runWatch?->sentences($one, $many) ?? '';
     }
 
-    /** Whether {@see connectionsNotTold()} names only connections the connection monitor holds unavailable. */
-    public function namesOnlyUnavailable(): bool
+    /** The problem {@see connectionsNotTold()} names when it is only connections that gave nothing to read, else null. */
+    public function onlyOutages(): ?OnlyConnectionOutages
     {
-        return $this->runWatch?->namesOnlyUnavailable() ?? false;
+        return $this->runWatch?->onlyOutages();
     }
 
     /**

@@ -478,6 +478,7 @@ final class ServarrRemoteTagGatewayTest extends TestCase
             $client,
             $holder ?? self::createStub(ServarrTitleHolder::class),
             $items,
+            new \App\Connections\Servarr\Clients\ServarrFetchFailureTracker(),
         );
     }
 

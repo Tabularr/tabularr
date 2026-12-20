@@ -113,6 +113,9 @@ final class RecordingRemoteTagGateway implements RemoteTagGateway
      */
     public array $failApplyOnConnectionIds = [];
 
+    /** Whether a send that fails met no answer, rather than an error the connection answered with. */
+    public bool $applyMeetsNoAnswer = false;
+
     /** Answers a failed snapshot, the way an unreachable connection does. */
     public bool $failSnapshot = false;
 
@@ -198,7 +201,9 @@ final class RecordingRemoteTagGateway implements RemoteTagGateway
         if (in_array($target->connectionId, $this->failApplyOnConnectionIds, true)) {
             $this->calls[] = 'apply';
 
-            return Result::commandFailure($target->name . ' could not be reached.');
+            $failed = Result::commandFailure($target->name . ' could not be reached.');
+
+            return $this->applyMeetsNoAnswer ? $failed->withFailureReason(\App\Connections\Registry\ConnectionFailure::NoAnswer) : $failed;
         }
         $accepted = [];
         $reported = [];

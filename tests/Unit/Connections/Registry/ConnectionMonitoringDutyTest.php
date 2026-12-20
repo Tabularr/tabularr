@@ -42,6 +42,7 @@ final class ConnectionMonitoringDutyTest extends TestCase
     private ResultHandler $handler;
     private SpyServiceVersionObserver $versionObserver;
     private \Tests\Support\Connections\SpyConnectionAnswerObserver $answerObserver;
+    private \Tests\Support\Connections\SpyConnectionCheckObserver $checkObserver;
 
     protected function setUp(): void
     {
@@ -61,6 +62,7 @@ final class ConnectionMonitoringDutyTest extends TestCase
             $this->recorder,
             $this->versionObserver,
             $this->answerObserver,
+            $this->checkObserver = new \Tests\Support\Connections\SpyConnectionCheckObserver(),
         );
     }
 

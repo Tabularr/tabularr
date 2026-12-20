@@ -13,11 +13,13 @@ final readonly class MediaManagerPathContext
      * @param string $type The connection's `connections.type`.
      * @param string $connectionName The connection's name, empty when it was saved without one.
      * @param bool $notifiesOnChanges Whether the connection's choice permits this app's changes.
+     * @param string $connectionKey The connection's config key, which tells two of one name apart.
      */
     public function __construct(
         public string $type,
         public string $connectionName,
         public bool $notifiesOnChanges,
+        public string $connectionKey = '',
     ) {}
 
     /** The connection's name, or its type's label when it was saved without one. */

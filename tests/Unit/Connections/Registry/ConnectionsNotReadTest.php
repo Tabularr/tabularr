@@ -136,6 +136,27 @@ final class ConnectionsNotReadTest extends TestCase
         );
     }
 
+    /**
+     * An imported settings file can give a connection the name another one has, and the list then
+     * holds both, so the second one's error is named rather than lost behind the first one's outage.
+     */
+    public function testTwoConnectionsOfOneNameAreBothKept(): void
+    {
+        $notRead = self::notRead();
+        $down = new Connection('sonarr', 'Sonarr', 'sonarr', true, '127.0.0.1', 8989, false, '', 'k', '');
+        $wrong = new Connection('sonarr_2', 'Sonarr', 'sonarr', true, '127.0.0.1', 8990, false, '', 'k', '');
+        $notRead->failed($down, ConnectionFailure::Refused);
+        $notRead->failed($wrong, ConnectionFailure::ServiceError);
+
+        self::assertSame(2, $notRead->count());
+        self::assertSame(
+            'Sonarr (127.0.0.1:8989) and Sonarr (127.0.0.1:8990) could not be read, so their recent changes are read again on the next run. '
+            . 'Sonarr did not answer at 127.0.0.1:8989; nothing is accepting connections there. '
+            . 'Sonarr at 127.0.0.1:8990 answered with an error of its own.',
+            $notRead->sentences(self::ONE, self::MANY),
+        );
+    }
+
     /** A connection left out and then failing on a later request keeps its first state, left out. */
     public function testAConnectionLeftOutAndThenFailingKeepsBeingLeftOut(): void
     {
@@ -145,7 +166,7 @@ final class ConnectionsNotReadTest extends TestCase
         $notRead->failed($sonarr, ConnectionFailure::Refused);
 
         self::assertSame(['Sonarr'], $notRead->names());
-        self::assertTrue($notRead->wasLeftOut('Sonarr'));
+        self::assertTrue($notRead->wasLeftOut('sonarr'));
     }
 
     /**
@@ -240,10 +261,10 @@ final class ConnectionsNotReadTest extends TestCase
         $notRead->failed(self::connection('Lab Plex', 'plex', 32400), ConnectionFailure::CredentialRefused);
         $notRead->leftOut(self::connection('Lab Emby', 'emby', 8097), new ConnectionOutage('2026-12-10 07:02:02', ''));
 
-        self::assertSame('Lab Jellyfin did not answer.', $notRead->briefly('Lab Jellyfin'));
-        self::assertSame('Lab Plex refused the token.', $notRead->briefly('Lab Plex'));
-        self::assertSame(UnbrokenTimes::in('Lab Emby has been unavailable since 2026-12-10 07:02:02.'), $notRead->briefly('Lab Emby'));
-        self::assertSame('', $notRead->briefly('Sonarr'));
+        self::assertSame('Lab Jellyfin did not answer.', $notRead->briefly('lab jellyfin'));
+        self::assertSame('Lab Plex refused the token.', $notRead->briefly('lab plex'));
+        self::assertSame(UnbrokenTimes::in('Lab Emby has been unavailable since 2026-12-10 07:02:02.'), $notRead->briefly('lab emby'));
+        self::assertSame('', $notRead->briefly('sonarr'));
     }
 
     public function testEveryConnectionReadSaysNothing(): void

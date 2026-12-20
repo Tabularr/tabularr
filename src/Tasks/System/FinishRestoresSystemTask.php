@@ -90,7 +90,7 @@ final class FinishRestoresSystemTask implements ExecutableTask
             $this->broadcaster->afterCopy([$file->filePath], true);
             $monitored = $this->unmonitor->afterRestore($file->id, $file->filePath)->log($this->resultHandler, __METHOD__);
             $notTold = $this->broadcaster->connectionsNotTold();
-            $onlyUnavailable = $notTold !== '' && $this->broadcaster->namesOnlyUnavailable();
+            $onlyOutages = $this->broadcaster->onlyOutages();
         } finally {
             $this->broadcaster->endRun();
         }
@@ -99,7 +99,7 @@ final class FinishRestoresSystemTask implements ExecutableTask
         }
 
         $message = trim($notTold . ' Restore updates finished.');
-        return Result::successWithObject(new SystemTaskOutcome($message, true, $notTold !== '', onlyUnavailableConnections: $onlyUnavailable), $message, LogLevel::Verbose);
+        return Result::successWithObject(new SystemTaskOutcome($message, true, $notTold !== '', onlyOutages: $onlyOutages), $message, LogLevel::Verbose);
     }
 
     /** Reads the declared file identity that also distinguishes queued completions at one path. */

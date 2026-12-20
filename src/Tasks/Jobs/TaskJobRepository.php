@@ -1944,7 +1944,7 @@ class TaskJobRepository
             . ' AND id NOT IN (SELECT job_id FROM staged_output_rejections)';
 
         // The run data in runtime.db goes first, because nothing there references the job.
-        foreach (['job_listed_files', 'job_file_reasons', 'job_files', 'job_data_groups', 'job_data_group_items', 'job_logs'] as $childTable) {
+        foreach (['job_listed_files', 'job_file_reasons', 'job_files', 'job_data_groups', 'job_data_group_items', 'job_logs', 'job_awaited_outages'] as $childTable) {
             /* sql-identifier: the child tables are the literal list above, and the predicate is built from literals */
             $childStmt = $this->db->prepare('DELETE FROM "runtime"."' . $childTable . '" WHERE job_id IN (' . $deletable . ')');
             if ($childStmt === false) {

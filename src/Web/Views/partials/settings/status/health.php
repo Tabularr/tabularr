@@ -165,7 +165,7 @@ if ($actionNote !== '') {
     $outcomeHtml = InlineStatus::html($actionNote, (bool) ($actionFailed ?? false) ? StatusTone::Error : StatusTone::Success, small: true, tag: 'span');
 }
 ?>
-<section class="settings-section" id="health" data-setting-key="status.health" data-live-morph hx-get="/partials/settings/status-health" hx-target="this" hx-disinherit="hx-target" hx-trigger="setup-webhooks-updated from:body, live-updates-opened from:body" hx-swap="outerHTML">
+<section class="settings-section" id="health" data-setting-key="status.health" data-live-morph hx-get="/partials/settings/status-health" hx-target="this" hx-disinherit="hx-target" hx-trigger="setup-webhooks-updated from:body, health-changed from:body delay:500ms, live-updates-opened from:body" hx-swap="outerHTML">
     <?= $sectionHead('health') ?>
     <div class="card card--flush">
         <?php if ($outcomeHtml !== ''): ?>

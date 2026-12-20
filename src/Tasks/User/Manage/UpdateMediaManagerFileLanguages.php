@@ -152,11 +152,12 @@ class UpdateMediaManagerFileLanguages extends AbstractBatchProcessor
 
         $titlePath = $this->titlePathResolver->getTitlePath($taskRunFiles[0]->getRealPath());
         $name = $this->router->connectionName($titlePath);
+        $managerKey = $this->router->connectionKey($titlePath);
         $editor = $this->router->serviceFor($this->editors, $titlePath, 'getFilesByTitlePath');
         $servarrFiles = $editor?->languageFiles($titlePath);
         if ($editor === null || $servarrFiles === null) {
             $report = FileReport::summary($editor === null ? 'No media manager owns this title' : $name . ' returned no files for this title')
-                ->causedByConnection($editor !== null && $this->runWatch?->couldNotRead($name) === true);
+                ->causedByConnection($editor !== null && $this->runWatch?->couldNotRead($managerKey) === true);
             foreach ($taskRunFiles as $mi) {
                 $batch->setOutcome($mi, ProcessOutcome::failed()->withReport($report));
             }
@@ -217,7 +218,7 @@ class UpdateMediaManagerFileLanguages extends AbstractBatchProcessor
             }
             if ($vocabulary === null) {
                 $batch->setOutcome($taskRunFile, ProcessOutcome::failed()->withReport(FileReport::summary($name . ' did not list the languages it names')
-                    ->causedByConnection($this->runWatch?->couldNotRead($name) === true)));
+                    ->causedByConnection($this->runWatch?->couldNotRead($managerKey) === true)));
                 continue;
             }
 
@@ -277,7 +278,7 @@ class UpdateMediaManagerFileLanguages extends AbstractBatchProcessor
 
         foreach ($pendingItemsByFileId as $fileId => $taskRunFile) {
             $batch->setOutcome($taskRunFile, ProcessOutcome::failed()->withReport(FileReport::summary('Could not update the file languages in ' . $name)
-                ->causedByConnection($this->runWatch?->couldNotRead($name) === true)));
+                ->causedByConnection($this->runWatch?->couldNotRead($managerKey) === true)));
         }
         $results = $editor->updateLanguages($titlePath, $vocabulary, $changes);
         if ($results === null) {

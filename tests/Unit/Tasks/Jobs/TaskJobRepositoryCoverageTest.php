@@ -219,8 +219,9 @@ final class TaskJobRepositoryCoverageTest extends TestCase
         $this->db->exec("INSERT INTO runtime.job_logs (job_id, raw_output) VALUES (1, 'one'), (2, 'two')");
         $this->db->exec("INSERT INTO runtime.job_data_groups (job_id, group_key) VALUES (1, 'one'), (2, 'two')");
         $this->db->exec("INSERT INTO runtime.job_data_group_items (job_id, group_key, list_key, position, item_json) VALUES (1, 'one', 'moves', 0, '{}'), (2, 'two', 'moves', 0, '{}')");
+        $this->db->exec("INSERT INTO runtime.job_awaited_outages (job_id, connection_config_key, fingerprint, met_at) VALUES (1, 'sonarr', 'print', '2026-12-19'), (2, 'sonarr', 'print', '2026-12-19')");
         $this->db->exec("INSERT INTO job_preset_snapshots (job_id, position, preset_name, task_key, options_json) VALUES (1, 0, 'First', 'scan', '{}')");
-        self::assertSame([['success', ['deleted' => 1, 'kept' => 0, 'active' => 1]], [2, 2, 2, 2, '2', 0]], [
+        self::assertSame([['success', ['deleted' => 1, 'kept' => 0, 'active' => 1]], [2, 2, 2, 2, '2', '2', 0]], [
             $this->outcome($this->repo->bulkDelete([1, 1, 2, 999])),
             [
                 $this->db->querySingle('SELECT id FROM jobs'),
@@ -228,6 +229,7 @@ final class TaskJobRepositoryCoverageTest extends TestCase
                 $this->db->querySingle('SELECT job_id FROM runtime.job_logs'),
                 $this->db->querySingle('SELECT job_id FROM runtime.job_data_groups'),
                 $this->db->querySingle('SELECT group_concat(job_id) FROM runtime.job_data_group_items'),
+                $this->db->querySingle('SELECT group_concat(job_id) FROM runtime.job_awaited_outages'),
                 $this->db->querySingle('SELECT COUNT(*) FROM job_preset_snapshots'),
             ],
         ]);

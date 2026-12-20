@@ -33,6 +33,7 @@ use App\Core\Database\Migration\RuntimeSteps\R123Waveforms;
 use App\Core\Database\Migration\RuntimeSteps\R124ImageBasedSubtitlesHandle;
 use App\Core\Database\Migration\RuntimeSteps\R125OwedWorkFromRuntimeIntoTheLedger;
 use App\Core\Database\Migration\RuntimeSteps\R126GroupListItemRows;
+use App\Core\Database\Migration\RuntimeSteps\R127ConnectionOutages;
 use App\Core\Database\Migration\RuntimeSteps\R12JobFileReport;
 use App\Core\Database\Migration\RuntimeSteps\R13JobSettings;
 use App\Core\Database\Migration\RuntimeSteps\R14JobFileOutputIds;
@@ -147,7 +148,7 @@ use App\Core\Models\Result;
 final class RuntimeSchemaMigrator
 {
     /** The runtime schema version, stamped in `PRAGMA runtime.user_version`. */
-    public const int SCHEMA_VERSION = 126;
+    public const int SCHEMA_VERSION = 127;
 
     /**
      * The oldest runtime schema version that can be brought current. It is the runtime version
@@ -280,6 +281,7 @@ final class RuntimeSchemaMigrator
             new R124ImageBasedSubtitlesHandle(),
             new R125OwedWorkFromRuntimeIntoTheLedger(),
             new R126GroupListItemRows(),
+            new R127ConnectionOutages(),
         ];
     }
 

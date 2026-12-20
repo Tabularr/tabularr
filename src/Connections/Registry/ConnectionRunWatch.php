@@ -115,7 +115,7 @@ class ConnectionRunWatch
      */
     public function failed(string $key, ConnectionFailure $failure): void
     {
-        if ($failure->answered() && $failure !== ConnectionFailure::CredentialRefused) {
+        if (!$failure->gaveNothing()) {
             return;
         }
         $connection = $this->notRead === null ? null : $this->registry->getConnection($key);
@@ -144,11 +144,10 @@ class ConnectionRunWatch
         if ($this->notRead === null || $connection === null) {
             return true;
         }
-        $name = $connection->name !== '' ? $connection->name : $connection->id;
-        if ($this->notRead->has($name)) {
+        if ($this->notRead->has($key)) {
             if ($this->answersAgain($key, $connection)) {
-                $this->notRead->answeredAgain($name);
-                $this->answeredAgain[$key] = $name;
+                $this->notRead->answeredAgain($key);
+                $this->answeredAgain[$key] = $connection->name !== '' ? $connection->name : $connection->id;
                 unset($this->down[$key]);
                 $this->askable[$key] = true;
 
@@ -200,10 +199,10 @@ class ConnectionRunWatch
         return $this->reach->answeredSince($connection, $down['since']);
     }
 
-    /** Whether the connection by this name is one the open run could not read. */
-    public function couldNotRead(string $name): bool
+    /** Whether the connection by this config key is one the open run could not read. */
+    public function couldNotRead(string $key): bool
     {
-        return $this->notRead?->has($name) ?? false;
+        return $this->notRead?->has($key) ?? false;
     }
 
     /** Adds the connections a lane of the open run could not read, from the lane's closing summary. */
@@ -213,13 +212,14 @@ class ConnectionRunWatch
     }
 
     /**
-     * Whether every connection the open run could not read is one the monitor holds unavailable.
-     * False for a run that read them all, and for one with a connection that answered again,
-     * because such a run left out titles of a connection that is available.
+     * The open run's problem when it is only connections the run could not read, as
+     * {@see ConnectionReach::onlyOutages()} answers it. Null for a run that read them all, and for
+     * one with a connection that answered again, because such a run left out titles of a connection
+     * that is available.
      */
-    public function namesOnlyUnavailable(): bool
+    public function onlyOutages(): ?OnlyConnectionOutages
     {
-        return $this->notRead !== null && $this->answeredAgain === [] && $this->reach->namesOnlyUnavailable($this->notRead);
+        return $this->notRead !== null && $this->answeredAgain === [] ? $this->reach->onlyOutages($this->notRead) : null;
     }
 
     /** Keeps a title the run does not ask the connection about, and says it may not. */
@@ -279,12 +279,6 @@ class ConnectionRunWatch
      */
     public function briefly(string $key): string
     {
-        $notRead = $this->notRead;
-        $connection = $notRead === null ? null : $this->registry->getConnection($key);
-        if ($notRead === null || $connection === null) {
-            return '';
-        }
-
-        return $notRead->briefly($connection->name !== '' ? $connection->name : $connection->id);
+        return $this->notRead?->briefly($key) ?? '';
     }
 }

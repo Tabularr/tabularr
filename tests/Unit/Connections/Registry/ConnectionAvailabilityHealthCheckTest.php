@@ -46,8 +46,12 @@ final class ConnectionAvailabilityHealthCheckTest extends TestCase
             consecutive_failures INTEGER NOT NULL DEFAULT 0,
             last_checked_at TEXT NOT NULL,
             state_changed_at TEXT,
-            failure_message TEXT
+            failure_message TEXT,
+            last_answered_at TEXT
         )');
+        foreach (\App\Core\Database\Schema\RuntimeSchema::connectionOutageStatements() as $sql) {
+            $this->db->exec($sql);
+        }
         $mainDatabase = self::createStub(MainDatabase::class);
         $mainDatabase->method('getDb')->willReturn($this->db);
         $this->ledger = new ConnectionHealthLedger($mainDatabase, new SqliteRunnerFactory(), new SpyLogger());

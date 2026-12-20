@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution;
 
+use App\Tasks\Contracts\KeepsRunOutages;
 use App\Config\Cli\RunEnvironment;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
@@ -669,7 +670,7 @@ class TaskWorkerService
             $cause = $executeResult->getFailureReason();
             $this->jobLifecycle->recordTerminal(
                 $jobId,
-                TaskTerminalVerdict::failed(ReaderMessage::of($executeResult), $cause instanceof FailureCause ? $cause : null),
+                TaskTerminalVerdict::failed(ReaderMessage::of($executeResult), $cause instanceof FailureCause ? $cause : null, $task instanceof KeepsRunOutages ? $task->onlyOutages() : null),
                 null,
             );
             $this->runEvents->finished(

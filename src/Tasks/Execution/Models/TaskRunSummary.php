@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution\Models;
 
-use App\Core\Models\FailureCause;
+use App\Connections\Registry\OnlyConnectionOutages;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\NameMark;
@@ -114,8 +114,8 @@ final readonly class TaskRunSummary implements TaskOutcome
          * fails with this sentence, as a run whose list could not be written does.
          */
         public string $stoppedAtStart = '',
-        /** Whether {@see $closingLead} names only connections the connection monitor holds unavailable. */
-        public bool $leadNamesOnlyUnavailable = false,
+        /** The problem {@see $closingLead} names when it is only connections the run could not read, else null. */
+        public ?OnlyConnectionOutages $leadOnlyOutages = null,
         /** The failed files that failed only because the run could not read a connection. */
         public int $failedForConnections = 0,
     ) {}
@@ -163,14 +163,14 @@ final readonly class TaskRunSummary implements TaskOutcome
 
     /**
      * The same run, led by the sentence that names the connections it could not read, after any
-     * lead it has already. `$onlyUnavailable` says whether the connection monitor holds every
-     * connection it names unavailable.
+     * lead it has already. `$onlyOutages` is the problem it names when it is only connections the
+     * run could not read.
      */
-    public function withClosingLead(string $lead, bool $onlyUnavailable = false): self
+    public function withClosingLead(string $lead, ?OnlyConnectionOutages $onlyOutages = null): self
     {
         return $lead === '' ? $this : clone($this, [
             'closingLead' => trim($this->closingLead . ' ' . $lead),
-            'leadNamesOnlyUnavailable' => $onlyUnavailable && ($this->closingLead === '' || $this->leadNamesOnlyUnavailable),
+            'leadOnlyOutages' => $this->closingLead === '' ? $onlyOutages : OnlyConnectionOutages::both($this->leadOnlyOutages, $onlyOutages),
         ]);
     }
 
@@ -264,7 +264,7 @@ final readonly class TaskRunSummary implements TaskOutcome
             listNotWritten: $state->getListNotWritten(),
             staged: $state->getTotalStaged(),
             stoppedAtStart: $state->getStoppedAtStart(),
-            leadNamesOnlyUnavailable: $state->leadNamesOnlyUnavailable(),
+            leadOnlyOutages: $state->leadOnlyOutages(),
             failedForConnections: $state->getTotalFailedForConnections(),
         );
     }
@@ -387,13 +387,12 @@ final readonly class TaskRunSummary implements TaskOutcome
      * own.
      */
     #[Override]
-    public function failureCause(): ?FailureCause
+    public function onlyOutages(): ?OnlyConnectionOutages
     {
         return $this->terminalLifecycle() === JobLifecycle::CompletedWithErrors
-            && $this->leadNamesOnlyUnavailable
             && !$this->scopeIncomplete
             && $this->failed === $this->failedForConnections
-            ? FailureCause::UnavailableConnection
+            ? $this->leadOnlyOutages
             : null;
     }
 

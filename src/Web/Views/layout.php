@@ -1179,6 +1179,7 @@ foreach ($mods as $m) {
             NEW_SUBTITLES_READ: <?= ViewEscape::jsonScript(MercureEvents::NEW_SUBTITLES_READ) ?>,
             TOPBAR_PAGES_CHANGED: <?= ViewEscape::jsonScript(MercureEvents::TOPBAR_PAGES_CHANGED) ?>,
             CONNECTIONS_CHANGED: <?= ViewEscape::jsonScript(MercureEvents::CONNECTIONS_CHANGED) ?>,
+            HEALTH_CHANGED: <?= ViewEscape::jsonScript(MercureEvents::HEALTH_CHANGED) ?>,
             PROVIDER_MATCHES_CHANGED: <?= ViewEscape::jsonScript(MercureEvents::PROVIDER_MATCHES_CHANGED) ?>,
             EVENTS_FLUSHED: <?= ViewEscape::jsonScript(MercureEvents::EVENTS_FLUSHED) ?>,
             SCRIPT_TASKS_UPDATED: <?= ViewEscape::jsonScript(MercureEvents::SCRIPT_TASKS_UPDATED) ?>,

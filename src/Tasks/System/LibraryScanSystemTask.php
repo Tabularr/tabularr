@@ -130,12 +130,12 @@ class LibraryScanSystemTask implements ExecutableTask
     public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
     {
         $this->runWatch?->begin();
-        $onlyUnavailable = false;
+        $onlyOutages = null;
         try {
             $result = $this->scanAndSettle($context, $reporter);
             $plain = ScanGates::scan()->covers(ScanGates::fromString($this->presetOf($context->getConfig(), $context->getTaskKey())));
             $lead = $this->runWatch?->sentences($plain ? self::NOT_READ_ONE : self::NOT_REFRESHED_ONE, $plain ? self::NOT_READ_MANY : self::NOT_REFRESHED_MANY) ?? '';
-            $onlyUnavailable = $lead !== '' && $this->runWatch?->namesOnlyUnavailable() === true;
+            $onlyOutages = $this->runWatch?->onlyOutages();
         } finally {
             $this->runWatch?->end();
         }
@@ -146,7 +146,7 @@ class LibraryScanSystemTask implements ExecutableTask
         // A connection the scan could not read, or left out because the connection monitor holds
         // it unavailable, leads the closing line once, by its name and with why, whichever step or
         // lane met it. What the scan filled in is unchanged.
-        $led = $summary->withClosingLead($lead, $onlyUnavailable);
+        $led = $summary->withClosingLead($lead, $onlyOutages);
 
         return Result::successWithObject($led, $led->terminalMessage())->withCategory(LogCategory::forClass(self::class));
     }

@@ -172,8 +172,8 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
         // hide the series it could not ask about.
         $count = $fetched === [] && $errors ? null : SystemTaskCount::all(count($fetched), 'series', 'series', 'fetched');
         // A series that waits for a provider the lead names is part of that provider's outage.
-        $onlyUnavailable = $errors && $problems === [] && $named && $this->reach->namesOnlyUnavailable($notRead);
-        $outcome = new SystemTaskOutcome($message, $fetched !== [] || $errors, $errors, count: $count, onlyUnavailableConnections: $onlyUnavailable);
+        $onlyOutages = $problems === [] && $named ? $this->reach->onlyOutages($notRead) : null;
+        $outcome = new SystemTaskOutcome($message, $fetched !== [] || $errors, $errors, count: $count, onlyOutages: $onlyOutages);
 
         return Result::successWithObject($outcome, $outcome->terminalMessage())
             ->withCategory(LogCategory::forClass(self::class));

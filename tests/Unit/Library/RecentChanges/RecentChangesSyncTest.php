@@ -721,7 +721,7 @@ final class RecentChangesSyncTest extends TestCase
         $this->answers[] = Result::successWithObject(new ConnectionChangePage([]));
         $this->serverWaits->expects(self::once())->method('runLibraryWaits')->willReturnCallback(static function (mixed $changes, ?\Closure $listenerFor, ?\Closure $unanswered): int {
             self::assertNotNull($unanswered);
-            $unanswered('Lab Jellyfin', 10);
+            $unanswered('lab_jellyfin', 'Lab Jellyfin', 10);
 
             return 0;
         });
