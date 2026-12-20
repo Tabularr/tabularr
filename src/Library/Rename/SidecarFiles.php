@@ -38,8 +38,8 @@ use App\Library\Extensions\ExtensionGroupDefaults;
  * A task writes the sidecar moves down before the video moves, with {@see writeDown()} or
  * {@see renameVideoWith()}, because the run can end after the video moved and before its
  * sidecars followed. The video then has its new name and the sidecars keep the old one, which
- * no video has any more, so no later run would find them. The next run of a task that writes
- * files makes the moves a stopped run wrote down, see
+ * no video has any more, so no later run would find them. Finish Stopped Renames, or the next run of
+ * a task that writes files, makes the moves a stopped run wrote down, see
  * {@see \App\Tasks\Batch\Processors\StoppedSidecarMoves}.
  */
 class SidecarFiles
@@ -684,7 +684,7 @@ class SidecarFiles
      * Writes down the sidecar moves {@see renameWith()} would make now for the video at
      * `$oldVideoPath`, before the caller moves the video to `$newVideoPath`, and gives the row's
      * id for {@see settle()}, or 0 when no sidecar would move. A run that ends after the video
-     * moved leaves the row, and the next run of a task that writes files makes the moves. A
+     * moved leaves the row, and Finish Stopped Renames makes the moves. A
      * failure means nothing was written down, and the caller leaves the video where it is,
      * because a stop after its move would leave its sidecars behind for good.
      *
@@ -737,7 +737,7 @@ class SidecarFiles
      * Deletes what {@see writeDown()} or {@see writeDownMoves()} wrote once the video moved and
      * its sidecars were moved after it, unless a sidecar is still at its old name with its new
      * name free, as one that another program holds open on Windows is, because its rename
-     * failed. The row then goes to the next run of a task that writes files, which moves that
+     * failed. The row then goes to Finish Stopped Renames, which moves that
      * sidecar beside the video, see {@see \App\Tasks\Batch\Processors\StoppedSidecarMoves}. 0
      * names nothing.
      */
@@ -778,7 +778,7 @@ class SidecarFiles
         }
         $this->handOver($owed);
         $this->resultHandler->log(Result::success(
-            'These sidecars of ' . LogText::name(basename($row->newVideoPath)) . ' could not follow it now, and the next run of a task that changes files moves them beside it: ' . implode(', ', $left) . '.',
+            'These sidecars of ' . LogText::name(basename($row->newVideoPath)) . ' could not follow it now, and Tabularr moves them beside it by itself: ' . implode(', ', $left) . '.',
             LogLevel::Info,
         )->withCategory(LogCategory::forClass(self::class)), __METHOD__);
     }
@@ -843,7 +843,7 @@ class SidecarFiles
     }
 
     /**
-     * Leaves what {@see writeDown()} wrote to the next run of a task that writes files, for a
+     * Leaves what {@see writeDown()} wrote to Finish Stopped Renames, for a
      * video whose rename may still finish after the caller stopped waiting for it, as a media
      * manager's can. That run moves the sidecars once the video has its new name.
      */
@@ -860,7 +860,7 @@ class SidecarFiles
      * of the task settled, followed, or handed it over, as when the task threw between writing the
      * moves down and settling them. A video that is still at its old name and not at its new one
      * never moved, so its row goes, unless `$mayStillMove` says a media manager may still move it.
-     * Any other row goes to the next run of a task that writes files, which moves the sidecars once
+     * Any other row goes to Finish Stopped Renames, which moves the sidecars once
      * the video has its new name, because the worker that threw may go on to other jobs for a long
      * time, and a row it still held would wait for it to end. A row a step already decided on is
      * left as that step left it, and 0 names nothing.
@@ -878,7 +878,7 @@ class SidecarFiles
             return;
         }
         $this->resultHandler->log(Result::success(
-            'The rename of ' . LogText::name(basename($row->videoPath)) . ' ended before its sidecars were settled, so the next run of a task that changes files finishes them.',
+            'The rename of ' . LogText::name(basename($row->videoPath)) . ' ended before its sidecars were settled, so Tabularr finishes them by itself.',
             LogLevel::Verbose,
         )->withCategory(LogCategory::forClass(self::class)), __METHOD__);
         $neverMoved = !$mayStillMove && is_file(WindowsLongPath::forPhp($row->videoPath)) && !is_file(WindowsLongPath::forPhp($row->newVideoPath));

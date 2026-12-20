@@ -375,8 +375,8 @@ needs anyway.
   eight digits is never read as one.
 - Files that wait while files trade names are in a hidden folder beside their video, whose name
   `TempDirectoryNames::tradingNamesFolder()` gives and `isInTradingNamesFolder()` knows, and which no
-  scan enters. No sweep touches it, because each file in it is the only copy. `StoppedNameTrades`
-  gives the files their names back, see [TASK_ENGINE.md](TASK_ENGINE.md).
+  scan enters. No sweep touches it, because each file in it is the only copy. Finish Stopped Renames
+  gives the files their names back by itself after a run stopped, see [TASK_ENGINE.md](TASK_ENGINE.md).
 - A sweep deletes a file only where the ledger records it or `TempDirectoryNames` knows its name.
   Clean Up Tabularr Data takes recorded outputs and the `scratch-*` and `scan-enrich-lanes-*` folders of
   `temp_dir`. The scan's backstop takes the unrecorded outputs of a `.tmp/`. Any other file or

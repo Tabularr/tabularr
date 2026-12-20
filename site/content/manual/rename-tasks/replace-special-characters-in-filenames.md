@@ -104,7 +104,7 @@ A folder with the video's name and `.trickplay` after it, where Jellyfin keeps i
 
 ### A run stopped between a video and its subtitles
 
-The task renames the video first and its subtitles, NFO file, and pictures after it. When Tabularr or the computer stops in between, the next run of any task that changes files gives those files the video's new name before it starts on its own files. [A run stopped between a video and its subtitles](/manual/rename-tasks/rename-from-template#a-run-stopped-between-a-video-and-its-subtitles) on the page of {task:edf12298} says what happens to a file that another program holds open or whose new name is taken.
+The task renames the video first and its subtitles, NFO file, and pictures after it. When Tabularr or the computer stops in between, {task:c5a94e17} gives those files the video's new name by itself within a minute. [A run stopped between a video and its subtitles](/manual/rename-tasks/rename-from-template#a-run-stopped-between-a-video-and-its-subtitles) on the page of {task:edf12298} says what happens to a file that another program holds open or whose new name is taken.
 
 ## Examples
 

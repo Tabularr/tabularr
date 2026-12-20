@@ -44,11 +44,11 @@ The task asks Sonarr or Radarr to rescan each title, waits for the rescan, reads
 
 Two files can each get the name that the other one has, as when you swap two episodes in [Reorder Files](/manual/media-table/episode-orders#reorder-files), and three or more can pass their names on in a ring. Sonarr and Radarr rename no file to a name that another file has. The task therefore puts one of the files in a hidden folder beside it for a moment, has Sonarr or Radarr rename the others, and then that one. Each file is renamed once, so its history in Sonarr and in Tabularr shows one rename.
 
-The hidden folder has a name that ends in `.trading-names`, and no app takes a file in it for an episode. It is gone when the run ends. While Sonarr moves files to other episodes, their subtitles and other sidecars wait in such a folder as well, because Sonarr deletes the ones it knows of when it moves an episode file.
+The hidden folder has a name that ends in `.trading-names`, and no app takes a file in it for an episode. It is gone when the files have their names. While Sonarr moves files to other episodes, their subtitles and other sidecars wait in such a folder as well, because Sonarr deletes the ones it knows of when it moves an episode file.
 
-When a file that gets no new name in the run has the name, both files keep their names, and the task lists the file with "Another file is named …, so both files keep their names". Rename or remove the other file, and run the task again.
+When a file that gets no new name in the run has the name, both files keep their names, and the task lists the file with "Another file is named …, so both files keep their names". The same holds for every file of a ring when one of them cannot be renamed. Rename or remove the other file, and run the task again.
 
-When Sonarr or Radarr does not answer in the middle of a trade, the task lists the files with "The rename did not finish" and the cause, and each file keeps its old name, unless one of them has its new name already. Then Tabularr gives the others their new names itself, and Sonarr or Radarr learns of them in its next scan of the title.
+When Sonarr or Radarr does not answer in the middle of a trade, the task lists the files with "The rename did not finish" and the cause, and each file keeps its old name, unless one of them has its new name already. Then Tabularr gives the others their new names itself, and asks Sonarr or Radarr for a library scan of the title.
 
 ## What it needs
 
@@ -102,7 +102,7 @@ A track edit that only changes a language keeps the file's size, so Sonarr and R
 
 ### The rename can finish after the run gives up
 
-A busy Sonarr can take longer than the task waits. The file is then skipped with "The rename did not finish", and Sonarr may still rename it a moment later. Scan the folder to see the name it ended up with. The subtitles and other files beside it that Sonarr does not track keep the old name until then, and the next run of any task that changes files gives them the video's new name once Sonarr renamed it. Until then they wait, for up to 30 days. The same holds when Sonarr reports the rename done but this computer does not show the new name yet, as a network share on another computer can show the old name for a while: the file is listed with "The media manager reported the rename complete, but the file is missing", and the files beside it follow at the next run once the new name shows.
+A busy Sonarr can take longer than the task waits. The file is then skipped with "The rename did not finish", and Sonarr may still rename it a moment later. Scan the folder to see the name it ended up with. The subtitles and other files beside it that Sonarr does not track keep the old name until then, and {task:c5a94e17} gives them the video's new name once Sonarr renamed it. The same holds when Sonarr reports the rename done but this computer does not show the new name yet, as a network share on another computer can show the old name for a while: the file is listed with "The media manager reported the rename complete, but the file is missing", and {task:c5a94e17} brings the files beside it along once the new name shows.
 
 ### Folders beside a video
 
@@ -110,11 +110,11 @@ Sonarr and Radarr leave a folder with the video's name and `.trickplay` after it
 
 ### A run stopped while files trade names
 
-When Tabularr or the computer stops while a file waits in the hidden folder, the next run of any task that changes files gives every file a name of its own before it starts on its own files: the new name where the trade had begun, and the old one where it had not. Subtitles and other sidecars go with their videos. Until then the file does not show in Sonarr, Radarr, or a media server. Sonarr can list a file of such a trade twice until its next scan of the series.
+When Tabularr or the computer stops while a file waits in the hidden folder, {task:c5a94e17} gives every file a name of its own by itself within a minute: the new name where the trade had begun, and the old one where it had not. Subtitles and other sidecars go with their videos. While Sonarr or Radarr still has the rename in its queue, Tabularr waits for it. Until then the file does not show in Sonarr, Radarr, or a media server. Sonarr or Radarr is then asked for a library scan of the title, so it lists each file once.
 
 ### A run stopped between a video and its subtitles
 
-Tabularr renames the files beside the video that Sonarr or Radarr does not track after the video. When Tabularr or the computer stops in between, the next run of any task that changes files gives those files the video's new name before it starts on its own files. [A run stopped between a video and its subtitles](/manual/rename-tasks/rename-from-template#a-run-stopped-between-a-video-and-its-subtitles) on the page of {task:edf12298} says what happens to a file that another program holds open or whose new name is taken.
+Tabularr renames the files beside the video that Sonarr or Radarr does not track after the video. When Tabularr or the computer stops in between, {task:c5a94e17} gives those files the video's new name by itself within a minute. [A run stopped between a video and its subtitles](/manual/rename-tasks/rename-from-template#a-run-stopped-between-a-video-and-its-subtitles) on the page of {task:edf12298} says what happens to a file that another program holds open or whose new name is taken.
 
 ## Examples
 

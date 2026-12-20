@@ -104,16 +104,18 @@ final class OwedWorkLedger
      * The sidecars a task wrote down before it moved their video. Subject: the number of the
      * ledger's write that made the row, which names the row to the run and is never given twice.
      * Path: the video's path before the move. Detail: a JSON object of `new_video_path`, `moves`,
-     * `worker_pid`, `worker_start_mark`, `written_at` (a Unix time), and `unfinished_since`.
+     * `by_media_manager`, `worker_pid`, `worker_start_mark`, `written_at` (a Unix time), and what
+     * {@see \App\Library\Rename\OwedRenameNote} says of the run and of the attempts to finish the row.
      */
     public const string SIDECAR_MOVE = 'sidecar-move';
 
     /**
-     * The files a task put aside while files trade names, so a run that ends in between leaves the
-     * next one what it needs to give each file a right name. Subject: the number of the ledger's
+     * The files a task put aside while files trade names, so a run that ends in between leaves
+     * Tabularr what it needs to give each file a right name. Subject: the number of the ledger's
      * write that made the row. Path: the folder of the first file. Detail: a JSON object of
-     * `members`, `asides`, `worker_pid`, `worker_start_mark`, `written_at` (a Unix time), and
-     * `unfinished_since`, see {@see \App\Library\Rename\OwedNameTrade}.
+     * `members`, `asides`, `back`, `moving`, `planned`, `ended`, `restores`, `worker_pid`,
+     * `worker_start_mark`, `written_at` (a Unix time), and what {@see \App\Library\Rename\OwedRenameNote}
+     * says of the run and of the attempts to finish the row, see {@see \App\Library\Rename\OwedNameTrade}.
      */
     public const string NAME_TRADE = 'name-trade';
 

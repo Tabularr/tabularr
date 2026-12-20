@@ -740,8 +740,8 @@ row end the wait the same way.
   dry run lists every sidecar `SidecarFiles::wouldRenameWith()` finds for the old and the new
   name, those the manager renames itself too, because each ends under the new name either way.
   A rename the manager did not answer about, or reported complete before this host sees the new
-  name, hands its written-down sidecar moves to the next run of a task that writes files, which
-  waits while the video has its old name and moves the sidecars once it has the new one, see
+  name, hands its written-down sidecar moves to Finish Stopped Renames, which waits while the manager
+  has a rename of the title in its queue and moves the sidecars once the video has its new name, see
   [TASK_ENGINE.md](TASK_ENGINE.md).
 - Files that trade names are renamed by `NameTrades`, because Sonarr gives no file a name another
   file has and answers the `RenameFiles` command as if it had. `RenameTurns` first puts the renames
@@ -753,7 +753,8 @@ row end the wait the same way.
   of the owed work ledger before it is made, see [TASK_ENGINE.md](TASK_ENGINE.md). A name that a file
   outside the run's renames has is not asked for: the file is skipped with `NAME_TAKEN`. The order,
   the rings, and the refusal are in `AbstractMediaManagerRename`, so Radarr's renames and Rename
-  Temporary Episode Titles have them too.
+  Temporary Episode Titles have them too. The files of a ring are settled together, and a trade that
+  could not be finished lists every one of them with `RENAME_UNFINISHED` and the cause.
 - Lidarr has no rename suggestion here.
 
 Rename in Media Managers, `rename_in_media_manager`, is a run option that depends on Ask

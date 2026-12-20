@@ -25,7 +25,7 @@ use App\Library\Owed\OwedWorkLedger;
  * A task that renames or moves a video and its sidecars writes the sidecar moves down before the
  * video moves and deletes them once the sidecars followed, see {@see SidecarFiles::writeDown()}.
  * A run that ends between the two, because its worker was ended or the computer stopped, leaves
- * its row, and the next run of a task that writes files makes the moves the row names. A row's
+ * its row, and Finish Stopped Renames makes the moves the row names. A row's
  * id is the number of the ledger's write that made it, its subject, which the ledger never gives
  * twice, so a run that holds the id of a row another run ended never reaches a later row.
  */

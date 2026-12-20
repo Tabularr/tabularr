@@ -380,7 +380,7 @@ class NameTrades
         return $moves;
     }
 
-    /** Gives every file that still waits the name it had, or leaves them all to the next run of a task that writes files. */
+    /** Gives every file that still waits the name it had, or leaves them all to Finish Stopped Renames. */
     public function releaseRest(HeldSidecars $held, bool $toTheNextRun = false): void
     {
         if ($held->trade->asides !== []) {

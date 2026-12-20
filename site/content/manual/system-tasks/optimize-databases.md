@@ -1,7 +1,7 @@
 ---
 title: Optimize Databases
 description: Optimize Databases deletes old cached data, compacts Tabularr's databases and their search indexes, and refreshes the statistics that keep lists fast.
-order: 46
+order: 47
 covers:
   - task:a5f0a296
   - src/Tasks/System/DatabaseOptimizeSystemTask.php

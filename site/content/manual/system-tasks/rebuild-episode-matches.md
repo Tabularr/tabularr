@@ -1,7 +1,7 @@
 ---
 title: Rebuild Episode Matches
 description: Rebuild Episode Matches matches the files of every series to the episodes of TMDB and TVDB again after an update that changed how Tabularr matches them, from what Tabularr already stores, so each series' Episode Matching card shows what the new version answers.
-order: 64
+order: 65
 covers:
   - task:2546dd68
   - src/Tasks/System/RebuildEpisodeMatchesSystemTask.php

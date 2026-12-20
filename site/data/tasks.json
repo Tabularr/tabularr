@@ -6915,8 +6915,24 @@
                     "when": "A file that is not part of the series' rename already has one of the new names."
                 },
                 {
-                    "reason": "Two files would trade names",
-                    "when": "Two files of the series would take each other's names, which no order of renames can do. It happens where the names hold no episode title."
+                    "reason": "It would take the place of {file}, which is not renamed",
+                    "when": "*Allow Partial Renames* is on, and another file of the series has the new number or file name and keeps it. Why that file is not renamed follows the reason."
+                },
+                {
+                    "reason": "It would trade file names with {file}, which cannot be renamed",
+                    "when": "Files of the series would trade file names, as when each of two files gets the file name of the other, and one of them cannot be renamed. Every one of them keeps its file name then. Why that file cannot be renamed follows the reason."
+                },
+                {
+                    "reason": "It cannot be renamed now",
+                    "when": "The file would trade file names with other files of the series, and something that began after the run did keeps it from being renamed: a safety policy that protects it, a library that is read only now, or another run that works on it. Which one it is follows the reason."
+                },
+                {
+                    "reason": "A file it trades file names with could not be given its file name yet",
+                    "when": "The disk or the folder stopped taking changes while files traded file names, so one of them waits in a hidden folder beside the others. Tabularr gives it its file name back by itself. Why it waits follows the reason."
+                },
+                {
+                    "reason": "The folder {folder} would have to go to another drive",
+                    "when": "Files that trade file names are in folders on two drives, and a folder beside one of them, such as a `.trickplay` folder, cannot be renamed into a folder on another drive."
                 },
                 {
                     "reason": "The run does not hold every file of the series",
@@ -19400,6 +19416,51 @@
                 }
             ]
         },
+        "c5a94e17": {
+            "label": "Finish Stopped Renames",
+            "description": "Files that a stopped task left in the middle of a rename get their file names, and so do the subtitles and other files beside them. Tabularr starts it by itself.",
+            "notice": "",
+            "category": "system",
+            "labels": [],
+            "scope": "system",
+            "class_file": "src/Tasks/System/FinishStoppedRenamesSystemTask.php",
+            "launch": {
+                "picker": false,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": false,
+                "mutates_files": false,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": false,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "system"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [],
+                "file_types": []
+            },
+            "options": [
+                {
+                    "key": "run_time_limit_seconds",
+                    "label": "Time Limit Per Run",
+                    "type": "number",
+                    "description": "The task stops after this long. 0 means no limit.",
+                    "default": 0,
+                    "min": 0,
+                    "unit": "seconds",
+                    "zero_label": "No Limit"
+                }
+            ],
+            "run_options": [],
+            "run_defaults": [],
+            "presets": [],
+            "requires_one_of": [],
+            "skips": []
+        },
         "c68ca265": {
             "label": "Remove Release Leftover Files",
             "description": "Files a release brought that no player or media manager reads, such as .txt, .url, and .exe files and sample videos, are moved to the trash. NFO files, subtitles, pictures, and audio files stay.",
@@ -24841,8 +24902,20 @@
                     "when": "Another file already has the new name and *Auto Resolve Conflicting Names* is off. A change of case alone on the same file does not count."
                 },
                 {
-                    "reason": "The file trades names in a circle with other files of this run",
-                    "when": "The file would take the name of another file of the run, which would take the name of a third and so on back to the first, such as two files that swap names. No order of renames frees the first name, so each of them keeps its name."
+                    "reason": "It would trade file names with {file}, which cannot be renamed",
+                    "when": "Files of the run would get each other's file names, such as two files that swap them, and one of these files cannot be renamed, so each of them keeps its file name. The reason names the file that cannot be renamed, and why follows it."
+                },
+                {
+                    "reason": "It cannot be renamed now",
+                    "when": "The file would trade file names with other files of the run, and something that began after the run did keeps it from being renamed: a safety policy that protects it, a library that is read only now, or another run that works on it. Which one it is follows the reason."
+                },
+                {
+                    "reason": "A file that trades file names with this one waits for its file name",
+                    "when": "The disk or the folder stopped answering while files got each other's file names, so one of them waits in a hidden folder beside the others. Tabularr gives it its file name by itself once it can. Why it waits follows the reason."
+                },
+                {
+                    "reason": "The folder {folder} cannot go to another drive",
+                    "when": "Files of an undo would get each other's earlier file names back in other folders, and a folder that belongs to one of them, such as its folder in `Subs`, would have to go to another drive. A folder is only ever renamed, never copied."
                 },
                 {
                     "reason": "The sidecar name {name} is taken",
