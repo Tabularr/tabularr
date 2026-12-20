@@ -12,7 +12,7 @@ namespace App\Connections\Registry;
  * of its own. The monitor holds a connection after two failed probes about five minutes apart, so a
  * run can meet an outage before the monitor has found it. Such a run waits for each of these
  * connections, and Status counts it until the monitor has held every one of them unavailable for
- * the outage the run met. docs/HEALTH.md "Failed tasks" states the rule.
+ * the outage the run met. docs/HEALTH.md "An issue" states the rule.
  */
 final readonly class OnlyConnectionOutages
 {

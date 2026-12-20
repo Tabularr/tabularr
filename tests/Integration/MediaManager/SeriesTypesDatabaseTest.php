@@ -228,8 +228,8 @@ final class SeriesTypesDatabaseTest extends LibraryMutationDatabaseTest
 
         self::assertSame(0, self::assertSucceeded($types->fillOwed($reach, $notRead, $reach->notRead())));
         self::assertSame(['all of HD'], $this->asked);
-        self::assertTrue($notRead->has('HD'));
-        self::assertTrue($notRead->has('UHD'));
+        self::assertTrue($notRead->has('hd'));
+        self::assertTrue($notRead->has('uhd'));
         self::assertSame(2, $this->db->querySingle('SELECT COUNT(*) FROM mediamanager_titles WHERE series_type IS NULL'));
     }
 
